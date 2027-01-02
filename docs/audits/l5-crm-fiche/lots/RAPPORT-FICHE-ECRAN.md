@@ -16,6 +16,32 @@ pictogramme, donc à 360 aussi) ; point 4, « Froid… » désactivé avec la ra
 même source que la pastille) + L5F-244 (orange à 3,03:1) + L5F-245 (saut de 32 à 44 px à 1440) ; N : L5F-246 (requêtes à
 l'ouverture par l'adresse, demandes au moteur).
 
+**Fusionné depuis (essai 4)** :
+- **Bloquant 2, carte « Conception » : CORRIGÉ côté écran** (0e94eb7788). Elle tirait « retenue », la puissance et le
+  montant de `GET ventes/conception/<lead>/` (`optionAcceptee ?? livrabilite.option ?? option_retenue`,
+  `valeurs.<option>`). Sur un lead signé elle lit maintenant `server.conception.devis`, la source de la pastille :
+  « Devis signé <référence>, <kWc> », sans montant ni nom d'option (non servis). Rejoué sur la pile, lead signé + brouillon
+  plus récent : pastille « 4,26 kWc vendus », Chiffres « 4,26 kWc, 2 devis dont 1 accepté », carte « Devis signé …,
+  4,26 kWc ». **Demande au SERVEUR** : ajouter `option_acceptee` et `total_ttc` à `_devis_servi`
+  (`apps/ventes/selectors_calepinage.py:121-122`) ; la carte et les Chiffres écriront alors l'option et le montant signés.
+- **L5F-244** (64037dc34c) : le texte orange passe au jeton `text-warning-text` : 3,03 → 6,06 en clair, 11,97 en sombre.
+  `VilleCheckDialog.jsx` garde `text-warning`, non mesuré.
+- **L5F-245** (7114cab362) : la carte « Prochaine action » arrivait tard (232 → 264 px) ; 264 px réservés pour tous les
+  leads : +32 px → 0 à 1440 (0 aussi à 1280 et 1024). Non mesuré : une carte de plus de 264 px (rappel promis + attente).
+- **Lead signé : « Rappeler… »** venait de l'écran (`PanneauAction.jsx`) ; la fiche affiche le libellé servi
+  (« Confirmer la signature et la suite », 4ecbe9f2df). Le suivi dit encore « Rappeler » (`relances/ColonneSuivi.jsx:32`).
+- **L5F-246, vitesse par l'adresse : cible de 3 s NON ATTEINTE avec 150 ms de latence émulée** (b560601b5a). Cascade :
+  socle jusqu'à 3,8 s (dont `roof-tool`, 697 Ko), `auth/me` 3,9-4,0 s, morceaux de la page 4,1-7,1 s, lecture du lead
+  7,1-7,7 s, étape à 7,9 s. Le serveur ne pèse que par `auth/me` et le lead (92 et 252 ms sans latence). Changé : devis,
+  message d'étape et « Vérifier la ville » chargés à la demande : page 611 → 262 Ko gz, 213 → 183 fichiers avant
+  l'étape ; étape lisible (médiane de 3) 7,89 → 6,96 s avec latence ; 1,77 → 1,78 s sans (déjà sous la cible). Non vu au
+  navigateur : le panneau d'attente « Ouverture du devis… ». **Demandes** : au MOTEUR,
+  `pages/crm/leads/LeadDetailPage.jsx:50` et `features/crm/module.config.jsx:154` : lancer `getLead` sans attendre les
+  morceaux (il part à 6,4 s alors qu'`auth/me` finit à 4,1 s ; gain estimé jusqu'à 2 s) ; au socle (`vite.config.js`) :
+  `roof-tool` est importé statiquement par `index`, `ui`, `module.config`, `moduleRoutes`, `offlineOutbox`, `fieldOutbox`,
+  `ecouteurOuverture` (gain non mesuré).
+- Bloquant 1 (fiche depuis le suivi) et parcours au téléphone : lane L encore en cours.
+
 ### Message précédent — tête pour essai 4 : d5f3337864
 
 **Contrôles.** Suite complète jouée sur 8d780bf886 (toutes les lanes et la refusion dedans), puis ses rouges corrigés en
