@@ -630,8 +630,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                 logger.warning("views.ActivityViewSet.ma_file : erreur ignorée (mode dégradé)", exc_info=True)
 
         # ── 3) Mentions non lues (notifications chat_mention) ──────────────
-        for it in _ma_file_mentions(request.user, company):
-            items.append(it)
+        items.extend(_ma_file_mentions(request.user, company))
 
         # ── 4) File commerciale (relances / leads chauds / devis) ──────────
         if company is not None:
@@ -640,6 +639,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                 items.extend(ma_file_commercial_items(company, request.user))
             except Exception:  # pragma: no cover - défensif
                 logger.warning("views.ActivityViewSet.ma_file : erreur ignorée (mode dégradé)", exc_info=True)
+        items = _sans_relances_en_double(items, acts)
 
         # ── 5) VX214 — kinds d'EXÉCUTION (jamais une 2ᵉ boîte) ──────────────
         # Un chantier assigné, une intervention du jour, une DA approuvée à
@@ -914,6 +914,16 @@ def _telephones_cibles(acts, company):
     except Exception:  # noqa: BLE001 — best-effort, repli unitaire (D-ENF22-BLE001)
         logger.warning("views._telephones_cibles : erreur ignorée (mode dégradé)", exc_info=True)
         return None
+
+
+def _sans_relances_en_double(items, acts):
+    """Règle TT-73 : un lead en ligne « relance » n'a pas en plus la ligne de
+    son activité AUTOMATIQUE (même échéance). Une activité manuelle reste."""
+    automatiques = {a.id for a in acts if a.auto_relance}
+    relances = {it['link'] for it in items if it['kind'] == 'relance'}
+    return [it for it in items
+            if not (it.get('activity_id') in automatiques
+                    and it['link'] in relances)]
 
 
 def _ma_file_activity_link(data):
