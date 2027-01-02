@@ -69,7 +69,7 @@ function ReferencesProches({ leadId }) {
         <ul className="space-y-1.5">
           {refs.map((r) => (
             <li key={r.id} data-testid="reference-proche" className="text-sm">
-              <span className="font-medium">{r.titre}</span>
+              <span className="font-semibold">{r.titre}</span>
               {' — '}{r.ville}
               {r.distance_km != null ? ` (${r.distance_km} km)` : ''}
               {moisFr(r.mise_en_service) ? ` — mise en service ${moisFr(r.mise_en_service)}` : ''}

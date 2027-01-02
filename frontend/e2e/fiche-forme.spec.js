@@ -697,3 +697,166 @@ for (const taille of BUREAUX) {
     })
   })
 }
+
+// L5F-243 — la liste permise de la maquette approuvée : 12, 13, 14, 16, 18, 20 et 24 px ;
+// 400 et 600, 700 dans les ronds à initiales seulement. Relevé sur tout texte dessiné (dont
+// les saisies, les invites et les portails : menus, dialogues, journal d'appel).
+const releverTypo = (page) => page.evaluate(() => {
+  const TAILLES_PERMISES = ['12px', '13px', '14px', '16px', '18px', '20px', '24px']
+  const nom = (e) => `${e.tagName.toLowerCase()}.${String(e.className?.baseVal ?? e.className).trim().split(/\s+/).slice(0, 3).join('.')}`
+  const fautes = new Set()
+  let vus = 0
+  const juger = (e, s, suffixe = '') => {
+    vus += 1
+    const rond = e.closest('.sg-rond, .chatter-item > span[title]')
+    const graisses = rond ? ['400', '600', '700'] : ['400', '600']
+    if (TAILLES_PERMISES.includes(s.fontSize) && graisses.includes(s.fontWeight)) return
+    const parent = e.parentElement ? ` < ${nom(e.parentElement)}` : ''
+    fautes.add(`${nom(e)}${suffixe}${parent} ${s.fontSize}/${s.fontWeight}`)
+  }
+  const racines = '.lw-page, .lw-page *, [role="menu"], [role="menu"] *, [role="dialog"], [role="dialog"] *, .clp-popover *'
+  for (const e of document.querySelectorAll(racines)) {
+    if (e.closest('svg, [aria-hidden="true"]') || e.checkVisibility?.() === false) continue
+    const r = e.getBoundingClientRect()
+    if (r.width <= 1 || r.height <= 1) continue
+    const saisie = e.matches('input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select, textarea')
+    if (saisie || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) juger(e, getComputedStyle(e))
+    if (saisie && e.placeholder) juger(e, getComputedStyle(e, '::placeholder'), '::placeholder')
+    for (const pseudo of ['::before', '::after']) {
+      const s = getComputedStyle(e, pseudo)
+      if (/^"[^"]*\S[^"]*"/.test(s.content) && s.display !== 'none') juger(e, s, pseudo)
+    }
+  }
+  return { fautes: [...fautes].sort(), vus }
+})
+
+for (const taille of TAILLES) {
+  test.describe(`tailles et graisses à ${taille.width}×${taille.height}`, () => {
+    test.use({ viewport: taille })
+    const telephone = taille.width < 768
+
+    test('rien hors de la liste permise : fiche, groupes, menus, journal d’appel', async ({ page }) => {
+      await ouvrirFiche(page)
+      const fautes = new Set()
+      const relever = async (etat, minimum = 20) => {
+        const releve = await releverTypo(page)
+        expect(releve.vus, etat).toBeGreaterThan(minimum)
+        for (const f of releve.fautes) fautes.add(`${f}  [${etat}]`)
+      }
+      await relever('à l’arrivée')
+      if (telephone) {
+        // Chaque ligne de « La fiche » s'ouvre à son tour.
+        await page.goto(`/crm/leads/${leadId}`)
+        const lignes = page.locator(`${CORPS} .lw-fiche-ligne, ${CORPS} .lw-table-ligne`)
+        await expect(lignes.first()).toBeVisible()
+        await relever('téléphone')
+        for (let i = 0; i < await lignes.count(); i += 1) {
+          if (!await lignes.nth(i).isVisible()) continue
+          await lignes.nth(i).click()
+          await relever(`ligne ${i}`)
+          await page.goto(`/crm/leads/${leadId}`)
+          await expect(lignes.first()).toBeVisible()
+        }
+      } else {
+        await page.locator('.lw-fil__puce', { hasText: 'Tout le détail' }).click()
+        await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+        await expect(page.locator(`${CORPS} .act-head`)).toBeVisible()
+        await relever('groupes ouverts')
+        await page.locator(`${CORPS} .lw-etapes__changer`).click()
+        await expect(page.getByRole('menu')).toBeVisible()
+        await relever('menu des étapes', 5)
+        await page.keyboard.press('Escape')
+        await page.locator(`${CORPS} [data-call-log-trigger]`).first().click()
+        await expect(page.locator('.clp-popover')).toBeVisible()
+        await relever('journal d’appel', 5)
+      }
+      expect([...fautes]).toEqual([])
+    })
+  })
+}
+
+// L5F-244 — la couleur garde un sens, et la zone de note se voit.
+// « Vive » : pixel à saturation ET valeur d'au moins 0,4 (modèle TSV), sur la fiche sans la barre de
+// l'application. Seuil : les 2,23 % relevés sur la maquette approuvée.
+async function partVive(page, style) {
+  const haut = (await boite(page.locator('.lw-page'))).y
+  const { width, height } = page.viewportSize()
+  const clip = { x: 0, y: haut, width, height: height - haut }
+  const image = (await page.screenshot({ clip, style })).toString('base64')
+  return page.evaluate(async (donnees) => {
+    const img = new Image()
+    img.src = `data:image/png;base64,${donnees}`
+    await img.decode()
+    const toile = document.createElement('canvas')
+    toile.width = img.width
+    toile.height = img.height
+    const cx = toile.getContext('2d', { willReadFrequently: true })
+    cx.drawImage(img, 0, 0)
+    const d = cx.getImageData(0, 0, img.width, img.height).data
+    let vifs = 0
+    for (let i = 0; i < d.length; i += 4) {
+      const haut = Math.max(d[i], d[i + 1], d[i + 2])
+      const bas = Math.min(d[i], d[i + 1], d[i + 2])
+      if (haut >= 0.4 * 255 && haut - bas >= 0.4 * haut) vifs += 1
+    }
+    return (100 * vifs) / (d.length / 4)
+  }, image)
+}
+
+// Le contour d'un champ (bordure, sinon anneau en ombre) contre le fond qui l'entoure.
+const contrasteContour = (champ) => champ.evaluate((el) => {
+  const toile = document.createElement('canvas')
+  toile.width = toile.height = 1
+  const cx = toile.getContext('2d', { willReadFrequently: true })
+  const peindre = (...couleurs) => {
+    cx.clearRect(0, 0, 1, 1)
+    for (const c of couleurs) {
+      cx.fillStyle = c
+      cx.fillRect(0, 0, 1, 1)
+    }
+    return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3)
+  }
+  const lum = (c) => {
+    const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const fonds = []
+  for (let e = el.parentElement; e; e = e.parentElement) fonds.unshift(getComputedStyle(e).backgroundColor)
+  const s = getComputedStyle(el)
+  const anneau = /^((?:rgba?|color|oklch|oklab)\([^)]*\)) 0px 0px 0px [1-9]\S*/.exec(s.boxShadow)
+  const trait = parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== 'none' ? s.borderTopColor : anneau?.[1]
+  if (!trait) return 1
+  const [haut, bas] = [lum(peindre(...fonds, trait)), lum(peindre(...fonds))].sort((a, b) => b - a)
+  return Math.round((100 * (haut + 0.05)) / (bas + 0.05)) / 100
+})
+
+for (const taille of TAILLES) {
+  test.describe(`couleur et note à ${taille.width}×${taille.height}`, () => {
+    test.use({ viewport: taille })
+
+    for (const theme of ['clair', 'sombre']) {
+      test(`${theme} : pas plus de couleurs vives que la maquette, la zone de note à 3:1`, async ({ page }) => {
+        await ouvrirFiche(page)
+        if (theme === 'sombre') await page.evaluate(() => document.documentElement.classList.add('dark'))
+        // Au téléphone, le seul bouton or « Appeler » pèse à lui seul plus de 2 % de l'écran (la maquette
+        // le porte aussi) : il est masqué, le reste se juge au même seuil.
+        const part = await partVive(page, taille.width < 768 ? '.lw-pouce--appeler { visibility: hidden !important; }' : undefined)
+        console.log(`[L5F-244] ${taille.width} ${theme} : ${part.toFixed(2)} % de couleurs vives`)
+        expect(part).toBeLessThanOrEqual(2.23)
+        const zone = page.locator(`${CORPS} .chatter-note-box`).locator('visible=true').first()
+        const contour = await contrasteContour(zone)
+        console.log(`[L5F-244] ${taille.width} ${theme} : contour de la note ${contour}:1`)
+        expect(contour).toBeGreaterThanOrEqual(3)
+        if (taille.width >= 768) return
+        // Au téléphone, la même zone s'ouvre aussi en feuille depuis la barre du bas.
+        await page.locator('.lw-thumbbar-btn', { hasText: 'Note' }).click()
+        const feuille = page.locator('.lw-note-feuille textarea.chatter-note-input')
+        await expect(feuille).toBeVisible()
+        await feuille.blur()
+        const saisie = await contrasteContour(feuille)
+        console.log(`[L5F-244] feuille ${theme} : contour de la note ${saisie}:1`)
+        expect(saisie).toBeGreaterThanOrEqual(3)
+      })
+    }
+  })
+}
