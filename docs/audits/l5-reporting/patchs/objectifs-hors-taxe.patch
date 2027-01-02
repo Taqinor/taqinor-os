@@ -1,0 +1,788 @@
+diff --git a/backend/django_core/apps/crm/cibles_hors_taxe.py b/backend/django_core/apps/crm/cibles_hors_taxe.py
+new file mode 100644
+index 00000000000..eb1e037e587
+--- /dev/null
++++ b/backend/django_core/apps/crm/cibles_hors_taxe.py
+@@ -0,0 +1,83 @@
++"""Les cibles de chiffre d'affaires, du TTC au HT (L5F958).
++
++Décision de Reda du 02/01/2027, « Yes, convert existing » : une cible de CA
++signé se saisit hors taxe, et celles déjà saisies TTC sont converties UNE fois
++(migration 0169). Concernés : les objectifs et les défis ``ca_signe``.
++
++Les modèles sont reçus en paramètre : la migration passe les siens.
++"""
++from decimal import ROUND_HALF_UP, Decimal
++
++TTC, HT = 'TTC', 'HT'
++CENTIME = Decimal('0.01')
++#: (modèle, champ de la métrique, champ de la cible)
++CIBLES = (('ObjectifCommercial', 'metric', 'cible'),
++          ('Defi', 'metrique', 'cible_equipe'))
++
++
++def taux_tva(profils, company_id):
++    """La TVA standard RÉGLÉE de la société (``CompanyProfile.tva_standard``,
++    source unique) ; sans profil, le défaut de CE champ, jamais un taux d'ici."""
++    regle = (profils.objects.filter(company_id=company_id).order_by('pk')
++             .values_list('tva_standard', flat=True).first()
++             if company_id is not None else None)
++    if regle is None:
++        regle = profils._meta.get_field('tva_standard').get_default()
++    return Decimal(str(regle))
++
++
++def en_ht(ttc, taux):
++    return (Decimal(ttc) * 100 / (100 + taux)).quantize(CENTIME, ROUND_HALF_UP)
++
++
++def en_ttc(ht, taux):
++    return (Decimal(ht) * (100 + taux) / 100).quantize(CENTIME, ROUND_HALF_UP)
++
++
++def _a_traiter(apps, base):
++    """Les cibles de CA marquées ``base``, avec le taux de leur société."""
++    profils, taux = apps.get_model('parametres', 'CompanyProfile'), {}
++    for nom, metrique, champ in CIBLES:
++        for ligne in (apps.get_model('crm', nom).objects
++                      .filter(**{metrique: 'ca_signe'}, base_saisie=base)
++                      .order_by('pk')):
++            if ligne.company_id not in taux:
++                taux[ligne.company_id] = taux_tva(profils, ligne.company_id)
++            yield ligne, champ, taux[ligne.company_id]
++
++
++def _enregistrer(ligne, **valeurs):
++    # ``update`` : ni ``date_modification`` ni signal, ce n'est pas une saisie.
++    type(ligne)._default_manager.filter(pk=ligne.pk).update(**valeurs)
++
++
++def convertir(apps):
++    """TTC → HT, chaque cible une seule fois : ``base_saisie`` le marque, un
++    second passage ne trouve plus rien. Rend le nombre de cibles converties."""
++    nombre = 0
++    for ligne, champ, taux in list(_a_traiter(apps, TTC)):
++        ttc = getattr(ligne, champ)
++        if ttc is None:  # défi sans cible
++            _enregistrer(ligne, base_saisie=HT)
++            continue
++        _enregistrer(ligne, base_saisie=HT, cible_ttc_origine=ttc,
++                     **{champ: en_ht(ttc, taux)})
++        nombre += 1
++    for nom, metrique, _champ in CIBLES:  # un nombre de leads n'a pas de taxe
++        (apps.get_model('crm', nom).objects.filter(base_saisie=TTC)
++         .exclude(**{metrique: 'ca_signe'}).update(base_saisie=HT))
++    return nombre
++
++
++def retablir(apps):
++    """Retour arrière : le montant TTC d'origine, au centime ; une cible saisie
++    en HT depuis est portée en TTC au taux de sa société."""
++    nombre = 0
++    for ligne, champ, taux in list(_a_traiter(apps, HT)):
++        ht = getattr(ligne, champ)
++        ttc = ligne.cible_ttc_origine
++        if ttc is None and ht is not None:
++            ttc = en_ttc(ht, taux)
++        _enregistrer(ligne, base_saisie=TTC, cible_ttc_origine=None, **{champ: ttc})
++        nombre += ht is not None
++    return nombre
+diff --git a/backend/django_core/apps/crm/clients_selectors.py b/backend/django_core/apps/crm/clients_selectors.py
+index b544d7060b8..17f35c81871 100644
+--- a/backend/django_core/apps/crm/clients_selectors.py
++++ b/backend/django_core/apps/crm/clients_selectors.py
+@@ -491,7 +491,7 @@ def _devis_compte_comme_signe(devis, en_vigueur=None):
+ 
+ 
+ def _ca_signe_mois(company, membre_ids, today=None):
+-    """CA TTC signé (Devis acceptés) ce mois-ci, par owner du lead source,
++    """CA HT signé (Devis acceptés) ce mois-ci, par owner du lead source,
+     pour les membres donnés. Lecture seule — traverse Lead.devis (reverse FK
+     ventes → crm), jamais un import de apps.ventes.models."""
+     import datetime
+@@ -503,11 +503,12 @@ def _ca_signe_mois(company, membre_ids, today=None):
+ 
+ 
+ def ca_signe_periode(company, membre_ids, debut, fin):
+-    """ACRM27 — LA lecture du CA TTC signé d'une période (bornes DATES
++    """ACRM27 — LA lecture du CA HT signé d'une période (bornes DATES
+     incluses, ``date_acceptation``), par owner du lead source : la carte
+     « Mes équipes » (``_ca_signe_mois``), le réalisé des objectifs ``ca_signe``
+     et les défis la partagent — jamais deux chiffres. ``membre_ids`` ``None``
+-    = toute la société. Seule la version en vigueur compte
++    = toute la société. HT net de l'option signée (L5F958, Reda 02/01/2027),
++    comme « Mes chiffres ». Seule la version en vigueur compte
+     (``_devis_compte_comme_signe``, AANA75). Lecture via ``lead.devis`` —
+     jamais un import de ``apps.ventes.models``."""
+     from decimal import Decimal
+@@ -526,7 +527,7 @@ def ca_signe_periode(company, membre_ids, debut, fin):
+             if d is None or d < debut or d > fin:
+                 continue
+             try:
+-                total += Decimal(str(devis.total_ttc or 0))
++                total += Decimal(str(devis.total_ht or 0))
+             except Exception:
+                 logger.warning('%s : échec ignoré (dégradé)', 'ca_signe_periode', exc_info=True)
+                 continue
+@@ -728,11 +729,18 @@ def forecast_rollup(company, periode=None, manager=None):
+     reste la cible séparée, comparée en sortie via ``ecart_vs_objectif``
+     (somme des cibles CA_SIGNE individuelles des membres de l'équipe pour la
+     même période, si au moins une existe — sinon ``None``, jamais fabriqué).
++    Les montants du forecast sont TTC, la cible est HT (L5F958) : l'écart se
++    calcule en HT, le forecast ramené au taux de TVA standard de la société.
+     """
+     from decimal import Decimal
+ 
++    from apps.parametres.selectors import tariff_for
++
++    from .cibles_hors_taxe import en_ht
+     from .models import EquipeCommerciale, ForecastEntry, ObjectifCommercial
+ 
++    taux = Decimal(str(tariff_for(company)['tva_standard']))
++
+     def _in_periode(lead):
+         if periode is None:
+             return True
+@@ -812,7 +820,8 @@ def forecast_rollup(company, periode=None, manager=None):
+             'totals': totals,
+             'total': total_equipe,
+             'cible_objectif': cible,
+-            'ecart_vs_objectif': (total_equipe - cible) if cible is not None else None,
++            'ecart_vs_objectif': (
++                en_ht(total_equipe, taux) - cible if cible is not None else None),
+         })
+ 
+     return {'equipes': equipes_out, 'total_societe': total_societe}
+diff --git a/backend/django_core/apps/crm/contract_samples/cockpit_equipe.json b/backend/django_core/apps/crm/contract_samples/cockpit_equipe.json
+index 568d72fa5ef..1f66c217398 100644
+--- a/backend/django_core/apps/crm/contract_samples/cockpit_equipe.json
++++ b/backend/django_core/apps/crm/contract_samples/cockpit_equipe.json
+@@ -42,7 +42,7 @@
+       },
+       {
+         "cle": "ca_signe",
+-        "libelle": "CA signé (MAD TTC)"
++        "libelle": "CA signé (MAD HT)"
+       }
+     ],
+     "membres": [
+diff --git a/backend/django_core/apps/crm/golden/scission_crm/modele__Defi.json b/backend/django_core/apps/crm/golden/scission_crm/modele__Defi.json
+index a0554f76e0e..4f995f5a536 100644
+--- a/backend/django_core/apps/crm/golden/scission_crm/modele__Defi.json
++++ b/backend/django_core/apps/crm/golden/scission_crm/modele__Defi.json
+@@ -74,7 +74,7 @@
+      ],
+      [
+       "ca_signe",
+-      "CA signé (MAD TTC)"
++      "CA signé (MAD HT)"
+      ],
+      [
+       "nb_rdv",
+@@ -99,6 +99,40 @@
+    "nom": "cible_equipe",
+    "type": "DecimalField"
+   },
++  {
++   "args": [],
++   "kwargs": {
++    "choices": [
++     [
++      "TTC",
++      "TTC"
++     ],
++     [
++      "HT",
++      "HT"
++     ]
++    ],
++    "default": "HT",
++    "editable": false,
++    "max_length": 3,
++    "verbose_name": "Base de la cible"
++   },
++   "nom": "base_saisie",
++   "type": "CharField"
++  },
++  {
++   "args": [],
++   "kwargs": {
++    "blank": true,
++    "decimal_places": 2,
++    "editable": false,
++    "max_digits": 14,
++    "null": true,
++    "verbose_name": "Cible TTC avant conversion"
++   },
++   "nom": "cible_ttc_origine",
++   "type": "DecimalField"
++  },
+   {
+    "args": [],
+    "kwargs": {
+diff --git a/backend/django_core/apps/crm/golden/scission_crm/modele__ObjectifCommercial.json b/backend/django_core/apps/crm/golden/scission_crm/modele__ObjectifCommercial.json
+index e407ac7a282..49c5afb15f6 100644
+--- a/backend/django_core/apps/crm/golden/scission_crm/modele__ObjectifCommercial.json
++++ b/backend/django_core/apps/crm/golden/scission_crm/modele__ObjectifCommercial.json
+@@ -54,7 +54,7 @@
+      ],
+      [
+       "ca_signe",
+-      "CA signé (MAD TTC)"
++      "CA signé (MAD HT)"
+      ],
+      [
+       "nb_rdv",
+@@ -131,6 +131,40 @@
+    "nom": "cible",
+    "type": "DecimalField"
+   },
++  {
++   "args": [],
++   "kwargs": {
++    "choices": [
++     [
++      "TTC",
++      "TTC"
++     ],
++     [
++      "HT",
++      "HT"
++     ]
++    ],
++    "default": "HT",
++    "editable": false,
++    "max_length": 3,
++    "verbose_name": "Base de la cible"
++   },
++   "nom": "base_saisie",
++   "type": "CharField"
++  },
++  {
++   "args": [],
++   "kwargs": {
++    "blank": true,
++    "decimal_places": 2,
++    "editable": false,
++    "max_digits": 14,
++    "null": true,
++    "verbose_name": "Cible TTC avant conversion"
++   },
++   "nom": "cible_ttc_origine",
++   "type": "DecimalField"
++  },
+   {
+    "args": [],
+    "kwargs": {
+diff --git a/backend/django_core/apps/crm/golden/scission_crm_http/GET_cockpit-equipe.json b/backend/django_core/apps/crm/golden/scission_crm_http/GET_cockpit-equipe.json
+index 4bb80fc11ad..69bc5f1f8ac 100644
+--- a/backend/django_core/apps/crm/golden/scission_crm_http/GET_cockpit-equipe.json
++++ b/backend/django_core/apps/crm/golden/scission_crm_http/GET_cockpit-equipe.json
+@@ -195,7 +195,7 @@
+    },
+    {
+     "cle": "ca_signe",
+-    "libelle": "CA signé (MAD TTC)"
++    "libelle": "CA signé (MAD HT)"
+    }
+   ],
+   "periode": {
+diff --git a/backend/django_core/apps/crm/migrations/0169_cibles_ca_hors_taxe.py b/backend/django_core/apps/crm/migrations/0169_cibles_ca_hors_taxe.py
+new file mode 100644
+index 00000000000..5a21694efc7
+--- /dev/null
++++ b/backend/django_core/apps/crm/migrations/0169_cibles_ca_hors_taxe.py
+@@ -0,0 +1,60 @@
++"""L5F958 — les cibles de CA signé passent au HT, une seule fois, réversible.
++
++Décision de Reda du 02/01/2027 : « Yes, convert existing ». Les lignes
++existantes naissent marquées TTC, sont converties au taux de TVA de leur
++société, puis toute nouvelle saisie naît HT. Voir ``cibles_hors_taxe.py``.
++"""
++from django.db import migrations, models
++
++from apps.crm.cibles_hors_taxe import convertir, retablir
++
++BASES = [('TTC', 'TTC'), ('HT', 'HT')]
++METRIQUES = [
++    ('nb_leads', 'Nombre de leads'),
++    ('nb_contacts', 'Leads contactés'),
++    ('nb_devis', 'Nombre de devis'),
++    ('ca_signe', 'CA signé (MAD HT)'),
++    ('nb_rdv', 'Rendez-vous effectués'),
++]
++
++
++def vers_ht(apps, schema_editor):
++    print(f'\n    {convertir(apps)} cible(s) de CA converties de TTC en HT', end='')
++
++
++def vers_ttc(apps, schema_editor):
++    print(f'\n    {retablir(apps)} cible(s) de CA remises en TTC', end='')
++
++
++def base(defaut):
++    return models.CharField(
++        choices=BASES, default=defaut, editable=False, max_length=3,
++        verbose_name='Base de la cible')
++
++
++def origine():
++    return models.DecimalField(
++        blank=True, decimal_places=2, editable=False, max_digits=14, null=True,
++        verbose_name='Cible TTC avant conversion')
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('crm', '0168_retire_territoirecommercial'),
++        ('parametres', '0152_envois_client_coupes'),
++    ]
++
++    operations = [
++        migrations.AddField('objectifcommercial', 'base_saisie', base('TTC')),
++        migrations.AddField('objectifcommercial', 'cible_ttc_origine', origine()),
++        migrations.AddField('defi', 'base_saisie', base('TTC')),
++        migrations.AddField('defi', 'cible_ttc_origine', origine()),
++        migrations.RunPython(vers_ht, vers_ttc),
++        migrations.AlterField('objectifcommercial', 'base_saisie', base('HT')),
++        migrations.AlterField('defi', 'base_saisie', base('HT')),
++        migrations.AlterField('objectifcommercial', 'metric', models.CharField(
++            choices=METRIQUES, max_length=20, verbose_name='Métrique')),
++        migrations.AlterField('defi', 'metrique', models.CharField(
++            choices=METRIQUES, max_length=12, verbose_name='Métrique')),
++    ]
+diff --git a/backend/django_core/apps/crm/models_clients.py b/backend/django_core/apps/crm/models_clients.py
+index 96effc40122..d7d463b9611 100644
+--- a/backend/django_core/apps/crm/models_clients.py
++++ b/backend/django_core/apps/crm/models_clients.py
+@@ -1187,7 +1187,7 @@ class ObjectifCommercial(models.Model):
+         NB_LEADS = 'nb_leads', 'Nombre de leads'
+         NB_CONTACTS = 'nb_contacts', 'Leads contactés'
+         NB_DEVIS = 'nb_devis', 'Nombre de devis'
+-        CA_SIGNE = 'ca_signe', 'CA signé (MAD TTC)'
++        CA_SIGNE = 'ca_signe', 'CA signé (MAD HT)'
+         NB_RDV = 'nb_rdv', 'Rendez-vous effectués'
+ 
+     company = models.ForeignKey(
+@@ -1237,6 +1237,14 @@ class ObjectifCommercial(models.Model):
+         max_digits=14, decimal_places=2,
+         verbose_name='Cible',
+     )
++    # L5F958 (Reda, 02/01/2027) — une cible de CA se saisit HT ; « TTC » ne marque
++    # qu'une ligne d'avant la conversion, dont le montant d'origine est gardé.
++    base_saisie = models.CharField(
++        max_length=3, choices=[('TTC', 'TTC'), ('HT', 'HT')], default='HT',
++        editable=False, verbose_name='Base de la cible')
++    cible_ttc_origine = models.DecimalField(
++        max_digits=14, decimal_places=2, null=True, blank=True,
++        editable=False, verbose_name='Cible TTC avant conversion')
+     notes = models.TextField(blank=True, null=True, verbose_name='Notes')
+     created_by = models.ForeignKey(
+         settings.AUTH_USER_MODEL,
+@@ -1907,6 +1915,14 @@ class Defi(TenantModel):
+     cible_equipe = models.DecimalField(
+         max_digits=14, decimal_places=2, null=True, blank=True,
+         verbose_name="Cible d'équipe (optionnelle)")
++    # L5F958 (Reda, 02/01/2027) — une cible de CA se saisit HT ; « TTC » ne marque
++    # qu'une ligne d'avant la conversion, dont le montant d'origine est gardé.
++    base_saisie = models.CharField(
++        max_length=3, choices=[('TTC', 'TTC'), ('HT', 'HT')], default='HT',
++        editable=False, verbose_name='Base de la cible')
++    cible_ttc_origine = models.DecimalField(
++        max_digits=14, decimal_places=2, null=True, blank=True,
++        editable=False, verbose_name='Cible TTC avant conversion')
+     recompense = models.CharField(
+         max_length=300, blank=True, default='', verbose_name='Récompense')
+     actif = models.BooleanField(default=True)
+diff --git a/backend/django_core/apps/crm/serializers_clients.py b/backend/django_core/apps/crm/serializers_clients.py
+index 15a0afc3a14..d2b886b9aec 100644
+--- a/backend/django_core/apps/crm/serializers_clients.py
++++ b/backend/django_core/apps/crm/serializers_clients.py
+@@ -180,6 +180,11 @@ class DefiSerializer(serializers.ModelSerializer):
+         ]
+         read_only_fields = ['created_at']
+ 
++    def update(self, instance, validated_data):
++        if 'cible_equipe' in validated_data:  # L5F958 — ressaisie : l'ancien TTC ne vaut plus
++            instance.cible_ttc_origine = None
++        return super().update(instance, validated_data)
++
+ 
+ class VisiteExterneSerializer(serializers.ModelSerializer):
+     """T-TRACE — UNE trace de visite externe, lecture seule (voir
+@@ -671,6 +676,11 @@ class ObjectifCommercialSerializer(UniciteEn409Mixin, IdInconnu404Mixin,
+             'period_quarter': {'min_value': 1, 'max_value': 4},
+         }
+ 
++    def update(self, instance, validated_data):
++        if 'cible' in validated_data:  # L5F958 — ressaisie : l'ancien TTC ne vaut plus
++            instance.cible_ttc_origine = None
++        return super().update(instance, validated_data)
++
+     @extend_schema_field(serializers.CharField(allow_null=True))
+     def get_owner_nom(self, obj):
+         return getattr(obj.owner, 'username', None)
+diff --git a/backend/django_core/apps/crm/tests_acrm_ca_signe_version.py b/backend/django_core/apps/crm/tests_acrm_ca_signe_version.py
+index 67835602908..fe1236435e6 100644
+--- a/backend/django_core/apps/crm/tests_acrm_ca_signe_version.py
++++ b/backend/django_core/apps/crm/tests_acrm_ca_signe_version.py
+@@ -80,7 +80,7 @@ class CaSigneVersionTests(TestCase):
+             _devis_ouverts(self.company, [self.user.pk])
+             resp = api.get('/api/django/crm/equipes/statistiques/')
+         self.assertEqual(resp.status_code, 200, resp.content)
+-        self.assertEqual(total, self.attendu)
++        self.assertEqual(total, Decimal(str(self.v2.total_ht)))
+         fautives = [q['sql'] for q in ctx.captured_queries
+                     if '"etude_params"' in q['sql']
+                     and 'etude_params" ->' not in q['sql']]
+@@ -120,7 +120,10 @@ class CaSigneVersionTests(TestCase):
+         }
+ 
+     def test_revision_compte_v2_seule(self):
+-        for lecteur, valeur in self._lecteurs().items():
++        lus = self._lecteurs()
++        # L5F958 — le réalisé des objectifs est HT, les autres lecteurs TTC.
++        self.assertEqual(lus.pop('_ca_signe_mois'), Decimal(str(self.v2.total_ht)))
++        for lecteur, valeur in lus.items():
+             self.assertEqual(valeur.quantize(Decimal('0.01')),
+                              self.attendu.quantize(Decimal('0.01')), lecteur)
+             self.assertNotEqual(valeur.quantize(Decimal('0.01')),
+@@ -129,10 +132,10 @@ class CaSigneVersionTests(TestCase):
+ 
+     def test_parite_reporting(self):
+         from apps.reporting.pipeline import _devis_signes
+-        reporting = sum((Decimal(str(d.total_ttc)) for d in _devis_signes(
++        reporting = sum((Decimal(str(d.total_ht)) for d in _devis_signes(
+             {'company': self.company})), Decimal('0'))
+         self.assertEqual(reporting.quantize(Decimal('0.01')),
+-                         self.attendu.quantize(Decimal('0.01')))
++                         Decimal(str(self.v2.total_ht)).quantize(Decimal('0.01')))
+         self.assertEqual(
+             selectors._ca_signe_mois(
+                 self.company, [self.user.pk], today=self.today
+@@ -161,7 +164,7 @@ class CaSigneVersionTests(TestCase):
+             remise=Decimal('0'))
+         self.assertEqual(
+             selectors._ca_signe_mois(autre, [user.pk], today=self.today),
+-            Decimal(str(devis.total_ttc)))
++            Decimal(str(devis.total_ht)))
+ 
+     def test_v1_acceptee_revision_brouillon_reste_la_vente(self):
+         """AANA75 — V1 acceptée révisée en V2 BROUILLON = toujours LA vente
+@@ -181,7 +184,7 @@ class CaSigneVersionTests(TestCase):
+         total = selectors.ca_signe_periode(
+             self.company, [self.user.pk], self.today, self.today)
+         # lead du setUp (V2 seule) + la V1 en vigueur du lead « Brouillon ».
+-        attendu = self.attendu + Decimal(str(v1.total_ttc))
++        attendu = Decimal(str(self.v2.total_ht)) + Decimal(str(v1.total_ht))
+         self.assertEqual(total.quantize(Decimal('0.01')),
+                          attendu.quantize(Decimal('0.01')))
+         self.assertTrue(selectors._devis_compte_comme_signe(v1))  # repli exact
+diff --git a/backend/django_core/apps/crm/tests_acrm_objectifs_realise.py b/backend/django_core/apps/crm/tests_acrm_objectifs_realise.py
+index 95dd8afd542..8ab495a3f7d 100644
+--- a/backend/django_core/apps/crm/tests_acrm_objectifs_realise.py
++++ b/backend/django_core/apps/crm/tests_acrm_objectifs_realise.py
+@@ -78,7 +78,7 @@ class ObjectifsRealiseTests(TestCase):
+         objectif = self._objectif('ca_signe', '100000')
+         mes_equipes = selectors._ca_signe_mois(
+             self.company, [self.user.pk], self.today)
+-        self.assertEqual(mes_equipes, Decimal(str(self.accepte.total_ttc)))
++        self.assertEqual(mes_equipes, Decimal(str(self.accepte.total_ht)))
+         api = APIClient()
+         api.credentials(HTTP_AUTHORIZATION=(
+             f'Bearer {AccessToken.for_user(self.user)}'))
+diff --git a/backend/django_core/apps/crm/tests_l5f958_cibles_ht.py b/backend/django_core/apps/crm/tests_l5f958_cibles_ht.py
+new file mode 100644
+index 00000000000..480759220ce
+--- /dev/null
++++ b/backend/django_core/apps/crm/tests_l5f958_cibles_ht.py
+@@ -0,0 +1,104 @@
++"""L5F958 — les cibles de CA signé sont hors taxe ; celles d'avant sont
++converties une seule fois (Reda, 02/01/2027 : « Yes, convert existing »)."""
++from decimal import Decimal
++
++from django.apps import apps
++from django.contrib.auth import get_user_model
++from django.test import TestCase
++from rest_framework.test import APIClient
++from rest_framework_simplejwt.tokens import AccessToken
++
++from apps.crm.cibles_hors_taxe import convertir, retablir
++from apps.crm.models import Defi, ObjectifCommercial
++from apps.parametres.models import CompanyProfile
++from authentication.models import Company
++
++
++class CiblesHorsTaxeTests(TestCase):
++    def setUp(self):
++        self.societe = self._societe('L5F958 A', '20')
++        self.reduite = self._societe('L5F958 B', '10')
++        self.objectif = self._objectif(self.societe, '120000', 'ca_signe')
++        self.leads = self._objectif(self.societe, '40', 'nb_leads')
++        self.autre = self._objectif(self.reduite, '110000', 'ca_signe')
++        self.defi = Defi.objects.create(
++            company=self.societe, nom='D', metrique='ca_signe', base_saisie='TTC',
++            cible_equipe=Decimal('60000'), periode_debut='2026-12-01', periode_fin='2026-12-31')
++        self.sans_cible = Defi.objects.create(
++            company=self.societe, nom='S', metrique='ca_signe', base_saisie='TTC',
++            periode_debut='2026-12-01', periode_fin='2026-12-31')
++
++    def _societe(self, nom, tva):
++        societe = Company.objects.create(nom=nom)
++        profil = CompanyProfile.get(societe)
++        profil.tva_standard = Decimal(tva)
++        profil.save()
++        return societe
++
++    def _objectif(self, societe, cible, metric, **champs):
++        return ObjectifCommercial.objects.create(**{
++            'company': societe, 'metric': metric, 'cible': Decimal(cible),
++            'period_type': 'year', 'period_year': 2026, 'base_saisie': 'TTC', **champs})
++
++    def _photo(self):
++        return (list(ObjectifCommercial.objects.order_by('pk').values_list(
++                    'pk', 'cible', 'base_saisie', 'cible_ttc_origine')),
++                list(Defi.objects.order_by('pk').values_list(
++                    'pk', 'cible_equipe', 'base_saisie', 'cible_ttc_origine')))
++
++    def test_chaque_cible_au_taux_regle_de_sa_societe(self):
++        self.assertEqual(convertir(apps), 3)
++        objectifs, defis = self._photo()
++        self.assertEqual(objectifs, [
++            (self.objectif.pk, Decimal('100000.00'), 'HT', Decimal('120000.00')),
++            (self.leads.pk, Decimal('40.00'), 'HT', None),
++            (self.autre.pk, Decimal('100000.00'), 'HT', Decimal('110000.00'))])
++        self.assertEqual(defis, [
++            (self.defi.pk, Decimal('50000.00'), 'HT', Decimal('60000.00')),
++            (self.sans_cible.pk, None, 'HT', None)])
++
++    def test_un_second_passage_ne_change_rien(self):
++        convertir(apps)
++        photo = self._photo()
++        self.assertEqual(convertir(apps), 0)
++        self.assertEqual(self._photo(), photo)
++
++    def test_le_retour_arriere_rend_le_montant_au_centime(self):
++        ObjectifCommercial.objects.filter(pk=self.objectif.pk).update(cible='99999.97')
++        avant = self._photo()
++        convertir(apps)
++        self.assertEqual(retablir(apps), 3)
++        self.assertEqual(
++            [(pk, cible) for pk, cible, *_ in self._photo()[0]],
++            [(pk, cible) for pk, cible, *_ in avant[0]])
++        self.assertEqual([li[1] for li in self._photo()[1]], [li[1] for li in avant[1]])
++        # et la conversion se rejoue à l'identique.
++        self.assertEqual(convertir(apps), 3)
++
++    def test_une_societe_sans_profil_prend_le_defaut_du_reglage(self):
++        seule = self._objectif(Company.objects.create(nom='Sans profil'), '120000', 'ca_signe')
++        CompanyProfile.objects.filter(company=seule.company).delete()
++        convertir(apps)
++        seule.refresh_from_db()
++        defaut = CompanyProfile._meta.get_field('tva_standard').default
++        self.assertEqual(seule.cible, (Decimal('12000000') / (100 + defaut)).quantize(Decimal('0.01')))
++
++    def test_la_saisie_est_hors_taxe_et_efface_l_origine(self):
++        convertir(apps)
++        patron = get_user_model().objects.create_user(
++            username='l5f958', password='x', company=self.societe, role_legacy='admin')
++        api = APIClient()
++        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(patron)}')
++        url = '/api/django/crm/objectifs/'
++        cree = api.post(url, {'owner': patron.pk, 'metric': 'ca_signe', 'period_type': 'year',
++                              'period_year': 2027, 'cible': '300000'}, format='json')
++        self.assertEqual(cree.status_code, 201, cree.content)
++        self.assertEqual(cree.data['metric_display'], 'CA signé (MAD HT)')
++        neuve = ObjectifCommercial.objects.get(pk=cree.data['id'])
++        self.assertEqual((neuve.cible, neuve.base_saisie), (Decimal('300000.00'), 'HT'))
++        change = api.patch(f'{url}{self.objectif.pk}/', {'cible': '90000'}, format='json')
++        self.assertEqual(change.status_code, 200, change.content)
++        # Retour arrière : 90 000 HT saisis depuis, et non l'ancien 120 000 TTC.
++        retablir(apps)
++        self.objectif.refresh_from_db()
++        self.assertEqual(self.objectif.cible, Decimal('108000.00'))
+diff --git a/backend/django_core/apps/crm/tests_ntcrm5_forecast_rollup.py b/backend/django_core/apps/crm/tests_ntcrm5_forecast_rollup.py
+index b68f764c06c..c102e1a8201 100644
+--- a/backend/django_core/apps/crm/tests_ntcrm5_forecast_rollup.py
++++ b/backend/django_core/apps/crm/tests_ntcrm5_forecast_rollup.py
+@@ -45,7 +45,8 @@ class ForecastRollupTests(TestCase):
+     def test_ecart_vs_objectif_equipe_si_existe(self):
+         # Objectifs CA_SIGNE individuels des 3 membres, MÊME période — la
+         # cible d'équipe est leur somme (45000), comparée au total forecast
+-        # (60000, aucun filtre de periode ici -> tous les leads comptent).
++        # (60000 TTC soit 50000 HT, aucun filtre de periode ici -> tous les
++        # leads comptent). L5F958 — la cible est HT, l'écart aussi.
+         for com in self.coms:
+             ObjectifCommercial.objects.create(
+                 company=self.company, owner=com,
+@@ -56,7 +57,7 @@ class ForecastRollupTests(TestCase):
+         equipe_data = next(e for e in result['equipes'] if e['equipe_id'] == self.equipe.id)
+         self.assertEqual(equipe_data['cible_objectif'], Decimal('45000'))
+         self.assertEqual(
+-            equipe_data['ecart_vs_objectif'], Decimal('60000') - Decimal('45000'))
++            equipe_data['ecart_vs_objectif'], Decimal('50000') - Decimal('45000'))
+ 
+     def test_pas_dobjectif_ecart_none(self):
+         result = forecast_rollup(self.company)
+diff --git a/backend/django_core/apps/crm/tests_zsal3_equipes.py b/backend/django_core/apps/crm/tests_zsal3_equipes.py
+index 2fe62dcd99e..6561cc6ef82 100644
+--- a/backend/django_core/apps/crm/tests_zsal3_equipes.py
++++ b/backend/django_core/apps/crm/tests_zsal3_equipes.py
+@@ -131,9 +131,9 @@ class TestStatsEquipe(AssertQueryBudgetMixin, TestCase):
+         self.assertEqual(carte['pipeline_ouvert_count'], 2)
+         self.assertEqual(Decimal(carte['pipeline_ouvert_valeur']), Decimal('3600'))
+         self.assertEqual(carte['activites_en_retard'], 1)
+-        self.assertEqual(Decimal(carte['ca_signe_mois']), Decimal('6000'))
++        self.assertEqual(Decimal(carte['ca_signe_mois']), Decimal('5000'))
+         self.assertEqual(Decimal(carte['cible_ca_signe_mois']), Decimal('10000'))
+-        self.assertEqual(carte['avancement_pct'], 60.0)
++        self.assertEqual(carte['avancement_pct'], 50.0)
+         # Valeur pondérée > 0 et <= valeur brute (probabilité <= 1).
+         self.assertGreater(Decimal(carte['pipeline_pondere']), 0)
+         self.assertLessEqual(
+@@ -238,7 +238,7 @@ class TestStatsEquipe(AssertQueryBudgetMixin, TestCase):
+         self.assertEqual([vue_a[e2.pk][c] for c in montants], [None] * 5)
+         vue_dir = lire(directeur)
+         self.assertEqual(Decimal(vue_dir[e2.pk]['ca_signe_mois']),
+-                         Decimal('4800'))
++                         Decimal('4000'))
+         self.assertIsNotNone(vue_dir[e2.pk]['cible_ca_signe_mois'])
+ 
+ 
+diff --git a/backend/django_core/apps/reporting/mes_chiffres.py b/backend/django_core/apps/reporting/mes_chiffres.py
+index 61e0bccf85c..083f4d1bcf5 100644
+--- a/backend/django_core/apps/reporting/mes_chiffres.py
++++ b/backend/django_core/apps/reporting/mes_chiffres.py
+@@ -123,11 +123,10 @@ def _chiffres(company, personne, periode, comparaison):
+ 
+ 
+ def _cible_en_ttc(objectif):
+-    """Décision du 02/01/2027 : la cible se lit en HT. Les cibles déjà saisies
+-    l'ont été en TTC et ne se convertissent jamais en silence : elles restent
+-    « saisi TTC, à ressaisir » jusqu'à leur ressaisie, que le CRM notera dans
+-    ``base_saisie`` (colonne à créer, L5F958). Sans elle : TTC."""
+-    return getattr(objectif, 'base_saisie', 'TTC') != 'HT'
++    """Décision du 02/01/2027 : la cible se lit en HT. La migration ``crm`` 0169
++    a converti les anciennes ; une ligne encore marquée TTC ne se compare pas
++    et s'affiche « saisi TTC, à ressaisir »."""
++    return objectif.base_saisie != 'HT'
+ 
+ 
+ def _objectif(company, personne, jour):
+diff --git a/backend/django_core/apps/reporting/tests_mes_chiffres.py b/backend/django_core/apps/reporting/tests_mes_chiffres.py
+index f4d5b5d6d48..2d11471fbb3 100644
+--- a/backend/django_core/apps/reporting/tests_mes_chiffres.py
++++ b/backend/django_core/apps/reporting/tests_mes_chiffres.py
+@@ -2,7 +2,6 @@
+ objectif du CRM, portée (un collègue hors portée → 403), requêtes bornées."""
+ from datetime import date, timedelta
+ from decimal import Decimal
+-from unittest import mock
+ 
+ from django.db import connection
+ from django.test.utils import CaptureQueriesContext
+@@ -109,9 +108,9 @@ class MesChiffresTests(BaseChiffres):
+         self.commercial.save()
+         self.moi(self.commercial, attendu=403)
+ 
+-    def test_objectif_en_ht_et_cible_ttc_a_ressaisir(self):
+-        """Le réalisé est le signé HT de la carte ; une cible déjà saisie, en
+-        TTC, n'est ni convertie ni comparée tant qu'elle n'est pas ressaisie."""
++    def test_objectif_en_ht_contre_le_signe_de_la_carte(self):
++        """Le réalisé est le signé HT de la carte, la cible une saisie HT ; une
++        ligne encore marquée TTC n'est pas comparée."""
+         self.assertIsNone(self.moi(self.commercial)['objectif'])
+         commun = {'company': self.co, 'metric': 'ca_signe', 'period_year': 2026}
+         ObjectifCommercial.objects.create(
+@@ -130,12 +129,12 @@ class MesChiffresTests(BaseChiffres):
+         attendu = {'du': '2026-11-01', 'au': '2026-11-30', 'cible': '3000.00',
+                    'realise': '1500.00', 'base': 'HT'}
+         self.assertEqual(objectif, {
+-            **attendu, 'cible_base': 'TTC', 'reste': None, 'pct': None})
++            **attendu, 'cible_base': 'HT', 'reste': '1500.00', 'pct': 50.0})
+         self.assertEqual(self.cartes(self.commercial)['devis_signes']['montant'],
+                          objectif['realise'])
+-        with mock.patch.object(ObjectifCommercial, 'base_saisie', 'HT', create=True):
+-            self.assertEqual(self.moi(self.commercial)['objectif'], {
+-                **attendu, 'cible_base': 'HT', 'reste': '1500.00', 'pct': 50.0})
++        ObjectifCommercial.objects.update(base_saisie='TTC')
++        self.assertEqual(self.moi(self.commercial)['objectif'], {
++            **attendu, 'cible_base': 'TTC', 'reste': None, 'pct': None})
+ 
+     def test_relances_de_la_personne(self):
+         for owner, recul in ((self.commercial, 30), (self.commercial, 0), (self.collegue, 30)):
+diff --git a/frontend/src/components/MesEquipesCard.jsx b/frontend/src/components/MesEquipesCard.jsx
+index a9cf9cc7179..24e180dc37d 100644
+--- a/frontend/src/components/MesEquipesCard.jsx
++++ b/frontend/src/components/MesEquipesCard.jsx
+@@ -71,7 +71,7 @@ export default function MesEquipesCard() {
+                 </div>
+               </Link>
+               <Link to={`/ventes/devis?statut=accepte&equipe=${eq.id}`} className="block rounded-md hover:bg-accent/50">
+-                <div className="text-xs text-muted-foreground">CA signé (mois)</div>
++                <div className="text-xs text-muted-foreground">CA signé HT (mois)</div>
+                 <div className="font-medium tabular-nums text-foreground">
+                   {formatMAD(eq.ca_signe_mois, { decimals: 0 })}
+                   {eq.cible_ca_signe_mois && Number(eq.cible_ca_signe_mois) > 0
+diff --git a/frontend/src/components/MesEquipesCard.test.mjs b/frontend/src/components/MesEquipesCard.test.mjs
+index af60aba814a..43c3740a689 100644
+--- a/frontend/src/components/MesEquipesCard.test.mjs
++++ b/frontend/src/components/MesEquipesCard.test.mjs
+@@ -24,6 +24,7 @@ test('affiche pipeline ouvert, pondéré, activités en retard et CA signé vs c
+   assert.match(SRC, /pipeline_pondere/)
+   assert.match(SRC, /activites_en_retard/)
+   assert.match(SRC, /ca_signe_mois/)
++  assert.match(SRC, /CA signé HT \(mois\)/) // L5F958 — cible et réalisé hors taxe
+ })
+ 
+ test('Dashboard : monte MesEquipesCard en lazy + Suspense (jamais bloquant)', () => {
+diff --git a/frontend/src/features/crm/relances/equipe/TableauxEquipe.jsx b/frontend/src/features/crm/relances/equipe/TableauxEquipe.jsx
+index 44d3c999062..4dfd65d070c 100644
+--- a/frontend/src/features/crm/relances/equipe/TableauxEquipe.jsx
++++ b/frontend/src/features/crm/relances/equipe/TableauxEquipe.jsx
+@@ -123,7 +123,7 @@ function DialogueObjectif({ cible: ctx, periode, onFermer, onEnregistre }) {
+             <DialogDescription>{ctx.metrique.libelle} · {periode.libelle}</DialogDescription>
+           </DialogHeader>
+           <div className="space-y-1">
+-            <Label htmlFor="cockpit-cible">Cible</Label>
++            <Label htmlFor="cockpit-cible">{ctx.metrique.cle === 'ca_signe' ? 'Cible (MAD HT)' : 'Cible'}</Label>
+             <Input id="cockpit-cible" inputMode="decimal" step="any" value={valeur}
+                    onChange={(e) => setValeur(e.target.value)} autoFocus />
+           </div>
+diff --git a/frontend/src/pages/crm/CockpitEquipePage.test.jsx b/frontend/src/pages/crm/CockpitEquipePage.test.jsx
+index e3d92d9b19b..342858f9a1a 100644
+--- a/frontend/src/pages/crm/CockpitEquipePage.test.jsx
++++ b/frontend/src/pages/crm/CockpitEquipePage.test.jsx
+@@ -71,6 +71,17 @@ describe('CockpitEquipePage — AERR118', () => {
+     await waitFor(() => expect(deleteObjectif).toHaveBeenCalledWith(31))
+     expect(deleteObjectif).toHaveBeenCalledTimes(1)
+   })
++
++  it('L5F958 : la cible de CA signé se saisit hors taxe, et l’écran le dit', async () => {
++    const user = userEvent.setup()
++    render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
++    await screen.findByText('Octobre 2026')
++    const objectifs = screen.getByRole('region', { name: 'Objectifs' })
++    expect(within(objectifs).getByText('CA signé (MAD HT)')).toBeInTheDocument()
++    const ligne = within(objectifs).getAllByRole('row').find((r) => within(r).queryByText('Commerciale Test'))
++    await user.click(within(ligne).getAllByRole('button').at(-1))
++    expect(await screen.findByLabelText('Cible (MAD HT)')).toBeInTheDocument()
++  })
+ })
+ 
+ /* Gel : ce qui se lit avec 0, 1 et 3 personnes (formes = contrat committé,
+diff --git a/frontend/src/pages/crm/leads/CrmInsightsPanel.jsx b/frontend/src/pages/crm/leads/CrmInsightsPanel.jsx
+index 3efb60a8f1e..48e42926c51 100644
+--- a/frontend/src/pages/crm/leads/CrmInsightsPanel.jsx
++++ b/frontend/src/pages/crm/leads/CrmInsightsPanel.jsx
+@@ -158,7 +158,7 @@ export function MesChiffresCard({
+           {caSigne !== null && (
+             <div>
+               <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
+-                CA signé
++                CA signé TTC
+               </span>
+               <span className="font-display text-xl font-semibold tabular-nums">
+                 {formatMAD(caSigne, { decimals: 0 })}

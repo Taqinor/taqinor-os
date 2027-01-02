@@ -38,3 +38,7 @@ et choix écartés : `docs/audits/l5-reporting/decisions-a-poser.md`. Les numér
 **Rapport envoyé par WhatsApp (décision du 02/01/2027, rapportée par le bureau Ventes)**
 - Le lien ouvrait le rapport sans connexion, 7 jours. Réponse de Reda : « Require login ». Un lien de rapport mène à la connexion, puis au rapport
   pour un compte qui a le droit de le lire. Jamais de route publique à jeton pour un rapport envoyé.
+
+**Objectifs de CA (décision du 02/01/2027, rapportée par le bureau Ventes)**
+- « Yes, convert existing » : une cible de CA se saisit, se mesure et s'affiche HT ; celles d'avant sont converties UNE fois, au taux
+  `CompanyProfile.tva_standard` de la société. Remplace « il ressaisit les cibles ». Montrer l'avant et l'après à Reda avant le merge.

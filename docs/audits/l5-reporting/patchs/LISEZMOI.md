@@ -31,3 +31,26 @@ NON vérifié : CI GitHub, données réelles (le nombre de novembre attendu n'es
   Leur visiteur « sans connexion » héritait en fait de la session administrateur : il part maintenant d'une session vide.
 
 Joué le 02/01/2027 sur la pile locale avec le correctif : les deux étapes passent.
+
+## objectifs-hors-taxe.patch (L5F958)
+
+À appliquer APRÈS `devis-envoyes.patch` (il touche les mêmes fichiers). Contient une migration, `crm` 0169.
+
+**Avant le merge**, compte à blanc en production, en lecture seule, totaux par société seulement :
+
+```bash
+docker compose exec -T django_core python manage.py shell < docs/audits/l5-reporting/patchs/compter_cibles_ca.py
+```
+
+- **Saisie** : boîte « Cible (MAD HT) », métrique « CA signé (MAD HT) », carte « CA signé HT (mois) ».
+- **Conversion** : objectifs ET défis de CA signé, au taux de TVA réglé de chaque société ; sans profil, le défaut de ce même réglage.
+  La colonne `base_saisie` marque chaque cible : un second passage ne trouve plus rien. Le montant d'avant reste dans `cible_ttc_origine`.
+- **Retour arrière** : `migrate crm 0168` rend chaque montant au centime ; une cible saisie depuis en HT est portée en TTC.
+- **Réalisé** : HT net de l'option signée, comme « Mes chiffres ». L'écart du forecast se calcule en HT (le forecast, TTC, est ramené au taux standard).
+
+Joué le 02/01/2027 sur une vraie base locale : 120 000,00 devient 100 000,00 ; 99 999,97 devient 83 333,31 ; aller, retour et aller rendent
+les mêmes montants, le retour au centime. Empreintes de code de la scission du CRM : 0 écart avec Python 3.11, la version de la CI.
+Tests, avec les deux correctifs appliqués : CRM, Reporting, sémantique, paramètres, agent et commissions, 9 451 tests, 8 échecs. Les 8 mêmes
+échouent sur `main` nu sur cette machine (ni stockage de fichiers ni moteur PDF, et Python 3.13 pour deux empreintes de code). Écrans CRM,
+Reporting et accueil : 4 348 tests verts, puis 35 sur le cockpit avec le libellé HT. 23 contrats de couches tenus.
+NON vérifié : CI GitHub, nombre réel de cibles en production, écran dans un navigateur.
