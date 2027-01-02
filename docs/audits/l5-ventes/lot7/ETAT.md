@@ -5,7 +5,7 @@
   l'identique de `main` et le test `RelancesPage.telephone.test.jsx` est supprimé ; la feuille de style partagée du
   téléphone n'avait pas été touchée ici.
 - **Adresse e-mail du client** : vide dans la réponse des devis pour un rôle qui ne peut pas lire la fiche client et ses
-  coordonnées ; `client_a_email` (oui/non) pour tous. Preuve : `test_lot7_email_client_par_role.py` (huit rôles).
+  coordonnées ; `client_a_email` (oui/non) pour tous. Preuve : `test_email_scheduled.py` (huit rôles).
 - **Note d'historique après un e-mail** : `GET ventes/devis/<id>/historique/` et la réponse de `noter/` servent
   « envoyé (adresse masquée) » à un rôle qui ne peut pas lire la fiche client ; même règle pour l'échec d'envoi, pour
   « Réponse email reçue de … » et pour l'adresse du client tapée dans une note. Rien n'est réécrit en base.
