@@ -4,21 +4,23 @@ import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, ListChecks, Ma
 
 import { annulerGeste, lireAgenda, listerAgendasExternes, modifierTache, planifierTache, rouvrirTache, trancherTache } from '../../api/tachesApi'
 import { cocherTache } from '../../features/taches/horsligne/captureQueue'
-import { BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
+import { AvisFeries, BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
 import PlanifierSemaine, { chargeSuivie, resume as resumeJour } from '../../features/taches/agenda/PlanifierSemaine'
 import VueMois from '../../features/taches/agenda/VueMois'
 import CoquilleTaches, { EVENEMENT_SAISIR } from '../../features/taches/coquille/CoquilleTaches'
 import { proposerAnnuler } from '../../features/taches/lib/gestes'
 import { annulerEtRecaler } from '../../features/taches/lib/versions'
 import {
-  ABR_JOURS, ABR_MOIS, aujourdhuiIso, duree as dureeTexte, jourLong, jourNomme,
+  ABR_JOURS, ABR_MOIS, aujourdhuiIso, duree as dureeTexte, jourLong, jourNomme, texteRetard,
 } from '../../features/taches/lib/textes'
 import GrilleAgenda from '../../features/taches/ui/GrilleAgenda'
 import LigneTache from '../../features/taches/ui/LigneTache'
 import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
+import usePeutOuvrirLien from '../../features/taches/lib/usePeutOuvrirLien'
 import { retenirApercu, useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
 import VoletAPlacer from '../../features/taches/ui/VoletAPlacer'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
+import { heureMaroc } from '../../lib/dateLocale'
 import { frenchError } from '../../lib/frenchError'
 import { useIsMobile } from '../../ui/ResponsiveDialog'
 
@@ -50,7 +52,6 @@ const NAV = {
 }
 const MOIS_LONGS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre',
   'octobre', 'novembre', 'décembre']
-const deux = (n) => String(n).padStart(2, '0')
 
 // --- Dates (ISO `AAAA-MM-JJ`, calcul en UTC : aucune horloge cachée) ---------------------------
 
@@ -91,7 +92,7 @@ function pas(vue, jour, sens) {
 const HEURE_BASCULE_PLAN = 15
 function jourDePlanification(aujourdhui, horloge) {
   const jourSemaine = (new Date(versUtc(aujourdhui)).getUTCDay() + 6) % 7 // lundi = 0
-  const heures = horloge instanceof Date ? horloge.getHours() : 0
+  const heures = horloge instanceof Date ? Number(heureMaroc(horloge).slice(0, 2)) : 0
   const finDeSemaine = jourSemaine >= 4 || (jourSemaine === 3 && heures >= HEURE_BASCULE_PLAN)
   return finDeSemaine ? decaler(lundiDe(aujourdhui), 7) : aujourdhui
 }
@@ -124,6 +125,17 @@ const joursEntre = (du, au) => {
 const jourVide = (iso) => ({
   jour: iso, ouvre: true, ferie: false, toute_la_journee: [], sans_heure: [], blocs: [], echeances: [], externes: [], absent: true,
 })
+
+/** Les tâches de la veille qui passent minuit : « Toute la journée » et la grille les disent le lendemain aussi, comme le fait le
+ *  calendrier abonné (.ics). Jamais comptées ni listées deux fois : elles restent les tâches de la veille. */
+const finMinutes = (t) => Number(t.heure_debut.slice(0, 2)) * 60 + Number(t.heure_debut.slice(3, 5)) + (t.estimation_minutes || 30)
+const suitesDe = (veille) => (veille?.blocs ?? []).filter((t) => t.heure_debut && finMinutes(t) > 1440)
+const jusqua = (titre, minutes) => `${titre} · jusqu'à ${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+/** Un rendez-vous commencé avant `iso` : « {titre} · jusqu'à 02:00 », ou son seul titre s'il occupe encore tout ce jour-là. */
+const commenceAvant = (e, iso) => !e.journee_entiere && String(e.debut).slice(0, 10) < iso
+const titreSuite = (e, iso) => (String(e.fin).slice(0, 10) > iso ? e.titre : `${e.titre} · jusqu'à ${String(e.fin).slice(11, 16)}`)
+const externesDuMatin = (j) => (j.externes ?? []).filter((e) => e.journee_entiere || commenceAvant(e, j.jour))
+  .map((e) => (e.journee_entiere ? e : { ...e, titre: titreSuite(e, j.jour) }))
 
 // --- Mise à jour d'UNE ligne dans l'agenda chargé (jamais une relecture) ----------------------
 
@@ -189,7 +201,7 @@ const reconcilier = (setDonnees, tache) => {
 }
 
 function heureMaj(date = new Date()) {
-  return `${deux(date.getHours())}:${deux(date.getMinutes())}`
+  return heureMaroc(date)
 }
 
 // --- Morceaux d'écran -------------------------------------------------------------------------
@@ -250,17 +262,19 @@ function BandeJours({ dates, parJour, jour, aujourdhui, onChoisir }) {
 }
 
 function PuceJournee({ element }) {
-  if (element.url) {
+  const peutOuvrir = usePeutOuvrirLien()
+  const texte = element.en_retard_depuis ? `${element.titre} · ${texteRetard(element.en_retard_depuis)}` : element.titre
+  if (element.url && peutOuvrir(element.url)) {
     return (
       <a className="ag-tj-item erp" href={element.url}>
         <MapPin className="i i-16" aria-hidden="true" />
-        <span>{element.titre}</span>
+        <span>{texte}</span>
       </a>
     )
   }
   return (
     <span className="ag-tj-item erp ag-externe">
-      <span>{element.titre}</span>
+      <span>{texte}</span>
       <span className="ag-agenda">{element.agenda}</span>
     </span>
   )
@@ -269,15 +283,22 @@ function PuceJournee({ element }) {
 function ToutesLaJournee({ jour }) {
   const elements = [
     ...(jour.toute_la_journee ?? []).map((e) => ({ ...e, cle: `erp:${e.famille}:${e.id}` })),
-    ...(jour.externes ?? []).filter((e) => e.journee_entiere).map((e) => ({ ...e, cle: `ext:${e.cle}` })),
+    ...externesDuMatin(jour).map((e) => ({ ...e, cle: `ext:${e.cle}` })),
   ]
   const echeances = (jour.echeances ?? []).filter((t) => !(jour.blocs ?? []).some((b) => b.id === t.id))
-  if (!elements.length && !echeances.length) return null
+  const suites = jour.suites ?? []
+  if (!elements.length && !echeances.length && !suites.length) return null
   return (
     <div className="ag-tj" role="group" aria-label="Toute la journée">
       <div className="ag-tj-label">Toute la journée</div>
       <div className="ag-tj-items">
         {elements.map((e) => <PuceJournee key={e.cle} element={e} />)}
+        {suites.map((t) => (
+          <span key={`suite:${t.id}`} className="ag-tj-item" data-p={t.projet?.couleur || undefined}>
+            <i className="point" aria-hidden="true" />
+            <span>{jusqua(t.titre, finMinutes(t))}</span>
+          </span>
+        ))}
         {echeances.map((t) => (
           <span key={`ech:${t.id}`} className="ag-tj-item" data-p={t.projet?.couleur || undefined}>
             <i className="point" aria-hidden="true" />
@@ -292,7 +313,7 @@ function ToutesLaJournee({ jour }) {
 function EtatDuJour({ jour }) {
   if (jour.ferie) return <p className="ag-av-vide repos">Férié</p>
   if (!jour.ouvre) return <p className="ag-av-vide repos">Jour non travaillé</p>
-  const vide = !['toute_la_journee', 'sans_heure', 'blocs', 'echeances', 'externes'].some((k) => jour[k]?.length)
+  const vide = !['toute_la_journee', 'sans_heure', 'blocs', 'echeances', 'externes', 'suites'].some((k) => jour[k]?.length)
   return vide ? <p className="ag-av-vide">Rien ce jour-là</p> : null
 }
 
@@ -301,7 +322,7 @@ function ListeDuJour({ jour, aujourdhui, gestes }) {
   const taches = [...(jour.blocs ?? []), ...(jour.sans_heure ?? [])]
   const vus = new Set()
   const uniques = taches.filter((t) => (vus.has(t.id) ? false : vus.add(t.id)))
-  const externes = (jour.externes ?? []).filter((e) => !e.journee_entiere)
+  const externes = (jour.externes ?? []).filter((e) => !e.journee_entiere && !commenceAvant(e, jour.jour))
   return (
     <>
       <ToutesLaJournee jour={jour} />
@@ -352,7 +373,7 @@ function VueJourGrille({ jour, dates, parJour, aujourdhui, maintenant, gestes, p
       ) : null}
       <GrilleAgenda
         jours={[jour]} aujourdhui={aujourdhui} maintenant={maintenant} placement={placement} onDepot={onDepot}
-        onDeplacer={onDeplacer} choisi={choisi} creneauxLibres
+        onDeplacer={onDeplacer} choisi={choisi} creneauxLibres onGlisserBloc={gestes.glisserBloc}
         onCreneau={gestes.ajouter} onCocher={gestes.cocher} onOuvrir={gestes.ouvrir}
       />
     </>
@@ -380,7 +401,7 @@ function teteJour(j, aujourdhui, capacite) {
 /** Passe visuelle n° 59 — un jour de la Semaine (iPhone) montre `max` lignes (passé : 1, sinon 3) ; le reste se dit
  *  « +{n} » au bout de la dernière (maquette agenda-semaine.html `.ag-sj-l .plus`, comme le Mois). Passe visuelle n° 8 —
  *  la visite de l'ERP (Toute la journée) ouvre la liste : icône de lieu, sans heure. */
-function LignesDuJour({ lignes, max }) {
+function LignesDuJour({ lignes, max, onOuvrir }) {
   const montrees = lignes.slice(0, max)
   const reste = lignes.length - montrees.length
   return montrees.map((t, rang) => {
@@ -406,12 +427,13 @@ function LignesDuJour({ lignes, max }) {
       )
     }
     return (
-      <span key={t.id} className={t.statut === 'fait' ? 'ag-sj-l faite' : 'ag-sj-l'}>
+      <button key={t.suite ? `suite:${t.id}` : t.id} type="button" className={t.statut === 'fait' ? 'ag-sj-l tache faite' : 'ag-sj-l tache'}
+        onClick={() => { retenirApercu(t); onOuvrir(t) }}>
         <span className="h">{t.heure_debut ? t.heure_debut.slice(0, 5) : ''}</span>
         <i className="point" data-p={t.projet?.couleur || undefined} aria-hidden="true" />
         <span className="t">{t.titre}</span>
         {plus}
-      </span>
+      </button>
     )
   })
 }
@@ -423,25 +445,28 @@ function lignesSemaine(j) {
   const heureDe = (iso) => String(iso ?? '').slice(11, 16)
   const aLHeure = [
     ...(j.blocs ?? []).map((t) => ({ ...t, heure: t.heure_debut ? t.heure_debut.slice(0, 5) : '' })),
-    ...externes.filter((e) => !e.journee_entiere)
+    ...externes.filter((e) => !e.journee_entiere && !commenceAvant(e, j.jour))
       .map((e) => ({ externe: true, cle: e.cle, titre: e.titre, heure: heureDe(e.debut) })),
   ].sort((a, b) => (a.heure < b.heure ? -1 : a.heure > b.heure ? 1 : 0))
   return [
     ...(j.toute_la_journee ?? []).map((e) => ({ ...e, erp: true })),
-    ...externes.filter((e) => e.journee_entiere).map((e) => ({ externe: true, cle: e.cle, titre: e.titre, heure: '' })),
+    ...externesDuMatin(j).map((e) => ({ externe: true, cle: e.cle, titre: e.titre, heure: '' })),
+    ...(j.suites ?? []).map((t) => ({ ...t, suite: true, heure_debut: null, titre: jusqua(t.titre, finMinutes(t)) })),
     ...aLHeure,
     ...(j.sans_heure ?? []),
   ]
 }
 
-function SemaineListe({ jours, aujourdhui, capacite, onChoisir }) {
+function SemaineListe({ jours, aujourdhui, capacite, onChoisir, onOuvrir }) {
   return (
     <div className="ag-sem chiffres mobile-seul">
       {jours.map((j) => {
         const taches = [...(j.blocs ?? []), ...(j.sans_heure ?? [])]
         return (
-          <button key={j.jour} type="button" className={j.jour === aujourdhui ? 'ag-sj auj' : j.jour < aujourdhui ? 'ag-sj passe' : 'ag-sj'}
-            aria-current={j.jour === aujourdhui ? 'date' : undefined} onClick={() => onChoisir(j.jour)}>
+          <div key={j.jour} className={j.jour === aujourdhui ? 'ag-sj auj' : j.jour < aujourdhui ? 'ag-sj passe' : 'ag-sj'}
+            aria-current={j.jour === aujourdhui ? 'date' : undefined}>
+            {/* TT-56 — le jour entier est un bouton posé DESSOUS les lignes de tâche (jamais un bouton dans un bouton) */}
+            <button type="button" className="ag-sj-jour" aria-label={jourLong(j.jour)} onClick={() => onChoisir(j.jour)} />
             <span className="ag-sj-date">
               <small>{ABR_JOURS[new Date(versUtc(j.jour)).getUTCDay()]}</small>
               <b>{Number(j.jour.slice(8, 10))}</b>
@@ -452,10 +477,10 @@ function SemaineListe({ jours, aujourdhui, capacite, onChoisir }) {
               </span>
               {/* un jour passé dit ce qui y a été fait (« {n} faites ») : ses lignes sont ses faites */}
               {j.jour < aujourdhui
-                ? <LignesDuJour lignes={taches.filter((t) => t.statut === 'fait')} max={1} />
-                : <LignesDuJour lignes={lignesSemaine(j)} max={3} />}
+                ? <LignesDuJour lignes={taches.filter((t) => t.statut === 'fait')} max={1} onOuvrir={onOuvrir} />
+                : <LignesDuJour lignes={lignesSemaine(j)} max={3} onOuvrir={onOuvrir} />}
             </span>
-          </button>
+          </div>
         )
       })}
     </div>
@@ -468,12 +493,12 @@ function SemaineListe({ jours, aujourdhui, capacite, onChoisir }) {
  *  le reste se dit « +n » (touche : ouvre le jour). */
 const PUCES_PAR_JOUR = 2
 
-function PuceTache({ tache, echeance = false, onOuvrir }) {
+function PuceTache({ tache, echeance = false, libelle = null, onOuvrir }) {
   return (
     <button type="button" className={tache.statut === 'fait' ? 'ag-tj-item ag-tj-tache faite' : 'ag-tj-item ag-tj-tache'}
       data-p={tache.projet?.couleur || undefined} onClick={() => { retenirApercu(tache); onOuvrir(tache) }}>
       <i className="point" aria-hidden="true" />
-      <span>{echeance ? `${tache.titre} · échéance` : tache.titre}</span>
+      <span>{libelle ?? (echeance ? `${tache.titre} · échéance` : tache.titre)}</span>
     </button>
   )
 }
@@ -482,7 +507,8 @@ function CaseJourneeSemaine({ jour, nom, onOuvrir, onChoisir }) {
   const dejaLa = new Set([...(jour.blocs ?? []), ...(jour.sans_heure ?? [])].map((t) => t.id))
   const puces = [
     ...(jour.toute_la_journee ?? []).map((e) => <PuceJournee key={`erp:${e.famille}:${e.id}`} element={e} />),
-    ...(jour.externes ?? []).filter((e) => e.journee_entiere).map((e) => <PuceJournee key={`ext:${e.cle}`} element={e} />),
+    ...externesDuMatin(jour).map((e) => <PuceJournee key={`ext:${e.cle}`} element={e} />),
+    ...(jour.suites ?? []).map((t) => <PuceTache key={`suite:${t.id}`} tache={t} libelle={jusqua(t.titre, finMinutes(t))} onOuvrir={onOuvrir} />),
     ...(jour.sans_heure ?? []).map((t) => <PuceTache key={`sh:${t.id}`} tache={t} onOuvrir={onOuvrir} />),
     ...(jour.echeances ?? []).filter((t) => !dejaLa.has(t.id))
       .map((t) => <PuceTache key={`ech:${t.id}`} tache={t} echeance onOuvrir={onOuvrir} />),
@@ -542,7 +568,7 @@ function VueSemaine({
         <div className="ag-principal">
           {consigne}
           <GrilleAgenda
-            jours={jours} aujourdhui={aujourdhui} maintenant={maintenant} pas={60} nomsJours={noms} creneauxLibres
+            jours={jours} aujourdhui={aujourdhui} maintenant={maintenant} pas={60} nomsJours={noms} creneauxLibres onGlisserBloc={gestes.glisserBloc}
             ligneJournee={<LigneJourneeSemaine jours={jours} onOuvrir={gestes.ouvrir} onChoisir={onChoisir} />}
             placement={placement} onDepot={onDepot} onDeplacer={onDeplacer} onCreneau={gestes.ajouter} onCocher={gestes.cocher} onOuvrir={gestes.ouvrir}
           />
@@ -553,7 +579,7 @@ function VueSemaine({
           projetsOuverts aide="Touche une tâche, puis un jour." action={<BoutonPlanifier onClick={onPlanifier} />}
         />
       </div>
-      <SemaineListe jours={jours} aujourdhui={aujourdhui} capacite={capacite} onChoisir={onChoisir} />
+      <SemaineListe jours={jours} aujourdhui={aujourdhui} capacite={capacite} onChoisir={onChoisir} onOuvrir={gestes.ouvrir} />
     </>
   )
 }
@@ -816,6 +842,7 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
   const projet = params.get('projet')
   const vueLue = planifier ? 'semaine' : vue
   const periode = useMemo(() => periodeDe(vueLue, jour, aujourdhui), [vueLue, jour, aujourdhui])
+  const avecVeille = !planifier && (vue === 'jour' || vue === 'semaine')
   const [donnees, setDonnees] = useState(null)
   const [echec, setEchec] = useState(null)
   const [maj, setMaj] = useState('')
@@ -858,7 +885,8 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
   useEffect(() => {
     derniere.current += 1
     const rang = derniere.current
-    const requete = { du: periode.du, au: periode.au }
+    // Jour et Semaine lisent aussi la veille de leur lundi : ce qui passe minuit le dimanche se voit le lundi
+    const requete = { du: avecVeille ? decaler(periode.du, -1) : periode.du, au: periode.au }
     if (vueLue === 'semaine') requete.vue = 'semaine'
     if (projet) requete.projet = projet
     // parametres-requete: du, au, vue, projet
@@ -870,7 +898,7 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
     }).catch(() => {
       if (rang === derniere.current) setEchec(true)
     })
-  }, [periode.du, periode.au, vueLue, projet, relire])
+  }, [periode.du, periode.au, avecVeille, vueLue, projet, relire])
 
   const changer = useCallback((modifs) => {
     setParams((actuels) => {
@@ -880,12 +908,15 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
     }, { replace: true })
   }, [setParams])
 
-  const parJour = useMemo(() => Object.fromEntries((donnees?.jours ?? []).map((j) => [j.jour, j])), [donnees])
+  const parJour = useMemo(() => {
+    const lus = Object.fromEntries((donnees?.jours ?? []).map((j) => [j.jour, j]))
+    return Object.fromEntries(Object.entries(lus).map(([iso, j]) => [iso, { ...j, suites: suitesDe(lus[decaler(iso, -1)]) }]))
+  }, [donnees])
   const dates = useMemo(() => joursEntre(periode.du, periode.au), [periode.du, periode.au])
   const jours = dates.map((iso) => parJour[iso] ?? jourVide(iso))
   const gestesEcran = {
     ...gestes,
-    action: actions.surAction,
+    action: actions.surAction, glisserBloc: placement.poser, // TT-62
     cocher: (item) => {
       setErreurGeste('')
       gestes.basculer(item, item.statut !== 'fait').catch((err) => setErreurGeste(frenchError(err)))
@@ -995,6 +1026,8 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
       feuille={actions.feuille} selecteurProjet={actions.selecteurProjet} conflit={actions.conflit}
       contexteSaisie={vue === 'jour' ? { jour_prevu: jour } : null}>
       {/* R2-110 — les vues et la navigation sont UNE barre : une seule ligne au bureau, la grille remonte */}
+      {/* F15 — pas en vue Jour : la grille y commence haut (R2-110) ; les autres vues et Réglages le disent */}
+      {vue === 'jour' ? null : <AvisFeries feries={donnees?.feries_manquants} />}
       <div className="ag-barre-haute">
         <div className="ag-vues">
           <SegmenteVues vue={vue} onVue={(cle) => changer({ vue: cle })} />

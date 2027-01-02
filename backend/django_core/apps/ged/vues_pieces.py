@@ -7,11 +7,29 @@ from rest_framework.response import Response
 
 from apps.records.openapi import cible_requete_ou_400
 from apps.records.serializers import resolve_target
-from authentication.permissions import IsAnyRole
+from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
 
 from . import openapi as oa
+from .a_classer import a_classer
+from .deja_la import document_identique
 from .pieces_fiche import pieces_de_la_fiche
 from .recherche_pieces import rechercher
+
+
+def fiche_lisible(user, model, oid):
+    """(type, objet) de la fiche, ou 404 si ``user`` ne la voit pas."""
+    try:
+        return resolve_target(model, oid, user.company, user=user)
+    except ValueError as exc:
+        raise NotFound(str(exc)) from exc
+
+
+def fiche_demandee(request):
+    """La fiche nommée dans l'adresse (``model`` et ``id``)."""
+    model, oid = cible_requete_ou_400(request)
+    if not (model and oid):
+        raise ValidationError({'detail': 'Précisez la fiche (model et id).'})
+    return model, fiche_lisible(request.user, model, oid)
 
 
 @extend_schema(parameters=[oa.CibleObligatoire], responses=oa.PIECES)
@@ -19,13 +37,7 @@ from .recherche_pieces import rechercher
 @permission_classes([IsAnyRole])
 def pieces_fiche(request):
     """Pièces jointes et documents d'une fiche, en une liste, selon les droits."""
-    model, oid = cible_requete_ou_400(request)
-    if not (model and oid):
-        raise ValidationError({'detail': 'Précisez la fiche (model et id).'})
-    try:
-        _type, objet = resolve_target(model, oid, request.user.company, user=request.user)
-    except ValueError as exc:
-        raise NotFound(str(exc)) from exc
+    model, (_type, objet) = fiche_demandee(request)
     return Response(oa.PieceFiche(pieces_de_la_fiche(request.user, model.lower(), objet), many=True).data)
 
 
@@ -38,10 +50,25 @@ def recherche_pieces(request):
     lus.is_valid(raise_exception=True)
     criteres = {cle: valeur for cle, valeur in lus.validated_data.items() if valeur}
     if 'client' in criteres:
-        try:
-            _type, criteres['client'] = resolve_target(
-                'crm.client', criteres['client'], request.user.company, user=request.user)
-        except ValueError as exc:
-            raise NotFound(str(exc)) from exc
+        _type, criteres['client'] = fiche_lisible(request.user, 'crm.client', criteres['client'])
     total, lignes = rechercher(request.user, **criteres) if criteres else (0, [])
     return Response({'total': total, 'pieces': oa.PieceFiche(lignes, many=True).data})
+
+
+@extend_schema(responses=oa.A_CLASSER)
+@api_view(['GET'])
+@permission_classes([IsResponsableOrAdmin])
+def documents_a_classer(request):
+    """DT-54 — les documents sans fiche, pour ceux qui peuvent les relier."""
+    total, lignes = a_classer(request.user)
+    return Response({'total': total, 'documents': oa.DocumentAClasser(lignes, many=True).data})
+
+
+@extend_schema(parameters=[oa.EmpreinteDeFichier], responses=oa.DOCUMENT_IDENTIQUE)
+@api_view(['GET'])
+@permission_classes([IsAnyRole])
+def document_deja_la(request):
+    """DT-55 — le document visible qui a déjà ce contenu, s'il y en a un."""
+    lu = oa.EmpreinteDeFichier(data=request.query_params)
+    lu.is_valid(raise_exception=True)
+    return Response({'document': document_identique(request.user, lu.validated_data['empreinte'])})

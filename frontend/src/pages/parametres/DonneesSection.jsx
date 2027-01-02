@@ -27,6 +27,9 @@ import { useConfirmDialog } from '../../ui/confirm'
 import { frErrChamps } from '../../lib/frErr'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import useBrouillonGarde from './useBrouillonGarde'
+import useDroitsReglages from './useDroitsReglages'
+import useDroitMetier from '../../features/sav/useDroitMetier'
+import { PhraseLectureSeule } from './SectionEnregistrement'
 
 const frErr = (err, fallback = 'Une erreur est survenue. Réessayez.') => frErrChamps(err, fallback)
 
@@ -434,7 +437,7 @@ function champsNumeriquesPour(type) {
   return CHAMPS_FICHE
 }
 
-function FichesTechniques() {
+function FichesTechniques({ peutEcrire, peutSupprimer }) {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
   const { confirmDelete: confirmerSuppression } = useConfirmDialog()
   const [produits, setProduits] = useState([])
@@ -604,12 +607,12 @@ function FichesTechniques() {
               </td>
               <td className="px-3 py-2">
                 <div className="flex items-center justify-end gap-1">
-                  <IconButton size="md" variant="ghost" label="Modifier la fiche"
+                  {peutEcrire && <IconButton size="md" variant="ghost" label="Modifier la fiche"
                               onClick={() => commencerEdition(f)}>
                     <Pencil className="size-4" aria-hidden="true" />
-                  </IconButton>
-                  <BoutonSupprimerIcone size="md" variant="ghost" label="Supprimer la fiche"
-                                        onClick={() => supprimer(f)} />
+                  </IconButton>}
+                  {peutSupprimer && <BoutonSupprimerIcone size="md" variant="ghost" label="Supprimer la fiche"
+                                        onClick={() => supprimer(f)} />}
                 </div>
               </td>
             </tr>
@@ -618,7 +621,8 @@ function FichesTechniques() {
       )}
 
       {/* Ajout / édition d'une fiche */}
-      <div className="mt-3 flex flex-col gap-2 rounded-lg border border-border p-3">
+      {!peutEcrire && <div className="mt-3"><PhraseLectureSeule /></div>}
+      {peutEcrire && <div className="mt-3 flex flex-col gap-2 rounded-lg border border-border p-3">
         <div className="flex items-center justify-between">
           <span className="text-sm font-semibold">
             {editingId ? 'Modifier la fiche' : 'Nouvelle fiche'}
@@ -713,7 +717,7 @@ function FichesTechniques() {
             <Plus /> {editingId ? 'Enregistrer les modifications' : 'Ajouter la fiche'}
           </Button>
         </div>
-      </div>
+      </div>}
     </CarteContenu>
   )
 }
@@ -866,14 +870,16 @@ function RemplacementComposant() {
 
 export default function DonneesSection() {
   const navigate = useNavigate()
+  const { admin } = useDroitsReglages() // sessions d'inventaire, export : `IsAdminRole` au serveur
+  const peutEcrireStock = useDroitMetier('stock_modifier') // fiches et nomenclatures
   return (
     <div className="flex flex-col gap-4">
-      <InventaireSessions />
+      {admin && <InventaireSessions />}
       <KitExplosion />
-      <FichesTechniques />
+      <FichesTechniques peutEcrire={peutEcrireStock} peutSupprimer={admin} />
 
-      {/* Export / sauvegarde : surface existante (page dédiée). */}
-      <CarteContenu contenu="pt-4 sm:pt-5">
+      {/* Export / sauvegarde : surface existante (page dédiée, administrateur seul). */}
+      {admin && <CarteContenu contenu="pt-4 sm:pt-5">
         <SectionTitle label="Export & sauvegarde"
           icon={<><path d="M21 8v13H3V8" /><path d="M1 3h22v5H1z" /><path d="M10 12h4" /></>} />
         <p className="mb-3 text-[11.5px] text-muted-foreground">
@@ -885,16 +891,16 @@ export default function DonneesSection() {
           Ouvrir l&apos;export / sauvegarde
           <ExternalLink className="size-3.5" aria-hidden="true" />
         </Button>
-      </CarteContenu>
+      </CarteContenu>}
 
       {/* TP-43 — les gestes qui écrasent beaucoup de données : en bas, à part. */}
-      <section aria-labelledby="donnees-gestes-a-risque"
+      {peutEcrireStock && <section aria-labelledby="donnees-gestes-a-risque"
                className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
         <h3 id="donnees-gestes-a-risque" className="text-sm font-semibold text-destructive">
           Gestes à risque
         </h3>
         <RemplacementComposant />
-      </section>
+      </section>}
     </div>
   )
 }

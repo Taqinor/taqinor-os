@@ -4,13 +4,15 @@ import {
   attendreTache, classerErreur, creerProjet, listerTousLesProjets, marquerEssentiel, planifierTache,
   restaurerTache, supprimerTache, traiterLot,
 } from '../../../api/tachesApi'
+import { lireAgenda } from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
 import { MESSAGE_EN_FILE, enfilerReport } from '../horsligne/captureQueue'
 import { estEnLigne } from '../lib/enLigne'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
-import { annulerEtRecaler, versionDe } from '../lib/versions'
-import { aujourdhuiIso, heureDuConflit, jourCourt, jourNomme } from '../lib/textes'
-import SelecteurQuand, { QUAND_VIDE } from './SelecteurQuand'
+import { signalerEcrite } from '../lib/fiche'
+import { annulerEtRecaler, refusPerime, versionDe, versionVue, versionsVues } from '../lib/versions'
+import { corpsQuand, quandAffiche, aujourdhuiIso, heureDuConflit, jourCourt, jourNomme } from '../lib/textes'
+import SelecteurQuand, { ajouterJours } from './SelecteurQuand'
 
 /* ============================================================================
    Raccord F2 — LE gestionnaire des actions d'une ligne de tâche (menu ⋯ et gestes de `LigneTache`), partagé par
@@ -39,12 +41,63 @@ const CHAMPS_QUAND = ['jour_prevu', 'moment', 'heure_debut', 'quelque_jour']
 const capitale = (texte) => texte.charAt(0).toUpperCase() + texte.slice(1)
 const pris = (item, champs) => Object.fromEntries(champs.map((c) => [c, item[c] ?? null]))
 
-export function FeuilleAttente({ item, onValider }) {
+/** TT-78 — « Dans 3 jours » sans agenda (hors ligne, lecture refusée) : un samedi ou un dimanche glisse au lundi. */
+function dansTroisJours(aujourdhui) {
+  let jour = ajouterJours(aujourdhui, 3)
+  while ([0, 6].includes(new Date(`${jour}T00:00:00Z`).getUTCDay())) jour = ajouterJours(jour, 1)
+  return jour
+}
+
+/** TT-78 — quand relancer : le jour tapé, sinon `prevu` (l'attente déjà datée), sinon dans 3 jours, au premier jour
+ *  travaillé du compte (agenda). `actif` faux : rien n'est lu. */
+// eslint-disable-next-line react-refresh/only-export-components -- partagé avec la fiche, à côté de son champ
+export function useRelance(prevu, aujourdhui, actif = true) {
+  const [tapee, setTapee] = useState(null)
+  const [travaille, setTravaille] = useState(null)
+  useEffect(() => {
+    if (!actif || !estEnLigne()) return undefined
+    let vivant = true
+    const lire = async () => {
+      try {
+        const { data } = await lireAgenda({ du: ajouterJours(aujourdhui, 3), au: ajouterJours(aujourdhui, 16) })
+        const ouvre = (data?.jours ?? []).find((j) => j.ouvre)
+        if (vivant && ouvre) setTravaille(ouvre.jour)
+      } catch {
+        return // la proposition locale reste
+      }
+    }
+    lire()
+    return () => { vivant = false }
+  }, [actif, aujourdhui])
+  const proposee = travaille ?? dansTroisJours(aujourdhui)
+  const valeur = tapee ?? (prevu && prevu >= aujourdhui ? prevu : proposee)
+  return { valeur, proposee, choisir: setTapee }
+}
+
+export function ChampRelance({ id, relance, aujourdhui, onFin }) {
+  return (
+    <>
+      <label className="fiche-label" htmlFor={id}>Quand relancer ?</label>
+      <div className="puces">
+        <button type="button" className="puce" aria-pressed={relance.valeur === relance.proposee}
+          onClick={() => { relance.choisir(relance.proposee); onFin?.(relance.proposee) }}>
+          Dans 3 jours
+        </button>
+      </div>
+      <input id={id} type="date" className="champ chiffres" min={aujourdhui} value={relance.valeur}
+        onChange={(e) => relance.choisir(e.target.value)} onBlur={(e) => onFin?.(e.target.value)} />
+    </>
+  )
+}
+
+export function FeuilleAttente({ item, aujourdhui = aujourdhuiIso(), onValider }) {
   const [texte, setTexte] = useState(item.en_attente_de ?? '')
+  const relance = useRelance(item.statut === 'en_attente' ? item.jour_prevu : null, aujourdhui)
+  const datee = relance.valeur >= aujourdhui
   // R3-060 — la feuille fermée (Échap, croix, voile, retour arrière) avec un nom tapé et pas validé : il est enregistré
   // quand même (le toast « En attente de : … · Annuler » le dit) — jamais perdu en silence
   const etat = useRef({ texte: item.en_attente_de ?? '', envoye: false })
-  const valider = (t) => { etat.current.envoye = true; onValider(t) }
+  const valider = (t) => { etat.current.envoye = true; onValider(t, datee ? relance.valeur : relance.proposee) }
   const auDemontage = useRef(null)
   useEffect(() => {
     auDemontage.current = () => {
@@ -54,12 +107,13 @@ export function FeuilleAttente({ item, onValider }) {
   })
   useEffect(() => () => auDemontage.current?.(), [])
   return (
-    <form className="choisir-jour" noValidate onSubmit={(e) => { e.preventDefault(); if (texte.trim()) valider(texte.trim()) }}>
+    <form className="choisir-jour" noValidate onSubmit={(e) => { e.preventDefault(); if (texte.trim() && datee) valider(texte.trim()) }}>
       <p className="carte-source">{item.titre}</p>
       <label className="fiche-label" htmlFor="tch-attente-qui">De qui ou de quoi ?</label>
       <input id="tch-attente-qui" type="text" className="champ" maxLength={200} value={texte}
         onChange={(e) => { etat.current.texte = e.target.value; setTexte(e.target.value) }} />
-      <button type="submit" className="bouton plein large" disabled={!texte.trim()}>En attente</button>
+      <ChampRelance id="tch-attente-quand" relance={relance} aujourdhui={aujourdhui} />
+      <button type="submit" className="bouton plein large" disabled={!texte.trim() || !datee}>En attente</button>
     </form>
   )
 }
@@ -121,11 +175,14 @@ export function useActionsLigne({
 
   const echec = useCallback((err, defaire) => {
     defaire()
-    annoncer(frenchError(err))
+    const perime = refusPerime(err)
+    annoncer(perime ?? frenchError(err))
+    if (perime) signalerEcrite() // CONC — l'écran se relit
   }, [])
 
   const planifier = useCallback(async (item, quand, message, lockVersion = item.lock_version) => {
-    const corps = { ...QUAND_VIDE, ...quand, lock_version: lockVersion }
+    const corps = { ...corpsQuand(quand), lock_version: lockVersion }
+    const vu = pris(quandAffiche(corps, item, aujourdhui), CHAMPS_QUAND)
     if (!estEnLigne()) {
       try {
         await enfilerReport(item.id, corps)
@@ -133,11 +190,11 @@ export function useActionsLigne({
         annoncer(frenchError(err))
         return
       }
-      poser('planifier', item, pris(corps, CHAMPS_QUAND))
+      poser('planifier', item, vu)
       proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: message })
       return
     }
-    const defaire = poser('planifier', item, pris(corps, CHAMPS_QUAND))
+    const defaire = poser('planifier', item, vu)
     try {
       const { data } = await planifierTache(item.id, corps)
       setConflit(null)
@@ -158,9 +215,9 @@ export function useActionsLigne({
         })
         return
       }
-      annoncer(frenchError(err))
+      echec(err, () => {})
     }
-  }, [poser, annuler])
+  }, [poser, annuler, echec, aujourdhui])
   useEffect(() => { relancer.current = planifier }, [planifier])
 
   const reporter = useCallback((item) => {
@@ -171,13 +228,21 @@ export function useActionsLigne({
   const parLot = useCallback(async (item, action, valeurs, champs, message) => {
     const defaire = poser(action, item, champs, valeurs)
     try {
-      const { data } = await traiterLot({ ids: [item.id], action, valeurs })
+      const { data } = await traiterLot({ ids: [item.id], action, valeurs, ...versionsVues([item]) })
       const refus = (data?.refusees ?? []).find((r) => r.id === item.id)
-      if (refus) { defaire(); annoncer('Cette tâche a changé : rien n\'a été modifié.'); return }
+      if (refus) {
+        defaire()
+        annoncer(refus.raison === 'introuvable' ? 'Supprimée sur un autre écran.' : 'Cette tâche a changé : rien n\'a été modifié.')
+        signalerEcrite()
+        return
+      }
       proposerAnnuler({
         message,
         onAnnuler: data?.geste_id ? () => annuler(data.geste_id, item, defaire) : undefined,
       })
+      // la version d'après : sans elle, le geste suivant sur cette ligne serait refusé à tort
+      const version = data?.versions?.[item.id]
+      if (version != null) rappels.current.maj(item.id, { lock_version: version })
     } catch (err) {
       echec(err, defaire)
     }
@@ -202,11 +267,14 @@ export function useActionsLigne({
     }
   }, [deplacer])
 
-  const attendre = useCallback(async (item, texte) => {
+  const attendre = useCallback(async (item, texte, relancerLe) => {
     setFeuille(null)
-    const defaire = poser('attente', item, { statut: 'en_attente', en_attente_de: texte })
+    const defaire = poser('attente', item, {
+      statut: 'en_attente', en_attente_de: texte, jour_prevu: relancerLe, moment: '', heure_debut: null, quelque_jour: false,
+    })
     try {
-      const { data } = await attendreTache(item.id, { en_attente_de: texte })
+      const { data } = await attendreTache(item.id, { en_attente_de: texte, relancer_le: relancerLe, ...versionVue(item) })
+      if (data?.tache?.lock_version != null) rappels.current.maj(item.id, { lock_version: data.tache.lock_version })
       rappels.current.apresEcriture?.(data)
       proposerAnnuler({
         message: `En attente de : ${texte}`,
@@ -314,7 +382,7 @@ export function useActionsLigne({
       ),
     }
   } else if (feuille?.type === 'attente') {
-    feuilleProps = { ouverte: true, onFermer: fermer, titre: 'En attente de…', children: <FeuilleAttente item={item} onValider={(t) => attendre(item, t)} /> }
+    feuilleProps = { ouverte: true, onFermer: fermer, titre: 'En attente de…', children: <FeuilleAttente item={item} aujourdhui={aujourdhui} onValider={(t, le) => attendre(item, t, le)} /> }
   } else if (feuille?.type === 'priorite') {
     feuilleProps = {
       ouverte: true, onFermer: fermer, titre: 'Priorité',

@@ -81,6 +81,7 @@
 .tch .recherche-vue { display: flex; align-items: center; gap: 8px; }
 .tch .recherche-vue .bouton { flex: none; min-height: 44px; }
 .tch .aide-champ { margin: 4px 0 0; font-size: 0.8125rem; color: var(--tch-texte-doux); }
+.tch .aide-champ.vide-ligne { margin: 12px var(--tch-gouttiere) 0; }
 .tch .selecteur-quand { margin-top: 4px; }
 
 /* TCH83 — aperçu d'une liste collée (port de docs/taches/maquettes/ecrans-coeur.css) */
@@ -140,10 +141,11 @@
 .tch .fiche-titre-champ {
   display: block; width: 100%; min-height: 44px; margin: 4px 0 0; padding: 0; border: 0; background: transparent; color: var(--tch-texte);
   font: inherit; font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; letter-spacing: -0.01em; outline: none;
+  resize: none; overflow: hidden; overflow-wrap: anywhere;
 }
 /* Passe visuelle (ecran-fiche.html, ecrans-coeur.css « Fiche ») — UN seul titre : la barre de la feuille n'en
    répète aucun (l'en-tête garde ✕ à gauche, ☆ et ⋯ à droite) ; le nom du dialogue reste lu */
-.tch .fiche .feuille-entete .feuille-titre { visibility: hidden; }
+.tch .fiche .feuille-entete .feuille-titre { visibility: hidden; overflow: hidden; white-space: nowrap; }
 .tch .fiche-entete-actions {
   position: absolute; top: 24px; right: calc(var(--tch-gouttiere) - 10px); display: flex; align-items: center; height: 44px;
 }
@@ -344,6 +346,7 @@
 .tch .fiche-rappel-ligne { display: flex; align-items: center; justify-content: space-between; margin: 0; min-height: 44px; }
 .tch .fiche-lien { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; }
 .tch .fiche-lien a { color: var(--tch-accent); }
+.tch .fiche-attente span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .tch .bouton.destructif { color: var(--destructive); }
 /* R2-047 — « Supprimer « {titre} » ? » : sa propre ligne, pleine largeur ; les deux boutons l'un sous l'autre, le titre
    long se replie dans son bouton au lieu de pousser « Annuler » hors de l'écran */

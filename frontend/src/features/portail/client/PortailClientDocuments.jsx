@@ -5,6 +5,7 @@ import {
   Button, Card, EmptyState, Input, Spinner,
 } from '../../../ui'
 import { formatDate } from '../../../lib/format'
+import { photoReduite, SANS_REPONSE } from '../../lien/envoi'
 import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
 /* ============================================================================
@@ -57,7 +58,7 @@ export default function PortailClientDocuments() {
     setEnvoi(true)
     try {
       const corps = new FormData()
-      corps.append('fichier', fichier)
+      corps.append('fichier', await photoReduite(fichier))
       corps.append('type_document', typeDoc)
       if (libelle.trim()) corps.append('libelle', libelle.trim())
       await portailApi.documents.deposer(corps)
@@ -67,7 +68,7 @@ export default function PortailClientDocuments() {
       form.reset?.()
       charger()
     } catch (err) {
-      const d = err?.response?.data
+      const d = err?.response ? err.response.data : { detail: SANS_REPONSE }
       setErreurDepot(d?.detail
         || (d && Object.values(d).flat().join(' '))
         || "Le dépôt n'a pas abouti.")
@@ -110,7 +111,7 @@ export default function PortailClientDocuments() {
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((d) => (
-            <Card key={d.id} id={`document-${d.id}`} tabIndex={-1}
+            <Card as="li" key={d.id} id={`document-${d.id}`} tabIndex={-1}
                   className={`${CARTE_TROUVEE} flex flex-wrap items-start justify-between gap-3 p-4`}>
               <div>
                 <p className="font-medium">{d.nom}</p>
@@ -125,7 +126,7 @@ export default function PortailClientDocuments() {
                 ) : null}
               </div>
               <Button asChild variant="outline" size="sm">
-                <a href={portailApi.documents.telechargerUrl(d.id)}>
+                <a href={portailApi.documents.telechargerUrl(d.id)} aria-label={`Télécharger ${d.nom}`}>
                   Télécharger
                 </a>
               </Button>

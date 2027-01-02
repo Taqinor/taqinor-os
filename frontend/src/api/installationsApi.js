@@ -1,4 +1,5 @@
 import api from './axios'
+import { ENVOI_FICHIER } from '../features/lien/envoi'
 import { tourneeRapide } from '../features/offlinesync/lectureRapide'
 
 // Corps multipart d'une photo d'intervention (F7) ; geo = lat, lng,
@@ -878,6 +879,9 @@ const installationsApi = {
   // chantier_confirmation_date_pose.json) ; la page dit elle-même un refus.
   repondreDatePosePublique: (token, corps) =>
     api.post(`/public/installations/intervention/${token}/date-de-pose/`, corps, { suppressErrorToast: true }),
+  // PT-35 — panne signalée par le client (FormData : description, photo facultative).
+  signalerPannePublique: (token, corps) =>
+    api.post(`/public/installations/intervention/${token}/panne/`, corps, { suppressErrorToast: true, timeout: ENVOI_FICHIER.timeout }),
   // PT-18 — lien de suivi mort : demander un nouveau lien ; rien n'est saisi ni envoyé
   // d'autre que le jeton, et la réponse est la même que le dossier soit reconnu ou non.
   demanderNouveauLienPublic: (token) =>
@@ -907,6 +911,11 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/confirmation-date-pose/`, { suppressErrorToast: true }),
   confirmerDatePose: (id, date) =>
     api.post(`/installations/chantiers/${id}/confirmation-date-pose/`, { date }, { suppressErrorToast: true }),
+  // PT-12 (bureau, fiche) — la date annoncée au client (contrat chantier_prochaine_nouvelle.json) ; `null` la retire.
+  getProchaineNouvelle: (id) =>
+    api.get(`/installations/chantiers/${id}/prochaine-nouvelle/`, { suppressErrorToast: true }),
+  fixerProchaineNouvelle: (id, date) =>
+    api.post(`/installations/chantiers/${id}/prochaine-nouvelle/`, { date }, { suppressErrorToast: true }),
   // ACHT1903 (bureau, fiche) — photos proposées du chantier et décision (« accepter » / « retirer ») ;
   // contrat intervention_photos_client.json, `exemple_bureau`. L'écran dit le refus.
   getPhotosClientChantier: (id) =>

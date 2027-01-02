@@ -44,6 +44,9 @@ from core.champs_stricts import EntierStrict
 from core.parametres_requete import choix_ou_400
 from core.texte_libre import ignores
 
+from core.conflit_etat import ConflitEtat
+
+from .journal_lisible import NOMS_CHAMPS, libelle_import
 from .models import CompanyProfile, MessageTemplate, SettingsAuditLog
 from .models_documents import DEVIS_TEXT_KEYS, DocumentTemplates
 from .models_email import EmailTemplate
@@ -99,7 +102,59 @@ PROFILE_CONFIG_FIELDS = [
     # FG22 — politique de sécurité (réglages, pas de secret).
     'password_min_length', 'password_require_complexity',
     'lockout_max_attempts', 'lockout_duration_minutes', 'password_expiry_days',
+    'session_absolute_hours', 'session_idle_minutes', 'max_concurrent_sessions',
+    'step_up_actions', 'allow_device_trust', 'login_banner_text',
+    'audit_retention_days', 'dormant_days',
+    # TP-07 — réglages simples que l'export oubliait sans le dire.
+    'conditions_generales', 'forfaits_ci', 'bande_prix_kwc_ci', 'variante_pct',
+    'commission_mode', 'commission_valeur', 'referral_enabled',
+    'referral_reward', 'round_robin_leads_actif',
+    'round_robin_plafond_leads_ouverts', 'salles_vente_actif',
+    'apporteurs_actif', 'premier_contact_alerte_min',
+    'premier_contact_escalade_min', 'devis_auto_depuis_tunnel', 'seuil_mql',
+    'lead_sla_deassign_hours', 'rappel_pre_echeance_jours',
+    'escompte_pct_defaut', 'escompte_jours_defaut',
+    'tolerance_ecart_reglement', 'revue_factures_active',
+    'factures_immuables', 'credit_hold_actif', 'credit_hold_retard_jours',
+    'arrondi_caisse', 'comptabilite_auto_ecritures', 'dgi_export_actif',
+    'taux_horaire_sav', 'exiger_acompte_avant_planification',
+    'mode_garde_habilitation', 'signature_client_obligatoire',
+    'reserver_stock_bc', 'methode_reservation_stock',
+    'jours_alerte_peremption', 'stock_lots_series_actif',
+    'stock_colisage_actif', 'stock_scan_actif', 'double_optin_actif',
+    'pression_marketing_max_par_contact', 'pression_marketing_periode_jours',
+    'sunset_fenetre_jours', 'seuil_approbation_envoi_masse',
+    'langue_repli', 'langue_interface_verrouillee',
 ]
+
+_IDENTITE = "identité légale ou coordonnées : propres à une société"
+_PERSONNE = "désigne une personne de la société d'origine"
+_SERVEUR = "dépend d'un branchement du serveur"
+_LICENCE = "abonnement : réglé par l'éditeur"
+#: Champs du profil que l'export laisse de côté, chacun avec sa raison. Un
+#: champ nouveau qui n'est ni ici ni dans ``PROFILE_CONFIG_FIELDS`` échoue
+#: dans ``tests_journal_sensible``.
+PROFIL_NON_EXPORTE = {
+    **dict.fromkeys((
+        'nom', 'adresse', 'email', 'telephone', 'siret', 'tva_intra', 'ice',
+        'identifiant_fiscal', 'rc', 'patente', 'cnss', 'capital_social',
+        'forme_juridique', 'site_web', 'lien_avis_google', 'nif_cif',
+        'numero_declaration_cndp', 'adresse_rue', 'adresse_code_postal',
+        'adresse_ville', 'adresse_pays', 'adresse_provincia',
+        'adresse_comunidad_autonoma', 'devise_tenant', 'fuseau_horaire',
+        'timezone_affichage', 'logo_key', 'signature_key'), _IDENTITE),
+    **dict.fromkeys(('rib', 'banque', 'instructions_paiement'),
+                    "compte en banque : se saisit à l'écran, jamais par fichier"),
+    **dict.fromkeys((
+        'responsable_defaut_leads', 'responsable_leads_pro',
+        'default_installer'), _PERSONNE),
+    **dict.fromkeys((
+        'dgi_transmission_actif', 'dgi_transmission_provider',
+        'ocr_serie_provider', 'transcription_provider', 'photo_qa_provider',
+        'rto_annonce_heures'), _SERVEUR),
+    **dict.fromkeys(('plan', 'nb_sieges_max', 'essai_expire_le'), _LICENCE),
+    'envois_client_coupes': 'exporté à part (« envois_client_coupes »)',
+}
 
 
 def champs_textes_documents():
@@ -124,8 +179,10 @@ CONFIG_VERSION = 2
 def _serialize_profile(profile, request=None):
     if profile is None:
         return {}
-    return retirer({f: _jsonable(getattr(profile, f, None))
-                    for f in PROFILE_CONFIG_FIELDS}, request)
+    return retirer({**{f: _jsonable(getattr(profile, f, None))
+                       for f in PROFILE_CONFIG_FIELDS},
+                    'envois_client_coupes': list(
+                        profile.envois_client_coupes or [])}, request)
 
 
 def _serialize_document_templates(company):
@@ -258,28 +315,6 @@ def _ignorer(quoi, nom):
     _montrer('ignore', f'{quoi} « {nom or "sans nom"} » : non reconnu')
 
 
-#: Noms de champ montrés en français à l'aperçu.
-_MOTS = {
-    'corps_fr': 'texte français', 'corps_darija': 'texte darija',
-    'corps_en': 'texte anglais', 'corps_ar': 'texte arabe',
-    'sujet': 'objet', 'corps': 'texte', 'sujet_en': 'objet anglais',
-    'sujet_ar': 'objet arabe', 'libelle': 'libellé', 'actif': 'en service',
-    'enabled': 'en service', 'trigger_type': 'déclencheur',
-    'trigger_config': 'réglage du déclencheur', 'action_type': 'action',
-    'action_config': "réglage de l'action",
-    'requires_approval': 'accord demandé',
-    'approval_threshold': "seuil d'accord",
-}
-
-
-def _libelle_montre(field_label):
-    libelle = field_label.removesuffix(' — créé').removesuffix(' — créée')
-    tete, sep, champ = libelle.partition(' — ')
-    if not sep:
-        return tete
-    return f'{tete} : {_MOTS.get(champ, champ.replace("_", " "))}'
-
-
 _LISTES = {
     'roles': 'Rôles', 'message_templates': 'Modèles de message',
     'email_templates': "Modèles d'e-mail", 'statuts': 'Statuts',
@@ -298,7 +333,7 @@ def _lieu(champ):
     if reste:
         from .views_profile import _PROFILE_AUDIT_FIELDS
         morceaux.append(_PROFILE_AUDIT_FIELDS.get(
-            reste, _MOTS.get(reste, reste.replace('_', ' '))))
+            reste, NOMS_CHAMPS.get(reste, reste.replace('_', ' '))))
     return ', '.join(morceaux)
 
 
@@ -326,7 +361,7 @@ def _log_config_import_change(company, user, field, field_label, old, new,
         return
     _JOURNAL.get().effets.append([field, str(old), str(new)])
     if montre:
-        _montrer('cree' if cree else 'change', _libelle_montre(field_label))
+        _montrer('cree' if cree else 'change', libelle_import(field_label))
     SettingsAuditLog.log_change(
         company=company, user=user, section='config_import',
         field=field, field_label=field_label, old=old, new=new)
@@ -355,9 +390,16 @@ def _import_profile(company, data, overwrite, user=None, request=None):
     if not overwrite:
         return 0
     profile = CompanyProfile.get(company)
+    for f in sorted(set(data) & set(PROFIL_NON_EXPORTE)
+                    - {'envois_client_coupes'}):
+        _montrer('ignore', f'{_PROFILE_AUDIT_FIELDS.get(f, f)} : '
+                           f'{PROFIL_NON_EXPORTE[f]}')
     valeurs = {f: data[f] for f in PROFILE_CONFIG_FIELDS if f in data}
+    envois = _import_envois(company, profile, data, user)
     if not valeurs:
-        return 0
+        if envois:
+            profile.save(update_fields=['envois_client_coupes'])
+        return envois
     # APAR29 — les MÊMES validations que ``PATCH /parametres/update/`` : une
     # TVA négative ou une remise à 900 % n'entre plus par l'import.
     ser = CompanyProfileSerializer(
@@ -374,7 +416,30 @@ def _import_profile(company, data, overwrite, user=None, request=None):
         changed.append(f)
     if changed:
         profile.save()
-    return len(changed)
+    return len(changed) + envois
+
+
+def _import_envois(company, profile, data, user):
+    """D-PP-44 — les messages coupés : une ligne de journal par message, avec
+    les mots de la page « Ce que vos clients reçoivent »."""
+    if 'envois_client_coupes' not in data:
+        return 0
+    from .envois_clients import TITRES_COUPABLES
+    voulus = data['envois_client_coupes'] or []
+    if not isinstance(voulus, list) or not all(
+            isinstance(c, str) and c in TITRES_COUPABLES for c in voulus):
+        _refuser({'profile.envois_client_coupes': [
+            'Un des messages à couper ne se coupe pas ici.']})
+        return 0
+    avant, apres = set(profile.envois_client_coupes or []), set(voulus)
+    mots = {True: 'Coupé', False: 'En marche'}
+    for cle in sorted(avant ^ apres):
+        _log_config_import_change(
+            company, user, 'envois_client_coupes',
+            f'Message au client « {TITRES_COUPABLES[cle]} »',
+            mots[cle in avant], mots[cle in apres])
+    profile.envois_client_coupes = sorted(apres)
+    return int(avant != apres)
 
 
 def _import_document_templates(company, data, overwrite, user=None):
@@ -453,7 +518,9 @@ def _import_roles(company, rows, overwrite, user=None):
 
 
 def _import_message_templates(company, rows, overwrite, user=None):
-    from .views_messages import _unknown_placeholders, placeholders_autorises
+    from .views_messages import (
+        _accolade_seule, _unknown_placeholders, placeholders_autorises,
+    )
     valid = {c.value for c in MessageTemplate.Cle}
     created = updated = 0
     for i, r in enumerate(rows or []):
@@ -464,13 +531,18 @@ def _import_message_templates(company, rows, overwrite, user=None):
         # APAR30 — même liste blanche que l'écran Messages (APAR12).
         refuse = False
         for champ in MESSAGE_FIELDS:
+            if _accolade_seule(r.get(champ) or ''):
+                refuse = True
+                _refuser({f'message_templates[{i}].{champ}': [
+                    'Accolade seule ou mal fermée.']})
+                continue
             inconnus = _unknown_placeholders(r.get(champ) or '', cle)
             if inconnus:
                 refuse = True
                 _refuser({
                     f'message_templates[{i}].{champ}': [
-                        f'Placeholder non supporté : {", ".join(inconnus)}. '
-                        f'Placeholders autorisés : '
+                        f'Mot entre accolades non reconnu : {", ".join(inconnus)}. '
+                        f'Mots possibles : '
                         f'{" ".join(placeholders_autorises(cle)) or "aucun"}.']})
         if refuse:
             continue
@@ -540,9 +612,9 @@ def _import_email_templates(company, rows, overwrite, user=None):
                     EMAIL_TEMPLATE_PLACEHOLDERS.get(cle, [])) or 'aucun'
                 refuse = True
                 _refuser({f'email_templates[{i}].{champ}': [
-                    erreur or (f'Placeholder non supporté : '
-                               f'{", ".join(inconnus)}. Placeholders '
-                               f'autorisés : {autorises}.')]})
+                    erreur or (f'Mot entre accolades non reconnu : '
+                               f'{", ".join(inconnus)}. Mots '
+                               f'possibles : {autorises}.')]})
         if refuse:
             continue
         valeurs = {f: r.get(f, '') or '' for f in EMAIL_FIELDS if f in r}
@@ -621,7 +693,9 @@ def _import_automation_rules(company, rows, overwrite, user=None,
 
 def _import_statuts(company, rows, overwrite, user=None):
     from .serializers_statuses import StatutConfigSerializer
-    from .statuses_defaults import VALID_DOMAINES, default_keys
+    from .statuses_defaults import (
+        VALID_DOMAINES, default_keys, nom_du_statut,
+    )
     created = updated = 0
     for i, r in enumerate(rows or []):
         domaine = r.get('domaine')
@@ -651,7 +725,7 @@ def _import_statuts(company, rows, overwrite, user=None):
                 actif=ser.validated_data.get('actif', True))
             _log_config_import_change(  # APAR29 — créations journalisées
                 company, user, f'statut.{domaine}.{cle}',
-                f'Statut « {domaine}/{cle} » — créé', None,
+                f'{nom_du_statut(domaine, cle)} — créé', None,
                 ser.validated_data.get('libelle', ''), cree=True)
             created += 1
         else:
@@ -663,7 +737,7 @@ def _import_statuts(company, rows, overwrite, user=None):
             for k, v in new_vals.items():
                 _log_config_import_change(
                     company, user, f'statut.{domaine}.{cle}.{k}',
-                    f'Statut « {domaine}/{cle} » — {k}',
+                    f'{nom_du_statut(domaine, cle)} — {k}',
                     getattr(existing, k, None), v)
                 setattr(existing, k, v)
             existing.save(update_fields=['libelle', 'ordre', 'actif'])
@@ -745,6 +819,10 @@ def config_import(request):
     apercu = choix_ou_400(request, 'dry_run', ('0', '1')) == '1'
     attendue = request.query_params.get('empreinte')
     data = valider_corps(ConfigImportRequestSerializer, request)
+    # S-11 — un autre fichier JSON se lisait « rien à changer ».
+    if request.data and not set(data) - {'version'}:
+        raise ConflitEtat("Ce fichier n'est pas une configuration exportée "
+                          'depuis ces réglages.')
 
     user = request.user
     # APAR29 — TOUT-OU-RIEN : une valeur refusée annule l'import entier

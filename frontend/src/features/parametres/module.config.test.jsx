@@ -77,17 +77,15 @@ describe.each([
   })
 })
 
-/* ODY23(c) — /parametres/export : la ROUTE reste sans `roles` (authLoader,
-   préservé tel quel — cf. commentaire N97 en tête de fichier), seule la
-   VISIBILITÉ du menu est admin-only ; on ne peut donc pas asserter l'égalité
-   route.roles === navItem.roles comme les autres, juste l'existence. */
+/* /parametres/export — le serveur ne sert la page qu'à l'administrateur : la
+   route et le menu aussi (avant, tout compte ouvrait une page vide). */
 describe('parametres — module.config (ODY23(c) /parametres/export)', () => {
-  it('déclare /parametres/export en route (sans rôle, inchangé) ET en entrée de menu admin-only', async () => {
+  it('déclare /parametres/export en route ET en entrée de menu, administrateur seul', async () => {
     const { default: config } = await import('./module.config.jsx')
 
     const route = config.routes.find((r) => r.path === '/parametres/export')
     expect(route).toBeTruthy()
-    expect(route.roles).toBeUndefined()
+    expect(route.roles).toEqual(['admin'])
 
     const navItem = config.nav.items.find((i) => i.to === '/parametres/export')
     expect(navItem).toBeTruthy()

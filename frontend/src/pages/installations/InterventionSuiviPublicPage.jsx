@@ -15,8 +15,12 @@ import installationsApi from '../../api/installationsApi'
 // VX75 — tout horodatage passe par lib/format.js (jamais un toLocaleString nu).
 import { dateHeureMaroc, formatNumber } from '../../lib/format'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
+import PageBilingue from '../../features/lien/PageBilingue'
+import { useT } from '../../features/lien/langueLien'
+import { useSuivreFocus } from '../../features/lien/useSuivreFocus'
 import { usePagePublique } from './usePagePublique'
 import SuiviClient from '../../features/installations/client/SuiviClient'
+import PanneClient from '../../features/installations/client/PanneClient'
 import { titreOnglet } from '../../features/installations/client/titreOnglet'
 import { avecHorsLigne, estHorsLigne, PHRASE_HORS_LIGNE, TITRE_HORS_LIGNE } from '../../features/installations/client/horsLigne'
 
@@ -31,6 +35,11 @@ const fmtHeure = (iso) => {
 }
 
 export default function InterventionSuiviPublicPage() {
+  return <PageBilingue><PageDuLien /></PageBilingue>
+}
+
+function PageDuLien() {
+  const t = useT()
   const { token } = useParams()
   // fin-ecrans T2-2 — lecture sans toast global : la page dit elle-même la panne.
   const { etat, data, panne, erreur } = usePagePublique(lireSuivi, token)
@@ -46,10 +55,10 @@ export default function InterventionSuiviPublicPage() {
 
   if (etat === 'loading') {
     return (
-      <div className="chantiers-v2 ch-suivi">
+      <main className="chantiers-v2 ch-suivi">
         <EnteteRefus marque={null} />
-        <section className="ch-suivi__carte" aria-label="Chargement"><p role="status">Chargement…</p></section>
-      </div>
+        <section className="ch-suivi__carte" aria-label={t('Chargement')}><p role="status">{t('Chargement…')}</p></section>
+      </main>
     )
   }
 
@@ -62,17 +71,17 @@ export default function InterventionSuiviPublicPage() {
   if (etat === 'invalide' && panne) {
     const horsLigne = estHorsLigne(erreur) // PC4-06
     return (
-      <div className="chantiers-v2 ch-suivi">
+      <main className="chantiers-v2 ch-suivi">
         <EnteteRefus marque={marque} />
-        <section className="ch-suivi__carte" aria-label="Souci passager">
-          <h2 className="ch-suivi__h2">{horsLigne ? TITRE_HORS_LIGNE : 'Un souci de notre côté'}</h2>
-          <p role="alert">{horsLigne ? PHRASE_HORS_LIGNE : 'Un souci de notre côté, réessayez dans un instant.'}</p>
-          <p>Votre lien de suivi reste valable.</p>
+        <section className="ch-suivi__carte" aria-label={t('Souci passager')}>
+          <h1 className="ch-suivi__h2">{t(horsLigne ? TITRE_HORS_LIGNE : 'Un souci de notre côté')}</h1>
+          <p role="alert">{t(horsLigne ? PHRASE_HORS_LIGNE : 'Un souci de notre côté, réessayez dans un instant.')}</p>
+          <p>{t('Votre lien de suivi reste valable.')}</p>
           <button type="button" className="ch-suivi__reessayer" onClick={() => window.location.reload()}>
-            Réessayer
+            {t('Réessayer')}
           </button>
         </section>
-      </div>
+      </main>
     )
   }
 
@@ -90,25 +99,29 @@ export default function InterventionSuiviPublicPage() {
     return (
       <SuiviClient suivi={data.suivi_client}
         arrivee={apporte ? { en_route: enRoute, eta_minutes: data.eta_minutes, distance_km: data.distance_km } : null}
-        onRepondre={repondre} />
+        onRepondre={repondre}>
+        <PanneClient token={token} suivi={data.suivi_client} />
+      </SuiviClient>
     )
   }
 
   return (
-    <div className="chantiers-v2 ch-suivi">
+    <main className="chantiers-v2 ch-suivi">
       <EnteteRefus marque={null} />
       <section className="ch-suivi__carte" aria-label="Votre intervention">
-        <h2 className="ch-suivi__h2">Votre intervention</h2>
+        <h1 className="ch-suivi__h2">Votre intervention</h1>
         <InfosIntervention data={data} />
       </section>
-    </div>
+    </main>
   )
 }
 
 /* PT-18 (maquette Portail-TelLienExpire) — un appui demande un nouveau lien ; aucun
    numéro n'est saisi. La page ne sait pas, et ne dit pas, si le dossier est reconnu. */
 function LienMort({ token, marque }) {
+  const t = useT()
   const [envoi, setEnvoi] = useState('repos') // repos | encours | envoyee | echec
+  const zone = useSuivreFocus(envoi === 'envoyee')
 
   const demander = async () => {
     setEnvoi('encours')
@@ -121,48 +134,50 @@ function LienMort({ token, marque }) {
   }
 
   return (
-    <div className="chantiers-v2 ch-suivi">
+    <main className="chantiers-v2 ch-suivi">
       <EnteteRefus marque={marque} />
-      <section className="ch-suivi__carte ch-suivi__lien-mort" aria-label="Lien expiré">
+      <section ref={zone} className="ch-suivi__carte ch-suivi__lien-mort" aria-label={t('Lien expiré')}>
         <span className="ch-suivi__lien-mort-icone">
           {envoi === 'envoyee' ? <Check size={30} aria-hidden="true" /> : <Clock size={30} aria-hidden="true" />}
         </span>
         {envoi === 'envoyee' ? (
-          <div role="status">
-            <h1 className="ch-suivi__lien-mort-titre">Demande envoyée</h1>
-            <p>Si votre dossier est reconnu, la personne qui le suit vous renvoie un lien.</p>
+          <div role="status" data-suite="" tabIndex={-1}>
+            <h1 className="ch-suivi__lien-mort-titre">{t('Merci')}</h1>
+            <p>{t('Si ce lien est reconnu, la personne qui suit votre dossier est prévenue et vous renvoie un lien.')}</p>
+            <p>{t('Un lien plus récent vous a peut-être déjà été envoyé : regardez vos derniers messages.')}</p>
           </div>
         ) : (
           <>
-            <h1 className="ch-suivi__lien-mort-titre">Ce lien n&apos;est plus valide</h1>
-            <p role="alert">Il est trop ancien ou incomplet. Votre dossier, lui, ne change pas.</p>
+            <h1 className="ch-suivi__lien-mort-titre">{t("Ce lien n'est plus valide")}</h1>
+            <p role="alert">{t('Il est trop ancien ou incomplet. Votre dossier, lui, ne change pas.')}</p>
             <button type="button" className="ch-suivi__confirmer" disabled={envoi === 'encours'} onClick={demander}>
-              {envoi === 'encours' ? 'Envoi…' : 'Demander un nouveau lien'}
+              {t(envoi === 'encours' ? 'Envoi…' : 'Demander un nouveau lien')}
             </button>
             {envoi === 'echec' && (
-              <p role="alert">Votre demande n&apos;est pas partie. Réessayez dans un instant.</p>
+              <p role="alert">{t("Votre demande n'est pas partie. Réessayez dans un instant.")}</p>
             )}
             <p className="ch-suivi__lien-mort-suite">
-              Si votre dossier est reconnu, la personne qui le suit reçoit la demande et vous renvoie un lien.
+              {t('Si votre dossier est reconnu, la personne qui le suit reçoit la demande et vous renvoie un lien.')}
             </p>
           </>
         )}
       </section>
       <p className="ch-suivi__lien-mort-note">
         <ShieldCheck size={20} aria-hidden="true" />
-        <span>Le nouveau lien part au numéro déjà noté dans votre dossier. Aucun numéro ne vous est demandé ici.</span>
+        <span>{t('Le nouveau lien part au numéro déjà noté dans votre dossier. Aucun numéro ne vous est demandé ici.')}</span>
       </p>
-      <p className="ch-suivi__lien-mort-suite">Vous pouvez aussi répondre au message qui vous a apporté ce lien.</p>
-    </div>
+      <p className="ch-suivi__lien-mort-suite">{t('Vous pouvez aussi répondre au message qui vous a apporté ce lien.')}</p>
+    </main>
   )
 }
 
 // En-tête des pages de refus : la marque si le serveur l'a servie, sinon rien.
 function EnteteRefus({ marque }) {
+  const t = useT()
   return (
     <header className="ch-suivi__entete">
       {marque ? <span className="ch-suivi__marque">{marque}</span> : <span />}
-      <span className="ch-suivi__lead">Suivi de votre intervention</span>
+      <span className="ch-suivi__lead">{t('Suivi de votre intervention')}</span>
     </header>
   )
 }

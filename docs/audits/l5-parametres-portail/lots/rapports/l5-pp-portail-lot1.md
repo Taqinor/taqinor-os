@@ -1,6 +1,6 @@
-# Portail client, lots 1 à 7 : rapport (01/01/2027)
+# Portail client, lots 1 à 7 : rapport (01/01/2027, complété le 02/01/2027)
 
-Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune PR, rien en ligne. Aucune migration, aucune dépendance.
+Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune PR, rien en ligne. Aucune dépendance. Migrations : voir « Après les réponses ».
 
 | Tâche | État | SHA | Preuve |
 |---|---|---|---|
@@ -22,13 +22,222 @@ Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune P
 | PT-26 | fait | bec1c9e31c | `test_pt26_*` (`test_ntprt11_mes_factures.py`), `PortailClientFactures.test.jsx` |
 | PT-31 | fait | 5d78d8da43 | `test_adoc_devis_deux_options.py`, `PortailClientDevisOptions.test.jsx` |
 | PT-32 | fait | 91705988d1 | `PortailClientAccueil.test.jsx` |
-| PT-28 | réparation seule | 6f22dda389 | les 4 cartes s'ouvrent ; le bloc « À faire » : question D |
+| PT-28 | réparation (suite plus bas) | 6f22dda389 | les 4 cartes s'ouvrent ; le bloc « À faire » : question D |
 | PT-37 | fait | dfd799b1a6 | `PortailClientMesDonnees.test.jsx` ; rejoué au navigateur |
 | PT-36 | fait | 00b04672c5 | `DemandesTicketPortailAdmin.test.jsx` |
 | PT-23, PT-24 (`/payer`), PT-34 | non fait | | Facturation, Facturation, Ventes (signature) |
-| PT-24 (espace), PT-30, PT-33, PT-35 | non fait | | ajouts dans le portail à onglets, écartés par D-PP-1 et D-PP-10 : question D |
+| PT-24 (espace), PT-30, PT-33, PT-35 | fait ensuite | plus bas | pages par lien (D-PP-24) |
 
-## Choix faits, à connaître
+## Après les réponses du fondateur (D-PP-21 à D-PP-28)
+
+| Réponse | Tâche | État | SHA | Ce que la personne voit |
+|---|---|---|---|---|
+| A, D-PP-21 | PT-10 | fait | e223e5a9f2 | La page de connexion dit de contacter le bureau, qui renvoie l'accès (PT-06) |
+| B, D-PP-22 | PT-11 | fait | 862aa16fa2 | « Mes chantiers » montre la page de suivi ; l'ancien écran disparaît |
+| C, D-PP-23 | PT-12 | fait | 282f1cbd5c | « Prochaine nouvelle le … » si une personne a saisi la date ; elle est rappelée ce jour-là |
+| F, D-PP-26 | PT-25 | fait | 3261598d9a, 21cd3b777c | « J'ai effectué le virement » : date, montant, reçu facultatif ; aucun paiement créé, la facture reste due |
+| D, D-PP-24 | PT-35 | fait | 7652b03207, 07d233970a | Panne avec photo depuis le lien de suivi, suivi de la demande, réponse du client et du bureau |
+| D | PT-24 (espace) | fait | c933d74008 | « Votre dossier » (`/dossier/<jeton>`) : factures, paiements reçus, reste à payer, coordonnées bancaires, PDF |
+| D | PT-28 | fait | 1510f2a9f6 | « À faire de votre côté » : devis à signer, facture à régler, ou « Rien pour le moment » |
+| D | PT-30 | fait | 27bfcb14d1 | « Vos documents » : devis signé, reçus, documents partagés, durées de garantie saisies |
+| D | PT-33 | fait | 2ab940b05f | « Demander une modification » ou « Refuser », avec la raison ; le devis ne change pas de statut |
+| E, D-PP-25 | PT-29 | rien à construire | | La barre défile |
+| G, D-PP-27 | PT-39, 51 | fait | a99fea3568 | Plus de « Nous revenons vers vous rapidement » (espace client et espace partenaire, même phrase) |
+| H, D-PP-28 | PT-41, 42 | construit, **caché** | 16e57c0b25 | Page de suivi, lien mort, panne, suivi de la demande et « Votre dossier » en arabe |
+| I | PT-13 | inchangé | | Phrase neutre |
+
+### À faire au bureau de la campagne
+- **Arabe à relire** : toutes les phrases sont dans `l5-pp-portail-arabe-a-relire.md` (même dossier), avec une colonne pour corriger. Écrites par Claude, relues par personne. Aucun client ne voit le bouton tant que `ARABE_RELU` vaut `false` (`features/lien/langueLien.js`) ; pour relire à l'écran, ajouter `?langue=ar` à un lien.
+- **Migrations**, additives : `portail/0012` (avis de virement) et `portail/0013` (lien « Votre dossier »).
+- **Garde rouge, à trancher au pliage** : `check_forme_code.py` refuse la ligne ajoutée à `scripts/tenant_view_allowlist.txt` (`ticket_public_repondre`). C'est une page à jeton : le ticket vient du jeton et tout ce qui est écrit prend la société de ce ticket. Je n'ai pas contourné la garde ; la ligne demande votre accord.
+
+### Choix faits, à connaître
+- **« Votre dossier » est un lien séparé** du lien de suivi, parce qu'il montre des montants : D-CHL5-47 reste vraie pour le suivi, qui ne mène pas à « Votre dossier ». Ouvert 30 jours (D-PP-12), un seul lien ouvert par client, créé, prolongé ou fermé depuis la fiche client par un responsable ou le Directeur (D-PP-20). Le bureau envoie le lien lui-même.
+- Un devis signé s'ouvre depuis ce lien même si sa page de devis demande un code de lecture. La réponse à un devis protégé par code se donne, elle, sur la page du devis.
+- « Lire et signer » n'apparaît que si un lien de devis est déjà ouvert : aucun n'est créé. « Visite d'abord » est respecté.
+- **Photos** : les anciennes routes de photos de l'espace client sont retirées, elles servaient des photos non relues par le bureau.
+- **Panne** : le lien de suivi se ferme après le dossier complet (D-PP-9). Plus tard, le client passe par l'étiquette de l'équipement, son espace ou un lien renvoyé.
+- **Ajouts dans des fichiers de Ventes** : lecture des factures et règlements (`selectors_portail.py`), réponse du client (`services.py`, `domain/declin_client.py`, `activity.py`). `/payer`, la page du devis et la signature ne changent pas.
+
+### Vérifié le 02/01/2027
+- Django : `apps.portail` 557 tests OK ; `apps.sav` et page de suivi 1 308 tests OK. `vitest` (portail, liens, chantiers, SAV, fiche client, routeur) : 4 470 verts. `node --test "src/**/*.test.mjs"` : 4 584 verts, 0 échec, 3 sautés.
+- `backend-lint-fast` : 59 gardes OK. Contrats d'API, schéma, `lint-imports`, migrations, `eslint` : OK. `check_forme_code.py` : le seul constat ci-dessus.
+- Navigateur, serveur simulé : « Votre dossier » en français et les pages par lien en arabe, à 360 et 1440 px, sans débordement ; aucun mot français hors noms, références et textes saisis.
+
+### Non vérifié
+- Toute la suite Django, les tests de bout en bout et l'ERP complet avec de vraies données.
+
+### Vu hors du lot, non touché
+- « Nous vous recontactons très vite » sur la page du devis : Ventes.
+- Restent en français : compte rendu d'intervention, page de l'étiquette d'équipement, `/payer`, page du devis, nom d'un document partagé (écrit par le bureau), bouton « Choisir un fichier » (langue du téléphone).
+
+## La vie d'un client, jouée au navigateur (02/01/2027)
+
+Vrai serveur, vraie base d'essai, cliente inventée (Nadia Alaoui), à 390 et 1440 px. Joué : accès reçu et première connexion ; suivi avant, en route, pendant et après la pose ; autre date proposée ; panne avec photo, puis réponse ; lien mort, nouveau lien demandé, refait par le bureau et rouvert ; facture et devis signé lus en PDF ; virement annoncé avec date, montant et reçu ; modification de devis demandée. Puis en arabe, au téléphone : date proposée puis gardée, panne avec photo et réponse, virement avec reçu, modification de devis, lien mort et nouveau lien demandé ; tout passe et les réponses s'affichent en arabe. À 1440 px, l'arabe a été lu, sans rejouer les gestes. Aucun débordement, aucune erreur de page. Captures : `captures-vie-client/`.
+
+| N° | Constat | État | SHA |
+|---|---|---|---|
+| VC-1 | Après l'assemblage avec `l5-pp/pr3-lots`, annoncer un virement répondait une erreur 500 : la fonction de notification avait changé de forme | corrigé | b453ae689b |
+| VC-2 | Une panne neuve prévenait deux fois le bureau (« ticket ouvert » et « le client a répondu ») | corrigé | f28d6733af |
+| VC-3 | La même panne signalée de nouveau dans les 24 h, après clôture, rendait le ticket clos : la page disait « enregistrée » et personne n'était prévenu. Elle ouvre maintenant un nouveau ticket | corrigé | 2ffe046215 |
+| VC-4 | Virement annoncé : « À faire » demandait encore de régler la facture, et « Payer par virement » restait proposé, au risque d'un double paiement (capture 2, première colonne) | corrigé | a11108c94d |
+| VC-5 | Un devis sans lien ouvert proposait de le refuser sans dire comment le lire. La page dit « Pour le lire, demandez-nous son lien. » | corrigé | a11108c94d |
+| VC-6 | En arabe : message écrit en français avec son point du mauvais côté, « (Photo jointe) » non traduit, jour séparé de son mois, virgule latine (capture 2, dernière colonne) | corrigé | f28d6733af |
+| VC-7 | Portail à onglets : titre, texte et première carte se touchaient (capture 3). Même coquille pour les portails fournisseur et partenaire | corrigé | c7ed2b369c |
+| VC-8 | L'accueil du portail à onglets dit « Tickets SAV ouverts : 0 » alors que la panne signalée par lien est ouverte : il ne compte que les demandes faites dans le portail | question J | |
+
+Les trois ajouts du bureau ont été regardés sur l'ERP : lien « Votre dossier » (fiche client), lecture par le client (note de ticket), « Prochaine nouvelle » (fiche chantier). Rien à corriger.
+
+### Demandes précises aux propriétaires
+- **Facturation, écran Factures** : la notification mène à la bonne ligne, mais rien n'y dit qu'un virement est annoncé. Montrer sur la ligne « Virement annoncé : 9 072,00 MAD le 31/12/2026 » et le reçu. Données : `AvisVirementPortail` ; le reçu est déjà une pièce jointe de la facture.
+- **Facturation, PDF de facture** : pour une seule ligne, le RIB passe seul en page 2 ; les montants s'écrivent « 9072.00 MAD » au lieu de « 9 072,00 MAD » ; une barre « | » reste devant le RIB en bas de page.
+- **Stock** : l'e-mail d'accès du portail fournisseur (`stock/services.py`) n'a pas été repris par PT-05.
+- **Bureau de la campagne** : l'ordre des types de tâches est corrigé (`d7cb12304e`, fusionné ici).
+
+### Nouvelle question
+| | Tâche | Question | Options | Conseillé |
+|---|---|---|---|---|
+| J | VC-8 | Le portail à onglets doit-il montrer les pannes signalées par lien ? | 1. oui, dans le compteur et l'onglet SAV ; 2. non, retirer le compteur ; 3. laisser | **1** : sinon le client lit « 0 » alors que sa panne est ouverte. Petit ajout, mais D-PP-1 dit de ne plus développer ce portail |
+
+### Vérifié, et limites
+- Après corrections : Django `apps.portail`, `apps.sav` et lien de suivi 1 866 tests OK ; `vitest` (portail, liens, SAV, chantiers, fiche client, routeur) 4 590 verts. VC-2 à VC-6 rejoués sur le vrai serveur.
+- Base d'essai créée sans rejouer les migrations. Aucun e-mail n'est parti : le message d'accès a été intercepté, puis son mot de passe a servi à la première connexion.
+- Navigateur : Chromium seulement, ni Safari ni vrai téléphone.
+
+## Trois autres clients, tous les liens, et les tâches restantes (02/01/2027, suite)
+
+### 1. Trois profils joués au navigateur
+Société à deux chantiers et deux contacts (Atlas Textile) ; client dont le chantier est annulé ; client dont le bureau a retiré l'accès.
+
+| N° | Constat | État | SHA |
+|---|---|---|---|
+| VC-9 | Un lien contenant un caractère nul (`%00`) rend une erreur 500 sur presque toutes les adresses publiques. Rien ne fuit | demande au bureau | |
+| VC-10 | Accès retiré par le bureau : le lien « Votre dossier », avec ses montants, restait ouvert. Il se ferme avec l'accès. Un client anonymisé n'a plus de dossier non plus | corrigé | 673e4ab3d1 |
+| VC-11 | Deux chantiers : deux pages de suivi identiques. Chacune dit son lieu (« · Tanger »), comme les garanties du dossier (capture 5) | corrigé | 673e4ab3d1 |
+| VC-12 | La page d'un ticket au lien mort ne disait pas quoi faire (capture 6) | corrigé | 903dda21dc |
+| VC-13 | Trop de visites en une minute étaient annoncées comme un lien mort. La page parle maintenant d'un souci passager | corrigé | 903dda21dc |
+| VC-14 | « Régénérer le jeton » promettait de couper d'anciens liens, mais plus aucune page ne lit ce jeton. Bouton retiré | corrigé | 0f9ff9f199 |
+| VC-15 | Pour ouvrir un accès, la liste ne montrait que le nom de famille : deux « Chraibi » semblables, donc un risque d'ouvrir le mauvais dossier. Prénom et e-mail (ou téléphone) ajoutés | corrigé | 0f9ff9f199 |
+| VC-16 | Pose planifiée et « Donner des nouvelles » : le message prêt ne contient pas le lien de suivi | demande à Chantiers | |
+
+- **Contact sans montants** : la page de suivi n'en porte aucun, et les messages du chantier vont au contact sur place avec ce seul lien. Dans le portail à onglets, un membre invité en « lecture » voit au contraire toutes les factures et les devis : question K.
+- **Chantier annulé** : page neutre, et « Demander un nouveau lien » crée une tâche « chantier annulé, appelez le client ». Le dossier demande toujours de régler la facture : question L.
+- **Accès retiré** : connexion et dossier fermés, lien de suivi ouvert (D-PP-9, aucun montant).
+
+### 2. Chaque page par lien avec un mauvais jeton
+Jeton inconnu ou mal formé : même refus neutre partout (404, sauf VC-9), sans nom ni montant. Ci-dessous, lien **mort** (expiré, annulé, fermé ou déjà utilisé) comparé à lien **inconnu**.
+
+| Page | Lien mort | Différent d'inconnu ? |
+|---|---|---|
+| Suivi, « Votre dossier », compte rendu, invitation, pré-visite | 404 | non |
+| Espace fournisseur, dépôt d'un tiers, document partagé, questionnaire | 404 | non |
+| Proposition (données), acte signé | 404 | non (acte : lu dans le code) |
+| `/payer`, expiré | 200, **référence** à l'écran, **montant** dans la réponse | **oui, fuite** |
+| `/payer`, réglé | 200, **référence et nom complet du client** | **oui, fuite** |
+| `/rdv` | « a expiré », « créneau déjà réservé » | oui, sans donnée |
+| GED : partage, dépôt, signature, signataire | 410 au lieu de 404 | oui, sans donnée |
+| Tableau de bord partagé, discussion, équipement retiré | 410 | oui (lu dans le code) |
+| Salle de vente | éteinte par réglage, 404 | 410 si allumée (lu dans le code) |
+
+Autre société : par un lien d'une société, les factures, devis et documents d'une autre société ou d'un autre client rendent 404, en lecture comme en écriture. Un jeton de suivi n'ouvre pas le dossier, ni l'inverse. Le bureau d'une société ne lit ni ne coupe les liens d'une autre.
+
+### 3. Tâches B, C, D restantes
+
+| Tâche | État | SHA | Ce qui a changé |
+|---|---|---|---|
+| PT-38 | fait | 903dda21dc | Après une coupure, « Réessayer » et le texte saisi reste |
+| PT-40 | fait | be995e446d, 318f899272 | Nom, adresse et téléphone de la société sur les pages de suivi, dossier, compte rendu et ticket ; rien de vide. `/payer` : à Facturation |
+| PT-44 | fait | ea75ddd904 | Nouvel onglet « Liens envoyés » (capture 4) : demandes de nouveau lien en tête, renvoi en deux touches, copier, couper |
+| PT-45 | fait, sauf paiement | ea75ddd904 | Première et dernière ouverture du suivi et du dossier. L'heure seulement, ni adresse ni appareil |
+| PT-46 | vu, en partie | | Messages prêts avec lien : devis, rappel de pose, compte rendu, réception, facture. Sans lien : VC-16 |
+| PT-47 | fait | 0f9ff9f199 | « Ouvert » veut dire que le client peut se connecter ; sinon « Pas encore ouvert » |
+| PT-48 | fait | 0f9ff9f199 | La page d'administration parle en phrases simples |
+| PT-52 | vu, en partie | | Suivi et dossier (factures comprises) s'ouvrent sans connexion. Proposition non prouvée : son document ne se fabriquait pas dans ma base d'essai |
+
+Choix faits :
+- Aucune alerte à la première ouverture : l'heure se lit dans l'onglet. Une ouverture faite par l'équipe compte aussi, et l'écran le dit.
+- « Votre dossier » se copie mais ne s'envoie pas depuis l'onglet : le numéro du chantier peut être celui du contact sur place, qui ne doit pas voir les montants.
+- Un lien de suivi fermé n'apparaît que si son client en redemande un. Une demande reste en tête tant que sa tâche, sur le chantier, n'est pas close.
+- Après une coupure par le bureau, « Demander un nouveau lien » ne prévient personne : le porteur peut être la mauvaise personne.
+
+**Migrations**, additives : `installations/0155` (une table) et `portail/0014` (deux colonnes vides).
+
+### Demandes précises aux propriétaires
+- **GED, à corriger en premier** : un lien de signature annulé ou expiré, jamais signé, affiche « Merci ! Votre signature a bien été enregistrée. » (`PublicSignaturePage.jsx`, tout 410 est pris pour « fait » ; capture 6, à gauche). C'est faux.
+- **Facturation** : `/payer` expiré ou réglé doit rendre une page neutre, sans référence, nom ni montant ; y ajouter l'adresse et le téléphone de la société ; noter son ouverture (PT-45). Dire sur chaque facture de quel chantier il s'agit.
+- **SAV** : `/e/<jeton mort>` montre tout le formulaire de panne ; le client écrit pour rien.
+- **GED, CRM (`/rdv`, salle de vente), Facturation** : leurs pages de lien mort ne disent pas quoi faire. Phrase proposée : « Répondez au message qui vous l'a transmis pour en recevoir un nouveau. »
+- **Chantiers** : VC-16, ajouter le lien de suivi aux deux messages (`PlanificationPage.jsx`, `messagePose` ; `MaterielChantiers.jsx` et `AujourdhuiChantiers.jsx`), comme le fait déjà `useRappelPose.jsx`.
+- **Bureau de la campagne** : VC-9, une garde commune qui rend 404 pour un caractère nul dans une adresse. `check_forme_code.py` : le constat `ticket_public_repondre` attend toujours votre accord.
+
+### Nouvelles questions
+| | Question | Options | Conseillé |
+|---|---|---|---|
+| K | Un contact du client qui ne doit pas voir les montants : que lui donne-t-on ? | 1. seulement le lien de suivi ; 2. un rôle « sans montants » dans le portail à onglets | **1** : il existe déjà, et D-PP-1 dit de ne plus développer ce portail |
+| L | Chantier annulé, facture non réglée : que voit le client ? | 1. la facture reste due jusqu'à l'avoir, et le bureau est prévenu à l'annulation ; 2. elle disparaît tout de suite | **1** : seule une décision du bureau change ce qui est dû |
+| M | Qui voit « Liens envoyés » ? | 1. responsables et Directeur (fait) ; 2. aussi la commerciale, pour ses clients | **2**, sans les liens « Votre dossier », réservés par D-PP-20 |
+
+### Vérifié, et limites
+- Django, après fusion de `l5-pp/pr3-lots` : `apps.portail`, `apps.sav`, `apps.notifications`, suivi et compte rendu, 2 612 tests, 1 rouge propre à ma base sans migrations (`test_makemigrations_notifications_sans_changement`). `apps.parametres` : 1 289 tests, 3 erreurs de même origine (`PlanLicence` absent, semé par une migration).
+- Écrans, suite entière, avant cette fusion : `vitest` 20 686 verts, 1 rouge dans le calepinage (`ReleveVisite.test.jsx`), non touché ici et vert relancé seul. `node --test` : 4 595 verts.
+- `backend-lint-fast` : 59 gardes OK. Trois formes de réponse vides laissées par mes envois précédents (`check_openapi_shapes.py`) sont corrigées.
+- Joué sur le vrai serveur d'essai : envoyer, copier, couper, puis rouvrir le lien coupé (rien ne s'ouvre). Aucun message n'est parti.
+- Base d'essai créée sans rejouer les migrations : leur SQL a été relu, pas exécuté. Chromium seulement, ni Safari ni vrai téléphone.
+
+## Liens morts, accessibilité, réseau lent (02/01/2027, soir)
+
+`origin/main` est fusionné (PR 1832 comprise). Trois sujets, chacun avec ses tests.
+
+### 1. Liens morts
+**VC-9 corrigé** : une adresse de l'API contenant un caractère nul rend le même 404 qu'une adresse inconnue, sur toute l'API. Aucune autre page de ce lot ne s'écarte du refus neutre ; les autres écarts du tableau sont chez leurs propriétaires.
+
+### 2. Accessibilité : chaque page par lien et le portail à onglets
+Contrôle automatique (axe, règles WCAG AA) en clair, en sombre et, pour les pages par lien, en arabe ; puis clavier seul, texte doublé et contraste mesuré sur l'image.
+
+| | Constat | État |
+|---|---|---|
+| A11Y-1 | Suivi, ticket, compte rendu, invitation : pas de zone « contenu principal », et pas de titre de niveau 1 sur le ticket ni sur certains liens morts | Corrigé |
+| A11Y-2 | Ouvrir, envoyer ou annuler un formulaire renvoyait le clavier en haut de la page | Corrigé : le clavier va au premier champ, à la réponse, ou revient au bouton |
+| A11Y-3 | Plusieurs boutons portaient le même nom (« Voir le devis (PDF) », « J'ai effectué le virement », « Voir le suivi », « Télécharger ») ; le commentaire de satisfaction n'en avait pas | Corrigé : chacun nomme son devis, sa facture, son chantier ou son document |
+| A11Y-4 | Portail à onglets : listes de devis, factures, chantiers, documents et demandes mal formées, donc non annoncées comme listes | Corrigé |
+| A11Y-5 | Le pied « WhatsApp / Appeler » pouvait cacher le champ atteint au clavier ; il fallait passer les 11 onglets avant le contenu | Corrigé : marge de défilement, et lien « Aller au contenu » |
+| A11Y-6 | Page de suivi et compte rendu : le texte ignorait la taille choisie dans le navigateur ; à 200 %, des boutons et montants sortaient de leur carte (suivi, dossier, portail) | Corrigé. À taille normale, la page de suivi est identique au pixel près (390 et 360 px) |
+| A11Y-7 | En arabe, six noms lus par le lecteur d'écran restaient en français | Corrigé, à relire avec le reste |
+| A11Y-8 | « étape 3 sur 7 » trop pâle : 4,2 en clair et 3,6 en sombre, pour 4,5 demandé ; étoiles de satisfaction presque invisibles | Corrigé |
+| A11Y-9 | Page du ticket : le texte touchait le bord du téléphone | Corrigé |
+| A11Y-10 | En arabe, l'adresse de la société restait à gauche | Corrigé |
+
+Après correction, axe ne signale plus rien sur ces pages. Captures : `captures-vie-client/7-…` (200 %) et `8-…` (arabe).
+
+### 3. Réseau lent ou coupé au téléphone
+Chaque geste joué sur le serveur d'essai : réseau coupé, réponse perdue après l'enregistrement, page rechargée, photo de 3,5 Mo à 60 Ko/s.
+
+| | Avant | Après |
+|---|---|---|
+| RES-1 | La page rechargée perdait tout le texte saisi | Panne, réponse, virement, réponse au devis, date et demande SAV du portail : le texte revient |
+| RES-2 | Une réponse au ticket renvoyée s'écrivait deux fois | Une seule fois ; une photo ajoutée au second envoi est gardée |
+| RES-3 | Un virement annoncé puis renvoyé était refusé | La même annonce est reconnue ; un autre montant ou une autre date reste refusé |
+| RES-4 | Une réponse au devis renvoyée était refusée | Reconnue, une seule note |
+| RES-5 | Une photo de 3,5 Mo ne partait jamais (arrêt à 20 s) ; le message disait « pas parti » sans le savoir | Photo réduite, partie en 8 à 9 s, deux minutes accordées ; le message dit qu'on ne sait pas et que renvoyer est sans risque |
+| RES-6 | Portail à onglets : demande SAV, justificatif et demande sur contrat renvoyés comptaient deux fois | Une seule fois dans l'heure. Deux photos différentes du même nom restent deux documents |
+
+### Limites
+- Une photo choisie n'est pas gardée si la page se recharge : le navigateur ne le permet pas ; le texte, si.
+- Un client qui **modifie** son texte avant de renvoyer une panne fait une nouvelle demande (trois au plus par 24 h).
+- RES-6 : seule la demande SAV a été rejouée au navigateur ; justificatif et contrat sont tenus par les tests.
+- Ni vrai lecteur d'écran, ni Safari, ni vrai téléphone : Chromium seulement. Le portail à onglets en arabe n'a pas été contrôlé.
+- Une phrase (« Aucune réponse… ») et six noms arabes de plus à relire.
+- Signature du devis, `/payer` et salle de vente : hors de ce lot, non contrôlés ici.
+
+### Vérifié
+- Django `apps.portail`, `apps.sav`, `core` : 5 575 tests, 7 rouges. Un venait de RES-3 (`test_pt24_lien_dossier` attendait l'ancien refus) : test mis à jour, puis `apps.portail` et VC-9 relancés, 570 verts. Les 6 autres, tous dans `core`, sont rouges aussi ici sur `origin/main` sans mon travail.
+- Écrans, suite entière : `vitest` 20 703 verts ; `node --test src/api` : 180 verts.
+- `backend-lint-fast` : 59 gardes OK ; `check_openapi_schema.py` et `check_openapi_shapes.py` OK.
+- Contraste remesuré après correction : aucun texte actif sous le seuil, en clair et en sombre (suivi et ticket).
+
+Questions J à M : toujours en attente du fondateur. Aucune nouvelle.
+
+## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
 - **Lien refait** : si l'ancien est mort, « Générer le lien de suivi » donne un jeton neuf, ouvert **30 jours** (mon choix : `DUREE_LIEN_REFAIT`) ; l'ancien reste mort. Le jour est écrit dans le jeton, donc pas de colonne. Chantier annulé : refus expliqué.
 - Inchangé : une intervention autre qu'une pose et sans date perd son lien quand elle est terminée ; le bureau peut le refaire.
@@ -53,12 +262,10 @@ Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune P
 - `ci_guards.py stage-names` (premier envoi) : 2 tests `TestControleBranche` rouges ici, rouges aussi sur `origin/main`.
 
 ## Vu hors du lot, non touché
-- L'e-mail d'accès du portail **fournisseur** (`stock/services.py`) n'a pas été repris par PT-05.
 - Textes arabes de la page d'invitation (PT-09) : pas relus par une personne arabophone ; les refus de mot de passe du serveur restent en français.
-- Portail à onglets : titre, texte et première carte se touchent (l'espacement de la coquille n'atteint pas le contenu des pages).
 - En arabe, 7 onglets sur 11 et le contenu restent en français (PP-E0-18).
 
-## Questions au fondateur
+## Questions au fondateur (A à H : répondues le 01/01/2027)
 Déjà tranchées, pas à reposer : durée du lien (D-PP-9), virement seul avec « J'ai effectué le virement » (D-PP-2).
 
 | | Tâche | Question | Options | Conseillé |

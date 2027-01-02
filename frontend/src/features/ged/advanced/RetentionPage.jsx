@@ -19,6 +19,7 @@ import DialogueFormulaire from './DialogueFormulaire.jsx'
 import DecisionDialogue from './DecisionDialogue.jsx'
 import { useHasPermission, useHasRole } from '../../../hooks/useHasPermission'
 import { toastSiMuet } from '../listesGed'
+import { libelleAcces } from '../libellesDetails'
 import { useDuree } from '../dureeLien'
 import { ChoixDuree } from '../LienPublic'
 import { useConfirmDialog } from '../../../ui/confirm'
@@ -55,7 +56,7 @@ export default function RetentionPage() {
   const [holds, setHolds] = useState([])
   const [partages, setPartages] = useState([])
   const [journal, setJournal] = useState([])
-  const [documents, setDocuments] = useState([])
+  const [documents, setDocuments] = useState(null) // null : pas encore lus
   const [quota, setQuota] = useState(null)
   const [dispositions, setDispositions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -168,7 +169,7 @@ export default function RetentionPage() {
       accessor: (r) => r.object_lock_retain_until || '—',
     },
     {
-      id: 'le', header: 'Archivé le', width: 150, align: 'right',
+      id: 'le', header: 'Archivé le', width: 150,
       accessor: (r) => r.archive_le, cell: (v) => formatDateTime(v),
     },
   ], [])
@@ -183,7 +184,7 @@ export default function RetentionPage() {
     },
     { id: 'par', header: 'Posé par', accessor: (r) => r.place_par_nom || '—', width: 140 },
     {
-      id: 'pose', header: 'Posé le', width: 150, align: 'right',
+      id: 'pose', header: 'Posé le', width: 150,
       accessor: (r) => r.date_pose, cell: (v) => formatDateTime(v),
     },
   ], [])
@@ -245,10 +246,10 @@ export default function RetentionPage() {
   const journalColumns = useMemo(() => [
     { id: 'document', header: 'Document', accessor: (r) => r.document_nom || `#${r.document}` },
     { id: 'utilisateur', header: 'Utilisateur', accessor: (r) => r.utilisateur_nom || 'Public', width: 150 },
-    { id: 'type', header: 'Type d\'accès', accessor: (r) => r.type_acces, width: 140 },
+    { id: 'type', header: 'Type d\'accès', accessor: (r) => libelleAcces(r.type_acces), width: 180 },
     { id: 'ip', header: 'IP', accessor: (r) => r.adresse_ip || '—', width: 130 },
     {
-      id: 'le', header: 'Le', width: 150, align: 'right',
+      id: 'le', header: 'Le', width: 150,
       accessor: (r) => r.created_at, cell: (v) => formatDateTime(v),
     },
   ], [])
@@ -527,7 +528,7 @@ function HoldDialog({ documents, onClose, onDone }) {
     if (!documentId) { toast.error('Sélectionnez un document.'); return }
     setSaving(true)
     try {
-      await gedApi.createLegalHold({ document: documentId, motif })
+      await gedApi.createLegalHold({ document: Number(documentId), motif })
       toast.success('Legal hold posé.')
       onDone()
     } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
@@ -607,7 +608,7 @@ function DispositionDialog({ echus, onClose, onDone }) {
     setSaving(true)
     try {
       await gedApi.createDemandeDisposition({
-        libelle: libelle.trim(), action, documents: documentIds,
+        libelle: libelle.trim(), action, documents: documentIds.map(Number),
       })
       toast.success('Demande de disposition créée.')
       onDone()
@@ -638,6 +639,7 @@ function DispositionDialog({ echus, onClose, onDone }) {
           value={documentIds}
           onChange={setDocumentIds}
           placeholder="Choisir des documents échus…"
+          emptyText="Aucun document échu : rien à proposer."
         />
       </div>
     </DialogueFormulaire>

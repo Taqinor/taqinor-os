@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
    ResponsiveDialog (Sheet sur mobile). Ce test verrouille :
    • le rendu DataTable (lignes <tr> + en-têtes connus) ;
    • les contrats e2e (heading, bouton « + Nouvel utilisateur », ligne <tr>
-     par utilisateur, action « Modifier », modale .modal « Employé — … » avec
+     par utilisateur, action « Modifier », fenêtre « Employé — … » avec
      le champ « Nouveau mot de passe ») ;
    • le flux CRUD/permissions inchangé (création POST /users/, suppression via
      confirmation maison, garde « dernier admin »). */
@@ -47,6 +47,7 @@ if (typeof window.HTMLElement !== 'undefined' && !window.HTMLElement.prototype.s
 
 import { MemoryRouter } from 'react-router-dom'
 import UsersManagement from './UsersManagement'
+import { phraseDuRole } from './droitsParDomaine'
 import { trierDesactivation } from './roleReserveDirecteur'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../design/ThemeProvider'
@@ -54,6 +55,7 @@ import { confirmerSuppression } from './confirmation.testHelpers.js'
 import { toast } from '../../ui/confirm'
 import { errorMessageFrom } from '../../lib/toast'
 import { mockMatchMedia } from '../../test/matchMedia'
+import { derniereConnexion } from './etatCompte'
 import registre from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
 import referents from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_referents.json'
 
@@ -402,14 +404,15 @@ describe('UsersManagement — DataTable (J145)', () => {
   it('désactivation groupée : les Directeurs réservés et le dernier administrateur restent', () => {
     const estAdmin = (u) => u.role_nom === 'Administrateur' || u.role_nom === 'Directeur'
     const trier = (choisis, comptes, estDirecteur) => {
-      const { aDesactiver, gardes } = trierDesactivation(choisis, comptes, { soi: 'demo_admin', estDirecteur, estAdmin })
-      return [aDesactiver.map((u) => u.username), gardes]
+      const { aDesactiver, laisses } = trierDesactivation(choisis, comptes, { soi: 'demo_admin', estDirecteur, estAdmin })
+      return [aDesactiver.map((u) => u.username), laisses]
     }
     const tous = [...USERS, DIRECTEUR, { ...DIRECTEUR, id: 14, username: 'associe' }]
-    expect(trier(tous, tous, false)).toEqual([['sami'], ['patron', 'associe']])
-    expect(trier(tous, tous, true)).toEqual([['sami', 'patron', 'associe'], []])
+    expect(trier(tous, tous, false)).toEqual([['sami'], ['demo_admin (votre compte)',
+      'patron (géré par un Directeur seulement)', 'associe (géré par un Directeur seulement)']])
+    expect(trier(tous, tous, true)).toEqual([['sami', 'patron', 'associe'], ['demo_admin (votre compte)']])
     const sansProprietaire = [USERS[1], ...tous.slice(2)]
-    expect(trier(sansProprietaire, sansProprietaire, true)).toEqual([['sami', 'patron'], ['associe']])
+    expect(trier(sansProprietaire, sansProprietaire, true)).toEqual([['sami', 'patron'], ['associe (dernier administrateur actif)']])
   })
 
   it('refus 409 du dernier Directeur : pas de bloc « Désactiver le compte »', async () => {
@@ -440,7 +443,7 @@ describe('UsersManagement — DataTable (J145)', () => {
     fireEvent.change(form.querySelector('input[type="password"]'), { target: { value: 'Az9ployxQ!' } })
 
     // Sélectionne « sami » comme superviseur direct.
-    await user.click(within(form).getByRole('combobox', { name: /Superviseur direct/i }))
+    await user.click(within(form).getByRole('combobox', { name: /Responsable direct/i }))
     await user.click(await screen.findByRole('option', { name: 'sami' }))
 
     await user.click(createBtn)
@@ -461,13 +464,40 @@ describe('UsersManagement — DataTable (J145)', () => {
     await screen.findAllByText('sami')
     await user.click(screen.getByRole('button', { name: '+ Nouvel utilisateur' }))
     const form = screen.getByRole('button', { name: 'Créer' }).closest('form')
-    await user.click(within(form).getByRole('combobox', { name: /Superviseur direct/i }))
+    await user.click(within(form).getByRole('combobox', { name: /Responsable direct/i }))
     expect(await screen.findByRole('option', { name: 'sami' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'client-portail' })).toBeNull()
   })
 
+  it('un compte portail n’est ni une personne de l’équipe, ni candidat à un rôle de l’équipe', async () => {
+    const client = { id: 12, username: 'client-portail', first_name: 'Omar', portee: 'portail_client', role: 9, role_nom: 'Portail client', is_active: true }
+    apiMock.get.mockImplementation((url) => Promise.resolve({
+      data: url.startsWith('/users/') ? [...USERS, client] : [],
+    }))
+    apiMock.patch.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findAllByText('sami')
+    expect(screen.queryByText('Omar')).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'Clients et partenaires (1)' }))
+    expect(screen.queryByText('sami')).toBeNull()
+    const ligne = screen.getAllByText('Omar')[0].closest('tr')
+    expect(within(ligne).getByText('Client')).toBeInTheDocument()
+
+    await user.click(within(ligne).getByRole('button', { name: /actions/i }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Modifier' }))
+    const fiche = await screen.findByRole('dialog', { name: 'Accès client — Omar' })
+    for (const champ of ['Rôle', 'Fonction', 'Responsable direct']) expect(within(fiche).queryByLabelText(champ)).toBeNull()
+    await user.click(within(fiche).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalled())
+    const [adresse, corps] = apiMock.patch.mock.calls.at(-1)
+    expect(adresse).toBe('/users/12/')
+    for (const champ of ['role', 'motif_role', 'fonction', 'poste', 'supervisor']) expect(corps).not.toHaveProperty(champ)
+  })
+
   it('VX104 — création SANS superviseur affiche un toast de rappel avec lien', async () => {
     const messageSpy = vi.spyOn(toast, 'message')
+    apiMock.post.mockResolvedValueOnce({ data: { id: 41 } })
     const user = userEvent.setup()
     renderPage()
     await screen.findAllByText('sami')
@@ -484,17 +514,17 @@ describe('UsersManagement — DataTable (J145)', () => {
       username: 'sans-sup', supervisor: null,
     })))
     // Toast de rappel (pas un succès plat) : description explicite + action
-    // de lien vers Paramètres → Équipe, où la hiérarchie reste réglable.
+    // de lien vers sa fiche, où le responsable direct reste réglable.
     await waitFor(() => expect(messageSpy).toHaveBeenCalledWith('Utilisateur créé.', expect.objectContaining({
       description: 'Pensez à définir son responsable direct.',
-      action: expect.objectContaining({ label: 'Paramètres → Équipe' }),
+      action: expect.objectContaining({ label: 'Ouvrir sa fiche' }),
     })))
     messageSpy.mock.calls[0][1].action.onClick()
-    expect(navigateMock).toHaveBeenCalledWith('/parametres?onglet=equipe')
+    expect(navigateMock).toHaveBeenCalledWith('/admin/users?compte=41')
     messageSpy.mockRestore()
   })
 
-  it('ouvre l\'édition dans une modale .modal « Employé — … » avec « Nouveau mot de passe »', async () => {
+  it('ouvre l\'édition dans une fenêtre « Employé — … » avec « Nouveau mot de passe »', async () => {
     renderPage()
     await screen.findAllByText('sami')
 
@@ -502,9 +532,9 @@ describe('UsersManagement — DataTable (J145)', () => {
     const editButtons = screen.getAllByRole('button', { name: 'Modifier' })
     fireEvent.click(editButtons[0])
 
-    // Modale .modal portée dans le body (contrat e2e + viewport mobile).
+    // Fenêtre portée dans le body.
     const dialog = await waitFor(() => {
-      const d = document.querySelector('[role="dialog"].modal')
+      const d = document.querySelector('[role="dialog"]')
       expect(d).toBeTruthy()
       return d
     })
@@ -523,7 +553,7 @@ describe('UsersManagement — DataTable (J145)', () => {
     fireEvent.click(editButtons[editButtons.length - 1])
 
     const dialog = await waitFor(() => {
-      const d = document.querySelector('[role="dialog"].modal')
+      const d = document.querySelector('[role="dialog"]')
       expect(d).toBeTruthy()
       return d
     })
@@ -543,7 +573,7 @@ describe('UsersManagement — DataTable (J145)', () => {
     const editButtons = screen.getAllByRole('button', { name: 'Modifier' })
     fireEvent.click(editButtons[editButtons.length - 1])
     const dialog = await waitFor(() => {
-      const d = document.querySelector('[role="dialog"].modal')
+      const d = document.querySelector('[role="dialog"]')
       expect(d).toBeTruthy()
       return d
     })
@@ -591,7 +621,7 @@ describe('UsersManagement — DataTable (J145)', () => {
   it('refus 409 pour traces : motif affiché et bouton Désactiver le compte', async () => {
     // ASUP6 (D-ASUP-2) — le serveur refuse (409) la suppression d'un compte à
     // traces : le motif s'affiche avec un bouton qui désactive le compte.
-    const motif = 'Ce compte a laissé des traces (auteur de 1 paiement) : désactivez-le au lieu de le supprimer.'
+    const motif = 'Cette personne a déjà utilisé le logiciel (auteur de 1 paiement) : désactivez-le.'
     apiMock.delete.mockRejectedValueOnce({ response: { status: 409, data: { detail: motif, code: 'compte_avec_traces' } } })
     const user = userEvent.setup()
     const { container } = renderPage()
@@ -606,7 +636,7 @@ describe('UsersManagement — DataTable (J145)', () => {
 
     expect(await screen.findByText(motif, { exact: false })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Désactiver le compte' }))
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Désactiver' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /^Désactiver / }))
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/11/', { is_active: false }))
     await waitFor(() => {
       const ligne = [...container.querySelectorAll('table tbody tr')]
@@ -630,7 +660,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     within(await screen.findByRole('alertdialog')).getByRole('button', { name: bouton }))
   let succes
   beforeEach(() => { succes = vi.spyOn(toast, 'success').mockImplementation(() => {}) })
-  afterEach(() => succes.mockRestore())
+  afterEach(() => { succes.mockRestore(); compteMock.actuel = {} })
 
   it('TR-04 — le premier clic n’écrit rien ; confirmer désactive et le dit', async () => {
     apiMock.get.mockResolvedValue({ data: [USERS[0], KARIM] })
@@ -647,17 +677,40 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     expect(apiMock.patch).not.toHaveBeenCalled()
 
     // Annuler n'écrit rien et ne dit rien.
-    await repondre(user, 'Annuler')
+    await repondre(user, /^Garder /)
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(apiMock.patch).not.toHaveBeenCalled()
     expect(succes).not.toHaveBeenCalled()
     expect(ligneDe(container, 'sami')).not.toHaveTextContent('Inactif')
 
     await choisir(user, container, 'sami', 'Désactiver')
-    await repondre(user, 'Désactiver')
-    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de Karim Alami est désactivé.'))
+    await repondre(user, /^Désactiver /)
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de Karim Alami est désactivé.', { id: 'etat-compte' }))
     expect(apiMock.patch.mock.calls).toEqual([['/users/11/', { is_active: false }]])
     expect(ligneDe(container, 'sami')).toHaveTextContent('Inactif')
+  })
+
+  it('TR-04 — la ligne, la fiche et la question portent le même nom, l’identifiant sous le nom', async () => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], KARIM] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+    const ligne = within(ligneDe(container, 'sami'))
+    expect(ligne.getByText('Karim Alami')).toBeInTheDocument()
+    expect(ligne.getByText('sami')).toBeInTheDocument()
+    await user.click(ligne.getByRole('button', { name: 'Modifier' }))
+    expect(await screen.findByRole('heading', { name: 'Employé — Karim Alami' })).toBeInTheDocument()
+  })
+
+  it('TR-04 — réactiver le dit, à la place du message « désactivé »', async () => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], { ...KARIM, is_active: false }] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+    await choisir(user, container, 'sami', 'Activer')
+    // Même identifiant de message que la désactivation : l'un remplace l'autre.
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de Karim Alami est réactivé.', { id: 'etat-compte' }))
+    expect(ligneDe(container, 'sami')).not.toHaveTextContent('Inactif')
   })
 
   it('TR-04 — refusé par le serveur : rien n’est annoncé, le compte reste actif', async () => {
@@ -666,7 +719,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     const { container } = renderPage()
     await screen.findAllByText('sami')
     await choisir(user, container, 'sami', 'Désactiver')
-    await repondre(user, 'Désactiver')
+    await repondre(user, /^Désactiver /)
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(succes).not.toHaveBeenCalled()
@@ -688,9 +741,24 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     expect(boite).toHaveTextContent('Karim Alami')
     expect(boite).toHaveTextContent('nour')
     expect(apiMock.patch).not.toHaveBeenCalled()
-    await repondre(user, 'Désactiver')
-    await waitFor(() => expect(succes).toHaveBeenCalledWith('2 comptes sont désactivés.'))
+    await repondre(user, /^Désactiver /)
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('2 comptes sont désactivés.', { id: 'etat-compte' }))
     expect(apiMock.patch.mock.calls.map(([url]) => url).sort()).toEqual(['/users/11/', '/users/15/'])
+  })
+
+  it('TR-04 — en groupe : la question dit qui n’est pas touché, et pourquoi', async () => {
+    compteMock.actuel = { role: 'admin', permissions: ['passe_outre_directeur'], role_nom: 'Directeur' }
+    const parti = { ...USERS[1], id: 15, username: 'nour', is_active: false }
+    apiMock.get.mockResolvedValue({ data: [USERS[0], KARIM, parti] })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findAllByText('nour')
+    await user.click(screen.getByRole('checkbox', { name: 'Tout sélectionner sur cette page' }))
+    const barre = screen.getByRole('region', { name: '3 ligne(s) sélectionnée(s)' })
+    await user.click(within(barre).getByRole('button', { name: 'Désactiver' }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent('Désactiver le compte de Karim Alami ?')
+    expect(boite).toHaveTextContent('Ne changent pas : demo_admin (votre compte), nour (déjà inactif).')
   })
 
   it('TR-04 — depuis la fiche : rien ne part, mot de passe compris, avant la confirmation', async () => {
@@ -703,7 +771,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     fireEvent.change(fiche.querySelector('#edit-password2'), { target: { value: 'Nouveau-mdp-456!' } })
     await user.click(within(fiche).getByRole('switch', { name: /Compte actif/ }))
     await user.click(within(fiche).getByRole('button', { name: 'Enregistrer' }))
-    await repondre(user, 'Annuler')
+    await repondre(user, /^Garder /)
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(apiMock.post).not.toHaveBeenCalled()
     expect(apiMock.patch).not.toHaveBeenCalled()
@@ -712,10 +780,10 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     // une personne qui annule puis recommence met plus longtemps ; l'essai attend donc cette fenêtre.
     await new Promise((resolve) => setTimeout(resolve, 450))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enregistrer' }))
-    await repondre(user, 'Désactiver')
+    await repondre(user, /^Désactiver /)
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith(
       '/users/11/', expect.objectContaining({ is_active: false })))
-    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de sami est désactivé.'))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de sami est désactivé.', { id: 'etat-compte' }))
   })
 
   it('TR-05 — sa propre ligne n’offre ni Désactiver ni Supprimer, sa fiche dit pourquoi', async () => {
@@ -753,7 +821,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     // Depuis la ligne : `api/axios` affiche déjà ce texte ; la page n'en ajoute pas un second.
     expect(errorMessageFrom(refus)).toBe(detail)
     await choisir(user, container, 'sami', 'Désactiver')
-    await repondre(user, 'Désactiver')
+    await repondre(user, /^Désactiver /)
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(erreur).not.toHaveBeenCalled()
@@ -764,7 +832,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     const fiche = await screen.findByRole('dialog')
     await user.click(within(fiche).getByRole('switch', { name: /Compte actif/ }))
     await user.click(within(fiche).getByRole('button', { name: 'Enregistrer' }))
-    await repondre(user, 'Désactiver')
+    await repondre(user, /^Désactiver /)
     expect(await screen.findByText(detail)).toBeInTheDocument()
     erreur.mockRestore()
   })
@@ -978,7 +1046,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     const user = userEvent.setup()
     // Les textes du formulaire d'avant PEM44, figés.
     const avant = ['Nouvel utilisateur', 'Prénom', 'Nom', 'Nom d\'utilisateur', 'Email', 'Téléphone', 'Mot de passe', 'Rôle',
-      'Superviseur direct (optionnel)', 'Sécurité', 'Demander un changement de mot de passe à la première connexion',
+      'Responsable direct (facultatif)', 'Sécurité', 'Demander un changement de mot de passe à la première connexion',
       'Annuler', 'Créer']
     const textes = (form) => [...form.querySelectorAll('h3, label, button:not([role]), p')]
       .map((e) => e.textContent.replace('*', '').trim())
@@ -998,5 +1066,349 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     }
     expect(lu()).toBe(true)
     expect(rendus[1]).toBe(rendus[0])
+  })
+})
+
+describe('UsersManagement — inviter une personne (TR-23 à TR-26)', () => {
+  const INVITEE = {
+    ...USERS[1], id: 30, username: 'salma.b', email: 'salma.b@x.ma', is_active: true,
+    invitation: { envoyee_le: '2027-01-02T10:00:00Z', expire_le: '2027-01-09T10:00:00Z', expiree: false },
+  }
+  const LECTURE = { id: 7, nom: 'Lecture seule', permissions: ['crm_voir'] }
+  const VENDEUR = { id: 8, nom: 'Vendeur', permissions: ['crm_voir', 'crm_creer', 'stock_voir'] }
+  let succes
+  beforeEach(() => {
+    succes = vi.spyOn(toast, 'success').mockImplementation(() => {})
+    rolesApiMock.getRoles.mockResolvedValue({ data: [VENDEUR, LECTURE] })
+  })
+  afterEach(() => succes.mockRestore())
+  const ouvrir = async () => {
+    const user = userEvent.setup()
+    const vue = renderPage()
+    await screen.findAllByText('sami')
+    await user.click(screen.getByRole('button', { name: 'Inviter une personne' }))
+    return { user, ...vue, fenetre: await screen.findByRole('dialog') }
+  }
+
+  it('deux champs, aucun mot de passe, le rôle le plus limité avec sa phrase', async () => {
+    apiMock.post.mockResolvedValue({ data: { compte: INVITEE, courriel_parti: true } })
+    const { user, fenetre } = await ouvrir()
+    expect(fenetre.querySelectorAll('input:not([type=hidden])')).toHaveLength(1)
+    expect(within(fenetre).getByRole('combobox')).toHaveTextContent('Lecture seule')
+    expect(within(fenetre).getByText('Lit seulement : Clients.')).toBeInTheDocument()
+    await user.type(within(fenetre).getByLabelText(/Adresse e-mail/), 'salma.b@x.ma')
+    expect(within(fenetre).queryByText(/lue par plusieurs personnes/)).toBeNull()
+    await user.click(within(fenetre).getByRole('button', { name: "Envoyer l'invitation" }))
+    expect(await screen.findByText('Invitation envoyée')).toBeInTheDocument()
+    expect(apiMock.post.mock.calls[0].slice(0, 2)).toEqual(
+      ['/users/inviter/', { email: 'salma.b@x.ma', role: 7 }])
+    // Aucun lien n'est créé tant qu'on ne le demande pas.
+    expect(apiMock.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('la phrase dit ce que le rôle fait et ce qu’il lit, même hors des cartes de l’éditeur', () => {
+    expect(phraseDuRole({ permissions: ['visites_voir', 'visites_creer', 'prix_vente_voir', 'kb_voir', 'stock_voir'] }))
+      .toBe("Travaille dans : Visites techniques. Lit seulement : Stock et Base d'aide.")
+    expect(phraseDuRole({ permissions: [] })).toBe("N'ouvre aucune application pour le moment.")
+  })
+
+  it('une adresse commune avertit sans rien empêcher ; un refus se lit sous le champ', async () => {
+    apiMock.post.mockRejectedValue({ response: { status: 409, data: { email: ['Un compte existe déjà pour cette adresse : nour.'] } } })
+    const { user, fenetre } = await ouvrir()
+    await user.type(within(fenetre).getByLabelText(/Adresse e-mail/), 'Contact@x.ma')
+    expect(within(fenetre).getByRole('status')).toHaveTextContent(/lue par plusieurs personnes/)
+    await user.click(within(fenetre).getByRole('button', { name: "Envoyer l'invitation" }))
+    expect(await within(fenetre).findByText(/existe déjà pour cette adresse : nour/)).toBeInTheDocument()
+    expect(within(fenetre).getByLabelText(/Adresse e-mail/)).toHaveValue('Contact@x.ma')
+  })
+
+  it('courriel non parti : le lien à copier est donné tout de suite', async () => {
+    apiMock.post.mockImplementation((url) => Promise.resolve({
+      data: url.endsWith('/lien/')
+        ? { lien: 'https://erp.exemple.ma/nouveau-mot-de-passe#abc', expire_le: '2027-01-09T10:00:00Z' }
+        : { compte: INVITEE, courriel_parti: false },
+    }))
+    const { user, fenetre } = await ouvrir()
+    await user.type(within(fenetre).getByLabelText(/Adresse e-mail/), 'salma.b@x.ma')
+    await user.click(within(fenetre).getByRole('button', { name: "Envoyer l'invitation" }))
+    expect(await screen.findByText("Le courriel n'est pas parti")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText("Lien d'invitation")).toHaveValue(
+      'https://erp.exemple.ma/nouveau-mot-de-passe#abc'))
+    await user.click(screen.getByRole('button', { name: 'Copier le lien' }))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('Lien copié.'))
+    expect(await navigator.clipboard.readText()).toContain('#abc')
+  })
+
+  it('la ligne dit les dates ; renvoyer et annuler, après question', async () => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], INVITEE] })
+    apiMock.post.mockResolvedValue({ data: { compte: INVITEE, courriel_parti: true } })
+    apiMock.delete.mockResolvedValue({})
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('salma.b')
+    const ligne = within([...container.querySelectorAll('table tbody tr')].find((tr) => tr.textContent.includes('salma.b')))
+    expect(ligne.getByText('Invité le 2 janvier 2027, pas encore venu. Le lien expire le 9 janvier 2027.')).toBeInTheDocument()
+    expect(ligne.queryByText('Actif')).toBeNull()
+    await user.click(ligne.getByRole('button', { name: "Renvoyer l'invitation" }))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith("Invitation renvoyée à salma.b@x.ma. L'ancien lien ne sert plus."))
+    await user.click(ligne.getByRole('button', { name: "Plus d'actions sur la ligne" }))
+    await user.click(await screen.findByRole('menuitem', { name: "Annuler l'invitation" }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(apiMock.delete).not.toHaveBeenCalled()
+    await user.click(within(boite).getByRole('button', { name: "Annuler l'invitation" }))
+    await waitFor(() => expect(apiMock.delete).toHaveBeenCalledWith('/users/30/invitation/'))
+  })
+})
+
+describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
+  const ilYA = (jours) => new Date(Date.now() - jours * 24 * 3600 * 1000).toISOString()
+  const NOUR = {
+    ...USERS[1], id: 20, username: 'nour', first_name: 'Nour', last_name: 'Alaoui', email: 'nour@x.ma',
+    last_login: ilYA(2), totp_enabled: true, supervisor: null,
+  }
+  const ligneDe = async (container, nom) => {
+    await screen.findAllByText(nom)
+    return within([...container.querySelectorAll('table tbody tr')].find((tr) => tr.textContent.includes(nom)))
+  }
+
+  it('TR-28 : jamais connecté et absent depuis 90 jours se lisent sans ouvrir de fiche', async () => {
+    apiMock.get.mockResolvedValue({ data: [
+      USERS[0], NOUR,
+      { ...NOUR, id: 21, username: 'karim', first_name: '', last_name: '', last_login: null, totp_enabled: false },
+      { ...NOUR, id: 22, username: 'hind', first_name: '', last_name: '', last_login: ilYA(120), totp_enabled: null },
+    ] })
+    const { container } = renderPage()
+    const karim = await ligneDe(container, 'karim')
+    expect(karim.getByText('Jamais connecté')).toHaveClass('font-semibold')
+    expect(karim.getByText('Absente')).toBeInTheDocument()
+    expect((await ligneDe(container, 'hind')).getByText(/, il y a 120 jours$/)).toHaveClass('font-semibold')
+    // Qui lit les comptes sans les gérer ne reçoit pas cette réponse : ni oui, ni non.
+    expect((await ligneDe(container, 'hind')).queryByText('Absente')).toBeNull()
+    const nour = await ligneDe(container, 'nour')
+    expect(nour.getByText('Active')).toBeInTheDocument()
+    expect(nour.queryByText(/il y a/)).toBeNull()
+  })
+
+  it('maquette Équipe : « Vous », dernière connexion en mots, et pas de colonne coupée', async () => {
+    const maintenant = new Date(2027, 0, 2, 12, 0)
+    const dit = (...d) => derniereConnexion({ last_login: new Date(...d).toISOString(), is_active: true }, maintenant.getTime()).texte
+    expect(dit(2027, 0, 2, 8, 42)).toBe('Aujourd\'hui, 08:42')
+    expect(dit(2027, 0, 1, 17, 20)).toBe('Hier, 17:20')
+    expect(dit(2026, 11, 28, 17, 20)).toBe('Lundi, 17:20')
+    expect(dit(2026, 11, 22, 9, 0)).toBe('22 décembre')
+    expect(dit(2025, 11, 22, 9, 0)).toMatch(/^22 décembre 2025, il y a/)
+    apiMock.get.mockResolvedValue({ data: [
+      { ...USERS[0], first_name: 'Reda', is_active: true }, NOUR, { ...NOUR, id: 21, username: 'karim', is_active: false },
+    ] })
+    const { container } = renderPage()
+    expect(await screen.findByText(/^3 personnes, dont 1 inactive\. Personne ne peut/)).toBeInTheDocument()
+    expect((await ligneDe(container, 'Reda')).getByText('Vous')).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: /Email/ })).toBeNull()
+  })
+  const ouvrirFiche = async (donnees = [USERS[0], NOUR]) => {
+    apiMock.get.mockResolvedValue({ data: donnees })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await user.click((await ligneDe(container, 'nour')).getByRole('button', { name: 'Modifier' }))
+    return { user, fiche: await screen.findByRole('dialog') }
+  }
+  const saisir = (fiche, champs) => Object.entries(champs).forEach(([id, value]) => fireEvent.change(
+    fiche.querySelector(`#edit-${id}`), { target: { value } }))
+  const enregistrer = (user, fiche) => user.click(within(fiche).getByRole('button', { name: 'Enregistrer' }))
+
+  it('TR-29 : prénom, nom et responsable se modifient dans la fiche', async () => {
+    const { user, fiche } = await ouvrirFiche()
+    expect(fiche.querySelector('#edit-first_name')).toHaveValue('Nour')
+    saisir(fiche, { last_name: 'Bennani ' })
+    await user.click(within(fiche).getByRole('combobox', { name: 'Responsable direct' }))
+    await user.click(await screen.findByRole('option', { name: 'demo_admin' }))
+    await enregistrer(user, fiche)
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/20/', expect.objectContaining(
+      { first_name: 'Nour', last_name: 'Bennani', supervisor: 10 })))
+  })
+
+  it('TR-30 : le reste refusé, le mot de passe n’a pas changé ; le mot de passe refusé, l’écran dit ce qui est fait', async () => {
+    const { user, fiche } = await ouvrirFiche()
+    saisir(fiche, { password: 'court', password2: 'court' })
+    apiMock.patch.mockRejectedValueOnce({ response: { status: 400, data: { email: ['Saisissez une adresse e-mail valide.'] } } })
+    await enregistrer(user, fiche)
+    expect(await within(fiche).findByRole('alert')).toHaveTextContent('Saisissez une adresse e-mail valide.')
+    expect(apiMock.post).not.toHaveBeenCalled()
+
+    await new Promise((resolve) => setTimeout(resolve, 450)) // garde anti-double-clic de `ui/Button`
+    apiMock.post.mockRejectedValueOnce({ response: { status: 409, data: { password: ['Le mot de passe doit comporter au moins 8 caractères.'] } } })
+    await enregistrer(user, fiche)
+    expect(await within(fiche).findByText('Le mot de passe doit comporter au moins 8 caractères.')).toBeInTheDocument()
+    expect(within(fiche).getByText(/reste de la fiche est enregistré/)).toBeInTheDocument()
+  })
+
+  it('F4 : un mot de passe posé à la main, l’écran dit qu’il n’a pas été envoyé et ne le montre plus', async () => {
+    const dit = vi.spyOn(toast, 'success').mockImplementation(() => {})
+    const { user, fiche } = await ouvrirFiche()
+    saisir(fiche, { password: 'Solide-2027-xyz', password2: 'Solide-2027-xyz' })
+    apiMock.patch.mockResolvedValueOnce({ data: {} })
+    apiMock.post.mockResolvedValueOnce({ data: { detail: 'Mot de passe réinitialisé.' } })
+    await enregistrer(user, fiche)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(dit).toHaveBeenCalledWith(expect.stringMatching(/Il n'a pas été envoyé : donnez-le vous-même/), expect.anything())
+    dit.mockRestore()
+    expect(document.body.textContent).not.toContain('Solide-2027-xyz')
+    expect(document.querySelector('input[type="password"]')).toBeNull()
+  })
+
+  it('TR-32 : l’adresse ouvre la fiche ; la fonction remplace le poste écrit à la main', async () => {
+    rolesApiMock.getPostes.mockResolvedValue({ data: [{ id: 5, intitule: 'Technicien terrain', role: 2 }] })
+    apiMock.get.mockResolvedValue({ data: [USERS[0], { ...NOUR, poste: 'Technicien' }] })
+    const user = userEvent.setup()
+    renderPage('/admin/users?compte=20')
+    const fiche = await screen.findByRole('dialog')
+    expect(fiche.querySelector('#edit-poste')).toBeNull()
+    expect(within(fiche).getByText('Notée à la main : Technicien. Choisissez-la dans la liste.')).toBeInTheDocument()
+    await user.click(within(fiche).getByRole('combobox', { name: 'Fonction' }))
+    await user.click(await screen.findByRole('option', { name: 'Technicien terrain' }))
+    await enregistrer(user, fiche)
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/20/', expect.objectContaining({ fonction: 5, role: 2 })))
+    expect(apiMock.patch.mock.calls[0][1]).not.toHaveProperty('poste')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('TR-49 : changer le rôle dit ce que la personne gagne et perd, et le bouton nomme le geste', async () => {
+    rolesApiMock.getRoles.mockResolvedValue({ data: [
+      { id: 2, nom: 'Vendeur', est_systeme: false, permissions: ['crm_voir', 'crm_creer', 'records_scope_soi'] },
+      { id: 3, nom: 'Magasin', est_systeme: false, permissions: ['crm_voir', 'stock_voir'] },
+    ] })
+    const { user, fiche } = await ouvrirFiche([USERS[0], { ...NOUR, role: 2 }])
+    expect(within(fiche).queryByText(/devient/)).toBeNull()
+    await user.click(within(fiche).getByRole('combobox', { name: /^Rôle/ }))
+    await user.click(await screen.findByRole('option', { name: /^Magasin/ }))
+    expect(within(fiche).getByText(/devient Magasin$/)).toBeInTheDocument()
+    expect(within(fiche).getByText('Gagne 1 droit')).toBeInTheDocument()
+    expect(fiche).not.toHaveClass('modal') // l'ancienne classe coupait la fiche avant le bas de l'écran
+    // Une seule surface défile : une liste à part cachait les droits perdus sur un téléphone.
+    expect(within(fiche).getByText('Gagne 1 droit').parentElement.parentElement).not.toHaveClass('overflow-y-auto')
+    expect(within(fiche).getByText('Perd 1 droit')).toBeInTheDocument()
+    expect(within(fiche).getByText(/Tous les dossiers de la société\. Avant : Ses dossiers/)).toBeInTheDocument()
+    await user.click(within(fiche).getByRole('button', { name: 'Enregistrer et donner ce rôle' }))
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/20/', expect.objectContaining({ role: 3 })))
+  })
+
+  it('TR-73, TR-76 : le motif du changement de rôle et le dernier jour d’accès partent avec la fiche', async () => {
+    rolesApiMock.getRoles.mockResolvedValue({ data: [
+      { id: 2, nom: 'Vendeur', est_systeme: false, permissions: ['crm_voir'] },
+      { id: 3, nom: 'Magasin', est_systeme: false, permissions: ['stock_voir'] },
+    ] })
+    const { user, fiche } = await ouvrirFiche([USERS[0], { ...NOUR, role: 2 }])
+    expect(fiche.querySelector('#edit-motif')).toBeNull()
+    await user.click(within(fiche).getByRole('combobox', { name: /^Rôle/ }))
+    await user.click(await screen.findByRole('option', { name: /^Magasin/ }))
+    saisir(fiche, { motif: 'Remplace une collègue', fin: '2027-06-30' })
+    await user.click(within(fiche).getByRole('button', { name: 'Enregistrer et donner ce rôle' }))
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/20/', expect.objectContaining({
+      motif_role: 'Remplace une collègue', acces_jusquau: '2027-06-30' })))
+  })
+
+  it('TR-76 : la liste dit « Accès terminé » et « Actif jusqu’au »', async () => {
+    apiMock.get.mockResolvedValue({ data: [
+      { ...NOUR, acces_jusquau: '2026-01-31' }, { ...NOUR, id: 21, username: 'ali', acces_jusquau: '2099-01-31' }] })
+    const { container } = renderPage()
+    expect((await ligneDe(container, 'nour')).getByText(/^Accès terminé le 31/)).toBeInTheDocument()
+    expect((await ligneDe(container, 'ali')).getByText(/^Actif jusqu'au 31/)).toBeInTheDocument()
+  })
+
+  it('TR-36 : « Bloqué jusqu’à », puis Débloquer depuis la ligne', async () => {
+    const fin = new Date(Date.now() + 60 * 1000)
+    const heure = fin.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    apiMock.get.mockResolvedValue({ data: [USERS[0], { ...NOUR, bloque_jusqua: fin.toISOString() }] })
+    apiMock.post.mockResolvedValue({ data: { ...NOUR, bloque_jusqua: null } })
+    const succes = vi.spyOn(toast, 'success')
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    const nour = await ligneDe(container, 'nour')
+    expect(nour.getByText(new RegExp(`^Bloqué jusqu'à .*${heure}$`))).toBeInTheDocument()
+    await user.click(nour.getByRole('button', { name: 'Débloquer' }))
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/users/20/debloquer/', {}, expect.anything()))
+    expect((await ligneDe(container, 'nour')).getByText('Actif')).toBeInTheDocument()
+    expect(succes).toHaveBeenCalledWith('Le compte de Nour Alaoui est débloqué : la personne peut se connecter.')
+  })
+
+  it('TR-37 : fermer tous ses appareils depuis la fiche, après question ; jamais les siens', async () => {
+    apiMock.post.mockResolvedValue({ data: { fermes: 2 } })
+    const succes = vi.spyOn(toast, 'success')
+    const { user, fiche } = await ouvrirFiche([{ ...USERS[0], last_login: ilYA(0) }, NOUR])
+    await user.click(within(fiche).getByRole('button', { name: 'Fermer tous ses appareils' }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent(/Nour Alaoui/)
+    expect(apiMock.post).not.toHaveBeenCalled()
+    await user.click(within(boite).getByRole('button', { name: 'Fermer les appareils' }))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('2 appareils fermés pour Nour Alaoui.'))
+    expect(apiMock.post.mock.calls[0][0]).toBe('/users/20/fermer-appareils/')
+    await user.click(within(fiche).getByRole('button', { name: 'Annuler' }))
+    await user.click((await ligneDe(document, 'demo_admin')).getByRole('button', { name: 'Modifier' }))
+    expect(within(await screen.findByRole('dialog')).queryByRole('button', { name: /appareils/ })).toBeNull()
+  })
+
+  it('TR-68 : « Téléphone perdu » remet la double vérification à zéro, après question ; jamais la sienne', async () => {
+    apiMock.post.mockResolvedValue({ data: { ...NOUR, totp_enabled: false } })
+    const { user, fiche } = await ouvrirFiche([{ ...USERS[0], totp_enabled: true }, NOUR])
+    await user.click(within(fiche).getByRole('button', { name: 'Téléphone perdu' }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(apiMock.post).not.toHaveBeenCalled()
+    await user.click(within(boite).getByRole('button', { name: 'Retirer la double vérification' }))
+    expect(await within(fiche).findByText(/Double vérification : absente/)).toBeInTheDocument()
+    expect(apiMock.post.mock.calls[0][0]).toBe('/users/20/retirer-double-verification/')
+    expect(within(fiche).queryByRole('button', { name: 'Téléphone perdu' })).toBeNull()
+    await user.click(within(fiche).getByRole('button', { name: 'Annuler' }))
+    await user.click((await ligneDe(document, 'demo_admin')).getByRole('button', { name: 'Modifier' }))
+    expect(within(await screen.findByRole('dialog')).queryByRole('button', { name: 'Téléphone perdu' })).toBeNull()
+  })
+
+  it('TR-31 : Admin Ventes lit la liste sans aucun bouton d’écriture', async () => {
+    compteMock.actuel = { role: 'responsable', role_nom: 'Admin Ventes', permissions: ['users_voir', 'crm_voir'] }
+    apiMock.get.mockResolvedValue({ data: [USERS[0], NOUR] })
+    const { container } = renderPage()
+    expect((await ligneDe(container, 'nour')).queryAllByRole('button')).toEqual([])
+    expect(container.querySelector('[role="checkbox"], input[type="checkbox"]')).toBeNull()
+    for (const nom of [/Nouvel utilisateur/, /Inviter/]) expect(screen.queryByRole('button', { name: nom })).toBeNull()
+    compteMock.actuel = {}
+  })
+
+  it('TR-34 : « Voir prix d’achat » donne les noms ; le rôle aussi', async () => {
+    apiMock.get.mockResolvedValue({ data: [
+      USERS[0], { ...NOUR, permissions: ['prix_achat_voir'] }, { ...USERS[1], role: 1 },
+    ] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await ligneDe(container, 'sami')
+    const noms = () => [...container.querySelectorAll('table tbody tr')].map((tr) => ['demo_admin', 'nour', 'sami'].find((n) => tr.textContent.includes(n)))
+    await user.selectOptions(screen.getByLabelText('Filtrer par droit'),
+      screen.getByRole('option', { name: "Voir les prix d'achat et les marges" }))
+    await waitFor(() => expect(noms()).toEqual(['demo_admin', 'nour']))
+    await user.selectOptions(screen.getByLabelText('Filtrer par rôle'), 'Administrateur')
+    await waitFor(() => expect(noms()).toEqual(['demo_admin']))
+    await user.click(screen.getByRole('button', { name: 'Tout montrer' }))
+    await waitFor(() => expect(noms()).toHaveLength(3))
+  })
+
+  it('TR-38 : une seule personne administre, l’écran avertit ; à deux, il se tait', async () => {
+    const second = { ...NOUR, permissions: ['roles_gerer'] }
+    apiMock.get.mockResolvedValue({ data: [USERS[0], { ...second, is_active: false }] })
+    const vue = renderPage()
+    expect(await screen.findByText(/demo_admin est la seule personne à administrer/)).toBeInTheDocument()
+    vue.unmount()
+    apiMock.get.mockResolvedValue({ data: [USERS[0], second] })
+    const { container } = renderPage()
+    await ligneDe(container, 'nour')
+    expect(screen.queryByText(/seule personne à administrer/)).toBeNull()
+  })
+
+  it('TR-39 : changer le nom et l’adresse ensemble propose une invitation', async () => {
+    const { user, fiche } = await ouvrirFiche()
+    saisir(fiche, { first_name: 'Hind' })
+    expect(within(fiche).queryByText(/Une autre personne/)).toBeNull()
+    saisir(fiche, { email: 'hind@x.ma' })
+    expect(within(fiche).getByText(/garde tout ce que Nour Alaoui a fait/)).toBeInTheDocument()
+    await user.click(within(fiche).getByRole('button', { name: 'Inviter une personne' }))
+    expect(await screen.findByLabelText(/Adresse e-mail/)).toBeInTheDocument()
+    expect(apiMock.patch).not.toHaveBeenCalled()
   })
 })

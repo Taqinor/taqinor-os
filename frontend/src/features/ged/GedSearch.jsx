@@ -44,7 +44,7 @@ function EnregistrerVue({ criteres, onFini }) {
         <Input id="ged-vue-nom" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. Factures impayées" autoFocus />
       </div>
       <label className="flex min-h-9 items-center gap-1.5 text-sm">
-        <Checkbox checked={partagee} onCheckedChange={setPartagee} /> Partagée (toute la société)
+        <Checkbox style={{ minHeight: 0 }} checked={partagee} onCheckedChange={setPartagee} /> Partagée (toute la société)
       </label>
       <Button type="submit" size="sm" variant="secondary" disabled={!nom.trim() || envoi}>Enregistrer</Button>
       <Button type="button" size="sm" variant="ghost" onClick={onFini}>Annuler</Button>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { UserPlus, Users, Pencil, Trash2, ShieldCheck, UserCheck, UserX, AlertTriangle } from 'lucide-react'
+import { UserPlus, Users, Pencil, Trash2, ShieldCheck, UserCheck, UserX, AlertTriangle, Link2, LockOpen, MonitorX, Smartphone, Send } from 'lucide-react'
 import api from '../../api/axios'
 import rolesApi from '../../api/rolesApi'
 import fetchAllPages from '../../utils/fetchAllPages'
@@ -16,29 +16,38 @@ import {
   TooltipProvider,
   Form, FormSection, FormField, FormActions,
   Label, Input, Switch,
-  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
-  FileUpload,
+  Segmented, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
-import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { useConfirmDialog, toast } from '../../ui/confirm'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { frenchError } from '../../lib/frenchError'
-import { useEstDirecteur } from '../../hooks/useHasPermission'
+import { useCanGererComptes, useEstDirecteur } from '../../hooks/useHasPermission'
 import { useModuleActif } from '../../hooks/useModuleActif'
 import { lireReferents, lireRegistre, poserAccord } from '../../features/onboarding/priseEnMain/directeurApi'
 import { CARTE, OR, PAGE, de, erreursDe, useLecture } from '../../features/onboarding/priseEnMain/outils'
 import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
+import { formatDate } from '../../lib/format'
+import FichePersonne from './FichePersonne'
+import FiltresComptes from './FiltresComptes'
+import InviterPersonne, { FenetreLien } from './InviterPersonne'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import {
-  motDePasseReserve, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_PROPRE_COMPTE,
-  RAISON_RETRAIT_RESERVE,
-  raisonSelectionGardee, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
+  nomDe, raisonCompteGarde, raisonSelectionGardee, roleOptionLabel, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
+import { compteDesPersonnes, derniereConnexion, etatDuCompte, sorteExterne } from './etatCompte'
+import { debloquerCompte, fermerAppareils, peutFermerAppareils, peutRetirerDoubleVerification, retirerDoubleVerification } from './gestesCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
 // qu'il tait, est dit ici (jamais deux toasts pour une erreur).
 const signaler404 = (e, message) => { if (e?.response?.status === 404) toast.error(message) }
+
+// Fonction et e-mail restent cherchables et se remettent par « Colonnes » : huit colonnes coupaient l'écran.
+const COLONNES = {
+  order: ['username', 'role', 'last_login', 'totp_enabled', 'is_active', 'poste', 'email'],
+  hidden: { poste: true, email: true }, pinned: {}, widths: {},
+}
 
 // Teinte de pastille dérivée du nom de rôle (admin → ambre, responsable →
 // violet, sinon vert) — purement visuel, ne change rien à la sémantique RBAC.
@@ -50,24 +59,19 @@ const roleTone = (nom) => {
   return 'success'
 }
 
-// Libellé d'un rôle dans un sélecteur : nom + étiquette Système / Personnalisé.
-const roleOptionLabel = (r) =>
-  `${r.nom} ${r.est_systeme ? '(Système)' : '(Personnalisé)'}`
-
-// Un rôle « admin » est celui qui octroie roles_gerer (ou nommé Administrateur /
-// Directeur). Sert à garder un rôle admin au propriétaire protégé.
-const isAdminRole = (r) => {
-  if (!r) return false
-  if (Array.isArray(r.permissions) && r.permissions.includes('roles_gerer')) return true
-  const n = (r.nom || '').toLowerCase()
-  return n.includes('admin') || n.includes('directeur')
-}
-
-// Le nom affiché partout ; l'identifiant seulement quand le nom est vide.
-const nomDe = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username
-
 // TR-04 — dit après coup, quand le serveur a vraiment désactivé le compte.
 const phraseDesactive = (u) => `Le compte ${de(nomDe(u))} est désactivé.`
+// Un seul message sur l'état des comptes à la fois : réactiver remplace « … est désactivé ».
+const direEtat = (phrase) => toast.success(phrase, { id: 'etat-compte' })
+const direReactives = (faits) => {
+  if (faits.length === 0) return
+  direEtat(faits.length === 1 ? `Le compte ${de(nomDe(faits[0]))} est réactivé.` : `${faits.length} comptes sont réactivés.`)
+}
+
+// TR-24 — où en est une invitation, en une phrase.
+const phraseInvitation = ({ envoyee_le: envoyee, expire_le: expire, expiree }) => (expiree
+  ? `Invitation expirée le ${formatDate(expire, { long: true })}.`
+  : `Invité le ${formatDate(envoyee, { long: true })}, pas encore venu. Le lien expire le ${formatDate(expire, { long: true })}.`)
 
 // PEM44 — l'accord proposé à la création. `null` (rien à l'écran) quand la fonction est éteinte
 // ou que le registre n'a aucun geste pour ce rôle, dans ses droits (même règle que le serveur).
@@ -99,6 +103,9 @@ function useAccord(role, ouvert) {
 export default function UsersManagement() {
   const currentUsername = useSelector(s => s.auth.user?.username)
   const estDirecteur = useEstDirecteur()
+  const peutGerer = useCanGererComptes() // TR-31
+  const [filtre, setFiltre] = useState(FiltresComptes.TOUS) // TR-34
+  const [voirExternes, setVoirExternes] = useState(false)
   const navigate = useNavigate()
   const { confirm: askConfirm } = useConfirmDialog()
   const [users, setUsers] = useState([])
@@ -112,11 +119,13 @@ export default function UsersManagement() {
   // de création). null tant que non chargé / indisponible (silencieux).
   const [licenceStatut, setLicenceStatut] = useState(null)
   const [formOuvert, setShowForm] = useState(false)
+  const [inviter, setInviter] = useState(false)
+  const [lienDe, setLienDe] = useState(null) // TR-25 — compte dont on copie le lien
   // « Nouvel employé » (écrans « Prise en main ») : le formulaire seul, ouvert, rôle demandé d'abord.
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const priseActive = useModuleActif('prise_en_main')
   const pourEmploye = priseActive && params.get('nouveau') === 'employe'
-  const showForm = formOuvert || pourEmploye
+  const showForm = peutGerer && (formOuvert || pourEmploye)
   // VX104 — `supervisor` réglable dès la création (auparavant seul
   // EquipeSection.jsx le permettait, après coup — hiérarchie oubliée en
   // silence). '' = aucun superviseur choisi.
@@ -132,105 +141,23 @@ export default function UsersManagement() {
   // AERR54 — refus serveur rattaché au champ (jamais « Request failed … »).
   const { errors: erreursChamps, setFromResponse, clearAll: effacerErreursChamps } = useServerFieldErrors()
 
-  // ── Édition d'un employé (rôle, poste, mot de passe, photo, actif) ──
-  const [editUser, setEditUser] = useState(null)
-  const [editForm, setEditForm] = useState(null)
-  const [editSaving, setEditSaving] = useState(false)
-  const [editError, setEditError] = useState(null)
-  const [editPasswordError, setEditPasswordError] = useState(null)
-  const [avatarBusy, setAvatarBusy] = useState(false)
-
-  const openEdit = (u) => {
-    setEditError(null)
-    setEditUser(u)
-    setEditForm({
-      email: u.email || '',
-      phone_number: u.phone_number || '',
-      role: u.role || '',
-      fonction: u.fonction ? String(u.fonction) : '',
-      poste: u.poste || '',
-      is_active: u.is_active,
-      password: '',
-      password2: '',
-    })
-  }
-  const closeEdit = () => { setEditUser(null); setEditForm(null); setEditError(null); setEditPasswordError(null) }
-
-  const saveEdit = async (e) => {
-    e.preventDefault()
-    if (editForm.password && editForm.password !== editForm.password2) {
-      setEditError('Les deux mots de passe ne correspondent pas.')
-      return
-    }
-    // Garde : le propriétaire protégé doit garder un rôle administrateur.
-    if (editUser.is_protected) {
-      const chosen = roles.find(r => String(r.id) === String(editForm.role))
-      if (!isAdminRole(chosen)) {
-        setEditError('Le propriétaire protégé doit conserver un rôle administrateur.')
-        return
-      }
-    }
-    // TR-04 — éteindre « Compte actif » coupe l'accès : demandé avant toute écriture, mot de passe compris.
-    const coupe = editUser.is_active && !editForm.is_active
-    if (coupe && !await confirmerDesactivation([editUser])) return
-    setEditSaving(true)
-    setEditError(null)
-    setEditPasswordError(null)
-    try {
-      const payload = {
-        email: editForm.email,
-        phone_number: editForm.phone_number,
-        role: editForm.role || null,
-        fonction: editForm.fonction ? Number(editForm.fonction) : null,
-        poste: editForm.poste,
-        is_active: editForm.is_active,
-      }
-      // ASEC3 — le mot de passe passe par l'action dédiée (politique serveur,
-      // sessions de l'employé révoquées) ; jamais dans le PATCH générique.
-      if (editForm.password) {
-        try {
-          await api.post(`/users/${editUser.id}/reinitialiser-mot-de-passe/`, {
-            password: editForm.password,
-          })
-        } catch (err) {
-          const pw = err.response?.data?.password
-          if (pw) {
-            setEditPasswordError(Array.isArray(pw) ? pw.join(' ') : String(pw))
-            return
-          }
-          throw err
-        }
-      }
-      await api.patch(`/users/${editUser.id}/`, payload)
-      closeEdit()
-      toast.success(coupe ? phraseDesactive(editUser) : 'Utilisateur enregistré.')
-      await load()
-    } catch (err) {
-      setEditError(err.response?.data?.detail
-        ?? err.response?.data?.fonction?.[0]
-        ?? err.response?.data?.phone_number?.[0]
-        ?? "Échec de l'enregistrement. Vérifiez les champs.")
-    } finally {
-      setEditSaving(false)
-    }
-  }
-
-  const uploadAvatar = async (file) => {
-    if (!file) return
-    setAvatarBusy(true)
-    setEditError(null)
-    try {
-      const fd = new FormData()
-      fd.append('file', file)
-      const r = await api.post(`/users/${editUser.id}/avatar/`, fd)
-      // Met à jour l'aperçu immédiat + la ligne dans la liste.
-      setEditUser(u => ({ ...u, avatar_url: r.data.avatar_url, avatar_key: r.data.avatar_key }))
-      setUsers(list => list.map(u => (u.id === editUser.id ? { ...u, avatar_url: r.data.avatar_url } : u)))
-    } catch (err) {
-      setEditError(err.response?.data?.detail ?? "Échec de l'envoi de la photo.")
-    } finally {
-      setAvatarBusy(false)
-    }
+  // ── La fiche ouverte (`FichePersonne.jsx`) : lue dans la liste, donc toujours à jour.
+  // TR-32, TR-33 — la fiche ouverte est dans l'adresse (`?compte=12`) : Équipe et Rôles y mènent.
+  const ficheId = Number(params.get('compte'))
+  const setFicheId = (id) => setParams(id ? { compte: id } : {}, { replace: true })
+  const fiche = users.find((u) => u.id === ficheId)
+  // Un client, un fournisseur ou un partenaire n'est jamais montré comme une personne de l'équipe.
+  const equipe = users.filter((u) => !isPortalUser(u))
+  const externes = users.filter(isPortalUser)
+  const surExternes = voirExternes && externes.length > 0
+  const ficheEnregistree = async ({ coupe, rouvert, motDePasse }) => {
+    setFicheId(null)
+    if (coupe) direEtat(phraseDesactive(fiche))
+    else if (rouvert) direReactives([fiche])
+    else if (!motDePasse) toast.success('Utilisateur enregistré.')
+    // F4 — posé à la main : l'application ne l'envoie à personne.
+    if (motDePasse) toast.success('Mot de passe changé. Il n\'a pas été envoyé : donnez-le vous-même à la personne.', { duration: 10000 })
+    await load()
   }
 
   const load = useCallback(async () => {
@@ -260,10 +187,11 @@ export default function UsersManagement() {
   // NTADM8 — statut des sièges pour la bannière (best-effort, silencieux si
   // l'endpoint échoue — jamais bloquant pour l'écran Utilisateurs).
   useEffect(() => {
+    if (!peutGerer) return
     adminopsApi.licenceStatut()
       .then((res) => setLicenceStatut(res.data))
       .catch(() => setLicenceStatut(null))
-  }, [])
+  }, [peutGerer])
 
   const viderFormulaire = () => {
     setForm({
@@ -321,7 +249,7 @@ export default function UsersManagement() {
     try {
       // VX104 — `supervisor` n'est envoyé QUE s'il est choisi (le champ FK
       // n'accepte pas une chaîne vide) ; sinon toast de rappel avec lien vers
-      // Paramètres → Équipe, où la hiérarchie reste réglable après coup.
+      // sa fiche, où le responsable direct reste réglable (TR-29).
       const payload = {
         ...form,
         role,
@@ -343,8 +271,8 @@ export default function UsersManagement() {
         toast.message('Utilisateur créé.', {
           description: 'Pensez à définir son responsable direct.',
           action: {
-            label: 'Paramètres → Équipe',
-            onClick: () => navigate('/parametres?onglet=equipe'),
+            label: 'Ouvrir sa fiche',
+            onClick: () => navigate(`/admin/users?compte=${compte.id}`),
           },
         })
       }
@@ -371,14 +299,15 @@ export default function UsersManagement() {
     return false
   }
 
-  const adminCount = users.filter(isAdminUser).length
+  const adminCount = equipe.filter(isAdminUser).length
+  const adminsActifs = equipe.filter((u) => isAdminUser(u) && u.is_active && !u.invitation)
 
   // ── Suppression d'un utilisateur (confirmation maison, jamais window.confirm) ──
   const askDelete = async (u) => {
     const ok = await askConfirm({
       title: 'Supprimer cet utilisateur ?',
       // ASUP6 — un compte à traces n'est jamais supprimé (409) : il se désactive.
-      description: `Le compte « ${u.username} » sera supprimé s'il n'a laissé aucune trace ; sinon, il vous sera proposé de le désactiver.`,
+      description: `Le compte ${de(nomDe(u))} sera supprimé s'il n'a jamais servi ; sinon, il vous sera proposé de le désactiver.`,
       confirmLabel: 'Supprimer',
       cancelLabel: 'Annuler',
       destructive: true,
@@ -389,7 +318,7 @@ export default function UsersManagement() {
       toast.success('Utilisateur supprimé.')
     } catch (err) {
       if (err?.response?.data?.code === 'compte_avec_traces') {
-        setRefusTraces({ id: u.id, username: u.username, detail: err.response.data?.detail || 'Ce compte a laissé des traces.' })
+        setRefusTraces({ id: u.id, username: nomDe(u), detail: err.response.data?.detail || 'Cette personne a déjà utilisé le logiciel : désactivez son compte.' })
       } else signaler404(err, 'Suppression impossible.')
     }
   }
@@ -411,15 +340,16 @@ export default function UsersManagement() {
   }
 
   // TR-04 — désactiver coupe l'accès tout de suite : jamais au premier clic.
-  const confirmerDesactivation = (comptes) => {
+  const confirmerDesactivation = (comptes, laisses = []) => {
     const seul = comptes.length === 1
+    const suite = laisses.length > 0 ? ` Ne changent pas : ${laisses.join(', ')}.` : ''
     return askConfirm({
       title: seul ? `Désactiver le compte ${de(nomDe(comptes[0]))} ?` : `Désactiver ${comptes.length} comptes ?`,
-      description: seul
-        ? 'Cette personne est déconnectée tout de suite de tous ses appareils et ne peut plus se connecter. Les clés d\'accès qu\'elle a créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu\'elle a enregistré reste en place.'
-        : `${comptes.map(nomDe).join(', ')} : ces personnes sont déconnectées tout de suite de tous leurs appareils et ne peuvent plus se connecter. Les clés d'accès qu'elles ont créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu'elles ont enregistré reste en place.`,
-      confirmLabel: 'Désactiver',
-      cancelLabel: 'Annuler',
+      description: (seul
+        ? 'Cette personne est déconnectée tout de suite de tous ses appareils et ne peut plus se connecter. Les clés d\'accès qu\'elle a créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu\'elle a enregistré reste en place, à son nom. Vous pouvez le réactiver : la personne devra alors se reconnecter.'
+        : `${comptes.map(nomDe).join(', ')} : ces personnes sont déconnectées tout de suite de tous leurs appareils et ne peuvent plus se connecter. Les clés d'accès qu'elles ont créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu'elles ont enregistré reste en place, à leur nom. Vous pouvez les réactiver : ces personnes devront alors se reconnecter.`) + suite,
+      confirmLabel: seul ? `Désactiver ${nomDe(comptes[0])}` : `Désactiver ${comptes.length} comptes`,
+      cancelLabel: seul ? 'Garder son compte' : 'Garder ces comptes',
       destructive: true,
     })
   }
@@ -428,8 +358,61 @@ export default function UsersManagement() {
     // Le bandeau du refus de suppression ne garde que l'identifiant : le nom vient de la liste.
     const compte = users.find(x => x.id === u.id) ?? u
     if (!await confirmerDesactivation([compte]) || !await setActive(compte, false)) return false
-    toast.success(phraseDesactive(compte))
+    direEtat(phraseDesactive(compte))
     return true
+  }
+
+  const reactiver = async (comptes) => {
+    const faits = []
+    for (const u of comptes) if (await setActive(u, true)) faits.push(u)
+    direReactives(faits)
+  }
+
+  // TR-36, TR-37 — les deux gestes urgents, offerts seulement quand ils ont un effet.
+  const debloquer = async (u) => {
+    const data = await debloquerCompte(u)
+    if (data) setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, bloque_jusqua: data.bloque_jusqua } : x)))
+  }
+  const retirerCode = async (u) => {
+    const data = await retirerDoubleVerification(u, askConfirm)
+    if (data) setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, totp_enabled: data.totp_enabled } : x)))
+  }
+  const gestesUrgents = (u) => [
+    u.bloque_jusqua && u.is_active
+      && { id: 'debloquer', label: 'Débloquer', icon: LockOpen, onClick: () => debloquer(u) },
+    peutFermerAppareils(u, { soi: currentUsername, estDirecteur })
+      && { id: 'appareils', label: 'Fermer tous ses appareils', icon: MonitorX, onClick: () => fermerAppareils(u, askConfirm) },
+    peutRetirerDoubleVerification(u, { soi: currentUsername, estDirecteur })
+      && { id: 'telephone-perdu', label: 'Téléphone perdu', icon: Smartphone, onClick: () => retirerCode(u) },
+  ].filter(Boolean)
+
+  // TR-24 — renvoyer remplace l'ancien lien ; annuler retire le compte jamais ouvert.
+  const renvoyerInvitation = async (u) => {
+    try {
+      const { data } = await api.post(`/users/${u.id}/invitation/`)
+      setUsers(list => list.map(x => (x.id === u.id ? { ...x, invitation: data.compte.invitation } : x)))
+      if (data.courriel_parti) toast.success(`Invitation renvoyée à ${u.email}. L'ancien lien ne sert plus.`)
+      else setLienDe(u)
+    } catch (err) {
+      signaler404(err, 'Cette invitation n\'existe plus.')
+    }
+  }
+  const annulerInvitation = async (u) => {
+    const ok = await askConfirm({
+      title: `Annuler l'invitation ${de(u.email)} ?`,
+      description: 'Son lien ne sert plus et son compte, jamais ouvert, est retiré.',
+      confirmLabel: 'Annuler l\'invitation',
+      cancelLabel: 'Garder l\'invitation',
+      destructive: true,
+    })
+    if (!ok) return
+    try {
+      await api.delete(`/users/${u.id}/invitation/`)
+      toast.success('Invitation annulée.')
+      await load()
+    } catch (err) {
+      signaler404(err, 'Cette invitation n\'existe plus.')
+    }
   }
 
   // ── Colonnes du DataTable (cellule avatar, pastilles de rôle/statut) ──
@@ -439,12 +422,18 @@ export default function UsersManagement() {
       header: 'Utilisateur',
       width: 260,
       hideable: false,
-      accessor: (u) => u.username,
-      cell: (value, u) => (
+      // Nom et identifiant : la recherche trouve l'un comme l'autre.
+      accessor: (u) => (nomDe(u) === u.username ? u.username : `${nomDe(u)} (${u.username})`),
+      cell: (_value, u) => (
         <span className="flex items-center gap-3">
-          <Avatar name={u.username} src={u.avatar_url} size={32} />
+          <Avatar name={nomDe(u)} src={u.avatar_url} size={32} />
           <span className="flex flex-wrap items-center gap-1.5">
-            <span className="font-medium text-foreground">{value}</span>
+            <span className="flex flex-col">
+              <span className="font-medium text-foreground">{nomDe(u)}</span>
+              {u.username === currentUsername ? <span className="text-[13px] text-muted-foreground">Vous</span>
+                : nomDe(u) !== u.username && <span className="text-[13px] text-muted-foreground">{u.username}</span>}
+              {u.invitation && <span className="whitespace-normal text-[13px] text-muted-foreground">{phraseInvitation(u.invitation)}</span>}
+            </span>
             {u.is_protected && (
               <Badge tone="warning">Propriétaire protégé</Badge>
             )}
@@ -453,10 +442,45 @@ export default function UsersManagement() {
       ),
     },
     {
+      id: 'role',
+      header: surExternes ? 'Accès' : 'Rôle',
+      width: 170,
+      accessor: (u) => sorteExterne(u) ?? (nomDuRole(u.role_nom) || ''),
+      cell: (value) => (value
+        ? <StatusPill label={value} tone={roleTone(value)} />
+        : <span className="text-muted-foreground">—</span>),
+    },
+    {
+      id: 'last_login',
+      header: 'Dernière connexion',
+      width: 190,
+      searchable: false,
+      accessor: (u) => u.last_login || '',
+      cell: (_value, u) => {
+        const { texte, alerte } = derniereConnexion(u)
+        return <span className={alerte ? 'whitespace-normal font-semibold text-foreground' : 'whitespace-normal text-muted-foreground'}>{texte}</span>
+      },
+    },
+    {
+      id: 'totp_enabled',
+      header: 'Double vérification',
+      width: 150,
+      searchable: false,
+      accessor: (u) => (u.totp_enabled == null ? '—' : u.totp_enabled ? 'Active' : 'Absente'),
+      cell: (value, u) => <span className={u.totp_enabled ? 'font-medium text-success' : 'text-muted-foreground'}>{value}</span>,
+    },
+    {
+      id: 'is_active',
+      header: 'État',
+      width: 170,
+      accessor: (u) => etatDuCompte(u).label,
+      cell: (_value, u) => <StatusPill {...etatDuCompte(u)} />,
+    },
+    {
       id: 'poste',
-      header: 'Poste',
+      header: 'Fonction',
       width: 160,
-      accessor: (u) => u.poste || '',
+      accessor: (u) => u.fonction_intitule || u.poste || '',
       cell: (value) => value || '—',
     },
     {
@@ -466,31 +490,7 @@ export default function UsersManagement() {
       accessor: (u) => u.email || '',
       cell: (value) => value || '—',
     },
-    {
-      id: 'role',
-      header: 'Rôle',
-      width: 170,
-      accessor: (u) => u.role_nom || '',
-      cell: (value) => (value
-        ? <StatusPill label={value} tone={roleTone(value)} />
-        : <span className="text-muted-foreground">—</span>),
-    },
-    {
-      id: 'is_active',
-      header: 'Actif',
-      width: 120,
-      searchable: false,
-      accessor: (u) => (u.is_active ? 'Actif' : 'Inactif'),
-      cell: (_value, u) => (u.is_active
-        ? <StatusPill label="Actif" tone="success" />
-        : <StatusPill label="Inactif" tone="neutral" />),
-    },
-  ], [])
-
-  const soiMeme = editUser?.username === currentUsername
-  const raisonActif = editUser?.is_active
-    ? (soiMeme ? RAISON_PROPRE_COMPTE : raisonCompteGarde(editUser, estDirecteur, users)) : null // TR-05, D-CHL5-95
-  const mdpReserve = editUser?.username !== currentUsername && motDePasseReserve(editUser, estDirecteur) // D-CHL5-73, 89 : mot de passe et rôle
+  ], [currentUsername, surExternes])
 
   // Actions de ligne : Modifier (toujours) + activer/désactiver + Supprimer
   // (selon les gardes propriétaire / dernier admin / soi-même).
@@ -500,12 +500,22 @@ export default function UsersManagement() {
     const garde = raisonCompteGarde(u, estDirecteur, users) // D-CHL5-95 : la fiche dit la raison
     const deleteLocked = u.is_protected || isLastAdmin || !!garde
     const actions = [
-      { id: 'edit', label: 'Modifier', icon: Pencil, onClick: () => openEdit(u) },
+      { id: 'edit', label: 'Modifier', icon: Pencil, onClick: () => setFicheId(u.id) },
     ]
+    if (u.invitation && u.is_active && !garde) return [
+      { id: 'renvoyer', label: 'Renvoyer l\'invitation', icon: Send, onClick: () => renvoyerInvitation(u) },
+      { id: 'lien', label: 'Copier le lien', icon: Link2, onClick: () => setLienDe(u) },
+      ...actions,
+      {
+        id: 'annuler', label: 'Annuler l\'invitation', icon: Trash2, destructive: true, separatorBefore: true,
+        onClick: () => annulerInvitation(u),
+      },
+    ]
+    actions.push(...gestesUrgents(u))
     if (!u.is_active || (!soi && !garde)) actions.push(
       u.is_active
         ? { id: 'deactivate', label: 'Désactiver', icon: UserX, onClick: () => askDeactivate(u) }
-        : { id: 'activate', label: 'Activer', icon: UserCheck, onClick: () => setActive(u, true) },
+        : { id: 'activate', label: 'Activer', icon: UserCheck, onClick: () => reactiver([u]) },
     )
     if (!soi && !deleteLocked) {
       actions.push({
@@ -527,7 +537,7 @@ export default function UsersManagement() {
       label: 'Activer',
       icon: UserCheck,
       onClick: async () => {
-        for (const u of rows) if (!u.is_active) await setActive(u, true)
+        await reactiver(rows.filter((u) => !u.is_active))
         clear?.()
       },
     },
@@ -538,21 +548,16 @@ export default function UsersManagement() {
       disabledReason: raisonSelectionGardee(rows, estDirecteur), // D-CHL5-95 : éteint, jamais offert puis refusé
       onClick: async () => {
         // VX235(d), D-CHL5-95 — le tri est dans `roleReserveDirecteur.js`.
-        const { aDesactiver, gardes } = trierDesactivation(
+        const { aDesactiver, laisses } = trierDesactivation(
           rows, users, { soi: currentUsername, estDirecteur, estAdmin: isAdminUser })
         if (aDesactiver.length > 0) {
-          if (!await confirmerDesactivation(aDesactiver)) return
+          if (!await confirmerDesactivation(aDesactiver, laisses)) return
           const faits = []
           for (const u of aDesactiver) if (await setActive(u, false)) faits.push(u)
           if (faits.length > 0) {
-            toast.success(faits.length === 1 ? phraseDesactive(faits[0]) : `${faits.length} comptes sont désactivés.`)
+            direEtat(faits.length === 1 ? phraseDesactive(faits[0]) : `${faits.length} comptes sont désactivés.`)
           }
-        }
-        if (gardes.length > 0) {
-          toast.info(
-            `${gardes.length} compte(s) laissé(s) actif(s) : ${gardes.join(', ')}. Il faut toujours un `
-            + "administrateur actif, et seul un Directeur désactive un Directeur, jamais le dernier.")
-        }
+        } else toast.info(`Aucun compte à désactiver : ${laisses.join(', ')}.`)
         clear?.()
       },
     },
@@ -605,10 +610,15 @@ export default function UsersManagement() {
             <Button variant="outline" onClick={annulerCreation}>
               Annuler
             </Button>
-          ) : (
-            <Button onClick={() => setShowForm(true)}>
-              + Nouvel utilisateur
-            </Button>
+          ) : peutGerer && (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setShowForm(true)}>
+                + Nouvel utilisateur
+              </Button>
+              <Button onClick={() => setInviter(true)}>
+                <UserPlus /> Inviter une personne
+              </Button>
+            </div>
           )}
         </div>}
 
@@ -623,6 +633,23 @@ export default function UsersManagement() {
             </span>
           </p>
         )}
+
+        {/* TR-38 — la garde du dernier administrateur tient ; l'écran prévient avant d'en avoir besoin. */}
+        {peutGerer && !pourEmploye && !error && adminsActifs.length === 1 && (
+          <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-foreground">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+            <span>
+              {nomDe(adminsActifs[0])} est la seule personne à administrer les comptes. Donnez ce rôle à une deuxième
+              personne de confiance : sans elle, un accès perdu bloque toute l&apos;équipe.
+            </span>
+          </p>
+        )}
+
+        {inviter && (
+          <InviterPersonne roles={roles} postes={postes} estDirecteur={estDirecteur}
+            onFermer={() => setInviter(false)} onInvitee={load} />
+        )}
+        {lienDe && <FenetreLien compte={lienDe} onFermer={() => setLienDe(null)} />}
 
         {/* ── Formulaire de création ── */}
         {showForm && (
@@ -698,7 +725,7 @@ export default function UsersManagement() {
                     oubliée en silence (visibilité des dossiers cassée sans
                     erreur). Optionnel — le toast post-création rappelle de le
                     définir si laissé vide. */}
-                <FormField label="Superviseur direct (optionnel)" htmlFor="new-supervisor" error={erreursChamps.supervisor}>
+                <FormField label="Responsable direct (facultatif)" htmlFor="new-supervisor" error={erreursChamps.supervisor}>
                   <Select
                     value={form.supervisor ? String(form.supervisor) : '__none__'}
                     onValueChange={v => setForm(f => ({ ...f, supervisor: v === '__none__' ? '' : v }))}
@@ -708,7 +735,7 @@ export default function UsersManagement() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__">— Aucun —</SelectItem>
-                      {users.filter(u => !isPortalUser(u)).map(u => (
+                      {equipe.map(u => (
                         <SelectItem key={u.id} value={String(u.id)}>{nomDe(u)}</SelectItem>
                       ))}
                     </SelectContent>
@@ -764,211 +791,53 @@ export default function UsersManagement() {
             icon={Users}
             title="Aucun utilisateur"
             description="Créez votre premier utilisateur pour démarrer."
-            action={<Button size="sm" onClick={() => setShowForm(true)}>+ Nouvel utilisateur</Button>}
+            action={peutGerer ? <Button size="sm" onClick={() => setShowForm(true)}>+ Nouvel utilisateur</Button> : undefined}
           />
         ) : (
-          <DataTable
-            data={users}
-            columns={columns}
-            getRowId={(u) => u.id}
-            loading={loading && users.length === 0}
-            searchable
-            searchPlaceholder="Rechercher un utilisateur, poste, email…"
-            rowActions={rowActions}
-            selectable
-            bulkActions={bulkActions}
-            exportName="utilisateurs"
-            emptyTitle="Aucun utilisateur"
-            emptyDescription="Aucun utilisateur ne correspond à cette recherche."
-            aria-label="Liste des utilisateurs"
-          />
+          <>
+            {externes.length > 0 && (
+              <Segmented aria-label="Quels comptes" className="self-start" value={surExternes ? 'externes' : 'equipe'}
+                onChange={(v) => setVoirExternes(v === 'externes')}
+                options={[
+                  { value: 'equipe', label: `Équipe (${equipe.length})` },
+                  { value: 'externes', label: `Clients et partenaires (${externes.length})` },
+                ]} />
+            )}
+            {!surExternes && <FiltresComptes roles={roles} filtre={filtre} onChange={setFiltre} />}
+            <DataTable
+              key={surExternes ? 'externes' : 'equipe'}
+              data={surExternes ? externes : FiltresComptes.retenir(equipe, filtre)}
+              columns={columns}
+              initialColumnState={COLONNES}
+              getRowId={(u) => u.id}
+              loading={loading && users.length === 0}
+              searchable
+              searchPlaceholder="Rechercher un nom, une fonction, un email…"
+              rowActions={peutGerer ? rowActions : undefined}
+              selectable={peutGerer}
+              bulkActions={peutGerer ? bulkActions : undefined}
+              exportName={surExternes ? 'acces-externes' : 'utilisateurs'}
+              emptyTitle="Aucun utilisateur"
+              emptyDescription="Aucun utilisateur ne correspond à cette recherche."
+              aria-label={surExternes ? 'Accès des clients et partenaires' : 'Liste des utilisateurs'}
+            />
+            {users.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {surExternes
+                  ? 'Ces personnes ne sont pas de l\'équipe : elles ouvrent seulement leur espace.'
+                  : `${compteDesPersonnes(equipe)} Personne ne peut désactiver son propre compte.`}
+              </p>
+            )}
+          </>
         )}
 
-        {/* ── Édition employé : ResponsiveDialog (modale bureau ↔ Sheet bas
-              mobile). La classe `modal` est conservée pour les contrats e2e
-              (recherche de la modale + tenue dans le viewport iPhone). ── */}
-        <ResponsiveDialog
-          open={!!editUser}
-          onOpenChange={(o) => { if (!o) closeEdit() }}
-          title={editUser ? `Employé — ${editUser.username}` : undefined}
-          className="modal max-w-xl"
-        >
-          {editUser && editForm && (
-            <Form onSubmit={saveEdit} className="gap-5">
-              {/* Photo */}
-              <div className="flex items-center gap-4">
-                <Avatar name={editUser.username} src={editUser.avatar_url} size={64} />
-                <div className="flex-1">
-                  <FileUpload
-                    accept="image/png,image/jpeg,image/webp"
-                    maxSize={2 * 1024 * 1024}
-                    busy={avatarBusy}
-                    onFiles={(files) => uploadAvatar(files[0])}
-                    hint="PNG, JPEG ou WebP"
-                  >
-                    <p className="text-sm font-medium text-foreground">
-                      {avatarBusy
-                        ? 'Envoi…'
-                        : (editUser.avatar_url ? 'Remplacer la photo' : 'Ajouter une photo')}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG ou WebP — max 2 Mo</p>
-                  </FileUpload>
-                </div>
-              </div>
-
-              <FormSection>
-                <FormField label="Nom d'utilisateur" htmlFor="edit-username">
-                  <Input id="edit-username" value={editUser.username} disabled />
-                </FormField>
-                <FormField label="Email" htmlFor="edit-email">
-                  <Input
-                    id="edit-email"
-                    type="email"
-                    autoFocus
-                    disabled={mdpReserve}
-                    aria-describedby={mdpReserve ? 'edit-email-reserve' : undefined}
-                    value={editForm.email}
-                    onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))}
-                  />
-                  {mdpReserve && <p id="edit-email-reserve" className="text-sm text-foreground">{RAISON_COURRIEL_RESERVE}</p>}
-                </FormField>
-                <FormField label="Téléphone" htmlFor="edit-phone">
-                  <Input id="edit-phone" type="tel" value={editForm.phone_number} onChange={e => setEditForm(f => ({ ...f, phone_number: e.target.value }))} />
-                </FormField>
-                <FormField label="Poste (intitulé du métier)" htmlFor="edit-poste">
-                  <Input
-                    id="edit-poste"
-                    value={editForm.poste}
-                    placeholder="ex: Commerciale, Technicien…"
-                    onChange={e => setEditForm(f => ({ ...f, poste: e.target.value }))}
-                  />
-                </FormField>
-                {postes.length > 0 && (
-                  <FormField label="Fonction" htmlFor="edit-fonction">
-                    <Select
-                      value={editForm.fonction ? String(editForm.fonction) : '__none__'}
-                      onValueChange={v => setEditForm(f => {
-                        if (v === '__none__') return { ...f, fonction: '' }
-                        const poste = postes.find(p => String(p.id) === v)
-                        return { ...f, fonction: v, role: poste?.role ?? f.role }
-                      })}
-                    >
-                      <SelectTrigger id="edit-fonction">
-                        <SelectValue placeholder="—" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">—</SelectItem>
-                        {postes.map(p => (
-                          <SelectItem key={p.id} value={String(p.id)}>{p.intitule}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormField>
-                )}
-                <FormField label="Rôle (permissions)" htmlFor="edit-role">
-                  <Select
-                    disabled={mdpReserve}
-                    value={editForm.role ? String(editForm.role) : '__none__'}
-                    onValueChange={v => setEditForm(f => ({ ...f, role: v === '__none__' ? '' : Number(v) }))}
-                  >
-                    <SelectTrigger id="edit-role" aria-describedby={mdpReserve ? 'edit-role-reserve' : undefined}>
-                      <SelectValue placeholder="—" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {/* Propriétaire protégé : pas d'option « Aucun rôle » et
-                          seuls les rôles admin sont proposés (il doit garder un
-                          accès administrateur). */}
-                      {!editUser.is_protected && <SelectItem value="__none__">—</SelectItem>}
-                      {(editUser.is_protected ? roles.filter(isAdminRole) : roles).map(r => (
-                        <SelectItem key={r.id} value={String(r.id)}
-                                    disabled={roleReserve(r, estDirecteur, editUser.role)}>
-                          {roleOptionLabel(r)}{roleReserve(r, estDirecteur, editUser.role) && SUFFIXE_RESERVE}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {mdpReserve && <p id="edit-role-reserve" className="mt-1 text-sm text-foreground">{RAISON_RETRAIT_RESERVE}</p>}
-                </FormField>
-              </FormSection>
-
-              {editUser.is_protected && (
-                <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
-                  <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                  <span>
-                    Propriétaire protégé : ce compte doit toujours conserver un
-                    rôle administrateur. Le rôle ne peut pas être retiré.
-                  </span>
-                </p>
-              )}
-
-              <label className="flex items-center gap-2.5 text-sm text-foreground">
-                <Switch
-                  checked={editForm.is_active}
-                  disabled={!!raisonActif}
-                  aria-describedby={raisonActif ? 'edit-actif-reserve' : undefined}
-                  onCheckedChange={(v) => setEditForm(f => ({ ...f, is_active: v }))}
-                />
-                Compte actif
-              </label>
-              {raisonActif && <p id="edit-actif-reserve" className="text-sm text-foreground">{raisonActif}</p>}
-
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="flex items-start gap-2 text-xs text-muted-foreground">
-                  <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                  <span>
-                    Mot de passe : on ne peut pas afficher l'ancien (il est chiffré).
-                    Laissez vide pour ne pas le changer, sinon saisissez un nouveau mot de passe.
-                  </span>
-                </p>
-                {mdpReserve && (
-                  <p id="edit-password-reserve" className="mt-2 text-sm text-foreground">{RAISON_MOT_DE_PASSE_RESERVE}</p>
-                )}
-                <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="edit-password">Nouveau mot de passe</Label>
-                    <Input
-                      id="edit-password"
-                      type="password"
-                      autoComplete="new-password"
-                      disabled={mdpReserve}
-                      value={editForm.password}
-                      aria-invalid={editPasswordError ? true : undefined}
-                      aria-describedby={mdpReserve ? 'edit-password-reserve' : (editPasswordError ? 'edit-password-error' : undefined)}
-                      onChange={e => setEditForm(f => ({ ...f, password: e.target.value }))}
-                    />
-                    {editPasswordError && (
-                      <p id="edit-password-error" role="alert" className="text-sm text-destructive">
-                        {editPasswordError}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="edit-password2">Confirmer</Label>
-                    <Input
-                      id="edit-password2"
-                      type="password"
-                      autoComplete="new-password"
-                      disabled={mdpReserve}
-                      value={editForm.password2}
-                      onChange={e => setEditForm(f => ({ ...f, password2: e.target.value }))}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {editError && (
-                <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-                  {editError}
-                </p>
-              )}
-
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <Button type="button" variant="ghost" onClick={closeEdit}>Annuler</Button>
-                <Button type="submit" loading={editSaving}>Enregistrer</Button>
-              </div>
-            </Form>
-          )}
-        </ResponsiveDialog>
+        {fiche && peutGerer && (
+          <FichePersonne key={fiche.id} compte={fiche} comptes={users} roles={roles} postes={postes}
+            soi={currentUsername} estDirecteur={estDirecteur} confirmerDesactivation={confirmerDesactivation}
+            onEnregistre={ficheEnregistree} onPartiel={load} gestes={gestesUrgents(fiche)} onFermer={() => setFicheId(null)}
+            onInviter={() => { setFicheId(null); setInviter(true) }}
+            onAvatar={(photo) => setUsers((list) => list.map((u) => (u.id === fiche.id ? { ...u, ...photo } : u)))} />
+        )}
       </div>
     </TooltipProvider>
   )

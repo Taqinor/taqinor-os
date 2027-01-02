@@ -52,6 +52,8 @@ describe('TP-18 — choisir un résultat', () => {
     ['ICE', 'pe-ice'],
     ["heure d'appel", 'pe-appel-heure-debut'],
     ['taux standard', 'pe-tva-standard'],
+    // rangé dans un bloc replié
+    ['tva intracommunautaire', 'pe-tva-intra'],
   ])('« %s » : la section s’ouvre et le curseur va sur le champ', async (mot, id) => {
     rendreParametresAvecRouteur('/parametres?onglet=email')
     await chercher(mot)

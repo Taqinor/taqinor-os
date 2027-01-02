@@ -224,7 +224,8 @@ def _is_directeur_or_admin(user):
     if getattr(user, 'is_superuser', False) or getattr(user, 'is_admin_role', False):
         return True
     role = getattr(user, 'role', None)
-    return bool(role and role.nom in ('Directeur', 'Administrateur'))
+    return bool(role and not getattr(user, 'est_externe', False)
+                and role.nom in ('Directeur', 'Administrateur'))
 
 
 class ExportReversibiliteThrottle(UserRateThrottle):

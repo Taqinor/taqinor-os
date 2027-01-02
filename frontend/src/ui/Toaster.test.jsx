@@ -4,6 +4,7 @@ import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
 import { ThemeProvider } from '../design/ThemeProvider'
 import PagePublique from '../pages/ged/PagePublique'
 import { Toaster, toast, TOASTER_ETROIT, ANNONCE_ASSERTIVE_MS } from './Toaster'
+import { annonceAnnulable } from '../components/annonceAnnulable'
 import { toastError, toastSuccess, toastInfo, toastWarning } from '../lib/toast'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from './Sheet'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './Dialog'
@@ -37,6 +38,17 @@ describe('Toaster (VX196 — announceur assertif des erreurs)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('DT-05 — « Annuler » a la taille d’un doigt', async () => {
+    const annuler = vi.fn()
+    render(<ThemeProvider><Toaster /></ThemeProvider>)
+    await act(async () => { annonceAnnulable('« plan.pdf » est dans la corbeille.', annuler) })
+    const bouton = await screen.findByRole('button', { name: 'Annuler' })
+    expect(bouton).toHaveClass('min-h-11', 'min-w-11')
+    fireEvent.click(bouton)
+    expect(annuler).toHaveBeenCalledTimes(1)
+    await act(async () => { toast.dismiss() })
   })
 
   it('toastSuccess ne touche pas la région assertive', async () => {

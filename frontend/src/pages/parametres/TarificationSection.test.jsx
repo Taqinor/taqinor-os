@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -96,6 +96,10 @@ async function rendreVierge() {
   rendreEcran()
   await waitFor(() => expect(champ('tou_source')).not.toBeNull())
 }
+
+// TP-38 — le bouton n'existe qu'après un changement : un champ sans effet sur
+// les valeurs vérifiées suffit à le faire paraître.
+const toucher = () => fireEvent.change(champ('pays_tarif'), { target: { value: 'Maroc' } })
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -296,18 +300,20 @@ describe('AGR210 — Pompage agricole (charges + règle FDA, usage interne)', ()
       response: { status: 400, data: { charges_pompage_solaire: [message] } },
     })
     await rendrePompage(CHARGES_CONTRAT, REGLE_CONTRAT)
+    toucher()
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     expect(await screen.findByTestId('erreur-charges_pompage_solaire'))
       .toHaveTextContent(message)
   })
 
-  it('enregistrer → rouvrir → enregistrer sans toucher = objet serveur identique', async () => {
+  it('enregistrer → rouvrir → enregistrer sans toucher aux charges = objet serveur identique', async () => {
     const user = userEvent.setup()
     updateTariffSettings.mockResolvedValue({ data: {
       ...VIERGE, charges_pompage_solaire: CHARGES_CONTRAT,
       regle_fda_pompage: REGLE_CONTRAT, version: 2,
     } })
     await rendrePompage(CHARGES_CONTRAT, REGLE_CONTRAT)
+    toucher()
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     await waitFor(() => expect(updateTariffSettings).toHaveBeenCalledTimes(1))
     const premier = updateTariffSettings.mock.calls[0][0]
@@ -385,17 +391,19 @@ describe('CIQ227 — Études commerciales et industrielles', () => {
       response: { status: 400, data: { sensibilites_ci: [message] } },
     })
     await rendreCi(SCENARIOS_CI)
+    toucher()
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     expect(await screen.findByTestId('erreur-sensibilites_ci')).toHaveTextContent(message)
   })
 
-  it('enregistrer → rouvrir → enregistrer sans toucher = valeurs identiques', async () => {
+  it('enregistrer → rouvrir → enregistrer sans toucher aux scénarios = valeurs identiques', async () => {
     const user = userEvent.setup()
     const reponse = { ...VIERGE, sensibilites_ci: SCENARIOS_CI,
       mention_credit_bail_autorisee: true,
       mention_credit_bail_source: 'Avis cabinet X, 12/10/2026', version: 2 }
     updateTariffSettings.mockResolvedValue({ data: reponse })
     await rendreCi(SCENARIOS_CI, true, 'Avis cabinet X, 12/10/2026')
+    toucher()
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     await waitFor(() => expect(updateTariffSettings).toHaveBeenCalledTimes(1))
     const premier = updateTariffSettings.mock.calls[0][0]
@@ -422,7 +430,9 @@ describe('AERR56 — lecture rejetée : jamais enregistrable', () => {
     expect(updateTariffSettings).not.toHaveBeenCalled()
     getTariffSettings.mockResolvedValue({ data: VIERGE })
     await user.click(screen.getByRole('button', { name: 'Réessayer' }))
-    expect(await screen.findByRole('button', { name: /Enregistrer/ })).toBeEnabled()
+    await waitFor(() => expect(champ('pays_tarif')).not.toBeNull())
+    toucher()
+    expect(screen.getByRole('button', { name: /Enregistrer/ })).toBeEnabled()
     expect(getTariffSettings).toHaveBeenCalledTimes(2)
   })
 })
@@ -432,19 +442,20 @@ describe('TP-39 tarification : réseau coupé', () => {
     const user = userEvent.setup()
     updateTariffSettings.mockRejectedValue(new Error('Network Error'))
     await rendreVierge()
+    toucher()
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     expect(await screen.findByText(/Non enregistré, votre saisie est gardée\./))
       .toHaveAttribute('role', 'alert')
   })
 })
 
-// TP-42 — rôle lecture : aucun bouton d’enregistrement et une phrase le dit.
+// TP-42 — rôle lecture : aucun bouton d’enregistrement (la phrase est en
+// tête de page : `ParametresEntreprise.ongletsVisibles.test.jsx`).
 describe('TP-42 TarificationSection en lecture seule', () => {
   it('ne propose aucun bouton d’enregistrement', async () => {
     rendreEcran({ role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] })
     await waitFor(() => expect(champ('tou_source')).not.toBeNull())
     expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
-    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 })
 
@@ -467,7 +478,7 @@ describe('TP-40 — portée de la tarification', () => {
       .toBeInTheDocument()
     cleanup()
     rendreEcran({ role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] })
-    expect(await screen.findByTestId('section-lecture-seule')).toBeInTheDocument()
+    await waitFor(() => expect(champ('tou_source')).not.toBeNull())
     expect(screen.queryByText(phrase)).toBeNull()
   })
 })

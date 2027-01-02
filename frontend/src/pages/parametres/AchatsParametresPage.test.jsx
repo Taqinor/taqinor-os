@@ -123,7 +123,7 @@ describe('ACEL42 — relance proposée des BCF en retard', () => {
 describe('TP-42 AchatsParametresPage en lecture seule', () => {
   it('ne propose aucun bouton d’enregistrement', async () => {
     renderPage(<AchatsParametresPage />, LECTEUR)
-    await screen.findByRole('switch', { name: /RAS-TVA/i })
+    expect(await screen.findByRole('switch', { name: /RAS-TVA/i })).toBeDisabled()
     expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
     expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })

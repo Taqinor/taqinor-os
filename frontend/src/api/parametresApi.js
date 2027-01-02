@@ -41,6 +41,8 @@ const parametresApi = {
   essaiEmail: (texte) => api.post('/parametres/email-templates/essai/', texte),
   // TP-47 — ce que l'application envoie d'elle-même aux clients (lecture).
   getEnvoisClients: () => api.get('/parametres/envois-clients/'),
+  // TP-48 — coupe ou remet un seul de ces messages.
+  reglerEnvoiClient: (cle, actif) => api.patch('/parametres/envois-clients/', { cle, actif }),
   // D2/N60/N67/N26/N59 — modèles de documents éditables (textes du devis).
   // Tout champ vide = repli moteur sur le littéral historique (PDF identique).
   getDocumentTemplates: () => api.get('/parametres/document-templates/'),

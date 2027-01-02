@@ -65,7 +65,7 @@ test('point d’appel 2 — index.jsx injecte bien moduleLoader dans buildModule
 test('le refus de RÔLE reste distinct : /403, jamais l’écran « app non activée »', () => {
   // Acquis VX131 intact — et l'ordre des gardes (base d'abord) fait que le
   // refus de rôle l'emporte : rien n'est révélé sur l'état du module.
-  assert.match(routerSrc, /return allowed \? null : redirect\('\/403'\)/)
+  assert.match(routerSrc, /return allowed \? null : redirect\(droit \? `\/403/)
   assert.match(routerSrc, /const result = await base\(args\)\s*\n[\s\S]{0,200}?if \(result\) return result/)
 })
 

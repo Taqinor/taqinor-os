@@ -19,12 +19,11 @@ from drf_spectacular.utils import (
 from rest_framework import serializers as drf_serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from authentication.permissions import (
-    IsAdminRole, est_operateur_plateforme,
+    IsAdminRole, IsAuthenticatedInterne, est_operateur_plateforme,
 )
 from core.openapi_operations import SchemaObjetUnique
 
@@ -89,7 +88,7 @@ _ID_ITEM_CHECKLIST = [OpenApiParameter(
 
 class OnboardingProgressViewSet(viewsets.ViewSet):
     """Checklist « Premiers pas » de l'utilisateur courant (company-scopée)."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticatedInterne]
     #: NTDMO35 — scope lu par ``HasApiScope`` pour l'action ``resume`` seule
     #: (statut d'adoption agrégé de la société : même famille que le statut
     #: de licence, ``read:licence`` ; aucun nouveau scope dans le registre).
@@ -125,7 +124,7 @@ class OnboardingProgressViewSet(viewsets.ViewSet):
     @extend_schema(request=None, parameters=_ID_ITEM_CHECKLIST,
                    responses=_VIEWS_ONBOARDING_PROGRESS_VIEW_SET_IGNORER_REPONSE)
     @action(detail=True, methods=['post'], url_path='ignorer',
-            permission_classes=[IsAuthenticated])
+            permission_classes=[IsAuthenticatedInterne])
     def ignorer(self, request, pk=None):
         services.ignorer_item(self._company(request), request.user, pk)
         return Response(
@@ -134,7 +133,7 @@ class OnboardingProgressViewSet(viewsets.ViewSet):
 
     @extend_schema(request=None, responses=_VIEWS_ONBOARDING_PROGRESS_VIEW_SET_IGNORER_TOUT_REPONSE)
     @action(detail=False, methods=['post'], url_path='ignorer-tout',
-            permission_classes=[IsAuthenticated])
+            permission_classes=[IsAuthenticatedInterne])
     def ignorer_tout(self, request):
         services.ignorer_tout(self._company(request), request.user)
         return Response(
@@ -144,7 +143,7 @@ class OnboardingProgressViewSet(viewsets.ViewSet):
     @extend_schema(request=None, parameters=_ID_ITEM_CHECKLIST,
                    responses=_VIEWS_ONBOARDING_PROGRESS_VIEW_SET_MARQUER_FAIT_REPONSE)
     @action(detail=True, methods=['post'], url_path='marquer-fait',
-            permission_classes=[IsAuthenticated])
+            permission_classes=[IsAuthenticatedInterne])
     def marquer_fait(self, request, pk=None):
         """WIR59 — coche manuellement un item (alternative à l'auto-
         complétion par événement quand aucun jalon de bus n'existe)."""
