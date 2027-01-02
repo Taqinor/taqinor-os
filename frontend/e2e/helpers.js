@@ -905,13 +905,13 @@ export async function retablirPrixPartages(request, partages) {
     { data: { prix_vente: '0' } }).catch(() => null)))
 }
 
-/** CAD177 — « Créer le devis » (bouton du formulaire) puis l'issue : la réponse
+/** CAD177 — « Créer le devis » (le seul bouton, V-E-11) puis l'issue : la réponse
  *  attendue (`attente`, un `page.waitForResponse` posé AVANT le clic), ou le
  *  refus affiché sous le formulaire (`erreur-enregistrement`), dont le TEXTE fait
  *  échouer le test — jamais plus un délai muet de 15 s quand `validate()` bloque
  *  sans appel réseau (nocturnes 38041876480 → 38236408895). */
 export async function cliquerCreerDevis(page, attente) {
-  await page.locator('#gen-form').getByRole('button', { name: /Créer le devis/ }).click()
+  await page.getByTestId('gen-barre-actions').getByRole('button', { name: /Créer le devis/ }).click()
   const refus = page.getByTestId('erreur-enregistrement')
   const issue = await Promise.race([
     attente.then((reponse) => ({ reponse })),

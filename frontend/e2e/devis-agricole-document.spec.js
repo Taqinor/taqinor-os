@@ -75,7 +75,7 @@ test('AGR318 — créer, rouvrir, ré-enregistrer : etude_params identique', asy
   const sauvegarde = page.waitForResponse((r) => r.request().method() !== 'GET'
     && new RegExp(`/ventes/devis/${devisId}/replace-lines/`).test(new URL(r.url()).pathname)
     && r.status() < 300, { timeout: 60_000 })
-  await page.locator('#gen-form').getByRole('button', { name: 'Enregistrer les modifications' }).click()
+  await page.getByTestId('gen-barre-actions').getByRole('button', { name: 'Enregistrer les modifications' }).click()
   await sauvegarde
   // L'estampille de provenance du lead est REPOSÉE à chaque enregistrement
   // sans dérive (DC11/QJR106, ventes.domain.pipeline.estampiller_provenance) :

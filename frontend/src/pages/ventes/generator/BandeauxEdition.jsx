@@ -9,11 +9,13 @@ import { formatDateTime, formatDate } from '../../../lib/format'
 import { heureMaroc } from '../../../lib/dateLocale'
 import { useCatalogueNonLu } from '../../../hooks/useCatalogueProduits'
 import BandeauConception from './BandeauConception'
+import BandeauReprise from './BandeauReprise'
 
 export default function BandeauxEdition({
   editDevis, conflitVerrou, setConflitVerrou, clear, setRechargeEdit, forcerSansJetonRef,
   handleSubmit, brouillonProposable, restored, handleRestoreDraft, discard, savedAt, refsLoading,
   loadFailed, relireFiches, saleWarnings, dirty = false, confirm = null, enregistrer = null,
+  repriseAuto = false, reprise = null, setReprise = null, onRepartir = null, dejaCree = false,
 }) {
   const relireCatalogue = useCatalogueNonLu() // lot 90 (B80)
   // E7d (revue lot 4, M4) — des modifications NON enregistrées à l'écran : « Mettre à
@@ -128,7 +130,8 @@ export default function BandeauxEdition({
           ]}
         />
       )}
-      {brouillonProposable && (
+      <BandeauReprise reprise={reprise} dejaCree={dejaCree ? editDevis?.reference : null} onRepartir={onRepartir} onFermer={() => setReprise(null)} />
+      {brouillonProposable && !repriseAuto && (
         <div
           data-testid="draft-restore-banner"
           className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning sm:flex-row sm:items-center sm:justify-between"

@@ -222,7 +222,7 @@ const reouvrirEtEnregistrer = async (page, id) => {
   // Le catalogue arrive après le formulaire : la garde classe une ligne renommée sur son produit lié (AGNR36).
   await page.waitForLoadState('networkidle', { timeout: 90_000 }).catch(() => undefined)
   const sauve = page.waitForResponse((r) => r.request().method() !== 'GET' && new RegExp(`/ventes/devis/${id}/replace-lines/`).test(new URL(r.url()).pathname), T)
-  await page.locator('#gen-form').getByRole('button', { name: 'Enregistrer les modifications' }).click()
+  await page.getByTestId('gen-barre-actions').getByRole('button', { name: 'Enregistrer les modifications' }).click()
   const r = await sauve
   expect(r.status(), 'ré-enregistrer sans toucher').toBeLessThan(300)
   }
@@ -274,7 +274,7 @@ etape('AGNR61-E4', ['AGNR61'], async ({ page, suivi }) => {
   await page.waitForLoadState('networkidle', { timeout: 90_000 }).catch(() => undefined)
   await page.getByRole('button', { name: 'Ajouter ligne' }).first().click()
   await page.getByRole('textbox', { name: 'Désignation' }).last().fill('Câble')
-  await page.locator('#gen-form').getByRole('button', { name: 'Enregistrer les modifications' }).click()
+  await page.getByTestId('gen-barre-actions').getByRole('button', { name: 'Enregistrer les modifications' }).click()
   await expect(page.getByText(/1 ligne sans produit ne sera pas enregistrée : Câble/).first(), 'la ligne libre est annoncée').toBeVisible({ timeout: 60_000 })
   suivi.verifie(5)
   void uniq

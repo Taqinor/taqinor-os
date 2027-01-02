@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: f0f37743a01f88e09c4783fa9009bb2d97ffe40b1c2f449d95e618b56f043eef
+Structure fingerprint: 9568ecbf70b9eceff636004fe998fb62193c91fa8a3ae102234acf90ca482e91
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -347,6 +347,7 @@ Model counts are the real class count across `models*.py`/`models/`.
 
 - **ventes — moteur C&I** : `apps/ventes/moteur_ci/` (`profils` profil de charge, `charge`, `talons` talon par type de commerce — archétype sourcé ou défaut fondateur 20 %, `production`, `onduleurs` choix/limitation export, `composition` composition auto du devis C&I) ; `tarif_ci.py` (tarifs officiels → prix/forfaits C&I) ; `economie_ci.py` (économies autoconso, `Devis.etude_params`). Champs ajoutés sur `Produit` (`ond_*`/`lim_*`/`log_*`/`prot_*`, `type_pose`, `paliers_prix_vente`), `Lead`/`Client` (profil PRO : ICE/RC/IF, tension, régime d'équipes, groupe électrogène, cos φ, `releve_conso`), `CompanyProfile.forfaits_ci`/`bande_prix_kwc_ci`/`responsable_leads_pro` — aucune classe de modèle nouvelle. `apps/crm/categories_commerciales.py` : les 23 catégories commerciales du lead (`Lead.CategorieCommerciale`) + `equipements_hors_horaires` (talon déclaré, migration crm 0142, 26-27/10/2026).
 - **ventes — option « avec batterie » C&I (17/11/2026)** : un hybride porte la puissance PV maximale de SA fiche (`stock.FicheTechnique.ond_dc_max_kwc`, `moteur_ci/onduleurs.combiner_onduleurs(fiche_fait_foi=True)`) ; banque recommandée mémorisée (`etude_params.banque_recommandee`) ; suppositions dites à la commerciale (`domain/suppositions_ci.py`, clé `champ_lead`). Écran : `pages/ventes/generator/OptionRecommandeeEtBatteries.jsx` + `ControleBatteriesDepart.jsx` (« Batteries au départ », `features/ventes/calc/batteriesDepart.js`) ; fiche produit : `pages/stock/ChampsRendementEtPvMaxOnduleur.jsx`.
+- **ventes — éditeur de devis (Ventes L5, lot 5)** : `frontend/src/pages/ventes/generator/` — `BarreActionsDevis.jsx` porte le SEUL bouton d'enregistrement et le total (`libelleTotal.js`), bande collée en bas sur téléphone ; saisie gardée sur l'appareil : `cleBrouillon.js` (clé = porte d'entrée + compte), `hooks/useBrouillonEcran.js`, `hooks/useRepriseBrouillon.js` (remise en place seule, « Annuler », « Repartir de zéro »), `BandeauReprise.jsx`, `AideClavier.jsx`. Un seul devis par saisie : `features/ventes/quote/creationUnique.js` (même demande, même clé après une issue inconnue), renvoi de la porte d'entrée vers le devis déjà créé (`cleBrouillon.devisDejaCree`).
 - **ventes — nombre de batteries au choix (17/11/2026)** : `POST ventes/etude-ci/recomposer-batteries/` (`domain/recomposition_batteries_ci.py`) recompose l'option « avec » d'un devis C&I BROUILLON pour N batteries (1 … banque calculée) : panneaux redimensionnés (`moteur_ci/batterie.dimensionner_option_avec(modules_choisis=…)`), onduleur de la banque maximale gardé (`onduleurs.combiner_impose`) ; `option_avec.onduleur_extension` + phrase FR/EN/AR sur le PDF (`quote_engine/ci/mentions.extension_option_avec`) et la page client ; socles C&I : 2 par panneau sur toit plat lesté (`moteur_ci/composition._socles`).
 - **ventes — pompage agricole** : `domain/pompage.py` (`etudier_pompage`, calcul unique) ; `POST /ventes/etude-pompage/preview/` (`etude_pompage_view.py`, AGR121, sans écriture) ; `POST /ventes/economie-pompage/preview/` + `GET devis/<pk>/economie-pompage/` (`views/economie_pompage.py`, AGR206) ; `quote_engine/agricole/mentions.py` (mentions du document agricole 3 p.).
 - **crm** : `audit_energetique.py` ; `public_affiner_views.py` → `GET/POST /crm/public/lead-affiner/<idempotency_key>/` (CIQ413, questionnaire PRO du site public, 404 opaque) ; `@action` lead `references-proches` (GET) et `resume-associe` (POST, responsable/admin).
@@ -569,10 +570,8 @@ Core routes are declared in `router/index.jsx`; every module's routes come from 
 ### Pages (`frontend/src/pages`) — 23 folders
 
 `crm/` (ClientList, LeadsPage, ParrainagePage + `leads/`), `ventes/` (DevisList,
-DevisGenerator, FactureList + `factureList/` (TableFactures, FacturePanneau, `vueFactures.js`),
-PaiementsPage « Encaissements » + `paiements/` (TablePaiements, NoterPaiement, `vuePaiements.js`),
-gabarit commun des deux listes `gabaritListe.jsx` + `triListe.js`, FactureForm, AvoirsPage,
-RelancesPage, BonCommandeList), `stock/`, `installations/`, `interventions/`, `outillage/`, `sav/`,
+DevisGenerator, FactureList, FactureForm, AvoirsPage, RelancesPage,
+BonCommandeList), `stock/`, `installations/`, `interventions/`, `outillage/`, `sav/`,
 `monitoring/`, `ged/`, `reporting/`, `approbations/`, `activities/`, `admin/`,
 `parametres/`, `preferences/`, `onboarding/`, `aide/`, `tiers/`, `visites/`, `ia/`,
 `taches/`, `home/`, `ui/`. Top-level: `Dashboard.jsx`, `Journal.jsx`, `CalendarPage.jsx`,

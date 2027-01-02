@@ -4,7 +4,8 @@
 // brouillon périmé / proposable, `marquerEnregistre`, `handleRestoreDraft`.
 // Corps verbatim ; `ctx` porte, nom par nom, ce que le corps lit du
 // composant. Appelé à la MÊME position (ordre des hooks inchangé).
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { toast } from '../../../../ui/confirm'
 import { useDirtyGuard } from '../../../../ui/useDirtyGuard'
 import { suivreGestes } from '../../../../ui/suivreGestes'
@@ -12,9 +13,19 @@ import { useDraftAutosave } from '../../../../ui/useDraftAutosave'
 import { DEFAULT_MONTHLY_BILLS } from '../../../../features/ventes/solar'
 import { withKeys } from '../../../../features/ventes/quote/ligneFabrique.js'
 import { profilCiVide } from '../../../../features/ventes/quote/profilCi'
+import { cleBrouillon, oublierDevis, renvoiVersDevis } from '../cleBrouillon'
 
 const signatureLignes = (ls) => JSON.stringify(ls.map((l) => [
   l._key, l.produit, l.designation, l.quantite, l.prixManuel, l.quantiteManuelle]))
+
+// Les champs saisis du devis : jamais la frappe de RECHERCHE d'une liste, ni le champ natif caché (`aria-hidden`) d'une
+// liste déroulante, qui émet un « change » quand l'ÉCRAN pose sa valeur.
+const CHAMPS_DU_DEVIS = ['input:not([role="combobox"])', 'textarea', 'select']
+  .map((champ) => `#gen-form ${champ}:not([aria-hidden])`).join(', ')
+
+// Un état posé PENDANT la capture est rendu par le navigateur avant que le champ n'ait reçu sa frappe : React y remettait
+// l'ancienne valeur et la première touche était perdue (« 2600 » tapé sur 1700 donnait 1700600). Il attend donc la fin.
+const apresLEvenement = (faire) => { setTimeout(faire, 0) }
 
 export function useBrouillonEcran(ctx) {
   const {
@@ -37,6 +48,8 @@ export function useBrouillonEcran(ctx) {
     setPompeDebit, setPompeProfondeur, setPompeDistance, setFarmRegion, setFarmCrop,
     setFarmSurfaceHa, setFarmIrrigation, setEcoPompage, setAttestationAgricole, setFarmHmtStatic,
     setFarmHmtDrawdown, setPompageSaisie,
+    // V-E-12 — la porte d'entrée de l'écran : { lead, client, auto }.
+    entree = {},
   } = ctx
 
   // ── VX62 — Brouillon auto + garde de sortie ──
@@ -45,9 +58,26 @@ export function useBrouillonEcran(ctx) {
   // snapshot débouncé dans localStorage (clé scopée lead/client/édition), on
   // propose « Reprendre le brouillon » au montage, on purge au succès, et on
   // pose useDirtyGuard pour la fermeture d'onglet.
-  const draftKey = editId
-    ? `devis:edit:${editId}`
-    : (leadId ? `devis:lead:${leadId}` : (clientId ? `devis:client:${clientId}` : 'devis:new'))
+  // V-E-12 — juste après une reconnexion, le compte n'a pas encore d'identifiant
+  // (`setCredentials` puis `/auth/me/`) : le dernier connu tient.
+  const compte = useSelector((s) => s.auth?.user?.id ?? null)
+  const [premierCompte] = useState(compte)
+  const auteur = compte ?? premierCompte
+  const { lead: leadEntree, client: clientEntree } = entree
+  // Devis créé DEPUIS cet écran de création : sa saisie est rangée sous SA clé d'édition, et la porte d'entrée y renvoie.
+  // Sans cela, la page rechargée remettait la saisie en création et en faisait un second devis.
+  const creeIci = editId ? null : editDevis?.id ?? null
+  const porte = useMemo(
+    () => cleBrouillon({ lead: leadEntree, client: clientEntree }, premierCompte, globalThis.localStorage),
+    [leadEntree, clientEntree, premierCompte])
+  const edite = editId || creeIci
+  const draftKey = useMemo(
+    () => (edite ? cleBrouillon({ edit: edite }, premierCompte, globalThis.localStorage) : porte),
+    [edite, porte, premierCompte])
+  const renvoi = useMemo(() => (creeIci ? renvoiVersDevis(porte, creeIci, auteur) : null), [creeIci, porte, auteur])
+  // `{ creation: { cle, corps? } }` : la demande de création partie d'ici, gardée avec la saisie.
+  const creationRef = useRef(null)
+  const lireCreation = useCallback(() => creationRef.current ?? {}, [])
   // Snapshot des champs éditables saillants (les référentiels leads/clients/
   // produits ne sont jamais persistés — seulement la saisie de l'utilisateur).
   const draftSnapshot = useMemo(() => ({
@@ -133,28 +163,91 @@ export function useBrouillonEcran(ctx) {
   // D1 — une retouche faite PENDANT la fenêtre de capture entre dans la référence : `dirty` ne la voit pas. Elle est
   // retenue ici, pour ne jamais dire « rien à enregistrer » à qui vient de saisir.
   const retoucheAbsorbeeRef = useRef(false)
+  // V-E-12 — saisie remise en place toute seule : la référence reste celle du devis CHARGÉ jusqu'au prochain
+  // enregistrement (ou rechargement) ; sinon ce qui vient d'être remis passerait pour « déjà enregistré ».
+  const referenceFigeeRef = useRef(false)
   useEffect(() => {
-    if (!editId) return undefined
+    if (!editId) {
+      // Arrivée par un lead ou un client : ce que l'écran pré-remplit seul n'est pas une saisie. Gardé, il reviendrait
+      // à la visite suivante à la place de la fiche à jour.
+      // Compte : une frappe dans un champ, ou un bouton du formulaire (« Auto-remplir », « + Ligne », une liste).
+      const surSaisie = (e) => {
+        const cible = e.target
+        if (e.type === 'click' ? cible?.closest?.('#gen-form button') : cible?.matches?.(CHAMPS_DU_DEVIS)) apresLEvenement(() => setGesteSur('creation'))
+      }
+      const gestes = ['input', 'change', 'click']
+      gestes.forEach((nom) => document.addEventListener(nom, surSaisie, { capture: true }))
+      return () => gestes.forEach((nom) => document.removeEventListener(nom, surSaisie, { capture: true }))
+    }
     retoucheAbsorbeeRef.current = false
-    const suivi = suivreGestes(document, () => { setReferenceEcran(snapshotRef.current); setGesteSur(editId) })
+    const suivi = suivreGestes(document, () => {
+      if (!referenceFigeeRef.current) setReferenceEcran(snapshotRef.current)
+      setGesteSur(editId)
+    })
     gestesRef.current = suivi
-    return () => { suivi.arreter(); gestesRef.current = null }
-  }, [editId])
+    // V-E-12 — une FRAPPE pendant la fenêtre de capture (1,5 s après l'ouverture) entrait dans la référence : jamais
+    // dite « non enregistrée », jamais gardée sur l'appareil. La référence se fige donc à l'écran d'avant la frappe.
+    const surFrappe = (e) => {
+      if (referenceFigeeRef.current || Date.now() >= captureReferenceJusqua.current || !e.target?.matches?.(CHAMPS_DU_DEVIS)) return
+      const avant = snapshotRef.current
+      referenceFigeeRef.current = true
+      apresLEvenement(() => { setReferenceEcran(avant); setGesteSur(editId) })
+    }
+    const frappes = ['input', 'change']
+    frappes.forEach((nom) => document.addEventListener(nom, surFrappe, { capture: true }))
+    return () => {
+      suivi.arreter(); gestesRef.current = null
+      frappes.forEach((nom) => document.removeEventListener(nom, surFrappe, { capture: true }))
+    }
+  }, [editId]) // eslint-disable-line react-hooks/exhaustive-deps -- captureReferenceJusqua est un ref (stable) (D-ENF22)
   useEffect(() => {
+    if (referenceFigeeRef.current) return
+    // Création jamais enregistrée en entier : aucune référence à suivre. Le registre du devis à peine créé rouvrait la
+    // fenêtre, et toute la saisie passait pour « déjà enregistrée » : plus gardée, plus de mise en garde à la sortie.
+    if (!editId && referenceEcran == null) return
     const sansGeste = Boolean(editId) && gestesRef.current != null && !gestesRef.current.aGeste()
     if (sansGeste || Date.now() < captureReferenceJusqua.current) {
       if (!sansGeste) retoucheAbsorbeeRef.current = true
       setReferenceEcran(snapshotJson)
     }
-  }, [snapshotJson, editId]) // eslint-disable-line react-hooks/exhaustive-deps -- captureReferenceJusqua est un ref (stable) (D-ENF22)
+  }, [snapshotJson, editId]) // eslint-disable-line react-hooks/exhaustive-deps -- captureReferenceJusqua est un ref (stable), referenceEcran se lit sans relancer (D-ENF22)
   const dirty = referenceEcran != null
     ? (!editId || gesteSur === editId) && snapshotJson !== referenceEcran
     : (editId ? false : formulaireNonVierge)
-  const { restored, restore, discard, clear, savedAt } = useDraftAutosave(draftKey, draftSnapshot, {
-    enabled: dirty,
-    version: editId ? (editDevis?.updated_at ?? null) : undefined,
+  const { restored, restore, discard, clear: purger, savedAt, garder } = useDraftAutosave(draftKey, draftSnapshot, {
+    enabled: dirty && Boolean(edite || gesteSur || !(leadEntree || clientEntree)),
+    auteur, annexe: edite ? null : lireCreation, renvoi,
+    version: edite ? (editDevis?.updated_at ?? null) : undefined,
   })
   useDirtyGuard(dirty)
+  const creeRef = useRef(null)
+  const clear = () => {
+    referenceFigeeRef.current = false
+    creationRef.current = null
+    purger()
+    oublierDevis(editId || creeRef.current, auteur, globalThis.localStorage)
+  }
+  const creation = {
+    enCours: () => creationRef.current?.creation ?? null,
+    // Écrit AVANT l'envoi : une page fermée pendant la requête retrouve la même demande.
+    noter: (demande) => { creationRef.current = { creation: demande }; garder() },
+    // La réponse est là : tout de suite, sans attendre un rendu, la porte renvoie au devis et sa saisie le suit.
+    faite: (devis) => {
+      creationRef.current = null
+      creeRef.current = devis.id
+      const magasin = globalThis.localStorage
+      const { cle, valeur } = renvoiVersDevis(porte, devis.id, auteur)
+      try {
+        magasin.setItem(`taqinor:draft:${cleBrouillon({ edit: devis.id }, premierCompte, magasin)}`, JSON.stringify({
+          savedAt: new Date().toISOString(), version: devis.updated_at ?? null,
+          ...(auteur == null ? {} : { auteur }), data: draftSnapshot,
+        }))
+        magasin.setItem(`taqinor:draft:${cle}`, JSON.stringify(valeur))
+      } catch (e) {
+        console.warn('Saisie non gardée : stockage de cet appareil indisponible.', e)
+      }
+    },
+  }
   // QJR581 — un brouillon local d'édition n'est repris que s'il porte la
   // version COURANTE du devis ; sinon (devis modifié depuis, ou brouillon
   // d'avant QJR581 sans version) il est purgé, avec une notice.
@@ -170,13 +263,17 @@ export function useBrouillonEcran(ctx) {
   // Après un enregistrement réussi, l'état courant DEVIENT la référence.
   const marquerEnregistre = () => {
     retoucheAbsorbeeRef.current = false
+    referenceFigeeRef.current = false
     setReferenceEcran(snapshotJson)
   }
 
   // Restauration : réinjecte le snapshot sauvegardé dans tous les setters.
   const handleRestoreDraft = () => {
+    if (!editId && restored?.creation) creationRef.current = { creation: restored.creation }
     const d = restore()
     if (!d) return
+    // Des lignes reprises sont une saisie, même encore marquées « composées ».
+    setCompositionDefaut('')
     if (d.leadId != null) setLeadId(d.leadId)
     if (d.clientId != null) setClientId(d.clientId)
     if (d.dateValidite != null) setDateValidite(d.dateValidite)
@@ -272,9 +369,25 @@ export function useBrouillonEcran(ctx) {
     if (d.pompageSaisie && typeof d.pompageSaisie === 'object') setPompageSaisie(d.pompageSaisie)
   }
 
+  // V-E-12 — LA SAISIE RETROUVÉE SE REMET EN PLACE TOUTE SEULE, quand elle est du compte connecté. Un brouillon sans
+  // auteur (d'avant ce lot) reste proposé par le bandeau ; un devis automatique (`auto`) crée le sien : rien n'est remis.
+  const repriseAuto = brouillonProposable && !entree.auto
+    && auteur != null && String(restored.auteur ?? '') === String(auteur)
+  const [reprise, setReprise] = useState(null) // { savedAt } : bandeau « remise en place »
+  const reprendreSeul = () => {
+    setGesteSur(editId || 'creation')
+    if (editId) {
+      setReferenceEcran(snapshotRef.current)
+      referenceFigeeRef.current = true
+    }
+    setReprise({ savedAt: restored.savedAt, choix: restored.data })
+    handleRestoreDraft()
+  }
+
   return {
     restored, discard, clear, savedAt, brouillonProposable, marquerEnregistre, handleRestoreDraft,
     // EDC7 — l'état « non enregistré » suivi par le panneau (onDirtyChange).
     dirty, retoucheAbsorbeeRef,
+    repriseAuto, reprise, setReprise, reprendreSeul, creation,
   }
 }

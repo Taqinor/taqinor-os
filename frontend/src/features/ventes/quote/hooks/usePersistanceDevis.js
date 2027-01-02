@@ -12,6 +12,8 @@ import { controlerFacturesSaisies, controlerKwhDeclare, MESSAGE_KWH_INCOHERENT }
 import { CATEGORIE_NON_PRECISEE } from '../../../../pages/ventes/generator/PanneauCommercial'
 import { choixDeEtat, etatVersEcritures, etudeDeCreation, facturesHiverEte, serieMixte } from '../etatDevis'
 import ventesApi from '../../../../api/ventesApi'
+import { creerUneSeuleFois } from '../creationUnique'
+import { SESSION_RESTORED_EVENT } from '../../../../providers/session-bridge'
 import { erreursTarifDeclare } from '../etudeMarcheBloc'
 import { avecPasseOutre, estRefusFranchissable } from '../../../../lib/passeOutre'
 import { toast } from '../../../../ui/confirm'
@@ -19,7 +21,7 @@ import { formatNumber } from '../../../../lib/format'
 import { ecartsAuRegistre } from '../overrides'
 import { getApiError } from '../../../../lib/apiError'
 import { erreursBaseLegaleServeur, lignesServeurVersEcran, lignesEnvoyees, lignesNonEnvoyees } from '../lignesEcran'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { todayLocalIso } from '../../../../lib/dateLocale.js'
 import { withKeys } from '../ligneFabrique.js'
 import { titreAjustementsEnregistrement } from '../../autoQuote'
@@ -91,10 +93,13 @@ export async function lierDevisALAtelier({ atelier, mode, leadId, devisId }) {
   }
 }
 
+const SESSION_EXPIREE = 'Votre session a expiré : rien n’est enregistré. Reconnectez-vous, votre saisie est gardée.'
+const SESSION_ROUVERTE = 'Vous êtes reconnecté. Rien n’est encore enregistré : cliquez à nouveau sur le bouton d’enregistrement.'
+
 export function usePersistanceDevis(ctx) {
   const {
     navigate, confirm, setClients, setLeads, setSaving, setErrors, setWarnings,
-    facturesEcartConfirmeRef, finish, editId, editDevis, dirty, retoucheAbsorbeeRef = null, jetonRef, forcerSansJetonRef,
+    facturesEcartConfirmeRef, creation = null, finish, editId, editDevis, dirty, retoucheAbsorbeeRef = null, jetonRef, forcerSansJetonRef,
     setConflitVerrou, armerJeton, setRechargeEdit, recommendedChoice, overridesReg, produits,
     setOverridesReg, setOverridesErreur, messageErreurOverrides, leadId, setLeadId, clientId,
     setClientId, dateValidite, note, echeancierSaisie, echeancierAEnvoyer, conditions,
@@ -445,16 +450,11 @@ export function usePersistanceDevis(ctx) {
   // AGNR40 — UNE `Idempotency-Key` par session de création : posée au premier
   // essai, renvoyée telle quelle à chaque nouvel essai (le serveur rejoue le
   // premier devis si la coupure est survenue APRÈS son commit), oubliée dès
-  // qu'une création a réussi (la session de création est finie).
-  const cleCreationRef = useRef(null)
+  // qu'une création a réussi (la session de création est finie). Gardée avec le
+  // brouillon (`creation`) : une page rechargée renvoie la même demande.
   const lignesEcarteesConfirmeRef = useRef(null) // AGNR73 — signature confirmée par le 2e clic
-  const cleCreation = () => {
-    if (!cleCreationRef.current) {
-      cleCreationRef.current = globalThis.crypto?.randomUUID?.()
-        || `devis-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
-    }
-    return cleCreationRef.current
-  }
+  const nouvelleCle = () => globalThis.crypto?.randomUUID?.()
+    || `devis-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
   // AGNR40 — issue INCONNUE : la requête a pu être enregistrée sans que la
   // réponse arrive (coupure, délai, 5xx sans corps) ou la clé a déjà servi.
   const issueInconnue = (err) => {
@@ -498,6 +498,13 @@ export function usePersistanceDevis(ctx) {
   // APOD70 — refus décliné : rien à dire. QJR549 — 409 `devis_modifie` :
   // quelqu'un (ou le catalogue) a écrit ce devis depuis l'ouverture ; bannière
   // NON bloquante, rien d'autre écrit.
+  // Reconnexion SUR PLACE : l'erreur d'authentification ne reste pas affichée, l'écran dit ce qu'il reste à faire.
+  useEffect(() => {
+    const rouverte = () => setErrors((e) => (e.submit === SESSION_EXPIREE ? { ...e, submit: SESSION_ROUVERTE } : e))
+    window.addEventListener(SESSION_RESTORED_EVENT, rouverte)
+    return () => window.removeEventListener(SESSION_RESTORED_EVENT, rouverte)
+  }, [setErrors])
+
   const refusDejaDit = (err) => {
     if (estRefusFranchissable(err)) return true
     const { status, data } = err?.response ?? {}
@@ -582,19 +589,32 @@ export function usePersistanceDevis(ctx) {
         // repose les mêmes choix + les entrées réelles, sans bouger le total).
         // ERR-AGNR-CI-ETUDE-AJOUTEE-AU-REENREGISTREMENT — C&I : les ENTRÉES
         // de l'étude partent aussi AVEC la création (`etudeDeCreation`).
-        const { data } = await creerAtomiqueAvecReprise({
-          ...payload,
-          etude_params: etudeDeCreation(modeInstallation, choixEcran(), ecritures.etude),
-          lignes: lignesPayload,
-        }, cleCreation())
-        cleCreationRef.current = null
+        const { data, aReporter } = await creerUneSeuleFois({
+          corps: {
+            ...payload,
+            etude_params: etudeDeCreation(modeInstallation, choixEcran(), ecritures.etude),
+            lignes: lignesPayload,
+          },
+          enCours: creation.enCours(), noter: creation.noter, nouvelleCle,
+          envoyer: creerAtomiqueAvecReprise,
+          incertain: (err) => issueInconnue(err) || err?.response?.data?.code === 'idempotency_en_cours',
+        })
         devisId = data.id
         devisCree = data
         // AGNR21 — le devis EXISTE désormais : un nouvel essai (après une
         // réserve) l'édite, il n'en crée jamais un second.
         if (data?.id) {
+          creation.faite(data)
           setEditDevis((d) => d || data)
           armerJeton(data?.updated_at)
+        }
+        // Le premier envoi avait abouti sans réponse : ce qui a changé depuis va à CE devis.
+        if (aReporter) {
+          const reponse = await avecRepriseEnCours(() => ventesApi.replaceLignesDevis(data.id, lignesPayload, {
+            entete: ecritures.entete, etude_params: choixEcran(), expected_updated_at: data.updated_at,
+          }))
+          armerJeton(reponse?.data?.updated_at)
+          devisCree = { ...data, ...reponse?.data }
         }
       }
 
@@ -667,6 +687,9 @@ export function usePersistanceDevis(ctx) {
         if (nonLie) toast.error(nonLie)
       }
 
+      // Sur une réserve, l'écran garde la saisie : elle suit la version que ses propres écritures viennent de poser,
+      // sinon la page rechargée l'écarterait comme « modifiée depuis » (QJR581).
+      if (reserve) setEditDevis((d) => (d ? { ...d, updated_at: jetonRef.current || d.updated_at } : d))
       setReserveEnregistrement(reserve)
       return { devisId, devisCree, reserve }
     } catch (err) {
@@ -709,6 +732,8 @@ export function usePersistanceDevis(ctx) {
       } else if (!editDevis && issueInconnue(err)) {
         // AGNR40 — jamais « vérifiez les champs » quand le devis a pu être créé.
         msg = 'La connexion a été interrompue — vérifiez la liste des devis avant de recréer.'
+      } else if (err?.response?.status === 401) {
+        msg = SESSION_EXPIREE
       } else if (typeof raw?.detail === 'string') {
         msg = raw.detail
       } else {
@@ -812,8 +837,11 @@ export function usePersistanceDevis(ctx) {
 
   // R5-01 — un refus de `validate()` amène le bandeau des raisons sous les yeux :
   // le bouton « Créer » de l'en-tête est loin de lui, le clic paraissait muet.
+  // V-E-12 — un échec du SERVEUR aussi : sur un devis de 39 lignes, sa raison
+  // s'affichait au pied, hors écran. Conflit de version : son bandeau, en tête.
   const montrerRefus = () => setTimeout(() => {
-    globalThis.document?.querySelector('[data-testid="erreur-enregistrement"]')
+    const chercher = (id) => globalThis.document?.querySelector(`[data-testid="${id}"]`);
+    (chercher('erreur-enregistrement') ?? chercher('devis-verrou-banner'))
       ?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
   }, 0)
 
@@ -836,6 +864,7 @@ export function usePersistanceDevis(ctx) {
     // EDC7 — capturé AVANT l'écriture : `editDevis` décide édition vs création.
     const enEdition = Boolean(editDevis)
     const res = await persisterDevis()
+    if (!res) montrerRefus()
     // AGNR21 — sur une réserve, l'écran RESTE (formulaire, brouillon local,
     // bandeau persistant) : aucun panneau de succès ni envoi depuis un état
     // partiel.

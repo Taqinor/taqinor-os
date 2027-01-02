@@ -509,7 +509,7 @@
   .gen-preview-toggle {
     display: inline-flex;
     align-items: center;
-    min-height: 36px;
+    min-height: 44px;
   }
   .gen-preview-body.m-collapsed { display: none; }
 

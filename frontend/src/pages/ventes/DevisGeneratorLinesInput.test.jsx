@@ -5,7 +5,7 @@
 // absolue : le formulaire reste `noValidate`/`step="any"` — aucune saisie
 // tapée (quantité, prix, TVA) n'est jamais snapée/rejetée.
 
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, fireEvent } from '@testing-library/react'
 
 
@@ -44,6 +44,9 @@ const PRODUITS = [
 
 const { renderGenerator } = bancCreation({ DevisGenerator, crmApi, stockApi, produits: PRODUITS })
 
+
+// V-E-12 — la saisie d'un test ne doit pas revenir dans le suivant.
+beforeEach(() => { window.localStorage.clear() })
 
 describe('VX137 — table de lignes : champs design system, saisie jamais rejetée', () => {
   it('le formulaire reste noValidate et les champs de ligne acceptent step="any"', async () => {

@@ -18,7 +18,7 @@
 // textuel ne peut pas prouver que le comportement RUNTIME est correct —
 // celui-ci le prouve en observant l'écran après un vrai clic.
 
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, fireEvent, waitFor, act } from '@testing-library/react'
 
 
@@ -129,6 +129,9 @@ async function cliquerJusqua(verifier, { timeout = 15000, pause = 300 } = {}) {
 // est réellement partie.
 const cliquerRecalculJusquaComposition = () =>
   cliquerJusqua(() => { screen.getByDisplayValue(/Onduleur réseau Huawei/) })
+
+// V-E-12 — la saisie d'un test ne doit pas revenir dans le suivant.
+beforeEach(() => { window.localStorage.clear() })
 
 describe('F1 — le garde-fou nbPanneauxTouched est restauré à sa valeur EXACTE d\'avant le clic (jamais figé à true)', () => {
   it('création (garde-fou OUVERT avant le clic) : le redimensionnement en direct facture→panneaux SURVIT à un clic sur Recalculer', async () => {

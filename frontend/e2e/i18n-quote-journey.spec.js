@@ -121,9 +121,6 @@ test('NTI18N47: interface en arabe, client arabe, devis multilingue généré', 
   await page.locator('[role="searchbox"]').last().fill(nomClient)
   await page.getByRole('option', { name: nomClient }).first().click()
 
-  // CAD177 — DEUX boutons « Créer le devis » existent en desktop depuis le
-  // rail récapitulatif VX16 (be7caa72, `form="gen-form"`, lg+) : on vise
-  // celui du formulaire lui-même, présent à toutes les largeurs.
   // CAD177 — la composition par défaut porte des panneaux/onduleurs à 0 : sans
   // lead il n'y a AUCUN auto-dimensionnement, et la garde QX20 (« un devis
   // solaire doit contenir ≥ 1 panneau ET ≥ 1 onduleur ») bloque l'envoi AVANT
@@ -133,7 +130,7 @@ test('NTI18N47: interface en arabe, client arabe, devis multilingue généré', 
   await page.getByRole('switch', { name: /Composition libre/ }).check()
   const creation = page.waitForResponse((r) => r.request().method() === 'POST'
     && /\/ventes\/devis\/atomic\/$/.test(new URL(r.url()).pathname), { timeout: 30_000 })
-  const boutonCreer = page.locator('#gen-form').getByRole('button', { name: /Créer le devis/ })
+  const boutonCreer = page.getByTestId('gen-barre-actions').getByRole('button', { name: /Créer le devis/ })
   await boutonCreer.click()
   // ADCG69 — AGNR73 : avec des lignes sans produit, le 1er clic n'envoie rien et
   // annonce « … sans produit ne sera/seront pas enregistrée(s) » ; le 2e confirme.
