@@ -4,6 +4,24 @@ Branche `l5-crm-fiche/fiche-moteur`, partie de `origin/main` (`6376250d`), sans 
 Les chemins de test sont sous `frontend/src/`. « CV » = `features/crm/workspace/useLeadDraft.conflitVersion.test.jsx`,
 « E4 » = `…/useLeadDraft.erreur400.test.jsx`, « EN » = `…/useLeadDraft.enregistrement.test.jsx`, « DC » = `…/draftCore.test.mjs`.
 
+## Cinquième poussée (02/01/2027) — réponse aux huit points de l'orchestrateur
+
+Branche : tête de l'assemblage `origin/l5-crm-fiche/fiche` (`47eadd1b17`, qui contient `origin/main` et ma tête précédente) plus mes commits. Chemins sous `frontend/src/` ; W = `features/crm/workspace`, P = `pages/crm/leads`.
+
+| Point | État | Preuve ou reste |
+|---|---|---|
+| 1. Fusion de `main` | fait | avance rapide sur l'assemblage, qui porte déjà la résolution de `tests_cad54_reattribution.py` et de `docs/CODEMAP.md` : je n'ai rien résolu ni régénéré moi-même |
+| 2. `check_test_placement` | mes fichiers : verts | reste rouge pour UN fichier d'une autre session : `P/views/EtatVideVueLeads.test.jsx` (session « liste ») |
+| 3. Écritures sans version | déjà corrigées dans l'assemblage, pas par moi | `features/crm/CallLogPopover.jsx:165-170` et `features/crm/relances/PanneauScriptAppel.jsx:215-222` lisent la fiche puis envoient `lock_version` |
+| 4. Annuler un passage au Froid | déjà branché sur la fiche ; aucune route neuve à appeler | il n'existe PAS de route dédiée : le serveur a le service `fiche_ecritures.annuler_passage_au_froid` sans vue. Sur la fiche, « Annuler » après un Froid envoie `{ stage: <étape d'avant>, undo: true }`, que le serveur défait (`serializers_lead.py:1189`) : `W/useLeadDraft.changeStage.test.jsx` (« Annuler est offert une fois et renvoie l'étape d'origine avec `undo` »). **Demande serveur S-5** : si le suivi veut annuler hors de la fiche, exposer le service par une route ; je la brancherai dans `api/crmApi.js` |
+| 5. L5F-268 | réception faite | la session écran lit déjà `lienSuivi.js` dans `W/PanneauAction.jsx:135` (étape montrée) et `W/LeadWorkspace.jsx:802` (pas de flèches d'une autre liste). Ajout : la fiche en pleine page ouverte avec `?file=suivi` revient à `/crm/relances` en fermant, et « Lead introuvable » y propose « Retour au suivi » : `P/LeadDetailPage.test.jsx` (« L5F-268 fiche ouverte depuis le suivi », 3 cas), `features/crm/lienSuivi.test.mjs`. Limite : l'émetteur (`relances/useFicheACote.js`) n'est ni sur `main` ni dans l'assemblage, seulement sur `origin/suivi/groupe7-pr` ; bout en bout non joué. En pleine page, l'adresse doit répéter `lead=<id>` pour que l'étape soit montrée |
+| 5. L5F-269 | pas faite | aucune réponse du serveur ne porte l'ordre de la file : pas de flèches, comme la tâche le demande dans ce cas. Vaut aussi pour le défaut 5 des vérificateurs (218, pleine page) |
+| 6. L5F-253 part fiche, L5F-185, L5F-284 | faits | 253 : `W/useLeadDraft.changeStage.test.jsx` (« L5F-253 ») ; 185 : `P/LeadExpressModal.test.jsx`, `W/sections/SectionsRender.test.jsx` (« L5F-185 ») ; 284 : `features/crm/stages.devisRetenu.test.jsx`, et son jumeau de la pastille ci-dessous. L5F-177 n'a pas de part fiche |
+| 7. Pastille de puissance | lecture prête ; affichage à l'écran | `W/lectureConception.js` rend `enRecalcul` (clés `perimee` ou `etat: 'en_calcul'` sur `lead.conception`, celles que la route de la conception sert déjà) : `W/CarteConception.test.jsx` (« pastille de puissance : la fiche servie … »). **Demande serveur S-4** : poser ces deux clés sur `lead.conception`. **Demande écran E-8** : écrire « recalcul en cours » quand `enRecalcul` est vrai |
+| 8. Verdicts des vérificateurs | pris dans mes fichiers | défaut 1 (pastille sur le devis le plus récent) : `W/lectureConception.js` ignore un devis servi qui n'est pas le `retenu` : `W/CarteConception.test.jsx` (« un brouillon postérieur au devis accepté… »). **Demande serveur S-6** : `ventes/selectors_calepinage.py::conception_pour_lead` devrait servir le devis retenu. 209 : commentaire `LeadForm` de `P/LeadDetailPage.jsx` retiré. 208 et 211 : déjà réglés dans l'assemblage. Hors de mes fichiers, non pris : 207, 210, 228, 233, 234, 243, 244, 287, défauts 2, 7, 8 |
+
+L5F-157 : inchangée (fonction gardée tant que la route existe ; j'attends le signal de la session serveur).
+
 ## Où j'en suis (01/01/2027, quatrième poussée)
 
 | Sujet | État | Preuve ou reste |
