@@ -340,6 +340,26 @@ describe('LW37 — rafale J/K + suggestions + icônes (migré VX224/VX249/VX45)'
     await waitFor(() => expect(onNavigateLead).toHaveBeenCalledWith(queue[1]))
   })
 
+  it.each([
+    ['sans paramètres du suivi : les flèches de la liste', '/crm/leads?lead=1', 1],
+    ['L5F-269 — ouverte depuis le suivi, ordre non servi : ni flèches ni J', '/crm/leads?lead=1&file=suivi&etape=12', 0],
+  ])('%s', async (_cas, adresse, fois) => {
+    const onNavigateLead = vi.fn()
+    const queue = [LEAD_A, { id: 2, nom: 'Sara', prenom: '', stage: 'NEW' }]
+    render(
+      <Provider store={makeStore(42, {})}>
+        <MemoryRouter initialEntries={[adresse]}>
+          <LeadWorkspace lead={LEAD_A} leadsQueue={queue} onNavigateLead={onNavigateLead} onClose={vi.fn()} />
+        </MemoryRouter>
+      </Provider>,
+    )
+    await settled()
+    expect(screen.queryAllByRole('button', { name: /Lead suivant/ })).toHaveLength(fois)
+    fireEvent.keyDown(document, { key: 'j' })
+    await act(() => new Promise((r) => { setTimeout(r, 20) }))
+    expect(onNavigateLead).toHaveBeenCalledTimes(fois)
+  })
+
   it('VX249 — un champ suggéré (ville VX93) porte le style suggéré, retiré à la 1re frappe', () => {
     localStorage.setItem('vx93.lead.ville', 'Casablanca')
     renderCreate()

@@ -1,5 +1,7 @@
 import { createElement, useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { useInRouterContext, useSearchParams } from 'react-router-dom'
+import { lireLienSuivi } from '../lienSuivi'
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import { createLead } from '../store/crmSlice'
@@ -134,7 +136,7 @@ function lireTout(get) {
     .then((rows) => (Array.isArray(rows) ? rows : (rows?.results ?? [])).filter((x) => !x.archived))
 }
 
-export default function LeadWorkspace({
+function Fiche({
   lead = null, onClose, onSaved,
   leadsQueue = null, onNavigateLead = null,
   // Faux tant que la liste n'est pas lue en entier : le total n'est pas écrit.
@@ -790,4 +792,15 @@ export default function LeadWorkspace({
       {satellites}
     </>
   )
+}
+
+/* L5F-268/269 — ouverte depuis le suivi (`?file=suivi`), la fiche ne suit pas l'ordre d'une autre liste : le suivi ne
+   sert pas encore le sien, donc ni flèches ni J/K. */
+function FicheAdressee(props) {
+  const [params] = useSearchParams()
+  return <Fiche {...props} {...(lireLienSuivi(params) && { leadsQueue: null })} />
+}
+
+export default function LeadWorkspace(props) {
+  return useInRouterContext() ? <FicheAdressee {...props} /> : <Fiche {...props} />
 }
