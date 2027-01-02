@@ -191,7 +191,8 @@ class JetonAccesPortailTests(TestCase):
 
     def test_le_client_d_un_compte_ne_se_reaffecte_pas(self):
         """ADRG96 (C-ADRG-053) — un compte au rôle système « Commercial responsable » (semé
-        comme ``init_roles`` ; BUR-1 : le Commercial n'atteint plus la route) PATCH ``{client: B}`` sur le compte de A ⇒ 409
+        comme ``init_roles`` ; BUR-1 : le Commercial n'atteint plus la route)
+        PATCH ``{client: B}`` sur le compte de A ⇒ 409
         sur ``client``, le compte reste à A et le jeton de A sert toujours le
         client A ; renvoyer le MÊME client reste accepté. Mutant : retirer
         ``validate_client`` ⇒ échec (200, relevé de B par le jeton de A)."""
