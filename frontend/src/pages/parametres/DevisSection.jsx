@@ -2,7 +2,6 @@
 // pompage, numérotation, commission, TVA/Taxes). Restylé sur le système de
 // design (@/ui) ; champs, libellés et comportement identiques.
 import { useEffect, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import {
   Button, Card, CardContent, Input, Label, Switch,
@@ -12,6 +11,8 @@ import useAccesMontant from '../../features/parametres/useAccesMontant'
 import ventesApi from '../../api/ventesApi'
 import { SectionTitle, Field, ChampMontant, ErreurChamp } from './peComponents'
 import PrestationsCiTable from './PrestationsCiTable'
+import Pli from './Pli'
+import { aChange } from './plisDevis'
 import PompageAgricole from './PompageAgricole'
 import BandePrixCi from './BandePrixCi'
 import NumerotationPieces from './NumerotationPieces'
@@ -106,6 +107,15 @@ export default function DevisSection({
   })
 
   const erreurEcheancier = messageServeur(profileError, 'payment_terms')
+  // Le serveur nomme le marché refusé (industriel et commercial partagent un
+  // nom) ; sans nom reconnu, on ouvre ceux qui ont été modifiés.
+  const modesNommes = MODES_ECHEANCIER.filter(([mode, libelle]) =>
+    erreurEcheancier.includes(libelle)
+    || (mode === 'commercial' && erreurEcheancier.includes('Industriel / Commercial'))
+  ).map(([mode]) => mode)
+  const modeRefuse = (mode) => Boolean(erreurEcheancier) && (modesNommes.length
+    ? modesNommes.includes(mode)
+    : aChange(jalonsDuMode(formLu?.payment_terms?.[mode]), jalonsDe(mode)))
   const accesMontant = useAccesMontant()
   const [variantePct, setVariantePct] = useState('')
   const lireVariante = () => ventesApi.getVarianteConfig().then((r) => {
@@ -160,16 +170,12 @@ export default function DevisSection({
             const somme = sommeJalons(jalons)
             return (
               <div key={mode} className="border-t border-border" data-testid={`echeancier-${mode}`}>
-                <details className="group">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
-                  <span className="min-w-0">
-                    <span className="text-sm font-medium text-foreground">{libelleMode}</span>
-                    <span className="block text-[11.5px] text-muted-foreground group-open:hidden">
-                      {jalons.map(j => `${NOMS_JALONS[j.jalon] ?? j.jalon} ${j.pct} %`).join(', ')}
-                    </span>
-                  </span>
-                </summary>
+                {/* Un refus du serveur ouvre le marché qu'il nomme. */}
+                <Pli titre={libelleMode} niveau="h4" signal={profileError}
+                     ouvre={modeRefuse(mode)}
+                     aEnregistrer={Boolean(formLu) && aChange(
+                       jalonsDuMode(formLu.payment_terms?.[mode]), jalons)}
+                     valeurs={jalons.map(j => `${NOMS_JALONS[j.jalon] ?? j.jalon} ${j.pct} %`).join(', ')}>
                 <div className="grid grid-cols-1 gap-3 pb-3 sm:gap-1.5">
                 {jalons.map((j, i) => (
                   <div key={i} className="sm:flex sm:items-end sm:gap-2">
@@ -213,7 +219,7 @@ export default function DevisSection({
                         data-testid={`echeancier-${mode}-somme`}>Total : {somme} %</span>
                 </div>
                 </div>
-                </details>
+                </Pli>
                 {jalons.length > 0 && somme !== 100 && (
                   <p role="alert" className="pb-3 text-xs text-destructive">
                     Les jalons de « {libelleMode} » doivent totaliser 100 % (total {somme} %).

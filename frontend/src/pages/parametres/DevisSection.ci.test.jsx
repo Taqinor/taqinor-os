@@ -306,6 +306,31 @@ describe('La recherche des réglages ouvre le bloc qui range le champ', () => {
   })
 })
 
+describe('Échéancier refusé : le bloc du marché s’ouvre', () => {
+  const jalons = (pct) => [{ jalon: 'acompte', pct }, { jalon: 'solde', pct: 40 }]
+  const form = { ...baseForm, payment_terms: { residentiel: jalons(130), agricole: jalons(60) } }
+  const blocDe = (mode) => screen.getByTestId(`echeancier-${mode}`).querySelector('details')
+
+  it.each([
+    'Résidentiel, ligne 1 : le pourcentage va de 0 à 100.',
+    'L\'échéancier du mode « Résidentiel » doit totaliser 100 % (total 170).',
+  ])('%s', (message) => {
+    rendre(form, { profileError: { payment_terms: [message] } })
+    expect(blocDe('residentiel').open).toBe(true)
+    expect(blocDe('agricole').open).toBe(false)
+  })
+
+  it('sans marché nommé, ouvre celui qui a été modifié', () => {
+    rendre(form, {
+      formLu: { ...form, payment_terms: { ...form.payment_terms, residentiel: jalons(60) } },
+      profileError: { payment_terms: ['Valeur refusée.'] },
+    })
+    expect(blocDe('residentiel').open).toBe(true)
+    expect(blocDe('agricole').open).toBe(false)
+    expect(within(screen.getByTestId('echeancier-residentiel')).getByText('À enregistrer')).toBeInTheDocument()
+  })
+})
+
 describe('AERR74 — variante de prix servie, jamais arrondie', () => {
   it('17.50 affichée 17,5, pas 18 ; rien à enregistrer tant que rien ne change', async () => {
     ventesApi.getVarianteConfig.mockResolvedValueOnce({ data: { variante_pct: '17.50' } })

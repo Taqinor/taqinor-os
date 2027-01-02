@@ -100,7 +100,7 @@ describe('Échéancier au téléphone', () => {
   it('la colonne des jalons ne dépasse pas la largeur de l’écran', () => {
     rendre({ industriel: INDUSTRIEL })
     const bloc = screen.getByTestId('echeancier-industriel')
-    expect(bloc.querySelector('details > div')).toHaveClass('grid-cols-1')
+    expect(bloc.querySelector('details > div > div')).toHaveClass('grid-cols-1')
   })
 
   it('chaque marché tient sur une ligne qui dit ses jalons, et s’ouvre d’un toucher', () => {
