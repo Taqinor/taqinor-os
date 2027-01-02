@@ -143,6 +143,8 @@ for (const [largeur, hauteur] of [[1440, 900], [1180, 820], [390, 844]]) {
     expect(mesure.bouton[0], `« Réessayer » commence dans l’écran (${JSON.stringify(mesure)})`).toBeGreaterThanOrEqual(0)
     expect(mesure.bouton[1], `« Réessayer » finit dans l’écran (${JSON.stringify(mesure)})`).toBeLessThanOrEqual(mesure.fenetre[0])
     expect(mesure.bouton[3], '« Réessayer » est dans la hauteur de l’écran').toBeLessThanOrEqual(mesure.fenetre[1])
+    expect(mesure.bulle[0], `la bulle commence dans l’écran (${JSON.stringify(mesure)})`).toBeGreaterThanOrEqual(0)
+    expect(mesure.bulle[1], `la bulle finit dans l’écran (${JSON.stringify(mesure)})`).toBeLessThanOrEqual(mesure.fenetre[0])
     expect(mesure.texte[0], 'le message ne sort pas de sa bulle à gauche').toBeGreaterThanOrEqual(mesure.bulle[0] - 0.5)
     expect(mesure.texte[1], 'le message ne sort pas de sa bulle à droite').toBeLessThanOrEqual(mesure.bulle[1] + 0.5)
   })
