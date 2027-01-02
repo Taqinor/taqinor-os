@@ -6,8 +6,9 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.ged.appareils import papiers_des_appareils
-from apps.ged.effacement import chemins_vers
-from apps.ged.models import DocumentLien
+from apps.ged.a_classer import _mots
+from apps.ged.effacement import chemins_vers, couper_les_liens
+from apps.ged.models import DocumentLien, PartageGed
 from apps.ged.tests.test_droits_des_documents import GED, SocieteAvecTousLesRoles
 from apps.records.models import Attachment
 from apps.sav.models import Equipement
@@ -97,9 +98,32 @@ class AppareilsTests(SocieteAvecTousLesRoles):
         self.assertEqual(papiers_des_appareils(sans_droit, [self.pose.pk]), {})
 
     def test_le_nom_du_fichier_propose_l_appareil(self):
-        self.document(nom='Garantie SN-2311-0045.pdf')
-        ligne = self.api(self.auteur).get(f'{GED}pieces/a-classer/').data['documents'][0]
-        self.assertEqual([p['id'] for p in ligne['propositions'] if p['model'] == 'sav.equipement'], [self.pose.pk])
+        for numero in ('SN-2311-0047', 'SN23110045', '2207123456', '2311A0045', 'HV-2A31-7'):
+            appareil = self.appareil(numero, client_vente=self.client_crm)
+            document = self.document(nom=f'Garantie_{numero}.pdf')
+            lignes = self.api(self.auteur).get(f'{GED}pieces/a-classer/').data['documents']
+            propositions = next(ligne['propositions'] for ligne in lignes if ligne['id'] == document.pk)
+            with self.subTest(numero):
+                self.assertEqual(
+                    [p['id'] for p in propositions if p['model'] == 'sav.equipement'], [appareil.pk])
+
+    def test_une_date_n_est_pas_un_numero_de_serie(self):
+        for nom in ('IMG_20270102.jpg', 'scan 2027-01-02.pdf', 'WhatsApp Image 2027-01-02 at 10.11.12.jpeg'):
+            self.assertFalse([mot for mot in _mots(nom) if any(c.isdigit() for c in mot)], nom)
+
+    def test_effacer_un_client_ne_coupe_pas_le_certificat_d_un_autre(self):
+        autre = type(self.client_crm).objects.create(company=self.co, nom='Autre')
+        certificat, contrat = self.document(nom='Certificat.pdf'), self.document(nom='Contrat.pdf')
+        self.lier(certificat, self.comptoir, self.appareil('SN-9', client_vente=autre))
+        self.lier(contrat, self.comptoir)
+        partages = [PartageGed.objects.create(company=self.co, document=d) for d in (certificat, contrat)]
+        couper_les_liens(self.co, 'client', self.client_crm.pk)
+        self.assertEqual([type(p).objects.get(pk=p.pk).actif for p in partages], [True, False])
+        DocumentLien.objects.create(
+            company=self.co, document=certificat, object_id=self.client_crm.pk,
+            content_type=ContentType.objects.get_for_model(type(self.client_crm)))
+        couper_les_liens(self.co, 'client', self.client_crm.pk)
+        self.assertFalse(PartageGed.objects.get(pk=partages[0].pk).actif)
 
     def test_l_appareil_mene_a_son_client_avec_ou_sans_chantier(self):
         for appareil in (self.pose, self.comptoir):

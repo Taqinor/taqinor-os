@@ -13,6 +13,7 @@ class JournalSansJetonTests(SimpleTestCase):
             'ged-public-partage', 'ged-public-partage-infos', 'ged-public-depot', 'ged-public-signature',
             'ged-public-signature-document', 'ged-public-signataire', 'ged-public-signataire-document')]
         adresses += [f'/ged/{page}/{jeton}' for page in ('signature', 'signataire', 'depot', 'partage')]
+        adresses.append(f'/login?next=%2Fged%2Fpartage%2F{jeton}')
         for adresse in adresses:
             with self.subTest(adresse=adresse.replace(jeton, '…')):
                 self.assertEqual(masquer(f'GET {adresse}?x=1'), f'GET {adresse.replace(jeton, "<masqué>")}?x=1')

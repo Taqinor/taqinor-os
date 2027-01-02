@@ -27,8 +27,10 @@ class GedConfig(AppConfig):
         # Le jeton d'un lien envoyé au client (signature, dépôt, partage) n'entre
         # dans aucun journal de Django : ni l'adresse de l'API, ni celle de la page.
         from core import chemins_sensibles
+        barre = '(?:/|%2[Ff])'
         chemins_sensibles.enregistrer(
-            'ged.liens', r'(/ged/(?:public|partage|depot|signature|signataire)/)[\w-]{16,}', r'\1<masqué>')
+            'ged.liens',
+            rf'({barre}ged{barre}(?:public|partage|depot|signature|signataire){barre})[\w-]{{16,}}', r'\1<masqué>')
         # ACEL94 — import email→GED par la SEULE relève du cœur (core.email_intake).
         from core.email_intake import register_handler
         from .services import handler_mail_intake

@@ -77,7 +77,12 @@ def _critere_des_fiches(company, quoi, pk):
 def _documents(company, quoi, pk, fiches):
     from .models import Document, DocumentLien
     factures = apps.get_model('facturation', 'Facture')
-    critere = Q(pk__in=DocumentLien.objects.filter(fiches, company=company).values('document_id'))
+    # Le certificat d'un fabricant couvre les appareils de plusieurs clients : effacer l'un
+    # ne coupe pas ce que l'autre reçoit. Relié à la personne elle-même, il est coupé.
+    liens, appareils = DocumentLien.objects.filter(company=company), Q(
+        content_type=ContentType.objects.get_by_natural_key('sav', 'equipement'))
+    ailleurs = liens.filter(appareils).exclude(fiches).values('document_id')
+    critere = Q(pk__in=liens.filter(fiches).exclude(appareils, document__in=ailleurs).values('document_id'))
     siennes = factures._base_manager.filter(company=company, **{quoi: pk}).exclude(reference='')
     if not _prospect_devenu_client(quoi, pk):
         critere |= Q(custom_data__routage_reference__in=list(siennes.values_list('reference', flat=True)))
