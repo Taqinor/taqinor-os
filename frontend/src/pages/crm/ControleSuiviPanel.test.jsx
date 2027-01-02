@@ -746,6 +746,39 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     })
   })
 
+  describe('« Rangées avant la règle » (D-SUIVI-29, ligne fixée par le contrat)', () => {
+    const avec = (froid, autres = ALERTE.exceptions) => ({ data: { ...ALERTE, exceptions: { ...autres, froid_avant_regle: froid } } })
+
+    it('à part des exceptions, repliée : son total se lit, puis la fiche et sa date, sans raison ; le reste mène au contrôle entier', async () => {
+      const LIGNE = CONTROLE.exceptions.froid_avant_regle.lignes[0]
+      crmApi.getControleSuivi.mockResolvedValue(avec({ total: 258, lignes: [LIGNE] }))
+      monter()
+      await attendreVerdict()
+      expect(screen.getByTestId('controle-total-froid_avant_regle')).toHaveTextContent('258')
+      expect(within(bloc('froid_avant_regle')).queryByTestId('controle-exception-ligne')).toBeNull()
+      fireEvent.click(within(bloc('froid_avant_regle')).getByRole('button', { name: /Rangées avant la règle/ }))
+      const ligne = within(bloc('froid_avant_regle')).getByTestId('controle-exception-ligne')
+      expect(within(ligne).getByRole('link', { name: LIGNE.lead_nom })).toHaveAttribute('href', `/crm/leads?lead=${LIGNE.lead}`)
+      expect(ligne).toHaveTextContent('au Froid depuis le 03/09')
+      expect(ligne).not.toHaveTextContent(/raison/i)
+      expect(screen.getByTestId('controle-reste-froid_avant_regle')).toHaveTextContent('et 257 autres — à retrouver dans le contrôle en page entière.')
+    })
+
+    it('seule, elle ne fait pas une exception ; à zéro, elle ne paraît pas', async () => {
+      const vides = Object.fromEntries(Object.keys(ALERTE.exceptions).map((cle) => [cle, { total: 0, lignes: [] }]))
+      crmApi.getControleSuivi.mockResolvedValue(avec({ total: 3, lignes: [] }, vides))
+      const premier = monter()
+      await attendreVerdict()
+      expect(screen.getByTestId('controle-exceptions')).toHaveTextContent('Aucune exception')
+      expect(screen.getByTestId('controle-total-froid_avant_regle')).toHaveTextContent('3')
+      premier.unmount()
+      crmApi.getControleSuivi.mockResolvedValue(avec({ total: 0, lignes: [] }))
+      monter()
+      await attendreVerdict()
+      expect(screen.queryByTestId('controle-exception-froid_avant_regle')).toBeNull()
+    })
+  })
+
   describe('« Standby en retard » (CADV88, ligne fixée par exemple_alerte)', () => {
     it('la liste se rend depuis le contrat : lien du lead, retard en jours ouvrés servi, responsable', async () => {
       const LIGNE = ALERTE.exceptions.standby_echus.lignes[0]

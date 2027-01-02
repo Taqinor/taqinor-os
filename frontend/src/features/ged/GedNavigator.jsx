@@ -10,45 +10,42 @@
 // scopées société côté serveur (jamais lues du corps de requête) ; les
 // permissions (responsable/admin) sont appliquées côté backend — un refus 403 se
 // traduit par un toast d'erreur, comme partout dans l'ERP.
-import { useEffect, useMemo, useState } from 'react'
-import { useSelector } from 'react-redux'
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
-  Folder, FolderOpen, ChevronRight, ChevronDown, FileText, Loader2, Inbox,
-  RefreshCw, Plus, FolderPlus, Pencil, Upload, MoveRight, Eye, Lock, LockOpen,
-  Trash2, Info, Link2, EyeOff, X, Download, History, RotateCcw, Tag as TagIcon,
-  FileUp, MoreVertical, ScanText, ShieldAlert, ShieldOff, Workflow, AppWindow,
-  MessageCircleQuestion,
+  Folder, FolderOpen, FileText, Loader2, Inbox, RefreshCw, Plus, Pencil, Upload, MoveRight,
+  Trash2, Link2, X, Download, Tag as TagIcon, FileUp, MessageCircleQuestion,
 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
-import { toutesLesPages, toastSiMuet } from './listesGed'
+import {
+  toutesLesPages, toastSiMuet,
+} from './listesGed'
 // APX32 (e) — en-tête UNIQUE de l'app (VX28), fin du 4ᵉ idiome.
 import EnteteGed from './EnteteGed'
-import { formatDate, toNumber } from '../../lib/format'
+import { PiedFermer } from './Fenetre'
+
 import { downloadBlobInGesture, filenameFromResponse } from '../../utils/downloadBlob'
 import {
-  Button, EmptyState, Skeleton, Badge,
-  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
-  DialogFooter, DialogClose, Input, Textarea, FileUpload, toast,
-  DropdownMenuItem,
-  CarteContenu,
+  Button, EmptyState, Skeleton, Badge, Select, SelectTrigger, SelectValue, SelectContent,
+  SelectItem, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+  DialogFooter, DialogClose, Input, Textarea, FileUpload, toast, CarteContenu,
 } from '../../ui'
 import { buildFolderTree, flattenVisible, countFolders } from './tree.js'
+import ArbreDossiers from './ArbreDossiers'
 import GedSearch from './GedSearch.jsx'
 import GedDocumentInsights from './GedDocumentInsights.jsx'
 import { DataTable } from '../../ui/datatable'
-import MenuActionsLigne from '../../ui/MenuActionsLigne'
-import ExternalLink from '../../ui/ExternalLink'
-import { useHasPermission, useHasRole } from '../../hooks/useHasPermission'
-
-// ADRG23/ADRG89 — un geste n'est offert qu'avec le code que sa route exige
-// (`HasPermissionOrLegacy` : un compte hérité sans rôle fin suit son palier).
-function useDroitGed(code) {
-  const droit = useHasPermission(code)
-  const palier = useHasRole(['admin', 'responsable'])
-  const roleNom = useSelector((s) => s.auth.role_nom)
-  return droit || (palier && !roleNom)
-}
+import { useDroitGed, usePeutEnvoyerUnLien } from './droits'
+import { annoncerCorbeille } from './annulerCorbeille'
+import DepotLienDialog from './DepotLienDialog'
+import EtatErreur from './EtatErreur'
+import LierDialog from './LierDialog'
+import ApercuDocument from './ApercuDocument'
+import DeplacerDialog from './DeplacerDialog'
+import useCurseurListe from './useCurseurListe'
+import LigneDocument, { EnteteDocuments } from './LigneDocument'
+import useDocumentCible from './useDocumentCible'
+import PartageDialog from './PartageDialog'
+import TeleverserDialog from './TeleverserDialog'
 
 // VX152 — colonnes structurelles seules : le rendu réel de l'en-tête et des
 // lignes passe par renderHeaderRow/renderRow (échappatoire ARC49 du moteur), ce
@@ -58,10 +55,6 @@ function useDroitGed(code) {
 const GED_DOC_COLUMNS = [
   { id: 'select', header: '', sortable: false, hideable: false, reorderable: false },
   { id: 'nom', header: 'Document', sortable: false, hideable: false, reorderable: false },
-  { id: 'versions', header: 'Versions', sortable: false, hideable: false, reorderable: false },
-  { id: 'created_by', header: 'Créé par', sortable: false, hideable: false, reorderable: false },
-  { id: 'updated', header: 'Mis à jour', sortable: false, hideable: false, reorderable: false },
-  { id: 'actions', header: '', sortable: false, hideable: false, reorderable: false },
 ]
 
 // GED17/WIR249 — libellés FR des statuts de cycle de vie documentaire LOCAUX
@@ -73,6 +66,7 @@ const LIFECYCLE_LABELS = {
 
 export default function GedNavigator() {
   const peutGerer = useDroitGed('ged_gerer')
+  const peutEnvoyer = usePeutEnvoyerUnLien()
   const [cabinets, setCabinets] = useState([])
   const [cabinetId, setCabinetId] = useState(null)
   const [folders, setFolders] = useState([])
@@ -83,32 +77,22 @@ export default function GedNavigator() {
   const [loadingTree, setLoadingTree] = useState(true)
   const [loadingDocs, setLoadingDocs] = useState(false)
   const [error, setError] = useState(null)
+  const [docsErreur, setDocsErreur] = useState(null)
 
   // ── État des dialogues d'écriture (U14) ──
   const [cabinetDlg, setCabinetDlg] = useState(false)
   const [folderDlg, setFolderDlg] = useState(null) // { mode:'create'|'rename'|'move', folder? }
   const [uploadDlg, setUploadDlg] = useState(false)
   // GED14 — document à prévisualiser (clic sur une ligne → modale d'aperçu).
-  const [previewDoc, setPreviewDoc] = useState(null)
+  const [apercu, setApercu] = useState(null) // {doc, suite} ; sans suite : le dossier affiché
+  const [deplacerDoc, setDeplacerDoc] = useState(null)
   // WIR70 — panneau « Détails » (timeline + ACL) d'un document.
   const [insightsDoc, setInsightsDoc] = useState(null)
 
-  // WIR70 — crée un lien de dépôt public pour le dossier sélectionné et copie
-  // l'URL publique (la page PublicDepotPage fonctionne déjà côté public).
-  const createDepotLink = async () => {
-    if (!selected) return
-    try {
-      const r = await gedApi.createDepotPublic({ folder: selected.id })
-      const token = r.data?.token
-      const url = token ? `${window.location.origin}/ged/depot/${token}` : null
-      if (url && navigator.clipboard) {
-        try { await navigator.clipboard.writeText(url) } catch { console.warn('GedNavigator (createDepotLink) : best-effort') }
-      }
-      toast.success(url ? `Lien de dépôt créé et copié : ${url}` : 'Lien de dépôt créé.')
-    } catch (e) {
-      toast.error(e?.response?.data?.detail ?? 'Création du lien impossible.')
-    }
-  }
+  // DT-03 — fenêtre « lien de dépôt » du dossier sélectionné.
+  const [depotDlg, setDepotDlg] = useState(false)
+  const [partageDoc, setPartageDoc] = useState(null)
+  const [lierDoc, setLierDoc] = useState(null)
   // XGED14 — multi-sélection de documents pour les opérations en lot.
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
@@ -137,7 +121,7 @@ export default function GedNavigator() {
         setError(null)
         return list
       })
-      .catch(() => { setError('Impossible de charger la GED. Réessayez.'); setLoadingTree(false) })
+      .catch((err) => { setError(err); setLoadingTree(false) })
   }
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-mount loading state (D-ENF22)
@@ -145,12 +129,15 @@ export default function GedNavigator() {
   }, [])
 
   // ── Chargement des dossiers du cabinet courant ──
+  // Une réponse en retard d'une autre armoire ne remplace pas celle affichée.
+  const armoireLue = useRef(null)
   const loadFolders = (cid) => {
     if (!cid) return
+    armoireLue.current = cid
     setLoadingTree(true)
     toutesLesPages(gedApi.getDossiers, { cabinet: cid })
-      .then((list) => { setFolders(list); setError(null) })
-      .catch(() => setError('Impossible de charger les dossiers. Réessayez.'))
+      .then((list) => { if (armoireLue.current === cid) { setFolders(list); setError(null) } })
+      .catch(setError)
       .finally(() => setLoadingTree(false))
   }
   useEffect(() => {
@@ -169,25 +156,35 @@ export default function GedNavigator() {
   }
 
   // ── Chargement des documents du dossier sélectionné ──
-  const reloadDocuments = () => {
-    if (!selected) return
-    setLoadingDocs(true)
-    toutesLesPages(gedApi.getDocuments, { folder: selected.id })
-      .then((list) => setDocuments(list))
-      .catch(() => setDocuments([]))
-      .finally(() => setLoadingDocs(false))
+  // Relit le dossier AFFICHÉ (DT-05 : pas celui d'où un document est parti).
+  const reloadDocuments = () => setSelected((s) => (s ? { ...s } : s))
+  // DT-21 — « Actualiser » et « Réessayer » relisent tout, armoires comprises.
+  const recharger = () => {
+    loadCabinets().then((list) => { if (list?.length && cabinetId != null) loadFolders(cabinetId) })
+    reloadDocuments()
   }
+  useDocumentCible({
+    ouvrirDossier: useCallback((dossier, parents) => {
+      setCabinetId(dossier.cabinet)
+      setExpanded(new Set(parents))
+      setDocuments([])
+      setSelected(dossier)
+    }, []),
+    ouvrirApercu: useCallback((doc) => setApercu({ doc }), []),
+  })
   useEffect(() => {
     if (!selected) return
     let alive = true
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-select loading state (D-ENF22)
     setLoadingDocs(true)
     toutesLesPages(gedApi.getDocuments, { folder: selected.id })
-      .then((list) => { if (alive) setDocuments(list) })
-      .catch(() => { if (alive) setDocuments([]) })
+      .then((list) => { if (alive) { setDocuments(list); setDocsErreur(null) } })
+      .catch((err) => { if (alive) setDocsErreur(err) })
       .finally(() => { if (alive) setLoadingDocs(false) })
     return () => { alive = false }
   }, [selected])
+
+  const quitteLaListe = useCurseurListe(documents)
 
   const toggle = (id) => setExpanded((prev) => {
     const next = new Set(prev)
@@ -197,7 +194,7 @@ export default function GedNavigator() {
   })
 
   const selectFolder = (node) => {
-    if (selected?.id !== node.id) { setDocuments([]); setSelectedIds(new Set()) }
+    if (selected?.id !== node.id) { setDocuments([]); setDocsErreur(null); setSelectedIds(new Set()) }
     setSelected(node)
     if (node.hasChildren) toggle(node.id)
   }
@@ -224,11 +221,9 @@ export default function GedNavigator() {
         documents: [...selectedIds], operation: 'corbeille',
       })
       const erreurs = res?.data?.erreurs || []
-      if (erreurs.length) {
-        toast.error(`${erreurs.length} document(s) non traité(s) (protégés).`)
-      } else {
-        toast.success(`${selectedIds.size} document(s) mis en corbeille.`)
-      }
+      if (erreurs.length) toast.error(`${erreurs.length} document(s) non traité(s) (protégés).`)
+      const mis = [...selectedIds].filter((id) => !erreurs.some((e) => e.document === id))
+      if (mis.length) annoncerCorbeille(mis, `${mis.length} document(s) mis en corbeille.`, reloadDocuments)
       setSelectedIds(new Set())
       reloadDocuments()
     } catch (err) {
@@ -274,21 +269,22 @@ export default function GedNavigator() {
   const checkOut = async (d) => {
     try {
       await gedApi.checkOutDocument(d.id)
-      toast.success('Document extrait (verrouillé).')
+      toast.success('Document réservé : vous seul pouvez le remplacer.')
       reloadDocuments()
-    } catch (err) { toastSiMuet(err, 'Extraction impossible.') }
+    } catch (err) { toastSiMuet(err, 'Réservation impossible.') }
   }
   const checkIn = async (d) => {
     try {
       await gedApi.checkInDocument(d.id)
-      toast.success('Document archivé (verrou levé).')
+      toast.success('Document libéré.')
       reloadDocuments()
-    } catch (err) { toastSiMuet(err, 'Archivage impossible.') }
+    } catch (err) { toastSiMuet(err, 'Libération impossible.') }
   }
   const mettreEnCorbeille = async (d) => {
     try {
       await gedApi.mettreEnCorbeille(d.id)
-      toast.success('Document mis en corbeille.')
+      quitteLaListe(d.id)
+      annoncerCorbeille([d.id], `« ${d.nom} » est dans la corbeille.`, reloadDocuments)
       reloadDocuments()
     } catch (err) { toastSiMuet(err, 'Mise en corbeille impossible.') }
   }
@@ -302,11 +298,9 @@ export default function GedNavigator() {
       // ADOC28 — dire la vérité : sans moteur OCR configuré, aucune
       // extraction n'a eu lieu (jamais « OCR effectué »).
       if (res?.data?.ocr_enabled === false) {
-        setOcrActif(false)
         toast.message('OCR non configuré — aucune extraction faite.')
         return
       }
-      setOcrActif(true)
       const n = Object.keys(res?.data?.metadonnees || {}).length
       toast.success(n
         ? `${n} métadonnée${n > 1 ? 's' : ''} extraite${n > 1 ? 's' : ''}.`
@@ -321,10 +315,10 @@ export default function GedNavigator() {
     try {
       if (d.est_verrouille_avertissement) {
         await gedApi.deverrouillerDocument(d.id)
-        toast.success('Verrou (avertissement) levé.')
+        toast.success('Avertissement retiré.')
       } else {
         await gedApi.verrouillerDocument(d.id)
-        toast.success('Verrou (avertissement) posé.')
+        toast.success('Avertissement affiché à tous.')
       }
       reloadDocuments()
     } catch (err) { toastSiMuet(err, 'Opération impossible.') }
@@ -350,11 +344,18 @@ export default function GedNavigator() {
   const [nouvelleVersionDoc, setNouvelleVersionDoc] = useState(null)
   // ADOC20 — geste « Modifier » (nom, description).
   const [modifierDoc, setModifierDoc] = useState(null)
-  // ADOC28 — le moteur OCR n'est annoncé actif que lorsqu'une extraction a
-  // réellement été faite (réponse `ocr_enabled` du serveur).
-  const [ocrActif, setOcrActif] = useState(false)
+
+  const gestes = {
+    partager: setPartageDoc, lier: setLierDoc, apercu: (doc) => setApercu({ doc }), deplacer: setDeplacerDoc, details: setInsightsDoc,
+    modifier: setModifierDoc, nouvelleVersion: setNouvelleVersionDoc, office: officeOuvrirAction,
+    ocr: ocrPieceAction, cycleVie: setCycleVieDoc, reserver: checkOut, liberer: checkIn,
+    prevenir: toggleVerrouAvertissement, corbeille: mettreEnCorbeille,
+  }
 
   const hasCabinet = cabinetId != null
+  const arbreVisible = !error && !loadingTree && cabinets.length > 0
+  // DT-09 — armoire rangée par l'ERP : le serveur dit si ce compte y crée des dossiers.
+  const peutRanger = peutGerer && cabinets.find((c) => c.id === cabinetId)?.dossiers_modifiables !== false
 
   return (
     <div className="page">
@@ -380,29 +381,28 @@ export default function GedNavigator() {
         {peutGerer && <Button variant="secondary" onClick={() => setCabinetDlg(true)}>
           <Plus className="size-4" aria-hidden="true" /> Nouvelle armoire
         </Button>}
-        <Button variant="secondary" onClick={() => loadFolders(cabinetId)} disabled={!hasCabinet}>
+        <Button variant="secondary" onClick={recharger}>
           <RefreshCw className="size-4" aria-hidden="true" /> Actualiser
         </Button>
           </>
         )}
       />
 
-      {/* GED13 — Filtres & recherche avancée (plein-texte/sémantique + tags).
-          ZGED7/13 — favoris/récents ouvrent l'aperçu inline GED14. */}
-      <div className="mb-4 flex items-start gap-2">
-        <div className="flex-1">
-          <GedSearch onOpenDocument={setPreviewDoc} ocrActif={ocrActif} />
-        </div>
-        {/* FG352/XKB20/WIR249 — DocQA : question en langage naturel → fragments
-            GED+KB les plus proches (RAG, KEY-GATED). */}
-        <Button variant="outline" onClick={() => setDocQaOpen(true)}>
-          <MessageCircleQuestion className="size-4" aria-hidden="true" /> Assistant documentaire
-        </Button>
-      </div>
-
+      <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-4${arbreVisible ? ' md:grid-cols-[240px_minmax(0,1fr)]' : ''}${arbreVisible && apercu ? ' xl:grid-cols-[200px_minmax(0,1fr)_minmax(0,1fr)]' : ''}`}>
+        {/* DT-47 — l'arbre reste à sa place, pendant une recherche aussi ; au téléphone, sous la recherche. */}
+        {arbreVisible && (
+          <ArbreDossiers visible={visible} total={total} expanded={expanded} selected={selected}
+            peutRanger={peutRanger && hasCabinet} onChoisir={selectFolder} onCreer={() => setFolderDlg({ mode: 'create' })} />
+        )}
+        <GedSearch accueil={!selected} onOpenDocument={(doc, suite) => setApercu({ doc, suite })}>
+          <div className="flex justify-end">
+            {/* FG352/XKB20/WIR249 — DocQA : question en langage naturel → fragments (KEY-GATED). */}
+            <Button size="sm" variant="ghost" onClick={() => setDocQaOpen(true)}>
+              <MessageCircleQuestion className="size-4" aria-hidden="true" /> Assistant documentaire
+            </Button>
+          </div>
       {error ? (
-        <EmptyState title="Erreur" description={error}
-          action={<Button onClick={() => loadFolders(cabinetId)}>Réessayer</Button>} />
+        <EtatErreur erreur={error} onReessayer={recharger} />
       ) : loadingTree ? (
         <div className="flex flex-col gap-2">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-9 w-full" />)}
@@ -417,63 +417,6 @@ export default function GedNavigator() {
             <Plus className="size-4" aria-hidden="true" /> Créer la première armoire
           </Button>} />
       ) : (
-        <div className="grid gap-4 md:grid-cols-[minmax(240px,360px)_1fr]">
-          {/* ── Arborescence des dossiers ── */}
-          <CarteContenu contenu="p-2">
-            <div className="mb-2 flex items-center gap-1 px-1">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {total} dossier{total > 1 ? 's' : ''}
-              </span>
-              {peutGerer && <Button size="sm" variant="ghost" className="ml-auto"
-                onClick={() => setFolderDlg({ mode: 'create' })}
-                disabled={!hasCabinet}>
-                <FolderPlus className="size-4" aria-hidden="true" /> Dossier
-              </Button>}
-            </div>
-            {visible.length === 0 ? (
-              // U14 — état vide de l'arbre : CTA pour créer le premier dossier.
-              <div className="px-2 py-4 text-center">
-                <p className="text-sm text-muted-foreground">
-                  Aucun dossier dans cette armoire.
-                </p>
-                {peutGerer && <Button size="sm" variant="secondary" className="mt-2"
-                  onClick={() => setFolderDlg({ mode: 'create' })}>
-                  <FolderPlus className="size-4" aria-hidden="true" /> Créer un dossier
-                </Button>}
-              </div>
-            ) : (
-              <ul className="flex flex-col" role="tree" aria-label="Dossiers">
-                {visible.map((node) => {
-                  const isOpen = expanded.has(node.id)
-                  const isSel = selected?.id === node.id
-                  return (
-                    <li key={node.id} role="treeitem"
-                      aria-expanded={node.hasChildren ? isOpen : undefined}
-                      aria-selected={isSel}>
-                      <button type="button"
-                        className={`flex w-full items-center gap-1.5 rounded px-1.5 py-1.5 text-left text-sm hover:bg-muted${isSel ? ' bg-muted font-medium' : ''}`}
-                        style={{ paddingLeft: `${node.depth * 16 + 6}px` }}
-                        onClick={() => selectFolder(node)}>
-                        <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
-                          {node.hasChildren
-                            ? (isOpen
-                              ? <ChevronDown className="size-3.5" aria-hidden="true" />
-                              : <ChevronRight className="size-3.5" aria-hidden="true" />)
-                            : null}
-                        </span>
-                        {node.hasChildren && isOpen
-                          ? <FolderOpen className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                          : <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
-                        <span className="truncate">{node.nom}</span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </CarteContenu>
-
-          {/* ── Documents du dossier sélectionné ── */}
           <CarteContenu contenu="p-0">
             {!selected ? (
               <EmptyState icon={Folder}
@@ -485,24 +428,24 @@ export default function GedNavigator() {
                   <FolderOpen className="size-4 text-primary" aria-hidden="true" />
                   <span className="text-sm font-medium">{selected.nom}</span>
                   {/* ADOC30 — total réel (toutes les pages chargées). */}
-                  {!loadingDocs && (
+                  {!loadingDocs && !docsErreur && (
                     <span className="text-xs text-muted-foreground">
                       {documents.length} document{documents.length > 1 ? 's' : ''}
                     </span>
                   )}
-                  {peutGerer && <div className="ml-auto flex items-center gap-1">
-                    <Button size="sm" variant="ghost"
+                  {peutGerer && <div className="ml-auto flex flex-wrap items-center gap-1">
+                    {peutRanger && <Button size="sm" variant="ghost"
                       onClick={() => setFolderDlg({ mode: 'rename', folder: selected })}>
                       <Pencil className="size-4" aria-hidden="true" /> Renommer
-                    </Button>
-                    <Button size="sm" variant="ghost"
+                    </Button>}
+                    {peutRanger && <Button size="sm" variant="ghost"
                       onClick={() => setFolderDlg({ mode: 'move', folder: selected })}>
                       <MoveRight className="size-4" aria-hidden="true" /> Déplacer
-                    </Button>
+                    </Button>}
                     {/* WIR70 — lien de dépôt public tokenisé pour ce dossier. */}
-                    <Button size="sm" variant="ghost" onClick={createDepotLink}>
+                    {peutEnvoyer && <Button size="sm" variant="ghost" onClick={() => setDepotDlg(true)}>
                       <Link2 className="size-4" aria-hidden="true" /> Lien de dépôt
-                    </Button>
+                    </Button>}
                     {/* GED32/WIR249 — import en masse depuis un CSV de métadonnées. */}
                     <Button size="sm" variant="ghost" onClick={() => setImportMasseDlg(true)}>
                       <FileUp className="size-4" aria-hidden="true" /> Importer (CSV)
@@ -519,7 +462,7 @@ export default function GedNavigator() {
                     <span className="text-sm font-medium">
                       {selectedIds.size} sélectionné{selectedIds.size > 1 ? 's' : ''}
                     </span>
-                    <div className="ml-auto flex items-center gap-1">
+                    <div className="ml-auto flex flex-wrap items-center gap-1">
                       <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>
                         Désélectionner
                       </Button>
@@ -552,10 +495,13 @@ export default function GedNavigator() {
                     </div>
                   </div>
                 )}
-                {loadingDocs ? (
+                {/* Une relecture garde la liste à l'écran, et le curseur avec. */}
+                {loadingDocs && !documents.length ? (
                   <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Chargement des documents…
                   </div>
+                ) : docsErreur ? (
+                  <EtatErreur erreur={docsErreur} onReessayer={reloadDocuments} />
                 ) : documents.length === 0 ? (
                   // U14 — état vide du dossier : CTA pour téléverser le premier document.
                   <EmptyState icon={Inbox}
@@ -581,138 +527,37 @@ export default function GedNavigator() {
                     tableRole="table"
                     aria-label="Documents du dossier"
                     renderHeaderRow={() => (
-                      <>
-                        <th scope="col" className="w-8">
-                          {/* XGED14 — tout sélectionner. */}
-                          <input type="checkbox"
-                            aria-label="Tout sélectionner"
-                            checked={selectedIds.size === documents.length && documents.length > 0}
-                            onChange={toggleSelectAll} />
-                        </th>
-                        <th scope="col">Document</th>
-                        <th scope="col" className="m-hide">Versions</th>
-                        <th scope="col" className="m-hide">Créé par</th>
-                        <th scope="col">Mis à jour</th>
-                        <th scope="col" aria-label="Actions" />
-                      </>
+                      <EnteteDocuments onToutCocher={toggleSelectAll}
+                        toutCoche={selectedIds.size === documents.length && documents.length > 0} />
                     )}
                     renderRow={(d) => (
-                      <tr key={d.id}>
-                        <td data-label="" className="w-8">
-                          <input type="checkbox"
-                            aria-label={`Sélectionner ${d.nom}`}
-                            checked={selectedIds.has(d.id)}
-                            onChange={() => toggleSelect(d.id)} />
-                        </td>
-                        <td data-label="Document" className="font-medium">
-                          {/* GED14 — clic sur le nom → aperçu du document. */}
-                          <button type="button"
-                            className="flex items-center gap-1.5 text-left hover:underline"
-                            onClick={() => setPreviewDoc(d)}>
-                            <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                            {d.nom}
-                          </button>
-                        </td>
-                        <td data-label="Versions" className="m-hide">
-                          {d.version_count ?? 0}
-                          {d.derniere_version ? ` (v${d.derniere_version})` : ''}
-                        </td>
-                        <td data-label="Créé par" className="m-hide">
-                          {d.created_by_nom || '—'}
-                          {d.is_locked && (
-                            <Badge tone="warning" className="ml-1.5 inline-flex items-center gap-0.5">
-                              <Lock className="size-3" aria-hidden="true" />
-                              {d.locked_by_nom ? d.locked_by_nom : 'extrait'}
-                            </Badge>
-                          )}
-                        </td>
-                        <td data-label="Mis à jour">{formatDate(d.updated_at)}</td>
-                        <td data-label="Actions" className="text-right">
-                          <div className="flex items-center justify-end gap-0.5">
-                            <Button size="sm" variant="ghost"
-                              aria-label={`Aperçu de ${d.nom}`}
-                              onClick={() => setPreviewDoc(d)}>
-                              <Eye className="size-4" aria-hidden="true" /> Aperçu
-                            </Button>
-                            {/* WIR70 — timeline + « qui voit ce document et pourquoi ». */}
-                            <Button size="sm" variant="ghost"
-                              aria-label={`Détails de ${d.nom}`}
-                              onClick={() => setInsightsDoc(d)}>
-                              <Info className="size-4" aria-hidden="true" /> Détails
-                            </Button>
-                            {d.is_locked ? (
-                              <Button size="sm" variant="ghost"
-                                aria-label={`Archiver ${d.nom}`}
-                                onClick={() => checkIn(d)}>
-                                <LockOpen className="size-4" aria-hidden="true" /> Archiver
-                              </Button>
-                            ) : peutGerer && (
-                              // ADRG75 — extraire exige `ged_gerer` (D-ADRG-7).
-                              <Button size="sm" variant="ghost"
-                                aria-label={`Extraire ${d.nom}`}
-                                onClick={() => checkOut(d)}>
-                                <Lock className="size-4" aria-hidden="true" /> Extraire
-                              </Button>
-                            )}
-                            {peutGerer && <Button size="sm" variant="ghost"
-                              aria-label={`Mettre ${d.nom} en corbeille`}
-                              onClick={() => mettreEnCorbeille(d)}>
-                              <Trash2 className="size-4" aria-hidden="true" />
-                            </Button>}
-                            {/* GED33/ZGED9/GED17/XGED30/WIR249 — actions secondaires
-                                regroupées (OCR pièce, verrou d'avertissement, cycle de
-                                vie, éditeur Office) : la ligne reste lisible. */}
-                            <MenuActionsLigne declencheur={
-                                <Button size="sm" variant="ghost"
-                                  aria-label={`Plus d'actions pour ${d.nom}`}>
-                                  <MoreVertical className="size-4" aria-hidden="true" />
-                                </Button>
-                            }>
-                                {peutGerer && <>
-                                  <DropdownMenuItem onSelect={() => setModifierDoc(d)}>
-                                    <Pencil /> Modifier…
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => setNouvelleVersionDoc(d)}>
-                                    <FileUp /> Nouvelle version…
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => ocrPieceAction(d)}>
-                                    <ScanText /> Extraire l'OCR
-                                  </DropdownMenuItem>
-                                </>}
-                                {/* ADRG75 — poser le verrou exige `ged_gerer` ; le lever reste ouvert. */}
-                                {(peutGerer || d.est_verrouille_avertissement) && (
-                                <DropdownMenuItem onSelect={() => toggleVerrouAvertissement(d)}>
-                                  {d.est_verrouille_avertissement ? <ShieldOff /> : <ShieldAlert />}
-                                  {d.est_verrouille_avertissement ? 'Lever le verrou (avertissement)' : 'Verrouiller (avertissement)'}
-                                </DropdownMenuItem>)}
-                                {peutGerer && <DropdownMenuItem onSelect={() => setCycleVieDoc(d)}>
-                                  <Workflow /> Cycle de vie…
-                                </DropdownMenuItem>}
-                                {peutGerer && <DropdownMenuItem onSelect={() => officeOuvrirAction(d)}>
-                                  <AppWindow /> Ouvrir dans l'éditeur (Office)
-                                </DropdownMenuItem>}
-                            </MenuActionsLigne>
-                          </div>
-                        </td>
-                      </tr>
+                      <LigneDocument key={d.id} doc={d} ouvert={apercu?.doc.id === d.id} gestes={gestes} peutGerer={peutGerer}
+                        coche={selectedIds.has(d.id)} onCocher={toggleSelect} />
                     )}
                   />
                 )}
               </>
             )}
           </CarteContenu>
-        </div>
       )}
+        </GedSearch>
+        {apercu && (
+          <ApercuDocument document={apercu.doc} suite={apercu.suite ?? documents}
+            onAller={(doc) => setApercu((a) => ({ ...a, doc }))} onClose={() => setApercu(null)} onChange={reloadDocuments} />
+        )}
+      </div>
 
       {/* ── Dialogues d'écriture (U14) ── */}
       <CabinetDialog open={cabinetDlg} onOpenChange={setCabinetDlg}
         onCreated={onCabinetCreated} />
       <FolderDialog state={folderDlg} onClose={() => setFolderDlg(null)}
         cabinetId={cabinetId} folders={folders} onChanged={onFolderChanged} />
-      <UploadDialog open={uploadDlg} onOpenChange={setUploadDlg}
+      <TeleverserDialog open={uploadDlg} onOpenChange={setUploadDlg}
         folder={selected} onUploaded={onDocumentUploaded} />
-      <DocumentPreviewDialog document={previewDoc} onClose={() => setPreviewDoc(null)}
-        onCaviarde={reloadDocuments} />
+      {deplacerDoc && (
+        <DeplacerDialog document={deplacerDoc} folders={folders} onClose={() => setDeplacerDoc(null)}
+          onDone={() => { quitteLaListe(deplacerDoc.id); reloadDocuments() }} />
+      )}
       {/* XGED10 — fusion des documents sélectionnés (bordure de la barre en lot). */}
       {mergeDlg && (
         <MergeDocumentsDialog
@@ -738,6 +583,9 @@ export default function GedNavigator() {
           onDone={() => { setImportMasseDlg(false); reloadDocuments() }}
         />
       )}
+      {partageDoc && <PartageDialog document={partageDoc} onClose={() => setPartageDoc(null)} />}
+      {lierDoc && <LierDialog document={lierDoc} onClose={() => setLierDoc(null)} />}
+      {depotDlg && selected && <DepotLienDialog folder={selected} onClose={() => setDepotDlg(false)} />}
       {/* FG352/XKB20/WIR249 — assistant documentaire (DocQA, GED+KB). */}
       {docQaOpen && <DocQaDialog onClose={() => setDocQaOpen(false)} />}
       {/* WIR70 — panneau Détails (timeline + rapport ACL + favori). */}
@@ -872,468 +720,6 @@ function NouvelleVersionDialog({ document: doc, onClose, onDone }) {
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-// ── GED14 — Aperçu inline d'un document (modale) ────────────────────────────
-// Récupère les versions du document, prend la plus récente et l'affiche via le
-// proxy même-origine (versions/<id>/apercu/). Dégrade proprement en lien de
-// téléchargement si l'aperçu n'est pas disponible.
-function DocumentPreviewDialog({ document: doc, onClose, onCaviarde }) {
-  const peutGerer = useDroitGed('ged_gerer')
-  const peutGouverner = useDroitGed('ged_gouvernance')
-  const [version, setVersion] = useState(null)
-  // XGED17 — toutes les versions (pour le comparateur), pas seulement la
-  // plus récente affichée dans l'aperçu.
-  const [allVersions, setAllVersions] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [failed, setFailed] = useState(false)
-  // XGED24 — caviardage (rédaction) de zones, PDF uniquement.
-  const [redactOpen, setRedactOpen] = useState(false)
-  // XGED10 — scission en segments, PDF uniquement.
-  const [splitOpen, setSplitOpen] = useState(false)
-  // XGED17 — comparateur de versions.
-  const [compareOpen, setCompareOpen] = useState(false)
-  // GED15 — panneau des versions (restauration non destructive).
-  const [versionsOpen, setVersionsOpen] = useState(false)
-
-  useEffect(() => {
-    if (!doc?.id) return
-    let alive = true
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement à l'ouverture (D-ENF22)
-    setLoading(true)
-    setVersion(null)
-    setAllVersions([])
-    setFailed(false)
-    toutesLesPages(gedApi.getVersions, { document: doc.id })
-      .then((list) => {
-        if (!alive) return
-        setAllVersions(list)
-        // ADOC34 — clé `version` du contrat (jamais `numero`).
-        const courante = [...list].sort((a, b) => (b.version || 0) - (a.version || 0))[0]
-        if (courante) setVersion(courante)
-        else setFailed(true)
-      })
-      .catch(() => { if (alive) setFailed(true) })
-      .finally(() => { if (alive) setLoading(false) })
-    return () => { alive = false }
-  }, [doc?.id])
-
-  const src = version ? gedApi.apercuVersionUrl(version.id) : null
-  const isImage = String(version?.mime || '').startsWith('image/')
-  const isPdf = String(version?.mime || '') === 'application/pdf'
-
-  return (
-    <Dialog open={!!doc} onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="max-w-3xl">
-        <DialogHeader>
-          <DialogTitle className="truncate">{doc?.nom || 'Aperçu'}</DialogTitle>
-        </DialogHeader>
-        {loading ? (
-          <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Chargement de l'aperçu…
-          </div>
-        ) : failed || !src ? (
-          <p className="p-4 text-sm text-muted-foreground">
-            L'aperçu de ce document n'est pas disponible.
-          </p>
-        ) : isImage ? (
-          <img src={src} alt={`Aperçu de ${doc?.nom || 'document'}`}
-            className="max-h-[70vh] w-full rounded border border-border object-contain" />
-        ) : (
-          <iframe title={`Aperçu de ${doc?.nom || 'document'}`} src={src}
-            className="h-[70vh] w-full rounded border border-border" />
-        )}
-        <DialogFooter>
-          {/* XGED10 — scinder ce PDF en segments (nouveaux documents). */}
-          {isPdf && peutGerer && (
-            <Button variant="outline" onClick={() => setSplitOpen(true)}>
-              Scinder…
-            </Button>
-          )}
-          {/* XGED17 — comparer deux versions de ce document. */}
-          {allVersions.length > 1 && (
-            <Button variant="outline" onClick={() => setCompareOpen(true)}>
-              Comparer versions…
-            </Button>
-          )}
-          {/* GED15 — restaurer une version antérieure (non destructif). */}
-          {allVersions.length > 1 && (
-            <Button variant="outline" onClick={() => setVersionsOpen(true)}>
-              <History className="size-4" aria-hidden="true" /> Versions…
-            </Button>
-          )}
-          {/* XGED24 — caviarder une COPIE (PDF uniquement, l'original n'est
-              jamais modifié). */}
-          {isPdf && peutGouverner && (
-            <Button variant="outline" onClick={() => setRedactOpen(true)}>
-              <EyeOff /> Caviarder…
-            </Button>
-          )}
-          {src && (
-            <ExternalLink href={src}>
-              <Button variant="outline">Ouvrir dans un onglet</Button>
-            </ExternalLink>
-          )}
-          <DialogClose asChild>
-            <Button variant="ghost">Fermer</Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-      {/* AERR174 — aperçu fermé (doc nul) : aucune fenêtre fille ne lit `doc.id`. */}
-      {doc && redactOpen && (
-        <RedactZonesDialog
-          documentId={doc.id}
-          versionId={version?.id}
-          onClose={() => setRedactOpen(false)}
-          onDone={() => { setRedactOpen(false); onClose(); onCaviarde?.() }}
-        />
-      )}
-      {doc && splitOpen && (
-        <SplitDocumentDialog
-          documentId={doc.id}
-          versionId={version?.id}
-          onClose={() => setSplitOpen(false)}
-          onDone={() => { setSplitOpen(false); onClose(); onCaviarde?.() }}
-        />
-      )}
-      {doc && compareOpen && (
-        <CompareVersionsDialog
-          documentId={doc.id}
-          versions={allVersions}
-          onClose={() => setCompareOpen(false)}
-        />
-      )}
-      {doc && versionsOpen && (
-        <VersionsDialog
-          documentId={doc.id}
-          versions={allVersions}
-          peutGerer={peutGerer}
-          onClose={() => setVersionsOpen(false)}
-          onDone={() => { setVersionsOpen(false); onClose(); onCaviarde?.() }}
-        />
-      )}
-    </Dialog>
-  )
-}
-
-// ── XGED24 — Dialogue : zones à caviarder (rédaction PDF, copie publiée) ───
-// Chaque zone : { page (0-based), x0, y0, x1, y1 } en POURCENTAGE (0-100) de
-// la page (même convention que les annotations XGED16). Le texte sous la
-// zone est SUPPRIMÉ côté serveur (PyMuPDF) — jamais un simple rectangle
-// visuel — sur une COPIE ; l'original n'est jamais modifié.
-// ADOC11 — aucune zone par défaut n'est envoyée sans geste : les
-// coordonnées partent VIDES et « Caviarder » reste inactif tant qu'une zone
-// n'est pas complète et non vide ; la page se choisit parmi 1..N.
-const EMPTY_ZONE = { page: '0', x0: '', y0: '', x1: '', y1: '' }
-
-// AERR73 — « 12,5 » lu par toNumber ; vide, hors 0-100 ou zone plate = invalide.
-const COORDS = [['x0', 'X0 %'], ['y0', 'Y0 %'], ['x1', 'X1 %'], ['y1', 'Y1 %']]
-const coord = (z, k) => { const n = toNumber(z[k]); return n !== null && n >= 0 && n <= 100 ? n : null }
-const coordsInvalides = (z) => {
-  const fautes = COORDS.filter(([k]) => coord(z, k) === null).map(([k]) => k)
-  if (fautes.length) return fautes
-  return coord(z, 'x1') === coord(z, 'x0') || coord(z, 'y1') === coord(z, 'y0') ? ['x1', 'y1'] : []
-}
-
-function RedactZonesDialog({ documentId, versionId, onClose, onDone }) {
-  const [zones, setZones] = useState([{ ...EMPTY_ZONE }])
-  const [busy, setBusy] = useState(false)
-  const [nbPages, setNbPages] = useState(null)
-  const [invalides, setInvalides] = useState(null)
-
-  useEffect(() => {
-    if (!versionId) return
-    let alive = true
-    gedApi.getVersionPages(versionId)
-      .then((r) => { if (alive) setNbPages(Number(r?.data?.pages) || 0) })
-      .catch(() => { if (alive) setNbPages(0) })
-    return () => { alive = false }
-  }, [versionId])
-  const pages = Array.from({ length: nbPages || 0 }, (_, i) => i)
-  const pret = pages.length > 0 && zones.some((z) => COORDS.some(([k]) => z[k] !== ''))
-
-  const updateZone = (i, field, value) =>
-    setZones((prev) => prev.map((z, idx) => (idx === i ? { ...z, [field]: value } : z)))
-  const addZone = () => setZones((prev) => [...prev, { ...EMPTY_ZONE }])
-  const removeZone = (i) => setZones((prev) => prev.filter((_, idx) => idx !== i))
-
-  const submit = async (e) => {
-    e.preventDefault()
-    if (busy || !pret) return
-    const fautes = zones.map(coordsInvalides)
-    setInvalides(fautes)
-    if (fautes.some((f) => f.length)) return
-    setBusy(true)
-    try {
-      const payload = zones.map((z) => ({
-        page: Number(z.page) || 0,
-        x0: coord(z, 'x0'), y0: coord(z, 'y0'), x1: coord(z, 'x1'), y1: coord(z, 'y1'),
-      }))
-      await gedApi.caviarderDocument(documentId, { zones: payload, version: versionId })
-      toast.success('Copie caviardée créée dans le dossier.')
-      onDone()
-    } catch (err) {
-      toastSiMuet(err, 'Caviardage impossible.')
-    } finally { setBusy(false) }
-  }
-
-  return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Caviarder ce document</DialogTitle>
-          <DialogDescription>
-            Une COPIE est créée avec les zones ci-dessous définitivement noircies
-            (texte supprimé) ; l&apos;original reste intact. Coordonnées en % de
-            la page.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-          {zones.map((z, i) => (
-            <div key={i} className="flex items-end gap-1.5">
-              <div className="flex flex-col gap-0.5">
-                <label className="text-xs text-muted-foreground" htmlFor={`z-page-${i}`}>Page</label>
-                <select id={`z-page-${i}`} className="h-9 w-20 rounded-md border border-border bg-background px-2 text-sm"
-                  value={z.page} disabled={!pages.length}
-                  onChange={(e) => updateZone(i, 'page', e.target.value)}>
-                  {pages.map((p) => <option key={p} value={String(p)}>{p + 1}</option>)}
-                </select>
-              </div>
-              {COORDS.map(([k, libelle]) => (
-                <div key={k} className="flex flex-col gap-0.5">
-                  <label className="text-xs text-muted-foreground" htmlFor={`z-${k}-${i}`}>{libelle}</label>
-                  <Input id={`z-${k}-${i}`} type="text" inputMode="decimal" className="w-16"
-                    aria-invalid={invalides?.[i]?.includes(k) || undefined}
-                    value={z[k]} onChange={(e) => updateZone(i, k, e.target.value)} />
-                  {invalides?.[i]?.includes(k) && <span className="text-xs text-destructive">0 à 100, zone non plate</span>}
-                </div>
-              ))}
-              {zones.length > 1 && (
-                <Button type="button" variant="ghost" size="sm"
-                  aria-label="Retirer cette zone" onClick={() => removeZone(i)}>
-                  <X size={14} />
-                </Button>
-              )}
-            </div>
-          ))}
-          <Button type="button" variant="outline" size="sm" className="self-start" onClick={addZone}>
-            <Plus /> Ajouter une zone
-          </Button>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>Annuler</Button>
-            <Button type="submit" disabled={busy || !pret}>
-              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <EyeOff />} Caviarder
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-// ── XGED10 — Dialogue : scinder un PDF en segments ──────────────────────────
-// `pointsDeCoupe` : numéros de page 1-based où commence chaque nouveau
-// segment (ex. "1,3" sur un PDF de 6 pages → [1-2] puis [3-6]).
-function SplitDocumentDialog({ documentId, versionId, onClose, onDone }) {
-  const [points, setPoints] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const submit = async (e) => {
-    e.preventDefault()
-    if (busy) return
-    const pointsDeCoupe = points.split(',').map((p) => p.trim()).filter(Boolean).map(Number)
-    if (pointsDeCoupe.length === 0 || pointsDeCoupe.some((p) => !Number.isInteger(p) || p < 1)) {
-      toast.error('Indiquez au moins un numéro de page (entiers ≥ 1) séparés par des virgules.')
-      return
-    }
-    setBusy(true)
-    try {
-      await gedApi.scinderDocument(documentId, { pointsDeCoupe, version: versionId })
-      toast.success('Document scindé en segments.')
-      onDone()
-    } catch (err) {
-      toastSiMuet(err, 'Scission impossible.')
-    } finally { setBusy(false) }
-  }
-
-  return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Scinder ce document</DialogTitle>
-          <DialogDescription>
-            Chaque segment devient un nouveau document ; l&apos;original reste
-            intact. Indiquez les numéros de PAGE (1 = première page) où
-            commence chaque nouveau segment, séparés par des virgules
-            (ex. « 1, 3 » sur un PDF de 6 pages donne [1-2] et [3-6]).
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <label className="text-sm text-muted-foreground" htmlFor="split-points">
-              Points de coupe
-            </label>
-            <Input id="split-points" placeholder="1, 3"
-              value={points} onChange={(e) => setPoints(e.target.value)} />
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>Annuler</Button>
-            <Button type="submit" disabled={busy}>
-              {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />} Scinder
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-// ── XGED17 — Dialogue : comparer deux versions d'un document ───────────────
-function CompareVersionsDialog({ documentId, versions, onClose }) {
-  // ADOC34 — clé `version` du contrat (jamais `numero`).
-  const sorted = [...versions].sort((a, b) => (b.version || 0) - (a.version || 0))
-  const [v1, setV1] = useState(String(sorted[1]?.id ?? sorted[0]?.id ?? ''))
-  const [v2, setV2] = useState(String(sorted[0]?.id ?? ''))
-  const [diff, setDiff] = useState(null)
-  const [busy, setBusy] = useState(false)
-
-  const compare = async () => {
-    if (!v1 || !v2) return
-    setBusy(true)
-    try {
-      const r = await gedApi.comparerVersions(documentId, v1, v2)
-      setDiff(r.data)
-    } catch (err) {
-      toastSiMuet(err, 'Comparaison impossible.')
-    } finally { setBusy(false) }
-  }
-
-  const metaEntries = diff?.metadonnees ? Object.entries(diff.metadonnees) : []
-
-  return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Comparer deux versions</DialogTitle>
-        </DialogHeader>
-        <div className="flex items-end gap-2">
-          <div className="flex flex-col gap-1">
-            <label className="text-xs text-muted-foreground" htmlFor="cmp-v1">Version A</label>
-            <Select value={v1} onValueChange={setV1}>
-              <SelectTrigger id="cmp-v1" aria-label="Version A" className="w-32"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {sorted.map((v) => (
-                  <SelectItem key={v.id} value={String(v.id)}>v{v.version}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-xs text-muted-foreground" htmlFor="cmp-v2">Version B</label>
-            <Select value={v2} onValueChange={setV2}>
-              <SelectTrigger id="cmp-v2" aria-label="Version B" className="w-32"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {sorted.map((v) => (
-                  <SelectItem key={v.id} value={String(v.id)}>v{v.version}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <Button type="button" onClick={compare} disabled={busy || v1 === v2}>
-            {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />} Comparer
-          </Button>
-        </div>
-        {diff && (
-          <div className="mt-3 flex flex-col gap-3">
-            {metaEntries.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Aucune différence de métadonnées.</p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-muted-foreground">
-                    <th>Champ</th><th>Version A</th><th>Version B</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {metaEntries.map(([champ, { v1: a, v2: b }]) => (
-                    <tr key={champ} className="border-t border-border">
-                      <td className="py-1 font-medium">{champ}</td>
-                      <td className="py-1">{String(a ?? '—')}</td>
-                      <td className="py-1">{String(b ?? '—')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            {diff.texte_disponible ? (
-              <pre className="max-h-64 overflow-auto rounded-md border border-border bg-muted/40 p-2 text-xs">
-                {(diff.diff_texte || []).join('\n')}
-              </pre>
-            ) : (
-              <p className="text-xs text-muted-foreground">{diff.message}</p>
-            )}
-          </div>
-        )}
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Fermer</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-// ── GED15 — Dialogue : versions du document + restauration non destructive ──
-// Restaurer crée une NOUVELLE version copiée depuis la version choisie —
-// l'historique reste entièrement préservé (jamais de suppression/écrasement).
-// Utilise le champ RÉEL `version` renvoyé par `DocumentVersionSerializer`
-// (jamais `numero`, absent du serializer).
-function VersionsDialog({ documentId, versions, peutGerer, onClose, onDone }) {
-  const sorted = [...versions].sort((a, b) => (b.version || 0) - (a.version || 0))
-  const [busyId, setBusyId] = useState(null)
-
-  const restaurer = async (v) => {
-    setBusyId(v.id)
-    try {
-      await gedApi.restaurerVersionDocument(documentId, v.id)
-      toast.success(`Version ${v.version} restaurée (nouvelle version créée).`)
-      onDone()
-    } catch (err) {
-      toastSiMuet(err, 'Restauration impossible.')
-    } finally { setBusyId(null) }
-  }
-
-  return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader><DialogTitle>Versions du document</DialogTitle></DialogHeader>
-        <ul className="flex flex-col gap-1.5">
-          {sorted.map((v, i) => (
-            <li key={v.id}
-              className="flex items-center justify-between gap-2 rounded-md border border-border px-2.5 py-1.5 text-sm">
-              <span className="truncate">
-                v{v.version}{i === 0 ? ' (actuelle)' : ''}
-                {v.restored_from_version
-                  ? ` · restaurée depuis v${v.restored_from_version}` : ''}
-                {v.created_at ? ` · ${formatDate(v.created_at)}` : ''}
-              </span>
-              {i !== 0 && peutGerer && (
-                <Button size="sm" variant="outline"
-                  onClick={() => restaurer(v)} disabled={busyId === v.id}>
-                  {busyId === v.id
-                    ? <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    : <RotateCcw className="size-4" aria-hidden="true" />}
-                  Restaurer
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Fermer</Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
@@ -1626,9 +1012,7 @@ function CycleVieDialog({ document: doc, onClose, onDone }) {
             </div>
           )}
         </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Fermer</Button>
-        </DialogFooter>
+        <PiedFermer onClose={onClose} />
       </DialogContent>
     </Dialog>
   )
@@ -1877,76 +1261,6 @@ function FolderDialog({ state, onClose, cabinetId, folders, onChanged }) {
               disabled={busy || ((mode === 'create' || mode === 'rename') && !nom.trim())}>
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
               Valider
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-// ── Dialogue : téléverser un document ───────────────────────────────────
-function UploadDialog({ open, onOpenChange, folder, onUploaded }) {
-  const [file, setFile] = useState(null)
-  const [nom, setNom] = useState('')
-  const [description, setDescription] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- réinitialiser le formulaire à l'ouverture du dialogue (D-ENF22)
-    if (open) { setFile(null); setNom(''); setDescription(''); setBusy(false) }
-  }, [open])
-
-  const submit = async (e) => {
-    e.preventDefault()
-    if (!file || !folder || busy) return
-    setBusy(true)
-    try {
-      await gedApi.uploadDocument({
-        folder: folder.id, file, nom: nom.trim(), description: description.trim(),
-      })
-      toast.success('Document téléversé.')
-      onOpenChange(false)
-      onUploaded?.()
-    } catch (err) {
-      toastSiMuet(err, 'Téléversement impossible.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Téléverser un document</DialogTitle>
-          <DialogDescription>
-            {folder ? `Dans le dossier « ${folder.nom} ».` : null}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="grid gap-3">
-          <FileUpload accept="application/pdf,image/png,image/jpeg,image/webp"
-            maxSize={10 * 1024 * 1024}
-            onFiles={(files) => { setFile(files[0]); if (!nom) setNom(files[0]?.name || '') }}
-            onReject={(rej) => toast.error(rej[0]?.error || 'Fichier refusé.')} />
-          {file && (
-            <p className="text-sm text-muted-foreground">
-              Fichier sélectionné : <span className="font-medium text-foreground">{file.name}</span>
-            </p>
-          )}
-          <Input aria-label="Nom du document"
-            placeholder="Nom du document (par défaut : nom du fichier)"
-            value={nom} onChange={(e) => setNom(e.target.value)} />
-          <Textarea aria-label="Description" rows={2}
-            placeholder="Description (optionnel)"
-            value={description} onChange={(e) => setDescription(e.target.value)} />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="ghost">Annuler</Button>
-            </DialogClose>
-            <Button type="submit" disabled={!file || busy}>
-              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-              Téléverser
             </Button>
           </DialogFooter>
         </form>

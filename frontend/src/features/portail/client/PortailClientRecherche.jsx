@@ -10,7 +10,8 @@ import { Button, Input } from '../../../ui'
    Contrat `recherche_portail.json` : `{query, groups:[{type,label,results:
    [{id,label,sublabel}]}]}`, toujours quatre groupes (devis, facture, ticket,
    document), scopés serveur au client connecté. Un mot vide n'appelle jamais le
-   serveur et n'affiche rien. Chaque résultat mène à l'écran de son groupe.
+   serveur et n'affiche rien. PT-37 : chaque résultat mène à l'élément trouvé, sur
+   l'écran de son groupe (`useElementCherche`), et la liste des résultats se ferme.
    ========================================================================== */
 
 // Groupe serveur → écran du portail qui liste ces objets.
@@ -69,7 +70,9 @@ export default function PortailClientRecherche() {
           <ul className="flex flex-col gap-1">
             {g.results.map((r) => (
               <li key={`${g.type}-${r.id}`}>
-                <Link to={ECRAN_PAR_GROUPE[g.type] || '/portail/client'}
+                <Link to={ECRAN_PAR_GROUPE[g.type]
+                  ? { pathname: ECRAN_PAR_GROUPE[g.type], hash: `${g.type}-${r.id}` } : '/portail/client'}
+                      onClick={() => setGroupes(null)}
                       className="text-sm underline">
                   {r.label}
                 </Link>

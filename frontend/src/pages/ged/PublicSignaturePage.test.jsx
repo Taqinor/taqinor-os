@@ -75,6 +75,18 @@ describe('XGED1 PublicSignaturePage (mono-signataire)', () => {
         .toBeInTheDocument())
   })
 
+  it('DT-17 — réseau coupé : « Connexion impossible », et « Réessayer » recharge la page', async () => {
+    gedApi.getSignaturePublique.mockRejectedValueOnce(new Error('Network Error')).mockResolvedValue({
+      data: { document_nom: 'NDA.pdf', document_id: 7, statut: 'en_attente', champs: [] },
+    })
+    renderAt('/ged/signature/tok-1', <PublicSignaturePage mode="signature" />)
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Connexion impossible')
+    expect(alerte).not.toHaveTextContent(/introuvable|expiré/)
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('NDA.pdf')).toBeInTheDocument()
+  })
+
   it('refuse avec un motif', async () => {
     gedApi.getSignaturePublique.mockResolvedValue({
       data: { document_nom: 'Contrat.pdf', document_id: 3, statut: 'en_attente', champs: [] },

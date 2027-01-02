@@ -4,6 +4,7 @@ import portailApi from '../../../api/portailApi'
 import {
   Badge, Button, Card, EmptyState, Spinner, Textarea,
 } from '../../../ui'
+import { useConfirmDialog } from '../../../ui/confirm'
 import { formatDate, formatMAD } from '../../../lib/format'
 
 /* ============================================================================
@@ -30,6 +31,7 @@ function messageErreur(err) {
 }
 
 export default function PortailClientContrats() {
+  const { confirm } = useConfirmDialog()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(false)
@@ -44,7 +46,16 @@ export default function PortailClientContrats() {
       .finally(() => setLoading(false))
   }, [])
 
+  // PT-22 — une résiliation ne part jamais sans second appui.
   const demander = async (contrat, type) => {
+    if (type === 'resiliation' && !await confirm({
+      title: `Demander la résiliation du contrat ${contrat.chantier} ?`,
+      description: 'Votre demande sera envoyée à notre équipe. Le contrat reste en '
+        + 'place tant qu’elle ne l’a pas traitée.',
+      confirmLabel: 'Envoyer la demande',
+      cancelLabel: 'Garder mon contrat',
+      destructive: true,
+    })) return
     setEnvoi(contrat.id)
     setRetours((r) => ({ ...r, [contrat.id]: null }))
     try {

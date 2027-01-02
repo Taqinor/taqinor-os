@@ -124,6 +124,17 @@ base.describe('suivi : les mesures au bureau', () => {
         await poser(page)
         const rangs = await boites(page)
         expect(Math.max(...rangs.map((r) => r.hauteur)), `hauteur des lignes à ${largeur}`).toBeLessThanOrEqual(64.5)
+        // Trois couleurs de texte et deux fonds au plus par ligne, la pastille de retard à part.
+        const teintes = await lignes(page).evaluateAll((lis) => lis.map((li) => {
+          const vus = [li, ...li.querySelectorAll('*')].filter((e) => e.getClientRects().length && !e.closest('.cs-pastille, svg'))
+          const ecrit = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+          const de = (es, prop) => [...new Set(es.map((e) => getComputedStyle(e)[prop]))]
+          return { textes: de(vus.filter(ecrit), 'color'), fonds: de(vus, 'backgroundColor').filter((c) => c !== 'rgba(0, 0, 0, 0)') }
+        }))
+        for (const t of teintes) {
+          expect(t.textes.length, `couleurs de texte à ${largeur} : ${t.textes}`).toBeLessThanOrEqual(3)
+          expect(t.fonds.length, `fonds à ${largeur} : ${t.fonds}`).toBeLessThanOrEqual(2)
+        }
         if (largeur === 1440) expect(rangs.filter((r) => r.bas <= 900).length, 'lignes entières à 1440 x 900').toBeGreaterThanOrEqual(7)
         expect(await debord(page), `défilement de côté à ${largeur}`).toBeLessThanOrEqual(0)
         // Chaque colonne de gestes commence au même endroit sur toutes les lignes.
@@ -177,7 +188,7 @@ base.describe('suivi : les mesures au bureau', () => {
     expect(await corps.evaluate((e) => e.scrollTop)).toBe(avant)
     await page.goto('/crm/cockpit?vue=controle')
     const cartes = page.locator('.cs-controle__tete > *')
-    await expect(cartes).toHaveCount(3)
+    await expect(cartes).toHaveCount(4)
     const hauts = await page.locator('.cs-controle__tete .cs-nuit__nombre, .cs-controle__tete .cs-controle__nombre').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height)))
     const boitesCartes = await cartes.evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height)))
     expect(new Set(boitesCartes).size, `hauteurs des cartes ${boitesCartes}, des nombres ${hauts}`).toBe(1)

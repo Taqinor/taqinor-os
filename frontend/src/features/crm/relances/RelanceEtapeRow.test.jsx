@@ -963,12 +963,27 @@ describe('Groupes « Pas joint » et « Plus tard… » — première réponse d
   })
 })
 
+describe('D-SUIVI-28 — un signal à appeler', () => {
+  it.each(['Proposition rouverte — appeler', 'Questionnaire complété — appeler'])('« %s » : « Client joint », sa suite servie, l’issue `joint` envoyée ; jamais « Fait » à vide', async (libelle) => {
+    const onFait = vi.fn(() => Promise.resolve({ prochaine_touche: null }))
+    ouvrirFait({
+      ...ETAPE_APPEL, libelle, cle: '', cadence: 'generique', ordre: 0,
+      suites: { joint: ['etape_infos_devis_sauf_suivi'], non_joint: [], refuse: [] },
+    }, { onFait })
+    expect(screen.queryByRole('button', { name: /^Fait —/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+    expect(screen.getByText(/compléter les informations du devis/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onFait).toHaveBeenCalledWith(ETAPE_APPEL.id, { outcome: 'joint' }))
+  })
+})
+
 describe('« Autre réponse » — les réponses secondaires, rien de choisi d’avance', () => {
   it('révèle Question de prix, Devis modifié, les deux décisions à plusieurs, Numéro invalide et Ne plus me contacter', () => {
     ouvrirFait(ETAPE_APRES_DEVIS)
     for (const nom of ['Question de prix — veut négocier', 'Demande un devis modifié',
       'Décision à plusieurs — en famille', 'Décision à plusieurs — le propriétaire',
-      'Numéro invalide / pas sur WhatsApp', 'Ne plus me contacter']) {
+      'Numéro invalide', 'Pas sur WhatsApp', 'Ne plus me contacter']) {
       expect(screen.queryByRole('button', { name: nom })).not.toBeInTheDocument()
     }
     fireEvent.click(screen.getByRole('button', { name: 'Autre réponse' }))
@@ -976,19 +991,19 @@ describe('« Autre réponse » — les réponses secondaires, rien de choisi d�
     expect([...sous.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
       'Question de prix — veut négocier', 'Demande un devis modifié',
       'Décision à plusieurs — en famille', 'Décision à plusieurs — le propriétaire',
-      'Numéro invalide / pas sur WhatsApp', 'Ne plus me contacter'])
+      'Numéro invalide', 'Pas sur WhatsApp', 'Ne plus me contacter'])
     // Aucune n'est choisie d'avance (une opposition légale ne se présélectionne pas).
     expect(screen.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
     expect(screen.getByTestId('raison-confirmer')).toHaveTextContent('Choisissez une réponse.')
   })
 
-  it('17/11/2026 — message : « Numéro invalide / pas sur WhatsApp » part en « non joint » avec sa note', async () => {
+  it.each(['Numéro invalide', 'Pas sur WhatsApp'])('D-SUIVI-31 message : « %s » part en « non joint » avec sa propre note', async (reponse) => {
     const onFait = vi.fn(() => Promise.resolve({ prochaine_touche: null }))
     ouvrirFait({ ...ETAPE_APRES_DEVIS, message_ouvert_le: '2026-11-17T09:00:00Z' }, { onFait })
-    cliquerDans('Autre réponse', 'Numéro invalide / pas sur WhatsApp')
+    cliquerDans('Autre réponse', reponse)
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(onFait).toHaveBeenCalledWith(
-      ETAPE_APRES_DEVIS.id, { outcome: 'non_joint', note: 'Numéro invalide' }))
+      ETAPE_APRES_DEVIS.id, { outcome: 'non_joint', note: reponse }))
   })
 
   it('même avec UNE seule réponse secondaire, elle reste derrière « Autre réponse » (planifier la visite)', () => {

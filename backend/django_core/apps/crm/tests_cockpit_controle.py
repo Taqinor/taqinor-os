@@ -634,7 +634,8 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
                 posees += 1
             self._mesure_acvi95(self.api, URL)  # échauffement
             comptes.append(self._mesure_acvi95(self.api, URL))
-        self.assertEqual(comptes, [37, 37])
+        # D-SUIVI-29 — une lecture de plus : les Froid d'avant la règle.
+        self.assertEqual(comptes, [38, 38])
         self.assertEqual(self._froid_liste(), 40)
 
 
@@ -678,6 +679,7 @@ class FormeTests(_Base):
                    parc_jusqu_au=_jour(-9))                   # Standby échu
         journaliser_mise_au_froid(                            # mise au Froid
             self._lead(stage=stages.COLD), RAISON_FROID_REVEILS)
+        self._lead(stage=stages.COLD)                         # Froid sans raison
 
     def test_la_forme_est_celle_du_contrat(self):
         self._scenario()
@@ -1421,7 +1423,8 @@ class VolumeTests(_Base):
             {'en_retard': 12, 'taches_en_attente': 12, 'reports': 24,
              # L5S-066 — les fiches « Nouveau » jamais placées en sont aussi.
              'sans_prochaine_etape': 24, 'standby_echus': 0,
-             'premier_contact_hors_delai': 12, 'mises_au_froid': 0})
+             'premier_contact_hors_delai': 12,
+             'mises_au_froid': 0, 'froid_avant_regle': 0})
         self.assertEqual(controle['verdict']['du'], 12 * 4)
         # `par_commercial` est lu sur les mêmes données (aucune requête de
         # plus) et `en_retard_actuel` est le VRAI nombre, non plafonné à 10.
@@ -1925,6 +1928,7 @@ class _JeuDesListes(_Base):
         self._lead(owner=proprietaire, stage=stages.NEW, cree_le=_a(_jour(-6)))
         self._lead(owner=proprietaire, parc_etat='standby',
                    parc_raison='plus_tard_date', parc_jusqu_au=_jour(-9))
+        self._lead(owner=proprietaire, stage=stages.COLD)  # avant la règle
         journaliser_mise_au_froid(
             self._lead(owner=proprietaire, stage=stages.COLD),
             RAISON_FROID_REVEILS)

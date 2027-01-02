@@ -1,0 +1,59 @@
+{
+  "sha": "0f9fc1a32a0852344a74849ff852f5692ef8e814",
+  "date": "2027-01-02",
+  "groupe": "ADNV",
+  "verdict": "PASS",
+  "couvre": [
+    "ADNV2",
+    "ADNV40"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "L5V2-ADNV2-option-ht-sans-prix",
+      "taches": [
+        "ADNV2"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/l5-ventes/lot2/REJEU-ECRAN.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "API seulement sur la pile : rack sans prix, option unique 1 243 500 et alerte interne « non proposee — prix a renseigner : Rack et cablage » ; rack retabli, deux options (avec 2 461 000). Alerte non capturee a l'ecran."
+    },
+    {
+      "id": "L5V2-ADNV40-revenir-version",
+      "taches": [
+        "ADNV40"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/l5-ventes/lot2/REJEU-ECRAN.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "Directeur : « Passer outre » restaure le devis accepte (54 800 vers 48 500), il reste accepte. Captures adnv40-passer-outre.png, adnv40-apres-retour.png."
+    }
+  ]
+}

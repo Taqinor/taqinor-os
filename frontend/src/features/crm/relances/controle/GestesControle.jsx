@@ -25,6 +25,8 @@ const OUVERTE = ['reporter', 'classer', 'confier']
 const GESTES = {
   sans_prochaine_etape: ['suite', 'classer', 'confier'],
   mises_au_froid: ['reprendre', 'noter'],
+  // D-SUIVI-29 — à lire seulement : aucun geste.
+  froid_avant_regle: [],
   standby_echus: ['classer', 'confier', 'noter'],
   premier_contact_hors_delai: ['classer', 'confier', 'noter'],
   en_retard: OUVERTE, taches_en_attente: OUVERTE, reports: OUVERTE, ouvertes: OUVERTE,
@@ -119,6 +121,7 @@ export default function GestesControle({ cle, ligne, joursOuvres, onSortie, onEc
 
   // Les panneaux de la file lisent une étape : la fiche y tient lieu d'étape quand la ligne n'en a pas.
   const etape = { ...ligne, id: ligne.etape ?? `fiche-${ligne.lead}` }
+  if (gestes.length === 0) return null
   return (
     <div className="cs-gestes-controle">
       <div className="cs-gestes-controle__rang" role="group" aria-label={`Gestes : ${ligne.lead_nom}`}>

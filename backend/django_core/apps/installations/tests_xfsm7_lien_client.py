@@ -165,7 +165,7 @@ class TestLienClientToken(TestCase):
         # PC5-01 — chantier pas encore réceptionné : le lien reste servi.
         self.assertEqual(pub.get(f'{PUBLIC_BASE}/intervention/{token}/').status_code, 200)
         type(self.inst).objects.filter(pk=self.inst.pk).update(
-            statut='receptionne', date_reception=date.today() - timedelta(days=5))
+            statut='cloture', date_cloture=date.today() - timedelta(days=5))
         resp = pub.get(f'{PUBLIC_BASE}/intervention/{token}/')
         self.assertEqual(resp.status_code, 404)
 
@@ -196,7 +196,7 @@ class TestLienClientToken(TestCase):
             resp = pub.get(f'{PUBLIC_BASE}/intervention/{token}/')
             self.assertEqual(resp.status_code, 404, statut)
             self.assertEqual(resp.data['detail'], 'Lien invalide ou expiré.')
-        # Une POSE sans date garde la page du client jusqu'à la réception, un
+        # Une POSE sans date garde la page du client jusqu'au dossier complet, un
         # jour de grâce compris. Mutant : l'éteindre à « Terminée » ⇒ échec.
         Intervention.objects.filter(pk=sans_date.pk).update(type_intervention='pose')
         chantier = type(self.inst).objects.filter(pk=self.inst.pk)
@@ -204,12 +204,13 @@ class TestLienClientToken(TestCase):
             date_prevue=date.today() - timedelta(days=9))
         for champs, code in (
                 ({'statut': 'installe'}, 200),
-                ({'statut': 'receptionne', 'date_reception': date.today()}, 200),
-                ({'date_reception': date.today() - timedelta(days=2)}, 404)):
+                ({'statut': 'receptionne', 'date_reception': date.today() - timedelta(days=2)}, 200),
+                ({'statut': 'cloture', 'date_cloture': date.today()}, 200),
+                ({'date_cloture': date.today() - timedelta(days=2)}, 404)):
             chantier.update(**champs)
             resp = pub.get(f'{PUBLIC_BASE}/intervention/{token}/')
             self.assertEqual(resp.status_code, code, champs)
-        chantier.update(statut='installe', date_reception=None)
+        chantier.update(statut='installe', date_reception=None, date_cloture=None)
         # Une intervention DATÉE garde la règle « lendemain de la date prévue ».
         Intervention.objects.filter(pk=self.interv.pk).update(
             statut=Intervention.Statut.TERMINEE)

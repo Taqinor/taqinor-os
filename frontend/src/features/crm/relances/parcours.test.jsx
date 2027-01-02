@@ -274,13 +274,31 @@ describe('organiserReponses — pastilles, groupes et « Autre réponse »', () 
       const items = sur(id, { canal: 'whatsapp', visite_prevue_le: null })
       const autre = items.find((i) => i.genre === 'autre')
       const membre = autre.membres.find((m) => m.reponse.id === 'numero_invalide')
-      expect(membre?.reponse.label, id).toBe('Numéro invalide / pas sur WhatsApp')
+      expect(membre?.reponse.label, id).toBe('Numéro invalide')
       expect(membre.reponse.junk, id).toBe('Numéro invalide')
+      expect(membre.reponse.effet, id).not.toMatch(/WhatsApp/)
+      // D-SUIVI-31 — « Pas sur WhatsApp » est une réponse à part : même issue, même suite, sa note, jamais de perte.
+      const sansWa = autre.membres.find((m) => m.reponse.id === 'pas_sur_whatsapp')?.reponse
+      expect(sansWa, id).toMatchObject({ label: 'Pas sur WhatsApp', note: 'Pas sur WhatsApp', outcome: 'non_joint', suite: membre.reponse.suite })
+      expect(sansWa.junk, id).toBeUndefined()
       expect(items.find((i) => i.cle === 'pas_joint'), id).toBeUndefined()
     }
     // Étape générique sur un APPEL : une seule « Numéro invalide », celle de « Pas joint ».
     const appel = reponsesDeLEtape(type('generique'), { ...TOUCHE, canal: 'appel' })
     expect(appel.filter((r) => r.id === 'numero_invalide').map((r) => r.label)).toEqual(['Numéro invalide'])
+    expect(appel.map((r) => r.id)).not.toContain('pas_sur_whatsapp')
+  })
+
+  it('D-SUIVI-28 un signal à appeler offre « Client joint » à la place de « Fait » ; les autres étapes gardent « Fait »', () => {
+    const offertes = (suites, champs = {}) => reponsesDeLEtape(type('generique'), { ...TOUCHE, canal: 'appel', ...champs, suites }).map((r) => r.id)
+    const signal = offertes({ joint: ['etape_infos_devis_sauf_suivi'], non_joint: ['suivi_reprend_ou_devis'] })
+    expect(signal[0]).toBe('joint')
+    expect(signal).not.toContain('fait')
+    // Le reste ne bouge pas : seule la première réponse change.
+    const ordinaire = offertes({ sans_issue: ['suivi_reprend_ou_devis'] })
+    expect(ordinaire[0]).toBe('fait')
+    expect(signal.slice(1)).toEqual(ordinaire.slice(1))
+    expect(offertes(undefined)[0]).toBe('fait')
   })
 
   it('un groupe d’un seul membre n’est pas groupé : pastille ordinaire, libellé propre', () => {

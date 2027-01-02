@@ -176,6 +176,13 @@ def _send(to_email, sujet, corps, attachment=None, attachment_name=None,
         return False, str(exc)
 
 
+def envoyer_essai(company, adresse, sujet, corps):
+    """Essai d'un texte d'e-mail, à l'adresse de la personne connectée : même
+    envoi (``_send``) et même habillage que pour un client, sans client, sans
+    document et sans ``EmailLog``. Retourne (ok, erreur)."""
+    return _send(adresse, sujet, corps, company=company)
+
+
 def _document_pdf(document):
     """Récupère les octets du PDF stocké d'un document (best-effort).
 
