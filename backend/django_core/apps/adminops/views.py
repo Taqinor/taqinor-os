@@ -180,7 +180,7 @@ class SandboxEnvironmentViewSet(viewsets.ReadOnlyModelViewSet):
             from apps.notifications.services import notify
             if env.cree_par is not None:
                 notify(
-                    env.cree_par, EventType.DIGEST,
+                    env.cree_par, EventType.REGLAGES_INFO,
                     f'Sandbox {action_label}',
                     body=f"L'environnement sandbox a été {action_label} avec succès.",
                     link='/admin/sandbox', company=env.company)
@@ -289,7 +289,7 @@ class ConfigPackageViewSet(viewsets.ReadOnlyModelViewSet):
             from apps.notifications.services import notify
             if package.cree_par is not None:
                 notify(
-                    package.cree_par, EventType.DIGEST,
+                    package.cree_par, EventType.REGLAGES_INFO,
                     f'Package de configuration {action_label}',
                     body=package.nom, link='/admin/config-packages',
                     company=package.company)
@@ -311,7 +311,7 @@ class ConfigPackageViewSet(viewsets.ReadOnlyModelViewSet):
             from apps.notifications.services import notify
             if getattr(user, 'pk', None):
                 notify(
-                    user, EventType.DIGEST, 'Package de configuration appliqué',
+                    user, EventType.REGLAGES_INFO, 'Package de configuration appliqué',
                     body=contenu.get('_nom', ''),
                     link='/admin/config-packages', company=company)
         except Exception:

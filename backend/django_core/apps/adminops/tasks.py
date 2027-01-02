@@ -76,14 +76,10 @@ def rappeler_sandbox_a_expirer():
 
 def _notifier_expiration(env, delai_txt):
     try:
-        # EventType.DIGEST — même repli générique que `apps.credit.tasks`
-        # pour un événement cross-app sans type dédié (ajouter un nouveau
-        # choix à `EventType` exigerait une migration dans `apps.notifications`,
-        # hors périmètre de cette lane).
         from apps.notifications.types_evenements import EventType
         from apps.notifications.services import notify
         notify(
-            env.cree_par, EventType.DIGEST,
+            env.cree_par, EventType.ADMIN_ALERTE,
             'Sandbox bientôt expiré',
             body=f"Votre environnement sandbox expire {delai_txt}.",
             link='/admin/sandbox',
