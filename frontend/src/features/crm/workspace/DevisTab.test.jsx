@@ -304,20 +304,6 @@ describe('LW21 — CTA devis automatique', () => {
     expect(screen.queryByRole('button', { name: /Devis modifiable/ })).toBeNull()
   })
 
-  it('à l’administrateur, le motif dit où régler en une seule phrase, avec les liens', () => {
-    const store = configureStore({ reducer: { auth: (etat = { role: 'admin' }) => etat } })
-    const { container } = render(
-      <Provider store={store}>
-        <MemoryRouter>
-          <DevisTab state={leadState({ devis_auto: BLOQUE })} onAction={vi.fn()} wa={waState()} />
-        </MemoryRouter>
-      </Provider>,
-    )
-    expect(screen.getByRole('status')).toHaveTextContent(
-      '3 postes sans prix — à régler dans Paramètres (prestations) ou Produits (articles).')
-    expect(container.textContent.match(/à régler|Régler dans/gi)).toHaveLength(1)
-  })
-
   it('ALEA50 — « Demander au responsable » poste une note chatter qui nomme les postes', async () => {
     const user = userEvent.setup()
     renderTab({ state: leadState({ devis_auto: BLOQUE }) })
@@ -793,7 +779,6 @@ describe('LW22 — WhatsApp multi-devis', () => {
     const apercu = exempleContrat('crm', 'whatsapp_devis_apercu')
     whatsappDevisApercu.mockResolvedValue({ data: apercu })
     const btn = screen.getByRole('button', { name: /Envoyer par WhatsApp/ })
-    expect(btn).toHaveAttribute('title', 'Préparer le message WhatsApp pour le devis sélectionné')
     expect(btn).toBeEnabled()
     await user.click(btn)
     // QJR538 — l'aperçu passe par l'action SANS EFFET ; le commit n'est pas appelé.

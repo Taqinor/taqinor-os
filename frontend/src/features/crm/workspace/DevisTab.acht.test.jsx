@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 import { initState } from './draftCore'
 import DevisTab from './DevisTab'
 
@@ -131,5 +133,33 @@ describe('A6-03 — le devis d’exemple envoyé à blanc', () => {
     expect(screen.queryByText('Pas encore envoyé au client')).toBeNull()
     expect(screen.queryByRole('link', { name: /Envoyer au client/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Envoyer au client/ })).toBeNull()
+  })
+})
+
+describe('L5F-216 / D12 — les mots de l’onglet Devis', () => {
+  it('le titre du bouton WhatsApp accorde le nombre de devis', () => {
+    const devis = [{ ...base, id: 1, reference: 'DEV-1', statut: 'envoye' }]
+    rendre(devis, { selected: [1], langue: 'fr', preview: null })
+    expect(screen.getByRole('button', { name: /Envoyer par WhatsApp/ }))
+      .toHaveAttribute('title', 'Préparer le message WhatsApp pour le devis sélectionné')
+  })
+
+  it('à l’administrateur, le motif dit où régler en une seule phrase, avec les liens', () => {
+    const store = configureStore({ reducer: { auth: (etat = { role: 'admin' }) => etat } })
+    const catalogue = { pret: false, manquants: ['Pose', 'Coffret DC', 'Comptage'] }
+    const state = initState({
+      lead: { id: 7, nom: 'Karim', devis: [], devis_auto: { pret: true, manquants: [], catalogue_ci: catalogue } },
+      mode: 'edit',
+    })
+    const { container } = render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <DevisTab state={state} onAction={vi.fn()} wa={{ selected: [], langue: 'fr', preview: null }} />
+        </MemoryRouter>
+      </Provider>,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '3 postes sans prix — à régler dans Paramètres (prestations) ou Produits (articles).')
+    expect(container.textContent.match(/à régler|Régler dans/gi)).toHaveLength(1)
   })
 })
