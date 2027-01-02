@@ -28,3 +28,9 @@ et choix écartés : `docs/audits/l5-reporting/decisions-a-poser.md`. Les numér
 - D17 : Magasinier, Commercial terrain et Admin RH ne voient plus visites, contrats et garanties (cloche, calendrier).
   D18 : l'archive d'un chantier suit les droits de la fiche du chantier.
 - Non posé : D19 (NTMKT46 et NTMKT47 restent parquées).
+
+**Devis envoyés (décision du 02/01/2027, rapportée par le bureau Ventes)**
+- Question posée : novembre montrait 74 sur un écran et 86 sur un autre. Réponse de Reda : « Once per file, in the month first sent ».
+- Un dossier (toutes ses versions et ses renvois) compte UNE fois, au mois de son PREMIER envoi, avec le montant de cette version.
+  Source unique : `ventes.selectors.devis_envoyes_periode` ; jamais un autre comptage sur `date_envoi`.
+- Dossier = chaîne de révision (`superseded_by`). Deux variantes ou gammes restent deux devis : non tranché par Reda.

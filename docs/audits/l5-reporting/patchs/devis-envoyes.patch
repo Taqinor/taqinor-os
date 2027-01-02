@@ -1,0 +1,798 @@
+diff --git a/backend/django_core/apps/crm/clients_selectors.py b/backend/django_core/apps/crm/clients_selectors.py
+index 688834b7665..b544d7060b8 100644
+--- a/backend/django_core/apps/crm/clients_selectors.py
++++ b/backend/django_core/apps/crm/clients_selectors.py
+@@ -306,7 +306,7 @@ def compute_attainment(objectif):
+ 
+     ACRM27 — métriques ventes calculées elles aussi (jamais un réalisé
+     constant à 0) :
+-      - nb_devis : devis ENVOYÉS dans la période (``date_envoi``) ;
++      - nb_devis : devis ENVOYÉS dans la période (``nb_devis_envoyes_periode``) ;
+       - ca_signe : ``ca_signe_periode`` — le MÊME chiffre que « Mes équipes ».
+     """
+     import datetime
+@@ -534,23 +534,23 @@ def ca_signe_periode(company, membre_ids, debut, fin):
+ 
+ 
+ def nb_devis_envoyes_periode(company, membre_ids, start_dt, end_dt):
+-    """ACRM27 — le nombre de devis ENVOYÉS dans la fenêtre
+-    ``[start_dt, end_dt[`` (``date_envoi``), par owner du lead source
+-    (``membre_ids`` ``None`` = toute la société) : le réalisé des objectifs
+-    et défis ``nb_devis``. Lecture via ``lead.devis``."""
++    """ACRM27 — le nombre de devis ENVOYÉS dans ``[start_dt, end_dt[`` : le
++    réalisé des objectifs et défis ``nb_devis``. La source unique
++    (``ventes.selectors.devis_envoyes_periode`` : un dossier compte une fois, à
++    son premier envoi), au compte du responsable du lead, sinon de l'auteur,
++    comme « Mes chiffres ». ``membre_ids`` ``None`` = toute la société."""
+     from decimal import Decimal
+ 
+-    from .models import Lead
+-    leads = Lead.objects.filter(company=company)
++    from django.db.models import Q
++
++    from apps.ventes.selectors import devis_envoyes_periode
++    envoyes = devis_envoyes_periode(company).filter(
++        date_envoi__gte=start_dt, date_envoi__lt=end_dt)
+     if membre_ids is not None:
+-        leads = leads.filter(owner_id__in=membre_ids)
+-    nombre = 0
+-    for lead in leads.prefetch_related(*_prefetch_devis()):
+-        for devis in lead.devis.all():
+-            envoye = getattr(devis, 'date_envoi', None)
+-            if envoye is not None and start_dt <= envoye < end_dt:
+-                nombre += 1
+-    return Decimal(nombre)
++        envoyes = envoyes.filter(
++            Q(lead__owner_id__in=membre_ids)
++            | Q(lead__owner__isnull=True, created_by_id__in=membre_ids))
++    return Decimal(envoyes.count())
+ 
+ 
+ def stats_equipe(company, user=None):
+diff --git a/backend/django_core/apps/crm/cockpit_oracle_outils.py b/backend/django_core/apps/crm/cockpit_oracle_outils.py
+index 54e43974621..9e590d70311 100644
+--- a/backend/django_core/apps/crm/cockpit_oracle_outils.py
++++ b/backend/django_core/apps/crm/cockpit_oracle_outils.py
+@@ -43,6 +43,31 @@ def _local(instant):
+     return instant.astimezone(CASA).date()
+ 
+ 
++def _premiers_envois(company, lead_ids):
++    """Décision du 02/01/2027 — l'instant du premier envoi de chaque dossier (une
++    chaîne de révisions compte une fois), recompté ici sans le sélecteur : une
++    version compte si aucune version qu'elle remplace n'était partie, et si le
++    dossier n'est pas archivé."""
++    from apps.ventes.models import Devis
++    versions = {d.pk: d for d in Devis.objects.filter(company=company)}
++    remplace = {}
++    for d in versions.values():
++        remplace.setdefault(d.superseded_by_id, []).append(d)
++
++    def deja_parti(devis):
++        return any(avant.date_envoi or deja_parti(avant)
++                   for avant in remplace.get(devis.pk, []))
++
++    def vivant(devis):
++        while devis.superseded_by_id in versions:
++            devis = versions[devis.superseded_by_id]
++        return devis.is_active
++
++    ids = set(lead_ids)
++    return [d.date_envoi for d in versions.values()
++            if d.lead_id in ids and d.date_envoi and not deja_parti(d) and vivant(d)]
++
++
+ def _pct(numerateur, denominateur):
+     return round(100.0 * numerateur / denominateur, 1) if denominateur else None
+ 
+@@ -395,8 +420,7 @@ class Oracle:
+                 'visites_planifiees': sum(
+                     dans(_local(v.created_at)) for v in visites),
+                 'devis_envoyes': sum(
+-                    bool(d.date_envoi) and dans(_local(d.date_envoi))
+-                    for d in devis),
++                    dans(_local(instant)) for instant in _premiers_envois(self.company, ids)),
+                 'devis_acceptes': sum(dans(d.date_acceptation) for d in devis)},
+         }
+ 
+@@ -540,7 +564,9 @@ class Oracle:
+             'visites_planifiees': VisiteTerrain.objects.filter(
+                 company=self.company, lead_id__in=ids_des_leads,
+                 created_at__gte=debut_instant, date_prevue__isnull=False).count(),
+-            'devis_envoyes': devis.filter(date_envoi__gte=debut_instant).count(),
++            'devis_envoyes': sum(
++                instant >= debut_instant
++                for instant in _premiers_envois(self.company, ids_des_leads)),
+             'devis_acceptes': devis.filter(date_acceptation__gte=debut).count(),
+         }
+ 
+diff --git a/backend/django_core/apps/crm/management/commands/bilan_hebdo_relances.py b/backend/django_core/apps/crm/management/commands/bilan_hebdo_relances.py
+index a0fe4a85de5..1d088c62803 100644
+--- a/backend/django_core/apps/crm/management/commands/bilan_hebdo_relances.py
++++ b/backend/django_core/apps/crm/management/commands/bilan_hebdo_relances.py
+@@ -24,7 +24,7 @@ LIGNES = [
+     ('cadences_arretees_joint', 'Cadences arrêtées « joint »', ''),
+     ('perdus_avec_motif_pct', 'Leads perdus avec un motif', '%'),
+     ('signatures', 'Signatures', ''),
+-    ('devis_envoyes', 'Devis envoyés', ''),
++    ('devis_envoyes', 'Devis envoyés (chacun une fois, au premier envoi)', ''),
+     ('tentatives_moy_avant_abandon',
+      'Tentatives moyennes avant classement au froid', ''),
+ ]
+diff --git a/backend/django_core/apps/crm/mesure_cadence.py b/backend/django_core/apps/crm/mesure_cadence.py
+index 1c902426981..945adfbcae8 100644
+--- a/backend/django_core/apps/crm/mesure_cadence.py
++++ b/backend/django_core/apps/crm/mesure_cadence.py
+@@ -366,7 +366,7 @@ def par_segment(company, *, jours=JOURS_MESURE_DEFAUT, portee=None):
+     from django.utils import timezone
+ 
+     from apps.ventes.selectors import (
+-        devis_envoyes_par_lead, leads_avec_devis_de_mode,
++        devis_envoyes_par_lead, leads_avec_devis_de_mode, nb_devis_envoyes_par_lead,
+     )
+ 
+     from apps.parametres.models_relance import CadenceRelanceEtape
+@@ -425,9 +425,10 @@ def par_segment(company, *, jours=JOURS_MESURE_DEFAUT, portee=None):
+ 
+     ids = list(segment_du_lead)
+     premier_envoi = {}
++    for lead_id, nombre in nb_devis_envoyes_par_lead(company, ids).items():
++        sortie[segment_du_lead[lead_id]]['devis_envoyes'] += nombre
+     for devis in devis_envoyes_par_lead(company, ids):
+         lead_id = devis['lead_id']
+-        sortie[segment_du_lead[lead_id]]['devis_envoyes'] += 1
+         if lead_id not in premier_envoi:
+             premier_envoi[lead_id] = devis['date_envoi']
+     for lead_id, envoi in premier_envoi.items():
+diff --git a/backend/django_core/apps/crm/tests_cockpit_controle.py b/backend/django_core/apps/crm/tests_cockpit_controle.py
+index 944c538bc77..07a13edfe30 100644
+--- a/backend/django_core/apps/crm/tests_cockpit_controle.py
++++ b/backend/django_core/apps/crm/tests_cockpit_controle.py
+@@ -634,7 +634,8 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
+                 posees += 1
+             self._mesure_acvi95(self.api, URL)  # échauffement
+             comptes.append(self._mesure_acvi95(self.api, URL))
+-        self.assertEqual(comptes, [37, 37])
++        # 37 + une lecture des révisions par période lue (devis envoyés, 02/01/2027).
++        self.assertEqual(comptes, [39, 39])
+         self.assertEqual(self._froid_liste(), 40)
+ 
+ 
+diff --git a/backend/django_core/apps/crm/tests_cockpit_echeance_traitee.py b/backend/django_core/apps/crm/tests_cockpit_echeance_traitee.py
+index 832b3492d06..0f721afe32e 100644
+--- a/backend/django_core/apps/crm/tests_cockpit_echeance_traitee.py
++++ b/backend/django_core/apps/crm/tests_cockpit_echeance_traitee.py
+@@ -380,7 +380,8 @@ class BudgetDesListesTests(_JeuDesListes):
+                 self.assertGreater(grosse[cle][2], pleine[cle][2])
+                 # Mesuré : une page d'étapes lit ses lignes en une requête de
+                 # plus que les listes d'exceptions, déjà lues pour le nombre.
+-                attendu = 39 if cle in cl.SORTS else 38
++                # Dont deux lectures des révisions, une par période (devis envoyés).
++                attendu = 41 if cle in cl.SORTS else 40
+                 self.assertEqual((pleine[cle][0], grosse[cle][0]),
+                                  (attendu, attendu))
+ 
+diff --git a/backend/django_core/apps/reporting/chiffres_periode.py b/backend/django_core/apps/reporting/chiffres_periode.py
+index bd900f52441..475bc03d553 100644
+--- a/backend/django_core/apps/reporting/chiffres_periode.py
++++ b/backend/django_core/apps/reporting/chiffres_periode.py
+@@ -207,7 +207,7 @@ def chiffre_signes(devis):
+ 
+ 
+ def chiffre_envoyes(devis, cle='devis_envoyes'):
+-    """Envoyé : HT de l'option, à la date d'envoi."""
++    """Envoyé : un dossier compte une fois, au premier envoi ; HT de la version partie ce jour-là."""
+     return chiffre_de(cle, 'HT', [
+         _ligne_devis(d, _jour_local(d.date_envoi), 'ht')
+         for d in devis.select_related('client', 'created_by', 'company')])
+@@ -220,7 +220,7 @@ def devis_signes_qs(company, du, au):
+ def devis_envoyes_qs(company, du, au):
+     from apps.ventes.selectors import devis_envoyes_periode
+     return devis_envoyes_periode(
+-        company, date_debut=du, date_fin=au, en_vigueur=True)
++        company, date_debut=du, date_fin=au)
+ 
+ 
+ class Lecture:
+diff --git a/backend/django_core/apps/reporting/insights.py b/backend/django_core/apps/reporting/insights.py
+index daac79f50ef..ba035c43ca5 100644
+--- a/backend/django_core/apps/reporting/insights.py
++++ b/backend/django_core/apps/reporting/insights.py
+@@ -1118,7 +1118,7 @@ def cohorts(request):
+ 
+     Retourne pour chaque mois d'acquisition :
+       - nb_leads           : leads entrants dans la cohorte
+-      - devis_envoyes      : devis envoyés à ces leads (toute date d'envoi)
++      - devis_envoyes      : dossiers envoyés à ces leads, une fois chacun (toute date)
+       - devis_signes       : ceux d'entre eux qui sont signés en vigueur
+       - taux_signature     : devis signés ÷ devis envoyés, % (D3) ; ``None``
+         sans envoi
+@@ -1162,7 +1162,7 @@ def cohorts(request):
+     # DEVIS des leads de la cohorte ; un lead ne compte pas comme un devis.
+     from apps.reporting.services import delai_contact_signature
+     from apps.ventes.selectors import (
+-        devis_envoyes_periode, devis_signes_en_vigueur)
++        devis_envoyes_periode, devis_signes_en_vigueur, dossiers_signes)
+     leads = list(qs.only(
+         'id', 'company', 'date_creation', 'canal', 'first_contacted_at'))
+     ids = [lead.pk for lead in leads]
+@@ -1171,12 +1171,12 @@ def cohorts(request):
+             co.get('company'), lead_ids=ids).values_list(
+                 'lead_id', 'pk', 'date_acceptation'):
+         signatures[lead_id][pk] = signe_le
+-    envois = defaultdict(set)
++    envois, signes_du_lot = defaultdict(set), set()
+     for societe in {lead.company_id for lead in leads}:
+-        for lead_id, pk in devis_envoyes_periode(
+-                societe, en_vigueur=True).filter(
+-                    lead_id__in=ids).values_list('lead_id', 'pk'):
++        for lead_id, pk in devis_envoyes_periode(societe).filter(
++                lead_id__in=ids).values_list('lead_id', 'pk'):
+             envois[lead_id].add(pk)
++        signes_du_lot |= dossiers_signes(societe)
+ 
+     for lead in leads:
+         # CRX26/AUD836 — le mois de cohorte se lit dans le fuseau MÉTIER : un
+@@ -1193,7 +1193,7 @@ def cohorts(request):
+         bucket = cohort_map[dim_key]
+         bucket['leads'] += 1
+         bucket['envoyes'] += len(envois[lead.pk])
+-        bucket['signes'] += len(envois[lead.pk] & signatures[lead.pk].keys())
++        bucket['signes'] += len(envois[lead.pk] & signes_du_lot)
+         bucket['durees'] += [
+             jours for jours in (delai_contact_signature(lead, signe_le)
+                                 for signe_le in signatures[lead.pk].values())
+diff --git a/backend/django_core/apps/reporting/mes_chiffres.py b/backend/django_core/apps/reporting/mes_chiffres.py
+index b510431466f..61e0bccf85c 100644
+--- a/backend/django_core/apps/reporting/mes_chiffres.py
++++ b/backend/django_core/apps/reporting/mes_chiffres.py
+@@ -95,10 +95,9 @@ class _Personnels:
+ 
+     def envoyes_signes(self):
+         """Le numérateur du taux : les envoyés DE LA PÉRIODE qui sont signés."""
+-        from apps.ventes.selectors import devis_signes_en_vigueur
++        from apps.ventes.selectors import dossiers_signes
+         envoyes = self.devis_envoyes().lignes
+-        signes = set(devis_signes_en_vigueur(self.company).filter(
+-            pk__in=[li.id for li in envoyes]).values_list('pk', flat=True))
++        signes = dossiers_signes(self.company) if envoyes else set()
+         return chiffre_de('envoyes_signes', 'HT',
+                           [li for li in envoyes if li.id in signes])
+ 
+diff --git a/backend/django_core/apps/reporting/tests_devis_envoyes_unique.py b/backend/django_core/apps/reporting/tests_devis_envoyes_unique.py
+new file mode 100644
+index 00000000000..23d42e0e080
+--- /dev/null
++++ b/backend/django_core/apps/reporting/tests_devis_envoyes_unique.py
+@@ -0,0 +1,140 @@
++"""Décision du fondateur (02/01/2027) : « Once per file, in the month first
++sent ». Un dossier (ses versions et ses renvois) compte UNE fois, au mois de
++son premier envoi, et tous les écrans lisent la même fonction."""
++from datetime import date, datetime
++from decimal import Decimal
++
++from django.contrib.auth import get_user_model
++from django.test import TestCase
++from django.utils import timezone
++from rest_framework.test import APIClient
++from rest_framework_simplejwt.tokens import AccessToken
++
++from apps.crm.models import Client, Lead
++from apps.reporting.chiffres_periode import Lecture
++from apps.reporting.demo_resume import calculer_resume
++from apps.reporting.mes_chiffres import _Personnels
++from apps.ventes.models import Devis, LigneDevis
++from apps.ventes.selectors import (
++    devis_envoyes_periode, resultats_devis_periode, taux_acceptation_periode,
++)
++from authentication.models import Company
++
++NOVEMBRE = (date(2026, 11, 1), date(2026, 11, 30))
++DECEMBRE = (date(2026, 12, 1), date(2026, 12, 31))
++
++
++def le(mois, jour):
++    return timezone.make_aware(datetime(2026, mois, jour, 10))
++
++
++class DevisEnvoyesUnSeulCompteTests(TestCase):
++    def setUp(self):
++        self.company = Company.objects.create(nom='Envois', slug='envois-uniques')
++        self.user = get_user_model().objects.create_user(
++            username='envois-uniques', password='x', company=self.company, role_legacy='admin')
++        self.client_c = Client.objects.create(company=self.company, nom='Essai')
++        self.lead = Lead.objects.create(company=self.company, nom='Essai', owner=self.user)
++        self.n = 0
++        # Novembre : un dossier simple, et un dossier envoyé puis révisé et renvoyé.
++        self.simple = self._devis(le(11, 5), prix=1000)
++        self.v1 = self._devis(le(11, 10), prix=2000)
++        self.v2 = self._version(self.v1, le(11, 20), prix=3000)
++
++    def _devis(self, envoi, prix=1000, statut='envoye', **kw):
++        self.n += 1
++        devis = Devis.objects.create(
++            company=self.company, reference=f'ENV-{self.n}', client=self.client_c,
++            lead=self.lead, statut=statut, date_envoi=envoi, created_by=self.user,
++            taux_tva=Decimal('20'), **kw)
++        LigneDevis.objects.create(
++            devis=devis, designation='Panneau 550W', quantite=1, prix_unitaire=Decimal(prix))
++        return devis
++
++    def _version(self, avant, envoi, **kw):
++        suivante = self._devis(envoi, **kw)
++        Devis.objects.filter(pk=avant.pk).update(superseded_by=suivante, is_active=False)
++        return suivante
++
++    def _tous_les_ecrans(self, du, au):
++        """Le nombre servi par chaque écran pour la même période."""
++        from apps.crm.clients_selectors import nb_devis_envoyes_periode
++        api = APIClient()
++        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
++        q2c = api.get('/api/django/ventes/dashboard/', {'start': du, 'end': au})
++        self.assertEqual(q2c.status_code, 200, q2c.content)
++        debut = timezone.make_aware(datetime(du.year, du.month, du.day))
++        apres = timezone.make_aware(
++            datetime(du.year + du.month // 12, du.month % 12 + 1, 1))
++        return {
++            'regard du matin': Lecture(self.user).devis_envoyes(du, au).nombre,
++            'mes chiffres': _Personnels(self.company, self.user, (du, au)).devis_envoyes().nombre,
++            'quote-to-cash': q2c.data['devis']['envoyes_periode'],
++            'taux': taux_acceptation_periode(self.company, du, au)['envoyes'],
++            'objectif CRM (personne)': int(nb_devis_envoyes_periode(
++                self.company, [self.user.pk], debut, apres)),
++            'objectif CRM (société)': int(nb_devis_envoyes_periode(
++                self.company, None, debut, apres)),
++            'résumé du mois': calculer_resume(self.company, today=au)['devis_envoyes'],
++        }
++
++    def _verifier(self, periode, attendu):
++        servis = self._tous_les_ecrans(*periode)
++        self.assertEqual(servis, dict.fromkeys(servis, attendu))
++
++    def test_tous_les_ecrans_disent_le_meme_nombre_en_novembre(self):
++        self._verifier(NOVEMBRE, 2)
++
++    def test_renvoye_en_decembre_compte_en_novembre_seulement(self):
++        self._version(self.v2, le(12, 8), prix=3500)
++        self._verifier(NOVEMBRE, 2)
++        self._verifier(DECEMBRE, 0)
++
++    def test_une_version_2_en_brouillon_ne_retire_ni_n_ajoute_rien(self):
++        self._version(self.simple, None, statut='brouillon')
++        self._verifier(NOVEMBRE, 2)
++
++    def test_v1_jamais_partie_le_dossier_compte_a_l_envoi_de_la_v2(self):
++        v1 = self._devis(None, statut='brouillon')
++        self._version(v1, le(12, 3))
++        self._verifier(NOVEMBRE, 2)
++        self._verifier(DECEMBRE, 1)
++
++    def test_la_ligne_est_le_premier_envoi_avec_son_montant(self):
++        lignes = list(devis_envoyes_periode(
++            self.company, date_debut=NOVEMBRE[0], date_fin=NOVEMBRE[1]))
++        self.assertEqual([d.pk for d in lignes], [self.simple.pk, self.v1.pk])
++        self.assertEqual(Lecture(self.user).devis_envoyes(*NOVEMBRE).montant, Decimal('3000'))
++
++    def test_dossier_signe_sur_sa_v2_compte_signe(self):
++        Devis.objects.filter(pk=self.v2.pk).update(
++            statut='accepte', date_acceptation=date(2026, 12, 2))
++        self.assertEqual(
++            taux_acceptation_periode(self.company, *NOVEMBRE),
++            {'envoyes': 2, 'acceptes': 1, 'taux_pct': 50.0})
++        self.assertEqual(
++            _Personnels(self.company, self.user, NOVEMBRE).taux(),
++            {'pct': 50.0, 'signes': 1, 'envoyes': 2})
++
++    def test_dossier_archive_ne_compte_pas(self):
++        Devis.objects.filter(pk=self.v2.pk).update(is_active=False)
++        self._verifier(NOVEMBRE, 1)
++
++    def test_deux_variantes_sont_deux_devis(self):
++        """``version_parent`` est partagé avec les variantes : seule une
++        révision (``superseded_by``) fait le même dossier."""
++        self._devis(le(11, 6), version_parent=self.simple)
++        self._verifier(NOVEMBRE, 3)
++
++    def test_controle_du_suivi(self):
++        self.assertEqual(resultats_devis_periode(
++            self.company, [self.lead.pk], depuis=le(11, 1),
++            depuis_jour=date(2026, 11, 1))['envoyes'], 2)
++        self._version(self.v2, le(12, 8))
++        self.assertEqual(resultats_devis_periode(
++            self.company, [self.lead.pk], depuis=le(12, 1),
++            depuis_jour=date(2026, 12, 1))['envoyes'], 0)
++
++    def test_autre_societe_jamais_comptee(self):
++        autre = Company.objects.create(nom='Autre', slug='envois-autre')
++        self.assertEqual(devis_envoyes_periode(autre).count(), 0)
+diff --git a/backend/django_core/apps/ventes/dashboard_view.py b/backend/django_core/apps/ventes/dashboard_view.py
+index 792bceda07e..d55a5cf6cac 100644
+--- a/backend/django_core/apps/ventes/dashboard_view.py
++++ b/backend/django_core/apps/ventes/dashboard_view.py
+@@ -190,7 +190,7 @@ def dashboard_quote_to_cash(request):
+     from .models import Devis, Facture
+     from .selectors import (
+         devis_en_jeu, devis_envoyes_periode, devis_signes_en_vigueur,
+-        taux_acceptation_periode)
++        premiers_envois, taux_acceptation_periode)
+     # ENF11 — une période mal formée répond 400 (elle finissait en 500 :
+     # ``date_creation__date__range=['abc', …]``).
+     invalide = _periode_invalide(request.query_params)
+@@ -303,7 +303,7 @@ def dashboard_quote_to_cash(request):
+         return None
+ 
+     # ADEV10 (C-ADEV-058) — LA BASE DES TAUX : les devis ENVOYÉS DANS LA
+-    # PÉRIODE (``date_envoi`` dans la période, versions en jeu), et parmi eux
++    # PÉRIODE (un dossier compte une fois, à son premier envoi), et parmi eux
+     # ceux acceptés / facturés. Avant, le dénominateur était ``envoyes`` — le
+     # STOCK d'envoyés encore ouverts (un accepté n'y est plus) : 4 acceptés
+     # pour 1 envoyé ouvert donnaient 400 %. Numérateur ⊂ dénominateur ⇒ le
+@@ -312,10 +312,13 @@ def dashboard_quote_to_cash(request):
+     commercial_id = request.user.id if mine else visibles  # ALEC55 — sinon la portée du rôle
+     taux = taux_acceptation_periode(company, debut_p, fin_p, commercial_id)
+     n_envoyes_periode, n_acceptes_periode = taux['envoyes'], taux['acceptes']
+-    factures_periode = (
+-        devis_envoyes_periode(company, date_debut=debut_p, date_fin=fin_p,
+-                              commercial_id=commercial_id)
+-        .filter(statut='accepte', factures__isnull=False).distinct().count())
++    # Un dossier est facturé quelle que soit la version qui porte la facture.
++    factures_periode = len(
++        set(devis_envoyes_periode(company, date_debut=debut_p, date_fin=fin_p,
++                                  commercial_id=commercial_id).values_list('pk', flat=True))
++        & premiers_envois(company, Devis.objects.filter(
++            company=company, statut='accepte', factures__isnull=False)
++            .values_list('pk', flat=True)))
+ 
+     # ── DSO ──────────────────────────────────────────────────────────────────
+     # DSO = encours (Σ montant_du) / facturé × jours de la période (AFAC53).
+diff --git a/backend/django_core/apps/ventes/selectors.py b/backend/django_core/apps/ventes/selectors.py
+index a4815edb465..a7560cf3d54 100644
+--- a/backend/django_core/apps/ventes/selectors.py
++++ b/backend/django_core/apps/ventes/selectors.py
+@@ -884,19 +884,64 @@ def ca_par_entite(company, entite_ids):
+     return out
+ 
+ 
++def _dossiers_revises(company):
++    """``{pk: (pk du premier envoi, dossier vivant)}`` pour chaque version des
++    dossiers RÉVISÉS de ``company`` dont une version au moins est partie.
++
++    Un dossier = une chaîne de RÉVISION (``superseded_by``, jamais
++    ``version_parent`` : variantes et gammes sont des devis distincts). Vivant :
++    une version en jeu, ou une vente signée en vigueur. Trois requêtes au plus,
++    aucune de plus quand rien n'est révisé."""
++    from .models import Devis
++    suivant = dict(Devis.objects.filter(company=company, superseded_by__isnull=False)
++                   .values_list('pk', 'superseded_by_id'))
++    if not suivant:
++        return {}
++    chaines = {}
++    for pk in {*suivant, *suivant.values()}:
++        vus, tete = {pk}, pk
++        while suivant.get(tete) and suivant[tete] not in vus:
++            tete = suivant[tete]
++            vus.add(tete)
++        # Une boucle (donnée abîmée) garde une seule clé, la même pour toutes.
++        chaines.setdefault(min(vus) if suivant.get(tete) else tete, set()).add(pk)
++    versions = {pk: (envoi, en_jeu) for pk, envoi, en_jeu in Devis.objects.filter(
++        company=company, pk__in={*suivant, *suivant.values()},
++    ).values_list('pk', 'date_envoi', 'is_active')}
++    signes = set(devis_signes_en_vigueur(company).filter(
++        pk__in=versions).values_list('pk', flat=True))
++    dossiers = {}
++    for pks in chaines.values():
++        envois = sorted((versions[pk][0], pk) for pk in pks
++                        if pk in versions and versions[pk][0] is not None)
++        if envois:
++            vivant = any(pk in signes or versions.get(pk, (None, False))[1] for pk in pks)
++            dossiers.update((pk, (envois[0][1], vivant)) for pk in pks)
++    return dossiers
++
++
+ def devis_envoyes_periode(company, *, date_debut=None, date_fin=None,
+-                          commercial_id=None, en_vigueur=False):
+-    """NTCPQ24 — Devis ENVOYÉS (ou au-delà) d'une société sur une période.
++                          commercial_id=None):
++    """LA source unique de « devis envoyés » (décision du fondateur,
++    02/01/2027 : « Once per file, in the month first sent »).
++
++    Un DOSSIER (toutes ses versions et ses renvois) compte UNE fois, à la date
++    de son PREMIER envoi : la ligne rendue est la version partie la première,
++    avec sa date et son montant. Une révision n'ajoute rien et ne change pas un
++    mois passé. Un dossier archivé (aucune version en jeu ni vente en vigueur)
++    ne compte pas.
++
++    Point d'entrée cross-app en LECTURE. Bornes optionnelles, sur
++    ``date_envoi`` ; lignes et produits préchargés."""
++    from django.db.models import Q
+ 
+-    Point d'entrée cross-app en LECTURE (sans importer
+-    ``apps.ventes.models``). La période porte
+-    sur ``date_envoi`` ; bornes optionnelles (ouvertes si absentes). Précharge
+-    les lignes/produits (le calcul de conformité les parcourt)."""
+     from .models import Devis
++    dossiers = _dossiers_revises(company)
++    premiers = {premier for premier, vivant in dossiers.values() if vivant}
+     qs = Devis.objects.filter(company=company, date_envoi__isnull=False)
+-    # AANA87 — ``en_vigueur`` : + la V1 acceptée puis révisée (vente en vigueur).
+-    qs = (qs.filter(is_active=True) | qs.filter(pk__in=devis_signes_en_vigueur(company).values('pk'))
+-          if en_vigueur else devis_en_jeu(qs)).select_related('client', 'created_by').prefetch_related(
++    qs = (qs.filter(Q(pk__in=premiers) | (Q(is_active=True) & ~Q(pk__in=list(dossiers))))
++          if dossiers else devis_en_jeu(qs))
++    qs = qs.select_related('client', 'created_by').prefetch_related(
+         'lignes__produit__categorie')
+     if date_debut:
+         qs = qs.filter(date_envoi__date__gte=date_debut)
+@@ -907,12 +952,27 @@ def devis_envoyes_periode(company, *, date_debut=None, date_fin=None,
+     return qs.order_by('date_envoi', 'id')
+ 
+ 
++def premiers_envois(company, devis_ids):
++    """``{premier envoi du dossier}`` des devis ``devis_ids`` : dit si un dossier
++    de ``devis_envoyes_periode`` est signé, facturé… quelle que soit la version
++    qui l'est (V1 envoyée, V2 signée : le dossier est signé)."""
++    dossiers = _dossiers_revises(company)
++    return {dossiers[pk][0] if pk in dossiers else pk for pk in devis_ids}
++
++
++def dossiers_signes(company):
++    """Les dossiers signés en vigueur, désignés par leur premier envoi."""
++    return premiers_envois(
++        company, devis_signes_en_vigueur(company).values_list('pk', flat=True))
++
++
+ def taux_acceptation_periode(company, date_debut, date_fin, commercial_id=None):
+-    """D-AANA-VER-1 — LE taux d'acceptation : acceptés ÷ devis envoyés dans la
+-    période (versions en jeu, révisions remplacées exclues). `None` sans envoi."""
+-    envoyes = devis_envoyes_periode(company, date_debut=date_debut, date_fin=date_fin,
+-                                    commercial_id=commercial_id, en_vigueur=True)
+-    n, acceptes = envoyes.count(), envoyes.filter(pk__in=devis_signes_en_vigueur(company).values('pk')).count()
++    """D-AANA-VER-1 — LE taux d'acceptation : dossiers signés ÷ dossiers envoyés
++    la première fois dans la période. `None` sans envoi."""
++    envoyes = set(devis_envoyes_periode(
++        company, date_debut=date_debut, date_fin=date_fin,
++        commercial_id=commercial_id).values_list('pk', flat=True))
++    n, acceptes = len(envoyes), len(envoyes & dossiers_signes(company)) if envoyes else 0
+     return {'envoyes': n, 'acceptes': acceptes,
+             'taux_pct': round(acceptes / n * 100, 1) if n else None}
+ 
+@@ -968,6 +1028,17 @@ def devis_envoyes_par_lead(company, lead_ids):
+         'lead_id', 'mode_installation', 'date_envoi'))
+ 
+ 
++def nb_devis_envoyes_par_lead(company, lead_ids):
++    """``{lead_id: nombre}`` de dossiers envoyés par lead (``devis_envoyes_periode`` :
++    une révision n'ajoute rien). Un lead sans envoi est absent."""
++    from collections import Counter
++    ids = list(lead_ids or [])
++    if not ids or company is None:
++        return Counter()
++    return Counter(devis_envoyes_periode(company).filter(lead_id__in=ids)
++                   .values_list('lead_id', flat=True))
++
++
+ def leads_avec_devis_de_mode(company, lead_ids, mode):
+     """AGR540 — sous-ensemble de ``lead_ids`` portant AU MOINS un devis de
+     ``mode_installation == mode`` (tous statuts), bornée par ``company``.
+@@ -999,18 +1070,16 @@ def lead_a_un_devis(lead):
+ def resultats_devis_periode(company, lead_ids, *, depuis, depuis_jour):
+     """COCKPIT-CONTRÔLE (30/09/2026) — deux RÉSULTATS du bloc « Contrôle du
+     suivi » du CRM, sur les leads ``lead_ids`` (itérable ou sous-requête
+-    d'identifiants) : les devis passés « envoyé » depuis ``depuis`` (instant
+-    aware, sur ``date_envoi`` — posée une fois au passage brouillon → envoyé)
++    d'identifiants) : les dossiers envoyés la première fois depuis ``depuis``
++    (instant aware ; ``devis_envoyes_periode``, un dossier compte une fois)
+     et les devis passés « accepté » depuis ``depuis_jour`` (sur
+     ``date_acceptation``, une date). Lecture cross-app pour ``apps.crm``
+-    (frontière M3), bornée par ``company``. Deux COUNT.
++    (frontière M3), bornée par ``company``.
+ 
+     Rend ``{'envoyes': int, 'acceptes': int}``."""
+-    from .models import Devis
+-
+-    base = Devis.objects.filter(company=company, lead_id__in=lead_ids)
+     return {
+-        'envoyes': base.filter(date_envoi__gte=depuis).count(),
++        'envoyes': devis_envoyes_periode(company).filter(
++            lead_id__in=lead_ids, date_envoi__gte=depuis).count(),
+         # AANA68 : une vente par révision. ``lead_ids`` peut être une
+         # sous-requête : filtrée en SQL, jamais matérialisée.
+         'acceptes': devis_signes_en_vigueur(company).filter(
+diff --git a/backend/django_core/apps/ventes/tests/test_adev9_devis_en_jeu.py b/backend/django_core/apps/ventes/tests/test_adev9_devis_en_jeu.py
+index 1806425460a..5709e1e2942 100644
+--- a/backend/django_core/apps/ventes/tests/test_adev9_devis_en_jeu.py
++++ b/backend/django_core/apps/ventes/tests/test_adev9_devis_en_jeu.py
+@@ -82,7 +82,8 @@ class DevisEnJeuTests(TestCase):
+         from apps.ventes.selectors import (
+             devis_en_jeu, devis_envoyes_en_attente, devis_envoyes_periode)
+         self.assertEqual(
+-            [d.pk for d in devis_envoyes_periode(self.company)], [self.v2.pk])
++            # Décision du 02/01/2027 : le dossier compte à son PREMIER envoi, la V1.
++            [d.pk for d in devis_envoyes_periode(self.company)], [self.v1.pk])
+         self.assertEqual(
+             [d.pk for d in devis_envoyes_en_attente(self.company)],
+             [self.v2.pk])
+diff --git a/frontend/src/features/crm/relances/MesureCadence.jsx b/frontend/src/features/crm/relances/MesureCadence.jsx
+index 64e24a63f4e..fd6bdf0ff66 100644
+--- a/frontend/src/features/crm/relances/MesureCadence.jsx
++++ b/frontend/src/features/crm/relances/MesureCadence.jsx
+@@ -6,6 +6,7 @@ import { Card, CardContent, Spinner } from '../../../ui'
+ import { TableauLignes } from '../../../ui/TableauDefilant'
+ import { PARCOURS } from './parcours'
+ import { CANAL_LABELS } from './libellesSuivi'
++import { REGLE_DEVIS_ENVOYES } from '../../../lib/devisEnvoyes'
+ 
+ // CAD100 (moitié écran de CAD87) — canal/jour en clair, mêmes clés que le
+ // serveur (jamais un vocabulaire inventé ici). `jour_semaine` : 0 = lundi
+@@ -237,7 +238,7 @@ function MesureParSegment({ lignes }) {
+               <tr className="border-b border-border text-left text-muted-foreground">
+                 <th className="py-1 pr-2">Segment</th>
+                 <th className="py-1 pr-2 text-right">Leads</th>
+-                <th className="py-1 pr-2 text-right">Devis envoyés</th>
++                <th className="py-1 pr-2 text-right" title={REGLE_DEVIS_ENVOYES}>Devis envoyés</th>
+                 <th className="py-1 pr-2 text-right">Délai médian 1er devis (j)</th>
+                 <th className="py-1 pr-2 text-right">Délai médian signature (j)</th>
+                 <th className="py-1 pr-2 text-right">Signatures</th>
+diff --git a/frontend/src/features/reporting/matin/CarteChiffre.jsx b/frontend/src/features/reporting/matin/CarteChiffre.jsx
+index 648e540adfe..b694e5f6899 100644
+--- a/frontend/src/features/reporting/matin/CarteChiffre.jsx
++++ b/frontend/src/features/reporting/matin/CarteChiffre.jsx
+@@ -3,6 +3,7 @@ import KpiCard from '../../../pages/reporting/KpiCard'
+ import { formatNumber } from '../../../lib/format'
+ import { RienEncore } from './Etats'
+ import { intervalle, jourMois, libelleVoir, mad, moisPrecedent, premierDuMois, variation } from './format'
++import { REGLE_DEVIS_ENVOYES } from '../../../lib/devisEnvoyes'
+ 
+ const CHIFFRES = {
+   devis_signes: {
+@@ -15,7 +16,7 @@ const CHIFFRES = {
+   },
+   devis_envoyes: {
+     titre: 'Devis envoyés', parNombre: true, quoi: ['le devis', 'devis'],
+-    definition: 'Devis envoyés au client sur la période, montant en HT.',
++    definition: `Devis envoyés au client sur la période, montant HT de ce premier envoi. ${REGLE_DEVIS_ENVOYES}`,
+   },
+   pipeline: {
+     titre: 'Valeur du pipeline', quoi: ['le devis', 'devis'],
+diff --git a/frontend/src/features/reporting/matin/CartesPersonne.jsx b/frontend/src/features/reporting/matin/CartesPersonne.jsx
+index 177f25a8d10..3cd6425d0b4 100644
+--- a/frontend/src/features/reporting/matin/CartesPersonne.jsx
++++ b/frontend/src/features/reporting/matin/CartesPersonne.jsx
+@@ -6,6 +6,7 @@ import { RienEncore } from './Etats'
+ import {
+   intervalle, libelleVoir, mad, moisPrecedent, premierDuMois, variation, variationTaux,
+ } from './format'
++import { REGLE_DEVIS_ENVOYES } from '../../../lib/devisEnvoyes'
+ 
+ const DEVIS = ['le devis', 'devis']
+ 
+@@ -19,7 +20,7 @@ function cartes(parCle, quand) {
+     envoyes && {
+       titre: 'Devis envoyés', vide: envoyes.nombre === 0, value: formatNumber(envoyes.nombre),
+       unite: `${mad(envoyes.montant)} ${envoyes.base}, ${quand}`, variation: compte(envoyes),
+-      definition: 'Devis envoyés au client sur la période.',
++      definition: `Devis envoyés au client sur la période. ${REGLE_DEVIS_ENVOYES}`,
+       liens: ouvrir('devis_envoyes', 'Devis envoyés', libelleVoir(envoyes.nombre, DEVIS)),
+     },
+     signes && {
+@@ -39,7 +40,7 @@ function cartes(parCle, quand) {
+       titre: 'Taux de signature', vide: taux.envoyes === 0, value: taux.pct == null ? 'Aucun' : formatPercent(taux.pct),
+       unite: taux.envoyes ? `${taux.signes} signés sur ${taux.envoyes} envoyés, ${quand}` : `aucun devis envoyé, ${quand}`,
+       variation: taux.avant && variationTaux(taux),
+-      definition: 'Devis signés parmi les devis envoyés sur la période.',
++      definition: `Devis signés parmi les devis envoyés sur la période. ${REGLE_DEVIS_ENVOYES}`,
+       liens: [
+         ...ouvrir('envoyes_signes', 'Envoyés et signés', taux.signes ? `Voir les signés (${taux.signes})` : null),
+         ...ouvrir('devis_envoyes', 'Devis envoyés', taux.envoyes ? `Voir les envoyés (${taux.envoyes})` : null),
+diff --git a/frontend/src/lib/devisEnvoyes.js b/frontend/src/lib/devisEnvoyes.js
+new file mode 100644
+index 00000000000..3fd8bb85cee
+--- /dev/null
++++ b/frontend/src/lib/devisEnvoyes.js
+@@ -0,0 +1,3 @@
++// Ce que compte « Devis envoyés », écrit une fois pour tous les écrans (décision du fondateur, 02/01/2027).
++// La règle est tenue par le serveur : `ventes.selectors.devis_envoyes_periode`.
++export const REGLE_DEVIS_ENVOYES = 'Un devis compte une seule fois, au mois de son premier envoi ; une nouvelle version ou un renvoi n’ajoute rien.'
+diff --git a/frontend/src/pages/Dashboard.jsx b/frontend/src/pages/Dashboard.jsx
+index 02e2eaecae6..d70b57e309f 100644
+--- a/frontend/src/pages/Dashboard.jsx
++++ b/frontend/src/pages/Dashboard.jsx
+@@ -1280,12 +1280,12 @@ export function Component() {
+                   <TrendingUp className="size-4 text-muted-foreground" aria-hidden="true" />
+                   Conversion devis → signé
+                 </CardTitle>
+-                <CardDescription>Taux de signature des devis émis</CardDescription>
++                <CardDescription>Taux de signature des devis envoyés, chacun compté une fois, au premier envoi</CardDescription>
+               </CardHeader>
+               )}>
+               {conversion.emis === 0 ? (
+                 <p className="py-6 text-center text-sm text-muted-foreground">
+-                  Aucun devis émis à analyser.
++                  Aucun devis envoyé à analyser.
+                 </p>
+               ) : (
+                 <div className="flex flex-col gap-4">
+@@ -1299,7 +1299,7 @@ export function Component() {
+                   </div>
+                   <Progress value={conversion.taux} tone="success" />
+                   <p className="text-xs text-muted-foreground">
+-                    {formatNumber(conversion.signes)} signés sur {formatNumber(conversion.emis)} devis émis
++                    {formatNumber(conversion.signes)} signés sur {formatNumber(conversion.emis)} devis envoyés
+                   </p>
+                 </div>
+               )}
+diff --git a/frontend/src/pages/crm/KpiRelancesPanel.jsx b/frontend/src/pages/crm/KpiRelancesPanel.jsx
+index 57550c33f17..dcd7ee1603f 100644
+--- a/frontend/src/pages/crm/KpiRelancesPanel.jsx
++++ b/frontend/src/pages/crm/KpiRelancesPanel.jsx
+@@ -117,7 +117,7 @@ export default function KpiRelancesPanel() {
+             <Metric label="Arrêtées (joint)" value={dash(cadences?.cadences_arretees_joint)} />
+             <Metric label="Perdus avec motif" value={partServie(cadences?.perdus_avec_motif, cadences?.perdus, cadences?.perdus_avec_motif_pct)} />
+             <Metric label="Signatures" value={dash(cadences?.signatures)} />
+-            <Metric label="Devis envoyés" value={dash(cadences?.devis_envoyes)} />
++            <Metric label="Devis envoyés" value={dash(cadences?.devis_envoyes)} hint="chacun une fois, au premier envoi" />
+             <Metric label="Tentatives avant abandon" value={dash(cadences?.tentatives_moy_avant_abandon)} />
+           </div>
+         )}
+diff --git a/frontend/src/pages/crm/leads/CrmInsightsPanel.jsx b/frontend/src/pages/crm/leads/CrmInsightsPanel.jsx
+index 9f18b5f1821..3efb60a8f1e 100644
+--- a/frontend/src/pages/crm/leads/CrmInsightsPanel.jsx
++++ b/frontend/src/pages/crm/leads/CrmInsightsPanel.jsx
+@@ -7,6 +7,7 @@ import {
+ } from '../../../ui'
+ import { formatMAD, formatNumber, formatPercent } from '../../../lib/format'
+ import ScoreBadge from '../../../features/crm/ScoreBadge'
++import { REGLE_DEVIS_ENVOYES } from '../../../lib/devisEnvoyes'
+ 
+ // WR9 — surfaces consultatives du pipeline (lecture seule) :
+ //  - FG39 : atteinte des objectifs commerciaux (réalisé vs cible) ;
+@@ -136,7 +137,7 @@ export function MesChiffresCard({
+       <CardContent>
+         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+           <div>
+-            <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
++            <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground" title={REGLE_DEVIS_ENVOYES}>
+               Devis envoyés
+             </span>
+             <span className="font-display text-xl font-semibold tabular-nums">{formatNumber(envoyes)}</span>
+diff --git a/frontend/src/pages/reporting/CohortsPage.jsx b/frontend/src/pages/reporting/CohortsPage.jsx
+index 57cefe75d4c..7ddb81f37c2 100644
+--- a/frontend/src/pages/reporting/CohortsPage.jsx
++++ b/frontend/src/pages/reporting/CohortsPage.jsx
+@@ -11,6 +11,7 @@ import { usePeriode } from '../../features/reporting/socle/usePeriode'
+ import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
+ import { periodeEnPhrase } from '../../features/reporting/socle/periodes'
+ import { useChargementRapport } from './useChargementRapport'
++import { REGLE_DEVIS_ENVOYES } from '../../lib/devisEnvoyes'
+ 
+ /* WR8 — Cohortes / saisonnalité (FG98). Leads groupés par mois d'acquisition :
+    taux de signature (devis signés ÷ envoyés) + délai premier contact → signature, depuis
+@@ -79,6 +80,7 @@ export default function CohortsPage() {
+       <p className="mb-4 text-sm text-muted-foreground">
+         Taux : devis signés divisés par les devis envoyés aux leads de la cohorte. Délai : du premier
+         contact noté sur le lead à la signature ; un lead sans premier contact noté n’y entre pas.
++        {' '}Devis envoyés : {REGLE_DEVIS_ENVOYES.charAt(0).toLowerCase() + REGLE_DEVIS_ENVOYES.slice(1)}
+       </p>
+ 
+       <div className="mb-4 flex items-center justify-between gap-3">
+diff --git a/frontend/src/pages/reporting/QuoteToCashPage.jsx b/frontend/src/pages/reporting/QuoteToCashPage.jsx
+index ed67a594700..044aef677b6 100644
+--- a/frontend/src/pages/reporting/QuoteToCashPage.jsx
++++ b/frontend/src/pages/reporting/QuoteToCashPage.jsx
+@@ -12,6 +12,7 @@ import { usePeriode } from '../../features/reporting/socle/usePeriode'
+ import { pct, jours } from '../../features/reporting/socle/formats'
+ import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
+ import { periodeEnPhrase } from '../../features/reporting/socle/periodes'
++import { REGLE_DEVIS_ENVOYES } from '../../lib/devisEnvoyes'
+ 
+ /* ============================================================================
+    WIR84 — Écran consommateur des trois agrégateurs Quote-to-Cash de `ventes`.
+@@ -109,7 +110,7 @@ export default function QuoteToCashPage() {
+               value={pct(dash.devis?.taux_acceptation_pct)}
+               periode={`Devis envoyés ${dates}`}
+               hint={`${dash.devis?.acceptes_periode ?? 0} / ${dash.devis?.envoyes_periode ?? 0} devis envoyés`}
+-              definition="Devis acceptés divisés par les devis envoyés sur la période (date d'envoi)."
++              definition={`Devis acceptés divisés par les devis envoyés sur la période. ${REGLE_DEVIS_ENVOYES}`}
+             />
+             <KpiCard
+               icon={<TrendingUp size={18} aria-hidden="true" />}

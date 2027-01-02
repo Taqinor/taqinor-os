@@ -37,7 +37,8 @@ dans sa base de départ, pour mesurer 1 → 201 au lieu de 0 → 200. Le 502/500
 touchée : à lire dans le journal du serveur de revue. Trouvé en passant, présent sur `main`, non corrigé : `reports/sales/` relit la société une
 fois par devis (600 requêtes ici).
 
-*R5, R6 : gardés pour Reda, rien construit. Ce que chaque écran compte aujourd'hui.*
+*R5 : tranché le 02/01/2027, « Once per file, in the month first sent ». Correctif testé, PAS appliqué ici (il touche des fichiers de
+Ventes et du CRM) : `patchs/devis-envoyes.patch`, tâche L5F962 (plan transverse). R6 : gardé pour Reda. Ce que chaque écran compte aujourd'hui.*
 | Écran | Libellé | Population exacte |
 |---|---|---|
 | `/reporting/matin`, `/reporting/mes-chiffres`, paquet | Devis envoyés | Devis avec une date d'envoi dans la période ET (version active OU devis signé en vigueur). Une version envoyée puis remplacée sort du mois, même si la remplaçante est un brouillon jamais envoyé (R5) |

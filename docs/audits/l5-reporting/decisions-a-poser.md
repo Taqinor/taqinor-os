@@ -173,3 +173,8 @@ au bouton d'export, et reçoit pourtant le même fichier si on l'inscrit à un e
 2. L'inscription par un collègue vaut autorisation.
 
 > **Répondu par Reda via le bureau, 01/01/2027 : choix 1. Il ne reçoit rien, avec le motif dans l’historique.**
+## F. Réponses du 02/01/2027, rapportées par le bureau Ventes
+
+**D24 — Compter « devis envoyés » dans un mois.** Novembre montrait 74 sur un écran et 86 sur un autre.
+> **Répondu par Reda via le bureau, 02/01/2027 : « Once per file, in the month first sent ».** Un dossier (versions et renvois)
+> compte une fois, au mois de son premier envoi, avec la même règle sur tous les écrans. Construit : `patchs/devis-envoyes.patch`, tâche L5F962.
