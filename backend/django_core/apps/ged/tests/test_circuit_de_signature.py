@@ -39,8 +39,8 @@ class CircuitDeSignature(TestCase):
         self.bureau = self.client_de('bureau', 'admin')
         self.public = APIClient()
         cabinet = Cabinet.objects.create(company=self.co, nom='C')
-        self.doc = Document.objects.create(
-            company=self.co, nom='Contrat Fassi', folder=Folder.objects.create(company=self.co, cabinet=cabinet, nom='D'))
+        dossier = Folder.objects.create(company=self.co, cabinet=cabinet, nom='D')
+        self.doc = Document.objects.create(company=self.co, nom='Contrat Fassi', folder=dossier)
         cle, _ = services._store_bytes(vrai_pdf(), mime='application/pdf')
         services.add_version(self.doc, file_key=cle, company=self.co, filename='contrat.pdf', mime='application/pdf')
 
@@ -95,6 +95,13 @@ class FinsDuCircuitTests(CircuitDeSignature):
         self.assertEqual(self.statut(demande), 'signe')
         self.assertEqual(demande.signature_texte, 'Leïla Fassi')
         self.assert_fin(self.lien(demande), 'signe')
+
+    def test_la_page_dit_qui_envoie(self):
+        get_user_model().objects.filter(username='circuit-bureau').update(first_name='Salma', last_name='Idrissi')
+        _, (leila, _) = self.circuit()
+        for adresse in (self.lien(self.simple()), self.lien_de(leila)):
+            page = self.public.get(adresse).data
+            self.assertEqual((page['societe'], page['envoye_par']), ('circuit', 'Salma Idrissi'))
 
     def test_plusieurs_signataires_chacun_son_tour(self):
         demande, (leila, karim) = self.circuit()

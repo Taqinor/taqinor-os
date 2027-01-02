@@ -18,12 +18,26 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { FileText } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { Button } from '../../ui'
 import { errMessage } from '../../features/ged/advanced/shared.js'
 import { useLanguePublique, useTextes } from '../../features/ged/public/langue'
-import PagePublique, { LienMort, PanneReseau } from './PagePublique'
+import useEstTelephone from '../../hooks/useEstTelephone'
+import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
 import { estPanne } from './panneReseau'
+
+/** Ce que ce destinataire ne peut pas faire, dit AVANT qu'il ne remplisse la
+    page : le serveur refuserait sa signature. */
+function pourquoiPasSigner(demande) {
+  if (demande?.role && demande.role !== 'signataire') {
+    return 'Ce document vous est envoyé pour lecture. Vous n’avez rien à signer.'
+  }
+  if (demande?.role && demande.statut === 'en_attente') {
+    return 'Une autre personne doit signer avant vous. Gardez ce lien et revenez un peu plus tard.'
+  }
+  return null
+}
 
 // Types de champ dont la VALEUR doit être saisie par le signataire (XGED3).
 const CHAMP_SAISIE = new Set(['texte', 'date', 'case'])
@@ -94,6 +108,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
   }, [consulter])
 
   const champs = demande?.champs || []
+  const attente = pourquoiPasSigner(demande)
   const otpRequis = signataireMode && demande?.otp_requis
 
   const setValeurChamp = (id, v) =>
@@ -191,7 +206,8 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
   const signataireNom = demande?.signataire_nom || demande?.nom
 
   return (
-    <PagePublique langue={langue} titre={t('Signature électronique')}>
+    <PagePublique langue={langue} titre={t('Signature électronique')}
+      societe={demande?.societe} telephone={demande?.telephone}>
       {status === 'valid' && (
         <p className="text-sm text-muted-foreground">
           {t('Signature à valeur légale (loi 53-05). Consultez le document avant de signer.')}
@@ -228,7 +244,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
           {error && <p role="alert" className="page-error">{t(error)}</p>}
 
           {/* ZGED2 — code d'authentification extra avant de débloquer la signature. */}
-          {otpRequis ? (
+          {attente ? <Carte><p role="status">{t(attente)}</p></Carte> : otpRequis ? (
             <div className="page-card" style={{ marginTop: 16 }}>
               <p className="text-sm">
                 {t('Un code de vérification est requis avant de signer.')}
@@ -366,6 +382,7 @@ function libelleChamp(type) {
  */
 function DocumentApercu({ url, mime }) {
   const t = useTextes()
+  const telephone = useEstTelephone()
   if (!url) {
     return (
       <p className="text-sm text-muted-foreground" style={{ marginTop: 8 }}>
@@ -373,22 +390,19 @@ function DocumentApercu({ url, mime }) {
       </p>
     )
   }
-  const isImage = String(mime || '').startsWith('image/')
+  const cadre = { border: '1px solid var(--border, #ddd)', borderRadius: 6 }
+  const image = String(mime || '').startsWith('image/')
+  // Au téléphone, un PDF dans un cadre reste vide ou s'arrête à la page 1 : il s'ouvre en entier.
+  const enCadre = !image && !telephone
   return (
-    <div style={{ marginTop: 12, marginBottom: 12 }}>
-      {isImage ? (
-        <img
-          src={url}
-          alt={t('Aperçu du document à signer')}
-          style={{ maxWidth: '100%', border: '1px solid var(--border, #ddd)', borderRadius: 6 }}
-        />
-      ) : (
-        <iframe
-          title={t('Aperçu du document')}
-          src={url}
-          style={{ width: '100%', height: 420, border: '1px solid var(--border, #ddd)', borderRadius: 6 }}
-        />
-      )}
+    <div className="my-3 grid gap-2">
+      {image && <img src={url} alt={t('Aperçu du document à signer')} style={{ maxWidth: '100%', ...cadre }} />}
+      {enCadre && <iframe title={t('Aperçu du document')} src={url} style={{ width: '100%', height: 420, ...cadre }} />}
+      <Button variant="outline" size="lg" asChild>
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          <FileText aria-hidden="true" /> {t('Ouvrir le document')}
+        </a>
+      </Button>
     </div>
   )
 }

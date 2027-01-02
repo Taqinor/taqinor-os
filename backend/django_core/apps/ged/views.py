@@ -77,7 +77,7 @@ from .models import (
     SignataireDemande, TamponSociete, TypeChampSignature,
     ValidationOcrDocument, VueGedEnregistree,
 )
-from .infos_publiques import infos_depot
+from .infos_publiques import de_qui, infos_depot
 from .partage_plusieurs import partages_d_un_document, servir_partage
 from .reponses import INLINE_MIMES as _INLINE_MIMES, reponse_fichier
 from .serializers import (
@@ -4914,10 +4914,8 @@ def _signature_echec(request, token, reponse, *, document=None):
 
 def _signature_publique_payload(demande):
     """XGED1/XGED3 — Représentation JSON publique d'une demande (jamais de
-    données d'une autre société ; aucun prix d'achat/marge — cette demande ne
-    porte aucune donnée commerciale de toute façon). Inclut les champs
-    positionnés (XGED3) — liste vide pour une demande sans champ (mono-champ
-    rétrocompatible XGED1)."""
+    données d'une autre société, aucune donnée commerciale). `champs` est vide
+    pour une demande sans champ positionné."""
     document = demande.document
     version = services.version_a_signer(demande)
     return {
@@ -4925,7 +4923,7 @@ def _signature_publique_payload(demande):
         'document_id': document.id,
         'signataire_nom': demande.signataire_nom,
         'statut': demande.statut,
-        'expires_at': demande.expires_at,
+        **de_qui(demande),
         'champs': ChampSignatureSerializer(demande.champs.all(), many=True).data,
         # ADOC67 — aperçu du document PAR LE JETON (lisible sans login).
         'apercu_url': f'/api/django/ged/signature/{demande.token}/document/',
@@ -5108,9 +5106,9 @@ def _signataire_publique_payload(signataire):
     demande = signataire.demande
     version = services.version_a_signer(demande)
     return {
+        **de_qui(demande),
         'document_nom': demande.document.nom,
         'document_id': demande.document_id,
-        # ADOC67 — aperçu du document PAR LE JETON du destinataire.
         'apercu_url': (None if signataire.otp_requis_et_non_valide  # APUB40
                        else f'/api/django/ged/signataire/{signataire.token}/document/'),
         'apercu_mime': getattr(version, 'mime', '') or '',

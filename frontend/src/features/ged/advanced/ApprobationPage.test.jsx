@@ -38,6 +38,7 @@ vi.mock('../../../api/gedApi', () => ({
       data: { id: 9, libelle: 'Relance 2026', total: 2, nb_envoyes: 2, nb_vus: 0, nb_signes: 0, nb_refuses: 0, nb_erreurs: 0 },
     })),
     // WIR204 — PDF signé final (blob) + prolongation d'échéance.
+    preuveDeSignature: vi.fn(() => Promise.resolve({ data: new Blob(), headers: {} })),
     pdfSigneDemande: vi.fn(() => Promise.resolve({
       data: new Blob(['%PDF'], { type: 'application/pdf' }), headers: {},
     })),
@@ -414,5 +415,36 @@ describe('AERR65 ApprobationPage — confirmation des gestes irréversibles', ()
     expect(within(boite).getByText(/Contrat 2026-14\.pdf/)).toBeInTheDocument()
     await userEvent.click(within(boite).getByRole('button', { name: 'Garder' }))
     expect(gedApi.annulerDemandeSignature).not.toHaveBeenCalled()
+  })
+})
+
+describe('SIG-3 — le bureau sait où en est chaque signature', () => {
+  const voir = async (demande) => {
+    gedApi.getDemandesSignature.mockResolvedValueOnce({ data: [{
+      id: 9, document: 8, document_nom: 'Contrat.pdf', signataire_nom: '', signataire_email: '', signataires: [],
+      date_demande: '2026-07-01T09:00:00Z', ...demande }] })
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Signatures' }))
+    return (await screen.findAllByText('Contrat.pdf')).map((el) => el.closest('tr')).find(Boolean)
+  }
+  const personne = (nom, statut, plus) => ({ id: nom, nom, role: 'signataire', statut, ...plus })
+
+  it('télécharge la page de preuve d’une demande signée', async () => {
+    const ligne = await voir({ statut: 'signe', signataire_nom: 'Leïla' })
+    await userEvent.click(within(ligne).getByLabelText("Plus d'actions sur la ligne"))
+    await userEvent.click(await screen.findByText('Télécharger la page de preuve'))
+    await waitFor(() => expect(gedApi.preuveDeSignature).toHaveBeenCalledWith(9))
+  })
+
+  it.each([
+    ['refus simple', { statut: 'refuse', signataire_nom: 'Leïla', motif_refus: 'Montant faux' }, 'Montant faux'],
+    ['refus d’un circuit', { statut: 'refuse', signataires: [personne('Leïla', 'signe'),
+      personne('Karim', 'refuse', { motif_refus: 'Montant faux' })] }, 'Karim : Montant faux'],
+    ['circuit en cours', { statut: 'en_attente', signataires: [personne('Leïla', 'signe'), personne('Karim', 'notifie')] },
+      '1 sur 2 ont signé'],
+    ['échéance passée', { statut: 'en_attente', signataire_nom: 'Leïla', expires_at: '2020-03-02T09:00:00Z' },
+      'Lien terminé le 02/03/2020'],
+  ])('%s', async (_cas, demande, phrase) => {
+    expect(within(await voir(demande)).getByText(phrase)).toBeInTheDocument()
   })
 })

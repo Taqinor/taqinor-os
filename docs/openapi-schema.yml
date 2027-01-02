@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5682, operations: 8590, components: 4460}
+counts: {paths: 5684, operations: 8592, components: 4460}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1491,6 +1491,7 @@ operations:
 - post /api/django/ged/demandes-signature/{id}/annuler/ -> django_ged_demandes_signature_annuler_create
 - post /api/django/ged/demandes-signature/{id}/marquer-signe/ -> django_ged_demandes_signature_marquer_signe_create
 - get /api/django/ged/demandes-signature/{id}/pdf-signe/ -> django_ged_demandes_signature_pdf_signe_retrieve
+- get /api/django/ged/demandes-signature/{id}/preuve/ -> django_ged_demandes_signature_preuve_retrieve
 - post /api/django/ged/demandes-signature/{id}/prolonger/ -> django_ged_demandes_signature_prolonger_create
 - get /api/django/ged/depot/{token}/ -> django_ged_depot_retrieve
 - post /api/django/ged/depot/{token}/ -> django_ged_depot_create
@@ -5837,6 +5838,7 @@ operations:
 - post /api/v1/ged/demandes-signature/{id}/annuler/ -> v1_ged_demandes_signature_annuler_create
 - post /api/v1/ged/demandes-signature/{id}/marquer-signe/ -> v1_ged_demandes_signature_marquer_signe_create
 - get /api/v1/ged/demandes-signature/{id}/pdf-signe/ -> v1_ged_demandes_signature_pdf_signe_retrieve
+- get /api/v1/ged/demandes-signature/{id}/preuve/ -> v1_ged_demandes_signature_preuve_retrieve
 - post /api/v1/ged/demandes-signature/{id}/prolonger/ -> v1_ged_demandes_signature_prolonger_create
 - get /api/v1/ged/depot/{token}/ -> v1_ged_depot_retrieve
 - post /api/v1/ged/depot/{token}/ -> v1_ged_depot_create

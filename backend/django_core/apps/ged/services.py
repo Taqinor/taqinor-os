@@ -4430,15 +4430,13 @@ def _methode(cible):
 def _certificat_html(demande):
     """XGED4 — HTML du certificat de complétion (squelette imprimable minimal,
     même esprit que `_modele_html_document` GED27 — jamais `/proposal`).
-
-    NTDOC10 — le pied de page imprime LISIBLEMENT le hash SHA-256 du document
-    signé ET l'empreinte du certificat lui-même, plus un QR code renvoyant vers
-    l'endpoint public de vérification."""
+    NTDOC10 — le pied imprime les deux empreintes et le QR de vérification."""
     from django.utils import timezone
     from django.utils.html import escape
     document, signataires = demande.document, list(demande.signataires.all())
     # ADOC65 — UNE ligne de preuve par signataire. Nom et navigateur viennent
     # d'une personne sans compte : échappés, ils ne deviennent jamais du HTML.
+
     def _ligne(nom, email, role, statut, cible):
         return (
             f"<tr><td>{escape(nom)}</td><td>{escape(email or '—')}</td><td>{role}</td>"
@@ -4467,7 +4465,6 @@ def _certificat_html(demande):
         for libelle, quand in _evenements_cerentonie(demande)
     )
     geoloc = getattr(demande, 'geolocalisation', '') or 'Non transmise'
-    # NTDOC10 — pied de page d'intégrité : les deux empreintes en clair + QR.
     empreinte = memoriser_empreinte_certificat(demande)
     qr_uri = _qr_verification_data_uri(empreinte)
     qr_html = (

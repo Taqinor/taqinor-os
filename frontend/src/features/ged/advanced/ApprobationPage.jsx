@@ -19,6 +19,7 @@ import { downloadBlobInGesture, filenameFromResponse } from '../../../utils/down
 import { StatutApprobation, StatutSignature, errMessage, toutesLesPages } from './shared.js'
 import { ChampDocument, ChampCommentaire } from './ChampsGed.jsx'
 import DecisionDialogue from './DecisionDialogue.jsx'
+import { SuiviSignature } from './SuiviSignature.jsx'
 import { toastSiMuet } from '../listesGed'
 import { useConfirmDialog } from '../../../ui/confirm'
 
@@ -115,12 +116,13 @@ export default function ApprobationPage() {
 
   const signatureColumns = useMemo(() => [
     { id: 'document', header: 'Document', accessor: (r) => r.document_nom || `#${r.document}` },
-    { id: 'signataire', header: 'Signataire', accessor: (r) => r.signataire_nom || '—', width: 160 },
+    { id: 'signataire', header: 'Signataire', width: 160,
+      accessor: (r) => (r.signataires ?? []).map((s) => s.nom).join(', ') || r.signataire_nom || '—' },
     { id: 'email', header: 'Email', accessor: (r) => r.signataire_email || '—', width: 200 },
     {
-      id: 'statut', header: 'Statut', width: 130,
+      id: 'statut', header: 'Statut', width: 190,
       accessor: (r) => r.statut,
-      cell: (v) => <StatutSignature status={v} />,
+      cell: (_v, r) => <SuiviSignature demande={r} />,
     },
     {
       id: 'date_demande', header: 'Demandée le', width: 150,
@@ -177,7 +179,10 @@ export default function ApprobationPage() {
   ] : r.statut === 'signe' ? [
     // XGED3/PACT185 — PDF final signé (champs aplatis), téléchargeable
     // uniquement une fois la demande passée à `signe`.
-    { id: 'pdf-signe', label: 'Télécharger le PDF signé', icon: Download, onClick: () => downloadPdfSigne(r) },
+    { id: 'pdf-signe', label: 'Télécharger le PDF signé', icon: Download,
+      onClick: () => telecharger(r, gedApi.pdfSigneDemande, `signature-${r.id}.pdf`) },
+    { id: 'preuve', label: 'Télécharger la page de preuve', icon: ClipboardCheck,
+      onClick: () => telecharger(r, gedApi.preuveDeSignature, `preuve-${r.id}.pdf`) },
   ] : [])
 
   const modeleActions = (r) => [
@@ -216,11 +221,10 @@ export default function ApprobationPage() {
   // pas de fonction `async` ici, une chaîne `.then/.catch` à la place. 409
   // (pas encore signée) et 404 (contenu introuvable) remontent le message
   // serveur tel quel — jamais un nom de fichier ou un contenu inventés.
-  const downloadPdfSigne = (r) => {
+  const telecharger = (r, lire, nom) => {
     const pending = downloadBlobInGesture()
-    gedApi.pdfSigneDemande(r.id)
-      .then((res) => pending.deliver(
-        res.data, filenameFromResponse(res, `signature-${r.id}.pdf`)))
+    lire(r.id)
+      .then((res) => pending.deliver(res.data, filenameFromResponse(res, nom)))
       .catch((err) => toastSiMuet(err, "Cette demande n'est pas encore signée."))
   }
 
