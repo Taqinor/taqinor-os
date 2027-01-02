@@ -14,6 +14,8 @@ from .params_requete import filtre_responsable_param, rejeter_param_repete
 
 #: L5F-311 — valeur de ``?ordering=`` qui range la liste par urgence.
 TRI_URGENCE = 'urgence'
+#: L5F-188 — les retards d'abord, puis l'ordre par défaut (« Par étape »).
+TRI_RETARD = 'retard'
 
 
 class LeadListeMixin:
@@ -39,9 +41,12 @@ class LeadListeMixin:
         seuil = None
         # L5F-311 — ``?ordering=urgence`` : la plus urgente d'abord, dans
         # l'ordre de l'écran ; la première page porte donc les retards.
-        if request.query_params.get('ordering') == TRI_URGENCE:
-            from .leads_selectors import trier_par_urgence
-            leads, seuil = trier_par_urgence(leads, request.user.company)
+        tri = request.query_params.get('ordering')
+        if tri in (TRI_URGENCE, TRI_RETARD):
+            from .leads_selectors import trier_par_urgence, trier_retards_dabord
+            trier = (trier_par_urgence if tri == TRI_URGENCE
+                     else trier_retards_dabord)
+            leads, seuil = trier(leads, request.user.company)
         # Le tri et le filtre ne rendent que les identifiants de la page ; les
         # annotations d'une ligne (score, dernier contact, tentatives) ne se
         # calculent que pour elle, pas pour toutes les lignes sautées avant.

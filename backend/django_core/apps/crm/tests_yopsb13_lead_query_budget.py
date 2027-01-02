@@ -689,6 +689,22 @@ class LeadListeUrgenceTests(AssertQueryBudgetMixin, TestCase):
         self.assertNotEqual({lead['nom'] for lead in defaut},
                             {lead['nom'] for lead in page})
 
+    def test_les_retards_d_abord_puis_l_ordre_par_defaut(self):
+        """L5F-188 — ``?ordering=retard`` : le groupe « En retard » de l'écran,
+        puis tous les autres, chacun dans l'ordre par défaut. D'une page à la
+        suivante, aucun retard n'arrive après une fiche qui n'en est pas un."""
+        from testkit.time import frozen
+
+        with frozen(MERCREDI_10H):
+            defaut = [lead['id'] for lead in self._liste()]
+            urgents, nombres = _ordre_ecran(self._liste(), MERCREDI_10H)
+            retards = set(urgents[:nombres['retard']])
+            servis = [lead['id'] for page in range(1, 6) for lead in
+                      self._liste(ordering='retard', page_size=4, page=page)]
+        self.assertEqual(len(retards), 5)
+        self.assertEqual(servis, [pk for pk in defaut if pk in retards]
+                         + [pk for pk in defaut if pk not in retards])
+
     def test_autre_tri_et_sans_tri_inchanges(self):
         from testkit.time import frozen
 

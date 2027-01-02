@@ -863,6 +863,8 @@ class ClientViewSet(CompanyScopedModelViewSet):
         Lecture seule, bornée à la société courante (get_object passe par la
         portée TenantMixin + visibilité). Référence / statut / total uniquement
         — aucun prix d'achat ni marge n'apparaît (sortie client-facing)."""
+        from apps.ventes.selectors import devis_avec_totaux
+        from apps.ventes.selectors_portail import totaux_par_option
         client = self.get_object()
 
         def _statut(obj):
@@ -884,9 +886,11 @@ class ClientViewSet(CompanyScopedModelViewSet):
                 'reference': d.reference,
                 'statut': _statut(d),
                 'total_ttc': str(d.total_ttc),
+                **totaux_par_option(d),
                 'date': _date(d),
             }
-            for d in client.devis.all().order_by('-date_creation')
+            for d in devis_avec_totaux(
+                client.devis.all().order_by('-date_creation'))
         ]
         factures = [
             {

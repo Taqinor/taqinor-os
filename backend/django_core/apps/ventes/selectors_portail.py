@@ -229,6 +229,15 @@ def _options_portail(devis):
     }
 
 
+def totaux_par_option(devis):
+    """L5F-115 — ``nb_options`` (1 ou 2) et ``options`` (les deux options avec
+    leur ``total_ttc``, ``None`` à une seule) : ce que le client voit sur son
+    portail, pour les écrans qui ne montraient qu'un montant."""
+    lu = _options_portail(devis)
+    return {'nb_options': 2 if lu['deux_options'] else 1,
+            'options': lu['options']}
+
+
 def _date_correction_apres_envoi(devis):
     """QJR565 — ISO de ``etude_params.resync_apres_envoi.date`` ou ``None``."""
     params = devis.etude_params if isinstance(devis.etude_params, dict) else {}

@@ -760,6 +760,20 @@ def compteurs_leads(leads, company, user, *, canal=None,
     return {'total': nombres.pop('total'), 'par_etape': par_etape, **nombres}
 
 
+def trier_retards_dabord(leads, company):
+    """L5F-188 — le groupe « En retard » de ``trier_par_urgence``, puis tous
+    les autres, chacun dans l'ordre par défaut de la liste : « Par étape » lit
+    la liste page après page sans qu'un retard s'insère au-dessus des cartes
+    déjà montrées. Renvoie ``(queryset, seuil)``, comme lui."""
+    from django.db.models import Case, IntegerField, Value, When
+
+    leads, seuil = trier_par_urgence(leads, company)
+    return leads.order_by(
+        Case(When(_urg_rang=0, then=Value(0)), default=Value(1),
+             output_field=IntegerField()),
+        '-date_creation', 'id'), seuil
+
+
 def etape_depuis_par_lead(lead_ids):
     """``{id de lead: date du mouvement qui l'a mis à son étape}``, en UNE
     requête : la seule lecture de l'ancienneté d'étape (liste et fiche). Un

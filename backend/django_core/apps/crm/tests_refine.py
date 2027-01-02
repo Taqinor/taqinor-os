@@ -467,6 +467,7 @@ class TestClientDocumentsPanel(TestCase):
         self.assertEqual(row['reference'], 'DV-001')
         self.assertIn('statut', row)
         self.assertIn('total_ttc', row)
+        self.assertEqual((row['nb_options'], row['options']), (1, None))
 
     def test_other_company_client_not_visible(self):
         # Un client d'une autre société renvoie 404 (portée TenantMixin).

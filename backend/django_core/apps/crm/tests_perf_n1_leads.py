@@ -559,6 +559,25 @@ class TestLeadListeBudgetAbsoluRequetes(TestCase):
         # 100 MAD inférieur (ARRONDI-100) = 35 200 ; la somme des deux
         # paniers vaudrait 46 000.
         self.assertEqual(v2['total_ttc'], '35200.00')
+        # L5F-115 — la fiche du lead et celle du client servent les deux
+        # totaux, ceux de la liste des devis (le moteur du document).
+        from apps.ventes.serializers import DevisSerializer
+        compare = DevisSerializer(devis_v2).data['comparaison_options']
+        with CaptureQueriesContext(connection) as lectures:
+            fiche = self.api.get(
+                f"/api/django/crm/leads/{lignes_50[0]['id']}/").data
+            dossier = self.api.get('/api/django/crm/clients/'
+                                   f'{devis_v2.client_id}/documents/').data
+        self.assertTrue(lectures.captured_queries)
+        for ligne in (next(d for d in lu['devis'] if d['id'] == devis_v2.pk)
+                      for lu in (fiche, dossier)):
+            self.assertEqual(ligne['nb_options'], 2)
+            self.assertEqual(
+                [(o['cle'], float(o['total_ttc'])) for o in ligne['options']],
+                [('sans_batterie', compare['sans']['ttc']),
+                 ('avec_batterie', compare['avec']['ttc'])])
+            self.assertEqual(ligne['options'][1]['total_ttc'], '35200.00')
+        self.assertNotIn('options', v2)  # la liste ne les calcule pas
         for lead_id in self.avec_chantier:
             self.assertTrue(par_id[lead_id]['devis'][0]['chantier'])
         for lead_id in self.avec_visite:

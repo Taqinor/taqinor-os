@@ -97,6 +97,7 @@ def lignes_devis_du_lead(obj, context):
     # liste ``crm/leads/`` ne porte pas ces clés.
     vente_de = {}
     if context.get('include_vente'):
+        from apps.ventes.selectors_portail import totaux_par_option
         soldes, ventes = {}, {}
         acceptes = [d for d in rows if d.statut == 'accepte']
         if acceptes:
@@ -104,7 +105,9 @@ def lignes_devis_du_lead(obj, context):
             ventes = etat_vente_map(
                 acceptes, getattr(context.get('request'), 'user', None),
                 soldes=soldes)
-        vente_de = {d.id: {'solde': soldes.get(d.id), 'vente': ventes.get(d.id)}
+        # L5F-115 — les totaux des deux options, sur le détail aussi.
+        vente_de = {d.id: {'solde': soldes.get(d.id), 'vente': ventes.get(d.id),
+                           **totaux_par_option(d)}
                     for d in rows}
     return [
         {
