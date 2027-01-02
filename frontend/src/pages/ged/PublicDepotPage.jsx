@@ -35,6 +35,7 @@ const allegeable = (file, formats) => estPhoto(file) && (!formats?.length || for
 /** Raison du refus (phrase et champs, lus dans la langue de la page), ou null. Un téléphone ne dit pas toujours le type : on lit
     alors l'extension. */
 function raisonDuRefus(file, { formats, taille_max_octets: max } = {}) {
+  if (!file.size) return (t) => t('« {nom} » est vide.', { nom: file.name })
   if (formats?.length) {
     const connu = file.type ? formats.includes(file.type) : formats.some((f) => NOMS[f]?.[1].test(file.name))
     if (!connu && !(estHeic(file) && allegeable(file, formats))) return (t) => t("« {nom} » n'est pas accepté. Envoyez un fichier {formats}.", { nom: file.name, formats: nomsDesFormats(formats) })

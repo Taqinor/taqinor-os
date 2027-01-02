@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5713, operations: 8621, components: 4521}
+counts: {paths: 5717, operations: 8625, components: 4522}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1491,6 +1491,7 @@ operations:
 - post /api/django/ged/demandes-signature/{id}/annuler/ -> django_ged_demandes_signature_annuler_create
 - post /api/django/ged/demandes-signature/{id}/marquer-signe/ -> django_ged_demandes_signature_marquer_signe_create
 - get /api/django/ged/demandes-signature/{id}/pdf-signe/ -> django_ged_demandes_signature_pdf_signe_retrieve
+- get /api/django/ged/demandes-signature/{id}/preuve/ -> django_ged_demandes_signature_preuve_retrieve
 - post /api/django/ged/demandes-signature/{id}/prolonger/ -> django_ged_demandes_signature_prolonger_create
 - get /api/django/ged/depot/{token}/ -> django_ged_depot_retrieve
 - post /api/django/ged/depot/{token}/ -> django_ged_depot_create
@@ -1600,6 +1601,7 @@ operations:
 - post /api/django/ged/partages/{id}/revoquer/ -> django_ged_partages_revoquer_create
 - get /api/django/ged/pieces/ -> django_ged_pieces_list
 - get /api/django/ged/pieces/a-classer/ -> django_ged_pieces_a_classer_retrieve
+- get /api/django/ged/pieces/attendues/ -> django_ged_pieces_attendues_list
 - get /api/django/ged/pieces/deja-la/ -> django_ged_pieces_deja_la_retrieve
 - get /api/django/ged/pieces/demandes/ -> django_ged_pieces_demandes_list
 - post /api/django/ged/pieces/demandes/ -> django_ged_pieces_demandes_create
@@ -5853,6 +5855,7 @@ operations:
 - post /api/v1/ged/demandes-signature/{id}/annuler/ -> v1_ged_demandes_signature_annuler_create
 - post /api/v1/ged/demandes-signature/{id}/marquer-signe/ -> v1_ged_demandes_signature_marquer_signe_create
 - get /api/v1/ged/demandes-signature/{id}/pdf-signe/ -> v1_ged_demandes_signature_pdf_signe_retrieve
+- get /api/v1/ged/demandes-signature/{id}/preuve/ -> v1_ged_demandes_signature_preuve_retrieve
 - post /api/v1/ged/demandes-signature/{id}/prolonger/ -> v1_ged_demandes_signature_prolonger_create
 - get /api/v1/ged/depot/{token}/ -> v1_ged_depot_retrieve
 - post /api/v1/ged/depot/{token}/ -> v1_ged_depot_create
@@ -5962,6 +5965,7 @@ operations:
 - post /api/v1/ged/partages/{id}/revoquer/ -> v1_ged_partages_revoquer_create
 - get /api/v1/ged/pieces/ -> v1_ged_pieces_list
 - get /api/v1/ged/pieces/a-classer/ -> v1_ged_pieces_a_classer_retrieve
+- get /api/v1/ged/pieces/attendues/ -> v1_ged_pieces_attendues_list
 - get /api/v1/ged/pieces/deja-la/ -> v1_ged_pieces_deja_la_retrieve
 - get /api/v1/ged/pieces/demandes/ -> v1_ged_pieces_demandes_list
 - post /api/v1/ged/pieces/demandes/ -> v1_ged_pieces_demandes_create
@@ -8965,6 +8969,7 @@ query_params:
   get /api/django/ged/modeles-document/: actif ordering page page_size search
   get /api/django/ged/partages/: actif document ordering page page_size
   get /api/django/ged/pieces/: id model
+  get /api/django/ged/pieces/attendues/: id model
   get /api/django/ged/pieces/deja-la/: empreinte
   get /api/django/ged/pieces/demandes/: id model
   get /api/django/ged/pieces/recherche/: client depuis jusqua q tag type
@@ -9868,6 +9873,7 @@ query_params:
   get /api/v1/ged/modeles-document/: actif ordering page page_size search
   get /api/v1/ged/partages/: actif document ordering page page_size
   get /api/v1/ged/pieces/: id model
+  get /api/v1/ged/pieces/attendues/: id model
   get /api/v1/ged/pieces/deja-la/: empreinte
   get /api/v1/ged/pieces/demandes/: id model
   get /api/v1/ged/pieces/recherche/: client depuis jusqua q tag type
@@ -13401,6 +13407,7 @@ components:
 - PickListLigneRequest
 - PickListRequest
 - PickListStatutEnum
+- PieceAttendue
 - PieceConsommee
 - PieceDeposee
 - PieceDuDossierDeRemise

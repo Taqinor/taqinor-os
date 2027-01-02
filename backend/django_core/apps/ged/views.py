@@ -47,7 +47,8 @@ from apps.records.openapi import (
 )
 from apps.records.serializers import CibleIntrouvable, resolve_target
 
-from . import openapi as oa, pieces_comptables, selectors, services, signature_terminee
+from . import liste_documents, openapi as oa, pieces_comptables, selectors, services, signature_terminee
+from .signature_verrou import une_reponse_a_la_fois
 from .armoires import DroitsArmoireMixin, DroitsDossierMixin
 from .garde_ecriture import (
     ACTIONS_ECRITURE_ASEC59, FinDeLienMixin, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
@@ -76,7 +77,7 @@ from .models import (
     SignataireDemande, TamponSociete, TypeChampSignature,
     ValidationOcrDocument, VueGedEnregistree,
 )
-from .infos_publiques import infos_depot
+from .infos_publiques import de_qui, infos_depot
 from .partage_plusieurs import partages_d_un_document, servir_partage
 from .reponses import INLINE_MIMES as _INLINE_MIMES, reponse_fichier
 from .serializers import (
@@ -507,40 +508,9 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
 
     def get_queryset(self):
         # GED8 — base : documents visibles selon l'ACL coffre-fort.
-        # ADOC35 — `favori_utilisateur` annoté (Exists, sans N+1).
-        from django.db.models import (
-            Count, Exists, IntegerField, OuterRef, Subquery, Value,
-        )
-        from django.db.models.functions import Coalesce
-        from .models import DocumentVersion
-        # APRF36 — dernière version / nombre de versions par sous-requête
-        # (plus de lecture par ligne) ; tags préchargés ; FK utilisateur jointes.
-        versions = DocumentVersion.objects.filter(
-            document_id=OuterRef('pk')).order_by('-version')
-        nb_versions = (DocumentVersion.objects
-                       .filter(document_id=OuterRef('pk'))
-                       .order_by().values('document_id')
-                       .annotate(n=Count('pk')).values('n'))
-        qs = (selectors.documents_visible_to_user(self.request.user)
-              .select_related('folder', 'coffre', 'created_by', 'locked_by',
-                              'supprime_par', 'proprietaire',
-                              'verrou_avertissement_par')
-              .annotate(favori_utilisateur=Exists(FavoriGed.objects.filter(
-                  utilisateur_id=self.request.user.pk,
-                  document_id=OuterRef('pk')))))
-        if self.action == 'list':
-            # APRF36 — précharge/annotations réservées à la LISTE : une action
-            # de détail qui modifie le document puis le sérialise (tagger,
-            # nouvelle version…) relirait sinon un cache périmé.
-            qs = (qs.prefetch_related('tag_assignments__tag')
-                  .annotate(
-                      nb_versions_annote=Coalesce(
-                          Subquery(nb_versions, output_field=IntegerField()),
-                          Value(0)),
-                      derniere_version_annotee=Subquery(
-                          versions.values('version')[:1]),
-                      derniere_mime_annotee=Subquery(
-                          versions.values('mime')[:1])))
+        # APRF36 — lectures groupées réservées à la LISTE (`liste_documents`).
+        lire = liste_documents.des_documents if self.action == 'list' else liste_documents.un_document
+        qs = lire(selectors.documents_visible_to_user(self.request.user), self.request.user)
         params = self.request.query_params
         folder = _id_filtre(params, 'folder')
         if folder is not None:
@@ -1112,8 +1082,8 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         (ACL coffre-fort + société) dont le tsvector matche la requête, classés
         par pertinence. Réutilise `selectors.search_documents`."""
         query = request.query_params.get('q', '')
-        qs = selectors.search_documents(request.user, query).select_related(
-            'folder', 'coffre', 'created_by')
+        qs = liste_documents.des_documents(
+            selectors.search_documents(request.user, query), request.user)
         page = self.paginate_queryset(qs)
         if page is not None:
             data = DocumentSerializer(
@@ -1437,9 +1407,8 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         `GET …/documents/corbeille/`. Renvoie uniquement les documents mis en
         corbeille (`supprime_le` renseigné), bornés à la société et à l'ACL
         coffre-fort (GED8) de l'utilisateur. Paginé comme la liste standard."""
-        qs = (selectors.documents_corbeille(request.user)
-              .select_related('folder', 'coffre', 'created_by', 'supprime_par')
-              .order_by('-supprime_le', 'nom'))
+        qs = liste_documents.des_documents(
+            selectors.documents_corbeille(request.user), request.user).order_by('-supprime_le', 'nom')
         page = self.paginate_queryset(qs)
         if page is not None:
             ser = DocumentSerializer(
@@ -3200,6 +3169,8 @@ class DemandeSignatureDocumentViewSet(CorpsObjetMixin, TenantMixin,
         # ADOC37 — demandes des seuls documents visibles de l'appelant.
         qs = qs.filter(
             document_id__in=selectors.document_ids_visibles(self.request.user))
+        if self.action == 'list':
+            qs = qs.prefetch_related('signataires__role_signataire')
         document = self.request.query_params.get('document')
         if document:
             qs = qs.filter(document_id=document)
@@ -4913,10 +4884,8 @@ def _signature_echec(request, token, reponse, *, document=None):
 
 def _signature_publique_payload(demande):
     """XGED1/XGED3 — Représentation JSON publique d'une demande (jamais de
-    données d'une autre société ; aucun prix d'achat/marge — cette demande ne
-    porte aucune donnée commerciale de toute façon). Inclut les champs
-    positionnés (XGED3) — liste vide pour une demande sans champ (mono-champ
-    rétrocompatible XGED1)."""
+    données d'une autre société, aucune donnée commerciale). `champs` est vide
+    pour une demande sans champ positionné."""
     document = demande.document
     version = services.version_a_signer(demande)
     return {
@@ -4924,7 +4893,7 @@ def _signature_publique_payload(demande):
         'document_id': document.id,
         'signataire_nom': demande.signataire_nom,
         'statut': demande.statut,
-        'expires_at': demande.expires_at,
+        **de_qui(demande),
         'champs': ChampSignatureSerializer(demande.champs.all(), many=True).data,
         # ADOC67 — aperçu du document PAR LE JETON (lisible sans login).
         'apercu_url': f'/api/django/ged/signature/{demande.token}/document/',
@@ -4941,6 +4910,7 @@ def _signature_publique_payload(demande):
 @permission_classes([AllowAny])
 @throttle_classes([PublicSignatureRateThrottle, PublicSignatureTokenThrottle])
 @parser_classes([JSONParser])
+@une_reponse_a_la_fois('token')
 def public_signature(request, token):
     """XGED1 — Cérémonie de signature PUBLIQUE (sans login), loi 53-05.
 
@@ -5106,9 +5076,9 @@ def _signataire_publique_payload(signataire):
     demande = signataire.demande
     version = services.version_a_signer(demande)
     return {
+        **de_qui(demande),
         'document_nom': demande.document.nom,
         'document_id': demande.document_id,
-        # ADOC67 — aperçu du document PAR LE JETON du destinataire.
         'apercu_url': (None if signataire.otp_requis_et_non_valide  # APUB40
                        else f'/api/django/ged/signataire/{signataire.token}/document/'),
         'apercu_mime': getattr(version, 'mime', '') or '',
@@ -5139,6 +5109,7 @@ def _signataire_publique_payload(signataire):
 @permission_classes([AllowAny])
 @throttle_classes([PublicSignataireRateThrottle, PublicSignataireTokenThrottle])
 @parser_classes([JSONParser])
+@une_reponse_a_la_fois('signataires__token')
 def public_signataire(request, token):
     """XGED2 — Cérémonie de signature PUBLIQUE d'UN destinataire du circuit
     multi-signataires (`SignataireDemande.token`), distincte du jeton de la
@@ -5147,11 +5118,8 @@ def public_signataire(request, token):
 
     `GET /api/django/ged/signataire/<token>/` consulte ; `POST` avec
     `{"action": "signer"|"refuser", …}` (mêmes champs que `public_signature`).
-    Un signataire qui n'est PAS encore `notifie` (séquentiel, pas son tour) ne
-    peut ni signer ni refuser (403 explicite, jamais un blocage silencieux).
-
-    NTDOC9 — mêmes protections anti-abus que `public_signature` : débit par
-    jeton, verrou temporaire après échecs consécutifs, trace `JournalAcces`."""
+    Pas encore son tour (séquentiel) : ni signer ni refuser (403 explicite).
+    NTDOC9 — mêmes protections anti-abus que `public_signature`."""
     if services.signature_publique_verrouillee(token):
         return _signature_verrouillee_reponse()
 

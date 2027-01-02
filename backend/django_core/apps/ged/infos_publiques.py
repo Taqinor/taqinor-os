@@ -10,7 +10,7 @@ from . import selectors
 from .partage_plusieurs import documents_du_partage
 
 
-def _de_qui(lien):
+def de_qui(lien):
     societe = company_identity(lien.company)
     return {
         'societe': societe['nom'] or lien.company.nom,
@@ -28,7 +28,7 @@ def infos_partage(partage):
         {'id': d.pk, 'nom': d.nom, 'mime': (v.mime or '') if (v := selectors.latest_version(d)) else ''}
         for d in documents]
     return {
-        **_de_qui(partage),
+        **de_qui(partage),
         'mot_de_passe_requis': protege,
         'document_nom': '' if protege else partage.document.nom,
         'mime': lisibles[0]['mime'] if lisibles else '',
@@ -44,7 +44,7 @@ def infos_depot(depot):
         reste = max(0, depot.quota_octets - depot.octets_deposes)
         regles['taille_max_octets'] = min(regles['taille_max_octets'], reste)
     return {
-        **_de_qui(depot),
+        **de_qui(depot),
         **regles,
         'message': depot.message,
         'quota_fichiers_restant': (

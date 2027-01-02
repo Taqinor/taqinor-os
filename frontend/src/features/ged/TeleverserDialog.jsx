@@ -9,14 +9,31 @@ import { nomPropose } from '../../lib/nomParlant'
 import { documentDejaLa } from './dejaLa'
 import SuiviEnvois from '../../components/SuiviEnvois'
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+  Button, Dialog, DialogHeader, DialogTitle, DialogDescription,
   DialogFooter, DialogClose, Input, Textarea, FileUpload, toast,
 } from '../../ui'
+import { buildFolderTree, flattenVisible } from './tree.js'
+import ContenuFenetre from './ContenuFenetre'
 
 const MAX_SIZE = 10 * 1024 * 1024
 const alleger = (file) => photoAEnvoyer(file, MAX_SIZE)
 
-function Formulaire({ folder, onUploaded, fermer, onRelier }) {
+/** Sans dossier ouvert : la personne dit où ranger, avant d'envoyer. */
+function ChoixDossier({ folders, folder, onChoisir }) {
+  const dossiers = flattenVisible(buildFolderTree(folders), new Set(folders.map((f) => f.id)))
+  return (
+    <label className="grid gap-1 text-sm font-medium">
+      Dossier
+      <select className="form-control" value={folder?.id ?? ''}
+        onChange={(e) => onChoisir(folders.find((f) => String(f.id) === e.target.value) ?? null)}>
+        <option value="">Choisir un dossier…</option>
+        {dossiers.map((d) => <option key={d.id} value={d.id}>{'\u00a0\u00a0'.repeat(d.depth)}{d.nom}</option>)}
+      </select>
+    </label>
+  )
+}
+
+function Formulaire({ folder, onUploaded, fermer, onRelier, children }) {
   const [choix, setChoix] = useState([])
   const [refus, setRefus] = useState([])
   const [nom, setNom] = useState('')
@@ -27,9 +44,10 @@ function Formulaire({ folder, onUploaded, fermer, onRelier }) {
   const apres = useCallback((arrives, rates) => {
     onUploaded?.()
     if (rates || ecartes.current) return // la liste reste : elle dit ce qui manque
-    toast.success(arrives > 1 ? `${arrives} documents téléversés.` : 'Document téléversé.')
+    const ou = children ? ` dans « ${folder.nom} »` : ''
+    toast.success(arrives > 1 ? `${arrives} documents téléversés${ou}.` : `Document téléversé${ou}.`)
     fermer()
-  }, [onUploaded, fermer])
+  }, [onUploaded, fermer, children, folder])
   const envois = useEnvois(envoyerUn, apres, documentDejaLa, alleger)
 
   const choisir = (fichiers, refuses) => {
@@ -50,8 +68,9 @@ function Formulaire({ folder, onUploaded, fermer, onRelier }) {
 
   return (
     <form onSubmit={submit} className="grid gap-3">
+      {children}
       <FileUpload accept="application/pdf,image/png,image/jpeg,image/webp" multiple
-        maxSize={MAX_SIZE} allegees disabled={envois.enCours} onChoix={choisir} />
+        maxSize={MAX_SIZE} allegees aria-label="Fichiers à téléverser" tabIndex={-1} disabled={envois.enCours} onChoix={choisir} />
       {refus.map(({ file, error }) => <p key={file.name} role="alert" className="text-sm text-destructive">{error}</p>)}
       {choix.length > 0 && (
         <p className="text-sm text-muted-foreground">
@@ -60,7 +79,7 @@ function Formulaire({ folder, onUploaded, fermer, onRelier }) {
         </p>
       )}
       {choix.length <= 1 && (
-        <Input aria-label="Nom du document"
+        <Input aria-label="Nom du document" className="max-md:min-h-11"
           placeholder="Nom du document (par défaut : nom du fichier)"
           value={nom} onChange={(e) => setNom(e.target.value)} />
       )}
@@ -78,7 +97,7 @@ function Formulaire({ folder, onUploaded, fermer, onRelier }) {
         <DialogClose asChild>
           <Button type="button" variant="ghost">Fermer</Button>
         </DialogClose>
-        <Button type="submit" disabled={!choix.length || envois.enCours}>
+        <Button type="submit" disabled={!choix.length || !folder || envois.enCours}>
           {envois.enCours ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
           Téléverser
         </Button>
@@ -88,17 +107,21 @@ function Formulaire({ folder, onUploaded, fermer, onRelier }) {
 }
 
 /** `onRelier(document)` : relier à une fiche le document identique déjà rangé. */
-export default function TeleverserDialog({ open, onOpenChange, folder, onUploaded, onRelier }) {
+export default function TeleverserDialog({ open, onOpenChange, folder, folders = [], onUploaded, onRelier }) {
+  const [choisi, setChoisi] = useState(null)
+  const dossier = folder ?? choisi
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>Téléverser des documents</DialogTitle>
-          <DialogDescription>{folder ? `Dans le dossier « ${folder.nom} ».` : null}</DialogDescription>
+          <DialogDescription>{folder ? `Dans le dossier « ${folder.nom} ».` : 'PDF ou photo, 10 Mo au plus par fichier.'}</DialogDescription>
         </DialogHeader>
         {/* Monté à l'ouverture : chaque envoi repart d'un formulaire vide. */}
-        <Formulaire folder={folder} onUploaded={onUploaded} fermer={() => onOpenChange(false)} onRelier={onRelier} />
-      </DialogContent>
+        <Formulaire folder={dossier} onUploaded={onUploaded} fermer={() => onOpenChange(false)} onRelier={onRelier}>
+          {folder ? null : <ChoixDossier folders={folders} folder={choisi} onChoisir={setChoisi} />}
+        </Formulaire>
+      </ContenuFenetre>
     </Dialog>
   )
 }

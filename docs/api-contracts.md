@@ -1227,7 +1227,7 @@
 - frontend/src/api/gedApi.js :: getRoutagesDocumentaires -> /api/django/ged/routages-documentaires  [RoutageDocumentaireSerializer]
     champs: actif, cabinet_cible, cabinet_cible_nom, created_at, created_by, dossier_cible, id, source, tags_defaut, updated_at
 - frontend/src/api/gedApi.js :: getSignatairesDemande -> /api/django/ged/signataires-demande  [SignataireDemandeSerializer]
-    champs: adresse_ip, consentement_explicite, created_at, date_action, demande, derniere_relance_le, email, hash_contenu, id, lien_signature, motif_refus, nb_relances, nom, notifie_le, ordre, role, role_auth_extra, role_couleur, role_signataire, role_signataire_nom, signature_texte, signature_tracee, statut, telephone, updated_at, user_agent
+    champs: adresse_ip, consentement_explicite, created_at, date_action, demande, derniere_relance_le, email, email_envoye, hash_contenu, id, lien_signature, motif_refus, nb_relances, nom, notifie_le, ordre, role, role_auth_extra, role_couleur, role_signataire, role_signataire_nom, signature_texte, signature_tracee, statut, telephone, updated_at, user_agent
 - frontend/src/api/gedApi.js :: getTagAssignments -> /api/django/ged/tag-assignments  [DocumentTagAssignmentSerializer]
     champs: created_at, created_by, document, document_nom, id, tag, tag_nom
 - frontend/src/api/gedApi.js :: getTags -> /api/django/ged/tags  [DocumentTagSerializer]

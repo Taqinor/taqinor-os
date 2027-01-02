@@ -48,7 +48,7 @@ export default function PagePublique({ titre, societe, telephone, langue = FRANC
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 text-lg font-bold" dir="auto">{societe}</p>
         {basculer && (
-          <Button type="button" variant="ghost" size="sm" lang={ar ? 'fr' : 'ar'} onClick={basculer}>
+          <Button type="button" variant="ghost" size="lg" lang={ar ? 'fr' : 'ar'} onClick={basculer}>
             <Languages aria-hidden="true" /> {ar ? 'Français' : 'العربية'}
           </Button>
         )}

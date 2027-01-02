@@ -85,11 +85,12 @@ export function validateFile(file, { accept, maxSize, allegees = false } = {}) {
   if (accept && !matchesAccept(file, accept) && !(allegees && estHeic(file))) {
     return { ok: false, code: 'type', message: `Type de fichier non autorisé (${file.name}).` }
   }
+  if (Number(file.size ?? NaN) === 0) return { ok: false, code: 'empty', message: `Fichier vide (${file.name}).` }
   if (maxSize && Number(file.size) > maxSize && !(allegees && estPhoto(file))) {
     return {
       ok: false,
       code: 'size',
-      message: `Fichier trop volumineux : ${formatFileSize(file.size)} (max ${formatFileSize(maxSize)}).`,
+      message: `Fichier trop volumineux (${file.name}) : ${formatFileSize(file.size)} (max ${formatFileSize(maxSize)}).`,
     }
   }
   return { ok: true }

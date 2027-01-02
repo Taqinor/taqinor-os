@@ -1,10 +1,14 @@
 import { useState } from 'react'
+import { formatDate } from '../../lib/format'
 
 /* D-PP-12 (Reda, 01/01/2027) : un lien public dure 30 jours si rien n'est
    réglé ; la date se voit avant la création et se change sur chaque lien. */
 export const DUREE_LIEN_JOURS = 30
 
 const finDeJournee = (d) => { d.setHours(23, 59, 59, 0); return d }
+
+/** « 1er février 2027 », « 3 février 2027 ». */
+export const jourLong = (d) => formatDate(d, { long: true }).replace(/^1 /, '1er ')
 
 /** « jusqu'au 3 février » s'entend jour compris, à l'heure de la personne. */
 export function finDans(jours) {

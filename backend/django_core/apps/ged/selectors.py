@@ -14,7 +14,7 @@ from .models import (
     DocumentVersion, Folder, JournalAcces, LegalHold, PartageGed,
     PolitiqueRetention, RegleAclMetadonnee,
 )
-from core.scoping import visible_user_ids
+from core.scoping import portee_memorisee, visible_user_ids
 from core.user_display import nom_affiche
 
 import logging
@@ -147,6 +147,7 @@ def _sans_les_fiches_fermees(qs, user):
     return qs.filter(a_lui | ~sans_fiche_lisible(liens, user, 'document'))
 
 
+@portee_memorisee()
 def documents_visible_to_user(user):
     """GED8 + GED19 — Documents d'une société filtrés par l'ACL coffre-fort + GED19.
 
@@ -311,13 +312,13 @@ def porte_dans_son_nom(query):
     """DT-22 — chaque mot tapé se trouve dans le nom du document ou du fichier,
     même au milieu (« fact » trouve « 2027_facture_Benzorgati.pdf ») : la
     recherche plein-texte ne lit que des mots entiers."""
-    from django.db.models import Exists, OuterRef, Q
+    from django.db.models import Q
+
+    from .mots_recherche import dans_le_nom, termes
     critere = Q()
-    for mot in str(query).split():
-        critere &= Q(nom__icontains=mot) | Exists(
-            DocumentVersion.objects.filter(
-                document=OuterRef('pk'), filename__icontains=mot))
-    return critere
+    for terme in termes(query):
+        critere &= dans_le_nom(terme)
+    return critere or Q(pk__in=[])
 
 
 def search_documents(user, query):
@@ -424,6 +425,7 @@ def statut_hors_corbeille(user, pk):
     return 409 if existe else 404
 
 
+@portee_memorisee()
 def documents_corbeille(user):
     """GED26 — Documents EN CORBEILLE visibles de l'utilisateur (vue corbeille).
 

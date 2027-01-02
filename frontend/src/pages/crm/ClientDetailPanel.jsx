@@ -25,6 +25,7 @@ import { telHref, waHref } from '../../lib/contactLinks'
 import { estOppose } from '../../features/crm/stages'
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
 import VoletPieces from '../../components/VoletPieces'
+import useEstTelephone from '../../hooks/useEstTelephone'
 
 // Panneau détail client (L4) — lecture seule : devis, factures et chantiers
 // liés au client, avec référence / statut / total (montants client-facing
@@ -59,6 +60,7 @@ function DocTable({ titre, rows, withTotal, withDate, emptyLabel, renderActions 
 }
 
 export default function ClientDetailPanel({ client, onClose, onNewDevis, onChanged }) {
+  const telephone = useEstTelephone()
   const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -125,6 +127,21 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
     setWaPreview(null)
   }
 
+  const gestesRares = (
+    <>
+      {/* WR9/FG26 — export d'accès du sujet + anonymisation (gatés rôle). */}
+      <ClientRgpdActions
+        client={client}
+        onChanged={() => { onChanged?.(); onClose() }}
+      />
+      {/* WIR17(b) — même motif que le bouton dossier chantier
+          d'InstallationDetail.jsx:883 (route déjà enregistrée, N32). */}
+      <Button variant="outline" onClick={() => navigate(`/reporting/archive/client/${client.id}`)}>
+        Voir dossier documentaire
+      </Button>
+    </>
+  )
+
   return (
     // VX182 — shell fait-main remplacé par ResponsiveDialog (Escape + focus-
     // trap + bottom-sheet mobile) ; en-tête/pied conservés à l'identique.
@@ -180,6 +197,7 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
           <Tabs defaultValue="documents">
             <TabsList>
               <TabsTrigger value="documents">Documents</TabsTrigger>
+              <TabsTrigger value="pieces">Pièces</TabsTrigger>
               <TabsTrigger value="plan-compte">Plan de compte</TabsTrigger>
             </TabsList>
             <TabsContent value="documents">
@@ -260,26 +278,21 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
               )}
               {/* AVIS14 — visites techniques du client (lecture, lien « Ouvrir »). */}
               <VisitesResumeBloc className="mt-4" filtre={{ client: client.id }} />
-              {/* SEM-04 — les fichiers du client, de son lead et de ses chantiers, sans passer par « Éditer ». */}
+            </TabsContent>
+            {/* SEM-04, D-PP-19 — les fichiers du client, de son lead et de ses chantiers, à un clic. */}
+            <TabsContent value="pieces">
               <VoletPieces model="crm.client" id={client.id} />
             </TabsContent>
             <TabsContent value="plan-compte">
               <PlanComptePage clientId={client.id} />
             </TabsContent>
           </Tabs>
+          {/* Au téléphone, cinq boutons en pied ne laissaient voir ni les pièces ni leur envoi. */}
+          {telephone && <div className="mt-6 flex flex-wrap gap-2">{gestesRares}</div>}
         </div>
         {/* AVIS335 (T2) — retour à la ligne : sans lui, les cinq boutons élargissent la modale (512 → ~621 px). */}
         <div className="modal-footer flex-wrap">
-          {/* WR9/FG26 — export d'accès du sujet + anonymisation (gatés rôle). */}
-          <ClientRgpdActions
-            client={client}
-            onChanged={() => { onChanged?.(); onClose() }}
-          />
-          {/* WIR17(b) — même motif que le bouton dossier chantier
-              d'InstallationDetail.jsx:883 (route déjà enregistrée, N32). */}
-          <Button variant="outline" onClick={() => navigate(`/reporting/archive/client/${client.id}`)}>
-            Voir dossier documentaire
-          </Button>
+          {!telephone && gestesRares}
           <Button variant="outline" onClick={() => onNewDevis(client)}>
             Nouveau devis
           </Button>

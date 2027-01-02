@@ -7,6 +7,7 @@ Sources réelles : services GED, `send_mail` sur le backend locmem de Django,
 routes publiques réelles ; aucun mock interne.
 """
 import re
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -58,6 +59,8 @@ class LienSignatureBase(TestCase):
 
 
 class LienSignatureTests(LienSignatureBase):
+    CLE_FACTICE = {'SENDINBLUE_API_KEY': 'cle-factice'}
+
     def test_mono_signataire_notifie_avec_lien_absolu(self):
         mail.outbox = []
         resp = self.api.post('/api/django/ged/demandes-signature/', {
@@ -101,6 +104,35 @@ class LienSignatureTests(LienSignatureBase):
         self.assertEqual(
             self.anon.get(f'/api/django/ged/signataire/{alice.token}/')
             .status_code, 200)
+
+    def demander(self, **corps):
+        suite = 'creer-multi/' if 'destinataires' in corps else ''
+        resp = self.api.post(
+            f'/api/django/ged/demandes-signature/{suite}', {'document': self.doc.pk, **corps}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        return resp.data
+
+    def test_n1_la_reponse_dit_si_le_courriel_est_parti(self):
+        seul = {'signataire_nom': 'Client A', 'signataire_email': 'client@a.ma'}
+        deux = {'destinataires': [{'nom': 'Alice', 'email': 'alice@x.ma'}, {'nom': 'Karim', 'email': 'karim@x.ma'},
+                                  {'nom': 'Sans adresse', 'role': 'copie'}]}
+        for cle, parti in ((self.CLE_FACTICE, True), ({}, False)):
+            with self.subTest(parti=parti), override_settings(ANYMAIL=cle):
+                mail.outbox = []
+                cree = self.demander(**seul)
+                self.assertIs(cree['email_envoye'], parti)
+                self.assertTrue(cree['lien_signature'])
+                # Karim ne signe qu'après Alice : rien n'est encore tenté pour lui.
+                circuit = {s['nom']: s['email_envoye'] for s in self.demander(**deux)['signataires']}
+                self.assertEqual(circuit, {'Alice': parti, 'Karim': None, 'Sans adresse': False})
+                self.assertEqual(len(mail.outbox), 2 if parti else 0)
+                relue = self.api.get(f"/api/django/ged/demandes-signature/{cree['id']}/").data
+                self.assertIsNone(relue['email_envoye'])
+
+    def test_n1_un_envoi_qui_echoue_n_est_pas_dit_parti(self):
+        with mock.patch('django.core.mail.send_mail', side_effect=OSError('serveur muet')):
+            cree = self.demander(signataire_nom='Client A', signataire_email='client@a.ma')
+        self.assertIs(cree['email_envoye'], False)
 
     def test_lien_et_jeton_reserves_au_createur_et_admin(self):
         """ALEC1 (C-ALEC-001) — `token` et `lien_signature` (demande et chaque
@@ -179,6 +211,7 @@ class LienSignatureTests(LienSignatureBase):
                 {'nom': 'Client B', 'email': 'b@x.ma'}],
             created_by=self.admin)
         self.assertEqual(lot.nb_envoyes, 2, lot.resultats)
+        self.assertEqual([ligne['email_envoye'] for ligne in lot.resultats], [True, True])
         destinataires = sorted(m.to[0] for m in mail.outbox)
         self.assertEqual(destinataires, ['a@x.ma', 'b@x.ma'])
         for resultat in lot.resultats:

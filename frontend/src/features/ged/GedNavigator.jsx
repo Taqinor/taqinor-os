@@ -12,7 +12,7 @@
 // traduit par un toast d'erreur, comme partout dans l'ERP.
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
-  Folder, FolderOpen, FileText, Loader2, Inbox, RefreshCw, Plus, Pencil, Upload, MoveRight,
+  Folder, FolderOpen, FolderPlus, FileText, Loader2, Inbox, RefreshCw, Plus, Pencil, Upload, MoveRight,
   Trash2, Link2, Share2, X, Download, Tag as TagIcon, FileUp, MessageCircleQuestion,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -26,8 +26,8 @@ import { PiedFermer } from './Fenetre'
 
 import { downloadBlobInGesture, filenameFromResponse } from '../../utils/downloadBlob'
 import {
-  Button, EmptyState, Skeleton, Badge, Select, SelectTrigger, SelectValue, SelectContent,
-  SelectItem, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+  Button, EmptyState, IconButton, Skeleton, Badge, Select, SelectTrigger, SelectValue, SelectContent,
+  SelectItem, Dialog, DialogHeader, DialogTitle, DialogDescription,
   DialogFooter, DialogClose, Input, Textarea, FileUpload, toast, CarteContenu,
 } from '../../ui'
 import { buildFolderTree, flattenVisible, countFolders } from './tree.js'
@@ -47,6 +47,7 @@ import LigneDocument, { EnteteDocuments } from './LigneDocument'
 import useDocumentCible from './useDocumentCible'
 import PartageDialog from './PartageDialog'
 import TeleverserDialog from './TeleverserDialog'
+import ContenuFenetre from './ContenuFenetre'
 
 // VX152 — colonnes structurelles seules : le rendu réel de l'en-tête et des
 // lignes passe par renderHeaderRow/renderRow (échappatoire ARC49 du moteur), ce
@@ -178,7 +179,9 @@ export default function GedNavigator() {
     let alive = true
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-select loading state (D-ENF22)
     setLoadingDocs(true)
-    toutesLesPages(gedApi.getDocuments, { folder: selected.id })
+    // Les premières lignes d'abord ; une relecture garde la liste affichée.
+    const premieres = (lignes) => { if (alive) setDocuments((d) => (d.length ? d : lignes)) }
+    toutesLesPages(gedApi.getDocuments, { folder: selected.id }, premieres)
       .then((list) => { if (alive) { setDocuments(list); setDocsErreur(null) } })
       .catch((err) => { if (alive) setDocsErreur(err) })
       .finally(() => { if (alive) setLoadingDocs(false) })
@@ -366,8 +369,8 @@ export default function GedNavigator() {
     <div className="page">
       <EnteteGed
         icon={Folder}
-        title="Documents (GED)"
-        subtitle="Arborescence documentaire — créez une armoire et un dossier, puis téléversez vos documents."
+        title="Documents"
+        subtitle="Cherchez un fichier par un bout de son nom, ou ouvrez un dossier."
         actions={(
           <>
         {cabinets.length > 1 && (
@@ -383,15 +386,17 @@ export default function GedNavigator() {
             </Select>
           </div>
         )}
-        {peutGerer && <Button variant="secondary" asChild>
+        {peutGerer && <Button variant="secondary" className="max-md:min-h-11" asChild>
           <Link to="/ged/a-classer"><Inbox className="size-4" aria-hidden="true" /> À classer</Link>
         </Button>}
-        {peutGerer && <Button variant="secondary" onClick={() => setCabinetDlg(true)}>
-          <Plus className="size-4" aria-hidden="true" /> Nouvelle armoire
+        {peutGerer && <IconButton variant="secondary" className="max-md:min-w-11" label="Nouvelle armoire" onClick={() => setCabinetDlg(true)}>
+          <FolderPlus />
+        </IconButton>}
+        <IconButton variant="secondary" className="max-md:min-w-11" label="Actualiser" onClick={recharger}><RefreshCw /></IconButton>
+        {/* Un dossier ouvert a son propre bouton « Téléverser ». */}
+        {peutGerer && !selected && folders.length > 0 && <Button onClick={() => setUploadDlg(true)}>
+          <Upload className="size-4" aria-hidden="true" /> Ajouter un document
         </Button>}
-        <Button variant="secondary" onClick={recharger}>
-          <RefreshCw className="size-4" aria-hidden="true" /> Actualiser
-        </Button>
           </>
         )}
       />
@@ -400,7 +405,7 @@ export default function GedNavigator() {
         {/* DT-47 — l'arbre reste à sa place, pendant une recherche aussi ; au téléphone, sous la recherche. */}
         {arbreVisible && (
           <ArbreDossiers visible={visible} total={total} expanded={expanded} selected={selected}
-            peutRanger={peutRanger && hasCabinet} onChoisir={selectFolder} onCreer={() => setFolderDlg({ mode: 'create' })} />
+            peutRanger={peutRanger && hasCabinet} onChoisir={selectFolder} onBasculer={toggle} onCreer={() => setFolderDlg({ mode: 'create' })} />
         )}
         <GedSearch accueil={!selected} onOpenDocument={(doc, suite) => setApercu({ doc, suite })}>
           <div className="flex justify-end">
@@ -437,9 +442,9 @@ export default function GedNavigator() {
                   <FolderOpen className="size-4 text-primary" aria-hidden="true" />
                   <span className="text-sm font-medium">{selected.nom}</span>
                   {/* ADOC30 — total réel (toutes les pages chargées). */}
-                  {!loadingDocs && !docsErreur && (
-                    <span className="text-xs text-muted-foreground">
-                      {documents.length} document{documents.length > 1 ? 's' : ''}
+                  {!docsErreur && (!loadingDocs || documents.length > 0) && (
+                    <span className="text-xs text-muted-foreground" role="status">
+                      {loadingDocs ? 'Lecture de la suite…' : `${documents.length} document${documents.length > 1 ? 's' : ''}`}
                     </span>
                   )}
                   {peutGerer && <div className="ml-auto flex flex-wrap items-center gap-1">
@@ -569,7 +574,7 @@ export default function GedNavigator() {
       <FolderDialog state={folderDlg} onClose={() => setFolderDlg(null)}
         cabinetId={cabinetId} folders={folders} onChanged={onFolderChanged} />
       <TeleverserDialog open={uploadDlg} onOpenChange={setUploadDlg}
-        folder={selected} onUploaded={onDocumentUploaded} onRelier={setLierDoc} />
+        folder={selected} folders={folders} onUploaded={onDocumentUploaded} onRelier={setLierDoc} />
       {deplacerDoc && (
         <DeplacerDialog document={deplacerDoc} folders={folders} onClose={() => setDeplacerDoc(null)}
           onDone={() => { quitteLaListe(deplacerDoc.id); reloadDocuments() }} />
@@ -664,7 +669,7 @@ function ModifierDocumentDialog({ document: doc, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>Modifier « {doc.nom} »</DialogTitle>
           <DialogDescription>Nom et description du document.</DialogDescription>
@@ -682,7 +687,7 @@ function ModifierDocumentDialog({ document: doc, onClose, onDone }) {
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -710,7 +715,7 @@ function NouvelleVersionDialog({ document: doc, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>Nouvelle version de « {doc.nom} »</DialogTitle>
           <DialogDescription>
@@ -719,7 +724,7 @@ function NouvelleVersionDialog({ document: doc, onClose, onDone }) {
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3">
-          <FileUpload accept="application/pdf,image/png,image/jpeg,image/webp"
+          <FileUpload aria-label="Nouveau fichier" tabIndex={-1} accept="application/pdf,image/png,image/jpeg,image/webp"
             maxSize={10 * 1024 * 1024}
             onFiles={(files) => setFile(files[0] || null)}
             onReject={(rej) => toast.error(rej[0]?.error || 'Fichier refusé.')} />
@@ -736,7 +741,7 @@ function NouvelleVersionDialog({ document: doc, onClose, onDone }) {
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -766,7 +771,7 @@ function MergeDocumentsDialog({ documents, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>Fusionner {documents.length} documents</DialogTitle>
           <DialogDescription>
@@ -795,7 +800,7 @@ function MergeDocumentsDialog({ documents, onClose, onDone }) {
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -850,7 +855,7 @@ function BulkOperationsDialog({ documents, folders, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>Opération en lot ({documents.length} document{documents.length > 1 ? 's' : ''})</DialogTitle>
         </DialogHeader>
@@ -910,7 +915,7 @@ function BulkOperationsDialog({ documents, folders, onClose, onDone }) {
             {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />} Appliquer
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -947,7 +952,7 @@ function ImportMasseDialog({ folderId, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Importer en masse (CSV)</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
           <div>
@@ -983,7 +988,7 @@ function ImportMasseDialog({ folderId, onClose, onDone }) {
             {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />} Importer
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -1009,7 +1014,7 @@ function CycleVieDialog({ document: doc, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Cycle de vie — {doc.nom}</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
@@ -1029,7 +1034,7 @@ function CycleVieDialog({ document: doc, onClose, onDone }) {
           )}
         </div>
         <PiedFermer onClose={onClose} />
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -1059,7 +1064,7 @@ function DocQaDialog({ onClose }) {
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent className="max-w-lg">
+      <ContenuFenetre className="max-w-lg">
         <DialogHeader><DialogTitle>Assistant documentaire</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-3">
           <div className="flex gap-2">
@@ -1095,7 +1100,7 @@ function DocQaDialog({ onClose }) {
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>Fermer</Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -1128,7 +1133,7 @@ function CabinetDialog({ open, onOpenChange, onCreated }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>Nouvelle armoire</DialogTitle>
           <DialogDescription>
@@ -1148,7 +1153,7 @@ function CabinetDialog({ open, onOpenChange, onCreated }) {
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -1235,7 +1240,7 @@ function FolderDialog({ state, onClose, cabinetId, folders, onChanged }) {
 
   return (
     <Dialog open={!!state} onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>{titles[mode] || 'Dossier'}</DialogTitle>
         </DialogHeader>
@@ -1280,7 +1285,7 @@ function FolderDialog({ state, onClose, cabinetId, folders, onChanged }) {
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
