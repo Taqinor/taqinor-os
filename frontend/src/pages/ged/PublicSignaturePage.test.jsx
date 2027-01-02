@@ -167,7 +167,7 @@ describe('XGED2 PublicSignaturePage (signataire d’un circuit)', () => {
     gedApi.getSignatairePublique.mockResolvedValue({
       data: {
         document_nom: 'Circuit.pdf', document_id: 12, nom: 'Sofia',
-        role: 'approbateur', statut: 'notifie', demande_statut: 'en_cours',
+        role: 'signataire', statut: 'notifie', demande_statut: 'en_cours',
         otp_requis: false, champs: [],
       },
     })
@@ -230,5 +230,35 @@ describe('ADOC67 PublicSignaturePage — aperçu par le jeton', () => {
     expect(iframe).toHaveAttribute('src', '/api/django/ged/signature/tok-ap/document/')
     expect(gedApi.getVersions).not.toHaveBeenCalled()
     expect(screen.queryByText(/L’aperçu du document n’est pas disponible/)).not.toBeInTheDocument()
+  })
+})
+
+describe('SIG-2 — lire avant de signer, et savoir si c’est à soi', () => {
+  const lire = (plus) => {
+    gedApi.getSignatairePublique.mockResolvedValue({ data: {
+      document_nom: 'Contrat.pdf', nom: 'Karim', role: 'signataire', statut: 'notifie', demande_statut: 'en_attente',
+      champs: [], societe: 'Solaire Essai', telephone: '+212600000000', apercu_mime: 'application/pdf',
+      apercu_url: '/api/django/ged/signataire/t/document/', ...plus,
+    } })
+    renderAt('/ged/signataire/t', <PublicSignaturePage mode="signataire" />)
+  }
+
+  it('dit qui envoie, et ouvre le document entier', async () => {
+    lire()
+    expect(await screen.findByRole('link', { name: 'Ouvrir le document' }))
+      .toHaveAttribute('href', '/api/django/ged/signataire/t/document/')
+    expect(screen.getByText('Solaire Essai')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /WhatsApp/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Signer le document' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['pas encore son tour', { statut: 'en_attente' }, /Une autre personne doit signer avant vous/],
+    ['simple copie', { role: 'copie' }, /Vous n’avez rien à signer/],
+  ])('%s : le document se lit, rien à remplir', async (_cas, plus, phrase) => {
+    lire(plus)
+    expect(await screen.findByText(phrase)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ouvrir le document' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Signer|Refuser/ })).not.toBeInTheDocument()
   })
 })

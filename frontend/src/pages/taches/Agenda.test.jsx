@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { exempleContrat } from '../../test/fixtures/contractSamples'
-import { lireAgenda, listerAgendasExternes, planifierTache, rouvrirTache, terminerTache } from '../../api/tachesApi'
+import { lireAgenda, listerAgendasExternes, modifierTache, planifierTache, rouvrirTache, terminerTache } from '../../api/tachesApi'
 import Agenda from './Agenda'
 
 vi.mock('../../api/tachesApi', async (importOriginal) => ({
@@ -12,6 +12,7 @@ vi.mock('../../api/tachesApi', async (importOriginal) => ({
   lireAgenda: vi.fn(),
   terminerTache: vi.fn(),
   rouvrirTache: vi.fn(),
+  modifierTache: vi.fn(),
   planifierTache: vi.fn(),
   listerAgendasExternes: vi.fn(),
 }))
@@ -735,6 +736,28 @@ describe('TCH104 — une lecture en échec ne vide rien', () => {
     expect(await screen.findByRole('button', { name: /Devis Settat/ })).toBeInTheDocument()
   })
 
+  it('hors ligne, jamais lu : une phrase calme ; un jour non lu le dit aussi ; au retour, l\'agenda se lit seul', async () => {
+    const reseau = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      lireAgenda.mockRejectedValue(new Error('Network Error'))
+      monter()
+      expect(await screen.findByText("S'affichera au retour du réseau.")).toBeInTheDocument()
+      expect(screen.queryByText('Pas à jour')).toBeNull()
+      lireAgenda.mockResolvedValue({ data: agenda() })
+      reseau.mockReturnValue(true)
+      await act(async () => { window.dispatchEvent(new Event('online')) })
+      expect(await screen.findByRole('button', { name: /Devis Settat/ })).toBeInTheDocument()
+      // le réseau repart, et on change de période : rien d'affirmé sur une période jamais lue
+      lireAgenda.mockRejectedValue(new Error('Network Error'))
+      reseau.mockReturnValue(false)
+      await act(async () => { window.dispatchEvent(new Event('offline')) })
+      fireEvent.click(screen.getByRole('radio', { name: 'Semaine' }))
+      fireEvent.click(screen.getByRole('button', { name: /suivante/i }))
+      expect(await screen.findByText("S'affichera au retour du réseau.")).toBeInTheDocument()
+      expect(screen.queryByText('Rien ce jour-là')).toBeNull()
+    } finally { reseau.mockRestore(); lireAgenda.mockResolvedValue({ data: agenda() }) }
+  })
+
   it('relecture adverse F4 n° 7 — « Planifier ma semaine » sans rien de lu : « Terminer » reste là et quitte le mode', async () => {
     lireAgenda.mockRejectedValueOnce({ response: { status: 503, data: {} } })
     monter('/taches/agenda?vue=semaine&placer=1')
@@ -754,6 +777,8 @@ describe('Raccord F2 — Mes agendas', () => {
     monter()
     const invitation = await screen.findByRole('region', { name: 'Mes agendas' })
     expect(invitation).toHaveTextContent('Ajoute ton agenda pour voir tes rendez-vous ici.')
+    expect(screen.getByRole('tab', { name: 'Mercredi 18 novembre' }).compareDocumentPosition(invitation) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .toBeTruthy() // la journée d'abord, l'invitation dessous
     fireEvent.click(within(invitation).getByRole('button', { name: 'Mes agendas' }))
     expect(await screen.findByText('Réglages iPhone')).toBeInTheDocument()
     expect(screen.getByTestId('adresse')).toHaveTextContent('?etape=calendrier')
@@ -832,6 +857,110 @@ describe('TT-62 — glisser un bloc à la souris change son heure, avec « Annul
     expect(planifierTache).not.toHaveBeenCalled()
   })
 
+  it('lâché dans « Toute la journée » de la Semaine : la tâche perd son heure et change de jour ; un jour férié la reçoit aussi', async () => {
+    souris(true)
+    planifierTache.mockResolvedValue({ data: { geste_id: 'g-2' } })
+    const d = agenda()
+    d.jours[0].ferie = true
+    lireAgenda.mockResolvedValue({ data: d })
+    const { container } = monter('/taches/agenda?vue=semaine')
+    await screen.findAllByRole('button', { name: /Devis Settat/ })
+    const bloc = grille(container).querySelector('.bloc[data-bloc]')
+    geste('dragStart', bloc, 10)
+    const cellule = grille(container).querySelector('[data-journee="2026-11-19"]')
+    expect(geste('dragOver', cellule).defaultPrevented).toBe(true)
+    geste('drop', cellule)
+    await waitFor(() => expect(planifierTache).toHaveBeenCalledTimes(1))
+    expect(planifierTache.mock.calls[0][1]).toMatchObject({ jour_prevu: '2026-11-19', heure_debut: null })
+    expect(within(grille(container).querySelector('[data-journee="2026-11-19"]')).getByText('Devis Settat')).toBeInTheDocument()
+    // et l'inverse : la tâche sans heure se glisse de la rangée vers un créneau du jour férié
+    const puce = within(grille(container).querySelector('[data-journee="2026-11-19"]')).getByRole('button', { name: /Devis Settat/ })
+    geste('dragStart', puce)
+    const colonne = grille(container).querySelector(`.ag-colonne[data-jour="${AUJOURDHUI}"]`)
+    expect(colonne).toHaveClass('repos-col')
+    geste('drop', colonne.querySelector('.ag-creneau-vide[data-m="900"]'))
+    await waitFor(() => expect(planifierTache).toHaveBeenCalledTimes(2))
+    expect(planifierTache.mock.calls[1][1]).toMatchObject({ jour_prevu: AUJOURDHUI, heure_debut: '15:00' })
+  })
+
+  /** Tirer le bas du bloc : pointeur de `de` à `a` (px), la colonne mesure 88 px par heure. */
+  const tirer = (bloc, de, a, fin = 'pointerup') => {
+    mesurer(bloc.closest('.ag-colonne'))
+    const evt = (type, y) => Object.assign(new Event(type, { bubbles: true, cancelable: true }), { clientY: y, button: 0 })
+    fireEvent(bloc.querySelector('.ag-etirer'), evt('pointerdown', de))
+    fireEvent(window, evt('pointermove', a))
+    const dite = bloc.querySelector('.ag-etirer').dataset.duree
+    fireEvent(window, fin === 'Escape' ? Object.assign(new Event('keydown'), { key: 'Escape' }) : evt(fin, a))
+    return dite
+  }
+
+  it('§1.7 — tirer le bas du bloc : durée par pas de 15 min, dite pendant le geste, écrite au lâcher, « Annuler » la remet', async () => {
+    souris(true)
+    modifierTache.mockResolvedValueOnce({ data: { tache: { ...agenda().jours[0].blocs[0], estimation_minutes: 105, lock_version: 9 } } })
+      .mockResolvedValueOnce({ data: {} })
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    const bloc = () => grille(container).querySelector('.bloc[data-bloc]')
+    // 64 px = 44 min : au quart d'heure, 60 + 45
+    expect(tirer(bloc(), 300, 364)).toBe('1 h 45')
+    await waitFor(() => expect(modifierTache).toHaveBeenCalledTimes(1))
+    expect(modifierTache.mock.calls[0][1]).toMatchObject({ estimation_minutes: 105 })
+    expect(within(grille(container)).getByText('10:00 – 11:45')).toBeInTheDocument()
+    expect((await screen.findAllByText(/Durée : 1 h 45/)).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(modifierTache).toHaveBeenCalledTimes(2))
+    expect(modifierTache.mock.calls[1][1]).toEqual({ estimation_minutes: 60, lock_version: 9 })
+    expect(within(grille(container)).getByText('10:00 – 11:00')).toBeInTheDocument()
+  })
+
+  it('§1.7 — jamais sous 15 min ; Échap ou un simple clic n\'écrivent rien ; un refus remet la durée', async () => {
+    souris(true)
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    const bloc = () => grille(container).querySelector('.bloc[data-bloc]')
+    expect(tirer(bloc(), 300, 500, 'Escape')).toBe('3 h 15')
+    tirer(bloc(), 300, 302)
+    expect(modifierTache).not.toHaveBeenCalled()
+    modifierTache.mockRejectedValueOnce(new Error('non'))
+    expect(tirer(bloc(), 300, 20)).toBe('15 min')
+    await waitFor(() => expect(modifierTache.mock.calls[0][1]).toMatchObject({ estimation_minutes: 15 }))
+    expect(await screen.findByText(/La durée n'a pas pu être changée/)).toBeInTheDocument()
+    expect(within(grille(container)).getByText('10:00 – 11:00')).toBeInTheDocument()
+  })
+
+  it('au doigt : tenir un bloc le choisit (« Touche un créneau pour déplacer… »), le créneau touché le pose', async () => {
+    souris(false)
+    planifierTache.mockResolvedValue({ data: { geste_id: 'g-3' } })
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    const bloc = grille(container).querySelector('.bloc[data-bloc]')
+    expect(bloc.querySelector('.ag-etirer')).toBeNull()
+    vi.useFakeTimers()
+    fireEvent(bloc, Object.assign(new Event('pointerdown', { bubbles: true }), { pointerType: 'touch', clientX: 5, clientY: 5 }))
+    act(() => { vi.advanceTimersByTime(600) })
+    expect(screen.getByText('Touche un créneau pour déplacer Devis Settat')).toBeInTheDocument()
+    // le bandeau a poussé la grille : au lever, le clic tombe sur un créneau — il ne pose rien
+    fireEvent.pointerUp(window)
+    fireEvent.click(screen.getByRole('button', { name: 'Placer à 12:00' }))
+    expect(planifierTache).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(400) })
+    vi.useRealTimers()
+    fireEvent.click(screen.getByRole('button', { name: 'Placer à 16:00' }))
+    await waitFor(() => expect(planifierTache.mock.calls[0]?.[1]).toMatchObject({ jour_prevu: AUJOURDHUI, heure_debut: '16:00' }))
+  })
+
+  it('hors ligne : le geste est refusé calmement, rien ne bouge à l\'écran', async () => {
+    souris(true)
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    const reseau = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    tirer(grille(container).querySelector('.bloc[data-bloc]'), 300, 388)
+    expect(await screen.findByText('Possible une fois connecté', { selector: '.ag-erreur' })).toBeInTheDocument()
+    expect(modifierTache).not.toHaveBeenCalled()
+    expect(within(grille(container)).getByText('10:00 – 11:00')).toBeInTheDocument()
+    reseau.mockRestore()
+  })
+
   it('au doigt : le bloc ne se glisse pas', async () => {
     souris(false)
     const { container } = monter()
@@ -841,7 +970,7 @@ describe('TT-62 — glisser un bloc à la souris change son heure, avec « Annul
 })
 
 describe('F15 — jours fériés non saisis', () => {
-  it('une ligne calme en haut de l\'Agenda, avec le lien vers la page où ils se saisissent', async () => {
+  it('une ligne calme sous les jours de la Semaine (maquette), avec le lien vers la page où ils se saisissent', async () => {
     const d = agenda()
     d.feries_manquants = [{ annee: 2027, manque: 'tous' }, { annee: 2028, manque: 'tous' }]
     lireAgenda.mockResolvedValue({ data: d })
@@ -850,6 +979,10 @@ describe('F15 — jours fériés non saisis', () => {
       .toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Saisir les jours fériés' }))
       .toHaveAttribute('href', '/parametres?onglet=notifications')
+    const avis = screen.getByRole('link', { name: 'Saisir les jours fériés' })
+    const jours = screen.getAllByText('À placer', { exact: false })[0]
+    expect(jours.compareDocumentPosition(avis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(document.querySelector('.semaine').compareDocumentPosition(avis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('pas en vue Jour : la grille y commence haut (R2-110)', async () => {
@@ -923,6 +1056,14 @@ describe('une semaine chargée — passage de minuit, chevauchements, férié', 
     expect(within(liste).getAllByRole('button').map((b) => b.textContent)).toEqual(['09:00 – 10:00 · Trois', '09:00 – 10:00 · Quatre'])
     fireEvent.click(within(liste).getByRole('button', { name: /Trois/ }))
     await waitFor(() => expect(screen.getByTestId('adresse').textContent).toContain('tache=302'))
+  })
+
+  it('Mois : un jour passé dit ses faites quand elles n\'étaient pas prévues (la case semblait vide) ; déjà montrées, rien de plus', async () => {
+    const vide = { ouvre: true, ferie: false, toute_la_journee: [], echeances: [], externes: [], blocs: [], sans_heure: [] }
+    servir((d) => ({ ...vide, jour: '2026-11-16', faites_nb: 5, blocs: [{ ...blocDe(d, { id: 1, titre: 'Montrée' }), statut: 'a_faire' }] }))
+    monter('/taches/agenda?vue=mois')
+    const lundi = await screen.findByRole('gridcell', { name: 'Lundi 16 novembre · 1 tâche · 5 faites' })
+    expect(lundi.querySelector('.ag-mj-ech')).toHaveAttribute('data-texte', '5 faites')
   })
 
   it('Mois : un jour férié qui porte des tâches les montre (points et titres)', async () => {

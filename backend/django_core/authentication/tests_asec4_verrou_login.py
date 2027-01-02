@@ -10,12 +10,15 @@ le titulaire depuis une autre IP ne l'est pas ; le superuser suit la même
 règle. Le throttle IP (5/min, couvert ailleurs) est neutralisé par patch, et
 non plus par ``cache.clear()`` qui effacerait aussi les compteurs du plancher.
 """
+from datetime import timedelta
 from unittest import mock
 
 import pyotp
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.utils import timezone
+from freezegun import freeze_time
 from rest_framework.test import APIClient
 
 from apps.parametres.models import CompanyProfile
@@ -120,6 +123,20 @@ class VerrouLoginTests(TestCase):
         # Le titulaire, depuis une autre IP, se connecte normalement.
         r2 = self._post(ip='198.51.100.7', username='asec4_u0', password=_BON)
         self.assertEqual(r2.status_code, 200, r2.data)
+
+    def test_le_verrou_finit_seul_apres_quinze_minutes(self):
+        """Société sans seuil (compte + adresse) et société à trois essais."""
+        depart = timezone.now()
+        for nom, essais in (('asec4_u0', 10), ('asec4_u3', 3)):
+            with self.subTest(nom), freeze_time(depart) as horloge:
+                for _ in range(essais):
+                    self._post(username=nom, password='faux')
+                horloge.tick(timedelta(minutes=14))
+                self.assertEqual(
+                    self._post(username=nom, password=_BON).status_code, 401)
+                horloge.tick(timedelta(minutes=2))
+                r = self._post(username=nom, password=_BON)
+                self.assertEqual(r.status_code, 200, r.data)
 
     def test_plancher_neuf_echecs_ne_verrouille_pas(self):
         for _ in range(9):

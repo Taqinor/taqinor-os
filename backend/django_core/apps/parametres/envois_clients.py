@@ -160,6 +160,7 @@ class Envoi:
             'raison': '',
             'reglage': {'texte': self.reglage, 'lien': self.lien_reglage},
             'textes': [dict(t) for t in self.texte], 'note': self.note,
+            'gabarits': list(self.gabarits),
             'interrupteur': self.interrupteur, 'actif': not coupe,
             **self.lire_etat(company),
             **(_coupe(self.raison_coupe) if coupe else {}),
@@ -276,7 +277,7 @@ def _lignes_automatisation(company):
                     'lien': '/parametres?onglet=automatisations'}],
         'note': ("Peut attendre l'accord d'une personne avant de partir."
                  if regle['avec_accord'] else ''),
-        'interrupteur': False, 'actif': True,
+        'gabarits': [], 'interrupteur': False, 'actif': True,
         **_par_email(company),
     } for regle in regles_qui_ecrivent_au_client(company)]
 

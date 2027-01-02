@@ -8,4 +8,4 @@ Origine : constat F3 du rejeu de la PR 1836. Établi par lecture du code le 02/0
 
 **Déjà tenu par le serveur** (branche `l5-pp/roles-lot2`) : départements et équipes de l'organisation refusent ces comptes en 400, sous le champ `responsable`, `chef` ou `membres`. Celui qui y était déjà n'empêche pas d'enregistrer.
 
-**Pas fait, autres propriétaires.** Les équipes commerciales (`apps/crm/serializers_clients.py::EquipeCommercialeSerializer`) et de terrain (`apps/installations/serializers.py::EquipeSerializer`) s'écrivent depuis le même écran. Leur refus côté serveur n'a pas été vérifié.
+**Pas fait, autres propriétaires.** Les équipes commerciales (`apps/crm/serializers_clients.py::EquipeCommercialeSerializer`) et de terrain (`apps/installations/serializers.py::EquipeSerializer`) s'écrivent depuis le même écran. Joué le 02/01/2027 : leur serveur accepte ces comptes. Demandes : `demande-crm-comptes-portail.md` et `demande-chantiers-equipe-sans-portail.md`.

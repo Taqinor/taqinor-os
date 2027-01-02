@@ -35,9 +35,11 @@ vi.mock('../../../api/gedApi', () => ({
     getAnalytique: vi.fn(() => Promise.resolve({ data: null })),
     getTableauBordSignatures: vi.fn(() => Promise.resolve({ data: null })),
     envoyerLotSignature: vi.fn(() => Promise.resolve({
-      data: { id: 9, libelle: 'Relance 2026', total: 2, nb_envoyes: 2, nb_vus: 0, nb_signes: 0, nb_refuses: 0, nb_erreurs: 0 },
+      data: { id: 9, libelle: 'Relance 2026', total: 2, nb_envoyes: 2, nb_vus: 0, nb_signes: 0, nb_refuses: 0, nb_erreurs: 0,
+        resultats: [{ ok: true, email_envoye: true }, { ok: true, email_envoye: true }] },
     })),
     // WIR204 — PDF signé final (blob) + prolongation d'échéance.
+    preuveDeSignature: vi.fn(() => Promise.resolve({ data: new Blob(), headers: {} })),
     pdfSigneDemande: vi.fn(() => Promise.resolve({
       data: new Blob(['%PDF'], { type: 'application/pdf' }), headers: {},
     })),
@@ -102,7 +104,7 @@ describe('PACT135 ApprobationPage — Envoi en masse', () => {
       expect(gedApi.envoyerLotSignature).toHaveBeenCalledWith({
         modele: '2', libelle: '', csvFile: undefined, clientIds: ['5'],
       })
-      expect(toast.success).toHaveBeenCalledWith('Lot créé : 2/2 demande(s) envoyée(s).')
+      expect(toast.success).toHaveBeenCalledWith('2 demande(s) créée(s) sur 2, 2 courriel(s) parti(s).')
     })
   })
 
@@ -227,12 +229,15 @@ describe('WIR204 ApprobationPage — PDF signé & prolongation d’échéance', 
 const LIEN = 'https://erp.exemple.ma/ged/signature/tok-adoc63/'
 
 describe('ADOC63 ApprobationPage — lien de signature', () => {
-  it('la demande créée affiche Copier le lien de signature', async () => {
+  it.each([
+    [true, 'Le courriel est parti à a@x.ma.'],
+    [false, /Aucun courriel n.est parti\. Copiez ce lien et envoyez-le vous-même/],
+  ])('N1 — courriel parti : %s ; l’écran dit ce qui s’est passé, le lien se copie', async (parti, phrase) => {
     gedApi.createDemandeSignature.mockResolvedValue({
       data: {
         id: 12, document: 4, document_nom: 'Bail.pdf', statut: 'en_attente',
         signataire_nom: 'Client A', signataire_email: 'a@x.ma',
-        token: 'tok-adoc63', lien_signature: LIEN, signataires: [],
+        token: 'tok-adoc63', lien_signature: LIEN, email_envoye: parti, signataires: [],
       },
     })
     gedApi.getDocumentsList.mockResolvedValue({ data: [{ id: 4, nom: 'Bail.pdf' }] })
@@ -253,11 +258,13 @@ describe('ADOC63 ApprobationPage — lien de signature', () => {
     expect(gedApi.createDemandeSignature).toHaveBeenCalledWith({
       document: 4, signataire_nom: 'Client A', signataire_email: 'a@x.ma',
     })
-    const lien = await screen.findByLabelText('Lien de signature')
+    const lien = await screen.findByLabelText('Lien de signature de Client A')
+    expect(screen.getByText(phrase)).toBeInTheDocument()
+    expect(screen.queryByText(/a reçu ce lien/)).toBeNull()
     expect(lien).toHaveValue(LIEN)
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    await userEvent.click(screen.getByRole('button', { name: 'Copier le lien de signature' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Copier le lien de signature de Client A' }))
     expect(writeText).toHaveBeenCalledWith(LIEN)
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lien de signature copié.'))
   })
@@ -414,5 +421,38 @@ describe('AERR65 ApprobationPage — confirmation des gestes irréversibles', ()
     expect(within(boite).getByText(/Contrat 2026-14\.pdf/)).toBeInTheDocument()
     await userEvent.click(within(boite).getByRole('button', { name: 'Garder' }))
     expect(gedApi.annulerDemandeSignature).not.toHaveBeenCalled()
+  })
+})
+
+describe('SIG-3 — le bureau sait où en est chaque signature', () => {
+  const voir = async (demande) => {
+    gedApi.getDemandesSignature.mockResolvedValueOnce({ data: [{
+      id: 9, document: 8, document_nom: 'Contrat.pdf', signataire_nom: '', signataire_email: '', signataires: [],
+      date_demande: '2026-07-01T09:00:00Z', ...demande }] })
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Signatures' }))
+    return (await screen.findAllByText('Contrat.pdf')).map((el) => el.closest('tr')).find(Boolean)
+  }
+  const personne = (nom, statut, plus) => ({ id: nom, nom, role: 'signataire', statut, ...plus })
+
+  it('télécharge la page de preuve d’une demande signée', async () => {
+    const ligne = await voir({ statut: 'signe', signataire_nom: 'Leïla' })
+    await userEvent.click(within(ligne).getByLabelText("Plus d'actions sur la ligne"))
+    await userEvent.click(await screen.findByText('Télécharger la page de preuve'))
+    await waitFor(() => expect(gedApi.preuveDeSignature).toHaveBeenCalledWith(9))
+  })
+
+  it.each([
+    ['refus simple', { statut: 'refuse', signataire_nom: 'Leïla', motif_refus: 'Montant faux' }, 'Montant faux'],
+    ['refus d’un circuit', { statut: 'refuse', signataires: [personne('Leïla', 'signe'),
+      personne('Karim', 'refuse', { motif_refus: 'Montant faux' })] }, 'Karim : Montant faux'],
+    ['circuit en cours', { statut: 'en_attente', signataires: [personne('Leïla', 'signe'), personne('Karim', 'notifie')] },
+      '1 sur 2 ont signé'],
+    ['échéance passée', { statut: 'en_attente', signataire_nom: 'Leïla', expires_at: '2020-03-02T09:00:00Z' },
+      'Lien terminé le 02/03/2020'],
+  ])('%s', async (_cas, demande, phrase) => {
+    const ligne = await voir(demande)
+    expect(within(ligne).getByText(phrase)).toBeInTheDocument()
+    expect(within(ligne).getByText({ refuse: 'Refusée', en_attente: 'En attente' }[demande.statut])).toBeInTheDocument()
   })
 })

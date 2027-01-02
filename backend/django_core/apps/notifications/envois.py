@@ -20,14 +20,15 @@ import logging
 from django.db.models import Q
 from django.utils import timezone
 
-from authentication.selectors import active_companies
+from authentication.selectors import active_companies, peut_se_connecter
 
 from . import services
-from .droits import compte_dans
+from .droits import compte_dans, peut_voir
 from .liens import lien_a_ouvrir
 from .models import (
     Notification, NotificationPreference, PushSubscription)
 from .severity import ACTION_EVENT_TYPES
+from .silence import adresse_push_connue
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,8 @@ logger = logging.getLogger(__name__)
 PARTI, ECHEC, NON_ENVOYE = 'parti', 'echec', 'non_envoye'
 COUPE = 'coupé dans les réglages'
 PAR_L_EMETTEUR = 'e-mail envoyé par ailleurs'
+EN_RAFALE = 'le téléphone a sonné, et un e-mail pareil vient de partir'
+DEJA_SONNE = 'déjà annoncé par une autre ligne du même prospect'
 #: Le message a pu partir : ce canal-là n'est pas retenté.
 INTERROMPU = 'envoi interrompu, résultat inconnu'
 
@@ -59,15 +62,19 @@ def empechement(user, canal):
     if canal == 'push':
         if not services._is_webpush_configured():
             return 'canal non configuré'
-        return '' if PushSubscription.objects.filter(user=user).exists() \
+        return '' if any(map(adresse_push_connue, PushSubscription.objects.filter(
+            user=user).values_list('endpoint', flat=True))) \
             else 'aucun appareil activé'
     return 'canal non configuré'
 
 
 def etat(user, canal, parti):
-    """``(état, motif)`` d'un envoi qui vient d'être tenté."""
+    """``(état, motif)`` d'un envoi qui vient d'être tenté ; ``None`` : il a
+    pu partir, sans réponse."""
     if parti:
         return PARTI, ''
+    if parti is None:
+        return ECHEC, INTERROMPU
     motif = empechement(user, canal)
     return (NON_ENVOYE, motif) if motif else (
         ECHEC, 'refusé par le service d\'envoi')
@@ -106,7 +113,8 @@ def reprise_masquee(resultats, essais=0):
     de la ligne masquée qui en garde la reprise ; ``None`` s'il n'y en a pas
     à prévoir."""
     etats = [v[0] for v in resultats.values()]
-    if PARTI in etats or ECHEC not in etats or essais >= len(PAUSES):
+    if (PARTI in etats or ECHEC not in etats or essais >= len(PAUSES)
+            or any(v[1] == INTERROMPU for v in resultats.values())):
         return None
     maintenant = timezone.now()
     return {
@@ -151,6 +159,25 @@ def _essais(ligne, maintenant):
         return None
     dernier = datetime.datetime.fromisoformat(relais['le'])
     return faits if maintenant - dernier >= PAUSES[faits - 1] else None
+
+
+def prochaine_reprise(ligne):
+    """``{'le', 'canaux', 'essai', 'sur'}`` de la prochaine reprise de
+    ``ligne``, ou ``None`` : vue, portée par un canal, ou abandonnée. Elle
+    attend encore les heures de la personne."""
+    if (not ligne.envois or ligne.read or ligne.vue_le or ligne.terminee_le
+            or ligne.programmee_pour or ligne.archived):
+        return None
+    relais = ligne.envois.get('relais') or {}
+    faits = relais.get('essais', 0)
+    if relais.get('etat') == PARTI or faits >= ESSAIS_MAX:
+        return None
+    le = ligne.created_at + DELAI_RELAIS if not faits else (
+        datetime.datetime.fromisoformat(relais['le']) + PAUSES[faits - 1])
+    canaux = [] if le > ligne.created_at + RELAIS_MAX \
+        else _canaux_a_reprendre(ligne)
+    return {'le': le, 'canaux': canaux, 'essai': faits + 1,
+            'sur': ESSAIS_MAX} if canaux else None
 
 
 def _reprendre(ligne, maintenant):
@@ -207,7 +234,6 @@ def _a_reprendre(maintenant):
         | Q(envois={}) | Q(envois__push__etat=ECHEC)
         | Q(envois__email__etat=ECHEC),
         company__in=active_companies(), envois__isnull=False,
-        recipient__is_active=True,
         created_at__gte=maintenant - RELAIS_MAX,
         created_at__lte=maintenant - DELAI_RELAIS,
         read=False, vue_le__isnull=True, terminee_le__isnull=True,
@@ -218,11 +244,22 @@ def relayer(maintenant=None):
     """NT-42 — balayage ; rend le nombre de lignes relayées."""
     from .heures import fenetre_de
     maintenant = maintenant or timezone.now()
-    relayees = 0
+    relayees, ouvertes = 0, {}
     for ligne in _a_reprendre(maintenant):
-        if ligne.event_type not in A_TOUTE_HEURE and not fenetre_de(
-                ligne.recipient, ligne.company, maintenant).ouverte:
+        if not peut_se_connecter(ligne.recipient):
             continue
+        if ligne.event_type not in A_TOUTE_HEURE:
+            # Un week-end, chaque passage relit toutes les lignes en attente :
+            # la fenêtre se calcule une fois par personne.
+            cle = (ligne.recipient_id, ligne.company_id)
+            if cle not in ouvertes:
+                ouvertes[cle] = fenetre_de(
+                    ligne.recipient, ligne.company, maintenant).ouverte
+            if not ouvertes[cle]:
+                continue
+        if not peut_voir(compte_dans(ligne.recipient, ligne.company),
+                         ligne.event_type, ligne.link):
+            continue  # le droit a été retiré depuis
         try:
             relayees += bool(
                 _reprendre(ligne, maintenant) if ligne.envois

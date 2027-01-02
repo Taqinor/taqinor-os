@@ -24,6 +24,8 @@ import logging
 
 from django.utils import timezone
 
+from .selectors import peut_se_connecter
+
 logger = logging.getLogger(__name__)
 
 # Délai de grâce (jours) entre soft-close et purge autorisée.
@@ -422,10 +424,9 @@ def refus_de_rafraichir(user):
     """
     if user is None:
         return None
-    if not user.is_active:
-        return {'detail': 'Ce compte est désactivé.', 'code': 'compte_ferme'}, 401
-    if user.acces_termine:
-        return {'detail': "L'accès de ce compte est terminé.", 'code': 'compte_ferme'}, 401
+    if not peut_se_connecter(user):
+        raison = "L'accès de ce compte est terminé." if user.is_active else 'Ce compte est désactivé.'
+        return {'detail': raison, 'code': 'compte_ferme'}, 401
     if (not user.is_superuser and user.company is not None
             and not user.company.est_operationnel):
         return {'detail': "L'accès de votre société est suspendu.",

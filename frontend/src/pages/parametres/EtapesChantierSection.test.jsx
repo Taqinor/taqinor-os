@@ -28,6 +28,7 @@ vi.mock('../../api/installationsApi', () => ({
 import installationsApi from '../../api/installationsApi'
 import { ThemeProvider } from '../../design/ThemeProvider'
 import EtapesChantierSection from './EtapesChantierSection'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 function makeStore({
   role = 'admin', role_nom = 'Directeur', permissions = ['passe_outre_directeur'],
@@ -180,6 +181,46 @@ describe('ZB-1 — un doublon de clé se dit une seule fois, sous « Clé »', (
 describe('Étapes chantier au téléphone', () => {
   it('la ligne d’une étape passe à la ligne au lieu d’écraser son nom', async () => {
     await renderSection()
-    expect(screen.getByDisplayValue(ETAPES[0].libelle).parentElement).toHaveClass('flex-wrap')
+    // La boîte du champ (refus sous le champ) s’intercale entre le champ et la ligne.
+    expect(screen.getByDisplayValue(ETAPES[0].libelle).parentElement.parentElement).toHaveClass('flex-wrap')
+  })
+})
+
+describe('Étapes chantier — champ d’une ligne', () => {
+  it('rien sans changement, refus sous le champ, conflit dans les deux sens', async () => {
+    const premiere = ETAPES.find((s) => s.id === 1)
+    let servi = ETAPES
+    installationsApi.getStagesChantier.mockImplementation(async () => ({ data: servi }))
+    await act(async () => {
+      render(
+        <Provider store={makeStore()}>
+          <ThemeProvider><ConfirmProvider><EtapesChantierSection /></ConfirmProvider></ThemeProvider>
+        </Provider>,
+      )
+    })
+    const champ = await screen.findByDisplayValue(premiere.libelle)
+    fireEvent.blur(champ)
+    expect(installationsApi.saveStageChantier).not.toHaveBeenCalled()
+
+    installationsApi.saveStageChantier.mockRejectedValueOnce(Object.assign(new Error('400'), {
+      response: { status: 400, data: { libelle: ['Ce nom est déjà pris.'] } },
+    }))
+    fireEvent.change(champ, { target: { value: 'Mon nom' } })
+    fireEvent.blur(champ)
+    expect(await screen.findByTestId('erreur-libelle')).toHaveTextContent('Ce nom est déjà pris.')
+    expect(champ).toHaveValue('Mon nom')
+    installationsApi.saveStageChantier.mockClear()
+
+    servi = ETAPES.map((s) => (s.id === 1 ? { ...s, libelle: 'Nom du collègue' } : s))
+    fireEvent.blur(champ)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ne pas enregistrer' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Garder ma version' })).toBeNull())
+    expect(installationsApi.saveStageChantier).not.toHaveBeenCalled()
+    expect(champ).toHaveValue('Mon nom')
+
+    fireEvent.blur(champ)
+    fireEvent.click(await screen.findByRole('button', { name: 'Garder ma version' }))
+    await waitFor(() => expect(installationsApi.saveStageChantier)
+      .toHaveBeenCalledWith(1, { libelle: 'Mon nom' }))
   })
 })

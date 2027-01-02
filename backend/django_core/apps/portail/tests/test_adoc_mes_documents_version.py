@@ -11,6 +11,8 @@ Run :
 import itertools
 import json
 import pathlib
+from unittest import mock
+from urllib.parse import quote
 
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -18,6 +20,7 @@ from testkit.time import frozen
 
 from apps.crm.models import Client
 from apps.ged.models import AclGed, Cabinet, Document, DocumentVersion, Folder
+from apps.portail import lien_dossier
 from apps.portail.services import provisionner_compte_portail_client
 from authentication.models import Company
 
@@ -88,6 +91,20 @@ class MesDocumentsVersionTests(TestCase):
         ligne = self.api.get(RACINE).json()['results'][0]
         self.assertEqual(ligne['version_numero'], 3)
         self.assertEqual(ligne['version_date'], v3.created_at.isoformat())
+
+    def test_un_nom_arabe_arrive_avec_son_nom_et_son_extension(self):
+        """FIC-1 — au portail comme au lien « Votre dossier »."""
+        nom = 'عقد الصيانة.pdf'
+        type(self.v2).objects.filter(pk=self.v2.pk).update(filename=nom)
+        lien = lien_dossier.ouvrir(self.co, self.client_crm, None)
+        for adresse in (f'{RACINE}{self.doc.id}/telecharger/',
+                        f'/api/django/public/portail/dossier/{lien.token}/documents/partage/{self.doc.id}/'):
+            with self.subTest(adresse), mock.patch(
+                    'apps.portail.views_client.contenu_diffusable',
+                    return_value=(DocumentVersion.objects.get(pk=self.v2.pk), b'%PDF-1.4', 'application/pdf', None)):
+                r = self.api.get(adresse)
+                self.assertEqual((r.status_code, r['Content-Disposition']),
+                                 (200, f"attachment; filename*=utf-8''{quote(nom)}"))
 
     def test_document_sans_version_null(self):
         nu = Document.objects.create(

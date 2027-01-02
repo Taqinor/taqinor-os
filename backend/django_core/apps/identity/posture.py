@@ -24,7 +24,8 @@ def _safe(fn, default):
 
 def _mfa_pct(company):
     from authentication.models import CustomUser
-    actifs = CustomUser.objects.filter(company=company, is_active=True)
+    from authentication.selectors import peuvent_se_connecter
+    actifs = peuvent_se_connecter(CustomUser.objects.filter(company=company))
     total = actifs.count()
     if not total:
         return 0.0

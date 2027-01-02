@@ -61,7 +61,7 @@
   color: var(--ch-navy-texte);
   box-shadow: 0 16px 36px color-mix(in srgb, var(--ch-navy) 30%, transparent);
 }
-.chantiers-v2 .ch-suivi__lueur { position: absolute; top: 0; right: 0; color: var(--ch-or); }
+.chantiers-v2 .ch-suivi__lueur { position: absolute; top: 0; right: 0; max-height: 100%; color: var(--ch-or); } /* jamais plus haute que la carte */
 .chantiers-v2 .ch-suivi__une-corps { position: relative; display: flex; flex-direction: column; }
 .chantiers-v2 .ch-suivi__bonjour { font-size: 0.875rem; font-weight: 500; line-height: 1.0625rem; color: var(--ch-navy-detail); }
 .chantiers-v2 .ch-suivi__titre {
@@ -255,6 +255,9 @@
 }
 .chantiers-v2 .ch-suivi__nouvelle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 20px; }
 .chantiers-v2 .ch-suivi__nouvelle-date { flex: none; min-width: 3rem; font-size: 0.8125rem; font-weight: 600; color: var(--ch-texte-2); }
+/* MAQ-6 — plus de trois photos : leur propre rangée, jamais une seule perdue sous la date */
+.chantiers-v2 .ch-suivi__vignettes { display: flex; flex-wrap: wrap; gap: 8px; }
+.chantiers-v2 .ch-suivi__vignettes[data-rangee='entiere'] { flex-basis: 100%; }
 .chantiers-v2 .ch-suivi__nouvelle-texte { flex: 1; min-width: 76px; font-size: 0.8125rem; line-height: 1.125rem; }
 .chantiers-v2 .ch-suivi__vignette {
   flex: none;

@@ -17,8 +17,8 @@ import { annoncer, proposerAnnuler } from '../lib/gestes'
 import { lettreCoupee } from '../lib/clavierListe'
 import { useApresCreation } from '../lib/fiche'
 import { accord, useJourCourant } from '../lib/textes'
-import { estEnLigne, useCompteTaches, useEnLigne } from '../lib/enLigne'
-import { BandeauPasAJour } from '../aujourdhui/Sections'
+import { estEnLigne, useCompteTaches, useEnLigne, useRetourReseau } from '../lib/enLigne'
+import { AfficheAuRetour, BandeauPasAJour } from '../aujourdhui/Sections'
 import { ecrireProjetsCache, lireProjetsCache, viderCacheProjetsALaDeconnexion } from '../horsligne/cacheProjets'
 
 /* ============================================================================
@@ -146,6 +146,7 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
   const [erreur, setErreur] = useState('')
   // TT-59 — une lecture ratée en ligne : le bandeau « Pas à jour · Réessayer » (les gestes gardent leur phrase)
   const [echecLecture, setEchecLecture] = useState(false)
+  const [auRetour, setAuRetour] = useState(false) // ouvert sans réseau, rien de gardé sur cet appareil
   const [derniere, setDerniere] = useState('')
   const [pauseOuverte, setPauseOuverte] = useState(false)
   // « Nouveau projet » de la palette arrive par `?nouveau=1` : la feuille s'ouvre, le paramètre part à la fermeture
@@ -178,11 +179,12 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
       setEnPause(pauseLus)
       setErreur('')
       setEchecLecture(false)
+      setAuRetour(false)
       setDerniere(new Date().toTimeString().slice(0, 5))
       luDuServeur.current = true
       setLu(true)
       ecrireProjetsCache(userId, societe, 'liste', { actifs: actifsLus, enPause: pauseLus, constat: constatLu })
-    } catch (err) {
+    } catch {
       // la liste déjà à l'écran reste : on dit seulement que le rafraîchissement a échoué ; sans rien à l'écran, la
       // dernière liste LUE du compte (cache) tient lieu de lecture — jamais un écran « vide » inventé
       const cache = luDuServeur.current ? null : lireProjetsCache(userId, societe, 'liste')
@@ -190,7 +192,8 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
       // perdue… » ne la double pas quand une liste (déjà lue, ou la dernière gardée) est à l'écran
       const listeAEcran = luDuServeur.current || Boolean(cache?.donnees)
       setEchecLecture(estEnLigne())
-      setErreur(estEnLigne() || listeAEcran ? '' : frenchError(err, 'La liste n\'a pas pu être mise à jour. Réessaie.'))
+      setErreur('')
+      setAuRetour(!estEnLigne() && !listeAEcran)
       if (cache?.donnees) {
         setActifs(cache.donnees.actifs ?? [])
         setEnPause(cache.donnees.enPause ?? [])
@@ -205,6 +208,7 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement à l'ouverture de l'écran (D-ENF22)
   useEffect(() => { lire() }, [lire])
+  useRetourReseau(lire)
   useApresCreation(lire) // une liste collée crée des projets : ils s'affichent sans recharger
   useEffect(() => viderCacheProjetsALaDeconnexion(), [])
 
@@ -348,7 +352,7 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
 
   const actifsOrdonnes = useMemo(() => ordonnerParPriorite(actifs), [actifs])
   return {
-    aujourdhui, actifs, actifsOrdonnes, enPause, constat, charge, lu, erreur, echecLecture, derniere, relire: lire, pauseOuverte, setPauseOuverte, asupprimer, setAsupprimer,
+    aujourdhui, actifs, actifsOrdonnes, enPause, constat, charge, lu, erreur, echecLecture, auRetour, derniere, relire: lire, pauseOuverte, setPauseOuverte, asupprimer, setAsupprimer,
     vide: lu && actifs.length === 0 && enPause.length === 0,
     surAction, poserPriorite, supprime, ouvrir, setNouveau, actionsEcran, feuilleNouveau,
   }
@@ -359,7 +363,7 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
 export function CorpsListeProjets({ liste, ouvertId = null, compact = false }) {
   const {
     aujourdhui, actifs, actifsOrdonnes, enPause, constat, charge, erreur, vide, pauseOuverte, setPauseOuverte, asupprimer, setAsupprimer,
-    surAction, poserPriorite, supprime, ouvrir, setNouveau, echecLecture, derniere, relire,
+    surAction, poserPriorite, supprime, ouvrir, setNouveau, echecLecture, auRetour, derniere, relire,
   } = liste
   const enLigne = useEnLigne()
   const groupes = groupesDePriorite(actifsOrdonnes)
@@ -367,6 +371,7 @@ export function CorpsListeProjets({ liste, ouvertId = null, compact = false }) {
   return (
     <>
       {echecLecture && enLigne ? <BandeauPasAJour derniere={derniere} onReessayer={relire} /> : null}
+      {auRetour && !enLigne ? <AfficheAuRetour /> : null}
       {erreur ? <p className="ep-alerte-ligne" role="alert">{erreur}</p> : null}
       <ChargementTardif actif={!charge} />
       {!compact && actifs.length > 0 && constat ? <p className="ep-constat chiffres">{constatTexte(constat)}</p> : null}

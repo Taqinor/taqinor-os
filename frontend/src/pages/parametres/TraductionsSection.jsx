@@ -13,12 +13,13 @@
 import { useSelector } from 'react-redux'
 import { useHasPermission, useHasRole } from '../../hooks/useHasPermission'
 import { useEffect, useMemo, useState } from 'react'
-import { RotateCcw, Save, CheckCircle2, Search, X } from 'lucide-react'
+import { RotateCcw, Search, X } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
 import { CATALOGS, LOCALES, useI18n } from '../../i18n'
-import { Card, CardContent, Input, IconButton, Button, Spinner, Badge } from '../../ui'
+import { Card, CardContent, Input, IconButton, Spinner, Badge } from '../../ui'
 import { useResultatEnregistrement } from './enregistrement'
-import { EtatEnregistrement, PhraseLectureSeule } from './SectionEnregistrement'
+import { BoutonEnregistrer, PhraseLectureSeule } from './SectionEnregistrement'
+import { direValeur, useEcritureSure } from './ecrituresConcurrentes'
 import useDirtyGuard from '../../ui/useDirtyGuard'
 
 // Libellés des colonnes de langue (ordre d'affichage = ordre du cadre N93).
@@ -53,6 +54,19 @@ function staticValue(locale, key) {
   return cat[key] ?? CATALOGS.fr[key] ?? key
 }
 
+// { locale: { clé: valeur } } → { 'locale:clé': valeur }, la forme des brouillons.
+const aPlat = (overrides) => Object.fromEntries(Object.entries(overrides ?? {})
+  .flatMap(([loc, cles]) => Object.entries(cles).map(([k, v]) => [`${loc}:${k}`, v])))
+const sans = (objet, cle) => {
+  const copie = { ...objet }
+  delete copie[cle]
+  return copie
+}
+const decouper = (dk) => {
+  const idx = dk.indexOf(':')
+  return { locale: dk.slice(0, idx), key: dk.slice(idx + 1) }
+}
+
 export default function TraductionsSection() {
   const { setOverrides } = useI18n()
   // overrides = { locale: { key: value } } enregistrées pour la société.
@@ -66,7 +80,8 @@ export default function TraductionsSection() {
   const roleNom = useSelector((s) => s.auth.role_nom)
   const peutModifier = palierEcriture && (porteLeDroit || !roleNom)
   const { resultat, reussir, echouer } = useResultatEnregistrement(drafts)
-  const saved = Boolean(resultat?.ok)
+  const verifier = useEcritureSure()
+  const [refus, setRefus] = useState({}) // { 'locale:clé': phrase du serveur }
   const [q, setQ] = useState('')
 
   useEffect(() => {
@@ -88,13 +103,14 @@ export default function TraductionsSection() {
   const isOverridden = (locale, key) =>
     !!(overrides?.[locale] && Object.prototype.hasOwnProperty.call(overrides[locale], key))
 
-  const setCell = (locale, key, value) =>
+  const setCell = (locale, key, value) => {
     setDrafts(d => ({ ...d, [`${locale}:${key}`]: value }))
+    setRefus(r => sans(r, `${locale}:${key}`))
+  }
 
   // Réinitialiser une cellule = supprimer la surcharge (valeur vide au bulk) et
   // reposer le brouillon sur la valeur statique.
-  const resetCell = (locale, key) =>
-    setDrafts(d => ({ ...d, [`${locale}:${key}`]: '' }))
+  const resetCell = (locale, key) => setCell(locale, key, '')
 
   // Filtre : clé OU l'une des valeurs (statiques/surcharges) contient la requête.
   const filteredGroups = useMemo(() => {
@@ -107,17 +123,40 @@ export default function TraductionsSection() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `cellValue` dépend de drafts/overrides, recalcul quand ils changent (D-ENF22)
   }, [q, drafts, overrides])
 
-  const dirtyCount = Object.keys(drafts).length
+  // Une cellule revenue à ce qui a été lu n'est pas un changement.
+  const lus = aPlat(overrides)
+  const depart = (dk) => {
+    const { locale, key } = decouper(dk)
+    return lus[dk] ?? staticValue(locale, key)
+  }
+  const modifs = Object.fromEntries(Object.entries(drafts).filter(
+    ([dk, v]) => v !== depart(dk) && !(v === '' && lus[dk] === undefined)))
+  const dirtyCount = Object.keys(modifs).length
   useDirtyGuard(dirtyCount > 0)
+
+  const nomDe = (dk) => {
+    const { locale, key } = decouper(dk)
+    return `${key} (${LOCALE_LABELS[locale]})`
+  }
+  const changements = Object.entries(modifs).map(([dk, v]) => ({
+    cle: dk, nom: nomDe(dk), avant: direValeur(depart(dk)),
+    apres: v === '' ? 'texte par défaut' : direValeur(v),
+  }))
 
   const save = async () => {
     if (dirtyCount === 0) return
     setSaving(true)
+    setRefus({})
+    let items = []
     try {
-      const items = Object.entries(drafts).map(([dk, value]) => {
-        const idx = dk.indexOf(':')
-        return { locale: dk.slice(0, idx), key: dk.slice(idx + 1), value }
+      const changes = await verifier({
+        lire: () => parametresApi.getTranslationOverrides()
+          .then(r => aPlat(r.data?.overrides)),
+        lu: lus, saisi: modifs,
+        noms: Object.fromEntries(Object.keys(modifs).map(dk => [dk, nomDe(dk)])),
       })
+      if (!changes) return
+      items = Object.entries(changes).map(([dk, value]) => ({ ...decouper(dk), value }))
       const res = await parametresApi.saveTranslationOverrides(items)
       const fresh = res.data?.overrides ?? {}
       setOverridesLocal(fresh)
@@ -125,7 +164,17 @@ export default function TraductionsSection() {
       // Effet immédiat : le provider i18n adopte les nouvelles surcharges.
       setOverrides(fresh)
       reussir()
-    } catch (e) { echouer(e) } finally { setSaving(false) }
+    } catch (e) {
+      // Le serveur nomme la ligne envoyée par son rang dans `items`.
+      const lignes = e?.response?.data?.items
+      if (Array.isArray(lignes)) {
+        setRefus(Object.fromEntries(items.flatMap((item, i) => {
+          const phrase = [Object.values(lignes[i] ?? {})].flat(2).join(' ')
+          return phrase ? [[`${item.locale}:${item.key}`, phrase]] : []
+        })))
+      }
+      echouer(e)
+    } finally { setSaving(false) }
   }
 
   return (
@@ -207,6 +256,11 @@ export default function TraductionsSection() {
                               aria-label={`Traduction ${LOCALE_LABELS[loc]} de ${key}`}
                               onChange={e => setCell(loc, key, e.target.value)}
                             />
+                            {refus[`${loc}:${key}`] && (
+                              <p role="alert" data-testid={`erreur-${loc}:${key}`} className="mt-0.5 text-xs text-destructive">
+                                {refus[`${loc}:${key}`]}
+                              </p>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -217,22 +271,11 @@ export default function TraductionsSection() {
             </Card>
           ))}
 
-          {/* Barre d'enregistrement (collante en bas de la section) */}
-          <div className="sticky bottom-0 z-10 -mx-1 flex items-center gap-3 border-t border-border bg-background/95 px-1 py-3 backdrop-blur">
-            {peutModifier && <Button type="button" onClick={save} loading={saving}
-              disabled={saving || dirtyCount === 0}
-              variant={saved ? 'success' : 'default'}>
-              {saved
-                ? <><CheckCircle2 className="size-4" aria-hidden="true" /> Enregistré !</>
-                : <><Save className="size-4" aria-hidden="true" /> Enregistrer{dirtyCount ? ` (${dirtyCount})` : ''}</>}
-            </Button>}
-            {!saved && <EtatEnregistrement resultat={resultat} />}
-            {dirtyCount > 0 && (
-              <span className="text-xs text-muted-foreground">
-                {dirtyCount} modification{dirtyCount > 1 ? 's' : ''} non enregistrée{dirtyCount > 1 ? 's' : ''}.
-              </span>
-            )}
-          </div>
+          {peutModifier && (
+            <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
+              modifie={dirtyCount > 0} changements={changements}
+              onAnnuler={() => { setDrafts({}); setRefus({}) }} />
+          )}
         </>
       )}
     </>

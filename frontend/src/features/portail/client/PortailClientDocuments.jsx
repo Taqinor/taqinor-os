@@ -4,6 +4,8 @@ import portailApi from '../../../api/portailApi'
 import {
   Button, Card, EmptyState, Input, Spinner,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
+import { RetourGeste } from './SuiteDuGeste'
 import { formatDate } from '../../../lib/format'
 import { photoReduite, SANS_REPONSE } from '../../lien/envoi'
 import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
@@ -87,10 +89,7 @@ export default function PortailClientDocuments() {
 
   if (erreur) {
     return (
-      <EmptyState
-        title="Documents indisponibles"
-        description="Vos documents n’ont pas pu être chargés. Réessayez plus tard."
-      />
+      <EchecChargement title="Documents indisponibles" quoi="Vos documents n’ont pas pu être chargés." />
     )
   }
 
@@ -156,12 +155,7 @@ export default function PortailClientDocuments() {
             <input type="file" aria-label="Fichier"
                    onChange={(e) => setFichier(e.target.files?.[0] ?? null)} />
           </label>
-          {messageDepot ? (
-            <p className="text-sm text-emerald-600" role="status">{messageDepot}</p>
-          ) : null}
-          {erreurDepot ? (
-            <p className="text-sm text-destructive" role="alert">{erreurDepot}</p>
-          ) : null}
+          <RetourGeste ok={messageDepot} erreur={erreurDepot} />
           <Button type="submit" disabled={envoi || !fichier}>
             {envoi ? 'Envoi…' : 'Déposer'}
           </Button>

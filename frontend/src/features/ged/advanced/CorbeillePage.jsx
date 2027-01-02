@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, toast,
+  Button, Dialog, DialogHeader, DialogTitle, DialogFooter, toast,
 } from '../../../ui'
 import NomDeFichier from '../../../ui/NomDeFichier'
 import { formatDateTime } from '../../../lib/format'
@@ -19,6 +19,7 @@ import { errMessage, toutesLesPages } from './shared.js'
 import { useDroitGed } from '../droits'
 import { CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
 import { toastSiMuet } from '../listesGed'
+import ContenuFenetre from '../ContenuFenetre'
 
 function unpage(data) {
   if (Array.isArray(data)) return data
@@ -124,7 +125,7 @@ export default function CorbeillePage() {
       />
       {purge && (
         <Dialog open onOpenChange={(o) => !o && setPurge(null)}>
-          <DialogContent>
+          <ContenuFenetre>
             <DialogHeader>
               <DialogTitle>Supprimer définitivement ?</DialogTitle>
             </DialogHeader>
@@ -138,7 +139,7 @@ export default function CorbeillePage() {
                 Supprimer définitivement
               </Button>
             </DialogFooter>
-          </DialogContent>
+          </ContenuFenetre>
         </Dialog>
       )}
     </>

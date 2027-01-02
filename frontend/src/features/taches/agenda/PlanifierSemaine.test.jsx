@@ -60,7 +60,7 @@ describe('TCH106 — PlanifierSemaine', () => {
     expect(within(jours).getByRole('button', { name: 'mar. 17 · 2 tâches · 1 h 15 sur 3 h' })).toHaveAttribute('aria-current', 'date')
     expect(within(jours).getByRole('button', { name: 'dim. 22 · non travaillé' })).toBeEnabled()
     expect(screen.getByRole('button', { name: /Préparer formation/ })).toBeInTheDocument()
-    expect(screen.getByText('● Équipe (1)')).toBeInTheDocument()
+    expect(screen.getByText('Équipe (1)').previousElementSibling).toHaveClass('point') // un point de SA couleur, jamais un « ● » de texte (noir)
   })
 
   it('R3-122 — sept colonnes sur UNE rangée : un week-end vide est étroit (72 px), un week-end qui porte une tâche garde une colonne entière', () => {

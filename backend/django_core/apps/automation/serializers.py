@@ -400,9 +400,8 @@ class ApprovalRequestSerializer(SameCompanyFKSerializerMixin,
     @extend_schema_field(serializers.IntegerField())
     def get_approvals_count(self, obj):
         from .models import ApprovalDecision
-        return obj.decisions.filter(
-            decision=ApprovalDecision.Decision.APPROVE,
-        ).values('decided_by_id').distinct().count()
+        return len({d.decided_by_id for d in obj.decisions.all()
+                    if d.decision == ApprovalDecision.Decision.APPROVE})
 
 
 class ApprovalDelegationSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,

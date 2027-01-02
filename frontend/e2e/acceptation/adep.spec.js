@@ -258,7 +258,7 @@ etape('P1.13', ['ADEP40'], async ({ page }) => {
     expect((await exporterRapport(request)).image, 'témoin sans logo : aucune image').toBe(false)
 
     // Téléversement par le VRAI écran Paramètres › Société & identité.
-    await page.goto('/parametres')
+    await page.goto('/parametres?onglet=societe')
     const zone = page.getByText('Affiché en en-tête du PDF').locator('..')
     const [rep] = await Promise.all([
       page.waitForResponse((r) => /\/parametres\/upload-logo\/$/.test(r.url())),

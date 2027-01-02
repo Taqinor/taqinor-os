@@ -44,7 +44,7 @@ const ouvrir = () => render(<MemoryRouter><NotificationsPreferences /></MemoryRo
 beforeEach(() => {
   notificationsApi.getPreferences.mockResolvedValue({ data: LISTE })
   lireCanaux.mockResolvedValue(CANAUX)
-  const societe = { societe_debut: '08:30', societe_fin: '19:00' }
+  const societe = { societe_debut: '08:30', societe_fin: '19:00', a_toute_heure: ['une alerte de sécurité', 'un nouveau prospect'] }
   const heures = (corps) => ({ data: {
     ...societe, debut: corps.debut || '08:30', fin: corps.fin || '19:00',
     personnelles: Boolean(corps.debut) } })
@@ -182,7 +182,7 @@ describe('Réglages en panne (NT-23)', () => {
 describe('Mes heures calmes (NT-40)', () => {
   it('partent de celles de la société, se changent en deux gestes et s’annulent', async () => {
     ouvrir()
-    expect(await screen.findByText(/Heures calmes : de 19 h à 8 h 30/)).toBeInTheDocument()
+    expect(await screen.findByText(/Heures calmes : de 19 h à 8 h 30.*sauf une alerte de sécurité et un nouveau prospect\./)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Changer mes heures' }))
     const debut = screen.getByRole('combobox', { name: 'Me prévenir de' })
     expect(within(debut).getAllByRole('option')[0]).toHaveTextContent('8 h 30')
@@ -285,5 +285,20 @@ describe('Lu par un lecteur d’écran', () => {
     expect(await screen.findByRole('button', { name: 'Annuler : Stock bas coupé sur mes appareils' }))
       .toBeInTheDocument()
     expect(screen.getAllByRole('status')[0]).toHaveTextContent('Enregistré : Stock bas coupé sur mes appareils')
+  })
+})
+
+describe('« Mes notifications » au clavier (NT-37)', () => {
+  it('un bouton qui disparaît laisse le focus sur sa ligne', async () => {
+    const recues = [{ ...LISTE[0], recues_7_jours: 4 }, { ...LISTE[2], recues_7_jours: 2 }]
+    notificationsApi.getPreferences.mockResolvedValue({ data: recues })
+    notificationsApi.regler.mockResolvedValue({
+      data: [{ ...recues[0], push: false }, recues[1]] })
+    ouvrir()
+    const couper = await screen.findByRole('button', { name: 'Couper : Devis accepté' })
+    couper.focus()
+    fireEvent.keyDown(couper, { key: 'Enter' })
+    fireEvent.click(couper)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Couper : Stock bas' })).toHaveFocus())
   })
 })

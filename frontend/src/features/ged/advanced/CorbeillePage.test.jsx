@@ -157,7 +157,7 @@ describe('DT-04 LiensOuvertsPage', () => {
   it('DT-03 — un dépôt sans date en reçoit une ; un jour passé est refusé', async () => {
     renderLiens()
     await screen.findByText('Liens ouverts · 2')
-    await userEvent.click(screen.getAllByRole('button', { name: 'Changer la date de fin : Dossier « Pièces clients »' })[0])
+    await userEvent.click(screen.getAllByRole('button', { name: 'Donner une date de fin : Dossier « Pièces clients »' })[0])
     const fenetre = await screen.findByRole('dialog')
     await userEvent.click(within(fenetre).getByRole('radio', { name: 'Autre date' }))
     const jour = within(fenetre).getByLabelText('Dernier jour du lien')

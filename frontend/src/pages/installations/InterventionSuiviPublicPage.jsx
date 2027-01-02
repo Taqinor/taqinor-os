@@ -8,16 +8,14 @@
  * un jeton inconnu/expiré donne un message FRANÇAIS (jamais du JSON brut), et
  * le payload est celui du serveur — aucune donnée interne, aucun coût.
  */
-import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Check, Clock, ShieldCheck } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 // VX75 — tout horodatage passe par lib/format.js (jamais un toLocaleString nu).
 import { dateHeureMaroc, formatNumber } from '../../lib/format'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import PageBilingue from '../../features/lien/PageBilingue'
+import LienMort from '../../features/lien/LienMort'
 import { useT } from '../../features/lien/langueLien'
-import { useSuivreFocus } from '../../features/lien/useSuivreFocus'
 import { usePagePublique } from './usePagePublique'
 import SuiviClient from '../../features/installations/client/SuiviClient'
 import PanneClient from '../../features/installations/client/PanneClient'
@@ -86,7 +84,7 @@ function PageDuLien() {
   }
 
   // PT-18 — lien expiré ou inconnu : la même page neutre, et un bouton.
-  if (etat === 'invalide') return <LienMort token={token} marque={marque} />
+  if (etat === 'invalide') return <LienIntervention token={token} marque={marque} />
 
   // ACHT1371 — le suivi du chantier (clé additive `suivi_client`) quand il est servi.
   // ACHT1406 écart 2 — plus de bloc « Votre intervention » (absent de la maquette) :
@@ -116,57 +114,12 @@ function PageDuLien() {
   )
 }
 
-/* PT-18 (maquette Portail-TelLienExpire) — un appui demande un nouveau lien ; aucun
-   numéro n'est saisi. La page ne sait pas, et ne dit pas, si le dossier est reconnu. */
-function LienMort({ token, marque }) {
-  const t = useT()
-  const [envoi, setEnvoi] = useState('repos') // repos | encours | envoyee | echec
-  const zone = useSuivreFocus(envoi === 'envoyee')
-
-  const demander = async () => {
-    setEnvoi('encours')
-    try {
-      await installationsApi.demanderNouveauLienPublic(token)
-      setEnvoi('envoyee')
-    } catch {
-      setEnvoi('echec')
-    }
-  }
-
+// Lien mort : l'écran partagé, sous l'en-tête de l'intervention.
+function LienIntervention({ token, marque }) {
   return (
     <main className="chantiers-v2 ch-suivi">
-      <EnteteRefus marque={marque} />
-      <section ref={zone} className="ch-suivi__carte ch-suivi__lien-mort" aria-label={t('Lien expiré')}>
-        <span className="ch-suivi__lien-mort-icone">
-          {envoi === 'envoyee' ? <Check size={30} aria-hidden="true" /> : <Clock size={30} aria-hidden="true" />}
-        </span>
-        {envoi === 'envoyee' ? (
-          <div role="status" data-suite="" tabIndex={-1}>
-            <h1 className="ch-suivi__lien-mort-titre">{t('Merci')}</h1>
-            <p>{t('Si ce lien est reconnu, la personne qui suit votre dossier est prévenue et vous renvoie un lien.')}</p>
-            <p>{t('Un lien plus récent vous a peut-être déjà été envoyé : regardez vos derniers messages.')}</p>
-          </div>
-        ) : (
-          <>
-            <h1 className="ch-suivi__lien-mort-titre">{t("Ce lien n'est plus valide")}</h1>
-            <p role="alert">{t('Il est trop ancien ou incomplet. Votre dossier, lui, ne change pas.')}</p>
-            <button type="button" className="ch-suivi__confirmer" disabled={envoi === 'encours'} onClick={demander}>
-              {t(envoi === 'encours' ? 'Envoi…' : 'Demander un nouveau lien')}
-            </button>
-            {envoi === 'echec' && (
-              <p role="alert">{t("Votre demande n'est pas partie. Réessayez dans un instant.")}</p>
-            )}
-            <p className="ch-suivi__lien-mort-suite">
-              {t('Si votre dossier est reconnu, la personne qui le suit reçoit la demande et vous renvoie un lien.')}
-            </p>
-          </>
-        )}
-      </section>
-      <p className="ch-suivi__lien-mort-note">
-        <ShieldCheck size={20} aria-hidden="true" />
-        <span>{t('Le nouveau lien part au numéro déjà noté dans votre dossier. Aucun numéro ne vous est demandé ici.')}</span>
-      </p>
-      <p className="ch-suivi__lien-mort-suite">{t('Vous pouvez aussi répondre au message qui vous a apporté ce lien.')}</p>
+      <LienMort demander={() => installationsApi.demanderNouveauLienPublic(token)}
+        entete={<EnteteRefus marque={marque} />} />
     </main>
   )
 }

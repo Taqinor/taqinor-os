@@ -11,6 +11,7 @@ from unittest import mock
 
 import pyotp
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.hashers import get_hasher, make_password
 from django.core.cache import cache
 from django.db import transaction
@@ -26,7 +27,9 @@ from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
 from authentication import invitations, lien_mot_de_passe as liens
 from authentication.device import DUREE_CONFIANCE_JOURS
 from authentication.models import Company, LienMotDePasse, UserSession
-from authentication.selectors import basculer_acces_comptes
+from authentication.selectors import (
+    basculer_acces_comptes, peut_se_connecter, peuvent_se_connecter,
+)
 
 User = get_user_model()
 
@@ -537,6 +540,9 @@ class DebitEtDiscretionTests(_Societe):
                  for nom in ('cible', 'personne', 'cible', 'x', 'y', 'cible', 'personne')]
         ailleurs = self._poster('token/', {'username': 'cible', 'password': MDP}, '10.1.0.2')
         self.assertEqual(codes, [401] * 5 + [429] * 2)
+        refus = self._poster('token/', {'username': 'cible', 'password': MDP})
+        self.assertEqual(refus.status_code, 429)
+        self.assertTrue(1 <= int(refus['Retry-After']) <= 60, refus['Retry-After'])
         self.assertEqual(ailleurs.status_code, 200)
 
     def test_oubli_et_invitation_trente_appels_par_heure_et_par_adresse(self):
@@ -552,7 +558,10 @@ class DebitEtDiscretionTests(_Societe):
             self.assertNotIn(429, codes)
             for chemin, corps in appels + [
                     ('auth/mot-de-passe-oublie/choisir/', {'jeton': jeton, 'mot_de_passe': MDP})]:
-                self.assertEqual(self._poster(chemin, corps).status_code, 429, chemin)
+                refus = self._poster(chemin, corps)
+                self.assertEqual(refus.status_code, 429, chemin)
+                # L'attente que l'écran dit : au plus l'heure de la limite.
+                self.assertTrue(1 <= int(refus['Retry-After']) <= 3600, chemin)
             self.assertEqual(self._poster(*appels[0], ip='10.1.0.2').status_code, 200)
 
     @staticmethod
@@ -607,3 +616,65 @@ class DebitEtDiscretionTests(_Societe):
             for adresse in ('partagee@x.ma', 'jamais-vue@x.ma')]
         self.assertEqual([r.status_code for r in reponses], [201, 201])
         self.assertNotIn('voisin', reponses[0].content.decode())
+
+
+class PeutSeConnecterTests(_Societe):
+    """La règle publique, état par état : sur un compte, et en requête."""
+
+    def _dit(self, compte, attendu):
+        compte = User.objects.get(pk=compte.pk)
+        self.assertIs(peut_se_connecter(compte), attendu)
+        self.assertIs(peuvent_se_connecter().filter(pk=compte.pk).exists(), attendu)
+        de_la_societe = peuvent_se_connecter(User.objects.filter(company=self.co))
+        self.assertIs(de_la_societe.filter(pk=compte.pk).exists(), attendu)
+
+    def _cible(self, **champs):
+        User.objects.filter(pk=self.cible.pk).update(**champs)
+        return self.cible
+
+    def test_compte_actif(self):
+        self._dit(self.cible, True)
+
+    def test_compte_desactive(self):
+        self._dit(self._cible(is_active=False), False)
+
+    def test_acces_termine_hier(self):
+        self._dit(self._cible(acces_jusquau=timezone.localdate() - timedelta(days=1)), False)
+
+    def test_dernier_jour_d_acces(self):
+        self._dit(self._cible(acces_jusquau=timezone.localdate()), True)
+
+    def test_acces_qui_finit_demain(self):
+        self._dit(self._cible(acces_jusquau=timezone.localdate() + timedelta(days=1)), True)
+
+    def test_desactive_avec_un_acces_encore_ouvert(self):
+        self._dit(self._cible(
+            is_active=False, acces_jusquau=timezone.localdate() + timedelta(days=1)), False)
+
+    def test_bloque_pour_quinze_minutes(self):
+        """Le blocage finit seul : la personne garde son travail et ses messages."""
+        self._dit(self._cible(locked_until=timezone.now() + timedelta(minutes=15)), True)
+
+    def test_invite_sans_mot_de_passe(self):
+        self._dit(User.objects.get(pk=self.ids['invitee']), True)
+
+    def test_personne(self):
+        self.assertIs(peut_se_connecter(None), False)
+        self.assertIs(peut_se_connecter(AnonymousUser()), False)
+
+    def test_un_administrateur_a_l_acces_termine_n_est_plus_propose(self):
+        """Ceux que l'application prévient ou nomme comme administrateurs."""
+        self.assertIn(self.second, User.admins_actifs_qs(self.co))
+        User.objects.filter(pk=self.second.pk).update(
+            acces_jusquau=timezone.localdate() - timedelta(days=1))
+        self.assertNotIn(self.second, User.admins_actifs_qs(self.co))
+
+    def test_l_organigramme_ne_montre_plus_un_acces_termine(self):
+        from apps.roles.selectors import organisation_societe
+
+        def montre():
+            return 'second' in str(organisation_societe(self.co))
+        self.assertTrue(montre())
+        User.objects.filter(pk=self.second.pk).update(
+            acces_jusquau=timezone.localdate() - timedelta(days=1))
+        self.assertFalse(montre())

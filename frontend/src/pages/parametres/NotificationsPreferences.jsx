@@ -8,6 +8,7 @@ import Canaux from '../../features/notifications/reglages/Canaux'
 import Heures from '../../features/notifications/reglages/Heures'
 import JamaisOuvertes from '../../features/notifications/reglages/JamaisOuvertes'
 import RecuSemaine from '../../features/notifications/reglages/RecuSemaine'
+import useFocusGarde from '../../features/notifications/useFocusGarde'
 import Famille from '../../features/notifications/reglages/Famille'
 import {
   chercher, parFamille, pourAnnuler,
@@ -77,8 +78,11 @@ export default function NotificationsPreferences() {
   const familles = useMemo(
     () => chercher(parFamille(types), recherche), [types, recherche])
 
+  const racine = useRef(null)
+  useFocusGarde(racine, 'li')
+
   return (
-    <div className="page space-y-4">
+    <div className="page space-y-4" ref={racine}>
       <PageHeader title="Mes notifications"
                   subtitle="Les changements s’enregistrent au moment du geste." />
       <div role="status" className={enregistre

@@ -1,19 +1,20 @@
 /* L'enveloppe commune des fenêtres de la bibliothèque : l'en-tête, et le pied
    « Fermer » des fenêtres de consultation. */
 import {
-  Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+  Button, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '../../ui'
+import ContenuFenetre from './ContenuFenetre'
 
 export function Fenetre({ titre, description, onClose, children }) {
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]">
+      <ContenuFenetre className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]">
         <DialogHeader>
           <DialogTitle>{titre}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {children}
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

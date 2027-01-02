@@ -83,7 +83,7 @@ function Gestes({ lien, onCopier, onCouper, onDate, peutCouper }) {
         </Button>
       )}
       {onDate && (
-        <Button size="sm" variant="outline" aria-label={`Changer la date de fin : ${lien.titre}`} onClick={() => onDate(lien)}>
+        <Button size="sm" variant="outline" aria-label={`${lien.fin ? 'Changer la date' : 'Donner une date'} de fin : ${lien.titre}`} onClick={() => onDate(lien)}>
           <CalendarClock className="size-4" aria-hidden="true" /> {lien.fin ? 'Changer la date' : 'Donner une date'}
         </Button>
       )}

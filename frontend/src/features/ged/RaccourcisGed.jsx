@@ -21,7 +21,7 @@ function Groupe({ titre, icone, children }) {
 
 function Lien({ nom, onClick }) {
   return (
-    <button type="button" aria-label={nom} className="flex min-h-6 min-w-0 max-w-full items-center text-left text-sm hover:underline" onClick={onClick}>
+    <button type="button" aria-label={nom} className="flex min-h-6 min-w-0 max-w-full max-md:min-h-11 items-center text-left text-sm hover:underline" onClick={onClick}>
       <NomDeFichier nom={nom} />
     </button>
   )

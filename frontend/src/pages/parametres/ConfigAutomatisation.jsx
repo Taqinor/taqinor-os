@@ -55,7 +55,7 @@ export default function ConfigAutomatisation({ type, texte, onChange, placeholde
     onChange(Object.keys(suite).length ? JSON.stringify(suite, null, 2) : '')
   }
   return (
-    <div className="flex min-w-[160px] flex-1 flex-col gap-1.5">
+    <div className="flex min-w-[10rem] flex-1 flex-col gap-1.5">
       {config && champs.map((c) => (
         <Champ key={`${type}:${c.cle}`} champ={c} valeur={config[c.cle] ?? (c.cle === 'body' ? config.message : undefined)}
           onChange={(v) => ecrire(c.cle, v)} />

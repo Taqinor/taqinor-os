@@ -4,14 +4,15 @@
 //   • prop `section` : feed VERROUILLÉ sur cette section (« Voir l'historique »
 //     sur TarificationSection) ;
 //   • prop `params` : filtres envoyés au serveur (page du journal) ;
-//   • prop `onChoisir` : chaque ligne devient un bouton.
+//   • prop `onChoisir` : chaque ligne devient un bouton ;
+//   • prop `onLu` : reçoit la première page lue.
 import { useCallback, useEffect, useState } from 'react'
 import parametresApi from '../../api/parametresApi'
-import { dateHeureMaroc } from '../../lib/format'
+import { jourParle } from './jourParle'
 import { Button, EmptyState, Spinner } from '../../ui'
 import EchecLecture from './EchecLecture'
 
-const COLONNES = 'grid gap-1 sm:grid-cols-[9rem_8rem_1fr_1fr] sm:gap-3'
+const COLONNES = 'grid gap-1 sm:grid-cols-[7.5rem_6.5rem_minmax(0,1.4fr)_minmax(0,1fr)] sm:gap-3'
 
 function AvantApres({ row }) {
   if (row.note) return <span className="text-muted-foreground">{row.note}</span>
@@ -27,7 +28,7 @@ function AvantApres({ row }) {
 
 export default function SettingsAuditFeed({
   section = null, params = null, limit = 50, className = '',
-  onChoisir = null, choisie = null,
+  onChoisir = null, choisie = null, onLu = null,
 }) {
   const [audit, setAudit] = useState(null) // null = rien de lu avec succès
   const [erreur, setErreur] = useState(null)
@@ -58,10 +59,12 @@ export default function SettingsAuditFeed({
       .then(r => {
         if (perime) return
         setAudit(r.data.results ?? r.data)
+        onLu?.(r.data.results ?? r.data)
         setNext(r.data?.next ?? null)
       })
       .catch(e => { if (!perime) setErreur(e || true) })
     return () => { perime = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `onLu` reçoit la lecture, il ne la relance pas
   }, [lire, essai])
 
   const chargerPlus = () => {
@@ -102,15 +105,15 @@ export default function SettingsAuditFeed({
                 type: 'button', 'aria-pressed': choisie === row.id,
                 onClick: () => onChoisir(row),
               })}
-              className={`${COLONNES} rounded-md border px-3 py-2 text-left text-[12px] ${
+              className={`${COLONNES} rounded-md border px-3 py-2 text-left text-[13px] ${
                 choisie === row.id ? 'border-primary' : 'border-border'}`}>
-              <span className="text-muted-foreground">{dateHeureMaroc(row.timestamp)}</span>
+              <span className="block text-muted-foreground first-letter:uppercase">{jourParle(row.timestamp)}</span>
               <span className="text-foreground">{row.qui || row.user_nom || '—'}</span>
               <span>
                 <strong className="block font-medium text-foreground">
                   {row.reglage || row.field_label || row.field}
                 </strong>
-                <span className="text-[11px] text-muted-foreground">{row.famille_label}</span>
+                <span className="text-xs text-muted-foreground">{row.famille_label}</span>
               </span>
               <AvantApres row={row} />
             </Ligne>
