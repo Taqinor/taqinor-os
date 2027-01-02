@@ -15,7 +15,7 @@ from rest_framework.test import APIClient
 
 from apps.taches.choix import SourceRappel, StatutRappel, StatutTache
 from apps.taches.models.taches import Rappel
-from apps.taches.services.gestes import annuler_geste
+from apps.taches.services.gestes import annuler_geste, enregistrer_geste, op_champ
 from apps.taches.services.planification import planifier
 from apps.taches.services.rappels import (
     annuler_rappels,
@@ -265,3 +265,51 @@ class RappelTests(TestCase):
         self.assertLessEqual(avant + datetime.timedelta(minutes=59), sonne)
         self.assertLessEqual(sonne, apres + datetime.timedelta(minutes=60))
         self.assertEqual(resultat.geste.message, 'Rappel dans 1 h')
+
+
+class AnnulerUnRappelPasseTests(TestCase):
+    """« Annuler » ne remet jamais en attente un rappel dont l'heure est passée ; le reste s'annule."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.u1 = fabriques.compte(fabriques.societe('a'), nom='u1')
+
+    def _hier(self, tache, **champs):
+        return Rappel.objects.create(company=tache.company, proprietaire=self.u1, tache=tache, jour=_j(-1),
+                                     heure=NEUF_H, **champs)
+
+    def test_annuler_un_retrait_ne_repose_pas_un_rappel_passe(self):
+        rappel = self._hier(fabriques.tache(self.u1))
+        bilan = annuler_geste(self.u1, retirer_rappel(self.u1, rappel.pk).pk)
+        rappel.refresh_from_db()
+        self.assertEqual(rappel.statut, StatutRappel.ANNULE)
+        self.assertEqual(bilan, {'restaurees': [], 'conflits': [], 'deja': False})
+
+    def test_le_reste_du_geste_s_annule(self):
+        tache = fabriques.tache(self.u1, titre='Avant')
+        rappel = self._hier(tache)
+        ops = annuler_rappels(tache)
+        tache.titre = 'Après'
+        tache.save()
+        ops.append(op_champ('tache', tache, 'titre', 'Avant'))
+        annuler_geste(self.u1, enregistrer_geste(self.u1, 'rappel', 'Rappel', ops).pk)
+        rappel.refresh_from_db()
+        tache.refresh_from_db()
+        self.assertEqual((tache.titre, rappel.statut), ('Avant', StatutRappel.ANNULE))
+
+    def test_annuler_un_deplacement_qui_ramene_au_passe_annule_le_rappel(self):
+        tache = fabriques.tache(self.u1)
+        rappel = self._hier(tache, ancre='jour_prevu')
+        rappel.jour = _j(3)
+        rappel.save()
+        geste = enregistrer_geste(self.u1, 'rappel', 'Rappel', [op_champ('rappel', rappel, 'jour', _j(-1))])
+        annuler_geste(self.u1, geste.pk)
+        rappel.refresh_from_db()
+        self.assertEqual((rappel.statut, rappel.jour), (StatutRappel.ANNULE, _j(-1)))
+
+    def test_un_rappel_a_venir_est_repose(self):
+        rappel = self._hier(fabriques.tache(self.u1))
+        Rappel.objects.filter(pk=rappel.pk).update(jour=_j(2))
+        annuler_geste(self.u1, retirer_rappel(self.u1, rappel.pk).pk)
+        rappel.refresh_from_db()
+        self.assertEqual(rappel.statut, StatutRappel.EN_ATTENTE)

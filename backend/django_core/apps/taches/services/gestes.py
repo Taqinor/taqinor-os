@@ -24,7 +24,7 @@ from django.db import IntegrityError, models, transaction
 from django.http import Http404
 from django.utils import timezone
 
-from apps.taches.choix import CibleLiable
+from apps.taches.choix import CibleLiable, StatutRappel
 from apps.taches.models.erp import SuggestionTache
 from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.journee import LignePlanJour, PlanJour
@@ -430,15 +430,28 @@ def _restaurer_champs(user, etape, bilan):
     try:
         if not all(_egal(instance, champ, valeur) for champ, valeur in attendu.items()):
             return bilan.conflit(objet, pk, CONFLIT_MODIFIEE)
+        statut = getattr(instance, 'statut', None)
         ecrites = _poser(user, instance, avant)
     except (_Refus, FieldDoesNotExist, TypeError, ValueError):
         return bilan.conflit(objet, pk, CONFLIT_INTROUVABLE)
+    if objet == 'rappel' and _attendrait_au_passe(instance):
+        if statut == StatutRappel.ANNULE:
+            return  # il reste annulé ; le reste du geste s'annule
+        instance.statut = StatutRappel.ANNULE
+        ecrites.append('statut')
     try:
         with transaction.atomic():
             instance.save(update_fields=ecrites)
     except IntegrityError:  # nom repris par un autre projet, étape ou étiquette depuis le geste
         return bilan.conflit(objet, pk, CONFLIT_NOM_PRIS if 'nom' in ecrites else CONFLIT_MODIFIEE)
     bilan.restauree(objet, pk)
+
+
+def _attendrait_au_passe(rappel):
+    """Vrai si l'annulation laisserait ce rappel « en attente » à une heure déjà passée (il partirait
+    aussitôt, ou serait noté `manque` au-delà de 2 h)."""
+    from apps.taches.services.rappels import _passe  # local : `rappels` importe `gestes`
+    return rappel.statut == StatutRappel.EN_ATTENTE and _passe(rappel.jour, rappel.heure)
 
 
 def _encore_utilise(objet, instance):
