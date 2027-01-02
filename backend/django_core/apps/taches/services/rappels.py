@@ -374,7 +374,8 @@ def annuler_rappels(tache, collecte=None):
 
 def heriter_rappels(acteur, close, suivante_id, premier_jour, ops):
     """L'occurrence suivante d'une série (prévue `premier_jour`) reprend les rappels ancrés de celle qui se
-    clôt : ceux qui ont sonné et ceux que cette clôture (`ops`) vient d'annuler, jamais un rappel retiré par son propriétaire."""
+    clôt : ceux qui ont sonné et ceux que cette clôture (`ops`) vient d'annuler, jamais un rappel retiré par son
+    propriétaire."""
     tus = [op['id'] for op in ops if op.get('objet') == 'rappel' and op.get('champ') == 'statut']
     anciens = (Rappel.objects.select_for_update()
                .filter(company_id=close.company_id, tache_id=close.pk, ancre=AncreRappel.JOUR_PREVU)

@@ -24,6 +24,7 @@ import { heure } from '../lib/textes'
    ========================================================================== */
 
 const DUREE_DEFAUT = 30
+const JOURNEE = 24 * 60
 const VOIES_VISIBLES = 2
 const COURT = 30
 const deux = (n) => String(n).padStart(2, '0')
@@ -37,19 +38,31 @@ const enHeure = (minutes) => `${deux(Math.floor(minutes / 60) % 24)}:${deux(minu
 /** L'heure murale d'un instant ISO servi avec son décalage (« 2026-11-17T11:00:00+01:00 » → 660). */
 const minutesDeLInstant = (iso) => enMinutes(String(iso ?? '').slice(11, 16))
 
+/** Un élément commencé la veille (ou avant) : `jour.suites`, et les rendez-vous dont le début est un autre jour. Il ne recule
+ *  jamais le haut de la grille — « Toute la journée » le dit déjà (« {titre} · jusqu'à 02:00 ») — et n'y est dessiné que s'il y
+ *  déborde encore. */
 function evenements(jour) {
-  const taches = (jour.blocs ?? []).filter((t) => enMinutes(t.heure_debut) !== null).map((t) => {
+  const enBloc = (t, suite) => {
     const debut = enMinutes(t.heure_debut)
+    const fin = debut + (t.estimation_minutes || DUREE_DEFAUT)
     return {
-      cle: `tache:${t.id}`, type: 'tache', item: t, debut,
-      fin: debut + (t.estimation_minutes || DUREE_DEFAUT), sansDuree: !t.estimation_minutes,
+      cle: `tache:${t.id}`, type: 'tache', item: t, sansDuree: !t.estimation_minutes, suite, plage: `${enHeure(debut)} – ${enHeure(fin)}`,
+      debut: suite ? 0 : debut, fin: suite ? fin - JOURNEE : fin,
     }
-  })
+  }
+  const taches = [
+    ...(jour.blocs ?? []).filter((t) => enMinutes(t.heure_debut) !== null).map((t) => enBloc(t, false)),
+    ...(jour.suites ?? []).map((t) => enBloc(t, true)),
+  ]
   const externes = (jour.externes ?? []).filter((e) => !e.journee_entiere).map((e) => {
-    const debut = minutesDeLInstant(e.debut) ?? 0
-    const fin = minutesDeLInstant(e.fin)
-    return { cle: `externe:${e.cle}`, type: 'externe', item: e, debut, fin: fin > debut ? fin : debut + DUREE_DEFAUT }
-  })
+    const suite = String(e.debut).slice(0, 10) < jour.jour
+    const debut = suite ? 0 : minutesDeLInstant(e.debut) ?? 0
+    const fin = String(e.fin).slice(0, 10) > jour.jour ? JOURNEE : minutesDeLInstant(e.fin)
+    return {
+      cle: `externe:${e.cle}`, type: 'externe', item: e, suite, debut, fin: fin > debut ? fin : debut + DUREE_DEFAUT,
+      plage: `${String(e.debut).slice(11, 16)}–${String(e.fin).slice(11, 16)}`,
+    }
+  }).filter((ev) => !(ev.suite && ev.fin === JOURNEE)) // un jour entier au milieu d'un long rendez-vous : « Toute la journée » seul
   return [...taches, ...externes].sort((a, b) => a.debut - b.debut || b.fin - a.fin)
 }
 
@@ -68,8 +81,10 @@ function disposer(liste) {
     courant.membres.push({ ...ev, voie })
   }
   return groupes.flatMap((g, rang) => {
-    const caches = g.membres.filter((ev) => ev.voie >= VOIES_VISIBLES).length
-    return g.membres.map((ev) => ({ ...ev, voies: g.voies.length, groupe: rang, caches }))
+    const caches = g.membres.filter((ev) => ev.voie >= VOIES_VISIBLES)
+    // « +{n} » se dit UNE fois par groupe, au bas du dernier bloc de la seconde voie (tâche ou rendez-vous)
+    const porteur = caches.length ? g.membres.filter((ev) => ev.voie === VOIES_VISIBLES - 1).at(-1) : null
+    return g.membres.map((ev) => ({ ...ev, voies: g.voies.length, groupe: rang, caches: ev === porteur ? caches : [] }))
   })
 }
 
@@ -137,12 +152,9 @@ function depotDeBloc(saisie, jour, debut, fin, onPoser) {
 function BlocTache({ ev, style, choisi, deplacable = false, glisser = null, onCocher, onOuvrir, onDeplacer }) {
   const { item } = ev
   const fait = item.statut === 'fait'
-  const plage = ev.sansDuree
-    ? `${heure(item.heure_debut)} · durée non estimée`
-    : `${enHeure(ev.debut)} – ${enHeure(ev.fin)}`
-  const plus = ev.voie === VOIES_VISIBLES - 1 && ev.caches > 0
+  const plage = ev.sansDuree ? `${heure(item.heure_debut)} · durée non estimée` : ev.plage
   const classes = ['bloc', ...classesBloc(ev), fait ? 'fait-bloc' : '', choisi ? 'choisi' : '',
-    item.essentielle ? 'essentielle' : '', plus ? 'a-plus' : '', deplacable ? 'deplacable' : ''].filter(Boolean).join(' ')
+    item.essentielle ? 'essentielle' : '', ev.caches.length ? 'a-plus' : '', deplacable ? 'deplacable' : ''].filter(Boolean).join(' ')
   return (
     <div className={classes} data-p={item.projet?.couleur || undefined} style={style} data-bloc={item.id} {...glisser}>
       <button
@@ -167,7 +179,6 @@ function BlocTache({ ev, style, choisi, deplacable = false, glisser = null, onCo
         <small className="chiffres">{plage}</small>
       </button>
       {item.essentielle ? <Star className="i i-14 etoile" role="img" aria-label="Essentielle" /> : null}
-      {plus ? <span className="ag-plus chiffres">+{ev.caches}</span> : null}
     </div>
   )
 }
@@ -175,22 +186,51 @@ function BlocTache({ ev, style, choisi, deplacable = false, glisser = null, onCo
 /** R2-112 — l'adresse d'un rendez-vous (si l'agenda en sert une) ne devient un lien que si elle est http(s). */
 const adresseSure = (url) => (/^https?:\/\//i.test(String(url ?? '')) ? url : null)
 
-function BlocExterne({ ev, style, ouvert, versGauche, onBasculer }) {
-  const { item } = ev
-  const plage = `${enHeure(ev.debut)}–${enHeure(ev.fin)}`
-  const adresse = adresseSure(item.url)
-  const classes = ['bloc', 'erp', 'ag-externe', ...classesBloc(ev)].filter(Boolean).join(' ')
-  // R3-133 — la bulle s'ouvre sous le bloc ; si elle déborderait du bas de l'écran (rendez-vous de fin de journée), elle se
-  // RETOURNE vers le haut (son bas sur le bas du bloc). Mesure du rendu réel, avant la peinture ; la classe est posée sur le
-  // nœud (React ne la touche pas : `className` ne change pas).
-  const bulle = useRef(null)
+/** R3-133 — la bulle s'ouvre sous le bloc ; si elle déborderait du bas de l'écran (fin de journée), elle se RETOURNE vers le
+ *  haut (son bas sur le bas du bloc). Mesure du rendu réel, avant la peinture ; la classe est posée sur le nœud (React ne la
+ *  touche pas : `className` ne change pas). */
+function Bulle({ style, versGauche, children, ...reste }) {
+  const noeud = useRef(null)
   useLayoutEffect(() => {
-    const b = bulle.current
-    if (!ouvert || !b) return
-    b.classList.remove('vers-haut')
+    const b = noeud.current
     const r = b.getBoundingClientRect()
     if (r.bottom > window.innerHeight - 8 && r.height <= r.top) b.classList.add('vers-haut')
-  }, [ouvert])
+  }, [])
+  return (
+    <div ref={noeud} className={versGauche ? 'ag-bulle vers-gauche' : 'ag-bulle'} style={{ top: style.top, '--h-bloc': style.height }} {...reste}>
+      {children}
+    </div>
+  )
+}
+
+/** « +{n} » — les éléments d'un chevauchement au-delà de deux voies : un bouton, qui les liste (toucher une tâche l'ouvre). */
+function Reste({ ev, style, ouvert, versGauche, onBasculer, onOuvrir }) {
+  return (
+    <>
+      <div className="ag-plus-cadre" style={style}>
+        <button type="button" className="ag-plus chiffres" aria-expanded={ouvert} aria-label={`+${ev.caches.length} de plus`} onClick={onBasculer}>
+          {`+${ev.caches.length}`}
+        </button>
+      </div>
+      {ouvert ? (
+        <Bulle style={style} versGauche={versGauche} role="group" aria-label={`+${ev.caches.length} de plus`}>
+          {ev.caches.map((cache) => {
+            const texte = `${cache.plage} · ${cache.item.titre}`
+            if (cache.type === 'externe') return <p key={cache.cle}>{texte}</p>
+            return (
+              <button key={cache.cle} type="button" onClick={() => { retenirApercu(cache.item); onOuvrir?.(cache.item) }}>{texte}</button>
+            )
+          })}
+        </Bulle>
+      ) : null}
+    </>
+  )
+}
+
+function BlocExterne({ ev, style, ouvert, versGauche, onBasculer }) {
+  const { item, plage } = ev
+  const adresse = adresseSure(item.url)
+  const classes = ['bloc', 'erp', 'ag-externe', ...classesBloc(ev)].filter(Boolean).join(' ')
   return (
     <>
       <button
@@ -207,7 +247,7 @@ function BlocExterne({ ev, style, ouvert, versGauche, onBasculer }) {
         <span className="ag-agenda">{item.agenda}</span>
       </button>
       {ouvert ? (
-        <p ref={bulle} className={versGauche ? 'ag-bulle vers-gauche' : 'ag-bulle'} role="status" style={{ top: style.top, '--h-bloc': style.height }}>
+        <Bulle style={style} versGauche={versGauche} role="status">
           {`${item.titre} · ${plage} · ${item.agenda}`}
           {adresse ? (
             <>
@@ -215,7 +255,7 @@ function BlocExterne({ ev, style, ouvert, versGauche, onBasculer }) {
               <a href={adresse} target="_blank" rel="noopener noreferrer">Ouvrir dans ton agenda d&apos;origine</a>
             </>
           ) : null}
-        </p>
+        </Bulle>
       ) : null}
     </>
   )
@@ -225,7 +265,7 @@ function BlocExterne({ ev, style, ouvert, versGauche, onBasculer }) {
 function bornes(jours, debut, fin) {
   const tout = jours.flatMap(evenements)
   return [
-    Math.min(debut, ...tout.map((ev) => Math.floor(ev.debut / 60))),
+    Math.min(debut, ...tout.filter((ev) => !ev.suite).map((ev) => Math.floor(ev.debut / 60))),
     Math.min(24, Math.max(fin, ...tout.map((ev) => Math.ceil(ev.fin / 60)))),
   ]
 }
@@ -314,6 +354,8 @@ function Colonne({ jour, nomJour, props, versGauche = false }) {
   const heures = props.heuresParJour[jour.jour]
   const [ouvert, setOuvert] = useState(null)
   const repos = !jour.ouvre || jour.ferie
+  const disposes = disposer(evenements(jour).filter((ev) => ev.fin > debut * 60)).filter((ev) => ev.voie < VOIES_VISIBLES)
+  const basculer = (cle) => setOuvert((actuel) => (actuel === cle ? null : cle))
   return (
     <div
       className={['agenda-grille', 'ag-colonne', props.plusieurs ? 'semaine-col' : '', repos ? 'repos-col' : ''].filter(Boolean).join(' ')}
@@ -325,22 +367,26 @@ function Colonne({ jour, nomJour, props, versGauche = false }) {
         jour={jour} debut={debut} heures={heures} pas={pas} plusieurs={props.plusieurs ? nomJour : ''}
         placement={placement} onDepot={onDepot} arret={props.arret} onArret={props.onArret} onCreneau={onCreneau}
       />
-      {disposer(evenements(jour)).filter((ev) => ev.voie < VOIES_VISIBLES).map((ev) => {
+      {disposes.map((ev) => {
         const style = position(ev, debut, fin)
         if (ev.type === 'externe') {
           return (
             <BlocExterne
               key={ev.cle} ev={ev} style={style} ouvert={ouvert === ev.cle} versGauche={versGauche}
-              onBasculer={() => setOuvert((actuel) => (actuel === ev.cle ? null : ev.cle))}
+              onBasculer={() => basculer(ev.cle)}
             />
           )
         }
         return (
           <BlocTache key={ev.cle} ev={ev} style={style} choisi={choisi === ev.item.id}
-            glisser={onGlisserBloc && ev.item.statut !== 'fait' && aLaSouris() ? glisserBloc(saisie, ev.item) : null}
+            glisser={onGlisserBloc && !ev.suite && ev.item.statut !== 'fait' && aLaSouris() ? glisserBloc(saisie, ev.item) : null}
             deplacable={Boolean(placement && onDeplacer)} onCocher={onCocher} onOuvrir={onOuvrir} onDeplacer={onDeplacer} />
         )
       })}
+      {disposes.filter((ev) => ev.caches.length).map((ev) => (
+        <Reste key={`reste:${ev.cle}`} ev={ev} style={position(ev, debut, fin)} ouvert={ouvert === `reste:${ev.cle}`} versGauche={versGauche}
+          onBasculer={() => basculer(`reste:${ev.cle}`)} onOuvrir={onOuvrir} />
+      ))}
       {jour.jour === aujourdhui ? <Maintenant maintenant={maintenant} debut={debut} fin={fin} /> : null}
     </div>
   )

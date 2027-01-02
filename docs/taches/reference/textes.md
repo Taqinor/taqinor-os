@@ -301,7 +301,7 @@ Santé (`sante[].phrase`) :
 
 Vues « Jour · Semaine · Mois · À venir » ; « ← Aujourd'hui → » ; bande « Toute la journée » ; volet « À placer ({n}) »
 (vide : « Tout est placé ») ; le volet porte « Mes projets » (« ● {projet} ») en vue Jour comme en vue Semaine (le même
-nombre « À placer · {n} » dans les deux) ; en vue Semaine il ajoute l'aide « Touche une tâche, puis un jour. » ; bloc sans durée « durée non estimée » ; chevauchement « +{n} » ; iPhone : bloc → « Déplacer »
+nombre « À placer · {n} » dans les deux) ; en vue Semaine il ajoute l'aide « Touche une tâche, puis un jour. » ; bloc sans durée « durée non estimée » ; chevauchement « +{n} » (une fois par groupe ; un bouton qui liste « {HH:MM} – {HH:MM} · {titre} », toucher : la fiche) ; passage de minuit : le lendemain, « Toute la journée » dit « {titre} · jusqu'à {HH:MM} » (tâche ou rendez-vous ; son titre seul s'il dure encore ce jour-là), jamais compté deux fois ; iPhone : bloc → « Déplacer »
 → créneau (une tâche de « À placer » choisie : bandeau collant en haut de la grille « Pose « {titre} » : touche un créneau »
 [Annuler] ; en mode placer, toucher un bloc déjà posé le déplace, nom lu « Déplacer {titre} · {plage} » ; un bloc posé choisi :
 « Touche un créneau pour déplacer {titre} » + « Annuler le déplacement », R3-132) ; ERP « Ouvrir dans le Calendrier » ; jour « Jour non travaillé » / « Férié » ; vide « Rien ce jour-là » ;
@@ -336,7 +336,8 @@ squelette tant que le jour n'est pas lu) ; un week-end où il a travaillé « {n
 entière au bureau) ; sinon « Jour non travaillé » · « Férié ». Rangée « Toute la journée » : par jour, deux puces au plus
 (l'ERP, les rendez-vous de journée entière, les tâches sans heure, puis « {titre} · échéance » pour une tâche dont c'est
 l'échéance sans qu'elle y soit déjà posée), le reste « +{n} » (toucher : ouvre le jour). Mois : la case du jour ajoute
-« · échéance » ou « · {n} échéances » après ses titres, et le résumé lu dit « … · {n} tâches · échéance ».
+« · échéance » ou « · {n} échéances » après ses titres, et le résumé lu dit « … · {n} tâches · échéance ». Un jour « Férié » qui porte des tâches les montre
+(au bureau sous le mot « Férié » ; sur iPhone ses points, la case restant grisée).
 
 Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda hors vue Jour, et Réglages) : « Aucun jour férié saisi pour {année} : Tâches les compte comme des jours travaillés. » ou « Des fêtes à date variable manquent pour {année} : Tâches les compte comme des jours travaillés. » ; lien « Saisir les jours fériés » (Paramètres → Notifications).
 

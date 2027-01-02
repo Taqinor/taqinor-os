@@ -210,6 +210,31 @@ class FluxTests(_Monde):
                          (debut, debut + datetime.timedelta(minutes=45), False))
         self.assertTrue(relus['Appeler le fournisseur'].journee_entiere)
 
+    def test_le_flux_dit_exactement_ce_que_l_agenda_montre(self):
+        # une semaine chargée : chevauchements, passage de minuit, journées entières, jour férié ou non (mêmes lignes)
+        lendemain = self.jour + datetime.timedelta(days=1)
+        for i, (heure, minutes) in enumerate(((23, 180), (9, 60), (9, 30), (9, None), (0, 90), (None, None))):
+            fabriques.tache(self.moi, titre=f'Semaine {i}', jour_prevu=lendemain, moment='', estimation_minutes=minutes,
+                            heure_debut=None if heure is None else datetime.time(heure, 0))
+        fin = self.jour + datetime.timedelta(days=14)
+        texte = self._flux().content.decode('utf-8')
+        flux = {(r.titre, r.debut, r.fin, r.journee_entiere) for r in lire_evenements(texte, self.jour, fin)}
+        client = APIClient()
+        client.force_authenticate(self.moi)
+        ecran = set()
+        for jour in client.get(PREFIXE + 'agenda/', {'du': self.jour, 'au': fin, 'vue': 'a-venir'}).json()['jours']:
+            debut = datetime.datetime.fromisoformat(jour['jour'])
+            for t in jour['blocs'] + jour['sans_heure']:
+                if t['statut'] != 'a_faire' or t['confidentielle']:
+                    continue  # une faite n'est pas publiée, une confidentielle l'est sous un titre neutre
+                h = t['heure_debut'] and datetime.time.fromisoformat(t['heure_debut'])
+                de = datetime.datetime.combine(debut, h) if h else debut
+                duree = {'minutes': t['estimation_minutes'] or 30} if h else {'days': 1}
+                a = de + datetime.timedelta(**duree)
+                ecran.add((t['titre'], de, a, not h))
+        self.assertGreaterEqual(len(ecran), 6)
+        self.assertEqual({e for e in flux if e[0] != TACHE_CONFIDENTIELLE}, ecran)
+
     def test_titres_coupes_par_le_reglage(self):
         self._titres(titres_calendrier=False)
         texte = self._flux().content.decode('utf-8')
