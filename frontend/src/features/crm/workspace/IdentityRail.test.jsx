@@ -632,6 +632,14 @@ describe('LWC2 — bande « Faits clés » (remplace la pile de boutons)', () =>
     expect(screen.queryByText('DEV-2026-08-0009')).toBeNull()
   })
 
+  // L5F-115 — essai 5 : la liste des devis disait « 42 500 / 75 500 MAD », la fiche « 75 500 MAD » seul.
+  it('devis à deux options non choisies : les deux totaux, sans puis avec batterie', () => {
+    const deux = { ...DEVIS[0], total_ttc: '75500.00', nb_options: 2,
+      comparaison_options: { sans: { ttc: 42500 }, avec: { ttc: 75500 } } }
+    const { container } = render(<IdentityRail state={makeState({ devis: [deux] })} onAction={onAction} users={[]} />)
+    expect(container.querySelector('.lw-facts-amount').textContent).toBe(`${formatMAD(42500)} / ${formatMAD(75500)}`)
+  })
+
   it('aucun devis retenu : pas de ligne « Montant du devis » (jamais « 0 MAD »)', () => {
     render(<IdentityRail state={makeState({ devis: [ECARTE('refuse')], canal: 'site_web' })} onAction={onAction} users={[]} />)
     expect(screen.getByText('Canal')).toBeInTheDocument()

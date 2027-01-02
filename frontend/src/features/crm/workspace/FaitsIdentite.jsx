@@ -3,7 +3,7 @@ import { StatusPill } from '../../../ui'
 import { formatDate } from '../../../lib/format'
 // QJR654 — libellés de statut devis : la table unique de devisStatuts.js.
 import { STATUT_DEVIS_LABELS as STATUT_DEVIS } from '../../ventes/devisStatuts'
-import { CANAL_LABELS, latestDevisTotal, devisRetenu, formatMAD } from '../stages'
+import { CANAL_LABELS, latestDevisTotal, montantsDevis, devisRetenu, formatMAD } from '../stages'
 import { plusRecentContact } from '../contactReel'
 import { getField } from './draftCore'
 
@@ -24,6 +24,7 @@ export default function FaitsIdentite({ state, conceptionCalepinage }) {
   // Statut et référence viennent du MÊME devis que le montant.
   const dernierDevis = devisRetenu(server)
   const montantEstime = latestDevisTotal(server)
+  const montants = montantsDevis(server)
   const canal = getField(state, 'canal')
   const canalLabel = canal ? (CANAL_LABELS[canal] ?? canal) : null
   // `chatter_recent` est trié ÉPINGLÉS D'ABORD (backend LW28) : `[0]` n'est donc
@@ -57,7 +58,12 @@ export default function FaitsIdentite({ state, conceptionCalepinage }) {
           {/* L5F-229 — « Montant estimé (MAD) » est le champ saisi du pipeline ; ici, le devis. */}
           <dt className="lw-facts-label">Montant du devis</dt>
           <dd className="lw-facts-value">
-            <span className="lw-facts-amount num">{formatMAD(montantEstime)}</span>
+            {/* L5F-115 — deux options : les deux totaux, jamais un seul des deux. */}
+            <span className="lw-facts-amount num" title={montants.length === 2 ? 'Sans batterie / avec batterie' : undefined}>
+              {montants.length === 2
+                ? `${formatMAD(montants[0])} / ${formatMAD(montants[1])}`
+                : formatMAD(montantEstime)}
+            </span>
             <StatusPill
               status={dernierDevis.statut}
               label={STATUT_DEVIS[dernierDevis.statut] ?? dernierDevis.statut}

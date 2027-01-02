@@ -14,6 +14,7 @@ import {
   isPerdu,
   tagList,
   latestDevisTotal,
+  montantsDevis,
   devisRetenu,
   initials,
   EMPTY_FILTERS,
@@ -860,4 +861,19 @@ test('nom d’un lead : nom puis prénom, sinon société, sinon vide', () => {
   assert.equal(nomLead({ nom: null, prenom: '  ', societe: ' Gamma SARL ' }), 'Gamma SARL')
   assert.equal(nomLead({}), '')
   assert.equal(nomLead(null), '')
+})
+
+// L5F-115 — essai 5 : devis à deux options (42 500 / 75 500), la fiche n'écrivait que 75 500.
+test('montantsDevis : deux options non choisies, les DEUX totaux ; sinon le seul total servi', () => {
+  const ligne = { total_ttc: '75500.00', retenu: true, statut: 'envoye', nb_options: 2,
+    comparaison_options: { sans: { ttc: 42500 }, avec: { ttc: '75500.00' } } }
+  assert.deepEqual(montantsDevis({ devis: [ligne] }), [42500, 75500])
+  // Accepté : un seul montant, celui de l'option acceptée (servi dans `total_ttc`).
+  assert.deepEqual(montantsDevis({ devis: [{ ...ligne, statut: 'accepte', total_ttc: '42500.00' }] }), [42500])
+  // Les deux totaux ne sont pas servis (ou un seul) : jamais un montant inventé, le total servi.
+  assert.deepEqual(montantsDevis({ devis: [{ ...ligne, comparaison_options: undefined }] }), [75500])
+  assert.deepEqual(montantsDevis({ devis: [{ ...ligne, comparaison_options: { sans: { ttc: 42500 } } }] }), [75500])
+  assert.deepEqual(montantsDevis({ devis: [{ ...ligne, nb_options: 1 }] }), [75500])
+  // Un devis non retenu (refusé, remplacé) ne compte pas.
+  assert.deepEqual(montantsDevis({ devis: [{ ...ligne, retenu: false }] }), [])
 })

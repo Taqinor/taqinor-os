@@ -241,6 +241,18 @@ export const latestDevisTotal = (lead) => {
   return Number.isFinite(n) ? n : 0
 }
 
+// L5F-115 — les montants à écrire pour ce devis. À deux options non encore choisies : les DEUX totaux (sans, avec
+// batterie), comme la liste des devis, quand le serveur les sert sur la ligne (`nb_options`, `comparaison_options`) ;
+// sinon le seul total servi. Un devis accepté n'a qu'un montant : celui de l'option acceptée.
+export const montantsDevis = (lead) => {
+  const d = devisRetenu(lead)
+  if (!d) return []
+  const sans = parseFloat(d.comparaison_options?.sans?.ttc)
+  const avec = parseFloat(d.comparaison_options?.avec?.ttc)
+  if (d.nb_options === 2 && d.statut !== 'accepte' && Number.isFinite(sans) && Number.isFinite(avec)) return [sans, avec]
+  return [latestDevisTotal(lead)]
+}
+
 export const formatMAD = (n) => sharedFormatMAD(n, { decimals: 0 })
 
 // Tri des leads — L5F-164 : la page s'ouvre sur « La plus urgente d'abord »
