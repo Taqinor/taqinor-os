@@ -29,6 +29,7 @@ import { toast, useConfirmDialog } from '../../ui/confirm'
 import { useFormulaireReglage } from '../../pages/parametres/useFormulaireReglage'
 import { ChampsReglage } from '../../pages/parametres/FormulaireReglage'
 import { EtatEnregistrement } from '../../pages/parametres/SectionEnregistrement'
+import EchecLecture from '../../pages/parametres/EchecLecture'
 import { ErreurChamp } from '../../pages/parametres/peComponents'
 import {
   Button, Input, EmptyState,
@@ -71,6 +72,7 @@ export default function CustomObjectRecordsPage() {
   const [lignes, setLignes] = useState([])
   const [loading, setLoading] = useState(true)
   const [introuvable, setIntrouvable] = useState(false)
+  const [echec, setEchec] = useState(null)
   const [draft, setDraft] = useState({})
   const [editionId, setEditionId] = useState(null)
 
@@ -103,7 +105,9 @@ export default function CustomObjectRecordsPage() {
       recaler()
       setIntrouvable(false)
     })
-    .catch(() => setIntrouvable(true))
+    // Seuls « absent » et « pas d'accès » disent « introuvable » ; une panne se dit.
+    .catch((e) => ([403, 404].includes(e?.response?.status)
+      ? setIntrouvable(true) : setEchec(e || true)))
     .finally(() => setLoading(false)), [code, lireLignes, recaler])
 
   useEffect(() => { charger() }, [charger])
@@ -159,6 +163,15 @@ export default function CustomObjectRecordsPage() {
 
   if (loading) return <ChargementPageCentree />
 
+  if (echec) {
+    return (
+      <div className="mx-auto max-w-[1100px] p-6">
+        <EchecLecture erreur={echec}
+          onRetry={() => { setEchec(null); setLoading(true); charger() }} />
+      </div>
+    )
+  }
+
   if (introuvable) {
     return (
       <div className="mx-auto max-w-[1100px] p-6">
@@ -166,7 +179,7 @@ export default function CustomObjectRecordsPage() {
           description="Cet objet n'existe pas, n'est plus actif, ou vous n'y avez pas accès."
           className="py-8" />
         <Link to="/parametres/objets-personnalises"
-          className="text-sm text-primary hover:underline">
+          className="text-sm text-primary-text hover:underline">
           Retour aux objets personnalisés
         </Link>
       </div>

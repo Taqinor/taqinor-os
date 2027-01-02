@@ -186,4 +186,14 @@ describe('CustomObjectRecordsPage (PACT140)', () => {
     expect(screen.getByText('Retour aux objets personnalisés'))
       .toBeInTheDocument()
   })
+  it('une panne dit « Chargement impossible », jamais « introuvable » ; « Réessayer » relit', async () => {
+    get.mockRejectedValue({ response: { status: 500 } })
+    afficher()
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    expect(screen.queryByText('Objet personnalisé introuvable')).toBeNull()
+    mockSchemas()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Clé bureau 2')).toBeInTheDocument()
+  })
+
 })

@@ -24,6 +24,8 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import toutesLesPages from '../../pages/parametres/toutesLesPages'
+import EchecLecture from '../../pages/parametres/EchecLecture'
+import useEchecsLecture from '../../pages/parametres/useEchecsLecture'
 import useBrouillonGarde from '../../pages/parametres/useBrouillonGarde'
 import useRefusCreation from '../../pages/parametres/useRefusCreation'
 import { RefusSousChamp } from '../../pages/parametres/ChampLigne'
@@ -49,6 +51,7 @@ export default function ObjetsPersonnalisesPage() {
   const [selection, setSelection] = useState(null)
   const [champs, setChamps] = useState([])
   const [busy, setBusy] = useState(false)
+  const [echecs, suivre] = useEchecsLecture()
 
   const [draftObjet, setDraftObjet] = useState({ libelle: '', code: '', icone: '' })
   const [draftChamp, setDraftChamp] = useState({
@@ -62,23 +65,22 @@ export default function ObjetsPersonnalisesPage() {
   const refusObjet = useRefusCreation()
   const refusChamp = useRefusCreation()
 
-  const charger = useCallback(() => toutesLesPages((params) => api.get('/custom-fields/objects/', { params }))
-    .then((rows) => setObjets(rows))
-    .catch(() => toast.error('Impossible de charger les objets personnalisés.'))
-    .finally(() => setLoading(false)), [])
+  const charger = useCallback(() => suivre('objets', toutesLesPages((params) => api.get('/custom-fields/objects/', { params }))
+    .then((rows) => setObjets(rows)))
+    .finally(() => setLoading(false)), [suivre])
 
   useEffect(() => { charger() }, [charger])
 
   // Champs de l'objet choisi — MÊME endpoint que les modules natifs.
   const chargerChamps = useCallback((objet) => {
     if (!objet) { setChamps([]); return Promise.resolve() }
-    return toutesLesPages((p) => customFieldsApi.getDefs(`custom:${objet.code}`, p))
-      .then(setChamps)
-      .catch(() => setChamps([]))
-  }, [])
+    return suivre('champs', toutesLesPages((p) => customFieldsApi.getDefs(`custom:${objet.code}`, p))
+      .then(setChamps))
+  }, [suivre])
 
   const choisir = (objet) => {
     setSelection(objet)
+    setChamps([])
     chargerChamps(objet)
   }
 
@@ -166,16 +168,16 @@ export default function ObjetsPersonnalisesPage() {
           Objets métier personnalisés
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Créez un objet métier sans code (registre de clés, visiteurs, matériel
-          prêté…), ajoutez-lui des champs avec l'éditeur habituel, puis saisissez
-          ses enregistrements sur un écran généré automatiquement.
+          Un registre à vous (clés, visiteurs, matériel prêté…) : donnez-lui un
+          nom et des champs, puis remplissez-le.
         </p>
       </div>
 
       {/* ── Les objets de la société ─────────────────────────────────────── */}
       <Card>
         <CardContent className="pt-4 sm:pt-5">
-          {objets.length === 0 && (
+          <EchecLecture erreur={echecs.objets} onRetry={charger} />
+          {objets.length === 0 && !echecs.objets && (
             <EmptyState icon={Boxes} title="Aucun objet personnalisé"
               description="Créez votre premier objet métier ci-dessous."
               className="py-6" />
@@ -247,14 +249,12 @@ export default function ObjetsPersonnalisesPage() {
               Champs de « {selection.libelle} »
             </h3>
             <p className="mb-3 text-[11.5px] text-muted-foreground">
-              Ces champs sont gérés par le même mécanisme que les champs
-              personnalisés des fiches natives (module{' '}
-              <code>custom:{selection.code}</code>) : mêmes types, même
-              validation côté serveur. Les champs marqués « visible en liste »
-              deviennent des colonnes de l'écran des enregistrements.
+              Un champ « visible en liste » devient une colonne de l'écran des
+              enregistrements.
             </p>
 
-            {champs.length === 0 && (
+            <EchecLecture erreur={echecs.champs} onRetry={() => chargerChamps(selection)} />
+            {champs.length === 0 && !echecs.champs && (
               <EmptyState title="Aucun champ pour cet objet"
                 description="Ajoutez un champ ci-dessous pour composer son formulaire."
                 className="py-6" />

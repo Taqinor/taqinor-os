@@ -74,6 +74,15 @@ beforeEach(() => {
 })
 
 describe('MSGACC1 — MessagesAccueilPage', () => {
+  it('une lecture ratée dit « Chargement impossible », jamais « Aucun message envoyé »', async () => {
+    notificationsApi.getMessagesAccueil.mockRejectedValueOnce({ response: { status: 500 } })
+    renderPage()
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    expect(screen.queryByText('Aucun message envoyé')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Aucun message envoyé')).toBeInTheDocument()
+  })
+
   it('ne propose que les utilisateurs ACTIFS dans le sélecteur destinataire', async () => {
     renderPage()
     await userEvent.click(screen.getByRole('combobox'))

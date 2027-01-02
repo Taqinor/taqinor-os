@@ -323,6 +323,8 @@ export default function ParametresEntreprise() {
   const refuserLecture = (cle) => suivre(cle, Promise.reject({ response: { status: 403 } }))
   // L770/L786 — aperçu du prochain numéro RÉEL par type de pièce (serveur).
   const [numberingNext, setNumberingNext] = useState(null)
+  // Une lecture du store ratée répond une action marquée `error`.
+  const parLeStore = async (action) => { if ((await action)?.error) throw new Error('lecture') }
   const loadNumberingPreview = () => suivre('numerotation', ventesApi.numerotationPreview()
     .then(r => setNumberingNext(r.data)))
   const loadCanaux = () => suivre('canaux', toutesLesPages((params) => crmApi.getCanaux(params))
@@ -448,8 +450,8 @@ export default function ParametresEntreprise() {
 
   useEffect(() => { dispatch(fetchProfile()) }, [dispatch])
   useListesParOnglet(tab, search, {
-    categories: () => dispatch(fetchCategories()),
-    fournisseurs: () => dispatch(fetchFournisseurs()),
+    categories: () => suivre('categories', parLeStore(dispatch(fetchCategories()))),
+    fournisseurs: () => suivre('fournisseurs', parLeStore(dispatch(fetchFournisseurs()))),
     assignables: canListAssignables ? loadAssignables : null,
     niveaux: () => (peutLireVentes ? loadNiveaux() : refuserLecture('niveaux')),
     tags: () => (peutLireCrm ? loadTags() : refuserLecture('tags')),

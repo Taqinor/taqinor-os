@@ -119,4 +119,13 @@ describe('CAD143 onglet Générique en lecture', () => {
     await screen.findByText('Relance J+2')
     expect(screen.getAllByText('Active')).toHaveLength(2)
   })
+
+  it('une lecture ratée se dit, jamais « Aucune relance »', async () => {
+    const sert = parametresApi.getCadenceRelance.getMockImplementation()
+    parametresApi.getCadenceRelance.mockImplementation(async () => { throw { response: { status: 500 } } })
+    await renderEditor()
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    expect(screen.queryByText('Aucune relance pour cette cadence.')).toBeNull()
+    parametresApi.getCadenceRelance.mockImplementation(sert)
+  })
 })

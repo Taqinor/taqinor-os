@@ -12,6 +12,7 @@ import { useConfirmDialog, toast } from '../../ui/confirm'
 import MicDicteeButton from '../../components/MicDicteeButton'
 import { formatDateTime } from '../../lib/format'
 import toutesLesPages from '../../pages/parametres/toutesLesPages'
+import EchecLecture from '../../pages/parametres/EchecLecture'
 import useBrouillonGarde from '../../pages/parametres/useBrouillonGarde'
 import { comptesProposes } from '../../pages/parametres/comptesEquipe'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
@@ -52,6 +53,9 @@ export default function MessagesAccueilPage() {
   const [users, setUsers] = useState([])
   const [messages, setMessages] = useState([])
   const [loading, setLoading] = useState(true)
+  // Une lecture ratée ne dit jamais « aucun message » ni « aucun employé ».
+  const [echec, setEchec] = useState(null)
+  const [essai, setEssai] = useState(0)
   const [form, setForm] = useState(nouveauFormulaire)
   const [saving, setSaving] = useState(false)
   const [erreurs, setErreurs] = useState({})
@@ -65,7 +69,7 @@ export default function MessagesAccueilPage() {
 
   const recharger = () => toutesLesPages((params) => notificationsApi.getMessagesAccueil(params))
     .then((rows) => setMessages(rows))
-    .catch(() => setMessages([]))
+    .catch(() => { /* la liste affichée reste celle qu'on avait */ })
 
   useEffect(() => {
     let active = true
@@ -78,10 +82,12 @@ export default function MessagesAccueilPage() {
         setUsers(utilisateurs)
         setMessages(messagesAccueil)
       })
-      .catch(() => { if (active) { setUsers([]); setMessages([]) } })
+      .catch((e) => { if (active) setEchec(e || true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [])
+  }, [essai])
+
+  const reessayer = () => { setEchec(null); setLoading(true); setEssai((n) => n + 1) }
 
   const setChamp = (champ, valeur) => {
     setForm((f) => ({ ...f, [champ]: valeur }))
@@ -183,6 +189,8 @@ export default function MessagesAccueilPage() {
         icon={Sun}
       />
 
+      <EchecLecture erreur={echec} onRetry={reessayer} />
+      {!echec && <>
       <form onSubmit={soumettre} noValidate className="mb-6 flex flex-col gap-3 rounded-lg border border-border p-4">
         {bandeauErreurs.length > 0 && <FormErrorSummary errors={bandeauErreurs} />}
         <FormField
@@ -269,6 +277,7 @@ export default function MessagesAccueilPage() {
           aria-label="Messages d’accueil envoyés"
         />
       )}
+      </>}
     </div>
   )
 }

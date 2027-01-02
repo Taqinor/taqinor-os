@@ -13,6 +13,7 @@ import { ancre } from './ancres'
 import { LIMITES } from './limites'
 import { ACCEPTED, MAX_MB, mediaUrl } from './peConstants'
 import { useConfirmDialog } from '../../ui/confirm'
+import EchecLecture from './EchecLecture'
 import { PhraseLectureSeule } from './SectionEnregistrement'
 import { ErreursChamps, ValeursAvant, erreursDeReponse } from './valeursAvant'
 import { useEcritureSure } from './ecrituresConcurrentes'
@@ -257,6 +258,7 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
 // confirmation de suppression (dialogue maison, APAR41).
 export function ReferentielBlock({
   title, icon, items, onRead, onCreate, onUpdate, onDelete, peutModifier = true, peutSupprimer = true,
+  echec = null, relire,
 }) {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
   const { confirmDelete: confirmerSuppression } = useConfirmDialog()
@@ -312,7 +314,8 @@ export function ReferentielBlock({
         <SectionTitle label={title} icon={icon}/>
 
         <div className="mb-2.5 flex flex-col gap-1.5">
-          {items.length === 0 && (
+          <EchecLecture erreur={echec} onRetry={relire} />
+          {items.length === 0 && !echec && (
             <EmptyState
               title="Aucun élément"
               description={peutModifier ? 'Ajoutez le premier élément avec le bouton ci-dessous.' : undefined}

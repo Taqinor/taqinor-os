@@ -26,6 +26,7 @@ import {
 } from '../../ui'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { toast } from '../../ui/confirm'
+import EchecLecture from './EchecLecture'
 import { phraseNonEnregistre } from './enregistrement'
 import { useEcritureSure } from './ecrituresConcurrentes'
 import useDirtyGuard from '../../ui/useDirtyGuard'
@@ -189,6 +190,9 @@ function Relance({ row, erreurs, nouvelle, children }) {
 
 function CadenceTable({ cadence, gabarits, lectureSeule }) {
   const [rows, setRows] = useState(null)
+  const [echec, setEchec] = useState(null)
+  const [essai, setEssai] = useState(0)
+  const reessayer = () => { setEchec(null); setEssai(n => n + 1) }
   // CAD53 — suppression d'un barreau : confirmation explicite, jamais un
   // `window.confirm` (patron maison `ConfirmDialog`).
   const [aSupprimer, setASupprimer] = useState(null)
@@ -212,9 +216,9 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
     fetchAllPages((page, o) => parametresApi.getCadenceRelance(cadence, { page, ...o })
       .then(r => r?.data))
       .then(data => { if (!cancelled) setRows(asList(data)) })
-      .catch(() => { if (!cancelled) setRows([]) })
+      .catch((e) => { if (!cancelled) setEchec(e || true) })
     return () => { cancelled = true }
-  }, [cadence])
+  }, [cadence, essai])
 
   const lireBarreaux = () => fetchAllPages((page, o) => parametresApi.getCadenceRelance(cadence, { page, ...o })
     .then(r => r?.data))
@@ -309,6 +313,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
     }
   }
 
+  if (echec) return <EchecLecture erreur={echec} onRetry={reessayer} />
   if (rows === null) return <Spinner />
   // CAD113 — helpers de rendu des erreurs serveur.
   const erreurDe = (row, champ) => erreurs[row.id]?.[champ] ?? ''
@@ -580,6 +585,9 @@ const CADENCE_GENERIQUE = {
 
 function CadenceTableReadOnly({ cadence }) {
   const [rows, setRows] = useState(null)
+  const [echec, setEchec] = useState(null)
+  const [essai, setEssai] = useState(0)
+  const reessayer = () => { setEchec(null); setEssai(n => n + 1) }
 
   useEffect(() => {
     let cancelled = false
@@ -587,10 +595,11 @@ function CadenceTableReadOnly({ cadence }) {
     fetchAllPages((page, o) => parametresApi.getCadenceRelance(cadence, { page, ...o })
       .then(r => r?.data))
       .then(data => { if (!cancelled) setRows(asList(data)) })
-      .catch(() => { if (!cancelled) setRows([]) })
+      .catch((e) => { if (!cancelled) setEchec(e || true) })
     return () => { cancelled = true }
-  }, [cadence])
+  }, [cadence, essai])
 
+  if (echec) return <EchecLecture erreur={echec} onRetry={reessayer} />
   if (rows === null) return <Spinner />
   if (rows.length === 0) {
     return <p className="py-2 text-xs text-muted-foreground">Aucune relance pour cette cadence.</p>
