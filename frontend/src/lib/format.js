@@ -266,6 +266,38 @@ export function timeAgo(value) {
 }
 
 /**
+ * NT-11 — l'heure d'une ligne de la cloche : relative sous une heure, absolue
+ * ensuite (« il y a 28 min », « 18 h 05 », « hier 18 h 05 », « sam. 16 h 20 »,
+ * puis « 12 janv. »).
+ */
+export function quandCourt(value, maintenant = new Date()) {
+  const d = asDate(value)
+  if (!d) return ''
+  const mins = Math.round((maintenant - d) / 60000)
+  if (mins < 60) return mins < 1 ? "à l'instant" : `il y a ${mins} min`
+  const heure = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`
+  const minuit = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate())
+  const jours = Math.round((minuit(maintenant) - minuit(d)) / 86400000)
+  if (jours === 0) return heure
+  if (jours === 1) return `hier ${heure}`
+  const tag = resolveLocaleTag()
+  if (jours < 7) return `${new Intl.DateTimeFormat(tag, { weekday: 'short' }).format(d)} ${heure}`
+  return new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short' }).format(d)
+}
+
+/** NT-20 — quand une ligne reportée reviendra : « 14 h 00 », « mar. 8 h 30 », « lun. 11 janv. ». */
+export function retourCourt(value, maintenant = new Date()) {
+  const d = asDate(value)
+  if (!d) return ''
+  const heure = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`
+  if (d.toDateString() === maintenant.toDateString()) return heure
+  const jour = (options) => new Intl.DateTimeFormat(resolveLocaleTag(), options).format(d)
+  return d - maintenant < 6 * 86400000
+    ? `${jour({ weekday: 'short' })} ${heure}`
+    : jour({ weekday: 'short', day: 'numeric', month: 'short' })
+}
+
+/**
  * Téléphone marocain pour AFFICHAGE.
  * - Local 10 chiffres « 0612345678 » → « 06 12 34 56 78 »
  * - International « +212612345678 » / « 212612345678 » → « +212 6 12 34 56 78 »

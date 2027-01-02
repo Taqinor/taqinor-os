@@ -8,6 +8,7 @@ n'existe qu'une fois, dans la réponse de `POST jetons/` (`emettre_jeton`). Un j
 - ne reconnaît QUE son usage : un jeton `flux` sur `capture/`, un jeton faux, révoqué, d'un compte
   désactivé, portail, sans `taches_voir`, d'une société suspendue ou dont le module est éteint
   répondent EXACTEMENT pareil (401 neutre ; 404 neutre pour le flux), sans jamais dire pourquoi ;
+- un jeton émis avant le dernier changement de mot de passe du compte est révoqué et refusé de même ;
 - `user_can_operate(user, jeton.company_id)` puis le rôle de CETTE société, puis
   `user.company = jeton.company` EN MÉMOIRE (jamais un `save()`, MAJ-4) : c'est la société du jeton
   qui borne toute la requête ;
@@ -114,18 +115,19 @@ def _compte_interne_actif(user):
     return bool(user.is_active) and getattr(user, 'portee', interne) == interne
 
 
-def _poser_societe(user, jeton):
-    """Pose la société du jeton (et son rôle) sur l'instance ; faux si le compte n'y opère pas."""
+def _poser_societe(user, ligne):
+    """Pose sur l'instance (jamais un `save()`) la société de `ligne` (jeton, tâche, rappel, réglages) et le
+    rôle du compte dans elle ; faux si le compte n'y opère pas."""
     from authentication.active_company import role_dans_societe, user_can_operate
-    if jeton.company_id != user.company_id:
-        if not user_can_operate(user, jeton.company_id):
+    if ligne.company_id != user.company_id:
+        if not user_can_operate(user, ligne.company_id):
             return False
-        autorise, role = role_dans_societe(user, jeton.company_id)
+        autorise, role = role_dans_societe(user, ligne.company_id)
         if not autorise:
             return False
         user._company_id_attache = user.company_id
         user.role = role
-    user.company = jeton.company
+    user.company = ligne.company
     return True
 
 
@@ -179,6 +181,11 @@ class JetonAccesAuthentication(authentication.BaseAuthentication):
         # Comparaison à temps constant de l'empreinte relue (la recherche indexée ne porte que sur
         # l'empreinte, jamais sur le clair).
         if jeton is None or not hmac.compare_digest(jeton.jeton_hash, attendue):
+            return None
+        # ATCH64 — un changement de mot de passe coupe les liens émis avant lui (compte compromis).
+        change_le = jeton.proprietaire.password_changed_at
+        if change_le is not None and jeton.created_at < change_le:
+            revoquer_jeton(jeton)
             return None
         if not _admis(jeton.proprietaire, jeton):
             return None

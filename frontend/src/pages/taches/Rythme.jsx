@@ -405,7 +405,7 @@ export default function Rythme({ aujourdhui = aujourdhuiIso() }) {
       .then((reponse) => { if (actif) { setRythme(reponse.data); setEchec(false) } })
       .catch(() => { if (actif) setEchec(true) })
     // la progression du jour : un supplément — si elle ne vient pas, la ligne « aujourd'hui » manque, le reste s'affiche
-    lireAujourdhui()
+    lireAujourdhui(undefined, { suppressErrorToast: true })
       .then((reponse) => { if (actif) setProgression(reponse.data?.progression ?? null) })
       .catch(() => { if (actif) setProgression(null) })
     return () => { actif = false; clearTimeout(minuteur) }

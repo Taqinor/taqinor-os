@@ -1,0 +1,9 @@
+{
+  "endpoint": "GET /api/django/parametres/audit/dernieres/",
+  "pourquoi": "TP-46 — la dernière modification de chaque écran des Paramètres, en une lecture ; un écran sans trace est absent.",
+  "exemple": {
+    "onglets": {
+      "societe": {"qui": "Reda", "timestamp": "2027-01-01T08:52:00+01:00"}
+    }
+  }
+}

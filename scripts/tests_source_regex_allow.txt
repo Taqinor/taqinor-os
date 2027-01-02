@@ -176,7 +176,6 @@ frontend/src/features/calepinage/__tests__/panneau_calques.test.jsx  # ATST53 st
 frontend/src/features/calepinage/budget.test.mjs  # ATST53 stock gele
 frontend/src/features/calepinage/documents/exportProjet.test.mjs  # ATST53 stock gele
 frontend/src/features/ged/GedNavigatorDataTable.test.mjs  # ATST53 stock gele
-frontend/src/features/ged/GedSearchDataTable.test.mjs  # ATST53 stock gele
 frontend/src/features/installations/TourneeStopsDedup.test.mjs  # ATST53 stock gele
 frontend/src/features/installations/offline/binaryOutboxCablage.test.mjs  # ATST53 stock gele
 frontend/src/features/kanban/usePanScroll.test.mjs  # ATST53 stock gele

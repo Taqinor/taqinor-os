@@ -9,10 +9,11 @@ import {
   Card, CardContent, Input, Label, MultiSelect, Switch,
 } from '../../ui'
 import { toast } from '../../ui/confirm'
-import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
 import toutesLesPages from './toutesLesPages'
+import useBrouillonGarde from './useBrouillonGarde'
 import { LectureEchouee } from './SectionEnregistrement'
+import { useResultatEnregistrement } from './enregistrement'
 
 const emptyForm = {
   duree_hover_peek_ms: 400,
@@ -25,6 +26,8 @@ const emptyForm = {
 
 export default function UxParametresPage() {
   const [form, setForm] = useState(emptyForm)
+  const { resultat, reussir, refuser } = useResultatEnregistrement(form)
+  const recaler = useBrouillonGarde(form) // TP-08
   const [roleOptions, setRoleOptions] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -47,6 +50,7 @@ export default function UxParametresPage() {
           max_vues_par_utilisateur: data.max_vues_par_utilisateur ?? 50,
           max_favoris_par_utilisateur: data.max_favoris_par_utilisateur ?? 30,
         })
+        recaler()
         setRoleOptions(roles.map((r) => ({ value: r.id, label: r.nom })))
       })
       .catch(() => {
@@ -55,7 +59,7 @@ export default function UxParametresPage() {
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [essai])
+  }, [recaler, essai])
 
   const setField = (k, v) => setForm((f) => ({ ...f, [k]: v }))
 
@@ -67,9 +71,11 @@ export default function UxParametresPage() {
       .then((r) => {
         const data = r.data ?? {}
         setForm((f) => ({ ...f, ...data }))
+        recaler()
+        reussir()
         toast.success('Réglages UX enregistrés.')
       })
-      .catch((err) => toast.error(frErr(err, "L'enregistrement a échoué.")))
+      .catch(refuser)
       .finally(() => setSaving(false))
   }
 
@@ -85,7 +91,7 @@ export default function UxParametresPage() {
       }>
 
       {lectureEchouee ? <LectureEchouee onRetry={reessayer} /> : (
-      <FormulaireReglages onSubmit={submit} saving={saving}>
+      <FormulaireReglages onSubmit={submit} saving={saving} resultat={resultat}>
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">

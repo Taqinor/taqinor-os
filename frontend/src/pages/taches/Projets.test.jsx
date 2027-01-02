@@ -113,7 +113,7 @@ describe('TCH88 — Projets : rendu du contrat', () => {
   it('l\'échec du premier chargement est dit, sans liste inventée', async () => {
     api.listerProjets.mockRejectedValue(new Error('Network Error'))
     monter()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Connexion perdue')
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 })
 
@@ -274,9 +274,25 @@ describe('R2-070 — Projets : jamais « Aucun projet » sans réponse ; hors li
   it('lecture échouée et rien de gardé : l\'erreur est dite, jamais un faux « Aucun projet »', async () => {
     api.listerProjets.mockRejectedValue(new Error('Network Error'))
     monterConnecte()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Connexion perdue')
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
     expect(screen.queryByText('Aucun projet')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Coller mes listes' })).toBeNull()
+  })
+
+  it('TT-59 — API en 500 : un seul bandeau « Pas à jour · Réessayer », qui relit la liste et part', async () => {
+    const user = userEvent.setup()
+    api.listerProjets.mockRejectedValue(Object.assign(new Error('http'), { response: { status: 500, data: { detail: 'Erreur du serveur.' } } }))
+    monterConnecte()
+    await screen.findByRole('button', { name: 'Réessayer' })
+    expect(api.listerProjets).toHaveBeenCalledWith({ statut: 'actif' }, { suppressErrorToast: true })
+    expect(api.listerProjets).toHaveBeenCalledWith({ statut: 'en_pause' }, { suppressErrorToast: true })
+    expect(screen.getAllByRole('button', { name: 'Réessayer' })).toHaveLength(1)
+    expect(screen.getByText('Pas à jour')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    api.listerProjets.mockImplementation(async (params) => (params?.statut === 'en_pause' ? vide : reponseContrat('taches', 'projets_liste')))
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('button', { name: 'Ventes' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
   })
 
   it('relu sans réseau : la dernière liste lue du compte s\'affiche, avec son constat', async () => {
@@ -313,7 +329,7 @@ describe('R2-070 — Projets : jamais « Aucun projet » sans réponse ; hors li
     premier.unmount()
     api.listerProjets.mockRejectedValue(new Error('Network Error'))
     const autre = monterConnecte(43)
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Ventes' })).toBeNull()
     autre.unmount()
     const { viderCacheProjets } = await import('../../features/taches/horsligne/cacheProjets')

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, act, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
+import { screen, act, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 
 /* Onglet « Réalisations » (08/09/2026) : il se monte, liste le catalogue, et
    la création envoie EXACTEMENT les champs saisis — jamais `company` (forcée
@@ -42,6 +42,11 @@ import parametresApi from '../../api/parametresApi'
 import { ThemeProvider } from '../../design/ThemeProvider'
 import RealisationsSection from './RealisationsSection'
 import contratRealisation from '../../../../backend/django_core/apps/parametres/contract_samples/realisation.json'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
+
+const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
+const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }
+const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
 
 beforeEach(() => {
   parametresApi.getRealisations.mockClear()
@@ -49,12 +54,13 @@ beforeEach(() => {
 })
 afterEach(() => cleanup())
 
-const renderSection = async () => {
+const renderSection = async (auth = ADMIN) => {
   await act(async () => {
-    render(
+    renderAvecAuth(
       <ThemeProvider>
         <RealisationsSection />
       </ThemeProvider>,
+      auth, { routeur: false },
     )
   })
 }
@@ -150,7 +156,7 @@ describe('RealisationsSection', () => {
       serveur = serveur.map(r => (r.id === id ? { ...r, ...patch } : r))
       return { data: serveur.find(r => r.id === id) }
     })
-    const premiere = render(<ThemeProvider><RealisationsSection /></ThemeProvider>)
+    const premiere = afficher(<ThemeProvider><RealisationsSection /></ThemeProvider>)
     const ligne = await screen.findByLabelText('Segment de Ferme à Mechraa Bel Ksiri')
     expect(ligne).toHaveValue('')
     fireEvent.change(ligne, { target: { value: 'agricole' } })
@@ -159,7 +165,7 @@ describe('RealisationsSection', () => {
     const apres = JSON.parse(JSON.stringify(serveur))
     premiere.unmount()
     parametresApi.updateRealisation.mockClear()
-    render(<ThemeProvider><RealisationsSection /></ThemeProvider>)
+    afficher(<ThemeProvider><RealisationsSection /></ThemeProvider>)
     await waitFor(() => expect(
       screen.getByLabelText('Segment de Ferme à Mechraa Bel Ksiri'),
     ).toHaveValue('agricole'))
@@ -199,5 +205,40 @@ describe('RealisationsSection', () => {
     }))
     await renderSection()
     expect(await screen.findByText('Réal 51')).toBeInTheDocument()
+  })
+})
+
+// TP-11 — « Aucune réalisation » seulement après une lecture réussie.
+describe('TP-11 réalisations illisibles', () => {
+  it('dit « Chargement impossible », jamais le catalogue vide, puis relit', async () => {
+    parametresApi.getRealisations.mockImplementationOnce(
+      () => Promise.reject({ response: { status: 500 } }))
+    await renderSection()
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    expect(screen.queryByText(/Aucune réalisation enregistrée/)).toBeNull()
+    parametresApi.getRealisations.mockImplementationOnce(async () => ({
+      data: [{ id: 9, titre: 'Ferme relue', ville: 'Settat', url_page: 'https://exemple.ma/r/9/', actif: true }],
+    }))
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Ferme relue')).toBeInTheDocument()
+  })
+})
+
+// TP-42 — rôle lecture : aucun bouton d’enregistrement et une phrase le dit.
+describe('TP-42 RealisationsSection en lecture seule', () => {
+  it('ne propose aucun bouton d’enregistrement', async () => {
+    parametresApi.getRealisations.mockResolvedValue({ data: [{ id: 1, titre: 'Villa à Bouskoura', actif: true }] })
+    await renderSection(LECTEUR)
+    expect(await screen.findByText('Villa à Bouskoura')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Enregistrer|Ajouter/ })).toBeNull()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+  })
+})
+
+describe('Réalisations au téléphone', () => {
+  it('la ligne d’une réalisation passe à la ligne', async () => {
+    await renderSection()
+    const [segment] = await screen.findAllByLabelText(/^Segment de /)
+    expect(segment.parentElement).toHaveClass('flex-wrap')
   })
 })

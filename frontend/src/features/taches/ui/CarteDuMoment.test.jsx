@@ -76,12 +76,13 @@ describe('TCH77 — chaque type de carte du moment', () => {
   it('`garder` : « 3 tâches proposées pour atteindre 5 » et Garder ces 3 ; une seule : Garder celle-ci', async () => {
     const { onGarder, unmount } = monter({ carte: { type: 'garder', proposition: null, donnees: { n: 3, objectif: 5 } } })
     expect(screen.getByText('3 tâches proposées')).toBeInTheDocument()
-    expect(screen.getByText('pour atteindre 5')).toBeInTheDocument()
+    expect(screen.getByText('pour atteindre ton objectif de 5 tâches')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Garder ces 3' }))
     expect(onGarder).toHaveBeenCalledTimes(1)
     unmount()
-    monter({ carte: { type: 'garder', proposition: null, donnees: { n: 1, objectif: 5 } } })
+    monter({ carte: { type: 'garder', proposition: null, donnees: { n: 1, objectif: 1 } } })
     expect(screen.getByText('1 tâche proposée')).toBeInTheDocument()
+    expect(screen.getByText('pour atteindre ton objectif de 1 tâche')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Garder celle-ci' })).toBeInTheDocument()
   })
 
@@ -329,7 +330,7 @@ describe('TCH77 — la réponse part à repondre/ depuis l\'écran', () => {
     api.post.mockResolvedValue({ data: contrat('vu') })
     render(<MemoryRouter><Aujourdhui /></MemoryRouter>)
     await screen.findByText('Devis Settat')
-    expect(api.post).toHaveBeenCalledWith('/taches/vu/', { ecran: 'aujourdhui' })
+    expect(api.post).toHaveBeenCalledWith('/taches/vu/', { ecran: 'aujourdhui' }, { suppressErrorToast: true })
   })
 })
 

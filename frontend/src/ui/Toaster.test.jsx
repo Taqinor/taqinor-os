@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
 import { ThemeProvider } from '../design/ThemeProvider'
+import PagePublique from '../pages/ged/PagePublique'
 import { Toaster, toast, TOASTER_ETROIT, ANNONCE_ASSERTIVE_MS } from './Toaster'
 import { toastError, toastSuccess, toastInfo, toastWarning } from '../lib/toast'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from './Sheet'
@@ -206,5 +208,29 @@ describe('la croix d’un toast ne ferme que le toast', () => {
     await waitFor(() => expect(leToast()).toBeUndefined())
     await act(async () => { cliquer(document.body) })
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+})
+
+// DT-18 — mesuré au navigateur (390 px) ; ici, la vraie feuille de style appliquée.
+describe('DT-18 — page publique au téléphone', () => {
+  it('le message passe sous le contenu, et la croix reste ronde au doigt', () => {
+    const feuille = document.createElement('style')
+    feuille.textContent = readFileSync('src/styles/deploy/28-marque-loader.css', 'utf8')
+    document.head.append(feuille)
+    try {
+      const message = (
+        <ol data-sonner-toaster="" data-y-position="top" data-testid="pile">
+          <li data-sonner-toast="" data-styled="true"><button type="button" data-close-button="">Fermer</button></li>
+        </ol>
+      )
+      const { rerender } = render(<div>{message}</div>)
+      const style = (el) => getComputedStyle(el)
+      const croix = style(screen.getByRole('button', { name: 'Fermer' }))
+      expect([croix.width, croix.height]).toEqual(['24px', '24px'])
+      expect(parseFloat(croix.minHeight)).toBe(0)
+      expect(style(screen.getByTestId('pile')).top).not.toBe('auto')
+      rerender(<div><PagePublique titre="Lien">ici</PagePublique>{message}</div>)
+      expect(style(screen.getByTestId('pile')).top).toBe('auto')
+    } finally { feuille.remove() }
   })
 })

@@ -89,6 +89,19 @@ class HtmlInlineTests(TestCase):
             resp = api.get(f'{BASE}versions/{version.pk}/apercu/')
         self._assert_jamais_inline(resp)
 
+    def test_dt15_le_pdf_s_affiche_dans_un_cadre_du_site(self):
+        """DT-15 — « jamais en cadre » laissait la fenêtre d'aperçu vide ; seul
+        un fichier affiché s'ouvre en cadre, et seulement depuis le site."""
+        version = self._importer_html()
+        for mime, octets, attendu in (('application/pdf', PDF, 'SAMEORIGIN'),
+                                      ('text/html', HTML, 'DENY')):
+            DocumentVersion.objects.filter(pk=version.pk).update(mime=mime)
+            with mock.patch('apps.ged.views.fetch_attachment',
+                            return_value=(octets, None)):
+                resp = auth(self.admin).get(
+                    f'{BASE}versions/{version.pk}/apercu/')
+            self.assertEqual(resp['X-Frame-Options'], attendu, mime)
+
     def test_lien_public_html_attachment(self):
         version = self._importer_html()
         DocumentVersion.objects.filter(pk=version.pk).update(mime='text/html')
