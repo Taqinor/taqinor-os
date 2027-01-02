@@ -12,7 +12,7 @@ import ApplicationsDuRole from './ApplicationsDuRole'
 import { droitsManquants } from './comparerDroits'
 import DroitsDuRole from './DroitsDuRole'
 import EcartDeDroits from './EcartDeDroits'
-import { PERMISSION_GROUPS, enListe, nomDuDroit } from './droitsParDomaine'
+import { LECTURE, PERMISSION_GROUPS, enListe, nomDuDroit } from './droitsParDomaine'
 import { compteDesPorteurs } from './etatCompte'
 import { estSensible, rolePresqueIdentique } from './lectureRole'
 import { Resume } from './RoleEnClair'
@@ -107,7 +107,7 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
   // ODY26 — « Lecture seule » ne coche que des droits d'action : un `app_<clé>_voir` restreint.
   // Une donnée sensible se coche une par une, jamais par ce bouton (`estSensible`).
   const lectureSeule = () => setPermissions(
-    affichables.filter((c) => c.endsWith('_voir') && !estSensible(c) && !isAppVisibilityPermission(c)))
+    affichables.filter((c) => c.endsWith('_voir') && LECTURE.test(c) && !estSensible(c) && !isAppVisibilityPermission(c)))
   const basculer = (code) => setPermissions((avant) => (
     avant.includes(code) ? avant.filter((c) => c !== code) : [...avant, code]))
   const toutDuDomaine = (codes, prendre) => setPermissions((avant) => (

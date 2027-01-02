@@ -501,6 +501,8 @@ export default function UsersManagement() {
       cell: (value) => value || '—',
     },
   ], [currentUsername, surExternes])
+  // `username`, `role`… existent aussi dans le compte, en valeur brute (numéro du rôle) : on cherche et on trie ce qui s'affiche.
+  const valeurAffichee = useCallback((u, id) => columns.find((c) => c.id === id)?.accessor(u), [columns])
 
   // Actions de ligne : Modifier (toujours) + activer/désactiver + Supprimer
   // (selon les gardes propriétaire / dernier admin / soi-même).
@@ -795,6 +797,8 @@ export default function UsersManagement() {
               key={surExternes ? 'externes' : 'equipe'}
               data={surExternes ? externes : FiltresComptes.retenir(equipe, filtre)}
               columns={columns}
+              accessor={valeurAffichee}
+              rowLabel={nomDe}
               initialColumnState={COLONNES}
               getRowId={(u) => u.id}
               loading={loading && users.length === 0}

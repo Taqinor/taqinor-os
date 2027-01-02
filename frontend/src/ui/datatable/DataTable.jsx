@@ -321,6 +321,8 @@ export const DataTable = forwardRef(function DataTable(
     bulkEdit,
     bulkNote,
     viewBuilder,
+    accessor: accesseurFourni, // (row, id) => valeur cherchée, filtrée et triée ; défaut : `row[id]`, sinon l'accesseur de la colonne
+    rowLabel, // (row) => nom de la ligne, ajouté au nom de son menu d'actions
     rowActions, // (row) => [{ id, label, icon, onClick, destructive }] (max 3 + overflow)
     // VX43 — swipe-to-action sur les cartes mobiles (data-dt-cards) : maison,
     // touchstart/move/end, zéro dépendance. 100 % opt-in / rétrocompatible :
@@ -456,8 +458,13 @@ export const DataTable = forwardRef(function DataTable(
   // AERR58 — une relecture (en cours ou ratée) ne vide jamais une liste affichée.
   const avecLignes = Array.isArray(data) && data.length > 0
   const squelettes = loading && !avecLignes
+  const accesseurDeRepli = useMemo(() => {
+    const parId = new Map(columns.map((c) => [c.id, c]))
+    return (row, id) => (row?.[id] !== undefined ? row[id] : parId.get(id)?.accessor?.(row))
+  }, [columns])
   const table = useDataTable({
     data, columns, getRowId, globalColumns,
+    accessor: accesseurFourni ?? accesseurDeRepli,
     initialPageSize, initialView: savedViews?.[0]?.id ?? null,
     manualSorting, manualFiltering, manualPagination, rowCount, summary,
     persistToUrl, urlKey,
@@ -963,7 +970,7 @@ export const DataTable = forwardRef(function DataTable(
             <ExportGate code={codeExport}>{canChooseExportScope ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" aria-label="Exporter">
                     <Download />
                     <span className="hidden sm:inline">Exporter</span>
                   </Button>
@@ -978,7 +985,7 @@ export const DataTable = forwardRef(function DataTable(
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Button variant="outline" size="sm" onClick={() => handleExport('all')}>
+              <Button variant="outline" size="sm" aria-label="Exporter" onClick={() => handleExport('all')}>
                 <Download />
                 <span className="hidden sm:inline">Exporter</span>
               </Button>
@@ -1292,7 +1299,7 @@ export const DataTable = forwardRef(function DataTable(
                                   ))}
                                   {rowActions && (
                                     <td className="px-2" onClick={(e) => e.stopPropagation()}>
-                                      <RowActions actions={rowActions(row)} />
+                                      <RowActions actions={rowActions(row)} nom={rowLabel?.(row)} />
                                     </td>
                                   )}
                                 </tr>
@@ -1461,7 +1468,7 @@ export const DataTable = forwardRef(function DataTable(
                                   )}
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <RowActions actions={actions} />
+                                  <RowActions actions={actions} nom={rowLabel?.(row)} />
                                 </td>
                               )}
                             </tr>
@@ -1639,7 +1646,7 @@ export const DataTable = forwardRef(function DataTable(
                           {selectable && (
                             <Checkbox checked={isSelected} onCheckedChange={() => onToggleRow(rowKey)} aria-label={`Sélectionner la ligne ${i + 1}`} />
                           )}
-                          {rowActions && <RowActions actions={actions} />}
+                          {rowActions && <RowActions actions={actions} nom={rowLabel?.(row)} />}
                         </div>
                         {onRowClick && (
                           <ChevronRight data-card-chevron aria-hidden="true" className="size-5 text-muted-foreground rtl:-scale-x-100" />
@@ -1847,7 +1854,7 @@ function ColumnHeaderMenu({ column, dispatch, canMoveLeft, canMoveRight, prevId,
     (`opacity-0 group-hover`) + menu kebab PERSISTANT (toujours visible) qui liste
     TOUTES les actions. Le menu garantit qu'aucune action n'est inaccessible au
     clavier ou au toucher, même quand les actions rapides sont masquées. */
-function RowActions({ actions = [] }) {
+function RowActions({ actions = [], nom }) {
   if (!actions.length) return null
   const quick = actions.slice(0, 2) // 2 actions rapides au survol
   return (
@@ -1876,7 +1883,7 @@ function RowActions({ actions = [] }) {
       {/* Menu kebab PERSISTANT : toutes les actions, toujours présent. */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <IconButton label="Plus d'actions sur la ligne" variant="ghost" size="icon" className="size-8">
+          <IconButton label={`Plus d'actions sur la ligne${nom ? ` : ${nom}` : ''}`} variant="ghost" size="icon" className="size-8">
             <MoreVertical />
           </IconButton>
         </DropdownMenuTrigger>

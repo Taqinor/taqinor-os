@@ -363,7 +363,7 @@ describe('UsersManagement — DataTable (J145)', () => {
     const user = userEvent.setup()
     const { container } = renderPage()
     await screen.findAllByText(nom)
-    const kebab = within(ligneDe(container, nom)).queryByRole('button', { name: "Plus d'actions sur la ligne" })
+    const kebab = within(ligneDe(container, nom)).queryByRole('button', { name: /^Plus d'actions sur la ligne/ })
     if (kebab) await user.click(kebab)
     const sorties = screen.queryAllByRole('menuitem', { name: /Désactiver|Supprimer/ })
     expect(sorties).toHaveLength(raison ? 0 : 2)
@@ -435,7 +435,7 @@ describe('UsersManagement — DataTable (J145)', () => {
     const user = userEvent.setup()
     const { container } = renderPage()
     await screen.findAllByText('sami')
-    await user.click(within(ligneDe(container, 'sami')).getByRole('button', { name: "Plus d'actions sur la ligne" }))
+    await user.click(within(ligneDe(container, 'sami')).getByRole('button', { name: /^Plus d'actions sur la ligne/ }))
     await user.click(await screen.findByRole('menuitem', { name: 'Supprimer' }))
     await confirmerSuppression(user)
     await waitFor(() => expect(apiMock.delete).toHaveBeenCalled())
@@ -614,7 +614,7 @@ describe('UsersManagement — DataTable (J145)', () => {
     const samiRow = [...container.querySelectorAll('table tbody tr')]
       .find((tr) => tr.textContent.includes('sami'))
     expect(samiRow).toBeTruthy()
-    const kebab = within(samiRow).getByRole('button', { name: "Plus d'actions sur la ligne" })
+    const kebab = within(samiRow).getByRole('button', { name: /^Plus d'actions sur la ligne/ })
     await user.click(kebab)
 
     // L'entrée de menu « Supprimer » (role menuitem) déclenche la confirmation.
@@ -640,7 +640,7 @@ describe('UsersManagement — DataTable (J145)', () => {
     await screen.findAllByText('sami')
     const samiRow = [...container.querySelectorAll('table tbody tr')]
       .find((tr) => tr.textContent.includes('sami'))
-    await user.click(within(samiRow).getByRole('button', { name: "Plus d'actions sur la ligne" }))
+    await user.click(within(samiRow).getByRole('button', { name: /^Plus d'actions sur la ligne/ }))
     await user.click(await screen.findByRole('menuitem', { name: 'Supprimer' }))
     const dialogue = await screen.findByRole('alertdialog')
     expect(dialogue.textContent).not.toContain('sera définitivement supprimé')
@@ -665,7 +665,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
   const ligneDe = (container, nom) => [...container.querySelectorAll('table tbody tr')]
     .find((tr) => tr.textContent.includes(nom))
   const choisir = async (user, container, nom, action) => {
-    await user.click(within(ligneDe(container, nom)).getByRole('button', { name: "Plus d'actions sur la ligne" }))
+    await user.click(within(ligneDe(container, nom)).getByRole('button', { name: /^Plus d'actions sur la ligne/ }))
     await user.click(await screen.findByRole('menuitem', { name: action }))
   }
   const repondre = async (user, bouton) => user.click(
@@ -804,7 +804,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     const { container } = renderPage()
     await screen.findAllByText('associee')
     const sorties = async (nom) => {
-      const kebab = within(ligneDe(container, nom)).queryByRole('button', { name: "Plus d'actions sur la ligne" })
+      const kebab = within(ligneDe(container, nom)).queryByRole('button', { name: /^Plus d'actions sur la ligne/ })
       if (kebab) await user.click(kebab)
       const noms = screen.queryAllByRole('menuitem', { name: /Désactiver|Supprimer/ }).map((m) => m.textContent.trim())
       if (kebab) await user.keyboard('{Escape}')
@@ -1138,6 +1138,13 @@ describe('UsersManagement — inviter une personne (TR-23 à TR-26)', () => {
     expect(phraseDuRole({ permissions: [] })).toBe("N'ouvre aucune application pour le moment.")
   })
 
+  it('un envoi vide demande l’adresse e-mail, le seul champ de la fenêtre, sans rien envoyer', async () => {
+    const { user, fenetre } = await ouvrir()
+    await user.click(within(fenetre).getByRole('button', { name: "Envoyer l'invitation" }))
+    expect(await within(fenetre).findByText('Donnez une adresse e-mail.')).toBeInTheDocument()
+    expect(apiMock.post).not.toHaveBeenCalled()
+  })
+
   it('une adresse commune avertit sans rien empêcher ; un refus se lit sous le champ', async () => {
     apiMock.post.mockRejectedValue({ response: { status: 409, data: { email: ['Un compte existe déjà pour cette adresse : nour.'] } } })
     const { user, fenetre } = await ouvrir()
@@ -1177,7 +1184,7 @@ describe('UsersManagement — inviter une personne (TR-23 à TR-26)', () => {
     expect(ligne.queryByText('Actif')).toBeNull()
     await user.click(ligne.getByRole('button', { name: "Renvoyer l'invitation" }))
     await waitFor(() => expect(succes).toHaveBeenCalledWith("Invitation renvoyée à salma.b@x.ma. L'ancien lien ne sert plus."))
-    await user.click(ligne.getByRole('button', { name: "Plus d'actions sur la ligne" }))
+    await user.click(ligne.getByRole('button', { name: /^Plus d'actions sur la ligne/ }))
     await user.click(await screen.findByRole('menuitem', { name: "Annuler l'invitation" }))
     const boite = await screen.findByRole('alertdialog')
     expect(apiMock.delete).not.toHaveBeenCalled()
@@ -1311,6 +1318,39 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     await user.click(within(fiche).getByRole('button', { name: 'Enregistrer et donner ce rôle' }))
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/20/', expect.objectContaining({
       motif_role: 'Remplace une collègue', acces_jusquau: '2027-06-30' })))
+  })
+
+  it('TR-76 : passer le dernier jour d’accès à une date passée se confirme d’abord', async () => {
+    const { user, fiche } = await ouvrirFiche()
+    saisir(fiche, { fin: '2026-01-31' })
+    await enregistrer(user, fiche)
+    const question = await screen.findByRole('alertdialog')
+    expect(apiMock.patch).not.toHaveBeenCalled()
+    await user.click(within(question).getByRole('button', { name: /^Désactiver / }))
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith(
+      '/users/20/', expect.objectContaining({ acces_jusquau: '2026-01-31', is_active: true })))
+  })
+
+  it('TR-76 : une date déjà passée ne redemande rien', async () => {
+    const { user, fiche } = await ouvrirFiche([USERS[0], { ...NOUR, acces_jusquau: '2026-01-31' }])
+    await enregistrer(user, fiche)
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalled())
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('le choix de la photo et le menu de la ligne disent de qui il s’agit', async () => {
+    const { fiche } = await ouvrirFiche()
+    expect(within(fiche).getByLabelText('Photo de Nour Alaoui')).toHaveAttribute('type', 'file')
+    expect(document.querySelector('[aria-label="Plus d\'actions sur la ligne : Nour Alaoui"]')).not.toBeNull()
+  })
+
+  it.each(['Nour', 'Alaoui', 'Magasin', 'nour@x.ma'])('chercher « %s » trouve la personne', async (mot) => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], { ...NOUR, username: 'na20', role: 3, role_nom: 'Magasin' }] })
+    const { container } = renderPage()
+    await ligneDe(container, 'Nour Alaoui')
+    fireEvent.change(screen.getByPlaceholderText(/^Rechercher un nom/), { target: { value: mot } })
+    await waitFor(() => expect(container.querySelectorAll('table tbody tr')).toHaveLength(1))
+    expect(container.querySelector('table tbody tr')).toHaveTextContent('Nour Alaoui')
   })
 
   it('TR-76 : la liste dit « Accès terminé » et « Actif jusqu’au »', async () => {
