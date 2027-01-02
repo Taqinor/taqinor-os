@@ -47,7 +47,7 @@ def resoudre(token):
         return None
     return (LienDossierClient.objects.select_related('company', 'client')
             .filter(token=token, revoque_le__isnull=True, expire_le__gt=timezone.now(),
-                    company__actif=True).first())
+                    company__actif=True, client__is_anonymized=False).first())
 
 
 def factures(lien):
@@ -106,13 +106,15 @@ def documents(lien):
 
 def garanties(lien):
     """PT-30 — les garanties saisies sur chaque chantier, comme sur la page de suivi."""
+    from apps.installations.lieu_du_chantier import lieux_du_client
     from apps.installations.selectors import chantiers_du_client_portail
     from apps.installations.suivi_client import garanties_du_chantier
-    lignes = []
+    lignes, lieux = [], lieux_du_client(lien.company_id, lien.client_id)
     for chantier in chantiers_du_client_portail(lien.company, lien.client_id):
         du_chantier = garanties_du_chantier(lien.company, lien.client_id, chantier['id'])
         if du_chantier:
-            lignes.append({'chantier': chantier['reference'], 'garanties': du_chantier})
+            lignes.append({'chantier': chantier['reference'], 'lieu': lieux.get(chantier['id']),
+                           'garanties': du_chantier})
     return lignes
 
 

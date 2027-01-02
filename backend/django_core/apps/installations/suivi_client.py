@@ -55,7 +55,7 @@ LIBELLE_MATERIEL_RECU = 'Matériel reçu'
 #: ne s'appelle pas « signé » tant qu'il ne montre pas la signature.
 LIBELLE_DEVIS = 'Devis accepté'
 
-CLES = ('societe', 'client_nom', 'salutation_client', 'etape_courante', 'etapes',
+CLES = ('societe', 'client_nom', 'lieu', 'salutation_client', 'etape_courante', 'etapes',
         'pose', 'prochain_passage', 'equipe', 'nouvelles', 'garanties', 'documents',
         'conseiller', 'dossier_reseau', 'prochaine_nouvelle',
         'pannes', 'panne_signalable')
@@ -510,6 +510,7 @@ def suivi_client(installation):
     from .alerte_pose_depassee import raison_au_client
     from .confirmation_pose import confirmation_client
     from .dossier_reseau import dossier_du_client
+    from .lieu_du_chantier import lieux_du_client
     from .photos_client import nouvelles_du_chantier
     from .prochaine_nouvelle import date_au_client
     from .selectors_recette import pv_reception_signe
@@ -528,6 +529,8 @@ def suivi_client(installation):
     data = {
         'societe': _societe(installation.company),
         'client_nom': (getattr(client, 'nom', '') or '').strip() or None,
+        # VC-11 — ``None`` pour un client à un seul chantier.
+        'lieu': lieux_du_client(installation.company_id, installation.client_id).get(installation.pk),
         'salutation_client': _salutation(installation),
         'etape_courante': etape_courante,
         'etapes': etapes,

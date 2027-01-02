@@ -11,8 +11,10 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.facturation.models import Facture, Paiement
+from apps.portail import lien_dossier
 from apps.portail.avis_virement import RESUME_TACHE
 from apps.portail.models import LienDossierClient
+from apps.portail.services import reactiver_acces_client, revoquer_acces_client
 from apps.portail.tests.test_ntprt11_mes_factures import make_client, make_company, make_facture
 from apps.records.models import Activity
 from authentication.models import CustomUser
@@ -80,6 +82,21 @@ class LienDossierTests(TestCase):
         self.assertEqual(self.bureau.delete(self.url_bureau).status_code, 204)
         self.assertEqual(self.public.get(nouvelle).status_code, 404)
         self.assertIsNone(self.bureau.get(self.url_bureau).json()['url'])
+
+    def test_retirer_l_acces_du_client_ferme_son_dossier_et_lui_seul(self):
+        """VC-10 — le lien montrait encore les montants après la révocation."""
+        page = self._ouvrir()
+        voisin = lien_dossier.ouvrir(self.company, self.autre.client, None)
+        revoquer_acces_client(self.company, self.client_a.pk)
+        self.assertEqual(self.public.get(page).status_code, 404)
+        self.assertIsNotNone(lien_dossier.resoudre(voisin.token))
+        reactiver_acces_client(self.company, self.client_a.pk)
+        self.assertEqual(self.public.get(page).status_code, 404)
+
+    def test_un_client_anonymise_n_a_plus_de_dossier(self):
+        page = self._ouvrir()
+        type(self.client_a).objects.filter(pk=self.client_a.pk).update(is_anonymized=True)
+        self.assertEqual(self.public.get(page).status_code, 404)
 
     def test_reserve_aux_responsables_de_la_societe(self):
         simple = APIClient()

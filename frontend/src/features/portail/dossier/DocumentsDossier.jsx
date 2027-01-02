@@ -35,7 +35,7 @@ export default function DocumentsDossier({ token, documents, garanties }) {
           <h3 className="font-medium">{t('Vos garanties')}</h3>
           {garanties.map((g) => (
             <div key={g.chantier} className="mt-1">
-              {garanties.length > 1 && <p className="text-muted-foreground">{t(`Chantier ${g.chantier}`)}</p>}
+              {garanties.length > 1 && <p className="text-muted-foreground">{t(`Chantier ${g.lieu || g.chantier}`)}</p>}
               <ul>{g.garanties.map((l) => <li key={l.cle}>{t(`${l.libelle} : ${duree(l.duree_mois)}`)}</li>)}</ul>
             </div>
           ))}

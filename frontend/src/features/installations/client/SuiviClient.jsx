@@ -525,7 +525,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
     <div className="chantiers-v2 ch-suivi">
       <header className="ch-suivi__entete">
         {s.societe?.nom ? <span className="ch-suivi__marque">{s.societe.nom}</span> : <span />}
-        <span className="ch-suivi__lead">{t('Votre installation solaire')}</span>
+        <span className="ch-suivi__lead">{t('Votre installation solaire')}{s.lieu ? ` · ${s.lieu}` : ''}</span>
       </header>
 
       <section className="ch-suivi__une" aria-label="Votre prochaine étape">

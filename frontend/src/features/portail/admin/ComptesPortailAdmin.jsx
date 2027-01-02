@@ -131,7 +131,7 @@ export default function ComptesPortailAdmin() {
   const toggleActif = async (row) => {
     if (row.actif && !(await confirm({
       title: `Révoquer l'accès de ${nommer(row)} ?`,
-      description: 'Son accès à l\'espace client se ferme immédiatement, y compris une session déjà ouverte.',
+      description: 'Son accès à l\'espace client se ferme immédiatement, y compris une session déjà ouverte, et son lien « Votre dossier » ne s\'ouvre plus. Le lien de suivi du chantier, sans montant, reste ouvert.',
       confirmLabel: 'Révoquer',
       cancelLabel: 'Garder l\'accès',
     }))) return

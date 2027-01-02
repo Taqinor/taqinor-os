@@ -604,6 +604,7 @@ def _basculer_acces_portail_client(company, client_id, *, actif):
     from authentication.models import CustomUser
     from authentication.selectors import revoke_user_sessions
 
+    from . import lien_dossier
     from .models import ComptePortailClient, InvitationPortail
 
     if company is None or not client_id:
@@ -637,6 +638,10 @@ def _basculer_acces_portail_client(company, client_id, *, actif):
         # cela, une séance d'avant la fermeture se rouvrirait à la réouverture.
         for utilisateur in a_fermer:
             revoke_user_sessions(utilisateur)
+        # VC-10 — « Votre dossier » montre les montants SANS compte : retirer
+        # l'accès d'un client le ferme aussi. Rouvrir l'accès n'en recrée aucun.
+        if not actif:
+            lien_dossier.fermer(company, client_id)
     return compte, nb
 
 
