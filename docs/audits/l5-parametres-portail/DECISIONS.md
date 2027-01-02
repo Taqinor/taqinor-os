@@ -89,9 +89,24 @@
 | D-PP-78 | Tâches | Répétitions : « après N fois » (migration), choix dans la fiche, phrases lues en plus, « celle-ci ou toutes les suivantes ». |
 | D-PP-79 | Tâches | La page « Vie privée » dit qu'un Administrateur peut réinitialiser un mot de passe et se connecter à la place de la personne. |
 | D-PP-80 | Tâches | Une activité confiée se lie à la tâche de la personne qui la reçoit ; l'ancienne tâche reste, sans le lien. |
+| D-PP-81 | Portail | Virement annoncé : le client corrige son annonce (date, montant, reçu) tant que le bureau ne l'a pas vérifiée. |
+| D-PP-82 | Portail | Une invitation reste valable quand le compte de celui qui invite est désactivé. |
+| D-PP-83 | Portail | La commerciale envoie ou copie le lien de suivi de SES clients ; elle ne coupe jamais un lien. |
+| D-PP-84 | Documents | Fichier déposé sur le lien d'un créateur parti : le commercial du client est prévenu ; à défaut, les responsables. |
+| D-PP-85 | Documents, Portail | Un lead « Darija » ne reçoit PAS l'arabe par défaut : le bouton de langue seulement. |
+| D-PP-86 | Documents | Un lien protégé par code reste en français tant que la personne n'a pas choisi : rien à changer. |
+| D-PP-87 | Documents | Les PDF déjà dans la bibliothèque deviennent cherchables, en tâche de fond (commande à blanc d'abord, lancée par le bureau après le déploiement). |
+| D-PP-88 | Documents, Portail | Le fondateur relit l'arabe lui-même : un fichier par module (français, arabe, où, correction). L'arabe reste éteint d'ici là. |
+| D-PP-89 | Documents | Suivi des garanties (DT-60) : une proposition écrite d'abord (quoi, coût, module propriétaire) ; rien de construit. |
+| D-PP-90 | Notifications | Une notification terminée reste 60 jours à compter du jour où elle est TERMINÉE. |
+| D-PP-91 | Notifications | Les notifications archivées sont supprimées après 24 mois. |
+| D-PP-92 | Rôles | Une clé d'accès n'a jamais plus que le rôle ACTUEL de son propriétaire. |
+| D-PP-93 | Rôles | Le bouton « Lecture seule » laisse décochés les droits sensibles (prix d'achat, marges, bulletins, exports). |
+| D-PP-94 | Rôles | Un compte sans rôle ne voit rien (0 compte concerné en production le 02/01/2027, compté en lecture seule). |
+| D-PP-95 | Rôles | E-mail changé par un Administrateur : l'ancienne adresse est prévenue et le lien de mot de passe vers la nouvelle n'agit que 24 h après ; un Directeur passe outre. |
 
-Encore ouvertes : clé d'accès d'une personne au rôle réduit (Rôles) ; qui relit l'arabe ; suivi des garanties (DT-60) ;
-ce que porte le rôle livré « Lecture seule » (prix d'achat, marges, salaires — constat du rejeu de la PR 1842).
+Relevé en production le 02/01/2027 (lecture seule) : « Début des appels » 9 h, « Fin des appels » 20 h, messages dès
+8 h 30, pause du vendredi 11 h 30-15 h — la décision D-PP-75 s'applique donc après 20 h et le week-end.
 
 ## Décisions encore à poser
 Chaque tri (`tri/<module>.md`, section des décisions) liste les siennes avec l'option conseillée. Elles se posent au DÉBUT

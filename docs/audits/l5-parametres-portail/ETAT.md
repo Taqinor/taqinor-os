@@ -1,6 +1,31 @@
 # L5 Paramètres, Portail client, Documents, Notifications, Tâches, Rôles et connexion — état de la campagne (à lire EN PREMIER pour reprendre)
 
-## 02/01/2027, 12 h 30 — PR 1836 armée, CI en dernier tour (LIRE CE BLOC D'ABORD)
+## 02/01/2027, 15 h 30 — PR 1836 en ligne, PR 1842 armée (LIRE CE BLOC D'ABORD)
+
+- **En ligne** : `1fcefd3119` (PR 1836), vérifié de l'extérieur ; migrations notifications jusqu'à 0094 ;
+  `classer_anciennes_notifications` appliquée (12 132 lignes classées).
+- **Seule PR ouverte : Taqinor/taqinor-os#1842**, branche `l5-pp/pr5-lots`, worktree `l5pp-pr5`, fusion automatique
+  ARMÉE, Auto-fix allumé. Porte les six branches au premier pliage, `main` fusionné (lot 96), la critique opus
+  (`revues/pr5/securite.md` : « fusion possible ») et deux rejeux en direct (`revues/pr5/direct-*.md`, aucun bloquant).
+  DR-1 (`core/pdf.py`) a été RETIRÉ de la PR (il cassait le logo https du calepinage) et remplacé par le correctif
+  borné de Documents, `apps/ged/html_sans_ressource.py` (`e06718de84`) : ne jamais retoucher `core/pdf.py` ici.
+- **À la fusion** : déployer (`scripts/deploy-prod.ps1` de `origin/main`, aucun déploiement en cours), vérifier
+  `dernier_demarrage.sha` de l'extérieur. Cela ferme en production le trou de l'abonnement push et celui des
+  modèles de documents (0 modèle en production le 02/01, rien à faire tourner).
+- **PR suivante, à ouvrir DÈS la fusion** : plier les six branches (elles portent D-PP-49 à D-PP-95 en cours de
+  construction). Doit être en ligne avant lundi 4 janvier 8 h (correctif du premier matin de la cloche,
+  Notifications `28a021464f9`). Rejeu en direct (deux `relecteur-leger`) et critique opus avant fusion. Migration
+  notifications 0095 et 0096. Après son déploiement : commande des anciens PDF cherchables (à blanc d'abord).
+- **Dépôt PUBLIC** : aucun détail d'exploitation d'un trou non corrigé dans un fichier ou un message de commit.
+- **À transmettre aux propriétaires** : CRM (`resoudre-gps` : contrôle du lien contournable ; `assignable-users`
+  propose le compte portail ; rôles en lecture voient « Nouveau lead ») ; API publique (adresse des webhooks) ;
+  Ventes (prévenir à l'envoi sans coordonnées société) ; Stock (export refusé : code technique) ; propriétaire de
+  l'assistant (tâches en clair).
+- **À remettre à Reda** : les deux fichiers d'arabe à relire (`arabe-a-relire-documents.md`, `-portail.md`) dès
+  qu'ils sont poussés ; la proposition « suivi des garanties » ; le bouton « Continuer sans » de la mise en route
+  (ajout de Paramètres, non décidé).
+
+## 02/01/2027, 12 h 30 — PR 1836 armée, CI en dernier tour
 
 - **En ligne** : toujours `ef56b63f1e`. Rien de #1836 n'est en ligne.
 - **PR 1836** : fusion automatique ARMÉE, tête `8b4af1cfca`. Critique finale (`revues/pr4/securite-3.md`, plage
