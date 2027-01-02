@@ -1,3 +1,4 @@
+import { placerALecran } from './placerALecran'
 import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { MessageCircle, Phone, Mail } from 'lucide-react'
 import PastilleRetard from '../signes/PastilleRetard'
@@ -233,6 +234,19 @@ export default function LigneSuivi(props) {
     return () => clearTimeout(minuterie)
   }, [suite, etape.id])
 
+  // N1 — une issue touchée dans le panneau d'appel ouvre son formulaire : il se place ENTIER à l'écran, une fois
+  // ouvert puis une fois le script replié (deux passes : le même résultat dans tous les moteurs).
+  const placerRef = useRef(false)
+  useEffect(() => {
+    if (!placerRef.current || !ouvert || suite.length) return undefined
+    const placer = () => {
+      const champs = dessous.current?.querySelectorAll('input, textarea, select')
+      if (champs?.length) placerALecran(champs[0].closest('label, .cs-champ') ?? champs[0], dessous.current)
+    }
+    const minuteries = [setTimeout(placer, 0), setTimeout(() => { placerRef.current = false; placer() }, 300)]
+    return () => minuteries.forEach(clearTimeout)
+  }, [ouvert, suite, montage])
+
   useEffect(() => {
     if (!focusRef.current || !ouvert || suite.length) return undefined
     const minuterie = setTimeout(() => {
@@ -360,7 +374,7 @@ export default function LigneSuivi(props) {
     if (reponse && reponseSansSaisie(etape, reponse) && !lireBrouillon(etape.id)) { envoyer(reponse); return }
     // Le script reste ouvert pendant qu'on note l'issue : aucun doré avant la fin de l'appel.
     if (code === 'fermer') { setAppel(false); setOuvert(false) }
-    else ouvrirPanneau(['Fait', ...(reponse ? cheminVers(reponsesDeLEtape(type, etape), reponse) : [])])
+    else { placerRef.current = true; ouvrirPanneau(['Fait', ...(reponse ? cheminVers(reponsesDeLEtape(type, etape), reponse) : [])]) }
   }
   const aDroite = Boolean(disposition?.large)
   const appelEnCours = Boolean(ouvert && enAppel && actionsAppel)
@@ -371,7 +385,8 @@ export default function LigneSuivi(props) {
   useEffect(() => {
     if (!appelEnCours || aDroite) return undefined
     // Après la ligne, qui se place elle-même à son ouverture.
-    const minuterie = setTimeout(() => racine.current?.querySelector('.cs-appel')?.scrollIntoView?.({ block: 'start' }), 0)
+    // N1 — jamais pendant qu'une issue ouvre son formulaire : le script, remonté un instant, le chasserait de l'écran.
+    const minuterie = setTimeout(() => { if (!placerRef.current) racine.current?.querySelector('.cs-appel')?.scrollIntoView?.({ block: 'start' }) }, 0)
     return () => clearTimeout(minuterie)
   }, [appelEnCours, aDroite])
 

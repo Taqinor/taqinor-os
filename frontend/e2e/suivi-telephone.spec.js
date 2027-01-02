@@ -355,6 +355,46 @@ base.describe('suivi : les mesures au téléphone', () => {
     for (const h of pieces) expect(h).toBeLessThanOrEqual(56)
   })
 
+  // N1 — une issue touchée dans « Script d'appel » ouvre son formulaire ENTIER à l'écran. Jouée aussi sur WebKit
+  // réel (`@webkit`, projet `suivi-webkit`) et, ici, sans l'ancrage de défilement que WebKit n'a pas.
+  for (const chemin of ECRANS) {
+    for (const ancrage of [true, false]) {
+      base(`N1 ${chemin} ${ancrage ? '' : 'sans ancrage '}: l’issue touchée pendant l’appel ouvre son formulaire entier à l’écran @webkit`, async ({ page }) => {
+        await monter(page, chemin)
+        await poser(page)
+        if (!ancrage) await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' })
+        for (const issue of [/^À rappeler/, /^Visite acceptée/, /^Autre issue/]) {
+          const id = await lignes(page).filter({ has: page.locator('.cs-geste[data-code="appeler"]') }).first().getAttribute('data-ligne')
+          const ligne = page.locator(`.cs-file li[data-ligne="${id}"]`)
+          await ligne.locator('.cs-ligne__phrase').click()
+          await ligne.getByRole('button', { name: /Script d/ }).click()
+          await ligne.getByTestId('issues-appel').getByRole('button', { name: issue }).click()
+          const champs = ligne.locator('.cs-ligne__dessous :is(input, textarea, select)')
+          await expect(champs.first()).toBeVisible()
+          // Le script se replie, le formulaire se place : deux mesures de suite identiques.
+          let avant = null
+          await expect.poll(async () => {
+            const y = (await champs.first().boundingBox())?.y
+            const pareil = y === avant
+            avant = y
+            return pareil
+          }, { intervals: [400] }).toBe(true)
+          const hors = await ligne.evaluate((li) => {
+            const barre = document.querySelector('.bottom-tabbar')?.getBoundingClientRect()
+            const bas = Math.min(window.innerHeight, barre?.height ? barre.top : Infinity)
+            const confirmer = [...li.querySelectorAll('.cs-ligne__dessous button')].filter((b) => /^(Confirmer|Enregistrer)/.test(b.textContent.trim()))
+            return [...li.querySelectorAll('.cs-ligne__dessous :is(input, textarea, select)'), ...confirmer]
+              .map((e) => [e.type || e.textContent.trim(), e.getBoundingClientRect()])
+              .filter(([, r]) => r.top < 0 || r.bottom > bas).map(([nom, r]) => `${nom} ${Math.round(r.top)}–${Math.round(r.bottom)}`)
+          })
+          expect(hors, `${issue} : champs ou « Confirmer » hors de l’écran`).toEqual([])
+          await expect(ligne.locator('.cs-ligne__dessous button').filter({ hasText: /^(Confirmer|Enregistrer)/ }).first()).toBeInViewport({ ratio: 1 })
+          await ligne.locator('.cs-ligne__phrase').click()
+        }
+      })
+    }
+  }
+
   base('L5S-155 pendant l’appel : script entier ouvert, composer et noter sans défiler, aucun doré', async ({ page }) => {
     await monter(page, '/crm/relances')
     await poser(page)

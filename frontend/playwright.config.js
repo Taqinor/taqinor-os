@@ -119,6 +119,19 @@ export default defineConfig({
       },
     },
 
+    // 4-ter) N1 (suivi commercial) — les mesures du suivi au téléphone étiquetées `@webkit`, jouées sur WebKit
+    // réel : le défilement n'y suit pas les règles de Chromium (pas d'ancrage). Mêmes tests, aucun dupliqué.
+    {
+      name: 'suivi-webkit',
+      testMatch: /suivi-telephone\.spec\.js/,
+      grep: /@webkit/,
+      dependencies: ['setup'],
+      use: {
+        ...devices['iPhone 13'],
+        storageState: AUTH_FILE,
+      },
+    },
+
     // 5) VX68 — Tablette (iPad gen 7 paysage, WebKit) : viewport 768-1024 jamais
     //    couvert. Le spec tablet vérifie l'absence de débordement + que les
     //    affordances tri/actions restent atteignables SANS survol (pas de hover
