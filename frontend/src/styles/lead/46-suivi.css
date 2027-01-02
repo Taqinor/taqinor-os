@@ -20,6 +20,8 @@
   height: 100vh;
   height: 100dvh;
   padding: var(--marge) max(var(--marge), calc((100% - 1680px) / 2 + var(--marge)));
+  /* Le bandeau système fixe (TriProblemesBanner.jsx) garde sa place ; 0 sans bandeau. */
+  padding-top: calc(var(--marge) + var(--bandeau-systeme-h, 0px));
 }
 .cs-piece {
   background: var(--surface);
