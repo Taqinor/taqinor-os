@@ -51,7 +51,7 @@ describe('AGR108 — réglages pompage sans défaut', () => {
       expect(input).toHaveValue(null)
       expect(screen.getByText(indication)).toBeInTheDocument()
     }
-    expect(screen.getByLabelText(/Heures de repli/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Heures de pompage par jour/)).toBeInTheDocument()
   })
 
   it('vider un champ remonte une valeur vide (jamais un chiffre de repli)', () => {
@@ -107,7 +107,7 @@ describe('Pompage agricole replié', () => {
     })
     expect(bloc().open).toBe(false)
     expect(bloc().querySelector('summary'))
-      .toHaveTextContent('Pompage agricoleRepli 7 h par jour, débit 85 %, gasoil 12.5 DH')
+      .toHaveTextContent('Pompage agricole7 h de pompage par jour, débit 85 %, gasoil 12.5 DH')
   })
 
   it('« À enregistrer » sur la ligne fermée après un changement', () => {

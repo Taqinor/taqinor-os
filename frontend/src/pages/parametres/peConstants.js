@@ -290,9 +290,9 @@ export function payloadReglagesPompage(form = {}) {
 // générateur — seulement si elle a une source ; le prix retenu est celui
 // DÉCLARÉ par le client (Q17, D-AGR-5). Aucun défaut, aucun repli numérique.
 export const REPERES_ENERGIE = [
-  { cle: 'butane_12kg_detail', libelle: 'Bouteille butane 12 kg — prix de détail (DH)', interne: false },
-  { cle: 'butane_12kg_non_subventionne', libelle: 'Bouteille butane 12 kg — coût non subventionné (DH)', interne: true },
-  { cle: 'gasoil_litre', libelle: 'Gasoil — prix du litre (DH)', interne: false },
+  { cle: 'butane_12kg_detail', libelle: 'Butane 12 kg, prix en magasin (DH)', interne: false },
+  { cle: 'butane_12kg_non_subventionne', libelle: 'Butane 12 kg, prix sans subvention (DH)', interne: true },
+  { cle: 'gasoil_litre', libelle: 'Gasoil, prix du litre (DH)', interne: false },
 ]
 
 /** Profil serveur → état éditable des repères (vide = '' ; aucun défaut). */

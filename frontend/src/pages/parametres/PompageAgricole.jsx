@@ -11,7 +11,7 @@ const REFUSABLES = [...CHAMPS, 'reperes_energie_agricole']
 
 // L'ordre de la ligne fermée : les réglages, puis les prix.
 const DITS = {
-  agricole_pump_hours: v => `repli ${v} h par jour`,
+  agricole_pump_hours: v => `${Number(v)} h de pompage par jour`,
   agricole_part_debit_forage_pct: v => `débit ${v} %`,
   agricole_marge_cable_descente_m: v => `câble ${v} m`,
   agricole_salissure_supp_pct: v => `salissure ${v} %`,
@@ -44,7 +44,7 @@ export default function PompageAgricole({ form, set, setRepere, lu, profileError
          valeurs={valeursPompage(form)} aEnregistrer={modifie}
          ouvre={REFUSABLES.some(c => refusDe(c))} signal={profileError}>
       <div className="pe-grid-2">
-        <Field label="Heures de repli / jour si l'irradiation du site est indisponible (agricole)"
+        <Field label="Heures de pompage par jour, si l’ensoleillement est inconnu"
                htmlFor="pe-pump-hours">
           <Input id="pe-pump-hours" type="number" step="any" name="agricole_pump_hours"
                  value={form.agricole_pump_hours} onChange={set} />

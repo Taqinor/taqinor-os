@@ -285,12 +285,9 @@ export default function DevisSection({
             Prix d&apos;une prestation = fixe + par kWc × puissance + par panneau ×
             nombre de panneaux. Sur le devis du client, les 8 prestations forment
             une seule ligne « Installation clé en main » ; le détail reste sur le
-            devis interne.
-          </p>
-          <p className="mb-2 text-[11px] text-muted-foreground">
-            Forfaits HT des prestations commerciales et industrielles. Une
-            prestation sans montant reste « prix à renseigner » sur le devis commerce et industrie
-            (jamais le barème résidentiel) ; tout montant exige sa source.
+            devis interne.{' '}
+            Sans montant : « prix à renseigner » sur le devis (jamais le barème
+            résidentiel). Tout montant exige sa source.
           </p>
           <PrestationsCiTable forfaits={forfaitsCi} onChange={setForfaitCi}
                               lus={formLu ? formLu.forfaits_ci ?? {} : undefined}

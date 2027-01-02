@@ -225,7 +225,7 @@ describe('CIQ106 — prestations C&I et bande prix/kWc', () => {
   it('la bande prix/kWc sans source affiche aussi l’erreur', () => {
     rendre()
     fireEvent.change(screen.getByLabelText('Maximum HT / kWc'), { target: { value: '6000' } })
-    expect(screen.getByLabelText('Bande prix/kWc — source'))
+    expect(screen.getByLabelText('Source de ces prix'))
       .toHaveAttribute('aria-invalid', 'true')
   })
 

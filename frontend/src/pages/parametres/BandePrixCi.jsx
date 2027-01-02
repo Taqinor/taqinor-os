@@ -37,7 +37,7 @@ export default function BandePrixCi({ bande, lu, onChange, profileError }) {
                    onChange={e => onChange(k, e.target.value)} />
           </Field>
         ))}
-        <Field label="Bande prix/kWc — source" htmlFor="pe-bande-ci-source">
+        <Field label="Source de ces prix" htmlFor="pe-bande-ci-source">
           <Input id="pe-bande-ci-source" value={bande.source ?? ''}
                  aria-invalid={sansSource}
                  onChange={e => onChange('source', e.target.value)} />
@@ -45,7 +45,7 @@ export default function BandePrixCi({ bande, lu, onChange, profileError }) {
             <p role="alert" className="text-[11px] text-destructive">{MSG_SOURCE}</p>
           )}
         </Field>
-        <Field label="Bande prix/kWc — date" htmlFor="pe-bande-ci-date">
+        <Field label="Date de ces prix" htmlFor="pe-bande-ci-date">
           <Input id="pe-bande-ci-date" type="date" value={bande.date ?? ''}
                  onChange={e => onChange('date', e.target.value)} />
         </Field>

@@ -41,7 +41,7 @@ const REGLAGES = {
   '#pe-ramadan-debut': ['Ramadan : début', date('ramadan_debut')],
   '#pe-lead-sla-hours': ['Délai de premier contact', avec('lead_sla_hours', 'h')],
   '#pe-validity': ['Validité du devis', avec('quote_validity_days', 'jours')],
-  '#pe-pump-hours': ['Heures de pompage de repli', avec('agricole_pump_hours', 'h par jour')],
+  '#pe-pump-hours': ['Heures de pompage par défaut', avec('agricole_pump_hours', 'h par jour')],
   '#pe-commission-mode': ['Commission commerciale', ({ form }) => COMMISSIONS[form.commission_mode], 'admin'],
   '#pe-tva-standard': ['Taux standard (%)', avec('tva_standard', '%')],
   '#pe-tva-panneaux': ['Taux panneaux PV (%)', avec('tva_panneaux', '%')],

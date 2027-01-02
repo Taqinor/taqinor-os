@@ -126,7 +126,7 @@ export const SETTINGS_SEARCH_INDEX = [
     ['#pe-delai-visite', 'Délai de visite technique', 'visite technique'],
     ['#pe-delai-installation', 'Délai d’installation', 'délai de pose, délai de livraison'],
     ['#pe-commission-mode', 'Commission commerciale', 'commission, prime du commercial, mode de commission'],
-    ['#pe-pump-hours', 'Heures de pompage de repli', 'pompage, heures de repli par jour, irradiation du site indisponible, agricole'],
+    ['#pe-pump-hours', 'Heures de pompage par défaut', 'pompage, ensoleillement inconnu, heures de repli par jour, irradiation du site indisponible, agricole'],
     ['#pe-agricole_part_debit_forage_pct', 'Part du débit du forage', 'forage, débit, pompage'],
     ['#pe-agricole_marge_cable_descente_m', 'Marge du câble de descente', 'câble de pompe, pompage'],
     ['#pe-agricole_salissure_supp_pct', 'Supplément de salissure', 'poussière, pompage'],
