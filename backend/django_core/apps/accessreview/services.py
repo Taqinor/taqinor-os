@@ -83,6 +83,9 @@ def _exiger_revocation_permise(acteur, cible):
     from apps.roles.services import role_utilisateur
     from authentication.role_tiers import (
         MESSAGES_REFUS_GESTION, exiger_retrait_directeur, peut_gerer)
+    if cible.est_externe:
+        raise PermissionDenied("Ce compte est celui d'un client, d'un fournisseur ou d'un "
+                               "partenaire : désactivez-le, son rôle ne se retire pas.")
     ok, code = peut_gerer(acteur, cible)
     if not ok:
         raise PermissionDenied(MESSAGES_REFUS_GESTION[code])

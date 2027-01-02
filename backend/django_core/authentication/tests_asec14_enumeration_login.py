@@ -89,6 +89,19 @@ class EnumerationLoginTests(TestCase):
         self.assertNotIn('compte_verrouille', str(r.data))
         self.assertNotIn('access_token', r.cookies)
 
+    def test_bon_mdp_compte_ferme_meme_401_que_faux(self):
+        """TR-13 — un compte désactivé, ou dont l'accès est terminé, ne
+        l'apprend pas de l'écran de connexion, même avec le bon mot de passe."""
+        faux = self._login('asec14_inconnu', 'faux-mot-de-passe')
+        for champs in ({'is_active': False},
+                       {'is_active': True, 'acces_jusquau': timezone.localdate() - timedelta(days=1)}):
+            with self.subTest(champs=champs):
+                User.objects.filter(pk=self.normal.pk).update(**champs)
+                r = self._login('asec14_normal', _BON)
+                self.assertEqual(r.status_code, 401, r.data)
+                self.assertEqual(_corps(r), _corps(faux))
+                self.assertNotIn('access_token', r.cookies)
+
     def test_verrouille_tentative_comptee(self):
         avant = User.objects.get(pk=self.verrou.pk).failed_login_count or 0
         self._login('asec14_verrou', _BON)
