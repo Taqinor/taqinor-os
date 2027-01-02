@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import {
-  Calendar, CalendarClock, Check, ChevronDown, Ellipsis, Flag, Folder, Plus, X,
+  Calendar, CalendarClock, Check, ChevronDown, Ellipsis, Flag, Folder, Link as LienIcone, Plus, X,
 } from 'lucide-react'
 
 import { frenchError } from '../../../lib/frenchError'
@@ -19,7 +19,7 @@ import {
 } from '../lib/fiche'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import {
-  aujourdhuiIso, ecartJours, echeanceTexte, heure, heureDuConflit, jourCourt, jourNomme,
+  ETATS_LIEN, aujourdhuiIso, ecartJours, echeanceTexte, heure, heureDuConflit, jourCourt, jourNomme,
 } from '../lib/textes'
 import BandeauConflit from '../ui/BandeauConflit'
 import FichePlus from './FichePlus'
@@ -267,6 +267,18 @@ function CheckList({ tache, onChange, onErreur }) {
         />
       </li>
     </ul>
+  )
+}
+
+/** TT-47 — l'objet lié, en haut de la fiche ; un lien illisible dit son état et n'ouvre rien. */
+function Lien({ lien }) {
+  if (!lien) return null
+  const message = ETATS_LIEN[lien.etat]
+  return (
+    <p className="fiche-lien">
+      <LienIcone className="i i-16" aria-hidden="true" />
+      {message ? <span>{message}</span> : <a href={lien.url}>{`Lié à : ${lien.libelle}`}</a>}
+    </p>
   )
 }
 
@@ -677,6 +689,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
               onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
             />
             <Erreur message={erreurs.titre} />
+            <Lien lien={tache.lien} />
 
             {/* Quand je la fais · Échéance · Projet · Priorité : des PUCES (ecran-fiche.html) ; un toucher ouvre le champ dessous */}
             <div className="puces fiche-champs">

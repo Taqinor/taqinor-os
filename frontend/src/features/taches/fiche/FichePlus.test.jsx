@@ -63,8 +63,8 @@ describe('TCH85 — fiche → Plus', () => {
     const plus = document.querySelector('.fiche-plus')
     const texte = plus.textContent
     const place = (mot) => texte.indexOf(mot)
-    // Rappel · Répéter · Étiquettes · Durée · En attente de… · Jalon · Lié à · Confidentielle · Sous-tâches
-    const ordre = ['Rappel', 'Répéter', 'Étiquettes', 'Durée', 'En attente de', 'Jalon', 'Lié à', 'Confidentielle']
+    // Rappel · Répéter · Étiquettes · Durée · En attente de… · Jalon · Confidentielle · Sous-tâches (TT-47 : « Lié à » est en haut)
+    const ordre = ['Rappel', 'Répéter', 'Étiquettes', 'Durée', 'En attente de', 'Jalon', 'Confidentielle']
     const places = ordre.map(place)
     expect(places.every((i) => i >= 0)).toBe(true)
     expect([...places].sort((x, y) => x - y)).toEqual(places)
@@ -213,7 +213,7 @@ describe('TCH85 — fiche → Plus', () => {
     })
   })
 
-  it('rouvrir le volet montre les mêmes valeurs (durée, jalon, confidentielle, lien, sous-tâches)', async () => {
+  it('rouvrir le volet montre les mêmes valeurs (durée, jalon, confidentielle, sous-tâches)', async () => {
     const user = userEvent.setup()
     monter()
     await ouvrirPlus(user)
@@ -221,7 +221,6 @@ describe('TCH85 — fiche → Plus', () => {
       expect(screen.getByRole('spinbutton')).toHaveValue(60)
       expect(screen.getByRole('switch', { name: 'Jalon' })).toHaveAttribute('aria-checked', 'false')
       expect(screen.getByRole('switch', { name: 'Confidentielle' })).toHaveAttribute('aria-checked', 'false')
-      expect(screen.getByRole('link', { name: 'Lié à : DEV-2026-11-0042' })).toHaveAttribute('href', '/ventes/devis?devis=512')
       expect(screen.getByText('Relire les quantités')).toBeInTheDocument()
     }
     verifier()

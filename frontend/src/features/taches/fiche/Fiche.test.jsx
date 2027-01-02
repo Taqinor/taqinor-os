@@ -588,6 +588,26 @@ describe('R3-061 — la fiche s\'ouvre tout de suite sur ce que la ligne sait d�
     expect(screen.getByRole('button', { name: /Quand je la fais/ })).toHaveTextContent('Demain')
   })
 
+  it('TT-47 — l\'objet lié se voit et s\'ouvre en haut de la fiche, sans toucher « Plus »', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...tache, lien: { etat: 'ok', libelle: 'Mehdi Idrissi', url: '/crm/leads/2398' } } })
+    monter()
+    const lien = await screen.findByRole('link', { name: 'Lié à : Mehdi Idrissi' })
+    expect(lien).toHaveAttribute('href', '/crm/leads/2398')
+    // en haut : avant les champs de la tâche
+    expect(lien.compareDocumentPosition(screen.getByRole('button', { name: /Quand je la fais/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getByRole('button', { name: 'Plus' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it.each([['introuvable', 'Élément introuvable'], ['efface', 'Lead effacé']])(
+    'TT-47 — lien %s : « %s » en haut, rien à ouvrir',
+    async (etat, message) => {
+      api.lireTache.mockResolvedValue({ data: { ...tache, lien: { etat } } })
+      monter()
+      expect(await screen.findByText(message)).toBeInTheDocument()
+      expect(document.querySelector('.fiche-lien a, .fiche-lien button')).toBeNull()
+    },
+  )
+
   it('sans aperçu (lien direct, rappel) : un squelette de fiche, pas une petite feuille « Chargement… » qui saute', () => {
     retenirLecture()
     const { container } = monter()

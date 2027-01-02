@@ -196,7 +196,7 @@ moyenne », « prévue aujourd'hui », « prévue ce soir », « prévue {jour p
 | En-tête | × · un seul titre (celui de la tâche) · ☆ / ★ Essentielle · ⋯ (Abandonner · Supprimer — les mêmes gestes que dans Plus) |
 | Champs visibles | en puces, un toucher ouvre le champ sous la puce : Quand je la fais · Échéance · Projet · Priorité (une puce sans valeur reste vide ; une erreur se lit sous le champ) ; puis Notes (invite « Ajouter une note… », R2-045) et Check-list (« Ajouter un point », compte « {faits}/{n} ») en blocs titrés |
 | Échéance (champ, R2-042) | raccourcis « Choisir l'échéance » : Demain · Vendredi (le prochain) · Fin de mois · Aucune (seulement si une échéance est posée), puis le champ date « Choisir un jour » (écrit à la sortie ou à Entrée, une date entière seulement) ; date partielle ou format refusé par le serveur : « Date incomplète. » sous le champ |
-| Plus | replié, avec l'indice « Répéter, durée, étiquettes, en attente de… » : Heure · Rappel · Répéter · Étiquettes · Durée · En attente de… · Jalon · Lié à · Confidentielle · Sous-tâches (champ « Découper en sous-tâches ») |
+| Plus | replié, avec l'indice « Répéter, durée, étiquettes, en attente de… » : Heure · Rappel · Répéter · Étiquettes · Durée · En attente de… · Jalon · Confidentielle · Sous-tâches (champ « Découper en sous-tâches ») |
 | En attente de… | « Quelqu'un ou quelque chose » (champ « De qui ou de quoi ? ») · « Une autre tâche » |
 | Pied | Reporter à {jour} · **✓ Fait** (vert) ; Abandonner · Supprimer sont dans Plus et dans le ⋯ de l'en-tête ; Supprimer demande « Supprimer « {titre} » ? » [Supprimer « {titre} »] [Annuler], avec ses sous-tâches : « 1 sous-tâche sera supprimée aussi. » / « {n} sous-tâches seront supprimées aussi. » |
 | Priorité (champ) | Haute · Moyenne · Basse (même ordre partout) |
@@ -209,7 +209,7 @@ moyenne », « prévue aujourd'hui », « prévue ce soir », « prévue {jour p
 | Répéter (`libelle_regle`) | « chaque jour » · « tous les {n} jours » · « chaque jour travaillé » · « chaque lundi » · « chaque lundi et jeudi » · « toutes les {n} semaines le lundi » · « chaque mois le {j} » · « chaque fin de mois » · « chaque premier vendredi du mois » · « chaque dernier vendredi du mois » · « tous les {n} mois » · « chaque année le {jj/mm} » ; suffixe « après fait » ; « jusqu'au {jj/mm/aaaa} » |
 | Actions de répétition | Sauter cette fois · Arrêter de répéter · Appliquer à celle-ci aussi |
 | Puce de routine | « routine » |
-| Lien ERP | « Lié à : {libellé} » ; `archive` « Élément archivé » · `introuvable` « Élément introuvable » · `inaccessible` « Hors de ta portée » · `efface` « Lead effacé » |
+| Lien ERP | en haut de la fiche, sous le titre : « Lié à : {libellé} » ; `archive` « Élément archivé » · `introuvable` « Élément introuvable » · `inaccessible` « Hors de ta portée » · `efface` « Lead effacé » |
 | Repère Copilote | « Ajoutée par le Copilote » |
 | Avertissements | `prevue_apres_echeance` « Prévue après l'échéance. » · `jour_non_travaille` « {jour} n'est pas un jour travaillé. » · `hors_fenetre` « Hors des heures de travail : il sonnera quand même à {HH:MM}. » · `echeance_aujourdhui` « L'échéance reste aujourd'hui. » (R3-002) |
 

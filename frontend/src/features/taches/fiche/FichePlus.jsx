@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link as LienIcone, X } from 'lucide-react'
+import { X } from 'lucide-react'
 
 import { frenchError } from '../../../lib/frenchError'
 import {
@@ -8,13 +8,13 @@ import {
   rechercher } from '../../../api/tachesApi'
 import { signalerEcrite } from '../lib/fiche'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
-import { ETATS_LIEN, accord, duree, heure, jourCourt } from '../lib/textes'
+import { accord, duree, heure, jourCourt } from '../lib/textes'
 import CaseRonde from '../ui/CaseRonde'
 import { ajouterJours } from '../ui/SelecteurQuand'
 
 /* ============================================================================
    TCH85 — « Plus » d'une fiche : Rappel (avec la question du titre au 1er rappel) · Répéter ·
-   Durée · En attente de… · Étiquettes (TCH166) · Jalon · Lié à · Confidentielle · Sous-tâches · Abandonner ·
+   Durée · En attente de… · Étiquettes (TCH166) · Jalon · Confidentielle · Sous-tâches · Abandonner ·
    Supprimer (dialogue qui NOMME la tâche). Source : textes.md
    « Fiche d'une tâche, Quand, Rappel » ; maquettes ecran-fiche-plus.html, etat-question-rappel.html.
    Rouvrir ce volet montre les MÊMES valeurs : tout est lu de la tâche, rien n'est gardé ici sauf
@@ -385,17 +385,6 @@ function Supprimer({ tache, onFermer, erreur, demande = 0, avant = null }) {
   )
 }
 
-function Lien({ lien }) {
-  if (!lien) return null
-  const message = ETATS_LIEN[lien.etat]
-  return (
-    <p className="fiche-lien">
-      <LienIcone className="i i-16" aria-hidden="true" />
-      {message ? <span>{message}</span> : <a href={lien.url}>{`Lié à : ${lien.libelle}`}</a>}
-    </p>
-  )
-}
-
 export default function FichePlus({
   tache, aujourdhui, ecrire, patcher, erreur, erreurs, annulable, charger, onFermer, supprimerDemande = 0, onPoserJour,
 }) {
@@ -449,8 +438,6 @@ export default function FichePlus({
             onClick={() => patcher({ jalon: !tache.jalon }, 'jalon')} />
         </div>
       </div>
-
-      <Lien lien={tache.lien} />
 
       <div className="fiche-champ">
         <div className="fiche-ligne">
