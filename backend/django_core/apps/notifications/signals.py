@@ -81,13 +81,14 @@ def textes_du_lead(lead):
 def lead_post_save(sender, instance, created, **kwargs):
     old_owner = getattr(instance, _OLD_OWNER_ATTR, None)
     new_owner = instance.owner_id
-    if not new_owner or new_owner == old_owner:
+    if new_owner == old_owner:
         return
-    if instance.exemple:  # PEM21 — la fiche d'exemple n'est pas un lead reçu
-        return
-    if old_owner:  # NT-22 — la passation n'attend plus l'ancien responsable
+    if old_owner:  # SEM-05 — retiré ou passé à un autre : plus rien ne
+        # l'attend, et sa fiche peut ne plus s'ouvrir pour lui.
         traitees.classer(instance.company, [f'lead:{instance.pk}'],
-                         {EventType.LEAD_ASSIGNED}, old_owner)
+                         traitees.CONTACT, old_owner)
+    if not new_owner or instance.exemple:  # PEM21 — l'exemple n'est pas reçu
+        return
     if getattr(instance, 'is_deleted', False):
         return  # jamais « Nouveau lead assigné » pour un lead en corbeille
     try:

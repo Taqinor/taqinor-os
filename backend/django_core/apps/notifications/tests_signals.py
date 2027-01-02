@@ -766,6 +766,19 @@ class TraiteesTests(SocleRoles):
         autre.refresh_from_db()
         self.assertIsNone(autre.terminee_le)
 
+    def test_un_prospect_retire_quitte_la_liste_de_son_ancien_responsable(self):
+        """SEM-05 — ses lignes ouvraient « lead introuvable »."""
+        self.lead.owner = self.commercial
+        self.lead.save()
+        lien = f'/crm/leads?lead={self.lead.pk}'
+        for user in (self.commercial, self.directeur):
+            self.prevenir(user, EventType.LEAD_NON_CONTACTE, lien)
+        self.lead.owner = None
+        self.lead.save()
+        self.assertEqual(self.ouvertes(self.commercial), set())
+        self.assertEqual(
+            self.ouvertes(self.directeur), {EventType.LEAD_NON_CONTACTE})
+
     def test_une_ligne_retenue_par_la_nuit_et_traitee_ne_part_jamais(self):
         retenue = self.prevenir(
             self.commercial, EventType.LEAD_NON_CONTACTE,
