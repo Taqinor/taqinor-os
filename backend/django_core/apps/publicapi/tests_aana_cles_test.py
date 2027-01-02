@@ -13,6 +13,7 @@ Run :
     python manage.py test apps.publicapi.tests_aana_cles_test -v2
 """
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -247,6 +248,13 @@ class CleDUnCompteDesactiveTest(TestCase):
                 self.parti.save()
                 resp = _session(self.parti).post(
                     URL_CLES, {'label': nom, 'scopes': [SCOPE_READ_LEADS]}, format='json')
+                self.assertEqual(resp.status_code, attendu, resp.data)
+                # L'abonnement webhook du même évènement suit la même règle.
+                with mock.patch('apps.publicapi.serializers.validate_webhook_target_url',
+                                side_effect=lambda url: url):
+                    resp = _session(self.parti).post('/api/django/publicapi/webhooks/', {
+                        'target_url': 'https://exemple.ma/recevoir', 'label': nom,
+                        'events': ['lead.created']}, format='json')
                 self.assertEqual(resp.status_code, attendu, resp.data)
 
     def test_rep1_un_role_dont_on_retire_un_droit(self):
