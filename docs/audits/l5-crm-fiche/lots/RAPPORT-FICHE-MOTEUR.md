@@ -1,5 +1,53 @@
 # Rapport — moteur d'enregistrement de la fiche du lead
 
+## Lot d'après (essai 5), 02/01/2027
+
+**prêt pour refusion : 2a99fbdd65** (le commit qui porte cette ligne n'ajoute que ce rapport). Branche refusionnée avec l'assemblage avant ces travaux.
+
+Contrôles sur 2a99fbdd65 : `npm run lint` propre ; `npx vitest run` : 1 301 fichiers, 21 224 tests, 0 rouge ; `node --test` : 4 680 réussis, 0 échec ; `npm run build` réussi ; gardes à 0 : forme du code, doublons, routes appelées, formes d'API, liste page 1, paramètres de requête, étapes. `check_test_placement` passe avec les deux lignes cochées ci-dessous. **Rien n'est rejoué sur l'ERP d'essai ni sous Playwright.**
+
+- [x] L5F-140 (D6 de l'essai 5) bulle d'échec retirée à tout enregistrement réussi. Nouveau fichier car : `frontend/src/features/crm/workspace/useUnMessageDePanne.test.jsx` — ce test joue la vraie bibliothèque de bulles, sans simulacre ; les tests de la fiche la remplacent tous par un simulacre.
+- [x] L5F-222 (mots de l'historique déplié, essai 5) phrases du serveur redites avec « suivi » et « étape ». Nouveau fichier car : `frontend/src/features/crm/workspace/texteDuSuivi.test.mjs` — fonction pure neuve, testée sans navigateur ; aucun test `.mjs` existant ne porte sur les textes du journal.
+
+### Fait, avec preuve
+
+| Point | Ce qui change | Preuve (test) | Commit |
+|---|---|---|---|
+| Félicitations | Pas de centimes pendant la montée du compteur ; avec « réduire les animations », le total d'emblée (déjà le cas, maintenant testé) | `ui/DealSignedCelebration.test.jsx`, 2 cas | acdeabe93f |
+| L5F-246 vitesse | Au démarrage partent ensemble : le compte, la fiche, ses étapes de suivi et le code de la page | `pages/crm/leads/LeadDetailPage.test.jsx`, 6 cas | e786206828 |
+| « Annuler » du premier de deux déplacements | Le message du déplacement précédent part dès que le suivant est LANCÉ (avant la réponse) ; un refus d'annulation se dit avec les mots du serveur, plus « vérifiez votre connexion » | `workspace/useLeadDraft.changeStage.test.jsx`, 2 cas | 52ecc1ace9 |
+| L5F-115 deux options | « Montant du devis » écrit les deux totaux quand la ligne du devis les porte | `stages.test.mjs`, `workspace/IdentityRail.test.jsx` | d0a245b640 |
+| Mots « cadence », « touche » | Historique, événements automatiques, « Tout le détail », journal du suivi : les phrases du serveur sont redites ; une note tapée n'est jamais réécrite | `workspace/texteDuSuivi.test.mjs`, `TimelineTab.test.jsx`, `sections/JournalRelance.test.jsx` | b1a0f21b36 |
+| « Échec d'enregistrement » après le retour | La bulle part à tout enregistrement réussi, panne ou refus sans motif | `workspace/useUnMessageDePanne.test.jsx`, 3 cas | e756255fd2 |
+| Conflit laissé ouvert | « Prendre la sienne » relit la fiche : la valeur montrée est celle d'aujourd'hui | `workspace/useLeadDraft.conflitVersion.test.jsx`, 3 cas | 7325366830 |
+| « 0 sur 11 » | Le total est le nombre de lignes de la carte ; un champ attendu ailleurs se dit « · 1 à compléter ailleurs » | `workspace/BlocEnergie.test.jsx` | 4bd59481be |
+| Deux puissances après sortie de « Signé » | À côté du chiffre du haut : « devis envoyé : 7,87 kWc » quand le devis retenu porte une autre puissance | `workspace/ChiffresDossier.test.jsx`, 5 cas | 9f82898c84 |
+| Chantier annulé | `chantierEnCours` est faux pour un chantier annulé | `features/ventes/devisStatutsUnique.test.mjs` | 3e8df4b0bb |
+| L5F-223 | Un appel épinglé ne prend plus la place de la dernière note | `workspace/TimelineTab.fil.test.jsx`, 2 cas | 30e32f57f0 |
+| L5F-211 | `BandeauxIdentite.jsx` lit la table de `stages.js` au lieu de sa copie | tests de la fiche verts | 2a99fbdd65 |
+| L5F-269 | Test « saisie enregistrée avant de changer » joué aussi par la file du suivi | `workspace/LeadWorkspace.assemblage.test.jsx` | 2a99fbdd65 |
+
+Vitesse, mesure (version de production, Chromium, API simulée à 4 requêtes à la fois et 300 ms chacune, 3 essais ; ce n'est PAS l'ERP d'essai) : réponse des étapes à 2,22 s du démarrage avant tout travail, 1,82 s avec la fiche lue au démarrage, **0,30 s** avec les étapes lues au démarrage aussi. Nombre de requêtes inchangé : 39. Le haut de fiche dépend encore du chargement du code et de la coque ; les 3 s réelles restent à mesurer à l'essai.
+
+### Ce qui attend le serveur (l'écran est prêt, rien ne s'affiche tant que ce n'est pas servi)
+
+1. **L5F-115** : chaque ligne de `devis[]` de la fiche (`apps/crm/lead_devis_payload.py:110-138`) doit porter `nb_options` et `comparaison_options.sans.ttc` / `.avec.ttc`, comme la liste des devis. Sans cela la fiche écrit toujours un seul total.
+2. **Chantier annulé** : `chantier` servi avec le devis (`apps/ventes/serializers.py:851-870`, `apps/installations/selectors.py:179-184`) doit porter `annule`. L'annulation est un drapeau à part du statut ; aujourd'hui l'écran ne peut pas la voir.
+3. **L5F-210** : le journal refuse un canal ajouté aux Paramètres (`apps/crm/models_satellites.py:142-146`, choix figés). La liste le montre, désactivé. La clause « apparaît dans le journal » n'est pas tenue.
+4. **Mots de l'historique** : le serveur écrit encore « Cadence … (N touche(s)) » (`cadence_plan.py:974`, `cadence_initialisation.py:185, 511`, `cadence_reperes.py:650`, `receivers_cadence.py:153`). L'écran les redit ; les écrire juste serait mieux, en gardant les débuts que `cadence_selectors.py:968-977` reconnaît.
+5. Toujours ouvert : sortie de « Signé » (vérifier la version avant de dés-accepter), `relance_heure` / `objet` dans l'appel noté (L5F-234).
+
+### Non fait, et pourquoi
+
+- **Bandeau « À compléter » de 265 px** : non reproduit. Piste lue : `styles/lead/29-workspace-lw.css:1617` donne 265 px au premier enfant de la colonne, qui serait le bandeau quand il passe devant l'énergie. Mesuré sur mon banc à 1440 : le premier enfant est la carte Énergie, le bandeau n'y est pas devant ; correction essayée, sans effet mesurable, retirée. Il faut la capture `hb-sgA-1440c` ou un lead dans cet état.
+- **« Échec d'enregistrement » après le retour** : la cause exacte de l'essai n'est pas trouvée. Rejoué avec la vraie bibliothèque, le cas simple retirait déjà la bulle ; j'ai fermé le cas « échec sans panne ». À rejouer.
+- **L5F-211, reste** : `relances/MesureCadence.jsx:187` et `pages/crm/controleSuiviTexte.js:318` gardent une table de libellés avec une entrée en plus (fichiers du suivi). Les listes de segments du générateur de devis (`features/ventes/`) portent sur le mode du devis, hors de la tâche. Les repères de section restent quatre listes de contenu différent (11, 9, 6 et le regroupement) : aucun test ne les compare entre elles.
+- **L5F-235** : tenue d'après lecture et tests (8 + 8 verts) ; « 2 clics » se compte depuis la fenêtre ouverte, 3 depuis la fiche. Pas jouable à l'essai sans modèle dans les Paramètres de l'ERP d'essai.
+- **L5F-261, 262** : tenues d'après lecture et tests (aucun type d'entrée servi sans test). Une seule réserve : en sombre, `29-workspace-lw.css:114` remplace l'or de « moi ».
+- **L5F-269** : une relecture du suivi en échec APRÈS une réussite garde les flèches (`relances/useFileSuivi.js`, fichier du suivi). À décider par le suivi.
+- **L5F-233, L5F-270, libellé « Cockpit d'équipe »** : j'attends la réponse et le texte exact du suivi.
+- **Report sans heure envoyé à 09:00, note du report perdue** : le côté fiche est fait depuis la septième poussée (`RelanceEtapeRow.jsx:547`, l'heure n'est plus inventée). La note du report demande que le serveur accepte `objet` (point 5).
+
 **félicitations : le montant DÉFILE de 0 jusqu'au total TTC pendant 3,2 s, et les deux valeurs ont été lues en cours de défilement ; pas un défaut parce que la valeur finale est exactement le total du devis.**
 
 - Source du montant : `frontend/src/pages/crm/leads/SigneDialog.jsx:203-211` passe à la fête le TTC de l'option choisie (`chosenDetail.ttc`), sinon `total_affiche` / `total_ttc` du devis. Aucune autre source, aucune remise, aucun arrondi.
