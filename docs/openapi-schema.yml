@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5640, operations: 8536, components: 4422}
+counts: {paths: 5640, operations: 8536, components: 4425}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -11550,6 +11550,7 @@ components:
 - DossierChecklistItemStatutEnum
 - DossierChecklistRequeteRequest
 - DossierCibleLienRequest
+- DossierClientPublic
 - DossierContractuel
 - DossierDelierReponse
 - DossierEtapeCourante
@@ -11563,6 +11564,7 @@ components:
 - DossierOnboardingFournisseurRequest
 - DossierOnboardingFournisseurStatutEnum
 - DossierPrioriteEnum
+- DossierReponseDevis
 - DossierRequest
 - DossierStatutEnum
 - DossierSubventionEnum
@@ -13684,6 +13686,7 @@ components:
 - ReordonnerDefinitionsRequest
 - ReplanifierEnMasseRequeteRequest
 - ReponseDatePoseEnregistree
+- ReponseDatePosePortail
 - ReponseDatePosePubliqueReponseEnum
 - ReponseDatePosePubliqueRequest
 - ReponseDevisRequeteRequest

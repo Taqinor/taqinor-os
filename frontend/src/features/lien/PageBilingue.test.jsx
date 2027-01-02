@@ -18,7 +18,7 @@ const ouvrir = (adresse, page) => render(
     <Routes><Route path="/lien/:token" element={page} /></Routes>
   </MemoryRouter>)
 // Les noms propres, références et sigles restent en lettres latines, rien d'autre.
-const motsFrancais = (texte, permis) => (texte.replace(/^Français/, '').match(/\p{Script=Latin}{2,}/gu) ?? [])
+const motsFrancais = (texte, permis) => (texte.replace(/^Français/, '').replace('12, rue des Exemples, Casablanca', '').match(/\p{Script=Latin}{2,}/gu) ?? [])
   .filter((mot) => !permis.includes(mot))
 
 describe('PT-41, PT-42 — l’arabe des pages par lien', () => {

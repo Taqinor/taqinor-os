@@ -83,6 +83,15 @@ def company_identity(company) -> dict:
     }
 
 
+def coordonnees_client(company) -> dict:
+    """PT-40 — qui envoie cette page, pour une page ouverte par lien : ``nom`` (à défaut
+    celui du compte), ``telephone`` et ``adresse`` sur une ligne ; ``None`` si vide."""
+    lu = company_identity(company) if company is not None else {}
+    dit = {cle: " ".join((lu.get(cle) or "").split()) or None for cle in ("nom", "telephone", "adresse")}
+    dit["nom"] = dit["nom"] or getattr(company, "nom", None) or None
+    return dit
+
+
 def nom_intervenant(user, company) -> str:
     """APDF24 — nom affichable d'un intervenant sur un document client.
 

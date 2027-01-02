@@ -109,3 +109,12 @@ class LienDossierTests(TestCase):
             company=make_company('pt24-b', 'Autre')))
         self.assertEqual(ailleurs.post(self.url_bureau).status_code, 404)
         self.assertFalse(LienDossierClient.objects.exists())
+
+    def test_pt40_la_page_dit_qui_l_envoie_et_rien_de_vide(self):
+        from apps.parametres.models import CompanyProfile
+        page = self._ouvrir()
+        profil = CompanyProfile.get(self.company)
+        CompanyProfile.objects.filter(pk=profil.pk).update(
+            nom='', telephone='', adresse='12, rue des Exemples\nCasablanca ')
+        self.assertEqual(self.public.get(page).json()['societe'], {
+            'nom': self.company.nom, 'telephone': None, 'adresse': '12, rue des Exemples Casablanca'})

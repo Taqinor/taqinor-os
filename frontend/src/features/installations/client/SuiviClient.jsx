@@ -3,6 +3,7 @@ import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import { useT } from '../../lien/langueLien'
 import PhotoEnGrand from './PhotoEnGrand'
+import CoordonneesSociete from '../../lien/CoordonneesSociete'
 import PiedContact, { Icone } from './PiedContact'
 
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844).
@@ -638,6 +639,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         )}
       </section>
 
+      <CoordonneesSociete societe={{ ...s.societe, nom: prenom ? s.societe?.nom : null }} className="ch-suivi__societe" />
       <PiedContact nom={nomContact} role={roleContact} e164={e164} />
       <PhotoEnGrand photo={photo} onFermer={() => setPhoto(null)} />
     </div>

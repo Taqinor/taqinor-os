@@ -368,6 +368,9 @@
 .chantiers-v2 .ch-suivi__ouvrir { flex: none; display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--ch-lien); }
 .chantiers-v2 .ch-suivi__vide { color: var(--ch-texte-3); }
 
+/* PT-40 — qui envoie cette page */
+.chantiers-v2 .ch-suivi__societe { margin: 4px 0 16px; color: var(--ch-texte-3); font-size: 13px; line-height: 20px; }
+
 /* Bas : une personne à qui parler */
 .chantiers-v2 .ch-suivi__contact {
   position: sticky;

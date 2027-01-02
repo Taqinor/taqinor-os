@@ -2,7 +2,7 @@
   "endpoint": "GET /api/django/public/portail/dossier/<token>/",
   "pourquoi": "PT-24 (D-PP-24) — « Votre dossier », la page par lien du client, sans compte. PT-28 — `a_faire` : devis acceptable (`url` nulle sans lien de proposition ouvert) et facture à régler sans virement annoncé, vide s'il n'y a rien. `factures` : les factures émises du client, `reglements` reçus (rejetés et annulés exclus), `virement` (coordonnées figées de la facture) seulement si elle est à régler, `virement_annonce` comme dans `mes_factures_virement.json`. PT-33 — `devis` : devis encore ouverts ; `POST devis/<id>/reponse/` `{type: modifier|refuser, motif, texte}` (motif : prix, delai, concurrent, projet_reporte, autre) rend `exemple_reponse_devis` ; 400 `{champ: message}`, 409 réponse déjà donnée. PT-30 — `documents` : devis signés, reçus, documents partagés ; `GET documents/<type>/<id>/` rend le fichier. `garanties` : durées saisies sur chaque chantier ; `lieu` (sa ville, ou son adresse) seulement si le client a plusieurs chantiers. `GET factures/<id>/pdf/` rend le PDF ; `POST factures/<id>/virement-effectue/` suit `mes_factures_virement.json`. 404 : lien inconnu, fermé, expiré, ou client anonymisé ; retirer l'accès du client ferme aussi ce lien. `exemple_lien` : `GET|POST|DELETE /api/django/portail/clients/<id>/lien-dossier/` au bureau (`url` nulle : aucun lien ouvert).",
   "exemple": {
-    "societe": {"nom": "Soleil Atlas", "telephone": "+212522000000"},
+    "societe": {"nom": "Soleil Atlas", "telephone": "+212522000000", "adresse": "12, rue des Exemples, Casablanca"},
     "client_nom": "Nadia Alaoui",
     "expire_le": "2027-02-01T09:00:00Z",
     "a_faire": [

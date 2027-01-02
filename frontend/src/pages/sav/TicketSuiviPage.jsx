@@ -13,6 +13,7 @@ import { Star } from 'lucide-react'
 import api from '../../api/axios'
 import { Button, Textarea } from '../../ui'
 import { formatDateTime } from '../../lib/format'
+import CoordonneesSociete from '../../features/lien/CoordonneesSociete'
 import NoIndex from '../../components/NoIndex'
 import PageBilingue from '../../features/lien/PageBilingue'
 import { useT } from '../../features/lien/langueLien'
@@ -200,6 +201,7 @@ function PageDuLien() {
           {csatState === 'sent' && (
             <p role="status">{t('Merci pour votre retour !')}</p>
           )}
+          <CoordonneesSociete societe={ticket.societe} className="border-t border-border pt-4 text-sm text-muted-foreground" />
         </div>
       )}
     </div>

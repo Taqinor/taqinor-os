@@ -5,7 +5,7 @@ import logging
 
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -63,6 +63,17 @@ def _pdf(rendre):
     return _fichier(*rendu, 'application/pdf', 'inline')
 
 
+#: Les huit clés du contrat ``dossier_client.json``.
+_DOSSIER = inline_serializer('DossierClientPublic', {
+    'societe': serializers.JSONField(),  # {nom, telephone, adresse}
+    'client_nom': serializers.CharField(allow_blank=True),
+    'expire_le': serializers.DateTimeField(),
+    **{cle: serializers.ListField(child=serializers.JSONField()) for cle in (
+        'a_faire', 'devis', 'factures', 'documents', 'garanties')}})
+_REPONSE_DEVIS = inline_serializer('DossierReponseDevis', {
+    'reponse': serializers.JSONField(allow_null=True)})
+
+
 class _PageDuLien(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -90,7 +101,7 @@ class _PageDuLien(APIView):
 
 
 class DossierPublicView(_PageDuLien):
-    @extend_schema(responses=OpenApiTypes.OBJECT)
+    @extend_schema(responses=_DOSSIER)
     def get(self, request, token):
         reponse = Response(lien_dossier.dossier(self.lien))
         lien_dossier.noter_ouverture(self.lien)  # PT-45
@@ -185,7 +196,7 @@ class DossierReponseDevisView(_PageDuLien):
     réponse est notée et le responsable prévenu ; aucun statut ne change."""
     throttle_classes = [DossierGesteThrottle]
 
-    @extend_schema(request=ReponseDevisRequete, responses={201: OpenApiTypes.OBJECT})
+    @extend_schema(request=ReponseDevisRequete, responses={201: _REPONSE_DEVIS})
     def post(self, request, token, devis_id):
         from apps.ventes.selectors import devis_du_client_portail_obj
         from apps.ventes.selectors_portail import devis_du_dossier_client

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CoordonneesSociete from '../../lien/CoordonneesSociete'
 import { useParams } from 'react-router-dom'
 import portailApi from '../../../api/portailApi'
 import NoIndex from '../../../components/NoIndex'
@@ -59,9 +60,8 @@ function PageDuLien() {
             <footer className="border-t border-border pt-4 text-xs text-muted-foreground">
               {t('Ce lien vous est réservé : ne le transmettez pas.')}{' '}
               {t(`Il reste ouvert jusqu’au ${formatDate(data.expire_le)}.`)}
-              {data.societe?.telephone && (
-                <span className="block">{t('Une question ?')} <a dir="ltr" className="inline-flex min-h-11 items-center underline sm:min-h-0" href={`tel:${data.societe.telephone}`}>{data.societe.telephone}</a></span>
-              )}
+              {data.societe?.telephone && <span className="block pt-4">{t('Une question ?')}</span>}
+              <CoordonneesSociete societe={data.societe} />
             </footer>
           </>
         )}

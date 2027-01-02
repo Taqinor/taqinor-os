@@ -15,7 +15,8 @@
       {"texte": "L'onduleur affiche un voyant rouge.\n(Photo jointe)", "le": "2026-10-08T08:02:00Z", "du_client": true, "auteur": null},
       {"texte": "Coupez le disjoncteur et laissez l'onduleur éteint.", "le": "2026-10-08T09:14:00Z", "du_client": false, "auteur": "Salma Idrissi"}
     ],
-    "peut_repondre": true
+    "peut_repondre": true,
+    "societe": {"nom": "Soleil Atlas", "telephone": "+212522000000", "adresse": "12, rue des Exemples, Casablanca"}
   },
   "exemple_annule": {
     "reference": "SAV-2026-10-0044",
@@ -26,7 +27,8 @@
     "annule": true,
     "fusionne_dans_reference": null,
     "messages": [],
-    "peut_repondre": false
+    "peut_repondre": false,
+    "societe": {"nom": "Soleil Atlas", "telephone": "+212522000000", "adresse": "12, rue des Exemples, Casablanca"}
   },
   "exemple_fusionne": {
     "reference": "SAV-2026-10-0045",
@@ -37,6 +39,7 @@
     "annule": true,
     "fusionne_dans_reference": "SAV-2026-10-0042",
     "messages": [],
-    "peut_repondre": false
+    "peut_repondre": false,
+    "societe": {"nom": "Soleil Atlas", "telephone": "+212522000000", "adresse": "12, rue des Exemples, Casablanca"}
   }
 }

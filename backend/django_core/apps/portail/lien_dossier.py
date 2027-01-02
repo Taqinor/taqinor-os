@@ -143,14 +143,12 @@ def garanties(lien):
 def dossier(lien):
     """Ce que la page montre (contrat ``dossier_client.json``)."""
     from apps.installations.nom_client import nom_affiche_client
-    from apps.parametres.selectors import company_identity
+    from apps.parametres.selectors import coordonnees_client
     from apps.ventes.selectors_portail import devis_du_dossier_client
-    identite = company_identity(lien.company)
     lignes_factures = factures(lien)
     lignes_devis = devis_du_dossier_client(lien.company, lien.client_id)
     return {
-        'societe': {'nom': identite.get('nom') or lien.company.nom,
-                    'telephone': identite.get('telephone') or None},
+        'societe': coordonnees_client(lien.company),
         'client_nom': nom_affiche_client(lien.client.prenom, lien.client.nom),
         'expire_le': lien.expire_le,
         'a_faire': a_faire(lignes_devis, lignes_factures),

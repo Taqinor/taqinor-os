@@ -1324,7 +1324,8 @@ class MesChantiersPortailViewSet(viewsets.ViewSet):
             'suivi_client': suivi_client(chantier)})
 
     @extend_schema(parameters=[_ID_CHANTIER], request=OpenApiTypes.OBJECT,
-                   responses=OpenApiTypes.OBJECT)
+                   responses=inline_serializer('ReponseDatePosePortail', {
+                       'confirmation_client': serializers.JSONField(allow_null=True)}))
     @action(detail=True, methods=['post'], url_path='date-de-pose')
     def date_de_pose(self, request, pk=None):
         """PT-11 — « Confirmer la pose » ou « Proposer une autre date » depuis

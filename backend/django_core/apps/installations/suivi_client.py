@@ -463,10 +463,8 @@ def _comptes_rendus(installation):
 
 
 def _societe(company):
-    from apps.parametres.selectors import company_identity
-    ident = company_identity(company) if company is not None else {}
-    return {'nom': ident.get('nom') or getattr(company, 'nom', None) or None,
-            'telephone': ident.get('telephone') or None}
+    from apps.parametres.selectors import coordonnees_client
+    return coordonnees_client(company)
 
 
 def _equipe_montree(installation, pose, debut):
