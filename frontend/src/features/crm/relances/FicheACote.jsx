@@ -11,7 +11,13 @@ const SigneDialog = lazy(() => import('../../../pages/crm/leads/SigneDialog'))
 
 const PHRASES = { 403: 'Votre compte n’a pas le droit de voir cette fiche.', 404: 'Cette fiche n’existe plus.' }
 
-export default function FicheACote({ lead, large, onModifiee, onFermer }) {
+// Montée avec la fiche (ou avec sa panne) : l'attente est finie.
+function Arrivee({ signaler }) {
+  useEffect(() => { signaler?.() }, [signaler])
+  return null
+}
+
+export default function FicheACote({ lead, large, onModifiee, onFermer, onPrete }) {
   const [fiche, setFiche] = useState(null)
   const [panne, setPanne] = useState('')
   const [essai, setEssai] = useState(0)
@@ -41,6 +47,7 @@ export default function FicheACote({ lead, large, onModifiee, onFermer }) {
   const prete = fiche?.id === lead
   const attente = (
     <div className="cs-fiche__attente">
+      {panne && <Arrivee signaler={onPrete} />}
       <p role={panne ? 'alert' : 'status'}>{panne || 'La fiche s’ouvre…'}</p>
       <div className="flex flex-wrap justify-center gap-2">
         {panne && <Button type="button" variant="outline" onClick={() => { setPanne(''); setEssai((n) => n + 1) }}>Réessayer</Button>}
@@ -54,6 +61,7 @@ export default function FicheACote({ lead, large, onModifiee, onFermer }) {
         key={lead} variant={large ? 'page' : 'dialog'} lead={fiche}
         onClose={onFermer} onSaved={relire} onSigneRefuse={rouvrirSigne}
       />
+      <Arrivee signaler={onPrete} />
       {signe && (
         <SigneDialog
           lead={signe.fiche} saisieInitiale={signe.saisie}

@@ -411,6 +411,22 @@ base.describe('suivi : les mesures au téléphone', () => {
     })
   }
 
+  // F8 — « Ouvrir la fiche » dit tout de suite qu'elle arrive : le lien est occupé, avec un signe à l'écran.
+  base('F8 « Ouvrir la fiche » : occupé dès le toucher, libre une fois la fiche affichée', async ({ page }) => {
+    await monter(page, '/crm/relances')
+    let lacher = () => {}
+    const barriere = new Promise((r) => { lacher = r })
+    await page.route(/\/crm\/leads\/800\/$/, async (route) => { await barriere; await route.fulfill({ json: { id: 800, nom: 'Client Essai 1' } }) })
+    await lignes(page).first().locator('.cs-ligne__phrase').click()
+    const lien = lignes(page).first().getByRole('link', { name: 'Ouvrir la fiche' })
+    await lien.click()
+    await expect(lien).toHaveAttribute('aria-busy', 'true', { timeout: 500 })
+    await expect(lien.locator('svg')).toBeInViewport()
+    lacher()
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+    await expect(page.locator('.lw-root')).toBeVisible()
+  })
+
   base('L5S-155 pendant l’appel : script entier ouvert, composer et noter sans défiler, aucun doré', async ({ page }) => {
     await monter(page, '/crm/relances')
     await poser(page)
