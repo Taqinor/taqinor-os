@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { fileDuSuivi } from '../lienSuivi'
 import { renderLeadWorkspace, echecReseauAutosaveVille } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, dupMatches, assigneeReel, installerHooksLeadWorkspace, mockMatchMedia, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
 import { render, screen, fireEvent, waitFor, cleanup, act, within } from '@testing-library/react'
@@ -356,6 +357,28 @@ describe('LW37 — rafale J/K + suggestions + icônes (migré VX224/VX249/VX45)'
     fireEvent.keyDown(document, { key: 'j' })
     await act(() => new Promise((r) => { setTimeout(r, 20) }))
     expect(onNavigateLead).toHaveBeenCalledTimes(fois)
+  })
+
+  it('L5F-269 — file du suivi de trois étapes : la fiche de la deuxième lit « 2 sur 3 » ; file vide : ni rang ni flèches', async () => {
+    const file = fileDuSuivi([{ id: 11, lead: 7 }, { id: 12, lead: LEAD_A.id }, { id: 13, lead: 9 }])
+    const onNavigateLead = vi.fn()
+    const monter = (leadsQueue) => render(
+      <Provider store={makeStore(42, {})}>
+        <MemoryRouter initialEntries={[`/crm/relances?lead=${LEAD_A.id}&file=suivi&etape=12`]}>
+          <LeadWorkspace lead={LEAD_A} leadsQueue={leadsQueue} onNavigateLead={onNavigateLead} onClose={vi.fn()} fileSuivi />
+        </MemoryRouter>
+      </Provider>,
+    )
+    const { unmount } = monter(file)
+    await settled()
+    expect(document.querySelector('.lw-nav-pos')).toHaveTextContent('2 sur 3')
+    fireEvent.click(screen.getByRole('button', { name: /Lead suivant/ }))
+    await waitFor(() => expect(onNavigateLead).toHaveBeenCalledWith({ id: 9, etape: 13 }))
+    unmount()
+    monter(fileDuSuivi(undefined))
+    await settled()
+    expect(document.querySelector('.lw-nav-pos')).toBeNull()
+    expect(screen.queryAllByRole('button', { name: /Lead (suivant|précédent)/ })).toHaveLength(0)
   })
 
   it('VX249 — un champ suggéré (ville VX93) porte le style suggéré, retiré à la 1re frappe', () => {

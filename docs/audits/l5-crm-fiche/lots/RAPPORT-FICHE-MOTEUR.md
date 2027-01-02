@@ -6,7 +6,17 @@ Les chemins de test sont sous `frontend/src/`. « CV » = `features/crm/workspac
 
 ## Message à l'orchestrateur
 
-<!-- MARQUEUR -->
+**prêt pour refusion : acb7bef99c** (le commit qui porte cette ligne ne change que ce rapport).
+
+Contrôles joués sur cette tête (02/01/2027), dans `frontend` :
+- `npm run lint` : propre.
+- `npx vitest run` (tout) : **15 tests rouges, aucun dans mes fichiers**, deux causes, toutes deux déjà dans l'assemblage :
+  - 14 dans `pages/ventes/DevisGeneratorGolden.test.jsx` (7), `DevisGeneratorGoldenGestes.test.jsx` (6), `DevisGeneratorEditBlocs.test.jsx` (1) : le titre du bloc des pièces jointes est passé de « 0 pièce(s) jointe(s) » à « Pièces jointes » dans `components/AttachmentsPanel.jsx` (commit `753c71b959`, L5F-216, session écran) ; les instantanés du générateur de devis n'ont pas suivi. Rejoués seuls : 13 écarts d'instantané sur cette seule ligne, 1 « Found multiple elements with the text: Pièces jointes ». Je n'ai pas touché ce composant (`git diff 2a86087df1 HEAD` : aucun changement). **À la session écran : régénérer ces instantanés ou rendre l'ancien titre.**
+  - 1 dans `P/LeadsPage.gestes.test.jsx` (« la sortie de « Signé » vers le Froid ») : déjà rouge à la cinquième poussée, session liste.
+- `node --test "src/**/*.test.mjs"` : 4 673 réussis, 0 échec.
+- `npm run build` : réussi.
+- Gardes (code de sortie 0) : forme du code, doublons, routes appelées, formes d'API, liste page 1, paramètres de requête, étapes, choix déclarés, raisons Froid. `check_test_placement` : rouge pour un fichier de la session liste (`P/views/EtatVideVueLeads.test.jsx`), pas pour les miens.
+- Non joué : Playwright (dont `e2e/activities.spec.js` modifié), ERP d'essai.
 
 Sixième poussée (02/01/2027), sur l'assemblage `origin/l5-crm-fiche/fiche` à `2a86087df1` (avance rapide, aucun conflit). Chemins sous `frontend/src/` ; W = `features/crm/workspace`, P = `pages/crm/leads`.
 
