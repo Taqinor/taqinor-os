@@ -30,6 +30,7 @@ vi.mock('../../api/publicapiApi', () => ({
 
 import publicapiApi from '../../api/publicapiApi'
 import ApiWebhooksSection from './ApiWebhooksSection'
+import { toast } from '../../ui'
 
 describe('ApiWebhooksSection — onglet Nouveautés (WIR158)', () => {
   beforeEach(() => { vi.clearAllMocks() })
@@ -102,7 +103,7 @@ describe("ApiWebhooksSection — clé d'un compte désactivé (TR-07)", () => {
       { ...abonnement, id: 3, label: 'Entier', evenements_coupes: [] },
     ] } })
     render(<ApiWebhooksSection />)
-    expect(await screen.findByText(/^Évènements coupés : facture.paid —/, {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText(/^Évènements coupés : facture.paid —.*Demandez ce droit à un Directeur\.$/, {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByText(/^Coupé — le rôle de la personne/)).toBeInTheDocument()
     expect(screen.getAllByText(/[Cc]oupé/)).toHaveLength(2)
   })
@@ -128,10 +129,10 @@ describe("ApiWebhooksSection — clé d'un compte désactivé (TR-07)", () => {
       { ...cle, id: 3, label: 'Entière', portees_coupees: [] },
     ] } })
     render(<ApiWebhooksSection />)
-    expect(await screen.findByText('Droits coupés : read:devis — le rôle de Karim Alami ne les permet plus', {}, { timeout: 5000 }))
+    expect(await screen.findByText('Droits coupés : read:devis — le rôle de Karim Alami ne les permet plus. Demandez ce droit à un Directeur.', {}, { timeout: 5000 }))
       .toBeInTheDocument()
     expect(screen.getAllByText(/coupés|Coupée/)).toHaveLength(2)
-    expect(screen.getByText('Coupée — le rôle de Karim Alami ne permet plus cette clé')).toBeInTheDocument()
+    expect(screen.getByText('Coupée — le rôle de Karim Alami ne permet plus cette clé. Demandez ce droit à un Directeur.')).toBeInTheDocument()
   })
 })
 
@@ -151,5 +152,53 @@ describe('Nouveautés à 320 px', () => {
     render(<ApiWebhooksSection />)
     const titre = await screen.findByText('Nouveau tableau de bord', {}, { timeout: 5000 })
     expect(titre.parentElement).toHaveClass('flex-wrap')
+  })
+})
+
+describe('Droits et évènements dits avec les mots de l’écran', () => {
+  const catalogue = {
+    scopes: [{ code: 'read:leads', label: 'Lire les prospects' }, { code: 'read:devis', label: 'Lire les devis' }],
+    events: [{ code: 'lead.created', label: 'Nouveau lead' }, { code: 'facture.paid', label: 'Facture payée' }],
+  }
+  const refuser = (data) => Promise.reject({ response: { status: 400, data } })
+  beforeEach(() => publicapiApi.getCatalogue.mockResolvedValueOnce({ data: catalogue }))
+
+  it('sous chaque clé et chaque webhook ; le code reste si le libellé est inconnu', async () => {
+    publicapiApi.getKeys.mockResolvedValueOnce({ data: { results: [
+      { id: 1, label: 'Tableur', enabled: true, prefix: 'tqk_x', scopes: ['read:leads', 'read:devis', 'read:neuf'], portees_coupees: ['read:leads'] },
+    ] } })
+    publicapiApi.getWebhooks.mockResolvedValueOnce({ data: { results: [
+      { id: 1, label: 'Compta', enabled: true, target_url: 'https://exemple.ma/x', events: ['lead.created', 'facture.paid'], evenements_coupes: ['facture.paid'] },
+    ] } })
+    render(<ApiWebhooksSection />)
+    expect(await screen.findByText(/^Droits coupés : Lire les prospects —/, {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getByText(/Lire les prospects, Lire les devis, read:neuf/)).toBeInTheDocument()
+    expect(screen.getByText(/^Évènements coupés : Facture payée —/)).toBeInTheDocument()
+    expect(screen.getByText(/Nouveau lead, Facture payée/)).toBeInTheDocument()
+    expect(screen.queryByText(/read:leads|facture\.paid/)).toBeNull()
+  })
+
+  it('un refus se lit en clair sous son champ et remplace le message brut', async () => {
+    const dire = vi.spyOn(toast, 'error')
+    publicapiApi.createKey = vi.fn(() => refuser({ scopes: ['Portée non détenue : read:leads', 'Portée non détenue : read:devis'] }))
+    publicapiApi.createWebhook = vi.fn(() => refuser({ events: ['Évènement non détenu : lead.created'] }))
+    render(<ApiWebhooksSection />)
+    fireEvent.change(await screen.findByPlaceholderText(/Intégration comptabilité/, {}, { timeout: 5000 }), { target: { value: 'Site' } })
+    fireEvent.click(screen.getByRole('button', { name: /Créer la clé/ }))
+    const droits = "Votre rôle n'a pas les droits « Lire les prospects », « Lire les devis ». Demandez-les à un Directeur."
+    expect(await screen.findByTestId('erreur-scopes')).toHaveTextContent(droits)
+    expect(dire).toHaveBeenCalledWith(droits, { id: 'Droits : Portée non détenue : read:leads' })
+
+    fireEvent.change(screen.getByPlaceholderText(/URL cible/), { target: { value: 'https://exemple.ma/x' } })
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter le webhook/ }))
+    expect(await screen.findByTestId('erreur-events'))
+      .toHaveTextContent("Votre rôle ne permet pas l'évènement « Nouveau lead ». Demandez ce droit à un Directeur.")
+  })
+
+  it('au téléphone, boutons, cases et champs font 44 px', async () => {
+    render(<ApiWebhooksSection />)
+    const caseDroit = await screen.findByText('Lire les prospects', {}, { timeout: 5000 })
+    expect(caseDroit).toHaveClass('max-sm:min-h-11')
+    expect(caseDroit.closest('.contents')).toHaveClass('max-sm:[--control-h:2.75rem]', 'max-sm:[--control-h-sm:2.75rem]')
   })
 })
