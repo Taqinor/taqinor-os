@@ -187,7 +187,8 @@ class _Base(TestCase):
         return self._etape(lead, _jour(5))
 
     def _controle(self, **kw):
-        return cs.controle_suivi(self.company, self.acteur, **kw)
+        return cl.avec_regle_premier_contact(
+            cs.controle_suivi(self.company, self.acteur, **kw))
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -817,7 +818,8 @@ class ExceptionsTests(_Base):
         controle = self._controle()
         self.assertEqual(
             controle['exceptions']['premier_contact_hors_delai'],
-            {'total': 0, 'delai_calendaire_seul': 0, 'lignes': []})
+            {'total': 0, 'delai_calendaire_seul': 0, 'lignes': [],
+             'regle': None})
         self.assertEqual(controle['seuils']['premier_contact_heures'], 0)
         self.assertEqual(controle['premier_contact']['delai_heures'], 0)
 
@@ -1275,9 +1277,10 @@ class DelaiDePremierContactTests(_Base):
         lead = self._lead(stage=stages.NEW, cree_le=_a(vendredi, 18))
         # L5S-226 — dimanche midi : 42 h calendaires, la carte « SLA premier
         # contact » le compte déjà ; le contrôle dit lequel des deux délais.
-        self.assertEqual(self._hors_delai(maintenant=_lu_le(dimanche, 12)),
-                         {'total': 0, 'delai_calendaire_seul': 1,
-                          'lignes': []})                  # 6 h
+        dimanche_midi = self._hors_delai(maintenant=_lu_le(dimanche, 12))
+        self.assertEqual(
+            (dimanche_midi['total'], dimanche_midi['delai_calendaire_seul'],
+             dimanche_midi['lignes']), (0, 1, []))          # 6 h
         self.assertEqual(
             self._hors_delai(maintenant=_a(lundi, 17, 59))['total'], 0)
         lundi_soir = self._hors_delai(maintenant=_lu_le(lundi, 18))

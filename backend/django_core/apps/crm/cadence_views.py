@@ -613,6 +613,7 @@ class RelanceEtapeViewSet(AbsencesActionsMixin, FicheRendueApresLeGeste, Exemple
         L5S-068 — ``?liste=<clé>&page=<n>`` ajoute dans ``liste`` les lignes
         d'un nombre, 50 à la fois (clé inconnue : 400 qui nomme ``liste``)."""
         from .controle_listes import (
+            avec_regle_premier_contact,
             bloc_de_liste, parametres_liste)
         from .controle_suivi import (
             a_des_fiches_a_suivre, controle_suivi, controle_vide,
@@ -630,7 +631,7 @@ class RelanceEtapeViewSet(AbsencesActionsMixin, FicheRendueApresLeGeste, Exemple
             vide = controle_vide('hors_role')
             if cle is not None:
                 vide['liste'] = bloc_de_liste(cle, page)
-            return Response(vide)
+            return Response(avec_regle_premier_contact(vide))
         jours, owner, erreurs = parametres_controle(
             request.user.company, request.user,
             request.query_params.get('jours'),
@@ -652,9 +653,9 @@ class RelanceEtapeViewSet(AbsencesActionsMixin, FicheRendueApresLeGeste, Exemple
                 # oracle d'existence). Un texte non numérique reste un 400.
                 raise NotFound({'erreurs': erreurs})
             raise DRFValidationError({'erreurs': erreurs})
-        return Response(controle_suivi(
+        return Response(avec_regle_premier_contact(controle_suivi(
             request.user.company, request.user, jours=jours, owner=owner,
-            segment=segment, ouverte=cle and (cle, page)))
+            segment=segment, ouverte=cle and (cle, page))))
 
     def _refus(self, refus):
         """Rend un refus des contrôles de ``geste_touche``."""
