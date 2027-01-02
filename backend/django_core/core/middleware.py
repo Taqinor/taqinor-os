@@ -68,31 +68,42 @@ class ApiJson404Middleware:
     HTML SANS route résolue (``request.resolver_match`` absent) sont
     réécrites : une vue qui sert elle-même un 404 (HTML ou non) est
     intouchée, le statut ne change jamais.
+
+    VC-9 — une adresse qui contient un caractère nul (``%00``) ne désigne rien :
+    PostgreSQL le refuse, et chaque page publique à jeton rendait une 500. Elle
+    reçoit ici le même 404 qu'une adresse inconnue, avant toute vue.
     """
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
+        api = request.path.startswith(_PREFIXES_API_INTERNE)
+        if api and '\x00' in request.path:
+            return self._introuvable(request)
         response = self.get_response(request)
         if (response.status_code == 404
-                and request.path.startswith(_PREFIXES_API_INTERNE)
+                and api
                 and getattr(request, 'resolver_match', None) is None
                 and response.get('Content-Type', '').startswith('text/html')):
-            from django.http import JsonResponse
-
-            from core.exceptions import MESSAGE_NOT_FOUND
-            request_id = getattr(request, 'request_id', None)
-            nouvelle = JsonResponse({
-                'detail': MESSAGE_NOT_FOUND,
-                'error': {
-                    'code': 'not_found',
-                    'message': MESSAGE_NOT_FOUND,
-                    'fields': None,
-                    'request_id': request_id,
-                },
-            }, status=404)
-            if request_id:
-                nouvelle['X-Request-Id'] = request_id
-            return nouvelle
+            return self._introuvable(request)
         return response
+
+    @staticmethod
+    def _introuvable(request):
+        from django.http import JsonResponse
+
+        from core.exceptions import MESSAGE_NOT_FOUND
+        request_id = getattr(request, 'request_id', None)
+        nouvelle = JsonResponse({
+            'detail': MESSAGE_NOT_FOUND,
+            'error': {
+                'code': 'not_found',
+                'message': MESSAGE_NOT_FOUND,
+                'fields': None,
+                'request_id': request_id,
+            },
+        }, status=404)
+        if request_id:
+            nouvelle['X-Request-Id'] = request_id
+        return nouvelle
