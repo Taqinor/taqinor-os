@@ -931,7 +931,7 @@ sortie([str(x.surface_toiture_m2) for x in SiteProfile.objects.filter(client_id=
   await montrer(page)
 })
 
-// ═══ PF12 — AERR117 : fiche lead → « Arrêter la cadence » ⇒ boîte maison (champ Motif), aucun window.prompt ═══
+// ═══ PF12 — AERR117 : fiche lead → « Arrêter le suivi » ⇒ boîte maison (champ Motif), aucun window.prompt ═══
 etapeCR('PF12.15-AERR117', ['AERR117'], async ({ page, suivi, testInfo }) => {
   const m = marque()
   const nom = `aerr117_${m}`
@@ -945,10 +945,10 @@ etapeCR('PF12.15-AERR117', ['AERR117'], async ({ page, suivi, testInfo }) => {
   await p.goto(`/crm/leads/${lead}`)
   const rail = p.getByTestId('lw-identity-rail')
   await rail.getByRole('button', { name: "Plus d'actions" }).click({ timeout: 60_000 })
-  await p.getByRole('menuitem', { name: 'Arrêter la cadence' }).click()
-  const boite = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Arrêter la cadence' }) })
-  await expect(boite, 'boîte maison « Arrêter la cadence »').toBeVisible({ timeout: 30_000 })
-  const motif = boite.getByLabel("Motif d'arrêt de la cadence")
+  await p.getByRole('menuitem', { name: 'Arrêter le suivi' }).click()
+  const boite = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Arrêter le suivi' }) })
+  await expect(boite, 'boîte maison « Arrêter le suivi »').toBeVisible({ timeout: 30_000 })
+  const motif = boite.getByLabel("Motif d'arrêt du suivi")
   await expect(motif, 'champ « Motif »').toBeVisible()
   await expect(boite.getByRole('button', { name: 'Valider' }), 'Valider désactivé tant que le motif est vide').toBeDisabled()
   await motif.fill(`Client injoignable ${m}`)
@@ -957,7 +957,7 @@ etapeCR('PF12.15-AERR117', ['AERR117'], async ({ page, suivi, testInfo }) => {
   const r = await arret
   expect(r.status(), 'arrêt enregistré').toBe(200)
   expect(r.request().postData(), 'motif saisi envoyé').toContain(`Client injoignable ${m}`)
-  await expect(toast(p, 'Cadence arrêtée.')).toBeVisible({ timeout: 30_000 })
+  await expect(toast(p, 'Suivi arrêté.')).toBeVisible({ timeout: 30_000 })
   expect(natifs, 'aucune boîte native (window.prompt)').toEqual([])
   expect(await py(`from apps.crm.models import RelanceEtape
 sortie(RelanceEtape.objects.filter(lead_id=${lead}, statut='a_faire').count())`), 'en base : plus aucune touche ouverte').toBe(0)

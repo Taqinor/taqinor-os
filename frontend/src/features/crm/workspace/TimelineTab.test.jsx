@@ -118,7 +118,7 @@ describe('LW20 — en-tête multi-touch (points-contact/, silencieux)', () => {
       },
     })
     renderTab()
-    expect((await screen.findAllByText(/3 touches/)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/3 contacts/)).length).toBeGreaterThan(0)
   })
 
   it('silencieux (aucun bloc) quand count = 0 ou en erreur', async () => {
@@ -383,7 +383,7 @@ describe('PACT104 — ajout manuel d’un point de contact (collection racine, a
       lead: 7, canal: 'whatsapp_ctwa', source: 'Campagne WA',
     })))
     await waitFor(() => expect(getLeadPointsContact).toHaveBeenCalledTimes(2))
-    expect((await screen.findAllByText(/1 touche/)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/1 contact/)).length).toBeGreaterThan(0)
   })
 
   it('échec de la création : toast, formulaire reste exploitable', async () => {
@@ -508,7 +508,7 @@ describe('TimelineTab — rien ne s’insère au-dessus de la note', () => {
       data: { count: 2, timeline: [{ date_contact: '2026-01-01T10:00:00Z' }, { date_contact: '2026-01-10T10:00:00Z' }] },
     }))
 
-    const resume = screen.getByText(/2 touches/)
+    const resume = screen.getByText(/2 contacts/)
     expect(avantLaNote()).toEqual(avant)
     expect(note.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })

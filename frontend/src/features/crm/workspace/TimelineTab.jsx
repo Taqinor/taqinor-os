@@ -434,7 +434,7 @@ export default function TimelineTab({
             Dernier contact&nbsp;:
             {' '}{formatDate(touch.timeline?.[touch.timeline.length - 1]?.date_contact)}
           </span>
-          <span>{touch.count} touche{touch.count > 1 ? 's' : ''}</span>
+          <span>{touch.count} contact{touch.count > 1 ? 's' : ''}</span>
         </div>
       )}
 

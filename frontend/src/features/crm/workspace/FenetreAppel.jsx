@@ -62,7 +62,7 @@ export default function FenetreAppel({ appel, leadId, nom, callPhone, onAction }
           <>
             <p className="text-xs text-muted-foreground" data-testid="lw-appel-sans-touche">
               Aucune étape de suivi ouverte sur ce lead : le script reste lisible ci-dessous ;
-              notez l’issue de l’appel dans l’historique (« Journaliser ») ou relancez la cadence
+              notez l’issue de l’appel dans l’historique (« Journaliser ») ou relancez le suivi
               depuis « Suivi commercial ».
             </p>
             <PanneauScriptAppel

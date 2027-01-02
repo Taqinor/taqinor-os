@@ -1024,7 +1024,7 @@ describe('ADRG20 — droits de la fiche lead', () => {
     render(<IdentityRail state={makeState()} onAction={vi.fn()} users={[]} />)
     ouvrirPlus()
     await screen.findByRole('menuitem', { name: /Convertir en client/ })
-    for (const nom of [/Convertir en client/, /^Archiver$/, /Relancer la cadence/, /Arrêter la cadence/]) {
+    for (const nom of [/Convertir en client/, /^Archiver$/, /Relancer le suivi/, /Arrêter le suivi/]) {
       expect(screen.getByRole('menuitem', { name: nom })).toHaveAttribute('aria-disabled', 'true')
     }
   })
@@ -1156,7 +1156,7 @@ describe('PEM21 (A-14) — sur la fiche d’exemple', () => {
     expect(screen.getByText('Fiche d’exemple : elle reste à votre nom.')).toBeInTheDocument()
     ouvrirPlus()
     expect(screen.getByRole('menuitem', { name: /Appeler/ })).toBeInTheDocument()
-    for (const nom of [/Archiver/, /Convertir/, /Relancer la cadence/, /Arrêter la cadence/,
+    for (const nom of [/Archiver/, /Convertir/, /Relancer le suivi/, /Arrêter le suivi/,
       /questionnaire/, /assistant/]) {
       expect(screen.queryByRole('menuitem', { name: nom })).toBeNull()
     }
@@ -1261,8 +1261,8 @@ describe('A4-07 — « Relance le » n’accepte pas un jour passé', () => {
 describe('Rail de gauche — gestes relayés au cockpit', () => {
   it.each([
     ['Envoyer un questionnaire', 'questionnaire'],
-    ['Relancer la cadence', 'relance-cadence'],
-    ['Arrêter la cadence', 'relance-arreter'],
+    ['Relancer le suivi', 'relance-cadence'],
+    ['Arrêter le suivi', 'relance-arreter'],
   ])('menu « %s » → onAction(%s)', async (libelle, action) => {
     const onAction = vi.fn()
     render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)

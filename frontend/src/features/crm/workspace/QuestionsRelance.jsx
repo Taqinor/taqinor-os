@@ -32,13 +32,13 @@ export default function QuestionsRelance({ relance }) {
     <div
       className="flex flex-col gap-1.5 rounded-md border border-warning/40 bg-warning/10 p-2"
       data-testid="lf-relance-confirmation" role="alertdialog"
-      aria-label="Confirmer avant de relancer la cadence"
+      aria-label="Confirmer avant de relancer le suivi"
     >
       {questions.remplacement && (
         <div className="flex flex-col gap-1.5" data-testid="cad51-confirmer-remplacement">
           <p className="text-xs">{questions.messageRemplacement}</p>
           <FormField
-            label="Motif d’arrêt de la cadence en cours" required
+            label="Motif d’arrêt du suivi en cours" required
             htmlFor={idMotif} error={erreurMotif} errorKind="required"
           >
             <Input
@@ -101,7 +101,7 @@ export function DialogueQuestionsRelance({ relance }) {
       className="sm:max-w-md" showClose={false}
     >
       <div className="modal-header">
-        <h3 className="modal-title">Relancer la cadence</h3>
+        <h3 className="modal-title">Relancer le suivi</h3>
       </div>
       <div className="modal-body">
         <QuestionsRelance relance={relance} />
