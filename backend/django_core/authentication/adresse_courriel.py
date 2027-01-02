@@ -62,9 +62,11 @@ def adresse_changee(acteur, cible, ancienne, par=None):
 
 
 def lever_attente(acteur, cible):
-    """Un Directeur a envoyé le lien sans attendre."""
-    if cible.liens_a_partir_de is not None:
-        _poser(cible, None)
+    """Un Directeur a envoyé le lien sans attendre : pour l'adresse à qui il l'a
+    envoyé, pas pour une autre posée pendant l'envoi."""
+    if cible.liens_a_partir_de is not None and type(cible).objects.filter(
+            pk=cible.pk, email=cible.email).update(liens_a_partir_de=None):
+        cible.liens_a_partir_de = None
         tracer(acteur, cible, "Attente après un changement d'adresse levée", 'levée',
                champ='courriel_attente')
 

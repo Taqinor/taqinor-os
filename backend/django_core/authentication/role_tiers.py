@@ -175,6 +175,14 @@ def est_directeur_en_fonction(compte):
         permissions.SANS_ROLE_REFUSE and permissions.est_sans_role(compte))
 
 
+def dirige_une_autre_societe(compte):
+    """Porte-t-il un rôle de Directeur dans une société dont il est membre ?"""
+    from core.passe_outre import CODE_DROIT
+    from .models import AppartenanceSociete
+    return any(CODE_DROIT in (droits or []) for droits in AppartenanceSociete.objects.filter(
+        user_id=compte.pk).values_list('role__permissions', flat=True))
+
+
 def directeurs_actifs(company_id):
     """Les comptes ACTIFS de cette société sur qui compter comme Directeur : la
     règle de ``core.passe_outre.est_directeur``, écrite en requête, donc jamais
@@ -193,6 +201,23 @@ def directeurs_actifs(company_id):
 
 def _reste_un_directeur(cible):
     return directeurs_actifs(cible.company_id).exclude(pk=cible.pk).exists()
+
+
+def enregistrer_en_gardant_un_directeur(serializer):
+    """Enregistre la fiche d'un compte ; 409, rien d'écrit, si la société n'a alors
+    plus de Directeur. Un geste à la fois par société : deux Directeurs qui se
+    retirent le rôle au même instant ne passent pas tous les deux."""
+    from django.db import transaction
+    from .models import Company
+    societe = serializer.instance.company_id
+    with transaction.atomic():
+        if societe is not None:
+            Company.objects.select_for_update(no_key=True).get(pk=societe)
+        avant = directeurs_actifs(societe).exists()
+        instance = serializer.save()
+        if avant and not directeurs_actifs(societe).exists():
+            _lever_dernier_directeur()
+    return instance
 
 
 def exiger_un_autre_directeur(cible):
