@@ -4,7 +4,19 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027, 00:45 UTC) — verdict du vérificateur n° 2 lu en entier, corrections en cours
+## Message à l'orchestrateur (02/01/2027, 04:30 UTC) — essai 3 lu en entier, corrections en cours (PAS encore prête pour essai 4)
+
+**Tête 47eadd1b17** : verdict n° 2 traité (lanes A à D fusionnées, détail plus bas), moteur e7f81a269b, serveur
+f96652444c, main e9e648d01f refusionnés. D4 (case « Ne plus contacter » avec confirmation et « Annuler ») y est DÉJÀ
+corrigé (a5ee7bf5c6). Les contrôles complets sur cette tête ont été perdus (conteneur redémarré) : ils seront rejoués
+sur la tête de l'essai 4.
+
+**En cours, quatre lanes sur `essai-fiche-3.md`** : E : D3 (L5F-238), D5, D6 / L5F-140, pièce jointe refusée au choix ;
+F : D2 (L5F-224), D9 / L5F-216, texte du journal WhatsApp, prochaine action répétée, D8 ; G : D7, L5F-242, L5F-285,
+valeurs brutes au téléphone, cinq barres de la feuille des étapes, boutons seuls sur leur ligne, pied de la création ;
+H : L5F-245, vitesse (cascade des requêtes), D1 côté écran (L5F-260), débordements à 1440 et 1366.
+
+### Message précédent (02/01, 00:45 UTC)
 
 **Tête c48502f449** (main, liste f1fef96ecc, moteur e0b78ed555, serveur 96e0f91240, L5F-205 fait). Contrôles joués dessus :
 `npx vitest run` entier : 1277 fichiers, 20 398 passés, 0 échec ; `npm run lint` 0 ; `node --test` 4660 passés, 0 échec ;
