@@ -22,6 +22,8 @@ Branche : tête de l'assemblage `origin/l5-crm-fiche/fiche` (`47eadd1b17`, qui c
 
 L5F-157 : inchangée (fonction gardée tant que la route existe ; j'attends le signal de la session serveur).
 
+Contrôles de la cinquième poussée (02/01/2027) : `npm run lint` : rien ; `npx vitest run` entier : 1 277 fichiers, 20 448 tests, **1 rouge hors de mes fichiers** : `P/LeadsPage.gestes.test.jsx:1037` (« la sortie de « Signé » vers le Froid », le choix de la raison n'est pas trouvé ; session « liste »). Rejoué seul deux fois : rouge ; rejoué avec la version de l'assemblage du seul fichier partagé que j'ai changé (`W/lectureConception.js`) : rouge aussi, donc déjà rouge dans l'assemblage `47eadd1b17`. `node --test` : 4 662 verts, 0 rouge ; build réussi ; gardes : routes, forme du code, doublons, choix déclarés, libellés du Froid, noms d'étape : verts ; placement des tests : 1 fichier d'une autre session (point 2). Playwright non joué.
+
 ## Où j'en suis (01/01/2027, quatrième poussée)
 
 | Sujet | État | Preuve ou reste |
