@@ -67,13 +67,13 @@ def _pdf(rendre):
     return _fichier(*rendu, 'application/pdf', 'inline')
 
 
-#: Les huit clés du contrat ``dossier_client.json``.
+#: Les neuf clés du contrat ``dossier_client.json``.
 _DOSSIER = inline_serializer('DossierClientPublic', {
     'societe': serializers.JSONField(),  # {nom, telephone, adresse}
     'client_nom': serializers.CharField(allow_blank=True),
     'expire_le': serializers.DateTimeField(),
     **{cle: serializers.ListField(child=serializers.JSONField()) for cle in (
-        'a_faire', 'devis', 'factures', 'documents', 'garanties')}})
+        'a_faire', 'chantiers', 'devis', 'factures', 'documents', 'garanties')}})
 _REPONSE_DEVIS = inline_serializer('DossierReponseDevis', {
     'reponse': serializers.JSONField(allow_null=True)})
 _DEMANDE_LIEN = inline_serializer('DossierNouveauLien', {'detail': serializers.CharField()})

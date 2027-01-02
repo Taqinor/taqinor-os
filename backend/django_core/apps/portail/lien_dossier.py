@@ -196,6 +196,23 @@ def garanties(lien):
     return lignes
 
 
+def chantiers(lien):
+    """PAR-4 — la page de suivi de chaque chantier, si son lien existe DÉJÀ et s'ouvre encore :
+    c'est là que le client voit les étapes et signale une panne. Aucun lien n'est créé ici ;
+    un lien coupé par le bureau ne revient pas."""
+    from apps.installations.lieu_du_chantier import lieux_du_client
+    from apps.installations.selectors import chantier_du_client_portail_obj, chantiers_du_client_portail
+    from apps.installations.suivi_client import _jeton_servi, panne_signalable
+    lignes, lieux = [], lieux_du_client(lien.company_id, lien.client_id)
+    for ligne in chantiers_du_client_portail(lien.company, lien.client_id):
+        chantier = chantier_du_client_portail_obj(lien.company, lien.client_id, ligne['id'])
+        jeton = chantier and _jeton_servi(chantier)
+        if jeton:
+            lignes.append({'id': chantier.pk, 'lieu': lieux.get(chantier.pk),
+                           'suivi': f'/intervention/{jeton}', 'panne_signalable': panne_signalable(chantier)})
+    return lignes
+
+
 def dossier(lien):
     """Ce que la page montre (contrat ``dossier_client.json``)."""
     from apps.installations.nom_client import nom_affiche_client
@@ -210,6 +227,7 @@ def dossier(lien):
         'client_nom': nom_affiche_client(lien.client.prenom, lien.client.nom),
         'expire_le': lien.expire_le,
         'a_faire': a_faire(lignes_devis, lignes_factures),
+        'chantiers': chantiers(lien),
         # PT-33 — les devis encore ouverts ; le signé est dans ``documents``.
         'devis': [d for d in lignes_devis if d['statut'] in ('envoye', 'expire')],
         'factures': lignes_factures,

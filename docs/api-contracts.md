@@ -488,6 +488,8 @@
     alertes_ouvertes:nombre, points:inconnu, provider_configure:inconnu, window_days:inconnu
 - frontend/src/api/portailApi.js :: demander -> /api/django/portail/mes-contrats-maintenance/<>/demander
     detail:texte, type_demande:texte
+- frontend/src/api/portailApi.js :: demanderNouveauLien -> /api/django/public/portail/dossier/<>/nouveau-lien
+    detail:texte
 - frontend/src/api/portailApi.js :: fil -> /api/django/portail/mes-demandes-sav/<>/fil
     detail:texte, results:inconnu
 - frontend/src/api/portailApi.js :: get -> /api/django/portail/ma-preference

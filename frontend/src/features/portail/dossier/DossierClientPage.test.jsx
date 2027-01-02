@@ -40,6 +40,7 @@ describe('PT-24 — « Votre dossier »', () => {
     // Plus rien n'invite à payer une deuxième fois, ni ici ni dans « À faire ».
     expect(within(facture).queryByRole('button')).toBeNull()
     expect(screen.queryByRole('link', { name: /Régler la facture/ })).toBeNull()
+    expect(within(facture).queryByText('À régler')).toBeNull()
     expect(within(screen.getByText('FAC-2026-11-0030').closest('li')).queryByRole('button')).toBeNull()
   })
 
@@ -54,6 +55,21 @@ describe('PT-24 — « Votre dossier »', () => {
     api.get.mockResolvedValueOnce({ data: { ...exempleContrat('portail', 'dossier_client'), a_faire: [] } })
     ouvrir()
     expect(await screen.findByText(/aucune action à faire/)).toBeInTheDocument()
+  })
+
+  it('PAR-4 : la page mène au suivi du chantier, et dit où signaler une panne', async () => {
+    const corps = exempleContrat('portail', 'dossier_client')
+    const avec = (chantiers) => api.get.mockResolvedValueOnce({ data: { ...corps, chantiers } })
+    avec([...corps.chantiers, { id: 5, lieu: 'Rabat', suivi: '/intervention/autre', panne_signalable: false }])
+    ouvrir()
+    const zone = await screen.findByRole('region', { name: 'Votre installation' })
+    expect(within(zone).getByRole('link', { name: 'Suivre ou signaler une panne' })).toHaveAttribute('href', corps.chantiers[0].suivi)
+    expect(within(zone).getByRole('link', { name: 'Suivre votre chantier Chantier Rabat' })).toHaveAttribute('href', '/intervention/autre')
+    cleanup()
+    avec([])
+    ouvrir()
+    await screen.findByText('Votre dossier')
+    expect(screen.queryByRole('region', { name: 'Votre installation' })).toBeNull()
   })
 
   it('PAR-1 : « visite d’abord » se dit, et la visite à demander passe devant', async () => {

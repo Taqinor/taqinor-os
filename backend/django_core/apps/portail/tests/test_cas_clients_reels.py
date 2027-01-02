@@ -61,6 +61,21 @@ class CasClientsReelsTests(TestCase):
             suivi = self._lire(url=self._suivi(chantier, demain))
             self.assertIn(chantier.site_ville, str(suivi['suivi_client']))
 
+    def test_par4_le_dossier_mene_au_suivi_deja_remis_et_a_lui_seul(self):
+        demain = timezone.localdate() + timedelta(days=1)
+        chantier = self._chantier('Salé')
+        self.assertEqual(self._lire()['chantiers'], [])  # aucun lien remis : aucun n'est créé
+        self.assertFalse(Intervention.objects.filter(lien_client_token__isnull=False).exists())
+        api = self._suivi(chantier, demain)
+        ligne, = self._lire()['chantiers']
+        self.assertEqual((ligne['lieu'], ligne['panne_signalable']), (None, False))
+        self.assertEqual(ligne['suivi'].rsplit('/', 1)[1], api.rstrip('/').rsplit('/', 1)[1])
+        Installation.objects.filter(pk=chantier.pk).update(statut=Installation.Statut.INSTALLE)
+        self.assertTrue(self._lire()['chantiers'][0]['panne_signalable'])
+        # Coupé par le bureau : il ne revient pas par le dossier.
+        Intervention.objects.update(lien_client_token=None)
+        self.assertEqual(self._lire()['chantiers'], [])
+
     def test_cas2_aucune_facture_encore(self):
         corps = self._lire()
         self.assertEqual((corps['a_faire'], corps['factures'], corps['documents']), ([], [], []))

@@ -15,6 +15,7 @@ import AFaire from './AFaire'
 import DevisDossier from './DevisDossier'
 import DocumentsDossier from './DocumentsDossier'
 import FacturesDossier from './FacturesDossier'
+import SuiviDossier from './SuiviDossier'
 
 /* PT-24 (D-PP-24) — « Votre dossier » : la page par lien du client, sans compte ni mot de
    passe. Le jeton est l'autorisation ; la page ne montre que ce que le serveur sert. */
@@ -59,6 +60,7 @@ function PageDuLien() {
               <h1 className="ch-suivi__lead">{t('Votre dossier')}</h1>
             </header>
             <AFaire nom={data.client_nom} taches={(data.a_faire ?? []).filter((x) => !faites.includes(`${x.type}-${x.id}`))} />
+            <SuiviDossier chantiers={data.chantiers ?? []} />
             <DevisDossier token={token} devis={data.devis ?? []} onRepondu={(id) => fait('signer_devis', id)} />
             <FacturesDossier token={token} factures={data.factures ?? []} onAnnonce={(id) => fait('regler_facture', id)} />
             <DocumentsDossier token={token} documents={data.documents ?? []} garanties={data.garanties ?? []} />

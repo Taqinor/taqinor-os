@@ -35,7 +35,8 @@ function FactureDossier({ token, facture: f, onAnnonce }) {
               ? `, à régler avant le ${formatDate(f.date_echeance)}` : ''}`)}
           </p>
         </div>
-        <Badge tone={f.statut === 'payee' ? 'success' : f.statut === 'en_retard' ? 'danger' : 'neutral'}>{t(f.payable && f.statut === 'emise' ? 'À régler' : f.statut_display)}</Badge>
+        {/* PAR-5 — virement annoncé : sa carte dit « en vérification », « À régler » la contredirait. */}
+        {!annonce && <Badge tone={f.statut === 'payee' ? 'success' : f.statut === 'en_retard' ? 'danger' : 'neutral'}>{t(f.payable && f.statut === 'emise' ? 'À régler' : f.statut_display)}</Badge>}
       </div>
       {f.payable && (
         <p>
