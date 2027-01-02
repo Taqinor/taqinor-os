@@ -1,5 +1,18 @@
 # Rapport du lot 3, serveur (branche `l5-crm-fiche/lot-3-serveur`)
 
+**Lot suivant, HORS de la PR en cours : tout ce qui suit 29dbc984cf sur cette branche.** La PR s'arrête, pour le serveur, à c447f64bac.
+
+- **Âge d'étape après « Annuler » : fait.** Une seule règle, `leads_selectors.etape_depuis_par_lead`, lue par la liste et par la
+  fiche : un geste annulé ne compte pas, ni l'avance ni la ligne qui la défait, même quand le geste a fait deux crans. Essai
+  Joint puis Annuler sur un lead de 12 jours : 12, 0, puis 12 (`test_joint_puis_annuler_garde_lanciennete_detape`, rouge sans la règle).
+  `CORPS_ANNULATION_AVANCE` n'est pas encore sur `main` : je l'ai posée avec les mêmes lignes, au même endroit, que
+  `origin/suivi/serveur-suite`, pour que les deux branches se rejoignent sans conflit.
+  Empreintes bougées : `LeadViewSet._stage_since_map`, `LeadSerializer`, `_defaire_avance_funnel`. Reste à part :
+  `reporting/pipeline.py::durees_par_etape` lit encore les gestes annulés (non demandé, non changé).
+- **034** : déjà faite, `serializers.py` n'a plus que des ré-exports. **035, 044** : textes périmés, rien à coder (voir « Textes à
+  corriger »). **036** : la prochaine migration crm est 0171. **064** : mesurée ici seulement ; la mesure sur l'ERP d'essai n'est pas à
+  ma portée, la commande est prête : `manage.py mesurer_lectures_leads --utilisateur <compte>`.
+
 **Sans responsable serveur : c447f64bac** (`origin/main` 28f51e02bf fusionné, conflit de `reporting/pipeline.py` tranché)
 
 **suite serveur sur 89e866e6ee : 56 914 passés, 6 rouges, aucun vrai rouge de la branche** (56 934 tests, 13 sautés, 1 échec

@@ -153,20 +153,9 @@ class LeadListeMixin:
     def _stage_since_map(leads):
         """{lead_id: datetime du dernier changement d'étape} pour tout le lot
         en UNE requête (au lieu d'une par lead via get_stage_since_days)."""
-        from .models import LeadActivity
+        from .leads_selectors import etape_depuis_par_lead
         ids = [lead.id for lead in leads]
-        if not ids:
-            return {}
-        out = {}
-        rows = (LeadActivity.objects
-                .filter(lead_id__in=ids,
-                        kind=LeadActivity.Kind.MODIFICATION, field='stage')
-                .order_by('lead_id', '-created_at')
-                .values('lead_id', 'created_at'))
-        for r in rows:
-            # -created_at → on garde la PREMIÈRE (la plus récente) par lead.
-            out.setdefault(r['lead_id'], r['created_at'])
-        return out
+        return etape_depuis_par_lead(ids) if ids else {}
 
     @staticmethod
     def _annoter_dernier_contact(qs, company):

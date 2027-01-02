@@ -525,8 +525,8 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     def get_stage_since_days(self, obj):
         """Nombre de jours depuis le dernier changement d'étape de ce lead.
 
-        Source : dernière entrée LeadActivity de type MODIFICATION sur le champ
-        'stage'. Si aucune → âge depuis la création du lead (première entrée).
+        Source : ``leads_selectors.etape_depuis_par_lead`` (un geste annulé ne
+        compte pas). Aucun mouvement → âge depuis la création du lead.
         Renvoie None si indétectable.
         """
         try:
@@ -536,18 +536,10 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             # (stage_since_map) : sinon c'était 1 requête LeadActivity PAR LIGNE
             # (N+1). Hors contexte (détail) → requête individuelle inchangée.
             stage_since_map = self.context.get('stage_since_map')
-            if stage_since_map is not None:
-                ref = stage_since_map.get(obj.id) or obj.date_creation
-            else:
-                from .models import LeadActivity
-                last_change = (
-                    LeadActivity.objects
-                    .filter(lead=obj, kind=LeadActivity.Kind.MODIFICATION,
-                            field='stage')
-                    .order_by('-created_at')
-                    .first()
-                )
-                ref = last_change.created_at if last_change else obj.date_creation
+            if stage_since_map is None:
+                from .leads_selectors import etape_depuis_par_lead
+                stage_since_map = etape_depuis_par_lead([obj.id])
+            ref = stage_since_map.get(obj.id) or obj.date_creation
             if ref is None:
                 return None
             now = timezone.now()

@@ -34,6 +34,7 @@ from apps.crm.cadence_touche import (
     ANNULATION_TOUCHE_HEURES,
     AnnulationToucheInterdite,
     AnnulationToucheRefusee,
+    CORPS_ANNULATION_AVANCE,
     annuler_touche_relance,
     marquer_etape_relance,
 )
@@ -237,6 +238,48 @@ class ArretDeCadenceDefaitTests(_Base):
             "l'étape de filet posée par cette issue est retirée")
         self.lead.refresh_from_db()
         self.assertEqual(self.lead.stage, stages.NEW)
+
+    def test_joint_puis_annuler_garde_lanciennete_detape(self):
+        """Joint puis Annuler affichait « Nouveau depuis 0 j » : l'avance
+        défaite et sa ligne d'annulation comptaient. Liste et fiche pareil."""
+        from apps.crm.leads_selectors import etape_depuis_par_lead
+        il_y_a = timezone.now() - datetime.timedelta(days=12)
+        Lead.objects.filter(pk=self.lead.pk).update(date_creation=il_y_a)
+        etape = self.lead.relance_etapes.filter(
+            statut=RelanceEtape.Statut.A_FAIRE).order_by('due_at').first()
+
+        def anciennete():
+            lignes = [api.get(f'/api/django/crm/leads/{self.lead.pk}/').data]
+            lignes += [x for x in api.get(
+                '/api/django/crm/leads/').data['results']
+                if x['id'] == self.lead.pk]
+            return [x['stage_since_days'] for x in lignes]
+
+        api = APIClient()
+        api.force_authenticate(self.acteur)
+        self.assertEqual(anciennete(), [12, 12])
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='joint')
+        self.assertEqual(anciennete(), [0, 0])
+        annuler_touche_relance(etape, self.acteur)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.stage, stages.NEW)
+        self.assertEqual(anciennete(), [12, 12])
+        # Une vraie avance ancienne survit à un geste annulé après elle.
+        LeadActivity.objects.filter(lead=self.lead, field='stage').delete()
+        nouveau, contacte, suivi = (stages.STAGE_LABELS[c] for c in (
+            stages.NEW, stages.CONTACTED, stages.FOLLOW_UP))
+        for jours, avant, apres, corps in (
+                (5, nouveau, contacte, ''), (1, contacte, suivi, ''),
+                (0, suivi, contacte, CORPS_ANNULATION_AVANCE)):
+            ligne = LeadActivity.objects.create(
+                company=self.company, lead=self.lead, field='stage',
+                kind=LeadActivity.Kind.MODIFICATION, old_value=avant,
+                new_value=apres, body=corps)
+            LeadActivity.objects.filter(pk=ligne.pk).update(
+                created_at=timezone.now() - datetime.timedelta(days=jours))
+        depuis = etape_depuis_par_lead([self.lead.pk])[self.lead.pk]
+        self.assertEqual((timezone.now() - depuis).days, 5)
 
     def test_lavance_detape_tient_si_une_autre_reponse_la_confirme(self):
         """« annulée si aucune AUTRE réponse ne l'a confirmée » : un « joint »
