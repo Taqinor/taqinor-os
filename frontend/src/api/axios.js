@@ -15,7 +15,7 @@ import {
 import { lireEntiteActive } from '../lib/entiteActive'
 import { emitSessionExpired, sessionEstActive } from '../providers/session-bridge'
 import {
-  emitDroitRefuse, emitSocieteSuspendue, estSocieteSuspendue, noterEcritureRefusee,
+  emitDroitRefuse, noterEcritureRefusee, signalerArret,
 } from '../providers/session-bridge'
 // VX161 — refresh 401 partagé avec iaApi.js (une seule promesse en vol,
 // jamais un POST /token/refresh/ par requête en échec).
@@ -154,11 +154,8 @@ api.interceptors.response.use(
             },
           })
         }
-        // Le rafraîchissement ne répond 403 que pour une société suspendue : se reconnecter n'y changerait rien.
-        if (errRefresh?.response?.status === 403) {
-          emitSocieteSuspendue()
-          return Promise.reject(error)
-        }
+        // Société suspendue ou compte fermé : se reconnecter n'y changerait rien.
+        if (signalerArret(errRefresh)) return Promise.reject(error)
         // Sinon : un vrai refus, la session est réellement expirée.
       }
       if (!sessionAvantRefresh && sessionEstActive()) {
@@ -181,10 +178,7 @@ api.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    if (estSocieteSuspendue(error)) {
-      emitSocieteSuspendue()
-      return Promise.reject(error)
-    }
+    if (signalerArret(error)) return Promise.reject(error)
 
     if (error.response?.status === 403 && error.response.data?.error?.code === 'permission_denied') emitDroitRefuse()
 

@@ -375,11 +375,34 @@ def prevenir_changement_de_role(cible, ancien, nouveau):
         logger.exception('TR-49 : avertissement de changement de rôle non émis')
 
 
+def corps_du_jeton_refuse(refresh_raw):
+    """Corps du refus d'un rafraîchissement invalide, expiré ou révoqué.
+
+    Fermer un compte révoque ses jetons : sans ce regard, l'écran ouvert ne
+    verrait qu'un jeton invalide et demanderait un mot de passe qui ne peut plus
+    marcher. Seul le porteur d'un jeton signé par nous et non expiré l'apprend
+    (``UntypedToken`` vérifie signature et date, pas la liste noire) ; pour tout
+    autre appelant la réponse est la même qu'avant. Ne rouvre rien."""
+    from rest_framework_simplejwt.exceptions import TokenError
+    from rest_framework_simplejwt.tokens import UntypedToken
+
+    from authentication.models import CustomUser
+    try:
+        uid = UntypedToken(refresh_raw).get('user_id')
+    except TokenError:
+        uid = None
+    refus = refus_de_rafraichir(CustomUser.objects.select_related(
+        'company').filter(pk=uid).first()) if uid else None
+    if refus is not None and refus[1] == 401:
+        return refus[0]
+    return {'detail': 'Refresh token invalide ou expire.'}
+
+
 def refus_de_rafraichir(user):
     """Dit si le rafraîchissement du jeton de ``user`` est refusé.
 
-    Renvoie ``None`` (autorisé) ou ``(message, code HTTP)``. Deux refus, dans
-    l'ordre :
+    Renvoie ``None`` (autorisé) ou ``(corps, code HTTP)`` ; le ``code`` stable du
+    corps dit à l'écran pourquoi la séance s'arrête. Deux refus, dans l'ordre :
 
     - TR-02 — compte désactivé → 401. Vaut aussi pour un jeton sans ligne
       ``UserSession``, que la révocation des séances ne peut pas atteindre.
@@ -389,10 +412,11 @@ def refus_de_rafraichir(user):
     if user is None:
         return None
     if not user.is_active:
-        return 'Ce compte est désactivé.', 401
+        return {'detail': 'Ce compte est désactivé.', 'code': 'compte_ferme'}, 401
     if user.acces_termine:
-        return "L'accès de ce compte est terminé.", 401
+        return {'detail': "L'accès de ce compte est terminé.", 'code': 'compte_ferme'}, 401
     if (not user.is_superuser and user.company is not None
             and not user.company.est_operationnel):
-        return "L'accès de votre société est suspendu.", 403
+        return {'detail': "L'accès de votre société est suspendu.",
+                'code': 'societe_suspendue'}, 403
     return None

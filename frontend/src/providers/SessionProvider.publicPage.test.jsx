@@ -317,12 +317,17 @@ describe('société suspendue pendant le travail', () => {
     await waitFor(() => expect(screen.queryByText(TITRE)).toBeNull())
   })
 
-  it('le refus reçu au rafraîchissement du jeton ne demande pas de se reconnecter', async () => {
-    refreshSession.mockRejectedValueOnce(Object.assign(new Error('refus'), { response: { status: 403 } }))
+  it.each([
+    [403, 'societe_suspendue', TITRE],
+    [401, 'compte_ferme', 'Votre compte est fermé'],
+  ])('refus %i %s au rafraîchissement du jeton : la raison, jamais « reconnectez-vous »', async (statut, code, titre) => {
+    refreshSession.mockRejectedValueOnce(Object.assign(new Error('refus'), { response: { status: statut, data: { code } } }))
     store.dispatch(setCredentials({ user: { username: 'salma' } }))
     monterAvecStore()
     await declencher401()
-    expect(await screen.findByText(TITRE)).toBeTruthy()
+    expect(await screen.findByText(titre)).toBeTruthy()
+    await declencher401() // l'appel suivant n'a plus de jeton : 401 sans raison
+    expect(screen.getByText(titre)).toBeTruthy()
     expect(screen.queryByText(TITRE_MODALE)).toBeNull()
   })
 

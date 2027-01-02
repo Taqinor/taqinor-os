@@ -37,7 +37,7 @@ from .serializers import (
 from rest_framework.settings import api_settings
 from .services import (
     exiger_compte_conserve, exiger_identifiant, exiger_sortie_directeur,
-    prevenir_changement_de_role, refus_de_rafraichir,
+    corps_du_jeton_refuse, prevenir_changement_de_role, refus_de_rafraichir,
 )
 from .throttles import (
     ChangementMotDePasseThrottle,
@@ -544,7 +544,7 @@ def _rafraichir(refresh_raw):
         token = RefreshToken(refresh_raw)
     except TokenError:
         return None, None, Response(
-            {'detail': 'Refresh token invalide ou expire.'},
+            corps_du_jeton_refuse(refresh_raw),
             status=status.HTTP_401_UNAUTHORIZED,
         )
     u = None
@@ -560,7 +560,7 @@ def _rafraichir(refresh_raw):
         # suspendue 403).
         if (refus := refus_de_rafraichir(u)) is not None:
             return None, None, Response(
-                {'detail': refus[0]}, status=refus[1])
+                refus[0], status=refus[1])
     except Exception:
         pass
     # NTSEC10 — politique de session : refuser le refresh au-delà de la
