@@ -1,7 +1,6 @@
 """Routes « Garantie : qui paie ? » (D3) et des deux garanties (D17) —
 module à part : ``views.py`` est un fichier mur. Même portée de visibilité que les listes tickets et équipements ;
 l'objet d'une autre société répond 404."""
-from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -23,6 +22,7 @@ from .couverture import (
     couverture_equipement, couverture_ticket)
 from .garantie_fabricant import deux_garanties, saisir_garantie_fabricant
 from .models import Equipement, Ticket
+from .regles_vues import portee_du_parc
 
 _LIGNE = inline_serializer('CouvertureLigne', {
     'ligne': serializers.ChoiceField(choices=LIGNES),
@@ -79,17 +79,24 @@ def _ticket_ou_404(request, pk):
     return get_object_or_404(qs, pk=pk)
 
 
-def _equipement_ou_404(request, pk):
-    """Portée d'``EquipementViewSet`` : créés par soi / l'équipe, ou parc d'un
-    chantier visible."""
+def _parc(request, action):
+    """Portée d'``EquipementViewSet`` pour cette action (lecture D22
+    comprise ; ``None`` = portée d'écriture)."""
     qs = Equipement.objects.filter(
         company=request.user.company).select_related('company')
     ids = visible_user_ids(request.user)
     if ids is not None:
-        from apps.installations.selectors import chantiers_visibles
-        qs = qs.filter(Q(created_by__in=ids)
-                       | Q(installation__in=chantiers_visibles(request.user)))
-    return get_object_or_404(qs, pk=pk)
+        qs = qs.filter(portee_du_parc(request.user, ids, action))
+    return qs
+
+
+def _equipement_ou_404(request, pk, action=None):
+    return get_object_or_404(_parc(request, action), pk=pk)
+
+
+def _ecrivable(request, equipement):
+    """Un appareil lu seulement par D22 n'offre aucune écriture à l'écran."""
+    return _parc(request, None).filter(pk=equipement.pk).exists()
 
 
 def _palier_responsable(user):
@@ -114,18 +121,21 @@ def _enregistrer(request, objet, date_reference):
     objet.refresh_from_db()
 
 
-def _reponse(request, donnees, code):
+def _reponse(request, donnees, code, ecrivable=True):
     """``peut_decider`` dit ce que la route d'écriture acceptera."""
     droit = HasPermissionOrLegacy(code)().has_permission(request, None)
     return Response(lecture({**donnees, 'peut_decider': bool(
-        droit and _palier_responsable(request.user))}, request.user))
+        ecrivable and droit and _palier_responsable(request.user))},
+        request.user))
 
 
 def _reponse_equipement(request, equipement):
     """La fiche décide sur le ticket retenu, sinon sur l'équipement."""
     donnees = couverture_equipement(equipement, request.user)
-    return _reponse(request, donnees,
-                    'sav_gerer' if donnees['ticket'] else 'equipement_gerer')
+    if donnees['ticket']:
+        return _reponse(request, donnees, 'sav_gerer')
+    return _reponse(request, donnees, 'equipement_gerer',
+                    _ecrivable(request, equipement))
 
 
 @extend_schema(responses=_REPONSE)
@@ -140,7 +150,8 @@ def couverture_du_ticket(request, pk):
 @api_view(['GET'])
 @permission_classes([HasPermissionOrLegacy('equipement_voir')])
 def couverture_de_l_equipement(request, pk):
-    return _reponse_equipement(request, _equipement_ou_404(request, pk))
+    return _reponse_equipement(
+        request, _equipement_ou_404(request, pk, 'retrieve'))
 
 
 @extend_schema(request=_DecisionSerializer, responses=_REPONSE)
@@ -196,7 +207,8 @@ def _reponse_deux(request, equipement):
     droit = HasPermissionOrLegacy('equipement_gerer')()
     return Response(lecture(
         {**deux_garanties(equipement),
-         'peut_modifier': droit.has_permission(request, None)},
+         'peut_modifier': bool(droit.has_permission(request, None)
+                               and _ecrivable(request, equipement))},
         request.user))
 
 
@@ -204,7 +216,8 @@ def _reponse_deux(request, equipement):
 @api_view(['GET'])
 @permission_classes([HasPermissionOrLegacy('equipement_voir')])
 def deux_garanties_de_l_equipement(request, pk):
-    return _reponse_deux(request, _equipement_ou_404(request, pk))
+    return _reponse_deux(
+        request, _equipement_ou_404(request, pk, 'retrieve'))
 
 
 @extend_schema(request=_FabricantSerializer, responses=_DEUX)
