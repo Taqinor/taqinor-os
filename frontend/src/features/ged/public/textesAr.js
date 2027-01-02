@@ -112,10 +112,9 @@ export const TEXTES_AR = {
   'Mot de passe requis ou incorrect pour ce document.': 'كلمة المرور مطلوبة أو غير صحيحة لهذه الوثيقة.',
   'Ce lien de signature est introuvable.': 'رابط التوقيع هذا غير موجود.',
   'Ce lien de signature est introuvable ou a expiré.': 'رابط التوقيع هذا غير موجود أو انتهت صلاحيته.',
-  'Ce lien de signature a expiré ou a été annulé.': 'انتهت صلاحية رابط التوقيع هذا أو تم إلغاؤه.',
-  'Ce lien de signature a expiré ou a déjà été traité.': 'انتهت صلاحية رابط التوقيع هذا أو سبقت معالجته.',
+  'Ce lien de signature a expiré.': 'انتهت صلاحية رابط التوقيع هذا.',
+  'Cette demande de signature a été annulée.': 'تم إلغاء طلب التوقيع هذا.',
+  "Ce lien de signature n'est plus valable.": 'لم يعد رابط التوقيع هذا صالحًا.',
   "Ce n'est pas encore votre tour de signer.": 'لم يحن دوركم في التوقيع بعد.',
-  'Cette demande a déjà été traitée (signée ou refusée).': 'سبقت معالجة هذا الطلب (بالتوقيع أو بالرفض).',
   'Cette demande de signature est close.': 'طلب التوقيع هذا مغلق.',
-  'Vous avez déjà traité cette demande.': 'لقد سبق لكم أن عالجتم هذا الطلب.',
 }

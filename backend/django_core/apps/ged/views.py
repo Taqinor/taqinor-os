@@ -46,7 +46,7 @@ from apps.records.openapi import (
 )
 from apps.records.serializers import CibleIntrouvable, resolve_target
 
-from . import openapi as oa, pieces_comptables, selectors, services
+from . import openapi as oa, pieces_comptables, selectors, services, signature_terminee
 from .armoires import DroitsArmoireMixin, DroitsDossierMixin
 from .garde_ecriture import (
     ACTIONS_ECRITURE_ASEC59, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
@@ -4975,15 +4975,8 @@ def public_signature(request, token):
         return _ged_noindex(Response(
             {'detail': "Ce lien de signature est introuvable."},
             status=status.HTTP_404_NOT_FOUND))
-    if statut == services.SIGNATURE_PUBLIQUE_EXPIREE:
-        return _ged_noindex(Response(
-            {'detail': "Ce lien de signature a expiré ou a été annulé."},
-            status=status.HTTP_410_GONE))
-    if statut == services.SIGNATURE_PUBLIQUE_DEJA_TRAITEE:
-        return _ged_noindex(Response(
-            {'detail': "Cette demande a déjà été traitée (signée ou refusée).",
-             'statut': demande.statut},
-            status=status.HTTP_410_GONE))
+    if statut != services.SIGNATURE_PUBLIQUE_OK:
+        return _ged_noindex(signature_terminee.reponse(signature_terminee.raison(demande)))
 
     ip = _ip_client(request)
     # NTDOC9 — motif « une IP, plusieurs sociétés » : évalué sur un jeton
@@ -5173,28 +5166,13 @@ def public_signataire(request, token):
             {'detail': "Ce lien de signature est introuvable."},
             status=status.HTTP_404_NOT_FOUND))
     demande = signataire.demande
-    from .models import (
-        SIGNATAIRE_NOTIFIE, SIGNATAIRE_REFUSE, SIGNATAIRE_SIGNE,
-        SIGNATURE_ANNULE,
-    )
-    if demande.statut == SIGNATURE_ANNULE or demande.is_expired:
-        return _ged_noindex(Response(
-            {'detail': "Ce lien de signature a expiré ou a été annulé."},
-            status=status.HTTP_410_GONE))
-    if signataire.statut in (SIGNATAIRE_SIGNE, SIGNATAIRE_REFUSE):
-        return _ged_noindex(Response(
-            {'detail': "Vous avez déjà traité cette demande.",
-             'statut': signataire.statut},
-            status=status.HTTP_410_GONE))
+    from .models import SIGNATAIRE_NOTIFIE
     # ADOC76 — une demande qui n'est plus en attente (refusée par un autre
     # destinataire, signée, close) ferme la cérémonie de TOUS ses
     # destinataires : 410, rien n'est enregistré.
-    from .models import SIGNATURE_EN_ATTENTE
-    if demande.statut != SIGNATURE_EN_ATTENTE:
-        return _ged_noindex(Response(
-            {'detail': "Cette demande de signature est close.",
-             'demande_statut': demande.statut},
-            status=status.HTTP_410_GONE))
+    fin = signature_terminee.raison(demande, signataire)
+    if fin:
+        return _ged_noindex(signature_terminee.reponse(fin))
 
     # NTDOC9 — motif « une IP, plusieurs sociétés », best-effort.
     services.surveiller_reutilisation_suspecte(
