@@ -203,7 +203,7 @@ function phrasePanne({ leads, clients }) {
 /* L5S-161 — `?vue=controle` : le contrôle en page entière, dans la même coque et sous le même droit que la file. */
 export default function CrmCockpit({ configCoque } = {}) {
   const [recherche] = useSearchParams()
-  if (!configCoque || recherche.get('vue') !== 'controle') return <Cockpit configCoque={configCoque} />
+  if (recherche.get('vue') !== 'controle') return <Cockpit configCoque={configCoque} />
   return (
     <CoqueSuivi config={configCoque} titre="Contrôle">
       <div className="page">
@@ -266,7 +266,7 @@ function Cockpit({ configCoque }) {
           seule page, le même ordre pour tous les rôles. */}
       <RelancesDuJourWidget
         onChange={() => setVersionFile((v) => v + 1)} rafraichir={versionPrise}
-        onLecture={setLecture} enCoque={Boolean(configCoque)}
+        onLecture={setLecture}
         habiller={({ carte, lignes, entiere, illisible, chargement, ouvrirMessage, bandeau, mouvement, relireLead, tete, filtres, telephone }) => (
           <DispositionSuivi
             tete={tete} filtres={filtres} telephone={telephone}
@@ -341,6 +341,5 @@ function Cockpit({ configCoque }) {
     </div>
   )
 
-  if (!configCoque) return contenu
   return <CoqueSuivi config={configCoque} titre="Relances" {...lecture}>{contenu}</CoqueSuivi>
 }

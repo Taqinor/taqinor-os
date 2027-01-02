@@ -1,11 +1,10 @@
 import {
   Fragment, useEffect, useState, useRef,
 } from 'react'
-import { CalendarClock } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import {
-  Card, CardHeader, CardTitle, CardDescription, CardContent, Segmented,
+  Card, CardContent, Segmented,
   Button, Input, Progress,
 } from '../../ui'
 import LigneSuivi from '../../features/crm/relances/LigneSuivi'
@@ -93,14 +92,6 @@ const SCOPES = [
   { value: 'tomorrow', label: 'Demain', cle: 'demain' },
   { value: 'week', label: '7 jours', cle: 'semaine' },
 ]
-
-// L'aide dit CE que montre le segment choisi — plus jamais « dues aujourd'hui
-// ou en retard » pour les trois.
-const AIDE_SCOPE = {
-  all: "Relances dues aujourd'hui ou en retard, et tâches à traiter dès maintenant.",
-  tomorrow: 'Relances prévues demain.',
-  week: 'Relances prévues dans les 7 prochains jours.',
-}
 
 // État vide par segment : dit ce que « rien » veut dire.
 const VIDE_SCOPE = {
@@ -272,7 +263,7 @@ function Progression({ file }) {
   )
 }
 
-export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture, habiller, enCoque = false } = {}) {
+export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture, habiller } = {}) {
   const navigate = useNavigate()
   const {
     relireLead, relireFiche, scope, setScope, loading, error, etapes, reussite, file, busyId,
@@ -343,7 +334,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   // Sous la coque, le titre porte le compte servi de la période et les filtres tiennent sur sa ligne ; le
   // bandeau dit déjà l'avancement : la jauge ne reste que pour les lecteurs d'écran.
   const restantes = file?.[SCOPES.find((s) => s.value === scope)?.cle]
-  const titre = enCoque && Number.isInteger(restantes) && !loading && !error
+  const titre = Number.isInteger(restantes) && !loading && !error
     ? `${formatNumber(restantes)} ${pl(restantes, 'relance', 'relances')} à faire${QUAND_SCOPE[scope] ?? ''}`
     : "À faire aujourd'hui"
   const porte = (
@@ -355,9 +346,8 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
       <BoutonDeleguerDossiers onDone={() => { charger(); signaler() }} />
     </>
   )
-  // L5S-286 (maquette) — dans la coque, le titre et les pastilles sont au-dessus de la pièce blanche ; les périodes et
-  // ces portes, absentes de la maquette, passent sous la file.
-  const teteDehors = enCoque && Boolean(habiller)
+  // L5S-286 (maquette) — le titre et les pastilles sont au-dessus de la pièce blanche ; les périodes et ces portes,
+  // absentes de la maquette, passent sous la file. L5S-186 — la file ne se dessine que dans la coque du suivi.
   // L5S-173 — pas arrivée : les pastilles gardent leur place, sans aucun nombre.
   const filtres = <FiltresFile lignes={etapes} actif={filtre} onChoisir={setFiltre} attente={loading || illisible} />
   const periodes = (
@@ -396,21 +386,8 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
 
   const carte = (
     <Card data-testid="relances-du-jour-widget">
-      {!teteDehors && (
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-          <div>
-            <CardTitle className="flex items-center gap-2"><CalendarClock className="h-4 w-4" /> {titre}</CardTitle>
-            <CardDescription>{AIDE_SCOPE[scope]}</CardDescription>
-          </div>
-          {/* MRY31 — porte vers l'écran « Suivi des relances » (tous jours,
-              tous statuts, filtre Responsable) — ce widget reste volontairement
-              limité à la file d'action. */}
-          <div className="flex shrink-0 flex-col items-end gap-1">{porte}</div>
-        </CardHeader>
-      )}
       <CardContent>
-        {!teteDehors && <div className="mb-3">{periodes}</div>}
-        {enCoque ? <div className="sr-only"><Progression file={file} /></div> : <Progression file={file} />}
+        <div className="sr-only"><Progression file={file} /></div>
         {/* CAD99 — les cadences échues que personne n'a closes (CAD75),
             en lecture seule. */}
         <CadencesEchues navigate={navigate} masque={Boolean(attente)} />
@@ -451,7 +428,6 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
           </EtatFile>
         ) : (
           <>
-            {!teteDehors && filtres}
             {/* A2-17 — listée, jamais comptée (K7) : on le dit. */}
             {etapes.some((e) => e.exemple) && (
               <p className="mb-2 text-xs text-muted-foreground">Plus votre fiche d’exemple, hors compteurs.</p>
@@ -484,9 +460,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
           </p>
         )}
         {faites !== null && <FaitAujourdhui compte={faites} lueA={lueA} onAnnuler={annuler} />}
-        {/* L5S-146 — seul, le widget porte « Dernier geste » ; dans la disposition, c'est le pied de la file. */}
-        {!habiller && dernierGeste}
-        {teteDehors && <div className="cs-file__suite">{periodes}{porte}</div>}
+        <div className="cs-file__suite">{periodes}{porte}</div>
       </CardContent>
       <ToucheMessageDialog
         etape={messageEtape}
@@ -501,18 +475,16 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
     </Card>
   )
 
-  // L5S-134 — le cockpit pose la file dans sa disposition (colonne de droite) ; seul, le widget se dessine tel quel.
-  return habiller
-    ? habiller({
-      carte, lignes: loading ? [] : visibles, entiere: loading ? [] : etapes, illisible,
-      chargement: loading, ouvrirMessage: setMessageEtape, bandeau: dernierGeste, mouvement, relireLead, telephone,
-      tete: teteDehors && (
-        <div className="cs-suivi-titre">
-          <h2 className="cs-suivi-compte">{titre}</h2>
-          {telephone && <p className="cs-suivi-date">{jourTitre(aujourdhuiCasa())}</p>}
-        </div>
-      ),
-      filtres: teteDehors && (loading || illisible || etapes.length > 0) && filtres,
-    })
-    : carte
+  // L5S-134 — le cockpit pose la file dans sa disposition (colonne de droite).
+  return habiller({
+    carte, lignes: loading ? [] : visibles, entiere: loading ? [] : etapes, illisible,
+    chargement: loading, ouvrirMessage: setMessageEtape, bandeau: dernierGeste, mouvement, relireLead, telephone,
+    tete: (
+      <div className="cs-suivi-titre">
+        <h2 className="cs-suivi-compte">{titre}</h2>
+        {telephone && <p className="cs-suivi-date">{jourTitre(aujourdhuiCasa())}</p>}
+      </div>
+    ),
+    filtres: (loading || illisible || etapes.length > 0) && filtres,
+  })
 }
