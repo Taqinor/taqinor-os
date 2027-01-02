@@ -309,7 +309,7 @@ export const renommerModele = (id, corps, options) =>
 export const supprimerModele = (id) => api.delete(`/taches/modeles/${id}/`)
 export const instancierModele = (id, corps, options) =>
   api.post(`/taches/modeles/${id}/instancier/`, corps, avecCle(options))
-export const lireRevue = (params) => api.get('/taches/revue/projets/', { params })
+export const lireRevue = (params) => api.get('/taches/revue/projets/', { params, ...MUET })
 export const deciderRevue = (projetId, corps, options) =>
   // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
   api.put(`/taches/revue/projets/${projetId}/`, corps, ...[sousLeChamp(options)].filter(Boolean))
