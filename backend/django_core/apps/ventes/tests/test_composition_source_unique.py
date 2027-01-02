@@ -318,6 +318,14 @@ class LeDryRunSuitLeRaccordementDeLaFiche(_Base):
                     self.assertIn(suppose, dits[0])
                     self.assertIn('renseignez le raccordement sur la fiche', dits[0])
 
+    def test_fiche_muette_la_phase_du_calepinage_compte_et_se_dit(self):
+        """Comme l'aperçu et le devis automatique : la phase saisie au calepinage, avec sa provenance."""
+        from unittest import mock
+        with mock.patch('apps.ventes.selectors_calepinage.phase_saisie_du_lead', return_value='monophase'):
+            blanc, onduleurs = self._blanc(self.lead())
+        self.assertEqual([nom for nom in onduleurs if 'Triphasé' in nom], [])
+        self.assertIn('lue dans les Saisies électriques', ' '.join(blanc['avertissements']))
+
     def test_le_panneau_par_defaut_reste_celui_de_la_societe(self):
         """Connaître le raccordement ne fait pas perdre le panneau désigné au stock (D-ACAL-169)."""
         from unittest import mock

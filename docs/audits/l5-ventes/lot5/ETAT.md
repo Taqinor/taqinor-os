@@ -76,8 +76,28 @@ Fichier à part de `../ETAT.md` (campagne), que le poste tient : pas de conflit 
 - **D4, prix de vente servis au Technicien par l'aperçu horaire (corrigé ; `main` a le même code).** Aucun écran n'appelle
   plus cette adresse, mais elle répond à tout compte interne. Sans `prix_vente_voir`, le tableau des tailles n'est plus
   servi et c'est dit (D-ACAL-165) ; l'étude en kWh reste.
-- **Laissé, défaut ancien.** La composition ignore le raccordement déclaré sur la fiche : un lead monophasé à forte facture
-  reçoit un onduleur triphasé, et l'aperçu le refuse. Le corriger change des montants : à décider par le fondateur.
+- **Raccordement de la fiche (décidé par Reda : D-VENTES-12 ; fait).** « Auto-remplir » ne lisait pas le raccordement du lead,
+  alors que l'aperçu libre et le devis automatique le lisaient déjà. Il le lit maintenant par la même fonction
+  (`phase_et_isolement_pour_composer`). Joué à l'écran, catalogue semé, deux clics chaque fois :
+
+  | Fiche | Facture | Onduleurs proposés (sans / avec batterie) | Ce que l'écran dit |
+  |---|---|---|---|
+  | monophasé | 3 000 | 5 kW mono / 10 kW mono | rien à dire |
+  | triphasé | 3 000 | 10 kW tri / 10 kW tri | rien sur le raccordement |
+  | vide | 3 000 | 10 kW tri / 10 kW tri, comme avant | « Raccordement non renseigné, onduleur TRIPHASÉ retenu » |
+  | triphasé | 900 | 10 kW tri / 10 kW tri | rien sur le raccordement |
+  | vide | 900 | 5 kW mono / 5 kW mono, comme avant | « monophasé supposé » (phrase nouvelle) |
+
+  Phase saisie au calepinage d'un lead muet : elle compte, comme ailleurs, et c'est dit. Corrigé au passage : connaître le
+  raccordement faisait perdre le panneau par défaut de la société (déjà le cas sans lead, avec « Phases du compteur »).
+  Essais : `test_composition_source_unique.py::LeDryRunSuitLeRaccordementDeLaFiche`.
+- **Laissé, à savoir (défauts anciens, hors raccordement).**
+  - Aucun onduleur monophasé au catalogue dans une famille : la composition garde un triphasé et le dit « à valider »
+    (règle PVCOMPAT, partagée avec le devis automatique).
+  - Deux batteries de 5 kWh quand le catalogue a aussi une 10 kWh : l'aperçu des lignes refuse (« précisez le produit ») et
+    la carte du conseil s'efface. L'aperçu n'accepte qu'UNE batterie par produit.
+  - Le devis automatique prend la taille calculée sur la table des villes ; la carte du conseil la recalcule sur le toit
+    simulé. Vu avec une météo d'essai : 17 panneaux contre 15. Sans simulation du toit, les deux sont égaux.
 
 ## Avant de commencer
 - Servir cette branche sur la pile de revue, compte commercial `anon_*`, même compte tout du long (sauf geste 9).
