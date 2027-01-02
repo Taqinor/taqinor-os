@@ -182,17 +182,26 @@ def _droit_palier(demandeur_id, decideur):
     return _OUI
 
 
-def _droit_palier_ou_suppleant(objet, demandeur_id, decideur):
-    """``_droit_palier``, sinon celui d'un absent qu'il remplace (H5)."""
+def _droit_palier_ou_suppleant(objet, demandeur_id, decideur, etape=None):
+    """``_droit_palier``, sinon celui d'un absent qu'il remplace (H5). G1 —
+    avec ``etape``, le rôle qu'elle demande s'y ajoute, pour l'un comme pour
+    l'autre."""
     from apps.automation.services import delegant_pour
-    from core.workflow import a_palier_approbateur
+    from core import workflow as core_workflow
+
+    def peut(compte):
+        return (core_workflow.a_palier_approbateur(compte) if etape is None
+                else core_workflow.peut_decider_etape(compte, etape))
 
     droit = _droit_palier(demandeur_id, decideur)
     if droit.peut:
-        return droit
+        if peut(decideur.user):
+            return droit
+        droit = Droit(False, core_workflow.MOTIF_ROLE.format(
+            etape.step_def.role_requis))
     absent = delegant_pour(
         decideur.user, company_id=objet.company_id, demandeur_id=demandeur_id,
-        peut=a_palier_approbateur, delegants=decideur.delegants())
+        peut=peut, delegants=decideur.delegants())
     return droit if absent is None else Droit(True, au_nom_de=absent)
 
 
@@ -220,7 +229,7 @@ def _droit_demande_libre(req, decideur):
 
 def _droit_workflow(step, decideur):
     return _droit_palier_ou_suppleant(
-        step.instance, step.instance.demandeur_id, decideur)
+        step.instance, step.instance.demandeur_id, decideur, etape=step)
 
 
 def _droit_ged(demande, decideur):

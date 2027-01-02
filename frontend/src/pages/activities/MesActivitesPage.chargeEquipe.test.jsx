@@ -38,7 +38,7 @@ const file = vi.hoisted(() => ({ resume: {} }))
 vi.mock('../../api/recordsApi', () => ({
   default: {
     getMyActivities: () => Promise.resolve({ data: mine.value }),
-    getMaFile: () => Promise.resolve({ data: { items: [], total: 0, resume: file.resume } }),
+    getMaFile: () => Promise.resolve({ data: { items: file.items ?? [], total: file.items?.length ?? 0, resume: file.resume } }),
     getActivities: (model, id, extra) => Promise.resolve({ data: paginer(extra) }),
     createActivity: (corps) => creations.fn(corps),
   },
@@ -211,12 +211,29 @@ describe('Ma file — identité CRM', () => {
   it('un seul titre de module à accent azur avec son résumé, et la sous-section en ligne de contrôle', async () => {
     file.resume = { en_retard: 2 }
     const { container } = rendre()
-    expect(await screen.findByText('2 en retard')).toBeInTheDocument()
+    expect(await screen.findByText('2 activités en retard')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2, name: 'Ma file' })).toHaveLength(1)
     expect(container.querySelectorAll('h1, h2')).toHaveLength(1)
     expect(container.querySelector('[style*="--module-accent-azur"]')).not.toBeNull()
     const pastille = container.querySelector('.lp-controlbar.crm-controlbar .crm-accent-dot')
     expect(pastille).toHaveAttribute('aria-hidden', 'true')
     file.resume = {}
+  })
+
+  it('une approbation dit qui demande et combien, et les retards disent de quoi ils parlent', async () => {
+    file.resume = { en_retard: 1, approbations: 2, approbations_en_retard: 1 }
+    file.items = [{ kind: 'approbation', title: 'Pince ampèremétrique', urgency: 'overdue',
+      source: 'demande_libre', source_id: 4, demandeur: 'omar', montant: '1250.00' },
+    { kind: 'approbation', title: 'Câble', urgency: 'today', source: 'demande_libre', source_id: 5,
+      demandeur: 'lina', montant: null, detail: 'Montant (MAD) : 1.250' },
+    { kind: 'chantier_assigne', title: 'Chantier Tazi', urgency: 'overdue' }]
+    rendre()
+    expect(await screen.findByText(
+      '1 activité en retard · 2 approbations dont 1 en retard · 1 autre ligne en retard')).toBeInTheDocument()
+    expect(screen.getByText('Demandé par omar')).toBeInTheDocument()
+    expect(screen.getByText('Demandé par lina · Montant (MAD) : 1.250')).toBeInTheDocument()
+    expect(screen.getByText('1250.00 DH')).toBeInTheDocument()
+    file.resume = {}
+    file.items = []
   })
 })

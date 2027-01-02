@@ -161,3 +161,97 @@ class Wfl16InboxMasseTests(TestCase):
         self.assertEqual(
             {i['ma_demande']: i['motif_hors_lot'] for i in items},
             {True: 'À décider seule, avec un motif.', False: None})
+
+
+class EtapeAuRoleRequisTests(TestCase):
+    """L5 G1 — une étape qui demande un rôle n'est vue et décidée que par un
+    compte qui le porte (ou le Directeur) : la boîte, la route directe et la
+    route du lot répondent pareil."""
+
+    def setUp(self):
+        from apps.roles.models import Role
+        self.company = Company.objects.create(slug='g1-co', nom='G1 Co')
+        self.comptes = {
+            nom: User.objects.create_user(
+                username=f'g1 {nom}', password='x', company=self.company,
+                role=Role.objects.create(
+                    company=self.company, nom=nom, permissions=droits))
+            for nom, droits in (
+                ('Directeur', ['roles_gerer', 'passe_outre_directeur']),
+                ('Administrateur', ['roles_gerer']),
+                ('Commercial responsable', ['users_voir']),
+                ('Technicien responsable', ['users_voir']))}
+
+    def _etape(self, role):
+        wf = WorkflowDefinition.objects.create(
+            company=self.company, code=f'g1-{role}', nom=role)
+        WorkflowStepDefinition.objects.create(
+            definition=wf, ordre=1, nom='Accord', role_requis=role,
+            type_approbation=WorkflowStepDefinition.APPROBATION_ROLE)
+        return core_workflow.etape_courante_de(
+            core_workflow.demarrer_workflow(
+                wf, self.company, self.company, now=NOW))
+
+    def _accepte_par(self, compte, step):
+        """Les quatre réponses, chaque décision annulée après lecture."""
+        from django.db import transaction
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(compte)}')
+        boite = URL_MASSE.replace('decider-en-masse/', '')
+        reponses = {'boite': any(
+            i.get('peut_decider', True) for i in api.get(boite).data['items']
+            if i['id'] == step.pk)}
+        for cle, url, corps in (
+                ('directe', f'{boite}decider/',
+                 {'source': 'workflow', 'id': step.pk,
+                  'decision': 'approuver'}),
+                ('lot', URL_MASSE,
+                 {'items': [{'source': 'workflow', 'id': step.pk}],
+                  'decision': 'approuver'}),
+                ('lot du moteur',
+                 '/api/django/core/workflows/approuver-en-masse/',
+                 {'step_ids': [step.pk]})):
+            with transaction.atomic():
+                api.post(url, corps, format='json')
+                step.refresh_from_db()
+                reponses[cle] = (
+                    step.statut == WorkflowStepInstance.STATUT_APPROUVE)
+                transaction.set_rollback(True)
+            step.refresh_from_db()
+        return reponses
+
+    def test_seul_le_role_requis_ou_le_directeur_decide(self):
+        responsables = {'Commercial responsable', 'Technicien responsable'}
+        for role, attendus in (
+                ('Administrateur', {'Administrateur'}),
+                ('admin', {'Administrateur'}),
+                ('Responsable', {'Administrateur', *responsables}),
+                ('Responsable commercial', {'Commercial responsable'}),
+                ('Directeur', set()),
+                ('Magasinier', set()),
+                ('', {'Administrateur', *responsables})):
+            step = self._etape(role)
+            for nom, compte in self.comptes.items():
+                with self.subTest(role=role, compte=nom):
+                    oui = nom == 'Directeur' or nom in attendus
+                    self.assertEqual(
+                        self._accepte_par(compte, step),
+                        dict.fromkeys(
+                            ('boite', 'directe', 'lot', 'lot du moteur'),
+                            oui))
+
+    def test_le_suppleant_decide_avec_le_role_de_l_absent(self):
+        from apps.automation.models import ApprovalDelegation
+        now = timezone.now()
+        suppleant = self.comptes['Commercial responsable']
+        step = self._etape('Administrateur')
+        ApprovalDelegation.objects.create(
+            company=self.company, suppleant=suppleant,
+            delegant=self.comptes['Administrateur'],
+            date_debut=now - datetime.timedelta(days=1),
+            date_fin=now + datetime.timedelta(days=1))
+        reponses = self._accepte_par(suppleant, step)
+        self.assertEqual(
+            (reponses['boite'], reponses['directe'], reponses['lot']),
+            (True, True, True))

@@ -849,8 +849,9 @@ def _approuver_en_masse_workflow(company, user, workflow_items, motif):
 
     # H7 — la propre demande du Directeur sort du lot, les autres continuent.
     decideur = approbations_droits.Decideur(user)
-    siennes = [s for s in steps if approbations_droits.droit_sur(
-        'workflow', s, decideur).passe_outre]
+    droits = {s.id: approbations_droits.droit_sur('workflow', s, decideur)
+              for s in steps}
+    siennes = [s for s in steps if droits[s.id].passe_outre]
     resultats.extend({
         'source': 'workflow', 'id': s.id, 'ok': False,
         'detail': MOTIF_SA_DEMANDE_SEULE} for s in siennes)
@@ -858,7 +859,9 @@ def _approuver_en_masse_workflow(company, user, workflow_items, motif):
     if not steps:
         return resultats
 
-    if not core_workflow.a_palier_approbateur(user):
+    # Une étape tenue d'un absent se décide « au nom de » : par l'autre chemin.
+    if (not core_workflow.a_palier_approbateur(user)
+            or any(droits[s.id].au_nom_de for s in steps)):
         return resultats + _approuver_en_masse_suppleant(
             company, user, steps, motif)
 

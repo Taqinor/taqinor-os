@@ -740,20 +740,63 @@ def decide_sa_propre_demande(user, demandeur):
             and not getattr(user, 'is_admin_role', False))
 
 
-def verifier_decideur(user, *, on_behalf_of=None, demandeur=None):
+MOTIF_ROLE = 'Cette étape se décide par un compte au rôle « {} ».'
+
+
+def _mots_du_role(libelle):
+    """« Responsable commercial » et « Commercial responsable » se valent :
+    les mots, sans accent, sans casse, sans ordre."""
+    import unicodedata
+    sans_accent = ''.join(
+        c for c in unicodedata.normalize('NFKD', libelle or '')
+        if not unicodedata.combining(c))
+    return frozenset(sans_accent.casefold().split())
+
+
+def porte_le_role(user, step):
+    """L5 G1 — ``user`` porte-t-il le rôle que demande l'étape ? S'AJOUTE au
+    palier approbateur, ne le remplace jamais. Sans rôle demandé, tout
+    approbateur ; ``None`` (système) et le Directeur toujours.
+
+    ``role_requis`` est un texte libre : « Administrateur »/``admin`` et
+    « Responsable » désignent un palier (les matrices les écrivent ainsi),
+    tout autre libellé est le nom d'un rôle."""
+    demande = _mots_du_role(step.step_def.role_requis)
+    if user is None or not demande or passe_outre.est_directeur(user):
+        return True
+    if demande in ({'admin'}, {'administrateur'}):
+        return bool(getattr(user, 'is_admin_role', False))
+    if demande == {'responsable'}:
+        return a_palier_approbateur(user)
+    role = getattr(user, 'role', None)
+    return role is not None and _mots_du_role(role.nom) == demande
+
+
+def peut_decider_etape(user, step):
+    """Le palier approbateur ET le rôle que demande l'étape."""
+    return a_palier_approbateur(user) and porte_le_role(user, step)
+
+
+def verifier_decideur(
+        user, *, on_behalf_of=None, demandeur=None, step=None):
     """APAR46 — lève ``PermissionDenied`` (403) si ``user`` n'a pas le palier
     approbateur. Une décision prise AU NOM d'un délégant (NTWFL3) vaut le
     palier du délégant. ``user=None`` (système) passe toujours. APAR76 —
-    refuse aussi le ``demandeur`` qui déciderait sa propre étape."""
+    refuse aussi le ``demandeur`` qui déciderait sa propre étape. L5 G1 —
+    avec ``step``, exige aussi le rôle que l'étape demande."""
     from django.core.exceptions import PermissionDenied
 
     if user is None:
         return
     if decide_sa_propre_demande(user, demandeur):
         raise PermissionDenied(MOTIF_PROPRE_DEMANDE)
-    if a_palier_approbateur(user) or a_palier_approbateur(on_behalf_of):
-        return
-    raise PermissionDenied(MOTIF_PALIER)
+    approbateurs = [
+        u for u in (user, on_behalf_of) if a_palier_approbateur(u)]
+    if not approbateurs:
+        raise PermissionDenied(MOTIF_PALIER)
+    if step is not None and not any(
+            porte_le_role(u, step) for u in approbateurs):
+        raise PermissionDenied(MOTIF_ROLE.format(step.step_def.role_requis))
 
 
 def decide_step(
@@ -782,7 +825,8 @@ def decide_step(
     EST déjà l'étape que ``etape_courante_de`` aurait résolue — comportement
     identique."""
     verifier_decideur(  # APAR46 (palier) + APAR76 (séparation des tâches)
-        user, on_behalf_of=on_behalf_of, demandeur=step.instance.demandeur)
+        user, on_behalf_of=on_behalf_of, demandeur=step.instance.demandeur,
+        step=step)
     if on_behalf_of is not None:
         commentaire = (
             f'[Décidé par {user} au nom de {on_behalf_of}] {commentaire}'
@@ -888,6 +932,11 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
             continue
         if not est_son_tour(step):
             exclusions.append({'step_id': step.pk, 'motif': MOTIF_PAS_SON_TOUR})
+            continue
+        if not porte_le_role(user, step):  # L5 G1
+            exclusions.append({
+                'step_id': step.pk,
+                'motif': MOTIF_ROLE.format(step.step_def.role_requis)})
             continue
         # H7 — la sienne se décide seule, avec un motif écrit.
         if (user is not None and step.instance.demandeur_id == user.pk

@@ -142,6 +142,8 @@ const URGENCY_DOT = {
   overdue: 'bg-destructive', today: 'bg-warning', upcoming: 'bg-success',
 }
 
+const accorder = (n, mot, pluriel = `${mot}s`) => `${n} ${n > 1 ? pluriel : mot}`
+
 export default function MesActivitesPage() {
   const navigate = useNavigate()
   const isAdmin = useIsAdmin()
@@ -338,6 +340,8 @@ export default function MesActivitesPage() {
 
   // VX83 — en-tête compté « X en retard · Y aujourd'hui · Z approbation(s) ».
   const resume = maFile.resume || {}
+  const autresEnRetard = maFile.items.filter(
+    (it) => it.urgency === 'overdue' && !['activite', 'approbation'].includes(it.kind)).length
 
   // VX211 — ordre par persona (rôle) + départage optionnel « Victoires
   // rapides d'abord ». JAMAIS un filtre : tous les items de `maFile.items`
@@ -356,9 +360,15 @@ export default function MesActivitesPage() {
       <ModuleHero
         title="Ma file"
         subtitle={[
-          resume.en_retard ? `${resume.en_retard} en retard` : null,
-          resume.aujourdhui ? `${resume.aujourdhui} aujourd'hui` : null,
-          resume.approbations ? `${resume.approbations} approbation${resume.approbations > 1 ? 's' : ''}` : null,
+          // Ce sont les ACTIVITÉS à mon nom : l'accueil et le CRM comptent, eux,
+          // les relances des leads. Le mot évite de comparer les deux nombres.
+          resume.en_retard ? `${accorder(resume.en_retard, 'activité')} en retard` : null,
+          resume.aujourdhui ? `${accorder(resume.aujourdhui, 'activité')} aujourd'hui` : null,
+          resume.approbations ? [
+            accorder(resume.approbations, 'approbation'),
+            resume.approbations_en_retard ? `dont ${resume.approbations_en_retard} en retard` : null,
+          ].filter(Boolean).join(' ') : null,
+          autresEnRetard ? `${accorder(autresEnRetard, 'autre ligne', 'autres lignes')} en retard` : null,
         ].filter(Boolean).join(' · ')
           || 'Tout ce qui vous attend, à travers les modules, du plus urgent au moins urgent.'}
         accent="var(--module-accent-azur)"
@@ -467,7 +477,14 @@ export default function MesActivitesPage() {
                       <AttentionPeek item={it} onOpen={(x) => x.link && navigate(x.link)}>
                         <span className="inline-flex items-center gap-2">
                           <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                          <span>{it.title}</span>
+                          <span className="flex flex-col">
+                            <span>{it.title}</span>
+                            {it.demandeur && (
+                              <span className="text-xs text-muted-foreground">
+                                {['Demandé par ' + it.demandeur, it.detail].filter(Boolean).join(' · ')}
+                              </span>
+                            )}
+                          </span>
                         </span>
                       </AttentionPeek>
                     )

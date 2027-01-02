@@ -1065,6 +1065,25 @@ class TestDroitEgalDecision(RolesBase):
                 compte, 'ged', DemandeApprobation.objects.first().pk
             ).status_code, 403)
 
+    def test_ma_file_dit_qui_et_combien_comme_la_boite(self):
+        self._demandes(self.tiers, self.comptes['Commercial'])
+        for nom, compte in self.comptes.items():
+            with self.subTest(role=nom):
+                boite = self._api(compte).get(self._url()).data['items']
+                file = self._api(compte).get(
+                    '/api/django/records/activities/ma-file/').data
+                self.assertEqual(
+                    {(i['source'], i['source_id']):
+                     (i['demandeur'], i['montant'], i['detail'])
+                     for i in file['items']
+                     if i['kind'] == 'approbation'},
+                    {(i['source'], i['id']):
+                     (i['demandeur'], i['montant'], i['detail'])
+                     for i in boite if i['peut_decider']})
+                self.assertEqual(
+                    file['resume']['approbations_en_retard'],
+                    sum(i['en_retard'] for i in boite if i['peut_decider']))
+
     def test_ma_file_ne_montre_pas_les_demandes_libres_de_tous(self):
         ApprovalRequest.objects.create(
             company=self.company, demandeur=self.tiers,

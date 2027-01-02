@@ -74,6 +74,9 @@ _MA_FILE_ITEM = _S('MaFileItem', {
     'activity_id': drf.IntegerField(required=False),
     'source': drf.CharField(required=False),
     'source_id': drf.JSONField(required=False),
+    'demandeur': drf.CharField(required=False, allow_null=True),
+    'montant': drf.JSONField(required=False, allow_null=True),
+    'detail': drf.CharField(required=False, allow_null=True),
     'notification_id': drf.IntegerField(required=False, allow_null=True),
 }, many=True)
 
@@ -84,6 +87,7 @@ _MA_FILE = _S('MaFile', {
         'en_retard': drf.IntegerField(),
         'aujourdhui': drf.IntegerField(),
         'approbations': drf.IntegerField(),
+        'approbations_en_retard': drf.IntegerField(),
     }),
 })
 
@@ -572,7 +576,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
             })
 
         # ── 2) Approbations décidables par l'utilisateur ───────────────────
-        nb_approbations = 0
+        nb_approbations = nb_approbations_retard = 0
         if company is not None:
             try:
                 from apps.reporting import approbations as appro
@@ -583,6 +587,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                         approbations_droits.Decideur(request.user))
                     if droit.peut]
                 appro._enrichir_urgence(appro_items, company)
+                appro.masquer_achats(appro_items, request.user)
                 # VX210(b) — masque les items SNOOZÉS depuis « Ma file »
                 # (`SnoozedItem`, jamais retiré de l'inbox dédiée
                 # `/approbations` elle-même — seule la FILE respecte le
@@ -599,6 +604,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                     if key in snoozed:
                         continue
                     nb_approbations += 1
+                    nb_approbations_retard += bool(it.get('en_retard'))
                     items.append({
                         'kind': 'approbation',
                         'title': it.get('libelle') or 'Approbation',
@@ -607,6 +613,10 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                         'urgency': 'overdue' if it.get('en_retard') else 'today',
                         'source': it.get('source'),
                         'source_id': it.get('id'),
+                        'demandeur': it.get('demandeur'),
+                        'montant': it.get('montant'),
+                        # Un montant illisible (« 1.250 »), tel qu'écrit.
+                        'detail': it.get('detail'),
                     })
             except Exception:  # pragma: no cover - défensif, jamais de 500
                 logger.warning("views.ActivityViewSet.ma_file : erreur ignorée (mode dégradé)", exc_info=True)
@@ -676,6 +686,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                 'en_retard': nb_retard,
                 'aujourdhui': nb_aujourdhui,
                 'approbations': nb_approbations,
+                'approbations_en_retard': nb_approbations_retard,
             },
         })
 
