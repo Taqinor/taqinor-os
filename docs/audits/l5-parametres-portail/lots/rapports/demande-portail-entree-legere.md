@@ -1,5 +1,8 @@
 # Demande à Portail : les liens de documents par l'entrée légère (C2)
 
+> **Suite, même jour : signature et signataire sont branchées** (votre patch, appliqué ici avec votre branche). Restent à faire chez
+> vous **partage et dépôt** : les lignes `partage`, `depot`, `SuiviEnvois.jsx` et l'icône `paperclip` ci-dessous.
+
 Posée par Documents le 02/01/2027. Les quatre adresses `/ged/signature`, `/ged/signataire`, `/ged/partage` et `/ged/depot`
 ouvrent encore toute l'application sur le téléphone du client (122 fichiers à la relecture en direct).
 
