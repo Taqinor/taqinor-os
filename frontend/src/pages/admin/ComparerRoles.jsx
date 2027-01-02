@@ -24,7 +24,7 @@ function Cote({ role, mot, seuls, plusLarge }) {
       <span className="text-[13px] text-muted-foreground sm:hidden">{nomDuRole(role.nom)} : </span>
       <span className="font-medium">{mot}</span>
       {plusLarge && <Badge tone="warning" className="ml-2">plus large</Badge>}
-      {seuls.length > 0 && <Badge tone="warning" className="ml-2">+ {seuls.length}</Badge>}
+      {seuls.length > 0 && <Badge tone="success" className="ml-2">+ {seuls.length}</Badge>}
       {seuls.length > 0 && <span className="block">En plus : {seuls.join(', ')}</span>}
     </td>
   )
