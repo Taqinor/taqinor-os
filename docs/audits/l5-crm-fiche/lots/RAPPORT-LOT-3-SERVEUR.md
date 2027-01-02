@@ -1,5 +1,6 @@
-**suite serveur sur 031c347f4e : EN COURS, tranches 0 à 4 sur 8 finies : 33 151 tests, 33 146 passés, 1 rouge, 4 sautés** (main 28f51e02bf dedans ; base
-migrée, MinIO, même découpage que la file). La nouvelle tête annoncée n'existe pas encore ; son rejeu part seul dès qu'elle est écrite.
+**suite serveur sur 031c347f4e : 57 109 passés, 1 rouge** (8 tranches sur 8, 57 124 tests, 13 sautés, 1 échec attendu ; plus
+backend-rls : 10 passés ; main 28f51e02bf dedans ; base migrée, MinIO, même découpage que la file). **0 vrai rouge de la branche.**
+La nouvelle tête n'est pas encore annoncée ; son rejeu (crm, reporting, ventes, core et les contrôles) part seul dès qu'elle est écrite.
 
 | Rouge | Tri |
 |---|---|
