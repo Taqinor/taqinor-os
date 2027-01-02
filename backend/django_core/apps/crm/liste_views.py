@@ -43,7 +43,12 @@ class LeadListeMixin:
         if request.query_params.get('ordering') == TRI_URGENCE:
             from .leads_selectors import trier_par_urgence
             leads, seuil = trier_par_urgence(leads, request.user.company)
-        page = self.paginate_queryset(leads)
+        # Le tri et le filtre ne rendent que les identifiants de la page ; les
+        # annotations d'une ligne (score, dernier contact, tentatives) ne se
+        # calculent que pour elle, pas pour toutes les lignes sautées avant.
+        ids = self.paginate_queryset(leads.values_list('pk', flat=True))
+        lignes = leads.order_by().in_bulk(ids) if ids else {}
+        page = [lignes[pk] for pk in ids if pk in lignes]
         return Response({
             'count': self.paginator.page.paginator.count,
             'next': self.paginator.get_next_link(),

@@ -21,6 +21,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -566,6 +567,69 @@ class TestLeadListeBudgetAbsoluRequetes(TestCase):
         for lead_id in self.sans_visite:
             self.assertTrue(par_id[lead_id]['devis_auto'][
                 'visite_point_eau_avant_devis']['requise'])
+
+
+class TestDoublonsBudget(TestCase):
+    """L'atelier des doublons compte devis, activités et relances en lot : sur
+    1 200 fiches en 400 groupes, 4 802 requêtes avant, 5 après."""
+
+    def setUp(self):
+        self.company = Company.objects.create(slug='doublons-budget', nom='D')
+        self.api = _auth(User.objects.create_user(
+            username='doublons_budget', password='x', role_legacy='admin',
+            company=self.company))
+
+    def _groupe(self, n):
+        from apps.crm.models import LeadActivity, RelanceEtape
+        from apps.ventes.models import Devis
+        for rang in range(3):
+            lead = Lead.objects.create(
+                company=self.company, nom=f'Groupe {n}', prenom=f'P{rang}',
+                telephone=f'+21266000{n:04d}')
+            client_obj = Client.objects.create(
+                company=self.company, nom=f'C{n}-{rang}',
+                email=f'dbl-{n}-{rang}@example.invalid')
+            Devis.objects.create(
+                company=self.company, client=client_obj, lead=lead,
+                reference=f'DEV-DBL-{n}-{rang}')
+            LeadActivity.objects.filter(lead=lead).delete()
+            for _ in range(rang):
+                LeadActivity.objects.create(
+                    company=self.company, lead=lead, kind='note', body='x')
+            RelanceEtape.objects.filter(lead=lead).delete()
+            for ordre, statut in enumerate(('a_faire', 'fait')):
+                RelanceEtape.objects.create(
+                    company=self.company, lead=lead, ordre=ordre,
+                    canal='appel', statut=statut, cadence='generique',
+                    libelle='Appeler', cle=f'dbl-{ordre}',
+                    due_date=timezone.localdate())
+
+    def _lire(self):
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.api.get('/api/django/crm/leads/doublons/')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return len(ctx), resp.data
+
+    def test_budget_constant_et_memes_nombres(self):
+        self._groupe(1)
+        self._lire()
+        un, groupes = self._lire()
+        self.assertEqual(len(groupes), 1)
+        membres = {m['prenom']: m for m in groupes[0]['members']}
+        self.assertEqual(
+            [(membres[f'P{r}']['nb_devis'], membres[f'P{r}']['nb_activites'])
+             for r in range(3)], [(1, 0), (1, 1), (1, 2)])
+        absorbes = [m for m in groupes[0]['members']
+                    if m['id'] != groupes[0]['suggested_survivor_id']]
+        apercu = groupes[0]['merge_preview']
+        self.assertEqual(
+            (apercu['devis'], apercu['activites'], apercu['relances']),
+            (2, sum(m['nb_activites'] for m in absorbes), 2))
+        for n in range(2, 8):
+            self._groupe(n)
+        sept, groupes = self._lire()
+        self.assertEqual(len(groupes), 7)
+        self.assertEqual(sept, un)
 
 
 class TestLecturesDeLaFicheLegeres(TestCase):

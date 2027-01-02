@@ -441,6 +441,19 @@ class TestClientDocumentsPanel(TestCase):
         self.assertEqual(data['factures'], [])
         self.assertEqual(data['chantiers'], [])
 
+    def test_un_chantier_annule_le_dit(self):
+        from apps.installations.models import Installation
+        for reference, annule in (('CH-ANN-1', True), ('CH-ANN-2', False)):
+            Installation.objects.create(
+                company=self.company, client=self.client_obj,
+                reference=reference, annule=annule)
+        lus = self.api.get(
+            f'/api/django/crm/clients/{self.client_obj.id}/documents/'
+        ).json()['chantiers']
+        statuts = {c['reference']: c['statut'] for c in lus}
+        self.assertEqual(statuts['CH-ANN-1'], 'Annulé')
+        self.assertNotEqual(statuts['CH-ANN-2'], 'Annulé')
+
     def test_lists_client_devis(self):
         from apps.ventes.models import Devis
         Devis.objects.create(
