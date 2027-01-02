@@ -258,7 +258,10 @@ def _carte_retour(ctx, propose):
 
 
 def _restes_d_hier(user, hier):
+    """Ce qui restait d'hier, parmi les tâches qui existaient hier : une liste collée ce matin avec une date passée
+    ne reproche pas un bilan à qui n'était pas encore là (premier matin)."""
     return (sel.taches_de_la_journee(user, hier).filter(statut=StatutTache.A_FAIRE)
+            .filter(created_at__lt=sel.bornes_du_jour(hier)[1])
             .filter(Q(jour_prevu=hier) | Q(echeance=hier)).exists())
 
 

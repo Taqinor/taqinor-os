@@ -591,7 +591,7 @@ class CarteDuMomentTests(_Base):
         self.assertEqual(self.carte(18, 30)['type'], 'faire_bilan')
 
     def test_bilan_d_hier_avant_midi_seulement(self):
-        self.tache(jour_prevu=jours(-1))
+        self.posee_le(jours(-1), self.tache(jour_prevu=jours(-1)))
         fabriques.plan(self.u, J, planifie_le=a(J, 8))
         self.assertEqual(self.carte(9)['donnees'], {'jour': jours(-1).isoformat()})
         self.assertIsNone(self.carte(12, 5))
@@ -731,12 +731,29 @@ class CarteDuMomentTests(_Base):
 
     def test_le_retour_passe_avant_le_bilan_d_hier(self):
         fabriques.reglages(self.u)
-        self.tache(jour_prevu=jours(-1))
+        self.posee_le(jours(-1), self.tache(jour_prevu=jours(-1)))
         fabriques.plan(self.u, J, planifie_le=a(J, 8))
         self.incitation('retour', donnees={'jours': 10, 'taches': 1, 'ids': []})
         self.assertEqual(self.carte(9)['type'], 'retour')
         self.repondre_tout('retour')
         self.assertEqual(self.carte(9)['type'], 'bilan_hier')
+
+    @staticmethod
+    def posee_le(jour, tache):
+        type(tache).objects.filter(pk=tache.pk).update(created_at=a(jour, 10))
+
+    def test_le_premier_matin_ne_reproche_pas_un_bilan(self):
+        """Une liste collée ce matin porte des dates d'hier : la personne n'était pas là hier, aucun bilan
+        ne lui manque. Les mêmes tâches, posées avant-hier : le bilan d'hier est proposé."""
+        fabriques.reglages(self.u)
+        collees = [self.tache(jour_prevu=jours(-1)), self.tache(echeance=jours(-1))]
+        for tache in collees:
+            self.posee_le(J, tache)
+        self.assertEqual(self.carte(9)['type'], 'garder')
+        for tache in collees:
+            self.posee_le(jours(-2), tache)
+            self.assertEqual(self.carte(9)['type'], 'bilan_hier')
+            self.posee_le(J, tache)
 
     def test_garder_passe_avant_alleger(self):
         self.journee_en_retard()

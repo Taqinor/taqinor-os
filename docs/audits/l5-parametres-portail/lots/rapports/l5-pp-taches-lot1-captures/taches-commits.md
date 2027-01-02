@@ -51,7 +51,7 @@ Lu dans `git log` de la branche (titres qui commencent par le numéro). « Ce qu
 | TT-80 | `63491fe9a6b` `5dee9bfa815` | « À revoir » se trie en lot, annulable |
 | TT-82 | `24ff901641b` `5dee9bfa815` | créer une tâche par le partage du téléphone (saisie remplie, jamais créée sans un toucher) |
 | TT-83 | `2b00fc50ceb` | les faites se relisent sur 4 semaines, par jour |
-| TT-85 | `81ff8b85fcc` `27b3b66d0cd` `241ee07890b` `fb769edb48c` | « Plus tard » jamais en retard ; l'heure est celle de Casablanca ; deux étoiles de suite gardent le bon compte |
+| TT-85 | `81ff8b85fcc` `27b3b66d0cd` `241ee07890b` `fb769edb48c` `996140d6fa9` `da3652a9710` (titré TT-86 par erreur) | « Plus tard » jamais en retard ; l'heure est celle de Casablanca ; deux étoiles de suite gardent le bon compte |
 | TT-87 | `81ff8b85fcc` | « Plus tard » jamais en retard ; l'heure est celle de Casablanca ; deux étoiles de suite gardent le bon compte |
 | TT-95 | `b03352bfb48` | réglage « Raccourcis clavier » : les touches à une lettre se coupent, sur l'appareil |
 | TT-98 | `3ab7e46f4d7` | la pastille dit ce qu'elle compte, et peut n'être qu'un point (sur l'appareil) |

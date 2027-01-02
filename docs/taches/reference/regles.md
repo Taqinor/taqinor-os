@@ -688,7 +688,8 @@ vide** (`replie: true`, `places = 0`, A16-N6).
   (≤ 280). Possible jusqu'à J+1 12:00 (`possible_jusqua`) ; « demain » est relatif au jour clos.
 - Contenu affiché : « N sur OBJECTIF » sur UNE ligne (R3-001, choix C-14 : plus de « gardées faites »), UN constat au plus
   (A14-M4, §6.9). Sauté : rien ne bouge, aucune trace négative. **Bilan d'hier** : `journee/cloture/?jour=` J−1 reste
-  ouvert jusqu'à J 12:00 ; la carte du moment `bilan_hier` le propose si hier a des restes et `cloture_le` est nul.
+  ouvert jusqu'à J 12:00 ; la carte du moment `bilan_hier` le propose si hier a des restes et `cloture_le` est nul. Un reste
+  existait hier : une tâche créée ce matin avec une date passée (liste collée, premier matin) n'en est pas un.
 
 ### 4.7 Passage à minuit
 
@@ -1158,7 +1159,7 @@ Les phrases composées (explication, santé, constats, revue « attend X », « 
 changement) appellent `nom_pour` pour CHAQUE objet cité, avec l'usage de la route. Hors de l'écran,
 l'explication d'une confidentielle omet le fait « en attente de : {qui} », et le message de geste
 « En attente de : {qui} » d'une confidentielle (`gestes/`) devient « En attente de… » (TCH127).
-- **Chez personne d'autre** (`tests/test_canaux.py`, TT-86) : aucun titre, même ordinaire, n'arrive chez un autre compte,
+- **Chez personne d'autre** (`tests/test_canaux.py`) : aucun titre, même ordinaire, n'arrive chez un autre compte,
   Administrateur et Directeur compris, par aucun canal : push, récapitulatifs, WhatsApp, cloche, exports, journal,
   corbeille, et toutes les pages GET de l'ERP sans identifiant. Une session d'assistance (revendication `imp` du jeton)
   reçoit 403 sur tout le module : c'est l'Administrateur qui l'a autorisée, pas la personne.
