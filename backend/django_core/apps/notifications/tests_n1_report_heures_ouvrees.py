@@ -31,6 +31,8 @@ from rest_framework.test import APIClient
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.installations import tests_suivi_client
+from apps.installations.models import Installation
 from apps.notifications import selectors, services
 from apps.notifications.models import (
     Holiday,
@@ -39,6 +41,7 @@ from apps.notifications.models import (
 )
 from apps.notifications.types_evenements import EventType
 from apps.parametres.models import CompanyProfile
+from apps.records.models import Activity
 
 User = get_user_model()
 
@@ -380,3 +383,34 @@ class BeatTests(SimpleTestCase):
         planif = app.conf.beat_schedule[
             'authentication-desactiver-comptes-dormants']['schedule']
         self.assertEqual((planif.hour, planif.minute), ({8}, {50}))
+
+
+@override_settings(NOTIFICATIONS_QUIET_HOURS_ENABLED=True)
+class DemandeDeLienLeSamediTests(TestCase):
+    """PT-18 — le client demande un nouveau lien un samedi : la tâche existe
+    tout de suite, la cloche du responsable la dit à l'ouverture du lundi."""
+    setUp = tests_suivi_client.SuiviClientTests.setUp
+    _user = tests_suivi_client.SuiviClientTests._user
+
+    def test_tache_tout_de_suite_notification_a_l_ouverture(self):
+        Installation.objects.filter(pk=self.inst.pk).update(
+            technicien_responsable=self.chef, annule=True)
+        samedi, lundi = _t(2026, 10, 3, 11), _t(2026, 10, 5, 8, 30)
+        with frozen(samedi):
+            rep = APIClient().post(
+                f'{tests_suivi_client.PUBLIC}{self.token}/nouveau-lien/')
+        self.assertEqual(rep.status_code, 200)
+        tache = Activity.objects.get(
+            object_id=self.inst.pk, assigned_to=self.chef)
+        self.assertEqual(tache.due_date, samedi.date())
+        ligne = Notification.objects.get(
+            recipient=self.chef, event_type=EventType.CHANTIER_LIEN_DEMANDE)
+        self.assertEqual(ligne.programmee_pour, lundi)
+        services.livrer_notifications_differees(
+            now=lundi - datetime.timedelta(minutes=1))
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.programmee_pour, lundi)
+        services.livrer_notifications_differees(now=lundi)
+        ligne.refresh_from_db()
+        self.assertIsNone(ligne.programmee_pour)
+        self.assertFalse(ligne.read)
