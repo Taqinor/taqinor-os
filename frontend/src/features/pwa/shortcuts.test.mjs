@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
+import { lienOuvert } from '../notifications/ouverture.js'
 
 const ici = dirname(fileURLToPath(import.meta.url))
 const racine = resolve(ici, '../../..')
@@ -61,9 +62,15 @@ test('TCH120: les liens de notification Tâches sont des routes réelles et leur
   assert.match(page, /params\.get\('ouvrir'\) === 'bilan'/, 'le bilan s\'ouvre sur ?ouvrir=bilan')
 })
 
-test('TCH120: le clic de notification navigue vers le lien reçu (aucune réécriture)', () => {
+test('TCH120: le clic de notification navigue vers le lien reçu (seule la marque de lecture s\'ajoute)', () => {
   const sw = readFileSync(resolve(racine, 'src/sw.js'), 'utf8')
-  assert.match(sw, /const link = \(event\.notification\.data && event\.notification\.data\.link\) \|\| '\/'/)
+  const debut = sw.indexOf('const lienDuClic')
+  assert.ok(debut > 0, 'lienDuClic absente de sw.js')
+  const fin = sw.indexOf("self.addEventListener('notificationclick'", debut)
+  const lienDuClic = new Function('lienOuvert', `${sw.slice(debut, fin)}; return lienDuClic`)(lienOuvert)
+  assert.equal(lienDuClic({ link: '/taches?tache=7' }), '/taches?tache=7')
+  assert.equal(lienDuClic({ link: '/taches?tache=7', id: 12 }), '/taches?tache=7&notif=12.push')
+  assert.equal(lienDuClic({}), '/')
   assert.match(sw, /client\.navigate\(link\)/)
 })
 

@@ -418,18 +418,23 @@ function viderCles() {
   Object.keys(magasin).filter((c) => PREFIXES_APPAREIL.some((p) => c.startsWith(p))).forEach((c) => magasin.removeItem(c))
 }
 
+/** `false` : stockage refusé, rien n'y a été gardé. */
+function essayerViderCles() {
+  try {
+    viderCles()
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Vide tout ce que l'appareil garde de Tâches : file, conflits, journée et projets en cache, brouillons. */
 export async function viderAppareil(f = fileTaches()) {
   await f.clear().catch(() => false) // magasin indisponible : les clés ci-dessous sont vidées quand même
   memoire = null
-  try {
-    viderCles()
-  } catch {
-    return false // stockage refusé : rien n'y a été gardé
-  } finally {
-    notifier()
-  }
-  return true
+  const vide = essayerViderCles()
+  notifier()
+  return vide
 }
 
 /**
@@ -449,7 +454,7 @@ export function brancherChangementDeCompte(store, recharger = () => window.locat
     seDesabonner = null
     if (apres === avant) return
     // l'écran encore affiché réécrit la journée de la première sous le compte de la seconde : vidé aussi au départ
-    window.addEventListener('pagehide', () => { try { viderCles() } catch { /* stockage refusé */ } }, { once: true })
+    window.addEventListener('pagehide', essayerViderCles, { once: true })
     viderAppareil().finally(recharger)
   }
   const surReconnexion = () => { seDesabonner ??= store.subscribe(juger) }

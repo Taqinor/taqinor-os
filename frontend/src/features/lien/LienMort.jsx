@@ -6,7 +6,7 @@ import { useSuivreFocus } from './useSuivreFocus'
 
 /* MAQ-1 (maquette Portail-TelLienExpire) — un lien mort a une sortie : un appui demande un
    nouveau lien. Rien à saisir, et rien ne dit si le dossier est reconnu (D-CHL5-16). */
-export default function LienMort({ demander }) {
+export default function LienMort({ demander, entete = <span /> }) {
   const t = useT()
   const [envoi, setEnvoi] = useState('repos') // repos | encours | envoyee | echec | muet
   const zone = useSuivreFocus(envoi === 'envoyee')
@@ -17,7 +17,7 @@ export default function LienMort({ demander }) {
   }
   return (
     <>
-      <span />
+      {entete}
       <section ref={zone} className="ch-suivi__carte ch-suivi__lien-mort" aria-label={t('Lien expiré')}>
         <span className="ch-suivi__lien-mort-icone"><Icone size={30} aria-hidden="true" /></span>
         {envoi === 'envoyee' ? (

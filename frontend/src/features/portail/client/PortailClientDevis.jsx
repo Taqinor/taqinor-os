@@ -82,9 +82,9 @@ export default function PortailClientDevis() {
     signe.current = null
   }, [rows, aSigner])
 
-  const charger = () => {
+  const charger = (avantAffichage) => {
     portailApi.devis.liste()
-      .then((r) => { setRows(r.data?.results ?? []); setErreur(false) })
+      .then((r) => { avantAffichage?.(); setRows(r.data?.results ?? []); setErreur(false) })
       .catch(() => setErreur(true))
       .finally(() => setLoading(false))
   }
@@ -130,10 +130,7 @@ export default function PortailClientDevis() {
       await portailApi.devis.accepter(aSigner.id, corps)
       toast.success('Devis accepté. Merci !')
       setASigner(null)
-      portailApi.devis.liste().then((r) => {
-        signe.current = aSigner.id
-        setRows(r.data?.results ?? [])
-      }).catch(() => setErreur(true))
+      charger(() => { signe.current = aSigner.id })
     } catch (err) {
       const data = err?.response?.data
       if (data?.champ && String(data.champ).startsWith('entreprise.')) {
