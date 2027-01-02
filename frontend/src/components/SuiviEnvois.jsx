@@ -2,7 +2,8 @@
 // un état par fichier, « Réessayer » sur ce qui n'est pas parti.
 import { Check, CircleAlert, FileText, X } from 'lucide-react'
 import { useTextes } from '../features/ged/public/langue'
-import { Button, IconButton } from '../ui'
+import { Button } from '../ui/Button'
+import { IconButton } from '../ui/IconButton'
 import NomDeFichier from '../ui/NomDeFichier'
 
 /** « dossier Contrats » ou « client Benali », dit dans une phrase. */
