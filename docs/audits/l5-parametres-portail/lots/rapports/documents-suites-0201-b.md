@@ -48,7 +48,7 @@ dates et l'alerte à 30 jours. C'est le propriétaire du Stock qui les construir
 | Rangement automatique | Mots simples ; une règle existante se modifie |
 | Numériser et téléverser | Photos protégées au départ, fichiers refusés nommés avec leur raison, rien hors de l'écran à 390 px |
 | Accès à un document | Le premier droit posé ferme le document aux autres : l'écran le dit avant, avec leurs noms |
-| Étiquettes, règles | Une règle choisit son étiquette dans une liste, et exige une valeur (vide, elle visait tous les documents) ; « Étiquette » et « armoire » partout dans ces écrans ; une étiquette n'existe plus en double au même niveau ; cartes lisibles et boutons de 44 px |
+| Étiquettes, règles | Une règle choisit son étiquette dans une liste, et exige une valeur (vide, elle visait tous les documents) ; « Étiquette » et « armoire » partout dans ces écrans ; l'écran refuse une étiquette en double au même niveau (le serveur, non) ; cartes lisibles et boutons de 44 px |
 | Générer un document | Chaque champ est exigé ; l'écran dit où le PDF est rangé et l'ouvre |
 | Demander une pièce | À une personne de la société, que l'application prévient, ou à un contact externe |
 | Accueil au téléphone | Les dossiers se voient à l'arrivée ; favoris et récents tiennent sur une ligne |
