@@ -58,8 +58,8 @@ Un nom comme `Scan_0003.pdf` ne dit rien à l'ERP : sans lecture du contenu, la 
 | photo bennani ; photos bennani | non joué | 3 |
 | facture bennani ; facture de Bennani ; devis bennani | non joué | 1 |
 | maintenence (faute de frappe) | 0 | 0 |
-| DEV2027010007 (sans tirets) | 0 | 0 |
-| un numéro de téléphone | 0 | 0 |
+| DEV2027010007 (sans tirets) | 0 | 1 (02/01, CHE-3) |
+| un numéro de téléphone | 0 | 13, par la fiche du client (02/01, CHE-3) |
 | penalite (mot écrit dans un PDF) | 0 | 0 |
 
 Corrigé (CHE-1) : accents ignorés, y compris ceux d'un fichier venu d'un Mac ; pluriels ; « de », « la » et virgules ;

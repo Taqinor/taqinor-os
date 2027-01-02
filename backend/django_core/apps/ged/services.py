@@ -5695,8 +5695,9 @@ def operation_lot(documents, *, operation, params, user):
             elif operation == 'deplacer':
                 folder = Folder.objects.filter(
                     company=user.company, pk=params.get('folder')).first()
-                if folder is None:
+                if folder is None or not _selectors.folder_lisible(folder, user):
                     raise ValueError('Dossier cible inconnu.')
+                _selectors.assert_acl_niveau(folder, user, 'ecriture')
                 move_document(document, folder, user=user)
                 resultats.append({'document': document.pk, 'ok': True})
             elif operation == 'corbeille':

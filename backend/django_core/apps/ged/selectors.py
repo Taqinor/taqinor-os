@@ -14,7 +14,7 @@ from .models import (
     DocumentVersion, Folder, JournalAcces, LegalHold, PartageGed,
     PolitiqueRetention, RegleAclMetadonnee,
 )
-from core.scoping import portee_memorisee, visible_user_ids
+from core.scoping import portee_memorisee, scope_client_queryset, visible_user_ids
 from core.user_display import nom_affiche
 
 import logging
@@ -160,13 +160,18 @@ def documents_visible_to_user(user):
     existant (backward-compat). Borné à la société de l'utilisateur ; l'admin /
     superuser voit tout.
     """
-    from django.db.models import Q
     if not user.company_id and not user.is_superuser:
         return Document.objects.none()
     # GED26 — la corbeille (soft-delete) est masquée par défaut : on ne liste que
     # les documents NON supprimés (`supprime_le__isnull=True`). Les documents en
     # corbeille restent en base (réversibles) mais hors des listes/recherches.
-    qs = Document.objects.filter(supprime_le__isnull=True)
+    return _bornes_de_lecture(Document.objects.filter(supprime_le__isnull=True), user)
+
+
+def _bornes_de_lecture(qs, user):
+    """Les couches de `documents_visible_to_user`, communes aux documents en
+    place et à ceux de la corbeille : supprimer un document ne l'ouvre à personne."""
+    from django.db.models import Q
     if user.company_id:
         qs = qs.filter(company_id=user.company_id)
     qs = _sans_les_sons_reserves(qs, user)
@@ -433,31 +438,33 @@ def documents_corbeille(user):
     soft-supprimés (`supprime_le__isnull=False`) de la société de l'utilisateur,
     en respectant l'ACL coffre-fort (GED8). Borné à la société — jamais de fuite
     cross-société ; l'admin/superuser voit toute la corbeille de sa société."""
-    from django.db.models import Q
     if not user.company_id and not user.is_superuser:
         return Document.objects.none()
-    qs = Document.objects.filter(supprime_le__isnull=False)
-    if user.company_id:
-        qs = qs.filter(company_id=user.company_id)
-    qs = _sans_les_sons_reserves(qs, user)
-    if getattr(user, 'is_admin_role', False) or user.is_superuser:
+    return _bornes_de_lecture(Document.objects.filter(supprime_le__isnull=False), user)
+
+
+def sur_documents_lus(qs, user, champ='document_id'):
+    """`qs` réduit aux lignes dont le document se lit, à sa place ou à la corbeille."""
+    from django.db.models import Q
+    if user.is_superuser or user.is_admin_role:
         return qs
-    # Couche 1 — ACL coffre-fort (GED8), comme `documents_visible_to_user`.
-    qs = qs.filter(
-        Q(coffre__isnull=True) | Q(coffre__proprietaire_id=user.id))
-    qs = _sans_les_fiches_fermees(qs, user)
-    # ASEC38 — Couche 2 — ACL GED19, comme `documents_visible_to_user` : un
-    # document de la corbeille gouverné par une ACL n'est visible (donc
-    # restaurable/purgeable) que de qui y a au moins la lecture.
-    if not AclGed.objects.filter(company_id=user.company_id).exists():
-        return qs
-    refuses = [
-        d.pk for d in qs.select_related('folder')
-        if acl_governs_target(d) and acl_effective(d, user) is None
-    ]
-    if refuses:
-        qs = qs.exclude(pk__in=refuses)
-    return qs
+    return qs.filter(Q(**{f'{champ}__in': document_ids_visibles(user)})
+                     | Q(**{f'{champ}__in': documents_corbeille(user).values('pk')}))
+
+
+def ids_documents_lus(ids, user):
+    """Ceux des documents `ids` de la société que `user` lit."""
+    siens = Document.objects.filter(company_id=user.company_id, pk__in=ids)
+    return set(sur_documents_lus(siens, user, 'pk').values_list('pk', flat=True))
+
+
+def sur_dossiers_lus(qs, user):
+    """`qs` sans les lignes d'un dossier que `user` ne lit pas."""
+    from django.db.models import Q
+    dossiers = Folder.objects.filter(company_id=user.company_id)
+    lisibles = folders_visibles(dossiers, user)
+    return qs if lisibles is dossiers else qs.filter(
+        Q(folder__isnull=True) | Q(folder_id__in=lisibles.values('pk')))
 
 
 def latest_version(document):
@@ -1515,7 +1522,7 @@ def analytique_signatures(company, *, date_debut=None, date_fin=None):
 # ── ZGED3 — Tableau de bord des demandes de signature (kanban + suivi) ─────
 
 def tableau_bord_signatures(company, *, emetteur=None, date_debut=None,
-                            date_fin=None):
+                            date_fin=None, user=None):
     """ZGED3 — Demandes de signature (GED30) GROUPÉES par statut, avec pour
     chacune : document, signataires + leur statut individuel (XGED2), %
     complétion, date d'envoi, échéance/expiration, dernier événement.
@@ -1532,6 +1539,8 @@ def tableau_bord_signatures(company, *, emetteur=None, date_debut=None,
     """
     qs = demandes_signature_for_company(company).prefetch_related(
         'signataires')
+    if user is not None:
+        qs = sur_documents_lus(qs, user)
     if emetteur is not None:
         qs = qs.filter(created_by_id=emetteur)
     if date_debut is not None:
@@ -1583,16 +1592,28 @@ def tableau_bord_signatures(company, *, emetteur=None, date_debut=None,
     return {'colonnes': colonnes, 'total': total}
 
 
-def destinataires_depuis_clients(company, client_ids):
+def lots_envoi_lus(qs, user):
+    """Un lot nomme tous ses destinataires, e-mails compris : il se lit comme les
+    documents qu'il a produits (coordonnées des clients, puis portée de l'auteur)."""
+    if user.is_superuser or user.is_admin_role:
+        return qs
+    if not user.can_view_client_pii:
+        return qs.filter(created_by=user)
+    ids = visible_user_ids(user)
+    return qs if ids is None else qs.filter(created_by_id__in=ids)
+
+
+def destinataires_depuis_clients(user, client_ids):
     """XGED27 / CI #993 api-fuzz — destinataires d'un envoi en masse depuis des
     identifiants clients (lus via `crm.selectors.client_base_qs`, jamais
     `crm.models`). Rend ``(destinataires, inconnus)`` : ``inconnus`` = ids bien
-    formés ne désignant aucun client de la société (la vue répond 404 en les
+    formés ne désignant aucun client que ``user`` ouvre (la vue répond 404 en les
     nommant, au lieu d'un 400 « aucun destinataire » trompeur)."""
     from apps.crm import selectors as crm_selectors
     from .corps_requete import _pks
     ids = _pks(client_ids)
-    clients = list(crm_selectors.client_base_qs(company).filter(pk__in=ids))
+    clients = list(scope_client_queryset(
+        crm_selectors.client_base_qs(user.company), user).filter(pk__in=ids))
     destinataires = [{
         'nom': ' '.join(p for p in [c.nom, getattr(c, 'prenom', '')]
                         if p).strip() or c.nom,

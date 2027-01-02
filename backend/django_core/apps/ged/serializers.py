@@ -5,11 +5,11 @@ from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 
 from core.champs_stricts import (
-    MOTIF_SANS_NUL, ChaineStricte, ChampsStrictsSansDecimalMixin,
-    DecimalStricte, IdInconnu404Mixin, MotifUrlPublie)
+    MOTIF_SANS_NUL, ChaineStricte, DecimalStricte, IdInconnu404Mixin, MotifUrlPublie)
 from core.mixins import SameCompanyFKSerializerMixin
 from core.unicite import ConflitUnicite, UniciteEn409Mixin
 
+from .cibles_visibles import ChampsStrictsSansDecimalMixin
 from .models import (
     AclGed, AnnotationDocument, ArchivageLegal, Cabinet, CertificatDestruction,
     ChampSignature, Coffre, DemandeApprobation, DemandeDisposition,
