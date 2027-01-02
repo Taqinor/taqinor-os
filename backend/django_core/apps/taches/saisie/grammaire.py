@@ -251,6 +251,17 @@ def conv_jour_date_texte(m, ctx, texte):
     return _date_lue(int(m.group('d')), MOIS[m.group('mois')], m.group('y'), ctx)
 
 
+def conv_jour_semaine_date(m, ctx, texte):
+    """« mardi 15 décembre » : la date gagne ; un jour de semaine qui ne concorde pas pose `deux_jour`."""
+    conv = conv_jour_date_texte if 'mois' in m.groupdict() else conv_jour_date_slash
+    lu = conv(m, ctx, texte)
+    if not isinstance(lu, Lu):
+        return None  # date refusée : le motif de date seul la signale, le jour de semaine reste lu
+    if lu.valeur.weekday() != JOURS_SEMAINE[m.group('j')]:
+        return lu._replace(alertes=(*lu.alertes, alerte_deux('jour')))
+    return lu
+
+
 def conv_jour_date_iso(m, ctx, texte):
     return _date_lue(int(m.group('d')), int(m.group('m')), m.group('y'), ctx)
 
@@ -413,6 +424,7 @@ CONVERTISSEURS = {
     'jour_date_slash': conv_jour_date_slash,
     'jour_date_texte': conv_jour_date_texte,
     'jour_date_iso': conv_jour_date_iso,
+    'jour_semaine_date': conv_jour_semaine_date,
     'jour_fin_mois': conv_jour_fin_mois,
     'jour_quantieme': conv_jour_quantieme,
     'heure_hm': conv_heure_hm,
@@ -441,6 +453,12 @@ _HM = (r'\d{1,2}(?:h(?:\d{2})?|\s+h(?:\s+\d{2})?'
 _JOUR_DEBUT = r"(?:(?<!\w)le\s+|(?<![\w/]))"   # « le » optionnel, sinon frontière de nombre
 _PREFIXE_DUREE = r'(?P<pre>(?<!\w)(?:pendant|duree|during|pour|for)\s*:?\s+)'
 _ANCRE_HEURE = r'(?P<a>(?<!\w)(?:a|at)\s+)?'
+# « [le|on] <jour de semaine>[,] » devant une date écrite
+_AVANT_DATE = rf'(?<!\w)(?:(?:le|on)\s+)?(?P<j>{_DOW}),?\s+'
+_FORMES_DATE = (
+    r'(?:le\s+)?(?P<d>\d{1,2})/(?P<m>\d{1,2})(?:/(?P<y>\d{4}|\d{2}))?(?![\w/])',
+    rf'(?P<d>\d{{1,2}})(?:er|st|nd|rd|th)?\s+(?P<mois>{_ALT_MOIS})(?:\s+(?P<y>\d{{4}}))?(?![\w/])',
+    rf'(?P<mois>{_ALT_MOIS})\s+(?P<d>\d{{1,2}})(?:er|st|nd|rd|th)?(?:,?\s+(?P<y>\d{{4}}))?(?![\w/:])')
 
 
 def _m(type_, regex, convertisseur):
@@ -471,6 +489,7 @@ MOTIFS = (
     # R2-006 — « le 25 » seul : le prochain 25, quand rien ne suit (fin, ponctuation) ou qu'une heure suit
     _m('jour', r'(?<!\w)le\s+(?P<d>\d{1,2})(?:er)?(?=\s*(?:$|[.,;!?)]|(?:a|at)\s|\d{1,2}\s*h|\d{1,2}:))',
        'jour_quantieme'),
+    *(_m('jour', _AVANT_DATE + forme, 'jour_semaine_date') for forme in _FORMES_DATE),
     # heure
     _m('heure', _ANCRE_HEURE + rf'(?<![\w:.,])(?P<hm>{_HM})(?![\w:])',
        'heure_hm'),

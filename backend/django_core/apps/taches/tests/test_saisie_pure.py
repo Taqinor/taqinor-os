@@ -194,6 +194,12 @@ LIGNES = [
     ('R6l', 'Commander les rails le 15', 'Commander les rails', {'jour_prevu': j(15, 12)}),
     ('R6m', 'Acheter le 25 kg de ciment', 'Acheter le 25 kg de ciment', {}),
     ('R6n', 'Payer le loyer le 31', 'Payer le loyer', {'jour_prevu': j(31, 12)}),
+    # ATCH30 — la date complète gagne sur le jour de semaine qui la précède
+    ('D1', 'Réunion avec Karim mardi 15 décembre à 10h', 'Réunion avec Karim',
+     {'jour_prevu': j(15, 12), 'heure_debut': '10:00', 'moment': 'matin'}),
+    ('D1a', 'Réunion le mardi 15/12', 'Réunion', {'jour_prevu': j(15, 12)}),
+    ('D1b', 'Réunion lundi 15 décembre', 'Réunion', {'jour_prevu': j(15, 12)}, ('deux_jour',)),
+    ('D2', 'Call Monday, Dec 14', 'Call', {'jour_prevu': j(14, 12)}, (), None, 'capture', 'journee'),
 ]
 
 

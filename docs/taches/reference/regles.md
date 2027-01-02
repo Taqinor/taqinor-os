@@ -77,6 +77,7 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `jour` période | semaine prochaine ; ce week-end, ce weekend ; fin de semaine | next week ; this weekend ; end of week | lundi suivant (J exclu) ; J si J est samedi ou dimanche, sinon samedi suivant ; vendredi de la semaine courante (J si J est vendredi), samedi/dimanche → vendredi suivant |
 | `jour` décalage | dans N jour(s) / semaine(s) / mois (N ≥ 1 ; N en chiffres, ou en lettres de un à trente : « dans quinze jours », « dans vingt et un jours », « dans une semaine » — R3-047) | in N day(s) / week(s) / month(s) | J+N ; J+7N ; même quantième N mois plus tard, borné à la fin du mois |
 | `jour` date | [le] JJ/MM[/AAAA], [le] JJ mois [AAAA], [le] 1er mois | DD MMM, MMM DD, AAAA-MM-JJ | **jour d'abord** ; sans année : prochaine date ≥ J ; avec année passée : gardée + alerte `date_passee` |
+| `jour` de semaine + date | [le] mardi[,] 15 décembre, le mardi 15/12 | Monday, Dec 14 ; on Monday 14 December | la date gagne et le tout quitte le titre ; jour de semaine qui ne concorde pas : date gardée + alerte `deux_jour` |
 | `jour` fin de mois | fin de mois | end of month | dernier jour du mois courant (J si c'est aujourd'hui) |
 | `heure` | à 15h, 15h, 15 h, 15h30, 15 h 30, 15:30, à 15 heures, à midi | at 3pm, 3pm, 3:30pm, 15:30, at noon | `heure_debut` ; `Nh` nu seulement si 7 ≤ N ≤ 23 ; `NhMM` nu seulement si 5 ≤ N ≤ 23 (IR5) |
 | `moment` | ce matin, cet après-midi, ce soir ; matin, après-midi, soir (contexte §1.4) | this morning, this afternoon, this evening, tonight ; morning, afternoon, evening, in the morning… | `moment` ; ce/cet/this/tonight posent J |
@@ -299,8 +300,12 @@ Prio · Autre. Repère §0. Les lignes **en gras** sont corrigées par rapport �
 | C4 | *capture* appeler le fournisseur demain 10 h | appeler le fournisseur | 18/11 | 10:00 · matin | | | 0 | Siri : « Ajouté pour demain 10 h : appeler le fournisseur » |
 | C5 | *capture* projet Maison acheter du lait demain | acheter du lait | 18/11 | | | 5 | 0 | « projet <nom> » en tête ; `dans:"journee"` |
 | C6 | *capture* Rapport pour vendredi | Rapport | | | 20/11 | | 0 | échéance seule : `dans:"a_trier"` |
+| D1 | Réunion avec Karim mardi 15 décembre à 10h | Réunion avec Karim | 15/12 | 10:00 · matin | | | 0 | la date gagne sur le jour de semaine |
+| D1a | Réunion le mardi 15/12 | Réunion | 15/12 | | | | 0 | |
+| D1b | Réunion lundi 15 décembre | Réunion | 15/12 | | | | 0 | le 15 est un mardi : `deux_jour` |
+| D2 | *capture* Call Monday, Dec 14 | Call | 14/12 | | | | 0 | `dans:"journee"` |
 
-Total : 39 (annexe A, dont 5 corrigées) + 16 anglaises et mixtes + 25 pièges + 6 captures = **86 phrases**.
+Total : 39 (annexe A, dont 5 corrigées) + 16 anglaises et mixtes + 25 pièges + 6 captures = **86 phrases**, puis les phrases ajoutées depuis (R6, D).
 
 ### 1.12 Découpage du code (≤ 60 lignes logiques par fonction)
 
