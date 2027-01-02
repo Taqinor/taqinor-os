@@ -1,4 +1,4 @@
-"""BUR-1 à BUR-5 — l'écran « Portail client, Administration » côté bureau : ce que
+"""BUR-1 à BUR-6 — l'écran « Portail client, Administration » côté bureau : ce que
 chaque rôle livré peut lire et faire. Le serveur refuse ce que l'écran cache."""
 import json
 import pathlib
@@ -155,3 +155,24 @@ class BureauPortailTests(TestCase):
         ailleurs.force_authenticate(CustomUser.objects.create_user(
             username='bur-c', password='x', company=make_company('bur-c', 'BURC'), role_legacy='admin'))
         self.assertEqual(ailleurs.get(P + 'virements-annonces/').json(), [])
+
+    def test_bur6_la_panne_signalee_par_le_lien_selon_le_role(self):
+        """La panne que le client signale par son lien : les responsables la
+        lisent et la traitent ; un Commercial, ou un Technicien à qui elle
+        n'est pas confiée, ne l'ouvre pas, même par son adresse."""
+        from apps.sav.signalement_client import signaler_panne
+        signaler_panne(self.chantier, 'Plus de production depuis ce matin')
+        ticket = self.chantier.tickets.get()
+        adresse = f'/api/django/sav/tickets/{ticket.pk}/'
+        for nom in ('Directeur', 'Responsable', 'Commercial responsable'):
+            with self.subTest(nom):
+                api = self._api(nom)
+                self.assertEqual(api.get(adresse).status_code, 200)
+                self.assertEqual(api.patch(adresse, {'priorite': 'haute'}, format='json').status_code, 200)
+        for nom in ('Commercial', 'Technicien'):
+            with self.subTest(nom):
+                api = self._api(nom)
+                self.assertEqual(api.get(adresse).status_code, 404)
+                self.assertIn(api.patch(adresse, {'priorite': 'basse'}, format='json').status_code, (403, 404))
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.priorite, 'haute')
