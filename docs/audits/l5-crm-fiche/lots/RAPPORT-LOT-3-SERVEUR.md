@@ -1,3 +1,14 @@
+**rejeu serveur sur 9d4c23e675 : 24 034 passés, 2 rouges, 0 vrai rouge de la branche** (crm, reporting, ventes, core : 24 049 tests, 12 sautés, 1
+échec attendu ; main 2612be11bc dedans ; base migrée, MinIO). Vaut aussi pour 216c8cc8e5, tête actuelle de la PR 1830 : aucun fichier
+de `backend/` ni de `scripts/` ne change entre les deux. CI de la PR sur 216c8cc8e5 : 37 contrôles verts, 0 rouge, 6 sautés.
+
+| Rouge | Tri |
+|---|---|
+| `test_aprf6_liste_sans_conception…test_synthese_200_devis_cache_vide_sans_moteur_par_devis` | **mon poste chargé** : 2,12 s pour 2,0 s permis pendant que mes gardes tournaient ; vert rejoué seul sur 9d4c23e675, et vert sur `main` |
+| `test_split_devis_solar…test_empreintes_html_identiques` | **rouge aussi sur main** (2612be11bc) sur ce poste, mêmes empreintes ; vert dans la CI de la PR |
+
+`makemigrations --check`, lint-imports (24 contrats), `check_openapi_schema.py --strict` et bandit sur 9d4c23e675 : sortie 0.
+
 **suite serveur sur 031c347f4e : 57 109 passés, 1 rouge** (8 tranches sur 8, 57 124 tests, 13 sautés, 1 échec attendu ; plus
 backend-rls : 10 passés ; main 28f51e02bf dedans ; base migrée, MinIO, même découpage que la file). **0 vrai rouge de la branche.**
 La nouvelle tête n'est pas encore annoncée ; son rejeu (crm, reporting, ventes, core et les contrôles) part seul dès qu'elle est écrite.
