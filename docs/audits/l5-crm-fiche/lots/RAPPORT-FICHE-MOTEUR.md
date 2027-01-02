@@ -1,5 +1,29 @@
 # Rapport — moteur d'enregistrement de la fiche du lead
 
+**lot suivant moteur prêt : a3c1c1dbd8** — sur cette tête : `npm run lint` code 0 ; `npx vitest run` 1 301 fichiers, 21 228 tests, 0 rouge ; `node --test` 4 680 réussis, 0 échec ; `npm run build` réussi ; huit gardes à 0 (placement des tests compris). Non joué : Playwright, ERP d'essai, serveur. La branche `l5-crm-fiche/fiche` n'est pas touchée.
+
+| Tâche | Preuve | sha |
+|---|---|---|
+| Félicitations, compteur sans centimes | `ui/DealSignedCelebration.test.jsx` | acdeabe93f |
+| L5F-246 vitesse par l'adresse | `pages/crm/leads/LeadDetailPage.test.jsx` (6 cas) ; banc simulé : étapes à 0,30 s au lieu de 2,22 s ; 3 s réelles NON mesurées | e786206828 |
+| « Annuler » du premier de deux déplacements | `workspace/useLeadDraft.changeStage.test.jsx` (2 cas) | 52ecc1ace9 |
+| L5F-115 deux totaux | `stages.test.mjs`, `workspace/IdentityRail.test.jsx` ; ATTEND le serveur (demande 1) | d0a245b640 |
+| Mots « cadence », « touche » de l'historique déplié | `workspace/texteDuSuivi.test.mjs`, `TimelineTab.test.jsx`, `sections/JournalRelance.test.jsx` | b1a0f21b36 |
+| « Échec d'enregistrement » après le retour | `workspace/useUnMessageDePanne.test.jsx` ; cause de l'essai non trouvée | e756255fd2 |
+| Conflit laissé ouvert | `workspace/useLeadDraft.conflitVersion.test.jsx` (3 cas) | 7325366830 |
+| « 0 sur 11 » | `workspace/BlocEnergie.test.jsx` | 4bd59481be |
+| Chantier annulé dans la liste des devis | `features/ventes/devisStatutsUnique.test.mjs` ; ATTEND le serveur (demande 2) | 3e8df4b0bb |
+| Deux puissances après sortie de « Signé » | `workspace/ChiffresDossier.test.jsx` (5 cas) | 9f82898c84 |
+| L5F-223 | `workspace/TimelineTab.fil.test.jsx` (2 cas) | 30e32f57f0 |
+| L5F-211 | table de libellés unique dans `BandeauxIdentite.jsx` ; `workspace/fieldLabels.test.jsx` compare les quatre listes de repères (4 cas) | 2a99fbdd65, a3c1c1dbd8 |
+| L5F-269 | `workspace/LeadWorkspace.assemblage.test.jsx` (file du suivi) | 2a99fbdd65 |
+| L5F-235, 261, 262 | tenues d'après lecture et tests existants, aucun code changé | — |
+| L5F-210 | NON tenue : le serveur refuse un canal ajouté (demande 3) | — |
+| L5F-233, 270 | NON faites : j'attends la réponse et le texte exact du suivi | — |
+| Bandeau « À compléter » 265 px | NON reproduit, rien poussé | — |
+
+Test rouge d'abord : vu rouge pour L5F-223 et le test de relecture du conflit (ancienne attente) ; pour les autres, le test a été écrit avec la correction, sans passage rouge constaté.
+
 ## Lot d'après (essai 5), 02/01/2027
 
 **prêt pour refusion : 2a99fbdd65** (le commit qui porte cette ligne n'ajoute que ce rapport). Branche refusionnée avec l'assemblage avant ces travaux.
