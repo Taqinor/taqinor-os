@@ -442,6 +442,8 @@
     detail:texte, domaine:inconnu, results:inconnu
 - frontend/src/api/parametresApi.js :: saveTranslationOverrides -> /api/django/parametres/traductions/bulk
     detail:texte, overrides:inconnu
+- frontend/src/api/portailApi.js :: annoncerVirement -> /api/django/portail/mes-factures/<>/virement-effectue
+    virement_annonce:inconnu
 - frontend/src/api/portailApi.js :: consommation -> /api/django/portail/client/ma-consommation
     alertes_ouvertes:nombre, points:inconnu, provider_configure:inconnu, window_days:inconnu
 - frontend/src/api/portailApi.js :: demander -> /api/django/portail/mes-contrats-maintenance/<>/demander

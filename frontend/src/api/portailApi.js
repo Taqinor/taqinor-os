@@ -84,6 +84,14 @@ const portailApi = {
     liste: () => api.get('/portail/mes-factures/'),
     detail: (id) => api.get(`/portail/mes-factures/${id}/`),
     payer: (id) => api.post(`/portail/mes-factures/${id}/payer/`, {}),
+    // PT-25 — `{date, montant, recu?}` (contrat mes_factures_virement.json) : un avis, jamais un paiement.
+    annoncerVirement: (id, { date, montant, recu }) => {
+      const corps = new FormData()
+      corps.append('date', date)
+      corps.append('montant', montant)
+      if (recu) corps.append('recu', recu)
+      return api.post(`/portail/mes-factures/${id}/virement-effectue/`, corps)
+    },
   },
   // WIR216 — « Mes livraisons » : lecture seule, scopée serveur au client
   // connecté (jamais cout_transport ni prix d'achat, voir selectors

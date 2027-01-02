@@ -48,6 +48,7 @@ from .serializers import (
     MesFacturesPortailListeSerializer,
     PayerFacturePortailReponseSerializer,
 )
+from .views_avis_virement import AvisVirementMixin
 import logging
 
 logger = logging.getLogger(__name__)
@@ -724,7 +725,7 @@ class MesDevisPortailViewSet(viewsets.ViewSet):
         })
 
 
-class MesFacturesPortailViewSet(viewsets.ViewSet):
+class MesFacturesPortailViewSet(AvisVirementMixin, viewsets.ViewSet):
     """NTPRT11 — « Mes commandes & factures » : liste, détail, intention de
     paiement (GATED CMI)."""
 
@@ -734,19 +735,15 @@ class MesFacturesPortailViewSet(viewsets.ViewSet):
 
     @extend_schema(responses=MesFacturesPortailListeSerializer)
     def list(self, request):
-        from apps.ventes.selectors import factures_du_client_portail
-        company, client_id = _scope(request)
         return Response({
-            'results': factures_du_client_portail(company, client_id),
+            'results': self._lignes(request),
             'paiement_en_ligne_actif': services.cmi_actif(),
         })
 
     @extend_schema(parameters=[_ID_DOCUMENT_PORTAIL],
                    responses=MesFacturesPortailLigneSerializer)
     def retrieve(self, request, pk=None):
-        from apps.ventes.selectors import factures_du_client_portail
-        company, client_id = _scope(request)
-        for ligne in factures_du_client_portail(company, client_id):
+        for ligne in self._lignes(request):
             if str(ligne['id']) == str(pk):
                 return Response(ligne)
         return Response({'detail': 'Introuvable.'},

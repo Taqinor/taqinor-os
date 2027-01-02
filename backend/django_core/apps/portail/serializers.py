@@ -425,6 +425,13 @@ class MesDevisPortailLigneSerializer(serializers.Serializer):
     empreinte_contenu = serializers.CharField(allow_null=True)
 
 
+class VirementAnnonceSerializer(serializers.Serializer):
+    """PT-25 — le virement que le client a annoncé, en cours de vérification."""
+    date = serializers.DateField()
+    montant = serializers.CharField()
+    recu_joint = serializers.BooleanField()
+
+
 class MesFacturesPortailLigneSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     reference = serializers.CharField()
@@ -437,6 +444,7 @@ class MesFacturesPortailLigneSerializer(serializers.Serializer):
     montant_exigible = serializers.CharField()
     payee = serializers.BooleanField()
     payable = serializers.BooleanField()
+    virement_annonce = VirementAnnonceSerializer(allow_null=True)
 
 
 @extend_schema_serializer(many=False)

@@ -26,9 +26,9 @@ on the document that matters most: `facturation.Facture` (the single
 Same reading for `compta.CompteTresorerie` (AUD175): a `devise` column
 with no rate column at all — mono-MAD in practice.
 
-- Money-bearing models scanned: **84**
+- Money-bearing models scanned: **85**
 - Already carry an explicit devise/currency field: **5**
-- Assume mono-devise MAD implicitly (no devise field): **79**
+- Assume mono-devise MAD implicitly (no devise field): **80**
 
 ## Models WITHOUT an explicit devise field (assume MAD)
 
@@ -73,6 +73,7 @@ with no rate column at all — mono-MAD in practice.
 | monitoring | AbonnementMonitoring | `apps/monitoring/models.py:457` | montant |
 | parametres | TariffSettings | `apps/parametres/models_tariff.py:76` | force_motrice_prix_kwh_ttc, prix_incluent_taxes, prix_unique_kwh, surplus_prix_kwh_ttc |
 | portail | PaiementFacturePortail | `apps/portail/models.py:229` | montant |
+| portail | AvisVirementPortail | `apps/portail/models.py:311` | montant |
 | publicapi | BulkJob | `apps/publicapi/models.py:552` | total |
 | sav | Ticket | `apps/sav/models.py:674` | cout |
 | sav | WarrantyClaim | `apps/sav/models.py:1460` | cout_recupere |

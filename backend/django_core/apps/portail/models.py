@@ -308,6 +308,42 @@ class PaiementFacturePortail(models.Model):
         return f'Paiement facture #{self.facture_id} ({self.statut})'
 
 
+class AvisVirementPortail(models.Model):
+    """PT-25 — le client dit avoir viré le règlement d'une facture.
+
+    Un AVIS, jamais un paiement : la facture reste due tant que le bureau n'a
+    pas enregistré le règlement. « En vérification » se lit sur sa tâche."""
+    company = models.ForeignKey(
+        'authentication.Company',
+        on_delete=models.CASCADE,  # on_delete: donnée propre à la société — supprimée avec elle (multi-tenant)
+        related_name='avis_virement_portail', verbose_name='Société')
+    facture = models.ForeignKey(
+        'facturation.Facture',
+        on_delete=models.PROTECT,  # on_delete: PROTECT — le client a dit avoir viré de l'argent
+        db_constraint=False, related_name='avis_virement', verbose_name='Facture')
+    date_virement = models.DateField(verbose_name='Date du virement')
+    montant = models.DecimalField(
+        max_digits=14, decimal_places=2, verbose_name='Montant annoncé (MAD)')
+    # Baisse du reste dû depuis l'avis = le bureau a enregistré un règlement.
+    reste_du_avant = models.DecimalField(
+        max_digits=14, decimal_places=2, verbose_name="Reste dû à l'annonce (MAD)")
+    recu = models.ForeignKey(
+        'records.Attachment', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='Reçu')
+    tache = models.ForeignKey(
+        'records.Activity', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='Tâche du bureau')
+    date_creation = models.DateTimeField(auto_now_add=True, verbose_name='Créé le')
+
+    class Meta:
+        verbose_name = 'Virement annoncé (portail)'
+        verbose_name_plural = 'Virements annoncés (portail)'
+        ordering = ['-date_creation']
+
+    def __str__(self):
+        return f'Virement annoncé {self.montant} ({self.date_virement})'
+
+
 # ── FG231 — Dépôt de documents / factures ONEE par le client ───────────────
 
 class DocumentClientPortail(models.Model):

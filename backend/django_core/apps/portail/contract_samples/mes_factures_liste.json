@@ -15,7 +15,8 @@
         "montant_du": "12000.00",
         "montant_exigible": "12000.00",
         "payee": false,
-        "payable": true
+        "payable": true,
+        "virement_annonce": null
       },
       {
         "id": 102,
@@ -28,7 +29,8 @@
         "montant_du": "0.00",
         "montant_exigible": "0.00",
         "payee": false,
-        "payable": false
+        "payable": false,
+        "virement_annonce": null
       },
       {
         "id": 100,
@@ -41,12 +43,15 @@
         "montant_du": "0.00",
         "montant_exigible": "0.00",
         "payee": true,
-        "payable": false
+        "payable": false,
+        "virement_annonce": null
       }
     ],
     "paiement_en_ligne_actif": false
   },
+  "exemple_virement_annonce": {"date": "2026-08-20", "montant": "12000.00", "recu_joint": false},
   "notes": {
+    "virement_annonce": "PT-25 — `null`, ou l'avis de virement du client que le bureau n'a pas encore vérifié (`exemple_virement_annonce`) : la facture reste due et « payable ».",
     "payable": "AUD137 — faux pour ANNULEE et PAYEE : c'est le seul champ que l'écran doit lire pour décider d'afficher « reste dû » et le bouton « Payer » (jamais recalculé côté client depuis `statut`).",
     "montant_du_annulee": "AUD137 — figé à '0.00' pour une facture ANNULEE, quel que soit ce que `Facture.montant_du` calculerait (il ignore le statut par construction — comportement du modèle inchangé, seul l'agrégat portail compense)."
   }

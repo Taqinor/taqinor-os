@@ -5,6 +5,7 @@ import {
   Badge, Button, Card, EmptyState, Spinner, toast,
 } from '../../../ui'
 import { formatMAD, formatDate } from '../../../lib/format'
+import VirementEffectue, { VirementAnnonce } from './VirementEffectue'
 import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
 /* ============================================================================
@@ -163,7 +164,8 @@ export default function PortailClientFactures() {
                   </>
                 )}
               </p>
-              {f.payable && (
+              {f.payable && f.virement_annonce && <VirementAnnonce annonce={f.virement_annonce} />}
+              {f.payable && !f.virement_annonce && (
                 <div>
                   <Button size="sm" loading={envoi === f.id}
                           onClick={() => payer(f)}>
@@ -171,7 +173,13 @@ export default function PortailClientFactures() {
                   </Button>
                 </div>
               )}
-              {paiement?.facture === f.id && <CommentPayer paiement={paiement} />}
+              {paiement?.facture === f.id && !f.virement_annonce && (
+                <>
+                  <CommentPayer paiement={paiement} />
+                  <VirementEffectue facture={f} onAnnonce={(annonce) => setRows((avant) => avant.map(
+                    (r) => (r.id === f.id ? { ...r, virement_annonce: annonce } : r)))} />
+                </>
+              )}
             </Card>
           ))}
         </ul>

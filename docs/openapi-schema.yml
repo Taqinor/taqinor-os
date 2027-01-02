@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5579, operations: 8469, components: 4370}
+counts: {paths: 5581, operations: 8471, components: 4373}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2716,6 +2716,7 @@ operations:
 - get /api/django/portail/mes-factures/ -> django_portail_mes_factures_list
 - get /api/django/portail/mes-factures/{id}/ -> django_portail_mes_factures_retrieve
 - post /api/django/portail/mes-factures/{id}/payer/ -> django_portail_mes_factures_payer_create
+- post /api/django/portail/mes-factures/{id}/virement-effectue/ -> django_portail_mes_factures_virement_effectue_create
 - get /api/django/portail/mes-livraisons/ -> django_portail_mes_livraisons_list
 - get /api/django/portail/mes-livraisons/{id}/preuve-photo/ -> django_portail_mes_livraisons_preuve_photo_retrieve
 - get /api/django/portail/mes-livraisons/{id}/preuve/ -> django_portail_mes_livraisons_preuve_retrieve
@@ -6998,6 +6999,7 @@ operations:
 - get /api/v1/portail/mes-factures/ -> v1_portail_mes_factures_list
 - get /api/v1/portail/mes-factures/{id}/ -> v1_portail_mes_factures_retrieve
 - post /api/v1/portail/mes-factures/{id}/payer/ -> v1_portail_mes_factures_payer_create
+- post /api/v1/portail/mes-factures/{id}/virement-effectue/ -> v1_portail_mes_factures_virement_effectue_create
 - get /api/v1/portail/mes-livraisons/ -> v1_portail_mes_livraisons_list
 - get /api/v1/portail/mes-livraisons/{id}/preuve-photo/ -> v1_portail_mes_livraisons_preuve_photo_retrieve
 - get /api/v1/portail/mes-livraisons/{id}/preuve/ -> v1_portail_mes_livraisons_preuve_retrieve
@@ -14498,6 +14500,9 @@ components:
 - ViewsSavedViewViewSetImporterReponse
 - ViewsSecurityPostureViewGetReponse
 - ViewsStatsReponse
+- VirementAnnonce
+- VirementEffectueReponse
+- VirementEffectueRequeteRequest
 - VisibiliteEnum
 - VisitWindowPartEnum
 - VisitWindowWeekEnum
