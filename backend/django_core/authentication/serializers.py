@@ -768,8 +768,8 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             tracer(acteur, instance, f'Motif du changement de rôle de {instance.username}',
                    self._motif_role, champ='motif_role')
         if instance.acces_jusquau != avant['acces_jusquau']:
-            tracer(acteur, instance, "Accès jusqu'au", instance.acces_jusquau or 'sans fin',
-                   champ='acces_jusquau', avant=avant['acces_jusquau'])
+            jour = [f'{j:%d/%m/%Y}' if j else 'sans fin' for j in (avant['acces_jusquau'], instance.acces_jusquau)]
+            tracer(acteur, instance, "Accès jusqu'au", jour[1], champ='acces_jusquau', avant=jour[0])
         for colonne, champ, libelle in (
                 ('username', 'identifiant', "Nom d'utilisateur"), ('email', 'courriel', 'Adresse e-mail')):
             if getattr(instance, colonne) != avant[colonne]:

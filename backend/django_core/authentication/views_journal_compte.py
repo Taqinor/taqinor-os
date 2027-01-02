@@ -92,7 +92,7 @@ class JournalCompteViewSet(GesteCompteViewSet):
         cible = self.get_object()
         reponse = HttpResponse('\ufeff', content_type='text/csv; charset=utf-8')
         reponse['Content-Disposition'] = f'attachment; filename="historique-compte-{cible.pk}.csv"'
-        ecrivain = EcrivainCsvNeutralise(reponse)
+        ecrivain = EcrivainCsvNeutralise(reponse, delimiter=';')  # s'ouvre en colonnes dans Excel en français
         ecrivain.writerow(['Date', 'Qui', 'Changement', 'Avant', 'Après'])
         for ligne in _en_clair(lignes_du_compte(cible, request.user.company), request):
             quand = timezone.localtime(serializers.DateTimeField().to_internal_value(ligne['quand']))

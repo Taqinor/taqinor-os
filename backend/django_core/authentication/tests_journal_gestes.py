@@ -86,7 +86,7 @@ class JournalDesGestesTests(_Societe):
                 ('actif', 'patch', fiche, {'is_active': False}, 'actif', 'désactivé'),
                 ('courriel', 'patch', fiche, {'email': 'neuve@x.ma'}, '', 'neuve@x.ma'),
                 ('superviseur', 'patch', fiche, {'supervisor': self.second.pk}, 'personne', 'second'),
-                ('acces_jusquau', 'patch', fiche, {'acces_jusquau': '2099-01-31'}, '', '2099-01-31'),
+                ('acces_jusquau', 'patch', fiche, {'acces_jusquau': '2099-01-31'}, 'sans fin', '31/01/2099'),
                 ('mot_de_passe', 'post', fiche + 'reinitialiser-mot-de-passe/', {'password': NEUF},
                  '', 'réinitialisé'),
                 ('verrou', 'post', fiche + 'debloquer/', None, '', 'débloqué'),
