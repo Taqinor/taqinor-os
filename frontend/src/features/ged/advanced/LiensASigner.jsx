@@ -23,7 +23,7 @@ function LienDe({ personne: p }) {
         </span>
       )}
       <Input readOnly value={p.lien} aria-label={`Lien de signature de ${p.nom}`} onFocus={(e) => e.target.select()} />
-      <Button type="button" variant={p.parti ? 'outline' : 'default'} className="justify-self-start"
+      <Button type="button" variant={p.parti === false ? 'default' : 'outline'} className="justify-self-start"
         aria-label={`Copier le lien de signature de ${p.nom}`} onClick={() => copier(p.lien)}>
         <Copy aria-hidden="true" /> Copier le lien
       </Button>

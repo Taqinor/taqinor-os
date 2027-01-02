@@ -35,3 +35,18 @@ Une preuve déjà rangée avant SIG-4 garde son ancienne mise en page : ce docum
 
 Captures : `captures-documents-maquettes/signature-six-etats-390.png` (à signer, pas encore son tour, signée, refusée,
 échue, annulée), `signature-1440.png`, `signatures-bureau-1440.png`.
+
+## Le courriel : parti ou non (N1)
+
+L'écran affirmait « Le signataire a reçu ce lien par email », même quand rien ne partait. La réponse du serveur porte
+maintenant `email_envoye`, pour la demande simple, chaque destinataire du circuit et chaque ligne d'un envoi en masse.
+
+- Parti : « Le courriel est parti à … ».
+- Pas parti : « Aucun courriel n'est parti. Copiez ce lien et envoyez-le vous-même à cette personne. », avec le lien.
+- Plus tard, « Lien à envoyer » sur la ligne redonne le lien, sans rien affirmer de l'envoi.
+
+Joué à 390 et 1440 sans e-mail opérationnel ; les deux cas sont testés (`test_adoc_lien_signature.py`,
+`LiensASigner.test.jsx`). N3 : les deux boutons passent à la ligne à 390 (corrigé dans SIG-4, revu à l'écran).
+
+Reste : dans un circuit « un après l'autre », quand le tour du deuxième arrive et que son courriel ne part pas, personne
+n'en est averti. Le bureau a son lien dès la création, et dans la liste. L'avertir demande un avis dans sa cloche.

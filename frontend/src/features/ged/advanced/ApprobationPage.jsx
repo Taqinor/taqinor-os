@@ -740,7 +740,7 @@ function MultiSignataireDialog({ documents, roles, onClose, onDone }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {etape === 1 ? 'Nouveau circuit de signature' : 'Champs de signature (facultatif)'}
+            {etape === 1 ? 'Nouveau circuit de signature' : 'Circuit créé : liens et champs'}
           </DialogTitle>
         </DialogHeader>
 
