@@ -590,6 +590,18 @@ export async function lireJson(res, quoi) {
   return res.json()
 }
 
+/** SAV, D3 : rien ne se facture tant qu'une ligne « Qui paie ? » est « à confirmer ». Décide PAR L'API chaque ligne
+ *  encore à confirmer ; une ligne déjà calculée reste telle quelle. Le déplacement est offert (sinon la facture avertit). */
+export async function trancherCouverture(request, ticketId, decision = 'payant') {
+  const url = `${API_DJANGO}/sav/tickets/${ticketId}/couverture/`
+  const { lignes } = await lireJson(await request.get(url), 'couverture du ticket')
+  for (const { ligne, verdict } of lignes.filter((l) => l.verdict === 'a_confirmer')) {
+    await lireJson(await request.post(`${url}decider/`, {
+      data: { ligne, verdict: ligne === 'deplacement' ? 'couvert' : decision, motif: 'Essai' },
+    }), `décision ${ligne} (était ${verdict})`)
+  }
+}
+
 /** Lot 69 (toit-vide) — pose PAR L'API un toit tracé sur un calepinage neuf : le document d'exemple du contrat
  *  roof_layout_v2, ses sommets en mètres ramenés en lon/lat sur un toit de Casablanca (même procédé qu'ACAL987, la
  *  limite de 10 hectares d'ACAL2167 tenue). Sans toit, la garde « aucun toit tracé » (CoqueAtelier.jsx) ferme en Guidé

@@ -226,9 +226,8 @@ sortie([Ticket.objects.filter(equipement_id=${eq.id}).count(), Attachment.object
   suivi.attendre(/\/public\/sav\/equipement\/inconnu/, 404)
   const p2 = await visiteur(context, suivi, testInfo)
   await p2.goto(`/e/inconnu-apub5-${m}`)
-  await p2.locator('#es-description').fill('panne')
-  await p2.getByRole('button', { name: 'Envoyer le signalement' }).click()
-  await expect(p2.locator('p[role=alert]'), 'jeton inconnu : lien invalide').toContainText('invalide', { timeout: 30_000 })
+  await expect(p2.getByRole('alert').filter({ hasText: "Ce lien n'est pas valide" }), 'jeton inconnu : lien invalide').toBeVisible({ timeout: 30_000 })
+  await expect(p2.locator('#es-description'), 'jeton inconnu : pas de formulaire').toHaveCount(0)
 })
 
 // ── APUB4 : révocation d'une revue d'accès sous la garde de rang ───────────────────────────────────
