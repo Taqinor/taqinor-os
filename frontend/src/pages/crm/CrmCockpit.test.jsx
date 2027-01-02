@@ -56,8 +56,17 @@ function servirCompteurs(reponse) {
   const defaut = api.get.getMockImplementation()
   api.get.mockImplementation((url, ...reste) => (url.includes(ROUTE_COMPTEURS) ? reponse() : defaut(url, ...reste)))
 }
+// L5S-223 — le nombre de clients : `count` de la liste paginée, lue à UNE ligne.
+const ROUTE_CLIENTS = '/crm/clients/'
+const pageClients = (count) => Promise.resolve({ data: { count, next: null, previous: null, results: [] } })
+/** Sert `reponse()` sur la liste des clients, le reste inchangé. */
+function servirClients(reponse) {
+  const defaut = api.get.getMockImplementation()
+  api.get.mockImplementation((url, ...reste) => (url.endsWith(ROUTE_CLIENTS) ? reponse() : defaut(url, ...reste)))
+}
 beforeEach(() => {
   vi.spyOn(api, 'get').mockImplementation((url) => {
+    if (url.endsWith(ROUTE_CLIENTS)) return pageClients(0)
     const contrat = REPONSES_VIDES.find(([route]) => url.includes(route))
     return contrat
       ? Promise.resolve(reponseContrat('crm', contrat[1], 'exemple_vide'))
@@ -108,21 +117,38 @@ describe('CrmCockpit — rendu smoke (ODY15)', () => {
     expect(screen.getByRole('button', { name: /Carte/ })).toBeInTheDocument()
   })
 
-  it('L5S-223 : « Leads actifs » vient des nombres servis, « Clients » dit « donnée absente », aucune liste lue', async () => {
+  it('L5S-223 : « Leads actifs » et « Clients » viennent des nombres servis, aucune liste lue', async () => {
     const servis = exempleContrat('crm', 'lead_compteurs')
     servirCompteurs(() => Promise.resolve({ data: servis }))
+    servirClients(() => pageClients(1247))
     // Des listes déjà en mémoire ne sont pas recomptées.
     mount({ clients: [{ id: 1 }, { id: 2 }], leads: [{ id: 1, is_archived: false, perdu: false }] })
     const stats = screen.getByTestId('crm-cockpit-stats')
     const tuile = (nom) => within(stats).getByRole('button', { name: new RegExp(`^${nom}`) })
     await waitFor(() => expect(tuile('Leads actifs')).toHaveTextContent(String(servis.total - servis.perdus)))
-    expect(tuile('Clients')).toHaveTextContent('donnée absente')
-    expect(tuile('Clients')).not.toHaveTextContent(/\d/)
+    await waitFor(() => expect(tuile('Clients')).toHaveTextContent(/1\s?247/))
     expect(screen.queryByTestId('cockpit-compteurs-panne')).not.toBeInTheDocument()
-    const lues = api.get.mock.calls.map(([url]) => url)
-    expect(lues.filter((u) => u.includes(ROUTE_COMPTEURS))).toHaveLength(1)
-    expect(lues.filter((u) => /\/(leads|clients)\/(\?|$)/.test(u))).toEqual([])
-    expect(api.get.mock.calls.filter(([, config]) => config?.params?.page !== undefined)).toEqual([])
+    const lues = api.get.mock.calls
+    expect(lues.filter(([url]) => url.includes(ROUTE_COMPTEURS))).toHaveLength(1)
+    // Les clients : UNE lecture, d'UNE ligne ; les leads : aucune liste.
+    expect(lues.filter(([url]) => url.endsWith(ROUTE_CLIENTS)).map(([, config]) => config?.params))
+      .toEqual([{ page_size: 1 }])
+    expect(lues.filter(([url]) => /\/leads\/(\?|$)/.test(url))).toEqual([])
+    expect(lues.filter(([, config]) => config?.params?.page !== undefined)).toEqual([])
+  })
+
+  it('L5S-223 : le nombre de clients illisible ou en panne se dit, et se relance', async () => {
+    let panne = true
+    servirClients(() => (panne ? Promise.reject(new Error('panne de test')) : pageClients(12)))
+    mount()
+    const bloc = await screen.findByTestId('cockpit-compteurs-panne')
+    expect(bloc).toHaveTextContent('Le nombre de clients n’a pas pu être chargé.')
+    const stats = screen.getByTestId('crm-cockpit-stats')
+    expect(within(stats).getByRole('button', { name: /^Clients/ })).toHaveTextContent('indisponible')
+    panne = false
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(within(stats).getByRole('button', { name: /^Clients/ })).toHaveTextContent('12'))
+    expect(screen.queryByTestId('cockpit-compteurs-panne')).not.toBeInTheDocument()
   })
 
   it('rend le panneau d’insights CRM existant (VX219/WR9), aucune deuxième implémentation', () => {
@@ -553,6 +579,10 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
     const controle = titreDeListe('premier_contact_hors_delai', { premier_contact_heures: 24 })
     expect(controle).toBe('Premier contact hors délai (24 h, jours non ouvrés retirés)')
     expect(carte).not.toMatch(/jours non ouvrés/)
+    // La carte dit SA règle, à côté de son nombre : toutes les heures, en face du contrôle qui en retire.
+    expect(screen.getByTestId('sla-regle')).toHaveTextContent(
+      'Toutes les heures comptent ici, nuits et jours non ouvrés compris, ainsi que les fiches reprises de l’ancien CRM. '
+      + 'Le contrôle du suivi retire ces jours et ces fiches : son nombre peut être plus petit.')
     // L'écart entre les deux nombres est servi et dit ; sans clé servie, rien n'est inventé.
     expect(regleDeListe({ total: 848, regle: 'Règle servie.', delai_calendaire_seul: 100 }))
       .toBe('Règle servie. 100 autres fiches ne sont hors délai qu’en comptant les jours non ouvrés : la carte « SLA premier contact » les compte.')

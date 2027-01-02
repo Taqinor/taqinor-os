@@ -351,7 +351,7 @@ describe('LigneSuivi — la ligne dépliée', () => {
   })
 
   it('les reports, le devis et la note servis ; ni montant ni étape de fiche quand rien n’est servi', () => {
-    const bloc = ouvrir({ nb_reports: 2, due_initial_at: '2026-01-12T09:00:00Z', devis_reference: 'DEV-TEST-0001', note: 'Rappeler après la facture' })
+    const bloc = ouvrir({ nb_reports: 2, due_initial_at: '2026-01-12T09:00:00Z', devis_reference: 'DEV-TEST-0001', note: 'Rappeler après la facture', phrase: { code: 'note', texte: 'Note du report : « Rappeler après la facture »' } })
     expect(bloc).toHaveTextContent(/Reporté 2 fois, prévu au départ le 12\/01/)
     expect(bloc).toHaveTextContent('Devis DEV-TEST-0001')
     expect(bloc).toHaveTextContent('Rappeler après la facture')
@@ -421,23 +421,46 @@ describe('LigneSuivi — l’arabe reste isolé', () => {
 const bouton = (nom) => screen.getByRole('button', { name: nom })
 const phraseDeLigne = () => bouton('Appel de suivi')
 
-describe('LigneSuivi — R2 la note d’un report, une seule fois et entière', () => {
+describe('LigneSuivi — R2 la note de la personne, une seule fois et entière, sous la règle du serveur', () => {
   const courte = 'Rappeler après la paie'
   const longue = `Le client attend la réponse de sa banque pour le crédit, ${'puis il rappelle son frère. '.repeat(20)}`.slice(0, 499).trimEnd()
-  // Le serveur coupe la phrase à 68 signes : elle ne doit jamais remplacer la note.
-  const coupee = (note) => ({ code: 'note', texte: `Note du report : « ${note.slice(0, 68)}… »` })
-  it.each([
-    ['courte, la phrase servie la dit', courte, { code: 'note', texte: `Note du report : « ${courte} »` }],
-    ['courte, une autre phrase passe devant', courte, { code: 'remarque', texte: 'Remarque du responsable : « Voir le toit »' }],
-    ['courte, aucune phrase servie', courte, undefined],
-    ['de plus de 70 signes, coupée dans la phrase servie', longue.slice(0, 120), coupee(longue)],
-    ['de 499 signes, coupée dans la phrase servie', longue, coupee(longue)],
-  ])('%s', (_cas, note, phrase) => {
-    monter({ id: 43, note, phrase, nb_reports: 1 }, { showStatut: true })
+  // 500 signes dont une longue chaîne sans espace : elle se coupe (CSS), elle est écrite entière.
+  const dUnTenant = `Lien envoyé : ${'x'.repeat(480)} fin.`
+  // Le serveur coupe la phrase à 68 signes : elle ne remplace jamais la note.
+  const citee = (debut, note) => ({ code: 'note', texte: `${debut} : « ${note.length > 68 ? `${note.slice(0, 68)}…` : note} »` })
+  const detail = (champs) => {
+    monter({ id: 43, ...champs }, { showStatut: true })
     fireEvent.click(phraseDeLigne())
-    expect(within(screen.getByTestId('ligne-depliee')).getByText(`Note du report : « ${note} »`)).toBeInTheDocument()
+    return screen.queryByTestId('ligne-depliee')
+  }
+  it.each([
+    ['reportée, courte', courte, 1, 'Note du report'],
+    ['reportée, de 120 signes', longue.slice(0, 120), 2, 'Note du report'],
+    ['reportée, de 499 signes', longue, 1, 'Note du report'],
+    ['reportée, de 500 signes d’un seul tenant', dUnTenant, 1, 'Note du report'],
+    ['jamais reportée : « Note », pas « Note du report »', courte, 0, 'Note'],
+  ])('%s', (_cas, note, nb_reports, debut) => {
+    expect(note.length).toBeLessThanOrEqual(500)
+    const bloc = detail({ note, nb_reports, phrase: citee(debut, note) })
+    expect(within(bloc).getByText(`${debut} : « ${note} »`)).toHaveClass('cs-depliee__note')
     expect(ligne().textContent.split(note)).toHaveLength(2)
-    expect(ligne().textContent.split('Note du report')).toHaveLength(2)
+    expect(ligne().textContent.includes('Note du report')).toBe(nb_reports > 0)
+  })
+
+  it('un rappel promis qui cite la note : elle se lit entière', () => {
+    const bloc = detail({ note: longue, nb_reports: 0, phrase: { code: 'rappel', texte: `Rappel promis au client à 15 h : « ${longue.slice(0, 40)}… »` } })
+    expect(within(bloc).getByText(`Note : « ${longue} »`)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['la note du filet (moteur), phrase ordinaire', 'Posée automatiquement : aucune autre relance ouverte.', { code: 'ordinaire', texte: 'Premier appel : se présenter.' }],
+    ['la note du filet sur une étape reportée', 'Posée automatiquement : le devis est accepté.', { code: 'ordinaire', texte: 'Appel de suivi.' }],
+    ['une autre phrase passe devant : la note attend une clé du serveur', courte, { code: 'remarque', texte: 'Remarque du responsable : « Voir le toit »' }],
+    ['aucune phrase servie', courte, undefined],
+  ])('non citée par la phrase servie, la note ne s’écrit pas : %s', (_cas, note, phrase) => {
+    detail({ note, nb_reports: 1, phrase })
+    expect(ligne().textContent).not.toContain(note)
+    expect(ligne().textContent).not.toMatch(/Note( du report)? :/)
   })
 })
 

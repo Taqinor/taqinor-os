@@ -665,6 +665,39 @@ def phrases_par_etape(contexte, etapes):
     return phrases
 
 
+# ── L5S-072 — le montant du devis de la ligne ───────────────────────────────
+
+
+def lit_les_montants(user) -> bool:
+    """Ce compte lit-il les montants des devis ? LA règle de lecture du module
+    Ventes (``peut_lire_module``) ; sans compte connecté, non."""
+    from authentication.permissions import peut_lire_module
+    return bool(getattr(user, 'is_authenticated', False)
+                and peut_lire_module(user, 'ventes'))
+
+
+def montants_par_etape(etapes):
+    """``{pk: {ttc, options} | None}`` — le total TTC du devis de chaque étape,
+    lu EN LOT par le sélecteur de Ventes (jamais un prix d'achat ni une
+    marge), ``None`` sans devis. ``options`` reste ``None`` : Ventes n'a pas
+    encore de sélecteur en lot pour les deux options d'un devis."""
+    from decimal import Decimal
+
+    from apps.ventes.selectors import montants_devis
+    par_societe = {}
+    for e in etapes:
+        if e.devis_id:
+            par_societe.setdefault(e.company_id, set()).add(e.devis_id)
+    lus = {}
+    for societe, ids in par_societe.items():
+        lus.update(montants_devis(sorted(ids), societe))
+    centime = Decimal('0.01')
+    return {
+        e.pk: ({'ttc': str(lus[e.devis_id]['ttc'].quantize(centime)),
+                'options': None} if e.devis_id in lus else None)
+        for e in etapes}
+
+
 # ── L5S-202 — les jours de retard de la ligne ───────────────────────────────
 
 
