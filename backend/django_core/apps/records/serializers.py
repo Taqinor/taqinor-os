@@ -318,12 +318,13 @@ class AttachmentSerializer(serializers.ModelSerializer):
         source='uploaded_by.username', read_only=True, default=None, allow_null=True)
     url = serializers.SerializerMethodField()
     photo_figee = serializers.SerializerMethodField()
+    peut_retirer = serializers.SerializerMethodField()
 
     class Meta:
         model = Attachment
         fields = [
             'id', 'filename', 'size', 'mime', 'phase', 'uploaded_by',
-            'uploaded_by_nom', 'created_at', 'url', 'photo_figee',
+            'uploaded_by_nom', 'created_at', 'url', 'photo_figee', 'peut_retirer',
         ]
         # ENF17 — liste LITTÉRALE (même contenu que ``fields``) : la garde
         # check_fk_scoping lit un littéral ; ``read_only_fields = fields``
@@ -331,7 +332,7 @@ class AttachmentSerializer(serializers.ModelSerializer):
         # écrit par ce sérialiseur (pièce posée par l'action d'upload).
         read_only_fields = [
             'id', 'filename', 'size', 'mime', 'phase', 'uploaded_by',
-            'uploaded_by_nom', 'created_at', 'url', 'photo_figee',
+            'uploaded_by_nom', 'created_at', 'url', 'photo_figee', 'peut_retirer',
         ]
 
     @extend_schema_field(OpenApiTypes.STR)
@@ -352,6 +353,12 @@ class AttachmentSerializer(serializers.ModelSerializer):
             liste = getattr(self.parent, 'instance', None)
             self._figees = self._raisons([obj] if liste is None else liste)
         return self._figees.get(obj.pk)
+
+    @extend_schema_field(OpenApiTypes.BOOL)
+    def get_peut_retirer(self, obj):
+        # DT-29 — même règle que le refus du serveur (``corbeille_pieces``).
+        from .corbeille_pieces import peut_retirer
+        return peut_retirer(obj, getattr(self.context.get('request'), 'user', None))
 
     @staticmethod
     def _raisons(pieces):

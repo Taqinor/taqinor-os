@@ -527,7 +527,7 @@ sortie(dict(politique=p.pk, d1=d1.pk, d2=d2.pk))`)
           await s.p.getByRole('option', { name: cab.nom, exact: true }).click()
         }
         await s.p.getByRole('treeitem').filter({ hasText: dos.nom }).getByRole('button').first().click()
-        await s.p.getByRole('button', { name: `Aperçu de ${doc.nom}` }).click()
+        await s.p.getByRole('table', { name: 'Documents du dossier' }).getByRole('button', { name: doc.nom, exact: true }).click()
         const apercu = s.p.getByRole('dialog').filter({ hasText: doc.nom })
         await expect(bouton(apercu, /Versions…/), `${passe}${nomRole} : « Versions… » (deux versions)`).toBeVisible(V)
         await bouton(apercu, /Versions…/).click()

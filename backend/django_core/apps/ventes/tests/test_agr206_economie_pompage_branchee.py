@@ -374,3 +374,70 @@ class AGM12SystemeFactureTests(_Base):
             E.economie_pompage_pour_devis(self.devis.pk, self.co)
         lecture.assert_not_called()
         self.assertIsNone(etude.call_args.kwargs['facture'])
+
+
+class PorteeReglagesPompageTests(_Base):
+    """La phrase de portée du Tarif (pompage) et du délai de suivi : ces
+    réglages sont relus à chaque lecture, même sur un devis agricole déjà
+    envoyé. Le PDF et la page du client le montrent."""
+
+    def setUp(self):
+        from apps.parametres.models_tariff import TariffSettings
+        from apps.ventes.domain.envoi import mark_devis_sent
+        from apps.ventes.models import ShareLink
+        super().setUp()
+        self.tarif = TariffSettings.get(company=self.co)
+        self.tarif.charges_pompage_solaire = CHARGES['charges_pompage_solaire']
+        self.tarif.save()
+        self.devis.etude_params = dict(
+            self.devis.etude_params, pompe_cv='10', pompe_kw=7.5, hmt_m='60',
+            debit_hmt_m3h=30, heures_pompage=7, m3_jour=210, champ_kwc=10.65)
+        self.devis.save()
+        mark_devis_sent(devis=self.devis, user=self.user)
+        self.lien = ShareLink.objects.create(company=self.co, devis=self.devis)
+        patcher = mock.patch.object(pompage, 'etudier_pompage',
+                                    return_value=ETUDE_COUVERTE)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _lus(self, *chemin):
+        """La valeur lue dans le PDF, puis dans la page du client."""
+        from apps.ventes.quote_engine.agricole.synthese import synthese_agricole
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.tests.test_adev50_cumul_25_ans_servi import lire
+        devis = Devis.objects.get(pk=self.devis.pk)
+        self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
+        lus = []
+        for bloc in (synthese_agricole(build_quote_data(devis)),
+                     lire(self.lien.token).json()['synthese_agricole']):
+            for cle in chemin:
+                bloc = (bloc or {}).get(cle)
+            lus.append(bloc)
+        return lus
+
+    def test_portee_charges_changent_aussi_le_devis_envoye(self):
+        chemin = ('economies', 'economie', 'economie_nette_an1')
+        avant = self._lus(*chemin)
+        self.tarif.charges_pompage_solaire = [
+            dict(CHARGES['charges_pompage_solaire'][0], montant_mad_an=1500.0)]
+        self.tarif.save()
+        for ancien, nouveau in zip(avant, self._lus(*chemin)):
+            self.assertAlmostEqual(ancien - nouveau, 900.0, places=2)
+
+    def test_portee_aide_fda_change_aussi_le_devis_envoye(self):
+        from apps.ventes.tests.test_agr306_mentions_agricoles import (
+            REGLE_SOCIETE)
+        chemin = ('aide_fda', 'plafonds', 'plafond_mad_par_projet')
+        self.assertNotIn(25000, self._lus(*chemin))
+        self.tarif.regle_fda_pompage = REGLE_SOCIETE
+        self.tarif.save()
+        self.assertEqual(self._lus(*chemin), [25000, 25000])
+
+    def test_portee_delai_de_suivi_change_aussi_le_devis_envoye(self):
+        from apps.parametres.models import CompanyProfile
+        chemin = ('sav', 'delai_intervention_heures')
+        self.assertNotIn(99, self._lus(*chemin))
+        profil = CompanyProfile.get(self.co)
+        profil.delai_intervention_suivi_heures = 99
+        profil.save()
+        self.assertEqual(self._lus(*chemin), [99, 99])

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, act, cleanup, waitFor } from '@testing-library/react'
+import { screen, act, cleanup, waitFor, fireEvent } from '@testing-library/react'
 
 /* N94 — smoke de l'éditeur de traductions : il se monte, charge les surcharges,
    liste des clés du catalogue groupées par espace de noms, et affiche la valeur
@@ -18,6 +18,10 @@ import parametresApi from '../../api/parametresApi'
 import { I18nProvider } from '../../i18n'
 import { ThemeProvider } from '../../design/ThemeProvider'
 import TraductionsSection from './TraductionsSection'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
+
+const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
+const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -25,14 +29,15 @@ beforeEach(() => {
 })
 afterEach(() => cleanup())
 
-const renderSection = async () => {
+const renderSection = async (auth = ADMIN) => {
   await act(async () => {
-    render(
+    renderAvecAuth(
       <I18nProvider>
         <ThemeProvider>
           <TraductionsSection />
         </ThemeProvider>
       </I18nProvider>,
+      auth, { routeur: false },
     )
   })
 }
@@ -61,5 +66,28 @@ describe('N94 TraductionsSection', () => {
     expect(screen.getByLabelText('Traduction English de common.save')).toHaveValue('Save')
     // AR : valeur statique du catalogue (pas de surcharge).
     expect(screen.getByLabelText('Traduction العربية de common.save')).toBeInTheDocument()
+  })
+})
+
+describe('TP-39 traductions : réseau coupé', () => {
+  it('la saisie reste et une phrase paraît près du bouton', async () => {
+    parametresApi.saveTranslationOverrides.mockRejectedValueOnce(new Error('Network Error'))
+    await renderSection()
+    const cellule = await screen.findByLabelText('Traduction Français de common.save')
+    fireEvent.change(cellule, { target: { value: 'Garder' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Enregistrer/ }))
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('Non enregistré, votre saisie est gardée.')
+    expect(cellule).toHaveValue('Garder')
+  })
+})
+
+// TP-42 — rôle lecture : aucun bouton d’enregistrement et une phrase le dit.
+describe('TP-42 TraductionsSection en lecture seule', () => {
+  it('ne propose aucun bouton d’enregistrement', async () => {
+    await renderSection(LECTEUR)
+    await screen.findByLabelText('Traduction Français de common.save')
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 })

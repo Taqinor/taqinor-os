@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
@@ -10,12 +10,14 @@ import { reponseContrat } from '../../../test/fixtures/contractSamples'
 vi.mock('../../../api/portailApi', () => ({
   default: {
     recherche: vi.fn(),
+    devis: { liste: vi.fn(), pdfUrl: () => '#' },
     exportMesDonneesUrl: () => '/api/django/portail/client/mes-donnees/export/',
   },
 }))
 
 import portailApi from '../../../api/portailApi'
 import PortailClientRecherche from './PortailClientRecherche.jsx'
+import PortailClientDevis from './PortailClientDevis.jsx'
 import PortailClientMesDonnees from './PortailClientMesDonnees.jsx'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -27,17 +29,43 @@ function renderRecherche() {
 }
 
 describe('PortailClientRecherche — ADOC141', () => {
-  it('« 0012 » affiche le groupe Devis, le résultat mène à /portail/client/devis', async () => {
+  it('« 0012 » affiche le groupe Devis, le résultat mène à ce devis, pas seulement à la liste (PT-37)', async () => {
     portailApi.recherche.mockResolvedValue(reponseContrat('portail', 'recherche_portail'))
     renderRecherche()
     fireEvent.change(screen.getByLabelText('Rechercher dans mon espace'), { target: { value: '0012' } })
     fireEvent.click(screen.getByRole('button', { name: /Rechercher/ }))
     await waitFor(() => expect(portailApi.recherche).toHaveBeenCalledWith('0012'))
     const lien = await screen.findByRole('link', { name: 'DEV-202609-0012' })
-    expect(lien.getAttribute('href')).toBe('/portail/client/devis')
+    expect(lien.getAttribute('href')).toBe('/portail/client/devis#devis-413')
     expect(screen.getByRole('region', { name: 'Devis' })).toBeTruthy()
     // les groupes vides n'affichent rien
     expect(screen.queryByRole('region', { name: 'Factures' })).toBeNull()
+  })
+
+  it('PT-37 — toucher un résultat amène la carte trouvée à l’écran et ferme les résultats', async () => {
+    const defiler = vi.fn()
+    Element.prototype.scrollIntoView = defiler
+    try {
+      portailApi.recherche.mockResolvedValue(reponseContrat('portail', 'recherche_portail'))
+      portailApi.devis.liste.mockResolvedValue(reponseContrat('portail', 'mes_devis_liste'))
+      render(
+        <MemoryRouter><ThemeProvider>
+          <PortailClientRecherche />
+          <Routes><Route path="/portail/client/devis" element={<PortailClientDevis />} /><Route path="*" element={null} /></Routes>
+        </ThemeProvider></MemoryRouter>,
+      )
+      const toucher = async () => {
+        fireEvent.change(screen.getByLabelText('Rechercher dans mon espace'), { target: { value: '0012' } })
+        fireEvent.click(screen.getByRole('button', { name: /Rechercher/ }))
+        fireEvent.click(await screen.findByRole('link', { name: 'DEV-202609-0012' }))
+      }
+      await toucher()
+      await waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'devis-413'))
+      expect(defiler).toHaveBeenCalledTimes(1)
+      expect(screen.queryByRole('region', { name: 'Devis' })).toBeNull()
+      await toucher() // la même liste, déjà ouverte
+      await waitFor(() => expect(defiler).toHaveBeenCalledTimes(2))
+    } finally { delete Element.prototype.scrollIntoView }
   })
 
   it('un mot vide n’appelle pas le serveur et n’affiche rien', async () => {

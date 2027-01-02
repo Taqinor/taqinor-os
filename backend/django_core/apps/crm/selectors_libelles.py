@@ -71,3 +71,46 @@ def libelles_crm(user, *, lead=None, touche=None, client=None):
         if trouve is not None:
             out['client'] = _libelle_client(trouve)
     return out
+
+
+#: Fiches rendues au plus par une recherche de pièces (``q``).
+MAX_FICHES = 200
+
+
+def fiches_a_pieces(user, *, client=None, lead=None, q='', fiches=None, **_autres):
+    """DT-35 — leads (et clients, pour une recherche) dont les pièces se lisent
+    depuis la fiche ``client`` ou ``lead``, ou dont le nom contient ``q`` :
+    ``[{'model', 'id', 'libelle', 'client', 'client_nom'}]``, dans la portée de
+    ``user``. ``fiches`` : ``{modèle: [ids]}``, celles-là seulement."""
+    from django.db.models import Q
+
+    from authentication.scoping import scope_client_queryset
+    from core.permissions import _user_has_or_legacy
+
+    from .clients_selectors import client_base_qs
+    from .portee_selectors import leads_visibles
+
+    societe = getattr(user, 'company', None)
+    if societe is None or not _user_has_or_legacy(user, 'crm_voir'):
+        return []
+    leads = leads_visibles(user, societe)
+    clients = scope_client_queryset(client_base_qs(societe), user)
+    if fiches is not None:
+        leads = leads.filter(pk__in=fiches.get('crm.lead', ()))
+        clients = clients.filter(pk__in=fiches.get('crm.client', ()))
+    elif q:
+        nom = Q(nom__icontains=q) | Q(prenom__icontains=q)
+        leads, clients = leads.filter(nom), clients.filter(nom)
+    elif client:
+        leads, clients = leads.filter(client_id=client), clients.none()
+    elif lead:
+        leads, clients = leads.filter(pk=lead), clients.none()
+    else:
+        return []
+    return [{'model': 'crm.lead', 'id': trouve.pk, 'client': trouve.client_id,
+             'client_nom': _nom_complet(trouve.prenom, trouve.nom),
+             'libelle': f'lead {_nom_complet(trouve.prenom, trouve.nom)}'}
+            for trouve in leads.only('id', 'prenom', 'nom', 'client_id')[:MAX_FICHES]
+            ] + [{'model': 'crm.client', 'id': trouve.pk, 'client': trouve.pk,
+                  'client_nom': _libelle_client(trouve), 'libelle': f'client {_libelle_client(trouve)}'}
+                 for trouve in clients.only('id', 'prenom', 'nom')[:MAX_FICHES]]

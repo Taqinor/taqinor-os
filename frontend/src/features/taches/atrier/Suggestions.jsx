@@ -7,6 +7,7 @@ import {
   accepterSuggestion, annulerGeste, classerErreur, listerSuggestions, refuserSuggestion } from '../../../api/tachesApi'
 import { proposerAnnuler } from '../lib/gestes'
 import { ETATS_LIEN, FAMILLES_SUGGESTIONS } from '../lib/textes'
+import { estEnLigne } from '../lib/enLigne'
 import { Interrupteur } from '../reglages/Notifications'
 
 /* ============================================================================
@@ -56,8 +57,9 @@ function LigneSuggestion({ suggestion, titre, erreur, onTitre, onAjouter, onRefu
   )
 }
 
-/** La section « Suggéré par l'ERP » d'À trier ; `onAjoutee(tache)` / `onRetiree(id)` tiennent la liste de l'écran à jour. */
-export function SuggereParLErp({ onAjoutee, onRetiree }) {
+/** La section « Suggéré par l'ERP » d'À trier ; `onAjoutee(tache)` / `onRetiree(id)` tiennent la liste de l'écran à jour.
+ *  TT-59 — `onEchec(raté)` : en ligne, l'écran dit la lecture ratée (son bandeau) ; `relire` la relance. */
+export function SuggereParLErp({ onAjoutee, onRetiree, onEchec, relire = 0 }) {
   const [suggestions, setSuggestions] = useState([])
   const [titres, setTitres] = useState({})
   const [erreurs, setErreurs] = useState({})
@@ -65,12 +67,16 @@ export function SuggereParLErp({ onAjoutee, onRetiree }) {
 
   useEffect(() => {
     let courant = true
-    listerSuggestions()
+    listerSuggestions({ suppressErrorToast: true }) // l'échec est dit à l'écran
       // liste fermée, plafonnée par le serveur (20 au plus, vue APIView sans pagination) : jamais de page suivante
-      .then((r) => { if (courant) { const { results } = r.data; setSuggestions(results ?? []); setEchec('') } })
-      .catch((err) => { if (courant) setEchec(frenchError(err)) })
+      .then((r) => { if (courant) { const { results } = r.data; setSuggestions(results ?? []); setEchec(''); onEchec?.(false) } })
+      .catch((err) => {
+        if (!courant) return
+        if (onEchec && estEnLigne()) onEchec(true)
+        else setEchec(frenchError(err))
+      })
     return () => { courant = false }
-  }, [])
+  }, [onEchec, relire])
 
   const erreur = (id, message) => setErreurs((e) => ({ ...e, [id]: message }))
 

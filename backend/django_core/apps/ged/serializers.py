@@ -225,11 +225,25 @@ class CoffreSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
 
 class CabinetSerializer(ChampsStrictsSansDecimalMixin,
                         serializers.ModelSerializer):
+    # DT-09 — l'écran ne montre pas un geste que le serveur refuse.
+    dossiers_modifiables = serializers.SerializerMethodField()
+
     class Meta:
         model = Cabinet
         # `company` posée côté serveur (TenantMixin) — jamais lue du corps.
-        fields = ['id', 'nom', 'description', 'created_at', 'updated_at']
+        fields = ['id', 'nom', 'description', 'dossiers_modifiables',
+                  'created_at', 'updated_at']
         read_only_fields = ['created_at', 'updated_at']
+
+    @extend_schema_field(OpenApiTypes.BOOL)
+    def get_dossiers_modifiables(self, obj):
+        from .armoires import ids_tenus, peut_ranger
+        requete = self.context.get('request')
+        if requete is None:
+            return False
+        if 'armoires_tenues' not in self.context:  # une lecture par liste
+            self.context['armoires_tenues'] = ids_tenus(obj.company)
+        return peut_ranger(requete.user, obj, self.context['armoires_tenues'])
 
 
 class FolderSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
@@ -374,6 +388,8 @@ class DocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
     version_count = serializers.SerializerMethodField()
     derniere_version = serializers.SerializerMethodField()
     derniere_mime = serializers.SerializerMethodField()
+    # DT-44 — posé par la LISTE (``ClientDesDocumentsMixin``) ; vide ailleurs.
+    client_nom = serializers.CharField(read_only=True, default='')
     # ADOC35 — favori de l'utilisateur de la requête (ZGED7, personnel).
     favori = serializers.SerializerMethodField()
     tags = serializers.SerializerMethodField()
@@ -430,7 +446,7 @@ class DocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
             'id', 'reference', 'folder', 'folder_nom', 'coffre', 'nom',
             'description',
             'custom_data', 'created_by', 'created_by_nom', 'version_count',
-            'derniere_version', 'derniere_mime', 'favori', 'tags',
+            'derniere_version', 'derniere_mime', 'client_nom', 'favori', 'tags',
             'locked_by', 'locked_by_nom', 'locked_at', 'is_locked',
             'statut', 'statut_display', 'transitions_autorisees',
             # GED21 — contrôle de diffusion (filigrane à la diffusion).
@@ -576,7 +592,9 @@ class DocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
         if request is None:
             return value
         from apps.customfields.serializers import validate_custom_data
-        return validate_custom_data('document', request.user.company, value)
+        from .pieces_comptables import garder_les_reperes
+        propres = validate_custom_data('document', request.user.company, value)
+        return garder_les_reperes(self.instance, propres) if self.instance else propres
 
 
 class DocumentLienSerializer(ChampsStrictsSansDecimalMixin,

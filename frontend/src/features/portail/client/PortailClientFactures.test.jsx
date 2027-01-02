@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -58,21 +58,36 @@ describe('PortailClientFactures — AUD137', () => {
     expect(screen.getAllByText(/reste dû/i)).toHaveLength(1)
   })
 
-  it('cliquer Payer appelle l’API avec l’id de la facture payable', async () => {
+  it('PT-26 — « Payer » montre comment payer, dans la carte de la facture', async () => {
     portailApi.factures.liste.mockResolvedValue(
       reponseContrat('portail', 'mes_factures_liste'))
     portailApi.factures.payer.mockResolvedValue({
       data: {
-        paiement_id: 1, reference: 'PF-AAAA', statut: 'initie',
+        paiement_id: null, reference: 'FAC-2026-0101', statut: null,
         montant: '12000.00', paiement_en_ligne_actif: false,
-        virement: { beneficiaire: '', banque: '', rib: '' },
+        virement: { beneficiaire: 'Taqinor Solar', banque: 'Banque Une', rib: '011 780 0000' },
       },
     })
     renderPage()
 
     await screen.findByText('FAC-2026-0101')
+    expect(screen.queryByText(/bientôt/)).toBeNull() // D-PP-2 : aucune carte promise
     screen.getByRole('button', { name: /payer/i }).click()
-    await waitFor(() =>
-      expect(portailApi.factures.payer).toHaveBeenCalledWith(101))
+    const bloc = await screen.findByRole('status')
+    expect(portailApi.factures.payer).toHaveBeenCalledWith(101)
+    expect(bloc).toHaveTextContent(/Montant à virer : 12.000,00/)
+    expect(bloc).toHaveTextContent('Taqinor Solar (Banque Une)')
+    expect(bloc).toHaveTextContent('RIB : 011 780 0000')
+    expect(bloc).toHaveTextContent('Référence à écrire sur le virement : FAC-2026-0101')
+    expect(bloc).not.toHaveTextContent(/intention/)
+  })
+
+  it('PT-26 — sans RIB renseigné, la page le dit', async () => {
+    portailApi.factures.liste.mockResolvedValue(
+      reponseContrat('portail', 'mes_factures_liste'))
+    portailApi.factures.payer.mockResolvedValue({ data: { montant: '1', virement: { rib: '' } } })
+    renderPage()
+    ;(await screen.findByRole('button', { name: /payer/i })).click()
+    expect(await screen.findByRole('status')).toHaveTextContent('Contactez-nous')
   })
 })

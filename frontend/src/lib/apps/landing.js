@@ -36,7 +36,10 @@ export function resolveLandingFromAuth(auth) {
     permissions: auth?.permissions || [],
     roleNom: auth?.role_nom || null,
   })
-  return resolveLandingPath(moduleConfigs, getLastModuleSegment(), { apps })
+  // Un choix d'accueil (ou un dernier module) devenu interdit ne s'ouvre pas :
+  // la règle ne reçoit que les apps ouvrables, sur leur premier écran permis.
+  const ouvrables = apps.map((a) => ({ key: a.key, nav: { items: [{ to: a.to }] } }))
+  return resolveLandingPath(ouvrables, getLastModuleSegment(), { apps })
 }
 
 /**

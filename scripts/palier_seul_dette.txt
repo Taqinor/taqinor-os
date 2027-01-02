@@ -102,11 +102,6 @@ backend/django_core/apps/ged/views.py::DemandeSignatureDocumentViewSet.create
 backend/django_core/apps/ged/views.py::DemandeSignatureDocumentViewSet.creer_multi
 backend/django_core/apps/ged/views.py::DemandeSignatureDocumentViewSet.marquer_signe
 backend/django_core/apps/ged/views.py::DemandeSignatureDocumentViewSet.prolonger
-backend/django_core/apps/ged/views.py::DepotPublicViewSet.create
-backend/django_core/apps/ged/views.py::DepotPublicViewSet.destroy
-backend/django_core/apps/ged/views.py::DepotPublicViewSet.partial_update
-backend/django_core/apps/ged/views.py::DepotPublicViewSet.revoquer
-backend/django_core/apps/ged/views.py::DepotPublicViewSet.update
 backend/django_core/apps/ged/views.py::DocumentLienViewSet.create
 backend/django_core/apps/ged/views.py::DocumentLienViewSet.destroy
 backend/django_core/apps/ged/views.py::DocumentLienViewSet.partial_update
@@ -139,11 +134,6 @@ backend/django_core/apps/ged/views.py::ModeleDocumentViewSet.generer
 backend/django_core/apps/ged/views.py::ModeleDocumentViewSet.partial_update
 backend/django_core/apps/ged/views.py::ModeleDocumentViewSet.rendre
 backend/django_core/apps/ged/views.py::ModeleDocumentViewSet.update
-backend/django_core/apps/ged/views.py::PartageGedViewSet.create
-backend/django_core/apps/ged/views.py::PartageGedViewSet.destroy
-backend/django_core/apps/ged/views.py::PartageGedViewSet.partial_update
-backend/django_core/apps/ged/views.py::PartageGedViewSet.revoquer
-backend/django_core/apps/ged/views.py::PartageGedViewSet.update
 backend/django_core/apps/ged/views.py::PlanificationDocumentViewSet.create
 backend/django_core/apps/ged/views.py::PlanificationDocumentViewSet.destroy
 backend/django_core/apps/ged/views.py::PlanificationDocumentViewSet.partial_update
@@ -402,7 +392,6 @@ backend/django_core/apps/records/views.py::ActivityViewSet.partial_update
 backend/django_core/apps/records/views.py::ActivityViewSet.snooze
 backend/django_core/apps/records/views.py::ActivityViewSet.snooze_approbation
 backend/django_core/apps/records/views.py::ActivityViewSet.update
-backend/django_core/apps/records/views.py::AttachmentViewSet.create
 backend/django_core/apps/records/views.py::AttachmentViewSet.partial_update
 backend/django_core/apps/records/views.py::AttachmentViewSet.set_phase
 backend/django_core/apps/records/views.py::AttachmentViewSet.update

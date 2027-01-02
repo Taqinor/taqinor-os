@@ -17,6 +17,7 @@ import EquipesAdminPanel from './EquipesAdminPanel'
 import installationsApi from '../../api/installationsApi'
 import { apiErrorMessage } from '../../lib/apiError'
 import toutesLesPages from './toutesLesPages'
+import useDroitsReglages from './useDroitsReglages'
 
 // Ajoute ou retire `userId` de la liste des membres (bascule).
 const basculerMembre = (membres, userId) => (membres.includes(userId)
@@ -25,6 +26,7 @@ const basculerMembre = (membres, userId) => (membres.includes(userId)
 
 export default function EquipeTerrainSection({ assignables = [] }) {
   const { confirmDelete } = useConfirmDialog()
+  const { equipesTerrain, reglages } = useDroitsReglages()
   const { equipes, setEquipes, loading, setLoading, error, setError, newNom, setNewNom, busyId, setBusyId } = useEquipesAdmin()
 
   const load = () => {
@@ -115,6 +117,8 @@ export default function EquipeTerrainSection({ assignables = [] }) {
       placeholder="Nouvelle équipe terrain"
       chefLabel="Chef d'équipe" chefField="chef" chefIdPrefix="et-chef"
       testIdPrefix="equipe-terrain"
+      lectureSeule={!equipesTerrain}
+      direLectureSeule={!equipesTerrain && reglages}
       loading={loading} error={error} equipes={equipes} busyId={busyId}
       assignables={assignables}
       onRename={renameEquipe} onArchive={archiveEquipe} onDelete={delEquipe}

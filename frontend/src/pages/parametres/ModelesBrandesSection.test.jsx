@@ -157,3 +157,17 @@ describe('ModelesBrandesSection (PACT117)', () => {
     expect(screen.getAllByRole('button', { name: /Aperçu/ }).length).toBeGreaterThanOrEqual(3)
   })
 })
+
+describe('TP-39 modèles brandés : « Enregistré » près du bouton', () => {
+  it('paraît après succès', async () => {
+    const user = userEvent.setup()
+    get.mockResolvedValue({ data: MODELES })
+    patch.mockResolvedValue({ data: {} })
+    renderAvecRole('responsable')
+    const ligne = await screen.findByTestId('modele-brande-email-relance_devis')
+    await user.click(within(ligne).getByRole('button', { name: 'Relance de devis' }))
+    await user.type(await screen.findByDisplayValue('Bonjour {{ client.nom }},'), ' merci.')
+    await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Enregistré')
+  })
+})

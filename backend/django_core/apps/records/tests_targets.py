@@ -7,6 +7,8 @@ retirés avec les apps elles-mêmes ; ``ALLOWED_TARGETS`` continue de résoudre
 dynamiquement depuis les manifestes des apps GARDÉES (``core.platform``,
 ARC30 — voir ``apps/records/models.py``), rien à figer ici.
 """
+from unittest import mock
+
 from django.test import TestCase
 from testkit.base import TenantAPITestCase
 
@@ -356,3 +358,125 @@ class DroitDuModuleDesCiblesTests(TestCase):
             self.assertIn(note_lead.pk, ids, user.username)
             rep = api.get(f'{coms}{note_bcf.pk}/')
             self.assertEqual(rep.status_code, 200 if voit else 404, user.username)
+
+
+class CorbeilleDesPiecesTests(TestCase):
+    """DT-08 — la pièce retirée d'un lead ou d'un client va à la corbeille."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.crm.models import Lead
+        from authentication.models import Company
+        cls.company = Company.objects.create(nom='DT08', slug='dt08')
+        cls.lead = Lead.objects.create(company=cls.company, nom='Doc Lead')
+        cls.user = cls._compte(cls.company, 'dt08-resp', 'responsable')
+        cls.admin = cls._compte(cls.company, 'dt08-admin', 'admin')
+
+    @staticmethod
+    def _compte(company, nom, role):
+        from django.contrib.auth import get_user_model
+        return get_user_model().objects.create_user(
+            username=nom, password='x', company=company, role_legacy=role)
+
+    @staticmethod
+    def _api(user):
+        from rest_framework.test import APIClient
+        api = APIClient()
+        api.force_authenticate(user)
+        return api
+
+    def _piece_de(self, cible, nom='CIN Fassi.pdf'):
+        from django.contrib.contenttypes.models import ContentType
+        from apps.records.models import Attachment
+        return Attachment.objects.create(
+            company=self.company, object_id=cible.pk, file_key=f'attachments/{nom}',
+            content_type=ContentType.objects.get_for_model(type(cible)),
+            filename=nom, size=1, mime='application/pdf', uploaded_by=self.user)
+
+    def test_dt29_chacun_retire_et_remet_sa_piece_jamais_celle_d_un_autre(self):
+        """DT-29 — chantier et lead : qui a ajouté une pièce la retire et la
+        remet ; un collègue est refusé, et la liste le dit d'avance."""
+        from apps.crm.models import Client
+        from apps.installations.models import Installation
+        from apps.records.models import Attachment
+        base = '/api/django/records/attachments/'
+        chantier = Installation.objects.create(
+            company=self.company, reference='CHT-DT29',
+            client=Client.objects.create(company=self.company, nom='Fassi'))
+        technicien = self._compte(self.company, 'dt29-tech', 'normal')
+        for cible, cle in ((chantier, 'installations.installation'), (self.lead, 'crm.lead')):
+            autre, sienne = self._piece_de(cible, 'autre.pdf'), self._piece_de(cible, 'sienne.pdf')
+            Attachment.objects.filter(pk=sienne.pk).update(uploaded_by=technicien)
+            api = self._api(technicien)
+            lignes = api.get(f'{base}?model={cle}&id={cible.pk}').data['results']
+            self.assertEqual({p['id']: p['peut_retirer'] for p in lignes}, {autre.pk: False, sienne.pk: True})
+            self.assertEqual(api.delete(f'{base}{autre.pk}/').status_code, 403)
+            self.assertEqual(api.delete(f'{base}{sienne.pk}/').status_code, 204)
+            restantes = api.get(f'{base}?model={cle}&id={cible.pk}').data['results']
+            self.assertEqual([p['id'] for p in restantes], [autre.pk])
+        self.assertEqual(api.post(f'{base}{sienne.pk}/restaurer/').status_code, 200)
+        self._api(self.admin).delete(f'{base}{autre.pk}/')
+        self.assertEqual(api.post(f'{base}{autre.pk}/restaurer/').status_code, 403)
+
+    def test_dt08_retiree_puis_restauree_sur_sa_fiche(self):
+        """DT-08 — lead et client : la pièce part à la corbeille, son fichier
+        reste, et « restaurer » la rend à sa fiche."""
+        from apps.crm.models import Client, LeadActivity
+        from apps.trash.models import ElementSupprime
+        client = Client.objects.create(company=self.company, nom='Fassi')
+        base = '/api/django/records/attachments/'
+        api = self._api(self.admin)
+        collegue = self._compte(self.company, 'dt08-autre', 'responsable')
+        for modele, cible in (('crm.lead', self.lead), ('crm.client', client)):
+            piece = self._piece_de(cible)
+
+            def lues():
+                resp = api.get(f'{base}?model={modele}&id={cible.pk}')
+                data = resp.data
+                return [x['id'] for x in (
+                    data['results'] if 'results' in data else data)]
+
+            with self.subTest(modele), mock.patch(
+                    'apps.records.views.delete_attachment') as effacer:
+                self.assertEqual(
+                    api.delete(f'{base}{piece.pk}/').status_code, 204)
+                effacer.assert_not_called()
+                self.assertEqual(lues(), [])
+                self.assertEqual(
+                    api.get(f'{base}{piece.pk}/download/').status_code, 404)
+                entree = ElementSupprime.objects.get(
+                    object_id=piece.pk, content_type__model='attachment')
+                self.assertIn('CIN Fassi.pdf', entree.libelle_snapshot)
+                url = f'{base}{piece.pk}/restaurer/'
+                self.assertEqual(self._api(collegue).post(url).status_code, 403)
+                self.assertEqual(api.post(url).status_code, 200)
+                self.assertEqual(lues(), [piece.pk])
+                entree.refresh_from_db()
+                self.assertIsNotNone(entree.restaure_le)
+        # Une note qui portait la pièce n'offre pas un lien mort.
+        from apps.crm.serializers_journal import LeadActivitySerializer
+        piece = self._piece_de(self.lead)
+        note = LeadActivity.objects.create(
+            company=self.company, lead=self.lead, kind='note', attachment=piece)
+        api.delete(f'{base}{piece.pk}/')
+        note = LeadActivity.objects.get(pk=note.pk)
+        self.assertIsNone(LeadActivitySerializer(note).data['attachment_url'])
+
+    def test_dt08_autre_societe_et_corbeille_videe(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.trash.services import purger_expires
+        piece = self._piece_de(self.lead)
+        api = self._api(self.admin)
+        url = f'/api/django/records/attachments/{piece.pk}/'
+        api.delete(url)
+        intrus = self._compte(type(self.company).objects.create(
+            nom='DT08 autre', slug='dt08-autre'), 'dt08-intrus', 'admin')
+        self.assertEqual(self._api(intrus).post(f'{url}restaurer/').status_code, 404)
+        # Au terme des 30 jours, le fichier part ; la pièce ne revient plus.
+        with mock.patch('apps.records.storage.get_minio_client') as minio:
+            purger_expires(now=timezone.now() + timedelta(days=60))
+            cles = [c.kwargs['Key'] for c in
+                    minio.return_value.delete_object.call_args_list]
+        self.assertEqual(cles, [piece.file_key])
+        self.assertEqual(api.post(f'{url}restaurer/').status_code, 409)

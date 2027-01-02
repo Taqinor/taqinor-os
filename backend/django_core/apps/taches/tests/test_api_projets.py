@@ -15,7 +15,8 @@ from rest_framework import serializers
 from rest_framework.test import APIClient
 
 from apps.taches.models.projets import ModeleProjet, Projet, Section
-from apps.taches.models.taches import ElementChecklist, Tache
+from apps.taches.choix import StatutRappel
+from apps.taches.models.taches import ElementChecklist, Rappel, Tache
 from apps.taches.saisie.plan import decouper_plan
 from apps.taches.selectors import projets as lecture_projets
 from apps.taches.selectors.base import jours_travailles_de
@@ -448,6 +449,19 @@ class RestaurerProjetTests(_Base):
         self.assertFalse(Tache.all_objects.get(pk=ouverte.pk).is_deleted)
         self.assertFalse(Tache.all_objects.get(pk=faite.pk).is_deleted)
         self.assertTrue(Tache.all_objects.get(pk=avant.pk).is_deleted)
+
+    def test_restaurer_repose_les_rappels_a_venir(self):
+        projet, ouverte, _faite = self._projet_avec_taches()
+        aujourdhui = timezone.localdate()
+        a_venir, passe = (
+            Rappel.objects.create(company=ouverte.company, proprietaire=self.u1, tache=ouverte,
+                                  jour=aujourdhui + datetime.timedelta(days=delta), heure=datetime.time(8, 0))
+            for delta in (2, -1))
+        api = self._api(self.u1)
+        api.delete(_url(f'projets/{projet.pk}/'))
+        api.post(_url(f'projets/{projet.pk}/restaurer/'))
+        self.assertEqual(Rappel.objects.get(pk=a_venir.pk).statut, StatutRappel.EN_ATTENTE)
+        self.assertEqual(Rappel.objects.get(pk=passe.pk).statut, StatutRappel.ANNULE)
 
     def test_restaurer_409_nom_pris_quand_un_projet_actif_porte_le_nom(self):
         projet, _, _ = self._projet_avec_taches()
