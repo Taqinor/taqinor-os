@@ -42,7 +42,7 @@ Lu dans `git log` de la branche (titres qui commencent par le numéro). « Ce qu
 | TT-63 | `d6d4c2d2e69` | Le Calendrier a une vue Jour et une vue Semaine, avec heures et titres entiers ; le Jour par défaut au téléphone. |
 | TT-64 | `a5903f6d643` `950f4f13ccf` `495d9204aa2` | toucher une activité du Calendrier ouvre cette activité, mise en avant |
 | TT-66 | `65234020d6f` | le collègue à qui on confie une activité est prévenu, avec le nom de la fiche |
-| TT-71 | `6d2bde7d835` `241ee07890b` | un rappel peut insister : toutes les 10 min, 3 fois au plus |
+| TT-71 | `6d2bde7d835` `241ee07890b` `5cabeab90eb` | un rappel peut insister : toutes les 10 min, 3 fois au plus |
 | TT-73 | `da6c6784840` | un lead à relancer n'apparaît qu'une fois dans la journée Tâches |
 | TT-74 | `1dfa1e5eb20` | une tâche née de l'ERP se ferme quand sa fiche avance : « Close par l'ERP » |
 | TT-75 | `e109810d8f8` `8d52dab0fde` | les tâches liées se voient et se créent depuis un chantier |
@@ -51,7 +51,7 @@ Lu dans `git log` de la branche (titres qui commencent par le numéro). « Ce qu
 | TT-80 | `63491fe9a6b` `5dee9bfa815` | « À revoir » se trie en lot, annulable |
 | TT-82 | `24ff901641b` `5dee9bfa815` | créer une tâche par le partage du téléphone (saisie remplie, jamais créée sans un toucher) |
 | TT-83 | `2b00fc50ceb` | les faites se relisent sur 4 semaines, par jour |
-| TT-85 | `81ff8b85fcc` `27b3b66d0cd` `241ee07890b` | « Plus tard » jamais en retard ; l'heure est celle de Casablanca ; deux étoiles de suite gardent le bon compte |
+| TT-85 | `81ff8b85fcc` `27b3b66d0cd` `241ee07890b` `fb769edb48c` | « Plus tard » jamais en retard ; l'heure est celle de Casablanca ; deux étoiles de suite gardent le bon compte |
 | TT-87 | `81ff8b85fcc` | « Plus tard » jamais en retard ; l'heure est celle de Casablanca ; deux étoiles de suite gardent le bon compte |
 | TT-95 | `b03352bfb48` | réglage « Raccourcis clavier » : les touches à une lettre se coupent, sur l'appareil |
 | TT-98 | `3ab7e46f4d7` | la pastille dit ce qu'elle compte, et peut n'être qu'un point (sur l'appareil) |
