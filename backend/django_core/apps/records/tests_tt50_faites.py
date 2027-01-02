@@ -61,6 +61,18 @@ class TestRouvrirEtFaites(TestCase):
         act.refresh_from_db()
         self.assertTrue(act.done)
 
+    def test_sans_droit_d_ecriture_ni_fait_ni_rouvrir(self):
+        lecteur = User.objects.create_user(
+            username='tt50_lecteur', password='x', role_legacy='normal',
+            company=self.company)
+        act = self._activite(done=True, done_at=timezone.now(),
+                             created_by=lecteur, assigned_to=lecteur)
+        for geste in ('done', 'rouvrir'):
+            resp = _api(lecteur).post(f'{URL}{act.id}/{geste}/')
+            self.assertEqual(resp.status_code, 403, geste)
+        act.refresh_from_db()
+        self.assertTrue(act.done)
+
     def test_faites_depuis_lundi_et_les_miennes(self):
         maintenant = timezone.now()
         lundi = maintenant - timedelta(days=timezone.localdate().weekday())
