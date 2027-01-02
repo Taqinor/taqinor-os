@@ -1077,6 +1077,8 @@ class ParcoursBase(TestCase):
     def _verifier_suites_servies(self, lead):
         """I5 — chaque touche ouverte sert, pour CHAQUE réponse de son type dans la table,
         une liste de codes non vide, et chaque code a sa phrase à l'écran."""
+        from apps.crm.suite_touche import est_appel_de_signal
+
         resp = self.appel('get', f'/api/django/crm/relance-etapes/?lead={lead.pk}')
         for ligne in resp.data['results']:
             if ligne['statut'] != A_FAIRE:
@@ -1089,6 +1091,10 @@ class ParcoursBase(TestCase):
                 f'« {ligne["libelle"]} »', lead))
             suites = ligne.get('suites') or {}
             for cle in cles_attendues(type_id, touche.canal):
+                if cle == CLE_SANS_ISSUE and est_appel_de_signal(touche):
+                    # D-SUIVI-28 — « Fait » sans issue y est refusé : « joint » le remplace.
+                    self.assertNotIn(cle, suites)
+                    cle = 'joint'
                 codes = suites.get(cle)
                 self.assertTrue(codes, self.msg(
                     f'I5 — {type_id} « {ligne["libelle"]} » : la réponse « {cle} » n’a aucune '

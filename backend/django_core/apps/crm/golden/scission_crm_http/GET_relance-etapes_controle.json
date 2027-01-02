@@ -28,6 +28,10 @@
     "rappels_manuels": 0,
     "total": 0
    },
+   "froid_avant_regle": {
+    "lignes": [],
+    "total": 0
+   },
    "mises_au_froid": {
     "lignes": [],
     "total": 0
