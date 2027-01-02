@@ -7,7 +7,7 @@
 //
 // Chaque test repart d'un compte effacé (`reinitialiser`) et crée ses propres tâches (titres uniques).
 import { test, expect } from '@playwright/test'
-import { creerTaches, jourServeur, jourTravaille, lireTache, ouvrirEcran, reinitialiser, titreUnique } from './taches-aides'
+import { creerTaches, jourServeur, lireTache, ouvrirEcran, reinitialiser, titreUnique } from './taches-aides'
 
 const IPHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
 const BUREAU = { viewport: { width: 1440, height: 900 } }
@@ -56,13 +56,17 @@ test.describe('Tâches — l\'Agenda au bureau', () => {
 
   test('R2-110 — vue Jour : en-tête court, la grille commence haut (07:00 sous 360 px, 575 px avant)', async ({ page }) => {
     await reinitialiser(page)
-    const jour = await jourTravaille(page)
+    const jour = await jourServeur(page)
     await creerTaches(page, [titreUnique('Relire le contrat')], { jour_prevu: jour })
-    await ouvrirEcran(page, `/taches/agenda?vue=jour&jour=${jour}`, 'agenda')
+    await ouvrirEcran(page, '/taches/agenda?vue=jour', 'agenda')
     const sept = page.locator('.agenda-heures > div').first()
     await expect(sept).toHaveText('07:00')
     const boite = await sept.boundingBox()
-    expect(boite.y, 'la grille commence haut').toBeLessThan(360)
+    // Un samedi ou un jour férié, le bandeau « Jour non travaillé » s'ajoute au-dessus de la grille :
+    // sa hauteur ne compte pas dans l'en-tête que ce test mesure (le test ne dépend plus du jour où il tourne).
+    const repos = page.getByText('Jour non travaillé', { exact: true }).first()
+    const bandeau = (await repos.isVisible()) ? (await repos.boundingBox()).height : 0
+    expect(boite.y - bandeau, 'la grille commence haut').toBeLessThan(360)
     // les vues et la navigation sont UNE ligne
     const vues = await page.locator('.ag-vues').boundingBox()
     const nav = await page.locator('.ag-nav').boundingBox()

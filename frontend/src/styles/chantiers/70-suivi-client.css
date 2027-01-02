@@ -235,6 +235,15 @@
   font-weight: 600;
 }
 
+/* PT-14 — le dossier réseau, sous les étapes */
+.chantiers-v2 .ch-suivi__carte > .ch-suivi__dossier {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--ch-filet);
+  color: var(--ch-texte-2);
+}
+.chantiers-v2 .ch-suivi__dossier > strong { font-weight: 600; color: var(--ch-texte-1); }
+
 /* Dernières nouvelles (ACHT1406, ACHT1903) : date, phrase, vignettes de 44 px */
 .chantiers-v2 .ch-suivi__nouvelles {
   display: flex;
@@ -255,6 +264,9 @@
   height: 44px;
   border-radius: 10px;
   background: var(--ch-fond);
+  padding: 0;
+  border: 0;
+  cursor: pointer;
 }
 .chantiers-v2 .ch-suivi__vignette > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .chantiers-v2 .ch-suivi__filet { height: 1px; margin: 9px 0; background: var(--ch-filet); }
@@ -266,6 +278,63 @@
   color: var(--ch-texte-3);
 }
 .chantiers-v2 .ch-suivi__garanties > svg { flex: none; margin-top: 1px; }
+
+/* PT-17 — la photo en grand : toute la surface la ferme */
+.chantiers-v2.ch-photo {
+  inset: 0;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--ch-navy);
+  color: var(--ch-navy-texte);
+  translate: none;
+  transform: none;
+  animation: none;
+}
+.chantiers-v2 .ch-photo__titre {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 96px;
+  display: flex;
+  align-items: center;
+  height: 56px;
+  padding: 0 16px;
+  font: 600 14px/18px 'Hanken Grotesk', system-ui, sans-serif;
+  pointer-events: none;
+}
+.chantiers-v2 .ch-photo__surface {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: zoom-out;
+}
+.chantiers-v2 .ch-photo__surface:focus-visible { outline: 3px solid var(--ch-or); outline-offset: -3px; }
+.chantiers-v2 .ch-photo__fermer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  height: 56px;
+  padding: 0 16px;
+  font: 600 14px/18px 'Hanken Grotesk', system-ui, sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chantiers-v2 .ch-photo__image { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
 
 /* Vos documents */
 .chantiers-v2 .ch-suivi__documents { margin: 2px 0 0; padding: 0; list-style: none; }
@@ -386,3 +455,41 @@
   /* pictogramme au-dessus du mot : la place revient au nom */
   .chantiers-v2 .ch-suivi__appel { flex-direction: column; justify-content: center; gap: 1px; font-size: 13px; line-height: 16px; }
 }
+/* PT-18 — lien mort (maquette Portail-TelLienExpire) : carte centrée, un bouton or */
+.chantiers-v2 .ch-suivi__lien-mort {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding: 24px 20px;
+  text-align: center;
+}
+.chantiers-v2 .ch-suivi__lien-mort p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-suivi__lien-mort-icone {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--ch-surface-2);
+}
+.chantiers-v2 .ch-suivi__lien-mort-titre { margin: 0; font: 700 22px/1.2 var(--ch-police-titre); }
+.chantiers-v2 .ch-suivi__lien-mort [role='status'] > p { margin-top: 12px; }
+.chantiers-v2 .ch-suivi__lien-mort > .ch-suivi__confirmer { flex: none; align-self: stretch; }
+.chantiers-v2 .ch-suivi__lien-mort > .ch-suivi__confirmer:disabled { opacity: 0.65; cursor: progress; }
+.chantiers-v2 .ch-suivi__lien-mort p.ch-suivi__lien-mort-suite,
+.chantiers-v2 .ch-suivi__lien-mort-suite { margin: 0; font-size: 13px; line-height: 1.45; text-align: center; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-suivi__lien-mort-note {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--ch-or) 45%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ch-or) 12%, var(--ch-surface));
+  font-size: 13px;
+  line-height: 1.45;
+}
+.chantiers-v2 .ch-suivi__lien-mort-note > svg { flex: none; }
+.chantiers-v2 .ch-suivi__lien-mort-note + .ch-suivi__lien-mort-suite { margin-bottom: auto; }

@@ -52,16 +52,6 @@ export async function jourServeur(page) {
   return (await json(await page.request.get(`${API}/aujourdhui/`), 'aujourdhui')).jour
 }
 
-/** Le premier jour TRAVAILLÉ à partir d'aujourd'hui, lu dans l'agenda du serveur (week-ends, fériés et réglages
- *  compris) : une mesure de mise en page ne dépend pas du jour où la CI passe (« Jour non travaillé » ajoute une ligne). */
-export async function jourTravaille(page) {
-  const du = await jourServeur(page)
-  const fin = new Date(`${du}T12:00:00Z`)
-  fin.setUTCDate(fin.getUTCDate() + 13)
-  const { jours } = await json(await page.request.get(`${API}/agenda/?du=${du}&au=${fin.toISOString().slice(0, 10)}`), 'agenda')
-  return jours.find((j) => j.ouvre && !j.ferie).jour
-}
-
 /** L'état de la journée tel que le SERVEUR le rend (`aujourdhui/`) : le jour, l'objectif, le compte « faites »
  *  (tâches faites ce jour + activités ERP closes, que `tout-effacer/` ne touche pas : jamais 0 par hypothèse) et
  *  les tâches proposées (`propose.pour_objectif`) — les tests lisent ces nombres, ils ne les devinent pas. */

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
+import { ConfirmProvider } from '../../providers/ConfirmProvider.jsx'
 
 /* ============================================================================
    WR5 — surface Paramètres « Données » : sessions d'inventaire (valider /
@@ -27,6 +28,7 @@ vi.mock('../../api/stockApi', () => ({
     deleteFicheTechnique: vi.fn(),
     uploadFicheTechniquePdf: vi.fn(),
     getProduits: vi.fn(),
+    remplacerComposantKits: vi.fn(),
   },
 }))
 
@@ -326,5 +328,75 @@ describe('PV7 — fiches techniques (type_fiche, édition, PDF)', () => {
     expect(payload).toHaveProperty('serrage_source', 'notice Aiko, p. 12')
     expect(payload).not.toHaveProperty('serrage_min_mm')
     expect(payload).not.toHaveProperty('serrage_max_mm')
+  })
+})
+
+describe('TP-43 — les gestes à risque nomment leur acte et sont à part', () => {
+  const rendreAvecDialogue = () => render(
+    <MemoryRouter>
+      <ThemeProvider><ConfirmProvider><DonneesSection /></ConfirmProvider></ThemeProvider>
+    </MemoryRouter>,
+  )
+
+  it('annuler une session : la fenêtre nomme l’acte, jamais « Confirmer »', async () => {
+    const user = userEvent.setup()
+    rendreAvecDialogue()
+    await screen.findByText('INV-2026-07-0001')
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    const fenetre = await screen.findByRole('alertdialog')
+    expect(within(fenetre).getByRole('button', { name: 'Annuler la session' })).toBeInTheDocument()
+    expect(within(fenetre).getByRole('button', { name: 'Garder la session' })).toBeInTheDocument()
+    expect(within(fenetre).queryByRole('button', { name: 'Confirmer' })).not.toBeInTheDocument()
+    expect(stockApi.annulerInventaireSession).not.toHaveBeenCalled()
+  })
+
+  it('supprimer une fiche : la fenêtre nomme l’acte et ce qui sera perdu', async () => {
+    const user = userEvent.setup()
+    stockApi.getFichesTechniques.mockResolvedValue({
+      data: [{ id: 7, produit: 3, produit_nom: 'Panneau X', type_fiche: 'module', pdf: null }],
+    })
+    rendreAvecDialogue()
+    await screen.findByText('Panneau X')
+    await user.click(screen.getByRole('button', { name: 'Supprimer la fiche' }))
+    const fenetre = await screen.findByRole('alertdialog')
+    expect(within(fenetre).getByRole('button', { name: 'Supprimer la fiche' })).toBeInTheDocument()
+    expect(fenetre).toHaveTextContent('supprimés définitivement')
+  })
+
+  it('le remplacement de masse est en bas, sous « Gestes à risque », avec un bouton qui nomme l’acte', async () => {
+    const user = userEvent.setup()
+    stockApi.getProduits.mockResolvedValue({
+      data: [{ id: 3, nom: 'Panneau X' }, { id: 4, nom: 'Panneau Y' }],
+    })
+    stockApi.remplacerComposantKits.mockResolvedValue({
+      data: {
+        nb_total: 2,
+        kits_stock: [{ kit_id: 5, kit_nom: 'Kit A', quantite_avant: 1, quantite_apres: 1 }],
+        kits_installations: [],
+      },
+    })
+    rendreAvecDialogue()
+    const titre = await screen.findByRole('heading', { name: 'Gestes à risque' })
+    const apres = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(apres(screen.getByText('Export & sauvegarde'), titre)).toBe(true)
+    expect(apres(screen.getByText('Fiches techniques'), titre)).toBe(true)
+    const bouton = screen.getByRole('button', { name: 'Prévisualiser' })
+    expect(apres(titre, bouton)).toBe(true)
+
+    for (const [vide, choix] of [['— Produit remplacé —', 'Panneau X'], ['— Produit de remplacement —', 'Panneau Y']]) {
+      await user.click(screen.getByText(vide, { selector: 'span' }).closest('button'))
+      await user.click(await screen.findByRole('option', { name: choix }))
+    }
+    await user.click(bouton)
+    expect(await screen.findByRole('button', { name: 'Remplacer le composant dans 2 kits' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Confirmer/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('Grands tableaux : titres et première colonne en vue', () => {
+  it('le tableau des inventaires défile dans son cadre, titres fixés', async () => {
+    renderSection()
+    const cellule = await screen.findByText('INV-2026-07-0001')
+    expect(cellule.closest('table').parentElement).toHaveClass('pe-grand-tableau')
   })
 })

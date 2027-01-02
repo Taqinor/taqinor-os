@@ -91,12 +91,15 @@ class NotifyAuditTrailTests(TestCase):
 
     def test_audit_records_failed_channel_result(self):
         from .services import notify
+        self.user.email = 'audit@example.ma'
         NotificationPreference.objects.create(
             user=self.user, company=self.company,
             event_type=EventType.LEAD_ASSIGNED, email=True)
         with mock.patch(
                 'apps.notifications.services.timezone.now',
                 return_value=_WEEKDAY_DAYTIME), mock.patch(
+                'apps.notifications.services._is_email_configured',
+                return_value=True), mock.patch(
                 'apps.notifications.services._dispatch_email',
                 return_value=False):
             with self.captureOnCommitCallbacks(execute=True):  # APAR18

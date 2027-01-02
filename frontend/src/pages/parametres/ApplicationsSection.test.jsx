@@ -252,3 +252,12 @@ describe('ApplicationsSection (ODX5 + boutique ODY24)', () => {
     expect(screen.getByTestId('module-row-sav')).toBeInTheDocument()
   })
 })
+
+describe('Boutique au téléphone', () => {
+  it('le nom d’une application n’est pas coupé', async () => {
+    catalogue.mockResolvedValue({ data: CATALOGUE })
+    listToggles.mockResolvedValue({ data: TOGGLES })
+    renderWithRole('admin')
+    expect(await screen.findByText('Logistique')).not.toHaveClass('truncate')
+  })
+})

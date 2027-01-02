@@ -1,0 +1,10 @@
+{
+  "endpoint": "GET /api/django/parametres/reste-a-regler/",
+  "forme_serveur": "partielle",
+  "pourquoi": "TP-28 : les réglages de la société qui servent déjà aux documents et qui sont vides. `manques` est vide quand tout est réglé. `onglet` est la clé `?onglet=` de Paramètres, `champ` l'identifiant du champ à l'écran. Aucune valeur de réglage n'est servie.",
+  "exemple": {
+    "manques": [
+      {"cle": "ice", "libelle": "ICE", "raison": "Mention obligatoire sur vos factures.", "onglet": "societe", "champ": "pe-ice"}
+    ]
+  }
+}

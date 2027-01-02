@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const BELL_SRC = readFileSync(join(HERE, 'NotificationBell.jsx'), 'utf8')
+const BELL_SRC = readFileSync(join(HERE, 'ApprobationsCloche.jsx'), 'utf8')
+  + readFileSync(join(HERE, 'echeances.js'), 'utf8')
 const MAFILE_SRC = readFileSync(join(HERE, '../../pages/activities/MesActivitesPage.jsx'), 'utf8')
 const DASH_SRC = readFileSync(join(HERE, '../../pages/Dashboard.jsx'), 'utf8')
 const TOKENS_SRC = readFileSync(join(HERE, '../../design/tokens.css'), 'utf8')
@@ -24,7 +25,7 @@ test('tokens.css définit UN seul token pastille (pleine vs contour), jamais 3 c
   assert.match(TOKENS_SRC, /\.vx-pastille-company\s*\{/)
 })
 
-test('NotificationBell.jsx : « Activités en retard (pour moi) » + Approbations = mine, Garanties/Factures/Contrats/Visites = société', () => {
+test('EcheancesCloche.jsx : « Activités en retard (pour moi) » + Approbations = mine, Garanties/Factures/Contrats/Visites = société', () => {
   const mineCount = (BELL_SRC.match(/vx-pastille-mine/g) || []).length
   const companyCount = (BELL_SRC.match(/vx-pastille-company/g) || []).length
   assert.equal(mineCount, 2, 'Approbations + Activités en retard (pour moi)')
