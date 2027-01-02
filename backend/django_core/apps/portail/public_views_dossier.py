@@ -33,6 +33,36 @@ class DossierGesteThrottle(ThemePortailPublicThrottle):
     rate = '10/minute'
 
 
+class DossierDocumentThrottle(DossierGesteThrottle):
+    scope = 'portail_dossier_document'
+    rate = '20/minute'
+
+
+def _indisponible():
+    return Response({'detail': 'Document indisponible pour le moment.'},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+def _fichier(octets, nom, mime, disposition):
+    reponse = HttpResponse(octets, content_type=mime)
+    nom = nom.replace('"', '').replace('\r', '').replace('\n', '')
+    reponse['Content-Disposition'] = f'{disposition}; filename="{nom}"'
+    reponse['X-Content-Type-Options'] = 'nosniff'
+    return reponse
+
+
+def _pdf(rendre):
+    """Le PDF rendu, 404 s'il n'existe pas, 503 si le rendu échoue."""
+    try:
+        rendu = rendre()
+    except Exception:  # noqa: BLE001 — dit au client, détail au journal (D-ENF22-BLE001)
+        logger.warning('PT-24 : document du dossier indisponible', exc_info=True)
+        return _indisponible()
+    if rendu is None:
+        raise NotFound('Introuvable.')
+    return _fichier(*rendu, 'application/pdf', 'inline')
+
+
 class _PageDuLien(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -74,15 +104,42 @@ class DossierFacturePdfView(_PageDuLien):
         facture = self._facture(facture_id)
         if facture.statut == 'annulee':
             raise NotFound('Introuvable.')
-        try:
-            octets, nom = pdf_facture_portail(facture)
-        except Exception:  # noqa: BLE001 — dit au client, détail au journal (D-ENF22-BLE001)
-            logger.warning('PT-24 : PDF de facture indisponible', exc_info=True)
-            return Response({'detail': 'Document indisponible pour le moment.'},
-                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        reponse = HttpResponse(octets, content_type='application/pdf')
-        reponse['Content-Disposition'] = f'inline; filename="{nom}"'
-        return reponse
+        return _pdf(lambda: pdf_facture_portail(facture))
+
+
+class DossierDocumentView(_PageDuLien):
+    """PT-30 — les trois types que nomme ``documents``, rien d'autre."""
+    throttle_classes = [DossierDocumentThrottle]
+
+    @extend_schema(responses={(200, 'application/octet-stream'): OpenApiTypes.BINARY})
+    def get(self, request, token, type_document, document_id):
+        from apps.ventes import selectors_portail as ventes
+        company, client_id = self.lien.company, self.lien.client_id
+        if type_document == 'devis-signe':
+            signes = {d['id'] for d in ventes.devis_signes_du_client(company, client_id)}
+            if document_id in signes:
+                return _pdf(lambda: ventes.pdf_devis_signe(document_id, company))
+        elif type_document == 'recu':
+            return _pdf(lambda: ventes.pdf_recu_du_client(company, client_id, document_id))
+        elif type_document == 'partage':
+            return self._partage(company, client_id, document_id)
+        raise NotFound('Introuvable.')
+
+    @staticmethod
+    def _partage(company, client_id, document_id):
+        from apps.ged.selectors import document_partage_client_portail
+
+        from .views_client import contenu_diffusable
+        doc = document_partage_client_portail(company, client_id, document_id)
+        if doc is None:
+            raise NotFound('Introuvable.')
+        version, octets, mime, erreur = contenu_diffusable(doc, company)
+        if version is None:
+            raise NotFound('Introuvable.')
+        if erreur:
+            return _indisponible()
+        # Un fichier déposé n'est jamais rendu dans la page : il se télécharge.
+        return _fichier(octets, version.filename or doc.nom or 'document', mime, 'attachment')
 
 
 class DossierVirementView(_PageDuLien):

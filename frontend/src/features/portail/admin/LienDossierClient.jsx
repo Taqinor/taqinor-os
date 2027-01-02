@@ -41,8 +41,8 @@ export default function LienDossierClient({ clientId }) {
       <h4 className="font-medium">Lien « Votre dossier »</h4>
       <p className="text-muted-foreground">
         {lien.url
-          ? `Ouvert jusqu'au ${formatDate(lien.expire_le)}. Toute personne qui a ce lien voit les factures du client.`
-          : "Une page sans mot de passe où le client lit ses factures et annonce son virement. Aucun lien n'est ouvert."}
+          ? `Ouvert jusqu'au ${formatDate(lien.expire_le)}. Toute personne qui a ce lien voit les factures et les documents du client.`
+          : "Une page sans mot de passe où le client lit ses factures et ses documents, et annonce son virement. Aucun lien n'est ouvert."}
       </p>
       {lien.url && <Input readOnly aria-label="Lien à envoyer au client" value={lien.url} onFocus={(e) => e.target.select()} />}
       <div className="flex flex-wrap gap-2">

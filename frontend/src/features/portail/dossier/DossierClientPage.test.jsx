@@ -53,6 +53,17 @@ describe('PT-24 — « Votre dossier »', () => {
     expect(await screen.findByText(/aucune action à faire/)).toBeInTheDocument()
   })
 
+  it('PT-30 : devis signé, reçu et attestation rangés sous un nom clair, avec les garanties', async () => {
+    api.get.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client'))
+    ouvrir()
+    const docs = await screen.findByRole('region', { name: 'Vos documents' })
+    const base = '/api/django/public/portail/dossier/tok/documents'
+    expect(within(docs).getAllByRole('link').map((a) => a.getAttribute('href')))
+      .toEqual([`${base}/devis-signe/9/`, `${base}/recu/88/`, `${base}/partage/77/`])
+    expect(docs).toHaveTextContent('Attestation de conformité')
+    expect(docs).toHaveTextContent('Garantie de pose : 2 ans')
+  })
+
   it('un lien mort le dit, sans rien révéler', async () => {
     api.get.mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.' } } })
     ouvrir()

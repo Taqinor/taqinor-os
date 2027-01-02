@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5588, operations: 8482, components: 4379}
+counts: {paths: 5589, operations: 8483, components: 4379}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2752,6 +2752,7 @@ operations:
 - get /api/django/public/pay/{token}/ -> django_public_pay_retrieve
 - post /api/django/public/pay/{token}/webhook/ -> django_public_pay_webhook_create
 - get /api/django/public/portail/dossier/{token}/ -> django_public_portail_dossier_retrieve
+- get /api/django/public/portail/dossier/{token}/documents/{type_document}/{document_id}/ -> django_public_portail_dossier_documents_retrieve
 - get /api/django/public/portail/dossier/{token}/factures/{facture_id}/pdf/ -> django_public_portail_dossier_factures_pdf_retrieve
 - post /api/django/public/portail/dossier/{token}/factures/{facture_id}/virement-effectue/ -> django_public_portail_dossier_factures_virement_effectue_create
 - post /api/django/public/portail/invitations/accepter/ -> django_public_portail_invitations_accepter_create

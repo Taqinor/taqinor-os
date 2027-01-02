@@ -8,7 +8,7 @@ toujours pouvoir se brander.
 from django.urls import path
 
 from .public_views_dossier import (
-    DossierFacturePdfView, DossierPublicView, DossierVirementView,
+    DossierDocumentView, DossierFacturePdfView, DossierPublicView, DossierVirementView,
 )
 from .public_views import (
     accepter_invitation_portail_public,
@@ -23,6 +23,9 @@ urlpatterns = [
          DossierFacturePdfView.as_view(), name='portail-dossier-facture-pdf'),
     path('dossier/<str:token>/factures/<int:facture_id>/virement-effectue/',
          DossierVirementView.as_view(), name='portail-dossier-virement'),
+    # PT-30 — un devis signé, un reçu ou un document partagé du dossier.
+    path('dossier/<str:token>/documents/<str:type_document>/<int:document_id>/',
+         DossierDocumentView.as_view(), name='portail-dossier-document'),
     path('theme/', theme_portail_public, name='portail-theme-public'),
     # NTPRT6 — l'invité pose son mot de passe via le lien reçu par email.
     path('invitations/accepter/', accepter_invitation_portail_public,

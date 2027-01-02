@@ -539,3 +539,45 @@ def devis_du_dossier_client(company, client_id):
         'a_signer': _acceptable_portail(d),
         'url': proposition_url(liens[d.pk]) if d.pk in liens else None,
     } for d in devis]
+
+
+# ── PT-30 (D-PP-24) — devis signés et reçus rangés sur « Votre dossier » ────
+
+def devis_signes_du_client(company, client_id):
+    """``[{'id', 'reference', 'date'}]`` des ventes signées EN VIGUEUR du client."""
+    from .selectors import devis_signes_en_vigueur
+    if company is None or not client_id:
+        return []
+    return [{'id': d.pk, 'reference': d.reference, 'date': d.date_acceptation}
+            for d in devis_signes_en_vigueur(company).filter(client_id=client_id).order_by('-pk')]
+
+
+def _encaissements_du_client(company, client_id):
+    """Les paiements COMPTÉS du client ; un remboursement (négatif) n'a pas de reçu."""
+    from django.db.models import Q
+
+    from .models import Paiement
+    if company is None or not client_id:
+        return Paiement.objects.none()
+    return (Paiement.objects.select_related('facture')
+            .filter(Q(facture__client_id=client_id) | Q(facture__isnull=True, client_id=client_id),
+                    company=company, montant__gt=0)
+            .exclude(statut__in=Paiement.STATUTS_NON_COMPTES)
+            .order_by('-date_paiement', '-pk'))
+
+
+def recus_du_client(company, client_id):
+    """``[{'id', 'facture', 'date'}]`` ; ``facture`` est nulle pour une avance."""
+    return [{'id': p.pk, 'facture': p.facture.reference if p.facture_id else None,
+             'date': p.date_paiement} for p in _encaissements_du_client(company, client_id)]
+
+
+def pdf_recu_du_client(company, client_id, paiement_id):
+    """``(octets, nom de fichier)`` du reçu, ou ``None`` si ce paiement n'est pas
+    un encaissement de CE client."""
+    from .utils.pdf import generate_recu_pdf
+    paiement = _encaissements_du_client(company, client_id).filter(pk=paiement_id).first()
+    if paiement is None:
+        return None
+    octets = generate_recu_pdf(paiement)
+    return octets, f"Recu_{paiement.numero_recu or 'paiement'}.pdf"

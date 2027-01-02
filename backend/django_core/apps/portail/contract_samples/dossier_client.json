@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/public/portail/dossier/<token>/",
-  "pourquoi": "PT-24 (D-PP-24) — « Votre dossier », la page par lien du client, sans compte. PT-28 — `a_faire` : devis acceptable (`url` nulle sans lien de proposition ouvert) et facture à régler sans virement annoncé, vide s'il n'y a rien. `factures` : les factures émises du client, `reglements` reçus (rejetés et annulés exclus), `virement` (coordonnées figées de la facture) seulement si elle est à régler, `virement_annonce` comme dans `mes_factures_virement.json`. `GET factures/<id>/pdf/` rend le PDF ; `POST factures/<id>/virement-effectue/` suit `mes_factures_virement.json`. 404 : lien inconnu, fermé ou expiré. `exemple_lien` : `GET|POST|DELETE /api/django/portail/clients/<id>/lien-dossier/` au bureau (`url` nulle : aucun lien ouvert).",
+  "pourquoi": "PT-24 (D-PP-24) — « Votre dossier », la page par lien du client, sans compte. PT-28 — `a_faire` : devis acceptable (`url` nulle sans lien de proposition ouvert) et facture à régler sans virement annoncé, vide s'il n'y a rien. `factures` : les factures émises du client, `reglements` reçus (rejetés et annulés exclus), `virement` (coordonnées figées de la facture) seulement si elle est à régler, `virement_annonce` comme dans `mes_factures_virement.json`. PT-30 — `documents` : devis signés, reçus, documents partagés ; `GET documents/<type>/<id>/` rend le fichier. `garanties` : durées saisies sur chaque chantier. `GET factures/<id>/pdf/` rend le PDF ; `POST factures/<id>/virement-effectue/` suit `mes_factures_virement.json`. 404 : lien inconnu, fermé ou expiré. `exemple_lien` : `GET|POST|DELETE /api/django/portail/clients/<id>/lien-dossier/` au bureau (`url` nulle : aucun lien ouvert).",
   "exemple": {
     "societe": {"nom": "Soleil Atlas", "telephone": "+212522000000"},
     "client_nom": "Nadia Alaoui",
@@ -25,6 +25,14 @@
         "reglements": [{"date": "2026-11-05", "montant": "12000.00", "mode": "Chèque"}],
         "virement": null, "virement_annonce": null
       }
+    ],
+    "documents": [
+      {"type": "devis-signe", "id": 9, "nom": "Devis signé DEV-2026-10-0009", "date": "2026-10-20"},
+      {"type": "recu", "id": 88, "nom": "Reçu de paiement, facture FAC-2026-12-0041", "date": "2026-12-12"},
+      {"type": "partage", "id": 77, "nom": "Attestation de conformité", "date": "2026-12-20"}
+    ],
+    "garanties": [
+      {"chantier": "CHT-2026-11-0004", "garanties": [{"cle": "installation", "libelle": "Garantie de pose", "duree_mois": 24}]}
     ]
   },
   "exemple_lien": {"url": "https://exemple.test/dossier/jeton", "expire_le": "2027-02-01T09:00:00Z"}

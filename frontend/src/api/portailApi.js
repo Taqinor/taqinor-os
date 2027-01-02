@@ -92,6 +92,8 @@ const portailApi = {
   dossier: {
     lire: (token) => api.get(`/public/portail/dossier/${token}/`, { suppressErrorToast: true }),
     facturePdfUrl: (token, id) => `/api/django/public/portail/dossier/${token}/factures/${id}/pdf/`,
+    // PT-30 — `type` : devis-signe | recu | partage.
+    documentUrl: (token, type, id) => `/api/django/public/portail/dossier/${token}/documents/${type}/${id}/`,
     annoncerVirement: (token, id, avis) =>
       api.post(`/public/portail/dossier/${token}/factures/${id}/virement-effectue/`, corpsVirement(avis), { suppressErrorToast: true }),
     // Au bureau : relire, ouvrir ou fermer le lien d'un client.

@@ -86,6 +86,36 @@ def a_faire(lignes_devis, lignes_factures):
     ]
 
 
+def documents(lien):
+    """PT-30 — devis signés, reçus et documents partagés (attestations, notices…),
+    chacun sous un nom clair ; ``type`` et ``id`` donnent son adresse."""
+    from apps.ged.selectors import documents_partages_client_portail, latest_version
+    from apps.ventes.selectors_portail import devis_signes_du_client, recus_du_client
+    lignes = [{'type': 'devis-signe', 'id': d['id'], 'nom': f"Devis signé {d['reference']}", 'date': d['date']}
+              for d in devis_signes_du_client(lien.company, lien.client_id)]
+    lignes += [{'type': 'recu', 'id': r['id'], 'date': r['date'],
+                'nom': 'Reçu de paiement' + (f", facture {r['facture']}" if r['facture'] else ', avance')}
+               for r in recus_du_client(lien.company, lien.client_id)]
+    for doc in documents_partages_client_portail(lien.company, lien.client_id):
+        version = latest_version(doc)
+        if version is not None:
+            lignes.append({'type': 'partage', 'id': doc.pk, 'nom': doc.nom,
+                           'date': version.created_at.date()})
+    return lignes
+
+
+def garanties(lien):
+    """PT-30 — les garanties saisies sur chaque chantier, comme sur la page de suivi."""
+    from apps.installations.selectors import chantiers_du_client_portail
+    from apps.installations.suivi_client import garanties_du_chantier
+    lignes = []
+    for chantier in chantiers_du_client_portail(lien.company, lien.client_id):
+        du_chantier = garanties_du_chantier(lien.company, lien.client_id, chantier['id'])
+        if du_chantier:
+            lignes.append({'chantier': chantier['reference'], 'garanties': du_chantier})
+    return lignes
+
+
 def dossier(lien):
     """Ce que la page montre (contrat ``dossier_client.json``)."""
     from apps.installations.nom_client import nom_affiche_client
@@ -101,4 +131,6 @@ def dossier(lien):
         'a_faire': a_faire(
             devis_du_dossier_client(lien.company, lien.client_id), lignes_factures),
         'factures': lignes_factures,
+        'documents': documents(lien),
+        'garanties': garanties(lien),
     }

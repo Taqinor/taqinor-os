@@ -288,6 +288,13 @@ def garanties(installation):
     return lignes
 
 
+def garanties_du_chantier(company, client_id, chantier_id):
+    """PT-30 — les mêmes lignes, pour UN chantier de ce client (sinon vide)."""
+    from .selectors import chantier_du_client_portail_obj
+    chantier = chantier_du_client_portail_obj(company, client_id, chantier_id)
+    return garanties(chantier) if chantier is not None else []
+
+
 def nouvelle_de_visite(installation):
     """ACHT1520 — la visite technique FAITE avant le chantier, si elle existe
     (lead lié, visite réalisée) : une ligne datée ; sinon rien."""

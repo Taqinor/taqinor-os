@@ -453,7 +453,7 @@
 - frontend/src/api/portailApi.js :: lienAcces -> /api/django/portail/comptes-portail/<>/lien-acces
     detail:texte, lien:inconnu, token_acces:inconnu
 - frontend/src/api/portailApi.js :: lire -> /api/django/public/portail/dossier/<>
-    client_nom:inconnu, expire_le:inconnu, factures:inconnu, societe:objet
+    a_faire:inconnu, client_nom:inconnu, documents:inconnu, expire_le:inconnu, factures:inconnu, garanties:inconnu, societe:objet
 - frontend/src/api/portailApi.js :: payer -> /api/django/portail/mes-factures/<>/payer
     detail:texte, montant:texte, paiement_en_ligne_actif:booleen, paiement_id:inconnu, reference:inconnu, statut:inconnu, virement:inconnu
 - frontend/src/api/portailApi.js :: provisionnerAcces -> /api/django/portail/comptes-portail/<>/provisionner-acces
