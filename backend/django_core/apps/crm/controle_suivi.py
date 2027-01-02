@@ -618,6 +618,18 @@ def _liste_en_retard(lignes, owner):
         if owner is None or proprietaire == owner)}
 
 
+def _liste_taches(lignes, owner):
+    """``_liste`` et ``decisions_attendues`` (L5S-160) : combien, parmi
+    ``total``, sont des questions de prix — une tâche qui attend la décision
+    du fondateur depuis ``TACHE_ATTENTE_JOURS`` jours ouvrés ou plus."""
+    from .suite_touche import TYPE_QUESTION_PRIX
+
+    return {**_liste(lignes, owner), 'decisions_attendues': sum(
+        ligne['type_etape'] == TYPE_QUESTION_PRIX
+        for proprietaire, ligne in lignes
+        if owner is None or proprietaire == owner)}
+
+
 def _liste_reports(lignes, owner):
     """``{total, plusieurs_fois, lignes}`` de la liste des étapes reportées :
     ``total`` = toutes (dès le premier report), ``plusieurs_fois`` = celles
@@ -1257,7 +1269,8 @@ def controle_vide(raison):
         'exceptions': {
             'en_retard': {
                 'total': 0, 'rappels_manuels': 0, 'lignes': []},
-            'taches_en_attente': {'total': 0, 'lignes': []},
+            'taches_en_attente': {
+                'total': 0, 'decisions_attendues': 0, 'lignes': []},
             'reports': {'total': 0, 'plusieurs_fois': 0, 'lignes': []},
             'sans_prochaine_etape': {
                 'total': 0, 'sans_responsable': 0, 'lignes': []},
@@ -1431,7 +1444,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
 
         exceptions = {
             'en_retard': _liste_en_retard(en_retard, owner),
-            'taches_en_attente': _liste(taches, owner),
+            'taches_en_attente': _liste_taches(taches, owner),
             # Toutes les étapes reportées sont listées ; `plusieurs_fois` dit
             # combien l'ont été `REPORTS_MIN` fois ou plus (sur TOUTE la liste
             # du commercial lu, pas sur les seules lignes servies).
