@@ -29,3 +29,8 @@ class PortailConfig(AppConfig):
         import_module(f'{self.name}.receivers')
         from . import dsr_provider  # ASOC67 — fournisseur DSR (export)
         dsr_provider.register()
+        # PT-24 — le jeton de « Votre dossier » ne s'écrit dans aucun journal.
+        from core import chemins_sensibles
+        chemins_sensibles.enregistrer(
+            'portail.dossier_client',
+            r'((?:/|%2[Ff])dossier(?:/|%2[Ff]))[A-Za-z0-9_.:-]{32,}', r'\1<masqué>')

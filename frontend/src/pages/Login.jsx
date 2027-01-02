@@ -135,7 +135,7 @@ export default function Login() {
     annonce = 'Votre société est créée. Connectez-vous avec l’identifiant que vous venez de choisir.'
   }
   const motDePasseRefuse = !!error?.suite && !otpRequired
-  const pied = TENANT_SIGNUP_ENABLED ? (
+  const piedCompte = TENANT_SIGNUP_ENABLED ? (
     // PACT116 / ASEC13 — porte de l'inscription, seulement si elle est ouverte.
     <p>Pas encore de société&nbsp;? <Link to="/register">Créer votre société</Link></p>
   ) : (
@@ -143,6 +143,13 @@ export default function Login() {
       Pas encore de compte&nbsp;? La personne qui gère {marque.nom} dans votre
       entreprise vous envoie une invitation.
     </p>
+  )
+  const pied = (
+    <>
+      {piedCompte}
+      {/* PT-10 (D-PP-21) — le bureau renvoie l'accès du client ; aucun délai promis. */}
+      <p>Vous êtes client et votre accès ne marche plus&nbsp;? Contactez-nous, nous vous en renvoyons un.</p>
+    </>
   )
 
   return (

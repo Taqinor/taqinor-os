@@ -39,7 +39,7 @@ function adresseSite(rue, ville) {
   return [rue, ville].filter(Boolean).join(', ') || null
 }
 
-export default function ClientChantier({ installation, contact = null, geste = null }) {
+export default function ClientChantier({ installation, contact = null, geste = null, nouvelle = null }) {
   const i = installation || {}
   // `client_site` (contrat chantier_pret_a_poser) d'abord : le nom de la
   // personne, son adresse et l'accès servis ; sinon les champs du chantier.
@@ -85,6 +85,7 @@ export default function ClientChantier({ installation, contact = null, geste = n
         </div>
       ) : null}
       {contact?.motif ? <p id="ch-client-motif" role="status" className="ch-client__motif">{contact.motif}</p> : null}
+      {nouvelle}
     </section>
   )
 }

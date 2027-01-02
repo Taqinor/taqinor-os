@@ -20,6 +20,10 @@ logger = logging.getLogger(__name__)
 RESUME_TACHE = 'Le client demande un nouveau lien de suivi'
 NOTE_TACHE = ("Le lien de suivi qu'il a reçu ne s'ouvre plus. « Générer le lien de suivi », sur "
               "l'intervention, en donne un neuf : envoyez-le au numéro noté dans le dossier.")
+# Un chantier ou une intervention annulés n'ont plus de lien à donner (409) : le
+# geste demandé est un appel, jamais « générer ».
+NOTE_TACHE_ANNULE = ("Son lien ne s'ouvre plus : {quoi}, et aucun lien ne peut être refait dessus. "
+                     "Appelez le client au numéro noté dans le dossier pour lui dire où il en est.")
 
 
 def demander_nouveau_lien(token):
@@ -35,7 +39,7 @@ def demander_nouveau_lien(token):
         chantier = (Installation.objects.select_for_update(of=('self',))
                     .select_related('company', 'technicien_responsable', 'created_by')
                     .get(pk=interv.installation_id))
-        tache = _creer_tache(chantier)
+        tache = _creer_tache(chantier, _note(interv))
     if tache is not None:
         from apps.notifications.types_evenements import EventType
         prevenir(tache, chantier, EventType.CHANTIER_LIEN_DEMANDE)
@@ -46,7 +50,15 @@ def _lien_mort(interv):
     return bool(interv.annulee or interv.installation.annule or interv.lien_client_expire)
 
 
-def _creer_tache(chantier):
+def _note(interv):
+    if interv.installation.annule:
+        return NOTE_TACHE_ANNULE.format(quoi='le chantier est annulé')
+    if interv.annulee:
+        return NOTE_TACHE_ANNULE.format(quoi="l'intervention est annulée")
+    return NOTE_TACHE
+
+
+def _creer_tache(chantier, note):
     from apps.records.models import Activity
 
     from .activity import log_note
@@ -55,7 +67,7 @@ def _creer_tache(chantier):
     if Activity.objects.filter(done=False, **cible).exists():
         return None
     tache = Activity.objects.create(
-        note=NOTE_TACHE, due_date=timezone.localdate(), created_by=None, **cible)
+        note=note, due_date=timezone.localdate(), created_by=None, **cible)
     confier_tache(tache, chantier)
     log_note(chantier, None, f'{RESUME_TACHE}.')
     return tache

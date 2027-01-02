@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import useRetourDabord from '../../crm/workspace/useRetourDabord'
+import { useT } from '../../lien/langueLien'
 import { Dialog, DialogContent, DialogTitle } from '../../../ui/Dialog'
 
 /* PT-17 — une photo du chantier en grand, sur la page du client (et dans l'aperçu du
@@ -8,6 +9,7 @@ import { Dialog, DialogContent, DialogTitle } from '../../../ui/Dialog'
    page au lieu de quitter le lien). Aucun nouvel onglet. `photo` = { url, titre } ou null. */
 export default function PhotoEnGrand({ photo, onFermer }) {
   useRetourDabord(!!photo, onFermer)
+  const t = useT()
   const avant = useRef(null) // la vignette appuyée : le focus y revient (ouvert sans DialogTrigger)
   return (
     <Dialog open={!!photo} onOpenChange={(o) => { if (!o) onFermer() }}>
@@ -16,8 +18,8 @@ export default function PhotoEnGrand({ photo, onFermer }) {
           onOpenAutoFocus={() => { avant.current = document.activeElement }}
           onCloseAutoFocus={(e) => { e.preventDefault(); avant.current?.focus?.() }}>
           <DialogTitle className="ch-photo__titre">{photo.titre}</DialogTitle>
-          <button type="button" className="ch-photo__surface" aria-label="Fermer la photo" onClick={onFermer}>
-            <span className="ch-photo__fermer" aria-hidden="true">Fermer</span>
+          <button type="button" className="ch-photo__surface" aria-label={t('Fermer la photo')} onClick={onFermer}>
+            <span className="ch-photo__fermer" aria-hidden="true">{t('Fermer')}</span>
             <img className="ch-photo__image" src={photo.url} alt="" />
           </button>
         </DialogContent>

@@ -4,13 +4,11 @@ from django.utils.html import escape
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
-from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
-from core.champs_stricts import date_ou_400
 
 from .models import Intervention
 from .partage_rapport import rapport_partageable as _rapport_publiable
@@ -113,6 +111,7 @@ class InterventionLienClientPublicView(_EntetesPublicsMixin, APIView):
             return Response(
                 {'detail': 'Lien invalide ou expiré.'},
                 status=status.HTTP_404_NOT_FOUND)
+        from .liens_envoyes import noter_ouverture
         from .selectors import intervention_public_payload
         from .suivi_client import arrivee_a_venir, nom_public, suivi_client
         payload = intervention_public_payload(interv)
@@ -127,6 +126,7 @@ class InterventionLienClientPublicView(_EntetesPublicsMixin, APIView):
             payload['distance_km'] = None
             payload['eta_minutes'] = None
         payload['suivi_client'] = suivi_client(interv.installation)
+        noter_ouverture(interv)  # PT-45
         return Response(payload)
 
 
@@ -220,28 +220,6 @@ class DatePosePubliqueView(_EntetesPublicsMixin, APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
     throttle_classes = [PublicReponseThrottle]
-    CLES = frozenset({'reponse', 'date', 'date_proposee'})
-
-    def _lire(self, request):
-        """``(date, date_proposee)`` validées, ou ``(None, {champ: message})``."""
-        corps = request.data
-        if not isinstance(corps, dict) or set(corps) - self.CLES:
-            return None, {'detail': 'Seuls reponse, date et date_proposee sont acceptés.'}
-        reponse = corps.get('reponse')
-        if not isinstance(reponse, str) or reponse not in ('confirmer', 'autre_date'):
-            return None, {'reponse': 'Réponse attendue : confirmer ou autre_date.'}
-        try:
-            date = date_ou_400(corps.get('date'), 'date')
-            proposee = date_ou_400(corps.get('date_proposee'), 'date_proposee')
-        except ValidationError as exc:
-            return None, exc.detail
-        if date is None:
-            return None, {'date': 'La date de pose lue est obligatoire.'}
-        if reponse == 'confirmer' and proposee is not None:
-            return None, {'date_proposee': 'Aucune date à proposer avec « confirmer ».'}
-        if reponse == 'autre_date' and proposee is None:
-            return None, {'date_proposee': 'Indiquez la date que vous proposez.'}
-        return (date, proposee), None
 
     @extend_schema(request=_ReponseDatePosePublique,
                    responses={200: _ReponseDatePoseEnregistree, 400: _ErreurPublique,
@@ -253,20 +231,9 @@ class DatePosePubliqueView(_EntetesPublicsMixin, APIView):
         if interv is None:
             return Response({'detail': 'Lien invalide ou expiré.'},
                             status=status.HTTP_404_NOT_FOUND)
-        lu, erreur = self._lire(request)
-        if erreur is None and lu[1] is not None:
-            message = confirmation_pose.date_proposee_valide(lu[1], lu[0])
-            erreur = {'date_proposee': message} if message else None
-        if erreur is not None:
-            return Response(erreur, status=status.HTTP_400_BAD_REQUEST)
-        try:
-            confirmation_pose.enregistrer_reponse(
-                interv.installation, lu[0], canal=ReponseDatePose.Canal.LIEN_CLIENT,
-                date_proposee=lu[1])
-        except confirmation_pose.DatePoseChangee as exc:
-            return Response({'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
-        return Response({'confirmation_client':
-                         confirmation_pose.confirmation_client(interv.installation)})
+        corps, code = confirmation_pose.repondre(
+            interv.installation, request.data, ReponseDatePose.Canal.LIEN_CLIENT)
+        return Response(corps, status=code)
 
 
 class PublicDemandeLienThrottle(PublicTokenThrottle):
@@ -282,6 +249,11 @@ _DemandeLienPublique = inline_serializer('DemandeLienPublique', {
 })
 
 
+# Conditionnelle : un ancien lien déjà remplacé ne prévient personne, et la page
+# ne sait pas le dire au client sans révéler si le dossier existe.
+REPONSE_DEMANDE_LIEN = 'Si ce lien est reconnu, la personne qui suit votre dossier est prévenue.'
+
+
 class DemandeLienPubliqueView(_EntetesPublicsMixin, APIView):
     """PT-18 — ``POST intervention/<token>/nouveau-lien/`` : le client d'un
     lien mort demande un nouveau lien. Aucun champ lu. Toujours la même
@@ -294,7 +266,7 @@ class DemandeLienPubliqueView(_EntetesPublicsMixin, APIView):
     def post(self, request, token):
         from .demande_lien import demander_nouveau_lien
         demander_nouveau_lien(token)
-        return Response({'detail': 'Demande envoyée.'})
+        return Response({'detail': REPONSE_DEMANDE_LIEN})
 
 
 class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):

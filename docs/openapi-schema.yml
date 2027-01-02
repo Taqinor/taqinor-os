@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5643, operations: 8537, components: 4418}
+counts: {paths: 5658, operations: 8558, components: 4433}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1839,6 +1839,8 @@ operations:
 - post /api/django/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> django_installations_chantiers_photos_client_relire_create
 - get /api/django/installations/chantiers/{id}/plan-pose/ -> django_installations_chantiers_plan_pose_retrieve
 - post /api/django/installations/chantiers/{id}/planifier-pose/ -> django_installations_chantiers_planifier_pose_create
+- get /api/django/installations/chantiers/{id}/prochaine-nouvelle/ -> django_installations_chantiers_prochaine_nouvelle_retrieve
+- post /api/django/installations/chantiers/{id}/prochaine-nouvelle/ -> django_installations_chantiers_prochaine_nouvelle_create
 - post /api/django/installations/chantiers/{id}/promesses/liberer/ -> django_installations_chantiers_promesses_liberer_create
 - post /api/django/installations/chantiers/{id}/promesses/reserver/ -> django_installations_chantiers_promesses_reserver_create
 - get /api/django/installations/chantiers/{id}/rapport-energie/ -> django_installations_chantiers_rapport_energie_retrieve
@@ -2679,6 +2681,9 @@ operations:
 - get /api/django/portail/client/mes-donnees/export/ -> django_portail_client_mes_donnees_export_retrieve
 - get /api/django/portail/client/recherche/ -> django_portail_client_recherche_retrieve
 - get /api/django/portail/client/tableau-de-bord/ -> django_portail_client_tableau_de_bord_retrieve
+- delete /api/django/portail/clients/{client_id}/lien-dossier/ -> django_portail_clients_lien_dossier_destroy
+- get /api/django/portail/clients/{client_id}/lien-dossier/ -> django_portail_clients_lien_dossier_retrieve
+- post /api/django/portail/clients/{client_id}/lien-dossier/ -> django_portail_clients_lien_dossier_create
 - get /api/django/portail/comptes-portail/ -> django_portail_comptes_portail_list
 - post /api/django/portail/comptes-portail/ -> django_portail_comptes_portail_create
 - get /api/django/portail/comptes-portail/{id}/ -> django_portail_comptes_portail_retrieve
@@ -2712,6 +2717,8 @@ operations:
 - patch /api/django/portail/jalons-chantier-portail/{id}/ -> django_portail_jalons_chantier_portail_partial_update
 - post /api/django/portail/jalons-chantier-portail/{id}/marquer_atteint/ -> django_portail_jalons_chantier_portail_marquer_atteint_create
 - post /api/django/portail/jalons-chantier-portail/{id}/marquer_non_atteint/ -> django_portail_jalons_chantier_portail_marquer_non_atteint_create
+- get /api/django/portail/liens-envoyes/ -> django_portail_liens_envoyes_list
+- delete /api/django/portail/liens-envoyes/suivi/{intervention_id}/ -> django_portail_liens_envoyes_suivi_destroy
 - get /api/django/portail/ma-preference/ -> django_portail_ma_preference_retrieve
 - put /api/django/portail/ma-preference/ -> django_portail_ma_preference_update
 - get /api/django/portail/mes-bons-commande/ -> django_portail_mes_bons_commande_list
@@ -2719,8 +2726,7 @@ operations:
 - post /api/django/portail/mes-bons-commande/{id}/confirmer/ -> django_portail_mes_bons_commande_confirmer_create
 - get /api/django/portail/mes-chantiers/ -> django_portail_mes_chantiers_list
 - get /api/django/portail/mes-chantiers/{id}/ -> django_portail_mes_chantiers_retrieve
-- get /api/django/portail/mes-chantiers/{id}/photo/{attachment_id}/ -> django_portail_mes_chantiers_photo_retrieve
-- get /api/django/portail/mes-chantiers/{id}/photos/ -> django_portail_mes_chantiers_photos_retrieve
+- post /api/django/portail/mes-chantiers/{id}/date-de-pose/ -> django_portail_mes_chantiers_date_de_pose_create
 - get /api/django/portail/mes-chantiers/{id}/releves/ -> django_portail_mes_chantiers_releves_retrieve
 - post /api/django/portail/mes-chantiers/{id}/releves/ -> django_portail_mes_chantiers_releves_create
 - get /api/django/portail/mes-commissions/ -> django_portail_mes_commissions_list
@@ -2742,6 +2748,7 @@ operations:
 - get /api/django/portail/mes-factures/ -> django_portail_mes_factures_list
 - get /api/django/portail/mes-factures/{id}/ -> django_portail_mes_factures_retrieve
 - post /api/django/portail/mes-factures/{id}/payer/ -> django_portail_mes_factures_payer_create
+- post /api/django/portail/mes-factures/{id}/virement-effectue/ -> django_portail_mes_factures_virement_effectue_create
 - get /api/django/portail/mes-livraisons/ -> django_portail_mes_livraisons_list
 - get /api/django/portail/mes-livraisons/{id}/preuve-photo/ -> django_portail_mes_livraisons_preuve_photo_retrieve
 - get /api/django/portail/mes-livraisons/{id}/preuve/ -> django_portail_mes_livraisons_preuve_retrieve
@@ -2768,10 +2775,16 @@ operations:
 - get /api/django/public/installations/intervention/{token}/ -> django_public_installations_intervention_retrieve
 - post /api/django/public/installations/intervention/{token}/date-de-pose/ -> django_public_installations_intervention_date_de_pose_create
 - post /api/django/public/installations/intervention/{token}/nouveau-lien/ -> django_public_installations_intervention_nouveau_lien_create
+- post /api/django/public/installations/intervention/{token}/panne/ -> django_public_installations_intervention_panne_create
 - get /api/django/public/installations/intervention/{token}/societe/ -> django_public_installations_intervention_societe_retrieve
 - get /api/django/public/installations/photo-client/{token}/ -> django_public_installations_photo_client_retrieve
 - get /api/django/public/pay/{token}/ -> django_public_pay_retrieve
 - post /api/django/public/pay/{token}/webhook/ -> django_public_pay_webhook_create
+- get /api/django/public/portail/dossier/{token}/ -> django_public_portail_dossier_retrieve
+- post /api/django/public/portail/dossier/{token}/devis/{devis_id}/reponse/ -> django_public_portail_dossier_devis_reponse_create
+- get /api/django/public/portail/dossier/{token}/documents/{type_document}/{document_id}/ -> django_public_portail_dossier_documents_retrieve
+- get /api/django/public/portail/dossier/{token}/factures/{facture_id}/pdf/ -> django_public_portail_dossier_factures_pdf_retrieve
+- post /api/django/public/portail/dossier/{token}/factures/{facture_id}/virement-effectue/ -> django_public_portail_dossier_factures_virement_effectue_create
 - post /api/django/public/portail/invitations/accepter/ -> django_public_portail_invitations_accepter_create
 - post /api/django/public/portail/invitations/verifier/ -> django_public_portail_invitations_verifier_create
 - get /api/django/public/portail/theme/ -> django_public_portail_theme_retrieve
@@ -2790,6 +2803,7 @@ operations:
 - post /api/django/public/proposal/{token}/vu/ -> django_public_proposal_vu_create
 - post /api/django/public/sav/equipement/{token}/signaler/ -> django_public_sav_equipement_signaler_create
 - get /api/django/public/sav/ticket/{token}/ -> django_public_sav_ticket_retrieve
+- post /api/django/public/sav/ticket/{token}/repondre/ -> django_public_sav_ticket_repondre_create
 - post /api/django/public/sav/ticket/{token}/satisfaction/ -> django_public_sav_ticket_satisfaction_create
 - get /api/django/public/stock/panneau-par-defaut/ -> django_public_stock_panneau_par_defaut_retrieve
 - get /api/django/public/stock/portail-fournisseur/{token}/ -> django_public_stock_portail_fournisseur_retrieve
@@ -6155,6 +6169,8 @@ operations:
 - post /api/v1/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> v1_installations_chantiers_photos_client_relire_create
 - get /api/v1/installations/chantiers/{id}/plan-pose/ -> v1_installations_chantiers_plan_pose_retrieve
 - post /api/v1/installations/chantiers/{id}/planifier-pose/ -> v1_installations_chantiers_planifier_pose_create
+- get /api/v1/installations/chantiers/{id}/prochaine-nouvelle/ -> v1_installations_chantiers_prochaine_nouvelle_retrieve
+- post /api/v1/installations/chantiers/{id}/prochaine-nouvelle/ -> v1_installations_chantiers_prochaine_nouvelle_create
 - post /api/v1/installations/chantiers/{id}/promesses/liberer/ -> v1_installations_chantiers_promesses_liberer_create
 - post /api/v1/installations/chantiers/{id}/promesses/reserver/ -> v1_installations_chantiers_promesses_reserver_create
 - get /api/v1/installations/chantiers/{id}/rapport-energie/ -> v1_installations_chantiers_rapport_energie_retrieve
@@ -6995,6 +7011,9 @@ operations:
 - get /api/v1/portail/client/mes-donnees/export/ -> v1_portail_client_mes_donnees_export_retrieve
 - get /api/v1/portail/client/recherche/ -> v1_portail_client_recherche_retrieve
 - get /api/v1/portail/client/tableau-de-bord/ -> v1_portail_client_tableau_de_bord_retrieve
+- delete /api/v1/portail/clients/{client_id}/lien-dossier/ -> v1_portail_clients_lien_dossier_destroy
+- get /api/v1/portail/clients/{client_id}/lien-dossier/ -> v1_portail_clients_lien_dossier_retrieve
+- post /api/v1/portail/clients/{client_id}/lien-dossier/ -> v1_portail_clients_lien_dossier_create
 - get /api/v1/portail/comptes-portail/ -> v1_portail_comptes_portail_list
 - post /api/v1/portail/comptes-portail/ -> v1_portail_comptes_portail_create
 - get /api/v1/portail/comptes-portail/{id}/ -> v1_portail_comptes_portail_retrieve
@@ -7028,6 +7047,8 @@ operations:
 - patch /api/v1/portail/jalons-chantier-portail/{id}/ -> v1_portail_jalons_chantier_portail_partial_update
 - post /api/v1/portail/jalons-chantier-portail/{id}/marquer_atteint/ -> v1_portail_jalons_chantier_portail_marquer_atteint_create
 - post /api/v1/portail/jalons-chantier-portail/{id}/marquer_non_atteint/ -> v1_portail_jalons_chantier_portail_marquer_non_atteint_create
+- get /api/v1/portail/liens-envoyes/ -> v1_portail_liens_envoyes_list
+- delete /api/v1/portail/liens-envoyes/suivi/{intervention_id}/ -> v1_portail_liens_envoyes_suivi_destroy
 - get /api/v1/portail/ma-preference/ -> v1_portail_ma_preference_retrieve
 - put /api/v1/portail/ma-preference/ -> v1_portail_ma_preference_update
 - get /api/v1/portail/mes-bons-commande/ -> v1_portail_mes_bons_commande_list
@@ -7035,8 +7056,7 @@ operations:
 - post /api/v1/portail/mes-bons-commande/{id}/confirmer/ -> v1_portail_mes_bons_commande_confirmer_create
 - get /api/v1/portail/mes-chantiers/ -> v1_portail_mes_chantiers_list
 - get /api/v1/portail/mes-chantiers/{id}/ -> v1_portail_mes_chantiers_retrieve
-- get /api/v1/portail/mes-chantiers/{id}/photo/{attachment_id}/ -> v1_portail_mes_chantiers_photo_retrieve
-- get /api/v1/portail/mes-chantiers/{id}/photos/ -> v1_portail_mes_chantiers_photos_retrieve
+- post /api/v1/portail/mes-chantiers/{id}/date-de-pose/ -> v1_portail_mes_chantiers_date_de_pose_create
 - get /api/v1/portail/mes-chantiers/{id}/releves/ -> v1_portail_mes_chantiers_releves_retrieve
 - post /api/v1/portail/mes-chantiers/{id}/releves/ -> v1_portail_mes_chantiers_releves_create
 - get /api/v1/portail/mes-commissions/ -> v1_portail_mes_commissions_list
@@ -7058,6 +7078,7 @@ operations:
 - get /api/v1/portail/mes-factures/ -> v1_portail_mes_factures_list
 - get /api/v1/portail/mes-factures/{id}/ -> v1_portail_mes_factures_retrieve
 - post /api/v1/portail/mes-factures/{id}/payer/ -> v1_portail_mes_factures_payer_create
+- post /api/v1/portail/mes-factures/{id}/virement-effectue/ -> v1_portail_mes_factures_virement_effectue_create
 - get /api/v1/portail/mes-livraisons/ -> v1_portail_mes_livraisons_list
 - get /api/v1/portail/mes-livraisons/{id}/preuve-photo/ -> v1_portail_mes_livraisons_preuve_photo_retrieve
 - get /api/v1/portail/mes-livraisons/{id}/preuve/ -> v1_portail_mes_livraisons_preuve_retrieve
@@ -9093,7 +9114,6 @@ query_params:
   get /api/django/portail/demandes-ticket-portail/: ordering page page_size
   get /api/django/portail/documents-client-portail/: ordering page page_size
   get /api/django/portail/jalons-chantier-portail/: ordering page page_size
-  get /api/django/portail/mes-chantiers/{id}/photos/: phase
   get /api/django/portail/mes-commissions/: debut fin
   get /api/django/portail/mes-commissions/pdf/: debut fin
   get /api/django/portail/paiements-facture-portail/: ordering page page_size statut
@@ -9975,7 +9995,6 @@ query_params:
   get /api/v1/portail/demandes-ticket-portail/: ordering page page_size
   get /api/v1/portail/documents-client-portail/: ordering page page_size
   get /api/v1/portail/jalons-chantier-portail/: ordering page page_size
-  get /api/v1/portail/mes-chantiers/{id}/photos/: phase
   get /api/v1/portail/mes-commissions/: debut fin
   get /api/v1/portail/mes-commissions/pdf/: debut fin
   get /api/v1/portail/paiements-facture-portail/: ordering page page_size statut
@@ -11556,6 +11575,7 @@ components:
 - DossierChecklistItemStatutEnum
 - DossierChecklistRequeteRequest
 - DossierCibleLienRequest
+- DossierClientPublic
 - DossierContractuel
 - DossierDelierReponse
 - DossierEtapeCourante
@@ -11569,6 +11589,7 @@ components:
 - DossierOnboardingFournisseurRequest
 - DossierOnboardingFournisseurStatutEnum
 - DossierPrioriteEnum
+- DossierReponseDevis
 - DossierRequest
 - DossierStatutEnum
 - DossierSubventionEnum
@@ -12123,6 +12144,9 @@ components:
 - LiberationRequest
 - LicenceStatut
 - LicenceStatutPublic
+- LienDossierClient
+- LienEnvoye
+- LienEnvoyeTypeEnum
 - LienRequeteRequest
 - LienWhatsappCorpsRequest
 - LigneAjouterAssistantRequestRequest
@@ -12213,8 +12237,6 @@ components:
 - MesChantiersPortailDetail
 - MesChantiersPortailJalon
 - MesChantiersPortailLigne
-- MesChantiersPortailPhoto
-- MesChantiersPortailPhotos
 - MesCommissionsPortailLigne
 - MesCommissionsPortailReleve
 - MesCommissionsPortailTotaux
@@ -12829,6 +12851,8 @@ components:
 - PalierEnum
 - PalierPrixFournisseur
 - PalierPrixFournisseurRequest
+- PannePubliqueEnregistree
+- PanneRequeteRequest
 - ParametrageRelanceClient
 - ParametrageRelanceClientModeEnum
 - ParametrageRelanceClientRequest
@@ -13374,6 +13398,7 @@ components:
 - ProblemeStatutEnum
 - ProchaineAction
 - ProchaineActionEnum
+- ProchaineNouvelleRequeteRequest
 - ProchaineToucheCrm
 - ProductibleReponse
 - ProductionReading
@@ -13691,8 +13716,12 @@ components:
 - ReordonnerDefinitionsRequest
 - ReplanifierEnMasseRequeteRequest
 - ReponseDatePoseEnregistree
+- ReponseDatePosePortail
 - ReponseDatePosePubliqueReponseEnum
 - ReponseDatePosePubliqueRequest
+- ReponseDevisRequeteRequest
+- ReponseDevisRequeteTypeEnum
+- ReponsePubliqueRequeteRequest
 - ReponseType
 - ReponseTypeRequest
 - ReportEnum
@@ -13821,6 +13850,7 @@ components:
 - SavLienClientReponse
 - SavLogAppelReponse
 - SavLogAppelRequeteRequest
+- SavMessagePublic
 - SavMettreAuRebutRequeteRequest
 - SavNePlusSuivreReponse
 - SavNoterRequeteRequest
@@ -13866,6 +13896,7 @@ components:
 - SavReplanifierRequeteRequest
 - SavRepondreEmailReponse
 - SavRepondreEmailRequeteRequest
+- SavReponsePubliqueEnregistree
 - SavResoudreRequeteRequest
 - SavResumeParEquipe
 - SavRetournerPretRequeteRequest
@@ -14618,6 +14649,9 @@ components:
 - ViewsSavedViewViewSetImporterReponse
 - ViewsSecurityPostureViewGetReponse
 - ViewsStatsReponse
+- VirementAnnonce
+- VirementEffectueReponse
+- VirementEffectueRequeteRequest
 - VisibiliteEnum
 - VisitWindowPartEnum
 - VisitWindowWeekEnum

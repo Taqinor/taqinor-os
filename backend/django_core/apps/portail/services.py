@@ -604,6 +604,7 @@ def _basculer_acces_portail_client(company, client_id, *, actif):
     from authentication.models import CustomUser
     from authentication.selectors import revoke_user_sessions
 
+    from . import lien_dossier
     from .models import ComptePortailClient, InvitationPortail
 
     if company is None or not client_id:
@@ -637,6 +638,10 @@ def _basculer_acces_portail_client(company, client_id, *, actif):
         # cela, une séance d'avant la fermeture se rouvrirait à la réouverture.
         for utilisateur in a_fermer:
             revoke_user_sessions(utilisateur)
+        # VC-10 — « Votre dossier » montre les montants SANS compte : retirer
+        # l'accès d'un client le ferme aussi. Rouvrir l'accès n'en recrée aucun.
+        if not actif:
+            lien_dossier.fermer(company, client_id)
     return compte, nb
 
 
@@ -1028,11 +1033,12 @@ def est_admin_portail_client(user):
     return not InvitationPortail.objects.filter(utilisateur_cree=user).exists()
 
 
-def notifier_demande_client(company, client_id, titre, detail, onglet):
+def notifier_demande_client(company, client_id, titre, detail, onglet=None, lien=None):
     """ASOC46 — prévient l'interne (type ``portail_demande_client``, routage
     par défaut) d'un geste du client sur le portail. BEST-EFFORT : un échec de
     notification ne fait jamais échouer le geste, déjà enregistré. NT-10 —
-    ``onglet`` : celui de l'écran d'administration qui porte la demande."""
+    ``onglet`` : celui de l'écran d'administration qui porte la demande ;
+    ``lien`` : la fiche elle-même, quand la demande vit ailleurs (une facture)."""
     try:
         from apps.crm.selectors import client_label
         from apps.notifications.services import notify_many, resolve_recipients
@@ -1041,7 +1047,7 @@ def notifier_demande_client(company, client_id, titre, detail, onglet):
         notify_many(
             resolve_recipients(company, 'portail_demande_client'),
             'portail_demande_client', f'{nom} : {titre}', body=detail,
-            link=f'/portail/administration?onglet={onglet}', company=company)
+            link=lien or f'/portail/administration?onglet={onglet}', company=company)
     except Exception:  # noqa: BLE001 — best-effort, ne casse jamais (D-ENF22-BLE001)
         logger.warning('ASOC46 : notification portail échouée (client %s)',
                        client_id, exc_info=True)

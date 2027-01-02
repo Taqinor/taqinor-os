@@ -73,7 +73,8 @@ describe('PortailClientSav — ADOC136', () => {
     fireEvent.change(screen.getByLabelText('Sujet'), { target: { value: 'Onduleur muet' } })
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer la demande' }))
     expect(await screen.findByText(/Liste pas à jour/)).toBeTruthy()
-    expect(screen.getByText(/Demande envoyée/)).toBeTruthy()
+    // D-PP-27 : aucune promesse de délai.
+    expect(screen.getByText('Demande envoyée. Vous la suivez dans la liste ci-dessous.')).toBeTruthy()
     expect(screen.getByText(soumise.sujet, { selector: 'p' })).toBeTruthy()
     expect(screen.getByText(priseEnCharge.sujet)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Envoyer la demande' })).toBeTruthy()

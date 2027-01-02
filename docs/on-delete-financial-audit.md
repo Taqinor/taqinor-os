@@ -315,9 +315,12 @@ Généré par `python scripts/check_on_delete.py --financial`. Ce tableau recens
 | `backend/django_core/apps/portail/models.py::AcceptationDevisPortail.devis` | backend/django_core/apps/portail/models.py:179 | ventes.Devis | PROTECT |
 | `backend/django_core/apps/portail/models.py::PaiementFacturePortail.company` | backend/django_core/apps/portail/models.py:249 | authentication.Company | CASCADE |
 | `backend/django_core/apps/portail/models.py::PaiementFacturePortail.facture` | backend/django_core/apps/portail/models.py:257 | facturation.Facture | PROTECT |
-| `backend/django_core/apps/portail/models.py::DocumentClientPortail.company` | backend/django_core/apps/portail/models.py:333 | authentication.Company | CASCADE |
-| `backend/django_core/apps/portail/models.py::JalonChantierPortail.company` | backend/django_core/apps/portail/models.py:417 | authentication.Company | CASCADE |
-| `backend/django_core/apps/portail/models.py::DemandeTicketPortail.company` | backend/django_core/apps/portail/models.py:488 | authentication.Company | CASCADE |
+| `backend/django_core/apps/portail/models.py::AvisVirementPortail.company` | backend/django_core/apps/portail/models.py:316 | authentication.Company | CASCADE |
+| `backend/django_core/apps/portail/models.py::AvisVirementPortail.facture` | backend/django_core/apps/portail/models.py:320 | facturation.Facture | PROTECT |
+| `backend/django_core/apps/portail/models.py::LienDossierClient.company` | backend/django_core/apps/portail/models.py:352 | authentication.Company | CASCADE |
+| `backend/django_core/apps/portail/models.py::DocumentClientPortail.company` | backend/django_core/apps/portail/models.py:402 | authentication.Company | CASCADE |
+| `backend/django_core/apps/portail/models.py::JalonChantierPortail.company` | backend/django_core/apps/portail/models.py:486 | authentication.Company | CASCADE |
+| `backend/django_core/apps/portail/models.py::DemandeTicketPortail.company` | backend/django_core/apps/portail/models.py:557 | authentication.Company | CASCADE |
 | `backend/django_core/apps/publicapi/models.py::ApiKey.company` | backend/django_core/apps/publicapi/models.py:76 | authentication.Company | CASCADE |
 | `backend/django_core/apps/publicapi/models.py::Webhook.company` | backend/django_core/apps/publicapi/models.py:197 | authentication.Company | CASCADE |
 | `backend/django_core/apps/publicapi/models.py::WebhookDelivery.company` | backend/django_core/apps/publicapi/models.py:262 | authentication.Company | CASCADE |

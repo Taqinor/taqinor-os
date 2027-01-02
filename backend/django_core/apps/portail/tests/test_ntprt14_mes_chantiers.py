@@ -1,8 +1,7 @@
 """Tests NTPRT14 — « Mes chantiers » (portail client authentifié).
 
 Timeline réutilisant la timeline PORTAIL déjà synchronisée (CHT10/CHT11 —
-``JalonChantierPortail``, lecture seule) + galerie photos avant/pendant/après
-filtrée sur ``records.Attachment``. AUCUNE donnée financière (BOM/prix
+``JalonChantierPortail``, lecture seule) et la page de suivi du lien. AUCUNE donnée financière (BOM/prix
 exclus) — le contrat de ``apps.installations.selectors``.
 
 Couvre, comme NTPRT10/11 :
@@ -11,14 +10,13 @@ Couvre, comme NTPRT10/11 :
   chantier d'un autre client de la même société, ni d'une autre société) ;
 * le détail expose les MÊMES jalons que l'écran interne (synchronisés par
   CHT11), sans jamais de montant ;
-* la galerie photo est filtrable par phase (avant/pendant/après) et sert les
-  octets via une route scopée au client connecté (jamais l'endpoint interne
-  ``records/attachments/<id>/download/``) ;
+* PT-11 : le détail porte la page de suivi du lien, mot pour mot, et aucune
+  photo que le bureau n'a pas relue ;
 * un chantier annulé n'apparaît jamais côté client ;
 * la portée doit être EXACTEMENT ``portail_client``.
 
 PACT10 — la forme des payloads est celle des contrats COMMITTÉS
-(``apps/portail/contract_samples/mes_chantiers_{liste,detail,photos}.json``,
+(``apps/portail/contract_samples/mes_chantiers_{liste,detail}.json``,
 les mêmes fichiers que lisent les tests frontend) — jamais un dictionnaire
 réécrit à la main dans un second endroit.
 
@@ -58,7 +56,6 @@ def _contrat(nom):
 
 CONTRAT_LISTE = _contrat('mes_chantiers_liste')
 CONTRAT_DETAIL = _contrat('mes_chantiers_detail')
-CONTRAT_PHOTOS = _contrat('mes_chantiers_photos')
 
 
 def make_company(slug, nom):
@@ -284,77 +281,50 @@ class MesChantiersJalonsTests(TestCase):
         self.assertEqual(str(ligne['date_jalon']), jour.isoformat())
 
 
-class MesChantiersPhotosTests(TestCase):
+class MesChantiersSuiviTests(TestCase):
+    """PT-11 — « Mes chantiers » et le lien reçu disent la même chose."""
+
     def setUp(self):
-        self.company = make_company('ntprt14-photo-co', 'NTPRT14 Photos')
+        from datetime import timedelta
+
+        from django.utils import timezone
+        self.company = make_company('ntprt14-suivi-co', 'NTPRT14 Suivi')
         self.client_a = make_client(self.company, 'Alpha')
-        self.client_b = make_client(self.company, 'Beta')
-        self.chantier_a = make_installation(self.company, self.client_a)
-        self.chantier_b = make_installation(self.company, self.client_b)
-        self.photo_avant = make_photo(
-            self.company, self.chantier_a, phase='avant')
-        self.photo_apres = make_photo(
-            self.company, self.chantier_a, phase='apres')
-        self.photo_b = make_photo(self.company, self.chantier_b, phase='avant')
-        self.user_a = make_portal_user(
-            self.company, 'ntprt14-photo-a', CustomUser.PORTEE_PORTAIL_CLIENT,
-            self.client_a.id)
+        self.jour = timezone.localdate() + timedelta(days=10)
+        self.chantier = make_installation(self.company, self.client_a)
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            statut=Installation.Statut.PLANIFIE, date_pose_prevue=self.jour)
+        self.user = make_portal_user(
+            self.company, 'ntprt14-suivi-a', CustomUser.PORTEE_PORTAIL_CLIENT, self.client_a.id)
         self.api = APIClient()
-        self.api.force_authenticate(user=self.user_a)
+        self.api.force_authenticate(user=self.user)
+        self.url = f'/api/django/portail/mes-chantiers/{self.chantier.id}/'
 
-    def test_liste_les_photos_du_chantier(self):
-        res = self.api.get(
-            f'/api/django/portail/mes-chantiers/{self.chantier_a.id}/'
-            f'photos/')
-        self.assertEqual(res.status_code, 200)
-        ids = {p['id'] for p in res.data['results']}
-        self.assertEqual(ids, {self.photo_avant.id, self.photo_apres.id})
+    def test_meme_etape_meme_date_que_la_page_du_lien(self):
+        from apps.installations.models import Intervention
+        Intervention.objects.create(
+            company=self.company, installation=self.chantier, date_prevue=self.jour,
+            type_intervention=Intervention.Type.POSE, lien_client_token='jeton-pt11')
+        lien = APIClient().get('/api/django/public/installations/intervention/jeton-pt11/')
+        self.assertEqual(lien.status_code, 200, lien.content)
+        suivi = self.api.get(self.url).json()['suivi_client']
+        self.assertEqual(suivi, lien.json()['suivi_client'])
+        self.assertEqual((suivi['etape_courante'], suivi['pose']['date_debut']), (3, self.jour.isoformat()))
 
-    # ── PACT10 : la forme servie EST celle du contrat committé ──────────────
-    def test_la_reponse_a_exactement_les_cles_du_contrat(self):
-        res = self.api.get(
-            f'/api/django/portail/mes-chantiers/{self.chantier_a.id}/'
-            f'photos/')
-        ligne = res.data['results'][0]
-        self.assertEqual(
-            set(ligne.keys()),
-            set(CONTRAT_PHOTOS['exemple']['results'][0].keys()))
+    def test_repondre_a_la_date_de_pose_depuis_l_espace(self):
+        from apps.installations.models import ReponseDatePose
+        corps = {'reponse': 'confirmer', 'date': self.jour.isoformat()}
+        with patch('apps.portail.services.peut_ecrire_portail_client', return_value=False):
+            self.assertEqual(self.api.post(f'{self.url}date-de-pose/', corps, format='json').status_code, 403)
+        self.assertFalse(ReponseDatePose.objects.exists())
+        r = self.api.post(f'{self.url}date-de-pose/', corps, format='json')
+        self.assertEqual((r.status_code, r.json()['confirmation_client']['etat']), (200, 'confirmee'), r.content)
+        autre = make_installation(self.company, make_client(self.company, 'Beta'))
+        r = self.api.post(f'/api/django/portail/mes-chantiers/{autre.id}/date-de-pose/', corps, format='json')
+        self.assertEqual(r.status_code, 404)
 
-    def test_filtre_par_phase(self):
-        res = self.api.get(
-            f'/api/django/portail/mes-chantiers/{self.chantier_a.id}/'
-            f'photos/', {'phase': 'avant'})
-        ids = {p['id'] for p in res.data['results']}
-        self.assertEqual(ids, {self.photo_avant.id})
-
-    def test_photos_dun_autre_client_introuvables(self):
-        res = self.api.get(
-            f'/api/django/portail/mes-chantiers/{self.chantier_b.id}/'
-            f'photos/')
-        self.assertEqual(res.status_code, 404)
-
-    def test_photo_dun_autre_client_introuvable(self):
-        res = self.api.get(
-            f'/api/django/portail/mes-chantiers/{self.chantier_b.id}/'
-            f'photo/{self.photo_b.id}/')
-        self.assertEqual(res.status_code, 404)
-
-    def test_photo_servie_via_route_portail_scopee(self):
-        with patch('apps.records.storage.fetch_attachment',
-                   return_value=(b'\xff\xd8\xff', None)):
-            res = self.api.get(
-                f'/api/django/portail/mes-chantiers/{self.chantier_a.id}/'
-                f'photo/{self.photo_avant.id}/')
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res['Content-Type'], 'image/jpeg')
-
-    def test_url_de_la_liste_pointe_vers_la_route_portail(self):
-        res = self.api.get(
-            f'/api/django/portail/mes-chantiers/{self.chantier_a.id}/'
-            f'photos/')
-        ligne = next(
-            p for p in res.data['results'] if p['id'] == self.photo_avant.id)
-        self.assertEqual(
-            ligne['url'],
-            f'/api/django/portail/mes-chantiers/{self.chantier_a.id}/'
-            f'photo/{self.photo_avant.id}/')
+    def test_les_photos_non_relues_ne_sont_plus_servies(self):
+        photo = make_photo(self.company, self.chantier)
+        self.assertEqual(self.api.get(f'{self.url}photos/').status_code, 404)
+        self.assertEqual(self.api.get(f'{self.url}photo/{photo.id}/').status_code, 404)
+        self.assertNotIn('photo', [n['type'] for n in self.api.get(self.url).json()['suivi_client']['nouvelles']])

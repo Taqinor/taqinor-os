@@ -197,9 +197,9 @@ export default function DemandesTicketPortailAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Demandes de ticket SAV ouvertes depuis le portail client. « Prendre en
-        charge » lie la demande à un ticket SAV de ce client, à choisir dans la
-        liste. Le ticket se crée d'abord dans Après-vente → Tickets SAV.
+        Les problèmes que les clients signalent depuis leur espace. Créez
+        d'abord le ticket dans Après-vente → Tickets SAV, puis « Prendre en
+        charge » pour le relier à la demande : le client suit alors sa réponse.
       </p>
 
       <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={load}

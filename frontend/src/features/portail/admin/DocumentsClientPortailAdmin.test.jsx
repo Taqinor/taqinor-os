@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
+import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 
 /* PACT99 — Documents clients (portail) : consultation + marquer_traite,
    jamais de formulaire de dépôt (hors périmètre, dépôt déjà automatique). */
@@ -18,7 +19,14 @@ import { enveloppe, pagine } from './paginationTest'
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 function renderPage(ui) {
-  return render(<MemoryRouter><ThemeProvider>{ui}</ThemeProvider></MemoryRouter>)
+  return render(<MemoryRouter><ThemeProvider><ConfirmProvider>{ui}</ConfirmProvider></ThemeProvider></MemoryRouter>)
+}
+
+// Un geste se confirme : premier appui, rien ne part ; la confirmation le fait partir.
+async function confirmer(nom) {
+  const dialogue = await screen.findByRole('alertdialog')
+  fireEvent.click(within(dialogue).getByRole('button', { name: nom }))
+  return dialogue
 }
 
 describe('DocumentsClientPortailAdmin — PACT99', () => {
@@ -79,6 +87,7 @@ describe('DocumentsClientPortailAdmin — PACT99', () => {
     renderPage(<DocumentsClientPortailAdmin />)
     await waitFor(() => expect(screen.getAllByText('Plan toiture').length).toBeGreaterThan(0))
     fireEvent.click(screen.getAllByRole('button', { name: /Marquer traité/ })[0])
+    await confirmer('Marquer traité')
     await waitFor(() => expect(portailApi.admin.documentsClient.marquerTraite).toHaveBeenCalledWith(3))
     // Une seule liste rechargée : jamais un second appel de dépôt.
     expect(portailApi.admin.documentsClient.liste).toHaveBeenCalledTimes(2)

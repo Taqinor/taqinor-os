@@ -3,7 +3,8 @@
  * Route /suivi/:token — autonome (pas de layout ERP). Affiche uniquement le
  * statut public (référence, statut, date_modification) et, une fois le
  * ticket résolu/clôturé, propose l'enquête de satisfaction (CSAT, une seule
- * réponse par ticket). Jamais de prix, chatter ou information client —
+ * réponse par ticket). PT-35 : le fil du client (ses messages, ceux que le SAV
+ * lui adresse) et sa réponse. Jamais de prix, d'historique interne —
  * garanti côté serveur (voir apps/sav/public_views.py).
  */
 import { useEffect, useState } from 'react'
@@ -12,7 +13,11 @@ import { Star } from 'lucide-react'
 import api from '../../api/axios'
 import { Button, Textarea } from '../../ui'
 import { formatDateTime } from '../../lib/format'
+import CoordonneesSociete from '../../features/lien/CoordonneesSociete'
 import NoIndex from '../../components/NoIndex'
+import PageBilingue from '../../features/lien/PageBilingue'
+import { useT } from '../../features/lien/langueLien'
+import { EnvoiAvecPhoto } from '../../features/installations/client/PanneClient'
 
 const RESOLU_STATUTS = ['resolu', 'cloture']
 
@@ -23,11 +28,18 @@ const SOUS_NOTES = [
   { cle: 'resolution', libelle: 'Résolution' },
 ]
 
+// La mention que le serveur ajoute sous un message envoyé avec une photo.
+const PHOTO_JOINTE = /\n\(Photo jointe\)$/
+
 export default function TicketSuiviPage() {
+  return <PageBilingue><PageDuLien /></PageBilingue>
+}
+
+function PageDuLien() {
+  const t = useT()
   const { token } = useParams()
-  const [status, setStatus] = useState('loading') // loading | valid | invalid
+  const [status, setStatus] = useState('loading') // loading | valid | invalid | panne
   const [ticket, setTicket] = useState(null)
-  const [error, setError] = useState(null)
 
   const [note, setNote] = useState(0)
   const [commentaire, setCommentaire] = useState('')
@@ -45,13 +57,17 @@ export default function TicketSuiviPage() {
       })
       .catch((err) => {
         if (!alive) return
-        setError(
-          err?.response?.data?.detail
-          || 'Ce lien de suivi est invalide ou introuvable.')
-        setStatus('invalid')
+        // PT-38 — seul un refus du serveur dit « lien mort » ; le reste est une panne, à réessayer.
+        const statut = err?.response?.status
+        setStatus(!statut || statut >= 500 || statut === 429 ? 'panne' : 'invalid')
       })
     return () => { alive = false }
   }, [token])
+
+  const repondre = async (corps) => {
+    const r = await api.post(`/public/sav/ticket/${token}/repondre/`, corps, { suppressErrorToast: true })
+    setTicket((avant) => ({ ...avant, messages: r.data.messages }))
+  }
 
   const submitCsat = async (e) => {
     e.preventDefault()
@@ -78,42 +94,70 @@ export default function TicketSuiviPage() {
   return (
     <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
       <NoIndex />
-      <h2>Suivi de votre ticket</h2>
+      <h2>{t('Suivi de votre ticket')}</h2>
 
-      {status === 'loading' && <p>Chargement…</p>}
+      {status === 'loading' && <p>{t('Chargement…')}</p>}
       {status === 'invalid' && (
-        <p role="alert" className="page-error">{error}</p>
+        <p role="alert" className="page-error">
+          {t("Ce lien n'est plus valide. Répondez au message qui vous l'a transmis pour en recevoir un nouveau.")}
+        </p>
+      )}
+      {status === 'panne' && (
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p>{t('Un souci de notre côté, réessayez dans un instant.')} {t('Votre lien de suivi reste valable.')}</p>
+          <Button onClick={() => window.location.reload()}>{t('Réessayer')}</Button>
+        </div>
       )}
 
       {status === 'valid' && ticket && (
         <div className="flex flex-col gap-3">
-          <p><strong>Référence :</strong> {ticket.reference}</p>
+          <p><strong>{t('Référence')} :</strong> {ticket.reference}</p>
           {ticket.fusionne_dans_reference ? (
             <p role="status">
-              <strong>Fusionné dans {ticket.fusionne_dans_reference}</strong>
+              <strong>{t(`Fusionné dans ${ticket.fusionne_dans_reference}`)}</strong>
             </p>
           ) : ticket.annule ? (
-            <p role="status"><strong>Annulé</strong></p>
+            <p role="status"><strong>{t('Annulé')}</strong></p>
           ) : (
-            <p><strong>Statut :</strong> {ticket.statut_display || ticket.statut}</p>
+            <p><strong>{t('Statut')} :</strong> {t(ticket.statut_display || ticket.statut)}</p>
           )}
           {ticket.date_modification && (
             <p className="text-sm text-muted-foreground">
-              Dernière mise à jour :{' '}
+              {t('Dernière mise à jour')} :{' '}
               {formatDateTime(ticket.date_modification)}
             </p>
+          )}
+
+          {ticket.messages?.length > 0 && (
+            <ol aria-label={t('Messages')} className="flex flex-col gap-2">
+              {ticket.messages.map((m) => (
+                <li key={`${m.le}|${m.texte}`} className="rounded-lg border border-border p-3 text-sm">
+                  <span className="block text-muted-foreground">
+                    {m.du_client ? t('Vous') : m.auteur || t('Notre équipe')} · {formatDateTime(m.le)}
+                  </span>
+                  {/* `dir="auto"` : un texte français garde son sens de lecture dans la page en arabe. */}
+                  <span dir="auto" className="block" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{m.texte.replace(PHOTO_JOINTE, '').trim()}</span>
+                  {PHOTO_JOINTE.test(m.texte) && <span className="block">{t('(Photo jointe)')}</span>}
+                </li>
+              ))}
+            </ol>
+          )}
+          {ticket.peut_repondre === true && (
+            <div className="chantiers-v2">
+              <EnvoiAvecPhoto champ="texte" question="Votre message" bouton="Envoyer" onEnvoyer={repondre} />
+            </div>
           )}
 
           {!ticket.annule && !ticket.fusionne_dans_reference
             && RESOLU_STATUTS.includes(ticket.statut) && csatState !== 'sent' && (
             <form onSubmit={submitCsat} className="flex flex-col gap-2" noValidate>
-              <p className="font-medium">Votre ticket est résolu — êtes-vous satisfait(e) ?</p>
-              <div className="flex gap-1" role="radiogroup" aria-label="Note de satisfaction">
+              <p className="font-medium">{t('Votre ticket est résolu. Êtes-vous satisfait(e) ?')}</p>
+              <div className="flex gap-1" role="radiogroup" aria-label={t('Note de satisfaction')}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
                     key={n}
                     type="button"
-                    aria-label={`${n} étoile${n > 1 ? 's' : ''}`}
+                    aria-label={t(`${n} étoile${n > 1 ? 's' : ''}`)}
                     aria-pressed={note === n}
                     onClick={() => setNote(n)}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
@@ -128,9 +172,9 @@ export default function TicketSuiviPage() {
               </div>
               {ticket.csat_detaille_actif && SOUS_NOTES.map(({ cle, libelle }) => (
                 <label key={cle} className="flex items-center gap-2 text-sm">
-                  <span>{libelle} (optionnel)</span>
+                  <span>{t(libelle)} ({t('optionnel')})</span>
                   <select
-                    aria-label={`${libelle} (optionnel)`}
+                    aria-label={`${t(libelle)} (${t('optionnel')})`}
                     value={sousNotes[cle] ?? ''}
                     onChange={(e) => setSousNotes((prev) => ({
                       ...prev, [cle]: e.target.value ? Number(e.target.value) : undefined,
@@ -142,21 +186,22 @@ export default function TicketSuiviPage() {
                 </label>
               ))}
               <Textarea
-                placeholder="Commentaire (optionnel)"
+                placeholder={t('Commentaire (optionnel)')}
                 value={commentaire}
                 onChange={(e) => setCommentaire(e.target.value)}
                 rows={3}
               />
-              {csatError && <p role="alert" className="page-error">{csatError}</p>}
+              {csatError && <p role="alert" className="page-error">{t(csatError)}</p>}
               <Button type="submit" disabled={!note || csatState === 'sending'}>
-                {csatState === 'sending' ? 'Envoi…' : 'Envoyer ma réponse'}
+                {t(csatState === 'sending' ? 'Envoi…' : csatState === 'error' ? 'Réessayer' : 'Envoyer ma réponse')}
               </Button>
             </form>
           )}
 
           {csatState === 'sent' && (
-            <p role="status">Merci pour votre retour !</p>
+            <p role="status">{t('Merci pour votre retour !')}</p>
           )}
+          <CoordonneesSociete societe={ticket.societe} className="border-t border-border pt-4 text-sm text-muted-foreground" />
         </div>
       )}
     </div>

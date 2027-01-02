@@ -55,9 +55,10 @@ LIBELLE_MATERIEL_RECU = 'Matériel reçu'
 #: ne s'appelle pas « signé » tant qu'il ne montre pas la signature.
 LIBELLE_DEVIS = 'Devis accepté'
 
-CLES = ('societe', 'client_nom', 'salutation_client', 'etape_courante', 'etapes',
+CLES = ('societe', 'client_nom', 'lieu', 'salutation_client', 'etape_courante', 'etapes',
         'pose', 'prochain_passage', 'equipe', 'nouvelles', 'garanties', 'documents',
-        'conseiller', 'dossier_reseau')
+        'conseiller', 'dossier_reseau', 'prochaine_nouvelle',
+        'pannes', 'panne_signalable')
 
 #: ACHT1520 — un passage d'étape dit au client (« Dernières nouvelles »).
 NOUVELLE_D_ETAPE = {
@@ -287,6 +288,13 @@ def garanties(installation):
     return lignes
 
 
+def garanties_du_chantier(company, client_id, chantier_id):
+    """PT-30 — les mêmes lignes, pour UN chantier de ce client (sinon vide)."""
+    from .selectors import chantier_du_client_portail_obj
+    chantier = chantier_du_client_portail_obj(company, client_id, chantier_id)
+    return garanties(chantier) if chantier is not None else []
+
+
 def nouvelle_de_visite(installation):
     """ACHT1520 — la visite technique FAITE avant le chantier, si elle existe
     (lead lié, visite réalisée) : une ligne datée ; sinon rien."""
@@ -455,10 +463,8 @@ def _comptes_rendus(installation):
 
 
 def _societe(company):
-    from apps.parametres.selectors import company_identity
-    ident = company_identity(company) if company is not None else {}
-    return {'nom': ident.get('nom') or getattr(company, 'nom', None) or None,
-            'telephone': ident.get('telephone') or None}
+    from apps.parametres.selectors import coordonnees_client
+    return coordonnees_client(company)
 
 
 def _equipe_montree(installation, pose, debut):
@@ -488,12 +494,23 @@ def _equipe_montree(installation, pose, debut):
     return {'chef_prenom': _prenom(chef), 'effectif': len(membres)}
 
 
+def panne_signalable(installation):
+    """PT-35 — une panne se signale une fois l'installation mise en service."""
+    return Installation.canonical_statut(installation.statut) in (
+        Installation.Statut.INSTALLE, Installation.Statut.RECEPTIONNE,
+        Installation.Statut.CLOTURE)
+
+
 def suivi_client(installation):
     """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``)."""
+    from apps.sav.signalement_client import pannes_du_client
+
     from .alerte_pose_depassee import raison_au_client
     from .confirmation_pose import confirmation_client
     from .dossier_reseau import dossier_du_client
+    from .lieu_du_chantier import lieux_du_client
     from .photos_client import nouvelles_du_chantier
+    from .prochaine_nouvelle import date_au_client
     from .selectors_recette import pv_reception_signe
 
     # PC3-02 — UNE période de pose pour toute la page, celle de l'en-tête de la
@@ -510,6 +527,8 @@ def suivi_client(installation):
     data = {
         'societe': _societe(installation.company),
         'client_nom': (getattr(client, 'nom', '') or '').strip() or None,
+        # VC-11 — ``None`` pour un client à un seul chantier.
+        'lieu': lieux_du_client(installation.company_id, installation.client_id).get(installation.pk),
         'salutation_client': _salutation(installation),
         'etape_courante': etape_courante,
         'etapes': etapes,
@@ -542,5 +561,8 @@ def suivi_client(installation):
         'documents': _comptes_rendus(installation),
         'conseiller': _conseiller(installation),
         'dossier_reseau': dossier_du_client(installation),  # PT-14
+        'prochaine_nouvelle': _iso(date_au_client(installation)),  # PT-12
+        'pannes': pannes_du_client(installation),  # PT-35
+        'panne_signalable': panne_signalable(installation),
     }
     return {cle: data[cle] for cle in CLES}
