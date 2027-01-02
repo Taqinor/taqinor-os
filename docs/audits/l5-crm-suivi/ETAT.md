@@ -371,3 +371,13 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - Serveur A (`suivi/signaux-serveur`) : SignalSuivi, OuvertureScript, route 089. Session D (`suivi/raccords-fiche`) : 223, 225, 256, 096 écran, 100, 186, 226 écran. Écran A : groupe 11 (file par pages). Écran C : N1 + raccords, puis défauts.
 - Création de sessions cloud neuves refusée par l'outil sur un tour déclenché par une autre session : à refaire au prochain message de Reda si utile.
 - Branche de PR `suivi/groupe10-pr` 5f5f2070ba (main + O1/O2 serveur + 226 + file par pages serveur). Attend N1 (écran C) puis un troisième jugement court.
+
+## 02/01 ~14:30 UTC — troisième jugement : PAS PRÊT pour un bloquant ; la fiche passe d'abord
+
+- Branche de PR `suivi/groupe10-pr` c86cbc67db (main 2612be11bc fusionné ; écran C e424f6c12b ; attente fixe retirée). Livrée 3f4492808 sur l'ERP d'essai, jugement 3 (JUGEMENT-G10-3) : N1, O1, O2, O3, D-SUIVI-34 levés ; bloquant restant B1 = confirmations de « Répondu » (« Ne plus me contacter », « Perdu ») ouvertes hors écran au téléphone. ERP d'essai rendu 14:25.
+- Relecture du delta (RELECTURE-G10-DELTA) : 1 bloquant écran (note du report coupée à 68 signes, commit 7ff75aaef0).
+- Garde rouge : `check_retard_unique` sur cadence_views.py:232.
+- En correction : écran C (`suivi/note-report` : note entière + B1 + M1, correction de fond par placerALecran) ; session D (`suivi/garde-retard` + contrôles Linux demandés par l'aiguilleur : ci_guards entier, bandit, openapi strict, node --test, makemigrations).
+- Aiguilleur : 1833 fusionnée 14:05 ; la Fiche (1830, 614 fichiers) passe maintenant ; suivi ensuite → refusionner main après elle, repasser les contrôles.
+- Tri des 105 ouvertes (TRI-TACHES-OUVERTES) : A 48, B 16, C 10, D 15, E 3, F 9, G 4.
+- Serveur 3b attend une réponse de Reda dans sa fenêtre (exception tables neuves, D-SUIVI-36).
