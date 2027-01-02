@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { saisieRapide } from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
 import { construireLigne } from '../horsligne/captureQueue'
-import { accord } from '../lib/textes'
+import { accord, aujourdhuiIso } from '../lib/textes'
 import ApercuListe, { groupesDuCollage, projetDuGroupe } from '../ui/ApercuListe'
 
 /* ============================================================================
@@ -147,11 +147,55 @@ function compterProjets(aEnvoyer) {
   return cles.size
 }
 
+/** TT-107 — les cases que l'écran montre : les lignes (les points seulement en sous-tâches) et les titres devenus tâches. */
+function casesDeLApercu(apercu, modifs) {
+  const communs = new Set((apercu?.projets_communs ?? []).map((p) => String(p.collage)))
+  const titres = Object.keys(modifs.enTache).filter((k) => modifs.enTache[k]).map((k) => {
+    const cle = communs.has(k) ? `p${k}` : `t${k}`
+    return { cle, coche: modifs.cochees[cle] !== false, ancienne: false }
+  })
+  const auj = aujourdhuiIso()
+  const passee = (l) => [l.champs?.jour_prevu, l.champs?.echeance].some((d) => d && d < auj)
+  const lignes = (apercu?.lignes ?? []).filter((l) => l.etape_de == null || modifs.sousTaches[l.etape_de])
+  return [...titres, ...lignes.map((l) => ({ cle: l.index, coche: estCochee(l, modifs), ancienne: passee(l) }))]
+}
+
+/** TT-107 — les gestes de lot : rien n'est coché ni décoché sans eux ; « Les remettre » ne recoche que le laissé. */
+function GestesDeLot({ cases, onCocherLot }) {
+  const [laissees, setLaissees] = useState(null)
+  const anciennes = cases.filter((c) => c.ancienne)
+  const aLaisser = anciennes.filter((c) => c.coche).map((c) => c.cle)
+  const uneCochee = cases.some((c) => c.coche)
+  const toutBasculer = () => {
+    setLaissees(null)
+    onCocherLot(cases.map((c) => c.cle), !uneCochee)
+  }
+  const laisser = () => { setLaissees(aLaisser); onCocherLot(aLaisser, false) }
+  const remettre = () => { onCocherLot(laissees, true); setLaissees(null) }
+  if (cases.length < 2) return null
+  return (
+    <div className="aide-champ">
+      {anciennes.length > 0 ? (
+        <span>{anciennes.length > 1 ? `${anciennes.length} lignes portent une date passée.` : '1 ligne porte une date passée.'}</span>
+      ) : null}
+      {laissees ? <button type="button" className="bouton discret" onClick={remettre}>Les remettre</button> : null}
+      {!laissees && aLaisser.length > 0 ? (
+        <button type="button" className="bouton discret" onClick={laisser}>
+          {aLaisser.length > 1 ? `Laisser les ${aLaisser.length} anciennes` : 'Laisser l\'ancienne'}
+        </button>
+      ) : null}
+      <button type="button" className="bouton discret" onClick={toutBasculer}>{uneCochee ? 'Tout décocher' : 'Tout cocher'}</button>
+    </div>
+  )
+}
+
 export default function ColleListes({
   apercu, cid, priorites = {}, projets = SANS_PROJETS, onPriorite, onCreer, onCollerEncore, onAbandonner, envoi = false, erreur = '',
 }) {
   const [modifs, setModifs] = useState(MODIFS_VIDES)
   const maj = (cle, index, valeur) => setModifs((m) => ({ ...m, [cle]: { ...m[cle], [index]: valeur } }))
+  const cocherLot = (cles, valeur) => setModifs((m) => (
+    { ...m, cochees: { ...m.cochees, ...Object.fromEntries(cles.map((cle) => [cle, valeur])) } }))
   // R2-005 — les lignes relues par le serveur après une correction (titre ou puce retirée), par index
   const [relues, setRelues] = useState({})
   const [erreurRelecture, setErreurRelecture] = useState('')
@@ -204,6 +248,7 @@ export default function ColleListes({
         nbCreer={aEnvoyer.length}
         nbProjets={nbProjets}
         onCocher={(index, valeur) => maj('cochees', index, valeur)}
+        actions={<GestesDeLot cases={casesDeLApercu(vu, modifs)} onCocherLot={cocherLot} />}
         onTitre={(index, valeur) => maj('titres', index, valeur)}
         onRelire={surRelire}
         onRetirer={surRetirer}
