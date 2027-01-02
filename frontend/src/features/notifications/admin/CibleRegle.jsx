@@ -1,28 +1,18 @@
-import { useEffect, useState } from 'react'
 import { Label } from '../../../ui'
-import notificationsApi from '../../../api/notificationsApi'
+import useCibles from './useCibles'
 import { NIVEAUX } from './cibles'
 
 /* Les destinataires d'une règle : un niveau d'accès, un rôle de la société qui
    a des porteurs, ou une personne. */
 export default function CibleRegle({ valeur, onChange }) {
-  const [choix, setChoix] = useState(null)
-  const [echec, setEchec] = useState(false)
-  useEffect(() => {
-    notificationsApi.ciblesAnnonce()
-      .then((r) => setChoix(r.data))
-      .catch((err) => {
-        console.warn('CibleRegle : échec', err)
-        setEchec(true)
-      })
-  }, [])
+  const { choix, echec } = useCibles()
 
   return (
     <>
       <Label htmlFor="regle-cible">Destinataires</Label>
       <select id="regle-cible" aria-label="Destinataires de la règle" value={valeur}
               onChange={(e) => onChange(e.target.value)}
-              className="focus-ring block min-h-11 w-64 rounded-lg border border-input bg-card px-3 text-base max-sm:w-full sm:text-sm">
+              className="focus-ring block min-h-11 w-64 sm:min-h-10 rounded-lg border border-input bg-card px-3 text-base max-sm:w-full sm:text-sm">
         <optgroup label="Niveaux d’accès">
           {NIVEAUX.map((n) => <option key={n.value} value={`niveau:${n.value}`}>{n.label}</option>)}
         </optgroup>

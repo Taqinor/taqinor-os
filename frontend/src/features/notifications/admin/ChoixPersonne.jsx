@@ -1,19 +1,10 @@
-import { useEffect, useState } from 'react'
 import { Combobox } from '../../../ui'
-import notificationsApi from '../../../api/notificationsApi'
+import useCibles from './useCibles'
 
 /* Trouver une personne de la société par son nom. */
 export default function ChoixPersonne({ valeur, onChange }) {
-  const [personnes, setPersonnes] = useState([])
-  const [echec, setEchec] = useState(false)
-  useEffect(() => {
-    notificationsApi.ciblesAnnonce()
-      .then((r) => setPersonnes(r.data?.personnes ?? []))
-      .catch((err) => {
-        console.warn('ChoixPersonne : échec', err)
-        setEchec(true)
-      })
-  }, [])
+  const { choix, echec } = useCibles()
+  const personnes = choix?.personnes ?? []
 
   return (
     <div className="w-full pb-3 sm:w-72">

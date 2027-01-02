@@ -1,22 +1,12 @@
-import { useEffect, useState } from 'react'
 import { Checkbox, Label } from '../../../ui'
-import notificationsApi from '../../../api/notificationsApi'
+import useCibles from './useCibles'
 
 const LISTES = { role: 'roles', personnes: 'personnes' }
 
 /* NT-53 — à qui va l'annonce : tout le monde, des rôles ou des personnes. Le
    serveur ne propose que des cibles qui ont des destinataires. */
 export default function CiblesAnnonce({ id = 'annonce-cible', valeur, onChange }) {
-  const [choix, setChoix] = useState(null)
-  const [echec, setEchec] = useState(false)
-  useEffect(() => {
-    notificationsApi.ciblesAnnonce()
-      .then((r) => setChoix(r.data))
-      .catch((err) => {
-        console.warn('CiblesAnnonce : échec', err)
-        setEchec(true)
-      })
-  }, [])
+  const { choix, echec } = useCibles()
 
   const lignes = choix?.[LISTES[valeur.type]] ?? []
   const basculer = (id, coche) => onChange({
