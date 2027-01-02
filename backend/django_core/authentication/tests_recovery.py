@@ -145,13 +145,28 @@ class TestLastOwnerGuards(TestCase):
         self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
         self.assertFalse(User.objects.filter(pk=vierge.pk).exists())
 
+    def test_le_refus_ne_parle_pas_le_langage_du_developpeur(self):
+        """TR-35 — un compte qui s'est seulement connecté ne s'efface pas non
+        plus ; la phrase le dit sans citer jetons ni séances."""
+        from authentication.models import UserSession
+        call_command('init_roles', verbosity=0)
+        vu = User.objects.create_user(
+            username='tr35_vu', password='x', company=self.company)
+        UserSession.objects.create(user=vu, company=self.company, jti='tr35')
+        r = auth(self.owner).delete(f'/api/django/users/{vu.id}/')
+        self.assertEqual((r.status_code, r.data['code']), (409, 'compte_avec_traces'))
+        self.assertEqual(
+            r.data['detail'],
+            "Cette personne a déjà utilisé le logiciel : son compte ne s'efface "
+            "pas, désactivez-le. L'historique garde son nom.")
+
     def test_donnees_taches_ne_sont_pas_des_traces(self):
         """TCH18 — un compte qui n'a que ses données `taches` (40 tâches, un projet, ses
         réglages) n'a laissé aucune trace : '' (jamais « N tâches »), il se supprime (204)
         et ses données le suivent (CASCADE)."""
         from apps.taches.models.taches import Tache
         from apps.taches.tests import fabriques
-        from authentication.views import _traces_du_compte
+        from authentication.traces_compte import refus_de_supprimer
 
         commercial = fabriques.compte(self.company, nom='tch18')
         projet = fabriques.projet(commercial)
@@ -159,7 +174,7 @@ class TestLastOwnerGuards(TestCase):
             fabriques.tache(commercial, projet=projet if i % 2 else None)
         fabriques.reglages(commercial)
 
-        self.assertEqual(_traces_du_compte(commercial), '')
+        self.assertEqual(refus_de_supprimer(commercial), '')
         r = auth(self.owner).delete(f'/api/django/users/{commercial.id}/')
         self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
         self.assertFalse(User.objects.filter(pk=commercial.pk).exists())

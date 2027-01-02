@@ -714,4 +714,4 @@ class LienServiTests(TestCase):
                 recipient=user, event_type=EventType.SECURITY_ALERT)
             self.assertIn('prévenez tout de suite', ligne.body)
             self.assertEqual(self.lien_servi(
-                user, ligne.event_type, ligne.link), '/mes-appareils')
+                user, ligne.event_type, ligne.link), f'/mes-appareils?alerte={session.pk}')

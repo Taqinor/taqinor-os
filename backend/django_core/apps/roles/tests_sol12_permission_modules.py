@@ -15,7 +15,9 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
-from apps.roles.permissions_registre import ALL_PERMISSIONS, PERMISSION_MODULE
+from apps.roles.permissions_registre import (
+    ALL_PERMISSIONS, CANONICAL_SYSTEM_ROLES, PERMISSION_MODULE, droits_demandes,
+)
 from apps.roles.views import RoleViewSet
 from authentication.models import Company
 from core import modules as modules_infra
@@ -39,6 +41,17 @@ class TableCorrespondanceTests(TestCase):
         morts = sorted(c for c in PERMISSION_MODULE if c not in connus)
         self.assertEqual(
             morts, [], f'codes absents d\'ALL_PERMISSIONS : {morts}')
+
+    def test_droits_demandes(self):
+        """TR-52 — dit vrai pour tous les rôles livrés : aucun ne porte un
+        droit sans celui qu'il demande."""
+        demandes = droits_demandes()
+        self.assertEqual(demandes['ventes_creer'], ['ventes_voir', 'prix_vente_voir'])
+        connus = set(ALL_PERMISSIONS)
+        for nom, codes in CANONICAL_SYSTEM_ROLES:
+            for code in codes:
+                with self.subTest(role=nom, code=code):
+                    self.assertLessEqual(set(demandes.get(code, ())), set(codes) & connus)
 
     def test_correspondances_pieges(self):
         """Celles qu'un filtre par préfixe se serait trompé à deviner."""

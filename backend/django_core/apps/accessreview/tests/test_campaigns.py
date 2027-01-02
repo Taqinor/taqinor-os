@@ -218,3 +218,17 @@ class AccessReviewTests(TenantAPITestCase):
                 self.assertEqual(ser.errors[champ][0].code, 'does_not_exist')
                 champ_lie = AccessReviewItemSerializer(context=ctx).fields[champ]
                 self.assertEqual(champ_lie.to_internal_value(propre.pk), propre)
+
+
+class ConstatsRevusTests(TenantAPITestCase):
+    URL = '/api/django/accessreview/constats/'
+
+    def test_revu_le_par_dans_la_societe(self):
+        admin = self.client_as(role=CustomUser.ROLE_ADMIN)
+        self.assertEqual(admin.get(self.URL).json(), {'revu_le': None, 'revu_par': None})
+        r = admin.post(self.URL)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.json()['revu_le'])
+        self.assertEqual(admin.get(self.URL).json(), r.json())
+        self.assertEqual(
+            self.client_as(role=CustomUser.ROLE_NORMAL).get(self.URL).status_code, 403)

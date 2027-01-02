@@ -89,3 +89,24 @@ def _exiger_revocation_permise(acteur, cible):
         raise PermissionDenied('Impossible de rétrograder le dernier propriétaire : '
                                "le système doit toujours garder un administrateur.")
     exiger_retrait_directeur(acteur, cible, role_utilisateur(cible.company))  # D-CHL5-89
+
+
+_CHAMP_REVUE = 'constats:revus'
+
+
+def noter_revue(acteur):
+    """TR-74 — « Revu le, par » : une ligne au journal des changements."""
+    from apps.parametres.models import SettingsAuditLog
+    SettingsAuditLog.log_change(
+        company=acteur.company, user=acteur, section='utilisateurs',
+        field=_CHAMP_REVUE, field_label='Constats sur les comptes', old=None, new='revus')
+
+
+def derniere_revue(company):
+    from apps.parametres.journal_lisible import nom_de
+    from apps.parametres.models import SettingsAuditLog
+    ligne = (SettingsAuditLog.objects.filter(
+        company=company, section='utilisateurs', field=_CHAMP_REVUE)
+        .select_related('user').order_by('-timestamp').first())
+    return {'revu_le': ligne.timestamp if ligne else None,
+            'revu_par': nom_de(ligne.user) if ligne else None}

@@ -104,32 +104,32 @@ def security_posture(company):
     # MFA (30 pts, proportionnel).
     score += round(30 * mfa_pct / 100.0)
     if mfa_pct < 80:
-        faibles.append('Couverture MFA insuffisante (%s%%)' % mfa_pct)
+        faibles.append('Double vérification : %s %% des comptes' % mfa_pct)
     # SSO configuré (20 pts).
     if sso:
         score += 20
     else:
-        faibles.append('SSO non configuré')
+        faibles.append('Connexion par l\'entreprise (SSO) non réglée')
     # Pas de comptes dormants (15 pts).
     if not dormant:
         score += 15
     else:
-        faibles.append('%d compte(s) dormant(s)' % dormant)
+        faibles.append('Comptes sans connexion récente : %d' % dormant)
     # Pas de violation SoD ouverte (15 pts).
     if not sod_open:
         score += 15
     else:
-        faibles.append('%d violation(s) SoD ouverte(s)' % sod_open)
+        faibles.append('Cumuls de droits à revoir : %d' % sod_open)
     # Pas de campagne de revue en retard (10 pts).
     if not overdue:
         score += 10
     else:
-        faibles.append('%d campagne(s) de revue en retard' % overdue)
+        faibles.append('Revues des comptes en retard : %d' % overdue)
     # Pas de secret échu (10 pts).
     if not expired_secrets:
         score += 10
     else:
-        faibles.append('%d secret(s) à faire tourner' % expired_secrets)
+        faibles.append('Clés secrètes à changer : %d' % expired_secrets)
 
     return {
         'mfa_pct': mfa_pct,

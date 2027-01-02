@@ -416,12 +416,25 @@ class MotDePasseOublieTests(TestCase):
             self.assertEqual(self._demander('personne').status_code, 503)
 
     # ── Le lien ouvert ───────────────────────────────────────────────────
+    def test_trop_court_une_seule_phrase_avec_la_vraie_longueur(self):
+        from apps.parametres.models import CompanyProfile
+        from authentication.password_policy import validate_new_password
+        self.assertEqual(
+            validate_new_password('123', self.co),
+            ['Le mot de passe doit comporter au moins 8 caractères.'])
+        profil, _ = CompanyProfile.objects.get_or_create(company=self.co)
+        profil.password_min_length = 12
+        profil.save()
+        self.assertEqual(
+            validate_new_password('Toiture-27', self.co),
+            ['Le mot de passe doit comporter au moins 12 caractères.'])
+
     def test_le_lien_change_le_mot_de_passe_une_seule_fois(self):
         seance = UserSession.objects.create(
             company=self.co, user=self.salma, jti='vieux-telephone')
         self._demander()
         jeton = self._jeton()
-        self.assertEqual(self._etat(jeton), {'etat': 'valide', 'identifiant': 'salma'})
+        self.assertEqual(self._etat(jeton), {'etat': 'valide', 'identifiant': 'salma', 'invitation': False})
         self.assertEqual(self._choisir(jeton).status_code, 200)
 
         self.assertEqual(self._connexion('Ancien-123').status_code, 401)
@@ -447,7 +460,7 @@ class MotDePasseOublieTests(TestCase):
         self._demander()
         LienMotDePasse.objects.update(expire_le=timezone.now())
         self.assertEqual(self._etat(self._jeton()),
-                         {'etat': 'expire', 'identifiant': 'salma'})
+                         {'etat': 'expire', 'identifiant': 'salma', 'invitation': False})
         refus = self._choisir(self._jeton())
         self.assertEqual((refus.status_code, refus.data['code']), (404, 'lien_expire'))
         self.assertEqual(refus.data['detail'], 'Ce lien a expiré.')
@@ -461,7 +474,7 @@ class MotDePasseOublieTests(TestCase):
         self._demander()
         User.objects.filter(pk=self.salma.pk).update(is_active=False)
         for jeton in ('n-importe-quoi', self._jeton()):
-            self.assertEqual(self._etat(jeton), {'etat': 'inconnu', 'identifiant': ''})
+            self.assertEqual(self._etat(jeton), {'etat': 'inconnu', 'identifiant': '', 'invitation': False})
             self.assertEqual(self._choisir(jeton).status_code, 404)
 
     def test_la_double_verification_reste_demandee(self):

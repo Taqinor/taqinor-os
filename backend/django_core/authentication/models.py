@@ -455,11 +455,21 @@ class CustomUser(AbstractUser):
             | Q(is_superuser=True)
         )
 
+    @property
+    def acces_termine(self):
+        """TR-76 — le dernier jour d'accès est passé."""
+        from django.utils import timezone
+        return (self.acces_jusquau is not None
+                and self.acces_jusquau < timezone.localdate())
+
     def est_dernier_proprietaire(self):
         """True si retirer ce compte laisserait sa société sans aucun admin."""
         if not self.is_admin_role:
             return False
-        autres = self.admins_actifs_qs(self.company).exclude(pk=self.pk)
+        # TR-76 — un administrateur dont l'accès a une fin ne compte pas : le
+        # jour venu, il ne resterait personne.
+        autres = self.admins_actifs_qs(self.company).exclude(
+            pk=self.pk).filter(acces_jusquau__isnull=True)
         return not autres.exists()
 
     @property
@@ -638,6 +648,9 @@ class CustomUser(AbstractUser):
     # Compteur d'échecs CONSÉCUTIFS de connexion (remis à 0 sur succès) et date
     # de fin de verrouillage temporaire. Additifs, défaut inerte : tant que la
     # société n'active pas ``lockout_max_attempts`` (>0), rien ne se verrouille.
+    # TR-76 — dernier jour d'accès (compris) ; vide : aucune fin.
+    acces_jusquau = models.DateField(
+        null=True, blank=True, verbose_name="Accès jusqu'au")
     failed_login_count = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     # Horodatage du dernier changement de mot de passe (informatif, affiché dans
@@ -791,7 +804,13 @@ class LienMotDePasse(models.Model):
     Seule l'EMPREINTE du jeton est gardée : lire cette table n'ouvre aucun
     compte. Un lien sert une seule fois (``utilise_le``) et expire
     (``expire_le``). Une seule construction pour tout lien à usage unique
-    d'un compte (oubli, lien envoyé par un gérant, invitation)."""
+    d'un compte (oubli, lien envoyé par un gérant, invitation).
+
+    ``adresse`` et ``role`` sont ceux du compte quand le lien est créé : il ne
+    sert plus si l'adresse change, ni, pour une invitation (qu'un gérant peut
+    copier), si un autre rôle est donné entre-temps."""
+
+    OUBLI, INVITATION = 'oubli', 'invitation'
 
     company = models.ForeignKey(
         Company,
@@ -804,6 +823,17 @@ class LienMotDePasse(models.Model):
         'authentication.CustomUser',
         on_delete=models.CASCADE,  # on_delete: lié à l'utilisateur
         related_name='liens_mot_de_passe',
+    )
+    nature = models.CharField(
+        max_length=12, default=OUBLI,
+        choices=[(OUBLI, 'Mot de passe oublié'), (INVITATION, 'Invitation')])
+    adresse = models.CharField(max_length=254, blank=True, default='')
+    role = models.ForeignKey(
+        'roles.Role',
+        on_delete=models.SET_NULL,
+        related_name='+',
+        null=True,
+        blank=True,
     )
     token_hash = models.CharField(max_length=64, unique=True)
     cree_le = models.DateTimeField(auto_now_add=True)

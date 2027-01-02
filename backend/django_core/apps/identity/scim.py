@@ -83,6 +83,8 @@ def _authenticate(request, company_slug):
     if token.company.slug != company_slug:
         # Slug ne correspond pas à la société du jeton : on ne révèle rien.
         return None, _error('Société inconnue.', status.HTTP_404_NOT_FOUND)
+    if not token.company.est_operationnel:
+        return None, _error('Société suspendue.', status.HTTP_403_FORBIDDEN)
     ScimToken.objects.filter(pk=token.pk).update(last_used_at=timezone.now())
     return token.company, None
 

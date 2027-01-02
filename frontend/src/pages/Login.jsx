@@ -71,6 +71,9 @@ export default function Login() {
   // cette étape.
   const [otpRequired, setOtpRequired] = useState(false)
   const [otp,         setOtp]         = useState('')
+  // TR-67 — la case n'existe que si la société l'ouvre ; le serveur dit la durée.
+  const [confianceJours, setConfianceJours] = useState(0)
+  const [retenir, setRetenir] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -82,6 +85,7 @@ export default function Login() {
       // On joint `otp` uniquement si l'étape 2FA a été demandée.
       const body = { username, password }
       if (otpRequired) body.otp = otp.trim()
+      if (confianceJours && retenir) body.trust_device = true
       const res = await api.post('/token/', body, { suppressErrorToast: true })
       // WIR134 / NTSEC28 — accuse la bannière légale (best-effort) si affichée.
       if (banner) { identityApi.loginBanner.acknowledge(username).catch(() => {}) }
@@ -110,6 +114,7 @@ export default function Login() {
       // 2FA requise : on déverrouille le champ code et on demande le code.
       if (codeDemande) {
         setOtpRequired(true)
+        setConfianceJours(Number(err.response.data.confiance_jours) || 0)
         setOtp('')
       }
       setError(refusDeConnexion(err, { codeEnvoye: otpRequired && !!otp.trim() }))
@@ -169,7 +174,7 @@ export default function Login() {
         {/* N96 — affiché uniquement si le serveur l'exige. */}
         {otpRequired && (
           <div className="cnx-champ">
-            <label htmlFor="login-code">Code de double authentification</label>
+            <label htmlFor="login-code">Code de double vérification</label>
             <div className="cnx-saisie">
               <input id="login-code" type="text" value={otp} required autoFocus
                      inputMode="numeric" autoComplete="one-time-code" placeholder="123456"
@@ -180,6 +185,15 @@ export default function Login() {
             <p className="cnx-aide" id="login-code-aide">
               Le code à 6 chiffres de votre application, ou un code de secours.
             </p>
+            {confianceJours > 0 && (
+              <label className="cnx-case">
+                <input type="checkbox" checked={retenir} onChange={(e) => setRetenir(e.target.checked)} />
+                <span>
+                  Ne plus demander de code sur cet appareil pendant {confianceJours} jours.
+                  À ne pas cocher sur un ordinateur partagé.
+                </span>
+              </label>
+            )}
           </div>
         )}
 

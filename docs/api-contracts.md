@@ -14,6 +14,10 @@
 # liste (champ inexistant, ou nature incompatible).
 
 
+- frontend/src/api/accessReviewApi.js :: lire -> /api/django/accessreview/constats
+    revu_le:inconnu, revu_par:inconnu
+- frontend/src/api/accessReviewApi.js :: marquerRevus -> /api/django/accessreview/constats
+    revu_le:inconnu, revu_par:inconnu
 - frontend/src/api/accessReviewApi.js :: seedStandard -> /api/django/accessreview/sod-rules/seed_standard
     created:inconnu
 - frontend/src/api/accessReviewApi.js :: violations -> /api/django/accessreview/sod-rules/violations
@@ -563,7 +567,7 @@
 - frontend/src/api/rolesApi.js :: getPermissionCatalog -> /api/django/roles/permission-catalog
     permissions:inconnu, routes:inconnu
 - frontend/src/api/rolesApi.js :: getPermissionsDisponibles -> /api/django/roles/permissions-disponibles
-    modules:inconnu, permissions:inconnu
+    demandes:inconnu, modules:inconnu, permissions:inconnu
 - frontend/src/api/savApi.js :: creerDevisTicket -> /api/django/sav/tickets/<>/creer-devis
     detail:inconnu, devis_id:inconnu, devis_reference:inconnu, lignes:inconnu
 - frontend/src/api/savApi.js :: creerLeadDepuisTicket -> /api/django/sav/tickets/<>/creer-lead
@@ -851,7 +855,7 @@
 - frontend/src/features/auth/motDePasseOublieApi.js :: demander -> /api/django/auth/mot-de-passe-oublie
     accepte:inconnu, detail:inconnu, renvoyer_dans_s:inconnu
 - frontend/src/features/auth/motDePasseOublieApi.js :: etat -> /api/django/auth/mot-de-passe-oublie/lien
-    etat:inconnu, identifiant:inconnu
+    etat:inconnu, identifiant:inconnu, invitation:inconnu
 - frontend/src/features/crm/relances/suiviApi.js :: absences -> /api/django/crm/relance-etapes/absences
     absences:inconnu
 - frontend/src/features/crm/relances/suiviApi.js :: declarerAbsence -> /api/django/crm/relance-etapes/absences
@@ -1233,7 +1237,7 @@
 - frontend/src/api/gedApi.js :: updateTag -> /api/django/ged/tags/<>  [DocumentTagSerializer]
     champs: chemin, couleur, created_at, description, document_count, id, nom, parent, parent_nom, slug, updated_at
 - frontend/src/api/identityApi.js :: forget -> /api/django/identity/trusted-devices/<>  [TrustedDeviceSerializer]
-    champs: approuve_le, expire_le, id, is_active, label, revoque_le
+    champs: appareil, approuve_le, expire_le, id, is_active, label, revoque_le
 - frontend/src/api/installationsApi.js :: createBinAffectation -> /api/django/installations/bin-affectations  [BinAffectationSerializer]
     champs: bin, date_creation, date_modification, id, produit, produit_nom, quantite
 - frontend/src/api/installationsApi.js :: createBinLocation -> /api/django/installations/bin-locations  [BinLocationSerializer]
@@ -1753,23 +1757,23 @@
     schedule ∈ {daily, monthly, none, weekly}
     target_kind ∈ {dashboard, query, sales, service, stock}
 - frontend/src/api/rolesApi.js :: createRole -> /api/django/roles  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: deleteDepartement -> /api/django/roles/departements/<>  [DepartementSerializer]
     champs: actif, est_direction, id, nom, ordre, responsable, responsable_nom
 - frontend/src/api/rolesApi.js :: deleteRole -> /api/django/roles/<>  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: getDepartements -> /api/django/roles/departements  [DepartementSerializer]
     champs: actif, est_direction, id, nom, ordre, responsable, responsable_nom
 - frontend/src/api/rolesApi.js :: getPostes -> /api/django/roles/postes  [PosteSerializer]
     champs: actif, departement, departement_nom, id, intitule, nb_titulaires, role, role_nom
 - frontend/src/api/rolesApi.js :: getRole -> /api/django/roles/<>  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: getRoles -> /api/django/roles  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: patchRole -> /api/django/roles/<>  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: updateRole -> /api/django/roles/<>  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/savApi.js :: deleteCategorieEquipement -> /api/django/sav/categories-equipement/<>  [CategorieEquipementSerializer]
     champs: alias_email, commentaire, equipe_responsable, equipe_responsable_nom, id, nb_equipements, nom, responsable, responsable_nom
 - frontend/src/api/savApi.js :: deleteCategorieTicket -> /api/django/sav/categories-ticket/<>  [CategorieTicketSerializer]

@@ -190,3 +190,36 @@ class RoutesTests(TestCase):
         self._compte('attr_dir2', self.r_dir, 'admin')
         r = self._droits(self.directeur, perso, list(ADMIN_PERMISSIONS))
         self.assertEqual(r.status_code, 200, r.content)
+
+
+class GestesSurUnRoleTests(TestCase):
+    setUp = RoutesTests.setUp
+    _compte = RoutesTests._compte
+    _api = RoutesTests._api
+
+    def test_role_sans_aucun_droit_refuse(self):
+        api = self._api(self.directeur)
+        for corps in ({'nom': 'Vide'}, {'nom': 'Vide', 'permissions': []}):
+            resp = api.post('/api/django/roles/', corps, format='json')
+            self.assertEqual(resp.status_code, 400, corps)
+            self.assertIn('au moins un droit', str(resp.data))
+        role = Role.objects.create(company=self.societe, nom='Ancien', permissions=[])
+        url = f'/api/django/roles/{role.id}/'
+        self.assertEqual(api.patch(url, {'permissions': []}, format='json').status_code, 400)
+        self.assertEqual(api.patch(url, {'nom': 'Renommé'}, format='json').status_code, 200)
+
+    def test_la_raison_du_refus_est_servie_avec_le_role(self):
+        chef = Role.objects.create(
+            company=self.societe, nom='Chef', est_systeme=True,
+            permissions=['users_voir', 'users_gerer', 'crm_voir'])
+        large, etroit = (
+            Role.objects.create(company=self.societe, nom=nom, permissions=codes)
+            for nom, codes in (('Large', ['crm_voir', 'compta_valider']), ('Étroit', ['crm_voir'])))
+        gerant = self._api(self._compte('attr_chef', chef, 'responsable'))
+
+        def raison(api, role):
+            return api.get(f'/api/django/roles/{role.id}/').data['refus_gestion']
+        self.assertIn("des droits que vous n'avez pas", raison(gerant, large))
+        self.assertIsNone(raison(gerant, etroit))
+        self.assertIn('rôle système', raison(gerant, chef))
+        self.assertIsNone(raison(self._api(self.directeur), large))

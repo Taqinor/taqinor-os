@@ -48,6 +48,15 @@ describe('installations — module.config (ODY18)', () => {
     expect(orphelines).toEqual([])
   })
 
+  it('l’outillage ouvert par son adresse suit la même lecture que son entrée de menu', async () => {
+    const { default: config } = await import('./module.config.jsx')
+    const entree = config.nav.items.find((i) => i.to === '/outillage')
+    const { roles, perm, permRepliPalier } = config.routes.find((r) => r.path === '/outillage')
+    expect({ roles, perm, permRepliPalier })
+      .toEqual({ roles: entree.roles, perm: entree.perm, permRepliPalier: entree.permRepliPalier })
+    expect(perm).toBe('installation_voir')
+  })
+
   it('ACHT1311 — « Aujourd\'hui » : route /chantiers/aujourdhui ET son entrée de nav', async () => {
     const { default: config } = await import('./module.config.jsx')
     const route = config.routes.find((r) => r.path === '/chantiers/aujourdhui')

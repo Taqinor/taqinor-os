@@ -188,6 +188,8 @@
     padding-bottom: env(safe-area-inset-bottom);
     flex-shrink: 0;
   }
+  /* Barre des actions groupées des listes : posée AU-DESSUS de la barre d'onglets, qui la recouvrait. */
+  body:has(.bottom-tabbar) .dt-barre-selection { bottom: calc(64px + env(safe-area-inset-bottom)); }
   .bottom-tab {
     flex: 1;
     display: flex;

@@ -37,7 +37,7 @@ from .serializers import (
 from rest_framework.settings import api_settings
 from .services import (
     exiger_compte_conserve, exiger_identifiant, exiger_sortie_directeur,
-    refus_de_rafraichir,
+    corps_du_jeton_refuse, gere_les_comptes, prevenir_changement_de_role, refus_de_rafraichir,
 )
 from .throttles import (
     ChangementMotDePasseThrottle,
@@ -45,6 +45,7 @@ from .throttles import (
     LoginRateThrottle,
     RegisterRateThrottle,
 )
+from .traces_compte import refus_de_supprimer
 from authentication.permissions import IsAdminRole, IsAdminOrResponsableTier, est_operateur_plateforme  # noqa: E501
 from core.throttling import CookieRefreshThrottle
 
@@ -136,7 +137,7 @@ def _clear_auth_cookies(response):
 
 
 # NTSEC14 — durée par défaut de confiance d'un appareil (« se souvenir 30 j »).
-_DEVICE_TRUST_DAYS = 30
+from .device import DUREE_CONFIANCE_JOURS as _DEVICE_TRUST_DAYS, case_confiance  # noqa: E402
 
 
 def _maybe_trust_device(user, request, response):
@@ -353,6 +354,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
         # et la tentative est comptée.
         from .password_policy import is_locked
         if locked_user is not None and is_locked(locked_user, ip):
+            CustomUser().set_password(str(request.data.get('password') or ''))  # même durée qu'un faux
             register_failed_login(locked_user, ip)
             raise AuthenticationFailed(
                 self.get_serializer().error_messages['no_active_account'],
@@ -385,7 +387,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
                 if isinstance(msg, (list, tuple)):
                     msg = msg[0] if msg else None
                 msg = str(msg) if msg else 'Double authentification requise.'
-                corps = {'otp_required': True, 'detail': msg}
+                corps = {'otp_required': True, 'detail': msg, **case_confiance(locked_user)}
                 code_err = detail.get('code')
                 if isinstance(code_err, (list, tuple)):
                     code_err = code_err[0] if code_err else None
@@ -543,7 +545,7 @@ def _rafraichir(refresh_raw):
         token = RefreshToken(refresh_raw)
     except TokenError:
         return None, None, Response(
-            {'detail': 'Refresh token invalide ou expire.'},
+            corps_du_jeton_refuse(refresh_raw),
             status=status.HTTP_401_UNAUTHORIZED,
         )
     u = None
@@ -559,7 +561,7 @@ def _rafraichir(refresh_raw):
         # suspendue 403).
         if (refus := refus_de_rafraichir(u)) is not None:
             return None, None, Response(
-                {'detail': refus[0]}, status=refus[1])
+                refus[0], status=refus[1])
     except Exception:
         pass
     # NTSEC10 — politique de session : refuser le refresh au-delà de la
@@ -1081,14 +1083,7 @@ class PeutGererComptes(permissions.BasePermission):
     }
 
     def has_permission(self, request, view):
-        user = request.user
-        if not (user and user.is_authenticated):
-            return False
-        if user.is_superuser or getattr(user, 'is_admin_role', False):
-            return True
-        if getattr(user, 'role_id', None):
-            return user.has_erp_permission('users_gerer')
-        return True  # légacy sans rôle fin : IsAdminOrResponsableTier tranche
+        return gere_les_comptes(request.user)  # légacy : IsAdminOrResponsableTier tranche
 
 
 _ACTIONS_ECRITURE_COMPTES = frozenset({
@@ -1211,10 +1206,9 @@ class UserViewSet(viewsets.ModelViewSet):
         instance = serializer.save()
         uname = instance.username
         if instance.role_id != old_role_id:
-            self._audit_user(
-                field=f'user:{uname}:role', label='Rôle de l\'utilisateur',
-                old=self._role_label(old_role_id),
-                new=self._role_label(instance.role_id))
+            roles = self._role_label(old_role_id), self._role_label(instance.role_id)
+            self._audit_user(f'user:{uname}:role', 'Rôle de l\'utilisateur', *roles)
+            prevenir_changement_de_role(instance, *roles)
         if instance.is_active != old_active:
             self._audit_user(
                 field=f'user:{uname}:actif', label='Compte actif',
@@ -1391,39 +1385,11 @@ class UserViewSet(viewsets.ModelViewSet):
         refus = self._refus_rang(target)
         if refus is not None:
             return refus
-        traces = _traces_du_compte(target)  # ASUP5 (D-ASUP-2) : désactiver seulement
-        if traces:
-            return Response(
-                {'detail': f'Ce compte a laissé des traces ({traces}) : '
-                           'désactivez-le au lieu de le supprimer.',
-                 'code': 'compte_avec_traces'},
-                status=status.HTTP_409_CONFLICT)
+        refus = refus_de_supprimer(target)  # ASUP5 (D-ASUP-2) : désactiver seulement
+        if refus:
+            return Response({'detail': refus, 'code': 'compte_avec_traces'},
+                            status=status.HTTP_409_CONFLICT)
         return super().destroy(request, *args, **kwargs)
-
-
-def _traces_du_compte(compte):
-    """ASUP5 — objets liés au compte en SET_NULL, PROTECT ou CASCADE (collecteur
-    ``NestedObjects``, patron ASTK81), hors relations un-à-un propres au compte ;
-    rend « auteur de 1 paiement, propriétaire de 1 lead », '' si vierge."""
-    from collections import Counter
-
-    from django.contrib.admin.utils import NestedObjects
-    from django.db import router
-    from django.db.models import QuerySet
-    exclus = {type(compte)} | {r.related_model for r in type(compte)._meta.related_objects if r.one_to_one}
-    collecteur = NestedObjects(using=router.db_for_write(type(compte)))
-    collecteur.collect([compte])
-    comptes = Counter({('lié à', m): len(o) for m, o in collecteur.model_objs.items()})
-    comptes.update(('lié à', type(o)) for o in collecteur.protected)
-    for (champ, _valeur), lots in collecteur.field_updates.items():
-        role = {'owner': 'propriétaire de', 'created_by': 'auteur de'}.get(champ.name, 'lié à')
-        for lot in lots:
-            comptes[(role, champ.model)] += lot.count() if isinstance(lot, QuerySet) else len(lot)
-    return ', '.join(
-        f'{role} {n} {(m._meta.verbose_name if n == 1 else m._meta.verbose_name_plural)}'.lower()
-        for (role, m), n in sorted(comptes.items(), key=lambda e: (e[0][0], e[0][1]._meta.label))
-        # TCH18 : les données de `taches` suivent le compte (CASCADE), jamais des traces.
-        if n and m not in exclus and m._meta.app_label != 'taches')
 
 
 # ── Gestion des entreprises (superuser uniquement) ─────────────
@@ -2156,16 +2122,11 @@ class ChangePasswordView(APIView):
         # révocation existe déjà (SessionRevokeView / _blacklist_refresh_jti),
         # simplement jamais invoquée depuis ce chemin. La session COURANTE
         # (celle qui vient de changer le mot de passe) reste active.
-        current_jti = _refresh_jti(request.COOKIES.get('refresh_token'))
-        other_sessions = UserSession.objects.filter(user=user, revoked=False)
-        if current_jti:
-            other_sessions = other_sessions.exclude(jti=current_jti)
-        sessions_revoked = 0
-        for session in other_sessions:
-            _blacklist_refresh_jti(session.jti)
-            session.revoked = True
-            session.save(update_fields=['revoked'])
-            sessions_revoked += 1
+        # Les autres appareils redemandent aussi le code à 6 chiffres.
+        from .selectors import revoke_user_sessions
+        sessions_revoked = revoke_user_sessions(
+            user, sauf_jti=_refresh_jti(request.COOKIES.get('refresh_token')),
+            sauf_appareil=request.COOKIES.get('device_trust_id', ''))
         detail = 'Mot de passe mis à jour.'
         if sessions_revoked:
             detail += (

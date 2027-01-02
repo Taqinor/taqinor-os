@@ -78,7 +78,13 @@ def active_company_ids():
     return list(active_companies().values_list('id', flat=True))
 
 
-def revoke_user_sessions(user):
+def peut_se_connecter(user):
+    """TR-76 — la règle de connexion : compte actif, accès pas terminé. Lue par
+    simplejwt (``USER_AUTHENTICATION_RULE``) et à chaque requête."""
+    return user is not None and user.is_active and not user.acces_termine
+
+
+def revoke_user_sessions(user, sauf_jti=None, sauf_appareil=''):
     """Révoque TOUTES les sessions actives d'un utilisateur (NTSEC5/10/25).
 
     Marque chaque ``UserSession`` non révoquée ``revoked=True`` ET blackliste
@@ -86,11 +92,23 @@ def revoke_user_sessions(user):
     rafraîchir d'accès. Fondation partagée : révocation de sessions lors d'un
     déprovisioning SCIM, d'une éviction de session concurrente ou d'une
     désactivation de compte dormant. Renvoie le nombre de sessions révoquées.
+    ``sauf_jti`` (TR-65) : la séance de l'appareil en main reste ouverte.
+
+    Dans le même geste, aucun appareil ne reste dispensé du code à 6 chiffres
+    (``sauf_appareil`` : celui en main), et les liens de mot de passe d'un
+    compte désactivé ne se rouvrent pas à sa réactivation.
     """
     if user is None or not getattr(user, 'pk', None):
         return 0
+    from apps.identity.services import oublier_appareils_retenus
+
+    from authentication.lien_mot_de_passe import fermer_liens
     from authentication.models import UserSession
-    sessions = list(UserSession.objects.filter(user=user, revoked=False))
+    oublier_appareils_retenus(user, sauf=sauf_appareil)
+    if not user.is_active:
+        fermer_liens(user)
+    sessions = list(UserSession.objects.filter(
+        user=user, revoked=False).exclude(jti=sauf_jti or ''))
     n = 0
     for s in sessions:
         try:
@@ -227,5 +245,6 @@ def basculer_acces_comptes(actif, **filtre):
     a_fermer = [] if actif else list(comptes.filter(is_active=True))
     nb = comptes.update(is_active=actif)
     for compte in a_fermer:
+        compte.is_active = False
         revoke_user_sessions(compte)
     return nb

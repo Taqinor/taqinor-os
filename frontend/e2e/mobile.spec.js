@@ -189,7 +189,7 @@ test('E16+: an edit modal fits the iPhone viewport (no off-screen crop)', async 
   await assertNoSeriousA11yViolations(page, { include: '[role="menu"]' })
   await page.getByRole('menuitem', { name: 'Modifier' }).click()
 
-  const modal = page.locator('.modal')
+  const modal = page.getByRole('dialog', { name: /^Employé — / })
   await expect(modal).toBeVisible()
   // VX134 — la Dialog joue une anim `pop-in` (scale/translate) à l'ouverture :
   // attendre qu'elle soit TERMINÉE avant de mesurer, sinon la boundingBox est
