@@ -117,7 +117,7 @@ def _blocs_au_plan(devis, plan, *, kwc, batterie_kwh_utile, kwc_sans):
     if series:
         rangement['pvgis_au_plan'] = series
 
-    def _calculer(puissance):
+    def _calculer(puissance, porte_sans):
         bloc_calcule = etude_horaire_pour_devis(
             devis, kwc=puissance, batterie_kwh_utile=batterie_kwh_utile,
             jour_reference=(entrees.jour_reference if entrees else None))
@@ -125,12 +125,13 @@ def _blocs_au_plan(devis, plan, *, kwc, batterie_kwh_utile, kwc_sans):
             return None
         # ACAL2148 (D-ACAL-311) — UNE batterie : celle du calepinage, lue par une seule fonction.
         # D-ACAL-324 — sans batterie : le bilan de la simulation, taux et économies ensemble.
-        bloc_calcule = bilan_sans_unique(devis, batterie_unique(devis, bloc_calcule))
+        # D-ACAL-416 — la colonne « sans » d'un devis à deux options aussi, sur le bloc qui la porte.
+        bloc_calcule = bilan_sans_unique(devis, batterie_unique(devis, bloc_calcule), porte_sans=porte_sans)
         bloc_calcule = dict(bloc_calcule, **rangement)
         bloc_calcule['_empreinte_entrees'] = empreinte
         return bloc_calcule
 
-    return _calculer(kwc), (_calculer(kwc_sans) if kwc_sans else None)
+    return _calculer(kwc, not kwc_sans), (_calculer(kwc_sans, True) if kwc_sans else None)
 
 
 def puissances_des_lignes(devis, lignes=None):

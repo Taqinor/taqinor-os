@@ -454,6 +454,69 @@ base.describe('suivi : les mesures au téléphone', () => {
     })
   }
 
+  // B1 / M1 — TOUTE ouverture d'une ligne (réponses de « Il a répondu », Perdu, Ne plus me contacter, Pas joint,
+  // Reporter, Noter, Confier, Classer, Pas sur WhatsApp) montre ses champs, leurs libellés et son bouton de
+  // confirmation ENTIERS entre le bas de l'en-tête et le haut de la barre d'onglets. Jouée sur WebKit réel (`@webkit`)
+  // et, ici, sans l'ancrage de défilement que WebKit n'a pas. Une ouverture = un chemin : le geste de la ligne
+  // (`data-code`, ou « ⋯ »), puis les boutons à toucher.
+  const OUVERTURES = [
+    ['appeler', 'repondu', /^À rappeler/], ['appeler', 'repondu', /^Question de prix/], ['appeler', 'repondu', /^Client refuse/],
+    ['appeler', 'repondu', /^Ne plus me contacter/], ['appeler', 'repondu', /^Perdu/], ['appeler', 'repondu', /^Autre réponse/],
+    ['appeler', 'pasjoint'], ['appeler', 'reporter'], ['appeler', '⋯', /^Noter/], ['appeler', '⋯', /^Confier/], ['appeler', '⋯', /^Classer/],
+    ['whatsapp', 'sansreponse'], ['whatsapp', 'repondu', /^Autre réponse/], ['whatsapp', '⋯', /^Pas sur WhatsApp/],
+  ]
+  const horsEcran = (ligne) => ligne.evaluate((li) => {
+    const entete = document.querySelector('header.header')?.getBoundingClientRect()
+    const barre = document.querySelector('.bottom-tabbar')?.getBoundingClientRect()
+    const haut = entete?.height ? entete.bottom : 0
+    const bas = Math.min(window.innerHeight, barre?.height ? barre.top : Infinity)
+    const visible = (e) => e.getClientRects().length > 0
+    const champs = [...li.querySelectorAll('input, textarea, select')].filter((e) => e.type !== 'hidden' && visible(e))
+    const libelles = champs.map((c) => (c.id && li.querySelector(`label[for="${c.id}"]`)) || c.closest('label')).filter((l) => l && visible(l))
+    const confirmer = [...li.querySelectorAll('button')].filter((b) => visible(b) && (b.type === 'submit' || /^(Confirmer|Enregistrer|Valider|Marquer|Classer la fiche|Confier la fiche|Reporter au)/.test(b.textContent.trim())))
+    const pieces = [...champs, ...libelles, ...confirmer]
+    return {
+      mesurees: pieces.length,
+      hors: pieces.map((e) => [e.tagName.toLowerCase() + ' ' + (e.textContent.trim().slice(0, 30) || e.type || ''), e.getBoundingClientRect()])
+        .filter(([, r]) => r.top < haut - 0.5 || r.bottom > bas + 0.5).map(([nom, r]) => `${nom} ${Math.round(r.top)}–${Math.round(r.bottom)} (écran ${Math.round(haut)}–${Math.round(bas)})`),
+    }
+  })
+  for (const chemin of ECRANS) {
+    for (const ancrage of [true, false]) {
+      base(`B1 ${chemin} ${ancrage ? '' : 'sans ancrage '}: toute ouverture d’une ligne est entière entre l’en-tête et la barre d’onglets @webkit`, async ({ page }) => {
+        base.setTimeout(240_000)
+        let mesurees = 0
+        for (const [geste, entree, ...boutons] of OUVERTURES) {
+          const nom = [geste, entree, ...boutons.map(String)].join(' › ')
+          await monter(page, chemin)
+          await poser(page)
+          if (!ancrage) await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' })
+          // La dernière ligne de ce canal : celle que la page doit faire défiler pour la montrer.
+          const ligne = lignes(page).filter({ has: page.locator(`.cs-geste[data-code="${geste}"]`) }).last()
+          await ligne.scrollIntoViewIfNeeded()
+          if (entree === '⋯') {
+            await ligne.locator('.cs-plus__bouton').click()
+            await page.getByRole('dialog').getByRole('button', { name: boutons.shift() }).click()
+          } else await ligne.locator(`.cs-geste[data-code="${entree}"]`).click()
+          for (const bouton of boutons) await ligne.getByRole('button', { name: bouton }).first().click()
+          // L'ouverture se place, les replis finissent : deux mesures de suite identiques.
+          let avant = null
+          await expect.poll(async () => {
+            const y = JSON.stringify(await ligne.boundingBox())
+            const pareil = y === avant
+            avant = y
+            return pareil
+          }, { intervals: [400] }).toBe(true)
+          const etat = await horsEcran(ligne)
+          expect(etat.hors, `${nom} : champ, libellé ou confirmation hors de l’écran`).toEqual([])
+          mesurees += etat.mesurees > 0 ? 1 : 0
+        }
+        // Une ouverture sans champ (réponse envoyée directement) ne compte pas ; la plupart en ont.
+        expect(mesurees, 'ouvertures mesurées').toBeGreaterThanOrEqual(10)
+      })
+    }
+  }
+
   base('L5S-155 pendant l’appel : script entier ouvert, composer et noter sans défiler, aucun doré', async ({ page }) => {
     await monter(page, '/crm/relances')
     await poser(page)

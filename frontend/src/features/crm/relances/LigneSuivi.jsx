@@ -1,5 +1,5 @@
-import { placerALecran } from './placerALecran'
-import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { libelleDe, placerALecran, usePlacerFormulaires } from './placerALecran'
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { MessageCircle, Phone, Mail } from 'lucide-react'
 import PastilleRetard from '../signes/PastilleRetard'
 import SigneEtat from './SigneEtat'
@@ -256,11 +256,16 @@ export default function LigneSuivi(props) {
   // N1 — une issue touchée dans le panneau d'appel ouvre son formulaire : il se place ENTIER à l'écran, une fois
   // ouvert puis une fois le script replié (deux passes : le même résultat dans tous les moteurs).
   const placerRef = useRef(false)
+  // B1 — toute autre ouverture de la ligne (réponses, Perdu, Ne plus me contacter, Reporter, Confier, note…) suit
+  // la même règle : entière à l'écran, entre l'en-tête et la barre d'onglets.
+  const issueEnCours = useCallback(() => placerRef.current, [])
+  usePlacerFormulaires(racine, issueEnCours)
   useEffect(() => {
     if (!placerRef.current || !ouvert || suite.length) return undefined
     const placer = () => {
       const champs = dessous.current?.querySelectorAll('input, textarea, select')
-      if (champs?.length) placerALecran(champs[0].closest('label, .cs-champ') ?? champs[0], dessous.current)
+      // M1 — le libellé du premier champ compte : il ne reste pas sous l'en-tête.
+      if (champs?.length) placerALecran(libelleDe(champs[0], dessous.current) ?? champs[0], dessous.current)
     }
     const minuteries = [setTimeout(placer, 0), setTimeout(() => { placerRef.current = false; placer() }, 300)]
     return () => minuteries.forEach(clearTimeout)

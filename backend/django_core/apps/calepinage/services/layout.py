@@ -639,6 +639,7 @@ def enregistrer_layout(calepinage, roof_layout, *, user=None,
     from apps.ventes.services import layout_hash
 
     from .besoin_auto import document_a_ranger, sans_besoin_automatique
+    from .chaud_de_pose import pose_recomposee
     from .versions import enregistrer_version
 
     if calepinage is None or not getattr(calepinage, 'pk', None):
@@ -711,6 +712,9 @@ def enregistrer_layout(calepinage, roof_layout, *, user=None,
 
             inchange = derniere_version(calepinage) is not None
 
+        if not calepinage.chaines_a_la_pose and pose_recomposee(ancien_layout, roof_layout):
+            calepinage.chaines_a_la_pose = True
+            champs.append('chaines_a_la_pose')
         calepinage.roof_layout = roof_layout
         calepinage.layout_hash = nouvelle
         if resultat is not None:

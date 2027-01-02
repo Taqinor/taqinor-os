@@ -173,13 +173,13 @@ export const PRODUCTION_PAS_ENCORE_CALCULEE = 'Production pas encore calculée p
 const calculVivant = (resultat, chiffrage) => resultat?.simulation_automatique?.en_cours === true
   || resultat?.conception?.en_recalcul === true || calculEnCours(chiffrage)
 
-/** La pilule de la carte bleu nuit : « Estimation », comme la maquette, même pour le P50 de l'étape Résultats — devant le client, une
-    production simulée en reste une (ACAL1837, fondateur, 28/12/2026 ; l'atelier garde « Simulation à jour ») ; avant un résultat complet (jamais simulé, périmé, en cours, incomplet),
-    « Estimation de la pose » — D-ACAL-88 (réponse `estimation_pose` : « l'estimation de la pose, dite « estimation de la
-    pose » »). */
+/** La pilule de la carte bleu nuit : « Estimation », comme la maquette, dans TOUS les états (D-ACAL-419, fondateur, 28/12/2026) — le P50 de
+    l'étape Résultats (devant le client, une production simulée en reste une ; l'atelier garde « Simulation à jour ») comme la production de
+    la conception avant un résultat complet (jamais simulé, périmé, incomplet). Ce qui distingue les deux est dit SOUS la carte : « Simulée
+    sur votre toit… » ou « Estimation de la pose… » (D-ACAL-88), et par l'unité (« kWh la première année » / « kWh par an »). */
 export const ETIQUETTE_SIMULATION = 'Estimation'
 export const ETIQUETTE_PARTIELLE = 'Simulation partielle' // lot 69 (P95-12) — des panneaux câblés manquent au calcul
-export const ETIQUETTE_ESTIMATION = 'Estimation de la pose'
+export const ETIQUETTE_ESTIMATION = 'Estimation'
 
 /** Lot 23 — la simulation de l'étape Résultats est-elle celle de CE document ? À jour et complète (LE sélecteur de l'étape,
     `etatSimulation`) et comptant les panneaux dessinés : sinon ce n'est pas la pose montrée au client. */
