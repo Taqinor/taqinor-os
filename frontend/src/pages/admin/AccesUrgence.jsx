@@ -11,6 +11,7 @@ import {
 import { ErreurChargementReessayer } from '../../ui/ChargementPage'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { isPortalUser } from '../../features/portail/portalScope'
+import { peutSeConnecter } from './etatCompte'
 import { nomDe } from './roleReserveDirecteur'
 
 const DUREES = [['30', '30 minutes'], ['60', '1 heure'], ['240', '4 heures'], ['1440', '24 heures']]
@@ -55,7 +56,7 @@ export default function AccesUrgence() {
   const { octrois, comptes } = lecture
   const nom = (id) => { const c = comptes.find((x) => x.id === id); return c ? nomDe(c) : 'Compte supprimé' }
   // D-CHL5-73 — jamais à soi-même. Règle serveur : `apps/identity/breakglass.py` (403 `acces_urgence_soi_meme`).
-  const choix = comptes.filter((c) => c.is_active && !isPortalUser(c) && String(c.id) !== String(monId))
+  const choix = comptes.filter((c) => peutSeConnecter(c) && !isPortalUser(c) && String(c.id) !== String(monId))
 
   const donner = async (e) => {
     e.preventDefault()

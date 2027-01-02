@@ -344,6 +344,8 @@ describe('UsersManagement — DataTable (J145)', () => {
     ['Administrateur, super-administrateur', ['roles_gerer'], [DIRECTEUR, SUPER], 'racine', /Seul un Directeur désactive/],
     ['Directeur, dernier actif', ['roles_gerer', 'passe_outre_directeur'],
       [DIRECTEUR, { ...SUPER, is_active: false }], 'patron', /dernier Directeur actif/],
+    ['Directeur, l’autre a une fin d’accès', ['roles_gerer', 'passe_outre_directeur'],
+      [DIRECTEUR, { ...SUPER, acces_jusquau: '2099-01-31' }], 'patron', /dernier Directeur actif/],
     ['Directeur, un autre reste', ['roles_gerer', 'passe_outre_directeur'], [DIRECTEUR, SUPER], 'patron', null],
   ])('%s : désactivation éteinte avec sa raison, ou permise', async (_cas, permissions, comptes, nom, raison) => {
     compteMock.actuel = { role: 'admin', role_nom: 'Administrateur', permissions }
@@ -1299,6 +1301,14 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     const { container } = renderPage()
     expect((await ligneDe(container, 'nour')).getByText(/^Accès terminé le 31/)).toBeInTheDocument()
     expect((await ligneDe(container, 'ali')).getByText(/^Actif jusqu'au 31/)).toBeInTheDocument()
+  })
+
+  it('TR-76 : une personne dont l’accès est terminé n’est plus proposée comme responsable', async () => {
+    const { user, fiche } = await ouvrirFiche([USERS[0], NOUR, { ...NOUR, id: 21, username: 'ali', first_name: 'Ali', acces_jusquau: '2026-01-31' },
+      { ...NOUR, id: 22, username: 'sara', first_name: 'Sara', acces_jusquau: '2099-01-31' }])
+    await user.click(within(fiche).getByRole('combobox', { name: 'Responsable direct' }))
+    expect(await screen.findByRole('option', { name: /Sara/ })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Ali/ })).toBeNull()
   })
 
   it('TR-36 : « Bloqué jusqu’à », puis Débloquer depuis la ligne', async () => {

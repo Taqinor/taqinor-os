@@ -58,7 +58,8 @@ export const RAISON_PROPRE_COMPTE = 'Vous ne pouvez pas désactiver votre propre
 export const raisonCompteGarde = (compte, estDirecteur, comptes) => {
   if (!compte || !porteLeDirecteur(compte)) return null
   if (!estDirecteur) return RAISON_SORTIE_RESERVE
-  const unAutre = comptes.some((c) => c.id !== compte.id && c.is_active && porteLeDirecteur(c))
+  // Un Directeur dont l'accès a une fin ne compte pas (serveur : `directeurs_actifs`).
+  const unAutre = comptes.some((c) => c.id !== compte.id && c.is_active && !c.acces_jusquau && porteLeDirecteur(c))
   return compte.is_active && !unAutre ? RAISON_DERNIER_DIRECTEUR : null
 }
 

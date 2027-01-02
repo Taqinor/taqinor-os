@@ -10,7 +10,7 @@ import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { frenchError } from '../../lib/frenchError'
 import CeQuePeutFaire from './CeQuePeutFaire'
 import EcartDeDroits from './EcartDeDroits'
-import { derniereConnexion, heureDuBlocage, sorteExterne } from './etatCompte'
+import { derniereConnexion, heureDuBlocage, peutSeConnecter, sorteExterne } from './etatCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
 import {
   isAdminRole, motDePasseReserve, nomDe, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE,
@@ -239,7 +239,7 @@ export default function FichePersonne({
           <ChampChoix id="edit-supervisor" label="Responsable direct" valeur={form.supervisor}
             hint="Recalculé quand la personne entre dans une équipe ou change de fonction."
             choix={comptes.filter((u) => u.id !== compte.id && !isPortalUser(u)
-              && (u.is_active || u.id === compte.supervisor)).map((u) => [u.id, nomDe(u)])}
+              && (peutSeConnecter(u) || u.id === compte.supervisor)).map((u) => [u.id, nomDe(u)])}
             onChange={(v) => poser({ supervisor: v })} />
           </>}
         </FormSection>

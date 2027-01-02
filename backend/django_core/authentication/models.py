@@ -447,14 +447,16 @@ class CustomUser(AbstractUser):
 
     @staticmethod
     def admins_actifs_qs(company):
-        """Utilisateurs actifs ayant le rôle propriétaire/admin d'une société.
+        """Ceux qui peuvent se connecter et ont le rôle propriétaire/admin.
 
         Couvre les deux modèles de rôle : FK Role avec 'roles_gerer', et le
         legacy role_legacy='admin'. Sert à empêcher la suppression/rétrogradation
         du DERNIER propriétaire.
         """
         from django.db.models import Q
-        qs = CustomUser.objects.filter(is_active=True)
+
+        from .selectors import peuvent_se_connecter
+        qs = peuvent_se_connecter()
         if company is not None:
             qs = qs.filter(company=company)
         return qs.filter(

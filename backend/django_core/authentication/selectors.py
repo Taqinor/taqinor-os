@@ -79,9 +79,31 @@ def active_company_ids():
 
 
 def peut_se_connecter(user):
-    """TR-76 — la règle de connexion : compte actif, accès pas terminé. Lue par
-    simplejwt (``USER_AUTHENTICATION_RULE``) et à chaque requête."""
+    """TR-76 — cette personne peut-elle se connecter aujourd'hui ? LA règle
+    publique : compte actif, dernier jour d'accès pas passé. Lue par simplejwt
+    (``USER_AUTHENTICATION_RULE``), à chaque requête, et par tout module qui
+    écrit à quelqu'un ou lui confie un travail. Pour une liste :
+    ``peuvent_se_connecter``.
+
+    Un compte bloqué après des mots de passe faux reste vrai : ce blocage finit
+    toujours seul (``password_policy.bloque_jusqua``). Un invité qui n'a pas
+    encore choisi son mot de passe aussi : son accès est ouvert."""
     return user is not None and user.is_active and not user.acces_termine
+
+
+def peuvent_se_connecter(comptes=None):
+    """``peut_se_connecter`` en requête : ceux de ``comptes`` (tous par défaut)
+    dont l'accès est ouvert. Sur une relation :
+    ``filter(responsable__in=peuvent_se_connecter())``."""
+    from django.db.models import Q
+    from django.utils import timezone
+
+    from authentication.models import CustomUser
+    if comptes is None:
+        comptes = CustomUser.objects.all()
+    return comptes.filter(
+        Q(acces_jusquau__isnull=True) | Q(acces_jusquau__gte=timezone.localdate()),
+        is_active=True)
 
 
 def oublier_appareils_retenus(user, sauf=''):
