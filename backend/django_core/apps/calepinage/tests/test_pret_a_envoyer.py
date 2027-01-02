@@ -238,7 +238,7 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(verdict['etat'], 'a_regler')
         # ACAL1539 : « À compléter » seul — le détail des motifs est au Verdict.
         self.assertEqual(verdict['valeur_texte'], 'À compléter')
-        self.assertEqual(len(controles), 9)  # R5C-N3 : + courant_entree
+        self.assertEqual(len(controles), 10)  # R5C-N3 : + courant_entree ; D-ACAL-422 : + tension_demarrage
 
     def test_materiel_designe_dit_la_conception_en_recalcul(self):
         """Lot 69, ACAL2155 — même source que le badge « en recalcul » : une information « provisoire »,

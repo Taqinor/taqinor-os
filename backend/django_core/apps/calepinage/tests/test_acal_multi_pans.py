@@ -710,11 +710,80 @@ class ListeDuChaudDeLaPoseTest(BaseApiCalepinage):
         lignes, fin = self._lister(self.AIR, commande='lister_calepinages_cablage_a_la_main', **demarre)
         self.assertEqual([{cle: li[cle] for cle in (
             'calepinage', 'chaines_automatiques', 'chaines_cablees', 'verdict_automatique', 'verdict_cablage',
-            'verdict_change', 'production_change', 'sous_le_demarrage', 'demarrage_v', 'motif')} for li in lignes], [{
+            'verdict_change', 'production_change', 'controle_demarrage', 'demarrage_v', 'motif')} for li in lignes], [{
                 'calepinage': str(touche.pk), 'chaines_automatiques': '8', 'chaines_cablees': '4+4',
                 'verdict_automatique': 'conforme', 'verdict_cablage': 'alerte', 'verdict_change': 'oui',
-                'production_change': 'oui', 'sous_le_demarrage': 'oui', 'demarrage_v': '200.0', 'motif': ''}])
+                'production_change': 'oui', 'controle_demarrage': 'alerte', 'demarrage_v': '200.0', 'motif': ''}])
         self.assertIn('4 calepinage(s) lu(s), 1 câblé(s) à la main changerai(en)t', fin)
+
+    def _servi(self, calepinage, **onduleur):
+        """``(contrôles servis par resultat/, lignes « prêt à envoyer » des contrôles électriques)``, chacun par code ;
+        la ligne ``None`` porte ``pret`` (même calcul que la route, sans la carte de compatibilité du catalogue)."""
+        from apps.calepinage.services import pret_a_envoyer as P
+
+        with self._site(self.AIR, **onduleur):
+            servi = self.api.get('/api/django/calepinage/calepinages/%d/resultat/' % calepinage.pk)
+            envoi = P.agreger(Calepinage.objects.get(pk=calepinage.pk), (P.controles_electriques,))
+        self.assertEqual(servi.status_code, 200, servi.content[:300])
+        return ({v['code']: v for v in servi.data['electrique']['verdicts']},
+                {None: envoi['pret'], **{li['code']: li for li in envoi['controles']}})
+
+    def test_d_acal_422_resultat_sert_le_controle_de_demarrage_sur_le_cablage_dessine(self):
+        """D-ACAL-420 / 422 — 8 panneaux câblés à la main en 2 chaînes de 4, onduleur qui démarre à 200 V :
+        ``resultat/`` juge le câblage dessiné (140,8 V) et sert un sixième contrôle « tension de démarrage » en
+        alerte ; le devis n'est plus prêt à envoyer. Le même dossier en câblage automatique reste conforme ; un
+        devis signé garde ses contrôles, jugés sur l'automatique."""
+        demarre = {'v_demarrage_v': 200.0}
+        touche, automatique, signe = (self._calepinage(8, False) for _ in range(3))
+        for calepinage in (touche, signe):
+            self._cable_en_chaines_de(calepinage, 4, **demarre)
+        Calepinage.objects.filter(pk=signe.pk).update(devis=Devis.objects.create(
+            company=self.company, client=self.client_a, statut='accepte', reference='DEV-202612-8994'))
+        verdicts, lignes = self._servi(touche, **demarre)
+        self.assertEqual(list(verdicts), ['voc_cold_under_vmax', 'vmp_cold_under_mppt_max', 'vmp_hot_over_mppt_min',
+                                          'vmp_hot_over_demarrage', 'courant_par_entree_mppt', 'ratio_dc_ac'])
+        demarrage = verdicts['vmp_hot_over_demarrage']
+        self.assertEqual((demarrage['conforme'], demarrage['bloquant'], demarrage['source']), (False, False, 'fiche'))
+        self.assertIn('140,8 V', demarrage['detail'])
+        self.assertIn('tension de démarrage de l’onduleur (200,0 V)', demarrage['detail'])
+        self.assertIn('140,8 V', verdicts['vmp_hot_over_mppt_min']['detail'])  # le câblage dessiné, plus les 281,5 V
+        self.assertEqual((lignes['tension_demarrage']['etat'], lignes[None]), ('a_regler', False))
+        self.assertIn('risque de ne pas démarrer', lignes['tension_demarrage']['cause'])
+        for calepinage in (automatique, signe):
+            verdicts, lignes = self._servi(calepinage, **demarre)
+            self.assertIs(verdicts['vmp_hot_over_demarrage']['conforme'], True, calepinage.pk)
+            self.assertIn('281,5 V', verdicts['vmp_hot_over_mppt_min']['detail'])
+            self.assertEqual(lignes['tension_demarrage']['etat'], 'ok')
+        # Sans tension de démarrage sur la fiche : le contrôle le dit, jamais un vert ni une alerte inventée.
+        verdicts, lignes = self._servi(automatique)
+        self.assertIsNone(verdicts['vmp_hot_over_demarrage']['conforme'])
+        self.assertEqual(lignes['tension_demarrage']['etat'], 'info')
+
+    def test_d_acal_420_resultat_juge_les_chaines_dessinees_sur_un_second_pan(self):
+        """Deux pans de 6 panneaux : le second redessiné à la main en trois chaînes de 2. ``resultat/`` servait
+        encore « conforme » (lu sur l'automatique) ; il juge maintenant les chaînes dessinées, pan par pan."""
+        from apps.calepinage.services.electrique import conception_du_calepinage, enregistrer_entree
+        from apps.calepinage.services.tensions_chaines import conception_cablee, imposee_et_refus
+
+        zones = [_zone(1, 6), _zone(2, 6)]
+        for zone in zones:
+            zone['geometry'].pop('family', None)
+            zone['geometry']['flush'] = False
+        calepinage = Calepinage.objects.create(company=self.company, client=self.client_a, roof_layout=_layout(*zones))
+        with self._site(self.AIR):
+            table = affectation(conception_du_calepinage(calepinage)[0])
+            second = [li['module'] for li in table if li['pan'] == 'PAN-2']
+            self.assertEqual(len(second), 6)
+            cablage = [{'module': li['module'], 'chaine': 1, 'mppt': 1} for li in table if li['pan'] == 'PAN-1']
+            cablage += [{'module': m, 'chaine': 2 + i // 2, 'mppt': 2} for i, m in enumerate(second)]
+            enregistrer_entree(calepinage, {'affectation_manuelle': cablage})
+            conception, _materiel, donnees, _document = conception_du_calepinage(calepinage)
+            cablee = conception_cablee(conception, imposee_et_refus(donnees['affectation_manuelle'])[0])
+        self.assertEqual(sorted(c.nb_modules for c in cablee.resultat.chaines), [2, 2, 2, 6])
+        verdicts, lignes = self._servi(calepinage)
+        self.assertIs(verdicts['vmp_hot_over_mppt_min']['conforme'], False)
+        self.assertIn('70,4 V', verdicts['vmp_hot_over_mppt_min']['detail'])
+        self.assertIs(lignes[None], False)
 
 
 class CommandesListerSansRelanceTest(SimpleTestCase):

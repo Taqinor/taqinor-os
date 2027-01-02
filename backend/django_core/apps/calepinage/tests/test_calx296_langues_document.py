@@ -152,7 +152,8 @@ class SyntheseEnAnglaisTest(unittest.TestCase):
         res = dict(resultat(), validation={'motif': validation.MOTIF_PLUSIEURS_ORIENTATIONS},
                    autoconsommation={'motif_absence': autoconsommation.MOTIF_SANS_COURBE},
                    electrique={'verdicts': [{'code': 'courant_par_entree_mppt', 'conforme': False,
-                                             'libelle': servies[3]}]})
+                                             'libelle': dict(electrique.VERDICTS_DE_CHAINE)[
+                                                 'courant_par_entree_mppt']}]})
         fr, en = (synthese.html_de_section({'resultat': res, 'langue': langue}) for langue in ('fr', 'en'))
         for texte in ('Current per MPPT input below', 'several orientations', 'Self-consumption is not calculated'):
             self.assertIn(texte, en)
