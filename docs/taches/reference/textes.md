@@ -306,7 +306,8 @@ lecture seule, puce « {libellé de l'agenda} », journée entière dans « Tout
 R2-112) ; ⋯ → « Planifier ma semaine » · « Mes agendas » (§2.20) ; échec : bandeau §2.20 ;
 aucun agenda : « Ajoute ton agenda pour voir tes rendez-vous ici. » [Mes agendas]. Lecture en échec : bandeau
 « Pas à jour · {HH:MM} » [Réessayer] (§2.2) ; au premier échec, rien n'étant encore lu, « Pas à jour » seul, sans grille.
-Volet « À placer » : trois groupes « Aujourd'hui ({n}) » · « À revoir ({n}) » · « Mes projets ({n}) » (puis « ● {projet} ({n})
+Volet « À placer » : trois groupes « Aujourd'hui ({n}) » · « À revoir ({n}) » · « Mes projets ({n}) » (« À revoir » porte aussi
+toute tâche à faire dont le jour prévu est passé, dite « prévue {jour} » ; « Tout est placé » ne se lit que s'il n'en reste aucune) (puis « ● {projet} ({n})
 », chaque tâche avec sa durée « 30 min », « 1 h ») — au bureau, en tête, « Sans heure ({n}) » (les tâches sans heure d'un
 autre jour que le jour courant, R2-110) ; aides « Touche un créneau pour {titre} » (Jour) et, au pied, « Glisse une
 tâche sur un créneau pour lui donner une heure. » au bureau, « Touche une tâche, puis un créneau. » sur iPhone (R2-105) ;

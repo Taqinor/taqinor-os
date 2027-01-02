@@ -117,6 +117,14 @@ class AgendaTests(TestCase):
         ids = [i['id'] for i in self.periode()['a_placer']]
         self.assertEqual(ids, [sans.pk, a_revoir.pk])
 
+    def test_a_placer_les_jours_passes_non_faits(self):
+        """C27 — prévue il y a 3 jours, pas faite : à placer, une seule fois, et elle dit son jour."""
+        passee = self.tache(jour_prevu=self.jour(-3), heure_debut=datetime.time(9, 0))
+        vieille = self.tache(jour_prevu=self.jour(-9))
+        rendu = self.periode(du=self.jour(7).isoformat(), au=self.jour(13).isoformat())
+        self.assertEqual([i['id'] for i in rendu['a_placer']], [vieille.pk, passee.pk])
+        self.assertTrue(rendu['a_placer'][1]['explication'].startswith('prévue '))
+
     def test_projet_d_un_autre_404(self):
         autre = fabriques.compte(self.societe, nom='u2')
         self.periode(statut=404, projet=str(fabriques.projet(autre).pk))
