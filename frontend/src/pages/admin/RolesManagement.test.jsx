@@ -450,19 +450,28 @@ describe('RolesManagement — un rôle en clair (lot 5)', () => {
       ['Voir les prix d\'achat et les marges', 'Voir et modifier les salaires', 'Emporter des données en fichier']))
   })
 
-  it('« Lecture seule » dit les données sensibles qu’il ouvre et n’ouvre pas la modification des salaires', async () => {
+  it('« Lecture seule » laisse décoché ce qui est sensible ; coché exprès, le résumé le nomme', async () => {
+    const SENSIBLES = ['prix_achat_voir', 'marge_voir', 'cpq_marge_voir', 'ao_rentabilite_voir',
+      'cout_non_qualite_voir', 'salaires_voir', 'paie_voir', 'journal_activite_voir']
     const user = userEvent.setup()
     rolesApiMock.getRoles.mockResolvedValue({ data: [LIVRE] })
+    rolesApiMock.createRole.mockResolvedValue({ data: {} })
     rolesApiMock.getPermissionsDisponibles.mockResolvedValue({ data: {
-      permissions: ['crm_voir', 'crm_creer', 'prix_achat_voir', 'marge_voir', 'salaires_voir'] } })
+      permissions: ['crm_voir', 'crm_creer', 'crm_export', 'prix_vente_voir', 'client_pii_voir', ...SENSIBLES] } })
     renderPage()
     await user.click(await screen.findByRole('button', { name: /Nouveau rôle/ }))
     await user.click(screen.getByRole('button', { name: 'Lecture seule' }))
     const bloc = (titre) => within(within(screen.getByRole('region', { name: 'Ce que ce rôle permet' }))
       .getByRole('heading', { name: titre }).closest('section'))
-    expect(bloc('Voit').getByText("Les prix d'achat et les marges")).toBeInTheDocument()
-    expect(bloc('Voit').getByText("L'indicateur de marge")).toBeInTheDocument()
+    expect(bloc('Voit').getByText('Les prix de vente')).toBeInTheDocument()
+    expect(bloc('Voit').getByText('Les coordonnées des clients')).toBeInTheDocument()
+    expect(bloc('Voit').queryByText("Les prix d'achat et les marges")).toBeNull()
     expect(bloc('Ne fait jamais').getByText('Voir et modifier les salaires')).toBeInTheDocument()
+    expect(bloc('Ne fait jamais').getByText('Emporter des données en fichier')).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Nom du rôle/), 'Lecteur')
+    await user.click(screen.getByRole('button', { name: 'Créer le rôle' }))
+    await waitFor(() => expect(rolesApiMock.createRole).toHaveBeenCalled())
+    expect([...rolesApiMock.createRole.mock.calls[0][0].permissions].sort()).toEqual(['client_pii_voir', 'crm_voir', 'prix_vente_voir'])
   })
 
   it('un nom refusé se lit sous son champ, ici comme au retour du serveur', async () => {

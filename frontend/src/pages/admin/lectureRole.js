@@ -22,6 +22,10 @@ const SENSIBLES = [
   ['paie_voir', 'Les bulletins de paie'],
   ['journal_activite_voir', 'Le journal d\'activité de chacun'],
 ]
+/** REP-2 (décidé le 02/01/2027) — « Lecture seule » les laisse décochés : prix d'achat, marges,
+   salaires, paie, journal se cochent un par un, exprès (les exports aussi : ils ne sont pas une lecture). */
+const LECTURE_ORDINAIRE = ['prix_vente_voir', 'client_pii_voir']
+export const estSensible = (code) => !LECTURE_ORDINAIRE.includes(code) && SENSIBLES.some(([c]) => c === code)
 const EXPORTS = [
   ['crm_export', 'clients'], ['ventes_export', 'devis et factures'], ['installation_export', 'chantiers'],
   ['stock_export', 'stock'], ['sav_export', 'tickets'], ['reporting_export', 'rapports'],

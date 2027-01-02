@@ -14,7 +14,7 @@ import DroitsDuRole from './DroitsDuRole'
 import EcartDeDroits from './EcartDeDroits'
 import { PERMISSION_GROUPS, enListe, nomDuDroit } from './droitsParDomaine'
 import { compteDesPorteurs } from './etatCompte'
-import { rolePresqueIdentique } from './lectureRole'
+import { estSensible, rolePresqueIdentique } from './lectureRole'
 import { Resume } from './RoleEnClair'
 import { nomDuRole } from '../../lib/nomDuRole'
 
@@ -105,9 +105,9 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
   }, [affichables])
 
   // ODY26 — « Lecture seule » ne coche que des droits d'action : un `app_<clé>_voir` restreint.
-  // `salaires_voir` écrit aussi : « rien ne se modifie » serait faux.
+  // Une donnée sensible se coche une par une, jamais par ce bouton (`estSensible`).
   const lectureSeule = () => setPermissions(
-    affichables.filter((c) => c.endsWith('_voir') && c !== 'salaires_voir' && !isAppVisibilityPermission(c)))
+    affichables.filter((c) => c.endsWith('_voir') && !estSensible(c) && !isAppVisibilityPermission(c)))
   const basculer = (code) => setPermissions((avant) => (
     avant.includes(code) ? avant.filter((c) => c !== code) : [...avant, code]))
   const toutDuDomaine = (codes, prendre) => setPermissions((avant) => (
@@ -180,7 +180,7 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Button type="button" variant="outline" className="min-h-11" onClick={lectureSeule}><Eye /> Lecture seule</Button>
-          <p className="text-[13px] text-muted-foreground">Remplace les cases cochées : tout se voit, même les prix d&apos;achat, les marges et la paie ; rien ne se modifie.</p>
+          <p className="text-[13px] text-muted-foreground">Remplace les cases cochées : tout se lit, rien ne se modifie. Les prix d&apos;achat, les marges, les salaires, la paie, le journal et les exports restent à cocher un par un.</p>
         </div>
         <DroitsDuRole groupes={groupes} permissions={permissions} onChange={basculer} onTout={toutDuDomaine} manques={manques} />
         <DroitsQuiManquent manques={manques} onAjouter={(codes) => toutDuDomaine(codes, true)} />
