@@ -145,7 +145,7 @@ function direPasse(passe, lignes) {
 export default function DispositionSuivi({
   file, lignes = [], entiere = lignes, illisible = false, chargement = false, onOuvrirMessage,
   avant = null, controle = null, equipe = null, resumeControle = null, resumeEquipe = null,
-  bandeau = null, mouvement = null, onFicheModifiee, tete = null, filtres = null, telephone = false,
+  bandeau = null, mouvement = null, onSuite = null, onFicheModifiee, tete = null, filtres = null, telephone = false,
 }) {
   const large = useSyncExternalStore(abonner, estLarge, () => false)
   const fiche = useFicheACote()
@@ -161,6 +161,10 @@ export default function DispositionSuivi({
   const [gesteNeuf, setGesteNeuf] = useState(false)
   const courantes = useRef([])
   useEffect(() => { courantes.current = aFaire(lignes).map((e) => e.id) })
+  // L5S-227 — « Passer » sur la dernière ligne montrée demande la suite ; la ligne qui la suit prend alors la marque.
+  const suite = useRef(onSuite)
+  useEffect(() => { suite.current = onSuite })
+  const attendue = useRef(null)
   if (mouvement !== vu) {
     setVu(mouvement)
     setPasse(null)
@@ -241,6 +245,7 @@ export default function DispositionSuivi({
     // L5S-149 — « Passer » : la marque et le clavier vont à la ligne suivante, aucun appel d'API.
     passer: (id) => {
       const apres = courantes.current.slice(courantes.current.indexOf(id) + 1)[0] ?? null
+      if (apres === null && suite.current) { attendue.current = id; setMarque(id); suite.current(); return }
       setPasse({ id, apres })
       if (apres === null) return
       setMarque(apres)
@@ -297,6 +302,18 @@ export default function DispositionSuivi({
     ligne?.scrollIntoView?.({ block: 'nearest' })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- au geste, puis au départ de la ligne ; jamais quand la marque change ensuite
   }, [mouvement, partie])
+
+  const liaisonPasser = liaison.passer
+  useEffect(() => {
+    const id = attendue.current
+    if (id === null) return
+    const ids = aFaire(lignes).map((e) => e.id)
+    const derniere = ids.at(-1) === id
+    if (derniere && marque === id && onSuite) return
+    attendue.current = null
+    // La personne est partie ailleurs, ou la ligne n'est plus là : on ne lui reprend pas le clavier.
+    if (marque === id && ids.includes(id)) liaisonPasser(id)
+  }, [lignes, marque, onSuite, liaisonPasser])
 
   const racine = useRef(null)
   const [aide, setAide] = useState(false)

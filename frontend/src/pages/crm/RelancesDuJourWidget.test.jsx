@@ -79,7 +79,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     expect(screen.getByText('Haute')).toBeInTheDocument()
     // L'exemple de contrat porte une touche en retard (`overdue: true`).
     expect(screen.getAllByText(/En retard/).length).toBeGreaterThan(0)
-    expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledWith({ scope: 'all' })
+    expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledWith({ scope: 'all', limite: 50 })
   })
 
   it('WhatsApp ouvre la modale avec le message rendu puis marque la touche au clic « Ouvrir WhatsApp »', async () => {
@@ -469,7 +469,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     await ouvrirLaFile()
     fait()
     await waitFor(() => expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalledTimes(1))
-    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { lead: PREMIERE.lead, scope: 'all' }])
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all', limite: 50 }, { lead: PREMIERE.lead, scope: 'all' }])
   })
 
   it('après « Sauter », la seule fiche est relue, pas la file', async () => {
@@ -478,7 +478,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     fireEvent.click(screen.getByRole('button', { name: /Sauter/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledTimes(1))
-    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { lead: PREMIERE.lead, scope: 'all' }])
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all', limite: 50 }, { lead: PREMIERE.lead, scope: 'all' }])
   })
 
   it('après « Reporter », la seule fiche est relue, pas la file', async () => {
@@ -488,7 +488,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: DEMAIN } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.reporterRelanceEtape).toHaveBeenCalledTimes(1))
-    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { lead: PREMIERE.lead, scope: 'all' }])
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all', limite: 50 }, { lead: PREMIERE.lead, scope: 'all' }])
   })
 
   it('après « Ouvrir WhatsApp », la seule fiche est relue, pas la file', async () => {
@@ -499,7 +499,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     expect(await screen.findByText(MESSAGE.message)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
     await waitFor(() => expect(crmApi.whatsappRelanceEtape).toHaveBeenCalledTimes(1))
-    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { lead: PREMIERE.lead, scope: 'all' }])
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all', limite: 50 }, { lead: PREMIERE.lead, scope: 'all' }])
     openSpy.mockRestore()
   })
 
@@ -515,7 +515,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(PREMIERE.id))
     const fiche = { lead: PREMIERE.lead, scope: 'all' }
-    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, fiche, fiche])
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all', limite: 50 }, fiche, fiche])
   })
 })
 

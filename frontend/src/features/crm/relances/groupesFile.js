@@ -7,12 +7,13 @@ export function suitesDeGroupes(lignes, titres = []) {
     const groupe = titres.find((g) => g.cle === ligne.groupe)
     const derniere = suites.at(-1)
     if (derniere && derniere.cle === groupe?.cle) derniere.lignes.push(ligne)
-    else suites.push({ cle: groupe?.cle, titre: groupe?.titre, lignes: [ligne] })
+    else suites.push({ cle: groupe?.cle, titre: groupe?.titre, compte: groupe?.compte, lignes: [ligne] })
   }
   return suites
 }
 
-/** Ce qui se dessine : les groupes repliés gardent leur titre, et `limite` lignes se partagent entre les autres. */
+/** Ce qui se dessine : les groupes repliés gardent leur titre, et `limite` lignes se partagent entre les autres.
+    `compte` : le nombre servi du groupe (null : inconnu ici) ; à défaut, celui de ses lignes. */
 export function aDessiner(suites, limite, replies) {
   let reste = limite
   const vues = []
@@ -21,7 +22,7 @@ export function aDessiner(suites, limite, replies) {
     if (!replie && reste <= 0) break
     const lignes = replie ? [] : suite.lignes.slice(0, reste)
     reste -= lignes.length
-    vues.push({ ...suite, replie, compte: suite.lignes.length, lignes })
+    vues.push({ ...suite, replie, compte: suite.compte === undefined ? suite.lignes.length : suite.compte, chargees: suite.lignes.length, lignes })
   }
   return vues
 }

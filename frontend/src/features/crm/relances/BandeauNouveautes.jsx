@@ -11,7 +11,7 @@ export default function BandeauNouveautes({ ordre, court = false, titree = false
         {avis && (
           <p>
             {nouvelles > 0 && <>{nouvelles} {nouvelles > 1 ? 'nouvelles demandes' : 'nouvelle demande'}. </>}
-            {promis.length === 1 && <>1 rappel promis est dû : <bdi>{promis[0].lead_nom}</bdi>, <bdi dir="ltr">{heureCasa(promis[0].promis_le)}</bdi>.</>}
+            {promis.length === 1 && <>1 rappel promis est dû : {promis[0].lead_nom && <><bdi>{promis[0].lead_nom}</bdi>, </>}<bdi dir="ltr">{heureCasa(promis[0].promis_le)}</bdi>.</>}
             {promis.length > 1 && <>{promis.length} rappels promis sont dus.</>}
           </p>
         )}

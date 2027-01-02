@@ -14,6 +14,8 @@ const suiviApi = {
   poserSuite: (lead, corps) => api.post(`/crm/leads/${lead}/relance/poser-suite/`, corps, SILENCE),
   // L5S-137 — des nombres seulement, aucune ligne : ce qui est arrivé dans la file depuis `depuis`.
   depuisLaLecture: (depuis) => api.get('/crm/relance-etapes/', { params: { scope: 'all', depuis, compte: 1 }, ...SILENCE }),
+  // L5S-227 — la place de chaque étape dans la file entière, sans ses lignes : mener à une ligne pas encore lue.
+  ordreDeLaFile: () => api.get('/crm/relance-etapes/', { params: { scope: 'all', ordre: 1 }, ...SILENCE }),
   absences: () => api.get('/crm/relance-etapes/absences/', SILENCE),
   apercuAbsence: ({ utilisateur, date_debut, date_fin }) => api.get(
     '/crm/relance-etapes/absences/apercu/', { params: { utilisateur, date_debut, date_fin }, ...SILENCE }),

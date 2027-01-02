@@ -103,7 +103,7 @@ describe('« À faire aujourd\'hui » — sélecteur et compteurs du serveur', (
     expect(scopeRadio(`Maintenant (${FILE.maintenant})`)).toHaveAttribute('aria-checked', 'true')
     expect(scopeRadio(`Demain (${FILE.demain})`)).toBeInTheDocument()
     expect(scopeRadio(`7 jours (${FILE.semaine})`)).toBeInTheDocument()
-    expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledWith({ scope: 'all' })
+    expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledWith({ scope: 'all', limite: 50 })
   })
 
   it('L5S-173 autre période : aucun nombre d’avant pendant son chargement, ni après sa panne', async () => {
@@ -620,9 +620,9 @@ const CINQ = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq'].map((n, i) => ({
 }))
 // La file dans sa disposition, comme au cockpit.
 const monterDisposee = (props = {}) => mount({
-  habiller: ({ carte, lignes, entiere, bandeau, mouvement, ouvrirMessage }) => (
+  habiller: ({ carte, lignes, entiere, bandeau, mouvement, ouvrirMessage, onSuite }) => (
     <DispositionSuivi
-      file={carte} lignes={lignes} entiere={entiere} onOuvrirMessage={ouvrirMessage}
+      onSuite={onSuite} file={carte} lignes={lignes} entiere={entiere} onOuvrirMessage={ouvrirMessage}
       bandeau={bandeau} mouvement={mouvement}
     />
   ),
@@ -1227,12 +1227,12 @@ describe('L5S-135 la file en groupes, dans l’ordre servi', () => {
   const groupe = (titre) => screen.getByRole('region', { name: titre })
   const nomsDe = (zone) => [...zone.querySelectorAll('.cs-ligne__nom')].map((n) => n.textContent)
 
-  it('les titres et l’ordre du serveur, le compte des lignes de chaque groupe, la phrase de l’ordre', async () => {
+  it('les titres et l’ordre du serveur, le compte servi de chaque groupe, la phrase de l’ordre', async () => {
     servir(rangees)
     monterDisposee()
     await attendreListe()
     expect(groupes.map((g) => nomsDe(groupe(g.titre)))).toEqual([['Client Un'], ['Client Deux', 'Client Trois'], ['Client Quatre', 'Client Cinq']])
-    expect(within(groupe('En retard')).getByRole('heading')).toHaveTextContent('En retard · 2')
+    expect(within(groupe('En retard')).getByRole('heading')).toHaveTextContent(`En retard · ${groupes[1].compte}`)
     expect(nomsDeLaFile()).toEqual(CINQ.map((e) => e.lead_nom))
     expect(screen.getByText(ordre_phrase)).toBeInTheDocument()
   })
@@ -1262,7 +1262,7 @@ describe('L5S-135 la file en groupes, dans l’ordre servi', () => {
     expect(within(groupe("Aujourd'hui")).queryByRole('button', { expanded: true, name: /Aujourd/ })).toBeNull()
     fireEvent.click(within(groupe('En retard')).getByRole('button', { name: /^En retard/ }))
     expect(within(groupe('En retard')).getByRole('button', { name: /^En retard/ })).toHaveAttribute('aria-expanded', 'false')
-    expect(groupe('En retard')).toHaveTextContent('En retard · 2')
+    expect(groupe('En retard')).toHaveTextContent(`En retard · ${groupes[1].compte}`)
     expect(nomsDeLaFile()).toEqual(['Client Un', 'Client Quatre', 'Client Cinq'])
   })
 
@@ -1273,7 +1273,7 @@ describe('L5S-135 la file en groupes, dans l’ordre servi', () => {
     fireEvent.click(within(groupe('En retard')).getByRole('button', { name: /^En retard/ }))
     expect(nomsDeLaFile()).toEqual([])
     expect(screen.queryByTestId('file-filtre-vide')).toBeNull()
-    expect(groupe('En retard')).toHaveTextContent('En retard · 1')
+    expect(groupe('En retard')).toHaveTextContent(`En retard · ${groupes[1].compte}`)
   })
 
   it('un serveur sans groupes, ou une autre période : une seule liste, sans titre ni phrase', async () => {
@@ -1672,5 +1672,286 @@ describe('L5S-189 — « Pas sur WhatsApp » dans la file du cockpit', () => {
     choisir('Confirmer')
     await waitFor(() => expect(crmApi.marquerRelanceEtapeFait.mock.calls)
       .toEqual([[message.id, { outcome: 'non_joint', note: 'Pas sur WhatsApp' }]]))
+  })
+})
+
+/* L5S-227 / L5S-136 — la file par pages. Un petit serveur au contrat `ajout_l5s074_pages` : 120 étapes, deux types de
+   gestes, trois groupes, des suites servies une fois par type. */
+describe('L5S-227 la file par pages', () => {
+  const canalServi = (e) => (e.canal === 'whatsapp' ? 'message' : 'appel')
+  const GROUPES = [['client_attend', 'Le client nous attend', 2], ['en_retard', 'En retard', 70], ['aujourd_hui', "Aujourd'hui", 48]]
+  let toutes, pages, refuser
+  const fichier = () => ({
+    ...FILE, maintenant: toutes.length, canaux: { appel: toutes.filter((e) => e.canal === 'appel').length, message: toutes.filter((e) => e.canal !== 'appel').length, tache: 0, email: 0 },
+    groupes: GROUPES.map(([cle, titre]) => ({ cle, titre, compte: toutes.filter((e) => e.groupe === cle).length })),
+  })
+  const servirPage = ({ limite, curseur, canal }) => {
+    // Le curseur est un rang dans la file : il reste lisible quand sa ligne est partie.
+    const voulues = toutes.filter((e) => (!canal || canalServi(e) === canal) && (!curseur || e.rang > Number(curseur)))
+    const page = voulues.slice(0, limite)
+    return {
+      data: {
+        count: toutes.length, file: fichier(), curseur_suivant: voulues.length > limite ? String(page.at(-1).rang) : null,
+        suites_par_type: { contact_appel: APPEL.suites },
+        results: page.map((e) => Object.fromEntries(Object.entries({ ...e, suites_ref: 'contact_appel' }).filter(([cle]) => !['suites', 'rang'].includes(cle)))),
+      },
+    }
+  }
+  const etape = (i, plus = {}) => ({
+    ...APPEL, id: 9000 + i, lead: 8000 + i, rang: i, lead_nom: `Fiche ${i}`, promis_le: null,
+    groupe: i <= 2 ? 'client_attend' : i <= 72 ? 'en_retard' : 'aujourd_hui', canal: i % 10 === 0 ? 'whatsapp' : 'appel', ...plus,
+  })
+  const rangs = (de, a) => Array.from({ length: a - de + 1 }, (_, i) => `Fiche ${de + i}`)
+  const demandes = () => crmApi.getRelanceEtapesDues.mock.calls.map(([p]) => p)
+  const voirSuite = () => fireEvent.click(screen.getByRole('button', { name: /^Voir les \d+ suivantes$/ }))
+  const attendreLignes = (n) => waitFor(() => expect(nomsDeLaFile()).toHaveLength(n))
+  const groupe = (titre) => screen.getByRole('region', { name: titre })
+  const repondre = (e, nom) => fireEvent.click(within(ligne(e)).getByRole('button', { name: nom }))
+  const traiter = (nom) => {
+    const etapeDe = toutes.find((e) => e.lead_nom === nom)
+    cliquer(etapeDe, 'Fait')
+    repondre(etapeDe, etapeDe.canal === 'appel' ? 'Client joint' : 'Le client a répondu')
+    repondre(etapeDe, 'Confirmer')
+  }
+  const rendreApres = (id, ajouts = []) => {
+    crmApi.marquerRelanceEtapeFait.mockImplementation(async () => {
+      toutes = toutes.filter((e) => e.id !== id)
+      ajouts.forEach((a) => { toutes = [...toutes, a.ligne].sort((a1, b1) => a1.rang - b1.rang) })
+      return { data: { id, file: { lignes_retirees: [id], lignes_ajoutees: ajouts, comptes: { ...fichier(), count: toutes.length } } } }
+    })
+  }
+
+  beforeEach(() => {
+    toutes = Array.from({ length: 120 }, (_, i) => etape(i + 1))
+    window.sessionStorage.clear() // le brouillon d'une réponse vit d'un essai à l'autre
+    pages = 0
+    refuser = false
+    crmApi.getRelanceEtapesDues.mockImplementation(async (p) => {
+      if (p.lead) return { data: { count: 1, results: toutes.filter((e) => e.lead === p.lead).map((e) => ({ ...e, groupe: undefined })), file: fichier() } }
+      pages += 1
+      if (refuser) throw new Error('réseau')
+      return servirPage(p)
+    })
+  })
+
+  it('L5S-136 50 lignes à l’ouverture en UNE lecture de 50, puis la suite au bouton, sans doublon ni oubli', async () => {
+    monterDisposee()
+    await attendreLignes(50)
+    await act(async () => {})
+    expect(demandes()).toEqual([{ scope: 'all', limite: 50 }])
+    voirSuite()
+    await attendreLignes(100)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 20 suivantes' }))
+    await attendreLignes(120)
+    expect(nomsDeLaFile()).toEqual(rangs(1, 120))
+    expect(demandes().slice(1)).toEqual([{ scope: 'all', limite: 50, curseur: '50' }, { scope: 'all', limite: 50, curseur: '100' }])
+    expect(screen.queryByRole('button', { name: /^Voir l/ })).toBeNull()
+  })
+
+  it('les nombres des pastilles et des groupes sont ceux de la file entière, pas ceux de la page', async () => {
+    mount()
+    await attendreLignes(50)
+    expect(['Tout (120)', 'Appels (108)', 'Messages (12)'].map((n) => filtreRadio(n))).toHaveLength(3)
+    expect(groupe('En retard')).toHaveTextContent('En retard · 70')
+    expect(screen.queryByRole('region', { name: "Aujourd'hui" })).toBeNull()
+  })
+
+  it('chaque ligne retrouve ses suites, servies une fois par type', async () => {
+    mount()
+    await attendreLignes(50)
+    cliquer(toutes[0], 'Fait')
+    choisir('Client joint')
+    expect(screen.getByTestId('suite-reponse')).toHaveTextContent('Prochaine étape, demain')
+  })
+
+  it('un filtre demande SES lignes au-delà de la page, et « Tout » retrouve la sienne', async () => {
+    mount()
+    await attendreLignes(50)
+    fireEvent.click(filtreRadio('Messages (12)'))
+    await attendreLignes(12)
+    expect(nomsDeLaFile()).toEqual(Array.from({ length: 12 }, (_, i) => `Fiche ${(i + 1) * 10}`))
+    expect(demandes().at(-1)).toEqual({ scope: 'all', limite: 50, curseur: '50', canal: 'message' })
+    fireEvent.click(filtreRadio('Tout (120)'))
+    expect(nomsDeLaFile()).toEqual(rangs(1, 50))
+    voirSuite()
+    await attendreLignes(100)
+    expect(nomsDeLaFile()).toEqual(rangs(1, 100))
+  })
+
+  it('un filtre dont aucune ligne n’est encore lue ne dit jamais « aucun » : il attend, puis les montre', async () => {
+    toutes = Array.from({ length: 120 }, (_, i) => etape(i + 1, { canal: i < 100 ? 'appel' : 'whatsapp' }))
+    mount()
+    await attendreLignes(50)
+    fireEvent.click(filtreRadio('Messages (20)'))
+    expect(screen.queryByTestId('file-filtre-vide')).toBeNull()
+    expect(screen.getByTestId('file-chargement')).toBeInTheDocument()
+    await attendreLignes(20)
+    expect(nomsDeLaFile()).toEqual(rangs(101, 120))
+  })
+
+  it('replier « En retard » lit la suite jusqu’au groupe d’après ; son nombre reste le nombre servi', async () => {
+    mount()
+    await attendreLignes(50)
+    fireEvent.click(within(groupe('En retard')).getByRole('button', { name: /^En retard/ }))
+    await waitFor(() => expect(nomsDeLaFile()).toEqual([...rangs(1, 2), ...rangs(73, 120)]))
+    expect(groupe('En retard')).toHaveTextContent('En retard · 70')
+    expect(groupe("Aujourd'hui")).toHaveTextContent("Aujourd'hui · 48")
+  })
+
+  it('L5S-124 la ligne née après une ligne non lue n’est pas posée au bout : elle vient avec sa page', async () => {
+    rendreApres(9003, [{ apres: 9090, ligne: etape(90.5, { id: 9990, lead: 8003, lead_nom: 'Née loin' }) }])
+    mount()
+    await attendreLignes(50)
+    traiter('Fiche 3')
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Fiche 3'))
+    // Il manquait une ligne à montrer : la page suivante est lue, la file garde ses 50 lignes.
+    await waitFor(() => expect(nomsDeLaFile()).toEqual([...rangs(1, 2), ...rangs(4, 51)]))
+    expect(filtreRadio('Tout (120)')).toBeInTheDocument()
+    voirSuite()
+    await attendreLignes(100)
+    expect(nomsDeLaFile().filter((n) => n === 'Née loin')).toHaveLength(1)
+    expect(nomsDeLaFile().indexOf('Née loin')).toBe(nomsDeLaFile().indexOf('Fiche 90') + 1)
+  })
+
+  it('L5S-124 la ligne née après la DERNIÈRE ligne lue n’est pas doublée par la page suivante', async () => {
+    rendreApres(9003, [{ apres: 9050, ligne: etape(50.5, { id: 9990, lead: 8003, lead_nom: 'Née au bord' }) }])
+    mount()
+    await attendreLignes(50)
+    traiter('Fiche 3')
+    await waitFor(() => expect(nomsDeLaFile()).toEqual([...rangs(1, 2), ...rangs(4, 50), 'Née au bord']))
+    voirSuite()
+    await waitFor(() => expect(nomsDeLaFile().length).toBeGreaterThan(51))
+    expect(nomsDeLaFile().slice(47, 52)).toEqual(['Fiche 49', 'Fiche 50', 'Née au bord', 'Fiche 51', 'Fiche 52'])
+    expect(new Set(nomsDeLaFile()).size).toBe(nomsDeLaFile().length)
+  })
+
+  it('sous un filtre, la ligne née entre la page et la suite lue prend sa vraie place', async () => {
+    rendreApres(9002, [{ apres: 9070, ligne: etape(70.5, { id: 9990, lead: 8002, lead_nom: 'Née entre' }) }])
+    mount()
+    await attendreLignes(50)
+    fireEvent.click(filtreRadio('Appels (108)'))
+    await attendreLignes(50)
+    voirSuite()
+    await attendreLignes(100)
+    traiter('Fiche 2')
+    await waitFor(() => expect(nomsDeLaFile()).toContain('Née entre'))
+    expect(nomsDeLaFile().slice(60, 66)).toEqual(['Fiche 68', 'Fiche 69', 'Née entre', 'Fiche 71', 'Fiche 72', 'Fiche 73'])
+  })
+
+  it('une page partie avant un geste ne ramène pas la ligne traitée', async () => {
+    rendreApres(9052)
+    mount()
+    await attendreLignes(50)
+    voirSuite()
+    await attendreLignes(100)
+    let lacher
+    const normal = crmApi.getRelanceEtapesDues.getMockImplementation()
+    crmApi.getRelanceEtapesDues.mockImplementationOnce(async (p) => {
+      const vieille = { data: { ...servirPage(p).data, results: [...servirPage({ ...p, curseur: '51', limite: 1 }).data.results, ...servirPage(p).data.results] } }
+      await new Promise((r) => { lacher = r })
+      return vieille
+    })
+    voirSuite()
+    await waitFor(() => expect(lacher).toBeTypeOf('function'))
+    crmApi.getRelanceEtapesDues.mockImplementation(normal)
+    traiter('Fiche 52')
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Fiche 52'))
+    await act(async () => { lacher() })
+    await attendreLignes(119)
+    expect(nomsDeLaFile()).not.toContain('Fiche 52')
+  })
+
+  it('L5S-125 une fiche relue garde la partie lue : ni ligne au bout, ni file raccourcie, et la ligne née prend sa place', async () => {
+    mount()
+    await attendreLignes(50)
+    voirSuite()
+    await attendreLignes(100)
+    const normal = crmApi.getRelanceEtapesDues.getMockImplementation()
+    const tenues = []
+    crmApi.getRelanceEtapesDues.mockImplementation(async (p) => {
+      if (!p.lead) await new Promise((r) => { tenues.push(r) })
+      return normal(p)
+    })
+    // Réponse sans bloc `file` : la fiche est relue. Sa suite est plus loin que la partie lue.
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: {} })
+    traiter('Fiche 5')
+    toutes = [...toutes.filter((e) => e.lead !== 8005), etape(60.5, { id: 9991, lead: 8005, lead_nom: 'Fiche 5 ter' }), etape(110.5, { id: 9990, lead: 8005, lead_nom: 'Fiche 5 bis' })].sort((x, y) => x.rang - y.rang)
+    await waitFor(() => expect(demandes()).toContainEqual({ lead: 8005, scope: 'all' }), { timeout: 3000 })
+    await act(async () => {})
+    expect(nomsDeLaFile()).toEqual([...rangs(1, 4), ...rangs(6, 100)])
+    crmApi.getRelanceEtapesDues.mockImplementation(normal)
+    await act(async () => { tenues.forEach((lacher) => lacher()) })
+    await waitFor(() => expect(nomsDeLaFile()).toEqual([...rangs(1, 4), ...rangs(6, 60), 'Fiche 5 ter', ...rangs(61, 100)]))
+  })
+
+  it('L5S-174 la suite qui échoue garde tout et se redemande ; rien ne dit que la file est finie', async () => {
+    mount()
+    await attendreLignes(50)
+    refuser = true
+    voirSuite()
+    expect(await screen.findByText(/La suite de la file n’est pas arrivée/)).toBeInTheDocument()
+    expect(nomsDeLaFile()).toEqual(rangs(1, 50))
+    await act(async () => {})
+    expect(pages).toBe(2) // jamais de relance en boucle
+    refuser = false
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await attendreLignes(100)
+    expect(screen.queryByText(/n’est pas arrivée/)).toBeNull()
+  })
+
+  it('L5S-174 pendant la lecture de la suite, les lignes ne sont pas redessinées et le bouton garde le clavier', async () => {
+    mount()
+    await attendreLignes(50)
+    const premiere = ligneDe('Fiche 1')
+    const bouton = screen.getByRole('button', { name: 'Voir les 50 suivantes' })
+    bouton.focus()
+    fireEvent.click(bouton)
+    expect(bouton).toHaveAttribute('aria-disabled', 'true')
+    expect(document.activeElement).toBe(bouton)
+    await attendreLignes(100)
+    expect(ligneDe('Fiche 1')).toBe(premiere)
+    expect(document.activeElement).toBe(bouton)
+  })
+
+  it('L5S-149 « Passer » sur la dernière ligne lue charge la page et va à la ligne d’après', async () => {
+    monterDisposee()
+    await attendreLignes(50)
+    fireEvent.click(within(ligneDe('Fiche 50')).getByRole('button', { name: /^Plus de gestes/ }))
+    fireEvent.click(within(ligneDe('Fiche 50')).getByRole('button', { name: 'Passer à la suivante, sans rien écrire' }))
+    await attendreLignes(100)
+    await waitFor(() => expect(ligneDe('Fiche 51')).toHaveAttribute('aria-current', 'true'))
+    expect(ligneDe('Fiche 51').contains(document.activeElement)).toBe(true)
+    expect(screen.getByTestId('avis-file')).toHaveTextContent('Ligne suivante : Fiche 51.')
+  })
+
+  it('L5S-137 « Afficher » mène à la demande neuve rangée plus loin que la partie lue', async () => {
+    const compter = vi.spyOn(suiviApi, 'depuisLaLecture').mockResolvedValue({ data: { nouvelles: 1, promis_dus: 0 } })
+    const ordre = vi.spyOn(suiviApi, 'ordreDeLaFile').mockImplementation(async () => ({ data: { ordre: toutes.map((e) => ({ lead: e.lead, etape: e.id })) } }))
+    mount()
+    await attendreLignes(50)
+    await act(async () => {})
+    toutes = [...toutes, etape(80.5, { id: 9990, lead: 9999, lead_nom: 'Demande neuve' })].sort((a, b) => a.rang - b.rang)
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    fireEvent.click(await screen.findByRole('button', { name: 'Afficher' }))
+    await waitFor(() => expect(nomsDeLaFile()).toContain('Demande neuve'))
+    await waitFor(() => expect(ligneDe('Demande neuve').contains(document.activeElement)).toBe(true))
+    compter.mockRestore()
+    ordre.mockRestore()
+  })
+
+  it('L5S-137 un rappel promis dû plus loin que la partie lue est annoncé à son heure servie', async () => {
+    const compter = vi.spyOn(suiviApi, 'depuisLaLecture').mockResolvedValue({ data: { nouvelles: 0, promis_dus: 1 } })
+    const bientot = new Date(Date.now() + 400).toISOString()
+    toutes[99] = { ...toutes[99], promis_le: bientot }
+    crmApi.getRelanceEtapesDues.mockImplementation(async (p) => {
+      const { data } = servirPage(p)
+      return { data: { ...data, file: { ...data.file, prochain_rappel_promis_a: bientot } } }
+    })
+    mount()
+    await attendreLignes(50)
+    expect(await screen.findByText(/1 rappel promis est dû/, {}, { timeout: 3000 })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Afficher' }))
+    await waitFor(() => expect(ligneDe('Fiche 100').contains(document.activeElement)).toBe(true))
+    compter.mockRestore()
   })
 })

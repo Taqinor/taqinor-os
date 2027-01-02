@@ -3,7 +3,8 @@ import crmApi from '../../../api/crmApi'
 import useGestesSuivi from './useGestesSuivi'
 import { DUREE_REPLI } from './marqueSuivi'
 import { lignesEntieres } from './suiviApi'
-import { appliquerFicheRendue, fusionnerFiche } from './fusionSuivi'
+import { appliquerFicheRendue, fusionnerFiche, placeADemander } from './fusionSuivi'
+import { SANS_SUITE, lireFile, lireSuite, placeInconnue, suiteDe } from './pagesFile'
 import { aujourdhuiCasa } from './datesSuivi'
 import { toastError } from '../../../lib/toast'
 
@@ -13,7 +14,7 @@ const SILENCE = { suppressErrorToast: true }
 
 /** L5S-124/125 — mettre la file à jour pour UNE fiche. Une lecture entière encore en vol est relancée : partie
     avant l'écriture, sa réponse la déferait. */
-function useFusionFiche({ demande, segment, enVol, monte, charger, setEtapes, setFile, setError }) {
+function useFusionFiche({ demande, segment, enVol, monte, charger, setEtapes, setFile, setError, liste, pages, ecriture }) {
   const compter = (bloc) => { if (bloc) setFile((avant) => ({ ...avant, ...bloc })) }
 
   // Fiche illisible : ses lignes restent telles quelles.
@@ -25,8 +26,14 @@ function useFusionFiche({ demande, segment, enVol, monte, charger, setEtapes, se
       const lues = lignesEntieres(r)
       // Une lecture entière partie depuis est plus fraîche que celle-ci.
       if (depart !== demande.current) return
-      setEtapes((prev) => fusionnerFiche(prev, lead, lues, segment.current, aujourdhuiCasa()))
+      const jour = aujourdhuiCasa()
+      const partielle = Boolean(pages.current.suite)
+      ecriture.current += 1
       compter(r.data?.file)
+      const aSituer = partielle && placeADemander(liste.current, lead, lues, segment.current, jour)
+      setEtapes((prev) => fusionnerFiche(prev, lead, lues, segment.current, jour, partielle))
+      // L5S-227 — la suite de la file n'est pas lue : seule la partie lue est redemandée, en place.
+      if (aSituer) charger()
     }).catch(() => {
       console.warn('useFileSuivi (relireFiche) : ligne non rafraîchie.')
       setError(true)  // AERR101 — les lignes restent, l'avis « Pas à jour » le dit
@@ -38,11 +45,14 @@ function useFusionFiche({ demande, segment, enVol, monte, charger, setEtapes, se
 
   const appliquerGeste = ({ id, res, lead, replier = false, annulation = false }) => {
     const bloc = res?.data?.file
+    ecriture.current += 1
     compter(bloc?.comptes)
     // Le bloc rendu avec le geste décrit la file « Maintenant » : il suffit, sans aucune lecture.
     if (bloc && segment.current === 'all' && !enVol.current) {
-      setEtapes((prev) => appliquerFicheRendue(prev, bloc, replier ? id : null))
+      const aSituer = placeInconnue(liste.current, bloc, pages.current.canal)
+      setEtapes((prev) => appliquerFicheRendue(prev, bloc, replier ? id : null, Boolean(pages.current.suite)))
       if (replier) oterPartie(id)
+      if (aSituer) charger()
       return
     }
     if (!annulation) {
@@ -93,24 +103,64 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   // La fiche de chaque étape traitée dans la séance, pour « Annuler ».
   const leads = useRef(new Map())
   const monte = useRef(true)
+  // L5S-227 — jusqu'où la file est lue, et l'état de la lecture de la suite (`{ etat, canal }`, null au repos).
+  const [pages, setPages] = useState(SANS_SUITE)
+  const [lectureSuite, setLectureSuite] = useState(null)
+  const pagesRef = useRef(pages)
+  const poserPages = (p) => { pagesRef.current = p; setPages(p) }
+  const liste = useRef(etapes)
+  useEffect(() => { liste.current = etapes })
+  // Chaque écriture avance ce compte : une page partie avant elle rendrait la ligne d'avant.
+  const ecriture = useRef(0)
   useEffect(() => { monte.current = true; return () => { monte.current = false } }, [])
   const charger = () => {
     const laDemande = { active: true, numero: ++demande.current }
     const perimee = estPerimee.bind(null, laDemande, demande)
     const demandee = segment.current
     enVol.current = true
-    crmApi.getRelanceEtapesDues({ scope: demandee })
-      .then((r) => {
+    // Par pages pour « Maintenant » ; le serveur ne coupe pas les autres périodes.
+    const lecture = demandee === 'all'
+      ? lireFile(lu.current === 'all' ? liste.current : [], pagesRef.current.canal)
+      : crmApi.getRelanceEtapesDues({ scope: demandee })
+        .then((r) => ({ etapes: r.data?.results ?? [], file: r.data?.file, pages: SANS_SUITE }))
+    lecture
+      .then((lue) => {
         if (perimee()) return
         setError(false)  // AERR101 — une relecture réussie efface l'avis
-        setEtapes(r.data?.results ?? [])
-        if (r.data?.file) setFile(r.data.file)
+        setEtapes(lue.etapes)
+        poserPages(lue.pages)
+        setLectureSuite(null)
+        if (lue.file) setFile(lue.file)
         lu.current = demandee
         setReussite({ scope: demandee, instant: new Date().toISOString() })
       })
       .catch(() => { if (!perimee()) setError(true) })
       .finally(() => { if (!perimee()) { enVol.current = false; setLoading(false) } })
     return () => { laDemande.active = false }
+  }
+
+  // L5S-227 — la suite de la file, au bout de ce qui est lu. Rien ne bouge au-dessus ; un échec garde tout et se dit.
+  const enSuite = useRef(false)
+  const chargerSuite = (canal = null, nombre = undefined) => {
+    if (enVol.current || enSuite.current || segment.current !== 'all' || !suiteDe(pagesRef.current, canal)) return
+    enSuite.current = true
+    const depart = [demande.current, ecriture.current].join()
+    setLectureSuite({ etat: 'charge', canal })
+    lireSuite(pagesRef.current, canal, nombre)
+      .then((lue) => {
+        enSuite.current = false
+        if (!monte.current) return
+        setLectureSuite(null)
+        // Une relecture ou un geste est passé entre-temps : cette page ne vaut plus, l'écran la redemande.
+        if (depart !== [demande.current, ecriture.current].join()) return
+        setEtapes(lue.fusionner)
+        poserPages(lue.pages)
+        if (lue.file) setFile(lue.file)
+      })
+      .catch(() => {
+        enSuite.current = false
+        if (monte.current) setLectureSuite({ etat: 'panne', canal })
+      })
   }
 
   useEffect(() => {
@@ -124,7 +174,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   // Fiche classée ou perdue : le serveur a arrêté son suivi, aucune de ses lignes n'attend la relecture pour partir.
   const retirerFiche = (lead) => setEtapes((prev) => prev.filter((e) => e.lead !== lead))
 
-  const { appliquerGeste, relireFiche } = useFusionFiche({ demande, segment, enVol, monte, charger, setEtapes, setFile, setError })
+  const { appliquerGeste, relireFiche } = useFusionFiche({ demande, segment, enVol, monte, charger, setEtapes, setFile, setError, liste, pages: pagesRef, ecriture })
   // L5S-159 — la fiche a changé (à côté, visite, message ouvert) : la page le sait, seules SES lignes sont relues.
   const relireLead = (lead) => { signaler(); return relireFiche(lead) }
 
@@ -164,7 +214,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   }
 
   return {
-    scope, setScope, loading, error, etapes, reussite, file,
+    scope, setScope, loading, error, etapes, reussite, file, pages, lectureSuite, chargerSuite,
     signaler, charger, retirer, retirerFiche, relireLead, relireFiche, arreterCadenceLead, ...gestes,
   }
 }

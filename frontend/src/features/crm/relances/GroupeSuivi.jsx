@@ -5,7 +5,7 @@ import { ChevronDown } from 'lucide-react'
 export default function GroupeSuivi({ titre, compte, replie, onReplier, children }) {
   const nom = (
     <h4 className="cs-groupe__titre">
-      {titre}{' '}<span className="cs-groupe__compte"><span aria-hidden="true">·</span> {compte}<span className="sr-only"> {compte > 1 ? 'étapes' : 'étape'}</span></span>
+      {titre}{compte !== null && <>{' '}<span className="cs-groupe__compte"><span aria-hidden="true">·</span> {compte}<span className="sr-only"> {compte > 1 ? 'étapes' : 'étape'}</span></span></>}
     </h4>
   )
   return (

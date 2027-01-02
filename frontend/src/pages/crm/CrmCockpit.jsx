@@ -260,12 +260,12 @@ function Cockpit({ configCoque }) {
       <RelancesDuJourWidget
         onChange={() => setVersionFile((v) => v + 1)} rafraichir={versionPrise}
         onLecture={setLecture} enCoque={Boolean(configCoque)}
-        habiller={({ carte, lignes, entiere, illisible, chargement, ouvrirMessage, bandeau, mouvement, relireLead, tete, filtres, telephone }) => (
+        habiller={({ carte, lignes, entiere, illisible, chargement, ouvrirMessage, bandeau, mouvement, relireLead, tete, filtres, telephone, onSuite }) => (
           <DispositionSuivi
             tete={tete} filtres={filtres} telephone={telephone}
             file={<div data-testid="cockpit-file">{carte}</div>}
             lignes={lignes} entiere={entiere} illisible={illisible}
-            chargement={chargement} onOuvrirMessage={ouvrirMessage} bandeau={bandeau} mouvement={mouvement} onFicheModifiee={relireLead}
+            chargement={chargement} onOuvrirMessage={ouvrirMessage} bandeau={bandeau} mouvement={mouvement} onSuite={onSuite} onFicheModifiee={relireLead}
             controle={(
               <div data-testid="cockpit-controle-suivi">
                 <ControleSuiviPanel

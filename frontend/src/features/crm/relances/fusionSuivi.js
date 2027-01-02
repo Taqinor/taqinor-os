@@ -96,8 +96,9 @@ export function fusionnerLignes(donnees, idsRemplaces, servies, bornes) {
 
 /** L5S-075 — applique le bloc `file` rendu avec un geste : retirer `lignes_retirees`, puis poser chaque ligne
  *  ajoutée après sa ligne `apres` (null : en tête). C'est la liste `scope=all` relue. `gardee` : la ligne
- *  traitée qui se replie ; si le serveur ne la rend pas, elle reste à sa place, marquée faite. */
-export function appliquerFicheRendue(etapes, bloc, gardee = null) {
+ *  traitée qui se replie ; si le serveur ne la rend pas, elle reste à sa place, marquée faite. `partielle`
+ *  (L5S-227) : la suite de la file n'est pas lue ; une ligne rangée après une absente y viendra à son tour. */
+export function appliquerFicheRendue(etapes, bloc, gardee = null, partielle = false) {
   const ajouts = bloc.lignes_ajoutees ?? []
   const rendues = new Set(ajouts.map((a) => a.ligne.id))
   const retirees = new Set(bloc.lignes_retirees ?? [])
@@ -107,8 +108,10 @@ export function appliquerFicheRendue(etapes, bloc, gardee = null) {
     return retirees.has(e.id) ? [] : [e]
   })
   ajouts.forEach(({ apres, ligne }) => {
-    const rang = apres == null ? 0 : liste.findIndex((e) => e.id === apres) + 1 || liste.length
-    liste.splice(rang, 0, ligne)
+    const avant = apres == null ? -1 : liste.findIndex((e) => e.id === apres)
+    if (apres != null && avant < 0 && partielle) return
+    const rang = apres == null ? 0 : avant + 1 || liste.length
+    liste.splice(rang, 0, liste[avant]?.horsTete ? { ...ligne, horsTete: true } : ligne)
   })
   return liste
 }
@@ -123,8 +126,10 @@ export function dansSegment(etape, segment, jour) {
 
 /** Fusionne la relecture d'une SEULE fiche (`?lead=`) : ses lignes restées à la même échéance sont mises à jour à
  *  leur place, les disparues s'en vont. Une ligne née ou déplacée se range comme le serveur (`comparerLignes`) ;
- *  dans une file à groupes, la relecture d'une fiche ne dit pas son groupe : elle va à la fin, sans titre. */
-export function fusionnerFiche(etapes, lead, servies, segment, jour) {
+ *  dans une file à groupes, la relecture d'une fiche ne dit pas son groupe : elle va à la fin, sans titre. `partielle` : la suite de la
+ *  file n'est pas lue, la fin de la liste n'est pas celle de la file ; une ligne déplacée garde sa place et une
+ *  ligne née n'est pas posée, `placeADemander` dit alors de relire la partie lue. */
+export function fusionnerFiche(etapes, lead, servies, segment, jour, partielle = false) {
   const aFaire = new Map(servies.filter((e) => e.lead === lead && e.statut === 'a_faire').map((e) => [e.id, e]))
   const placees = new Set()
   const liste = etapes.flatMap((e) => {
@@ -132,10 +137,12 @@ export function fusionnerFiche(etapes, lead, servies, segment, jour) {
     const lue = aFaire.get(e.id)
     // La ligne traitée qui se replie reste tant que le serveur ne la redonne pas à faire.
     if (!lue) return e.part ? [e] : []
-    if (e.part || lue.due_date !== e.due_date || lue.due_at !== e.due_at) return []
+    const bougee = e.part || lue.due_date !== e.due_date || lue.due_at !== e.due_at
+    if (bougee && !(partielle && dansSegment(lue, segment, jour))) return []
     placees.add(e.id)
-    return [{ ...e, ...lue }]
+    return [{ ...e, ...lue, ...(e.part && { part: false }) }]
   })
+  if (partielle) return liste
   const groupee = etapes.some((e) => e.groupe)
   aFaire.forEach((lue) => {
     if (placees.has(lue.id) || !dansSegment(lue, segment, jour)) return
@@ -143,4 +150,14 @@ export function fusionnerFiche(etapes, lead, servies, segment, jour) {
     liste.splice(rang < 0 ? liste.length : rang, 0, lue)
   })
   return liste
+}
+
+/** Vrai quand la relecture d'une fiche porte une ligne de la file dont la liste ne connaît pas la place. */
+export function placeADemander(etapes, lead, servies, segment, jour) {
+  const posees = new Map(etapes.filter((e) => !e.part).map((e) => [e.id, e]))
+  return servies.some((e) => {
+    if (e.lead !== lead || e.statut !== 'a_faire' || !dansSegment(e, segment, jour)) return false
+    const posee = posees.get(e.id)
+    return !posee || posee.due_date !== e.due_date || posee.due_at !== e.due_at
+  })
 }

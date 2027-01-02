@@ -339,7 +339,7 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     await monterEtAttendre('admin')
     expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1)
     expect(crmApi.getControleSuivi).toHaveBeenCalledWith({ jours: 14 })
-    expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledWith({ scope: 'all' })
+    expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledWith({ scope: 'all', limite: 50 })
   })
 
   it('un geste réussi dans la file fait RELIRE le contrôle (le bandeau ne reste pas sur un retard déjà traité)', async () => {

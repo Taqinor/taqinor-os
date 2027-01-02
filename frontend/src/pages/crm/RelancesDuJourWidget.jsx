@@ -12,10 +12,12 @@ import LigneSuivi from '../../features/crm/relances/LigneSuivi'
 import ArretCadenceChamps from '../../features/crm/relances/ArretCadenceChamps'
 import { FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useFileSuivi from '../../features/crm/relances/useFileSuivi'
+import suiviApi from '../../features/crm/relances/suiviApi'
 import useNouveautes from '../../features/crm/relances/useNouveautes'
 import BandeauNouveautes from '../../features/crm/relances/BandeauNouveautes'
 import GroupeSuivi from '../../features/crm/relances/GroupeSuivi'
 import RappelsManuels from '../../features/crm/relances/RappelsManuels'
+import { PAGE_MAXI, suiteDe } from '../../features/crm/relances/pagesFile'
 import { aDessiner, suitesDeGroupes } from '../../features/crm/relances/groupesFile'
 import BandeauAnnuler from '../../features/crm/relances/BandeauAnnuler'
 import FaitAujourdhui from '../../features/crm/relances/FaitAujourdhui'
@@ -274,14 +276,14 @@ function Progression({ file }) {
 export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture, habiller, enCoque = false } = {}) {
   const navigate = useNavigate()
   const {
-    relireLead, relireFiche, scope, setScope, loading, error, etapes, reussite, file, busyId,
+    relireLead, relireFiche, scope, setScope, loading, error, etapes, reussite, file, pages, lectureSuite, chargerSuite, busyId,
     signaler, charger, retirer, retirerFiche, traiter, annuler, bandeau, mouvement, echecs, reessayer, arreterCadenceLead,
   } = useFileSuivi({ onChange, rafraichir })
   const telephone = useEstTelephone()
   // Relecture ratée après une réussite (lignes à l'écran, ou file lue vide dans
   // cette fenêtre) : on garde ce qui est montré au lieu d'annoncer une panne nue.
   const perimee = error && (etapes.length > 0 || reussite?.scope === scope)
-  const { filtre, setFiltre, limite, garde, libelleVide, voirSuite, montrerJusqua } = useFiltreEtTranche(scope)
+  const { filtre, canal, setFiltre, limite, garde, libelleVide, voirSuite, montrerJusqua } = useFiltreEtTranche(scope)
   const [messageEtape, setMessageEtape] = useState(null)
 
   // L5S-211 — le bandeau de la coque dit l'avancement et l'heure de lecture : ce sont les nombres du bloc
@@ -307,30 +309,71 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   const maintenant = scope === 'all'
   const [replies, setReplies] = useState([])
   const plier = (cle) => setReplies((r) => (r.includes(cle) ? r.filter((c) => c !== cle) : [...r, cle]))
-  const groupes = aDessiner(suitesDeGroupes(toutes, maintenant ? file?.groupes : []), limite, replies)
+  // L5S-227 — la file se lit par pages : ses nombres sont ceux du bloc `file`, jamais ceux des lignes lues. Sous un
+  // filtre, le serveur ne dit pas le compte de chaque groupe : tant que la suite manque, le titre n'en porte aucun.
+  const comptes = maintenant && file?.canaux ? { ...file.canaux, tout: file.maintenant } : null
+  const suiteServie = maintenant ? suiteDe(pages, canal) : null
+  const titres = maintenant ? (file?.groupes ?? []).map((g) => (canal ? { ...g, compte: suiteServie ? null : undefined } : g)) : []
+  const groupes = aDessiner(suitesDeGroupes(toutes, titres), limite, replies)
   const visibles = groupes.flatMap((g) => g.lignes)
-  const repliees = groupes.reduce((n, g) => n + (g.replie ? g.compte : 0), 0)
-  const nouveautes = useNouveautes({ actif: maintenant && !loading, etapes, instant: reussite?.scope === scope ? lueA : null })
+  const repliees = groupes.reduce((n, g) => n + (g.replie ? g.chargees : 0), 0)
+  const nonLues = suiteServie ? Math.max(1, (comptes?.[canal ?? 'tout'] ?? 0) - toutes.filter((e) => !e.exemple && !e.part).length) : 0
+  const reste = toutes.length - repliees - visibles.length + nonLues
+  const etatSuite = lectureSuite?.canal === canal ? lectureSuite.etat : null
+  // La page suivante est lue quand il manque des lignes à montrer : « Voir les suivantes », un filtre, des lignes
+  // traitées, un groupe replié. Un groupe replié se passe par grandes pages.
+  const manque = suiteServie !== null && toutes.length - repliees < limite
+  const lireLaSuite = () => chargerSuite(canal, groupes.at(-1)?.replie ? PAGE_MAXI : undefined)
+  useEffect(() => {
+    if (manque && !loading && lectureSuite?.etat !== 'charge' && etatSuite !== 'panne') lireLaSuite()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rejoué quand ce qui manque ou l'état d'une lecture change.
+  }, [manque, loading, error, pages, lectureSuite, canal])
+  const nouveautes = useNouveautes({ actif: maintenant && !loading, etapes, prochain: suiteDe(pages, null) ? file?.prochain_rappel_promis_a : null, instant: reussite?.scope === scope ? lueA : null })
   // « Afficher » relit la file, puis mène à ce que l'avis annonçait : la première ligne arrivée depuis, sinon le
   // premier rappel promis. Un groupe replié, un filtre ou la tranche de 50 ne la cachent pas.
   const aTrouver = useRef(null)
   const [trouvee, setTrouvee] = useState(null)
+  // Les fiches arrivées en dernier portent les plus grands numéros : la première d'entre elles dans l'ordre servi.
+  const chercherNouvelle = async (avant) => {
+    try {
+      const ordre = (await suiviApi.ordreDeLaFile()).data?.ordre ?? []
+      const recentes = [...new Set(ordre.map((o) => o.lead))].sort((a, b) => b - a).slice(0, avant.nouvelles)
+      const rang = ordre.findIndex((o) => recentes.includes(o.lead))
+      if (rang < 0 || aTrouver.current !== avant) return
+      avant.cible = ordre[rang].etape
+      chargerSuite(null, rang + 1)
+    } catch {
+      aTrouver.current = null  // l'avis est parti avec la relecture ; les lignes, elles, sont à jour
+    }
+  }
   const afficherNouveautes = () => {
-    aTrouver.current = { connues: new Set(etapes.map((e) => e.id)), promis: nouveautes.promis[0]?.id, lueA }
+    aTrouver.current = { connues: new Set(etapes.map((e) => e.id)), nouvelles: nouveautes.nouvelles, promis: nouveautes.promis[0], lueA }
     charger()
   }
   useEffect(() => {
     const avant = aTrouver.current
-    if (!avant || avant.lueA === lueA) return
+    if (!avant || avant.lueA === lueA || lectureSuite?.etat === 'charge') return
+    const tete = etapes.filter((e) => !e.horsTete)
+    // L5S-227 — au-delà de la dernière ligne connue, c'est la suite de la file, pas une nouveauté.
+    const fin = pages.suite ? tete.findLastIndex((e) => avant.connues.has(e.id)) : tete.length
+    const neuve = avant.loin ? -1 : tete.findIndex((e, i) => i < fin && !avant.connues.has(e.id))
+    const promise = Date.parse(avant.promis?.promis_le)
+    const rang = neuve >= 0 ? neuve : tete.findIndex((e) => (avant.cible ? e.id === avant.cible
+      : avant.promis && (avant.promis.id ? e.id === avant.promis.id : Date.parse(e.promis_le) === promise)))
+    if (rang < 0) {
+      if (!pages.suite || lectureSuite) { aTrouver.current = null; return }
+      // Ce que l'avis annonçait est plus loin que la partie lue : on lit jusque-là.
+      avant.loin = true
+      if (avant.nouvelles > 0 && !avant.cible) chercherNouvelle(avant)
+      else chargerSuite(null, PAGE_MAXI)
+      return
+    }
     aTrouver.current = null
-    const neuve = etapes.findIndex((e) => !avant.connues.has(e.id))
-    const rang = neuve >= 0 ? neuve : etapes.findIndex((e) => e.id === avant.promis)
-    if (rang < 0) return
     setReplies([])
     montrerJusqua(rang)
-    setTrouvee({ id: etapes[rang].id })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seule une lecture plus récente répond à « Afficher ».
-  }, [lueA])
+    setTrouvee({ id: tete[rang].id })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seule une lecture plus récente, puis ses pages, répondent à « Afficher ».
+  }, [lueA, pages, lectureSuite])
   useEffect(() => {
     if (!trouvee) return
     const ligne = document.querySelector(`[data-ligne="${trouvee.id}"]`)
@@ -358,7 +401,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   // ces portes, absentes de la maquette, passent sous la file.
   const teteDehors = enCoque && Boolean(habiller)
   // L5S-173 — pas arrivée : les pastilles gardent leur place, sans aucun nombre.
-  const filtres = <FiltresFile lignes={etapes} actif={filtre} onChoisir={setFiltre} attente={loading || illisible} />
+  const filtres = <FiltresFile lignes={etapes} actif={filtre} onChoisir={setFiltre} comptes={comptes} attente={loading || illisible} />
   const periodes = (
     <Segmented
       className="max-w-full flex-wrap" size="sm" aria-label="Période de la file"
@@ -431,7 +474,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
           <FileEnChargement titreDeGroupe={maintenant} />
         ) : error && !perimee ? (
           <FilePasArrivee onReessayer={charger}>La file du jour n’a pas pu être chargée.</FilePasArrivee>
-        ) : etapes.length === 0 ? (
+        ) : etapes.length === 0 && !suiteServie ? (
           // « C'est fait » ne se dit que si des étapes ont été faites aujourd'hui (nombre servi).
           <EtatFile
             // Relue sans succès : vide à la dernière lecture, mais rien ne dit que c'est fini.
@@ -455,8 +498,10 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
             {etapes.some((e) => e.exemple) && (
               <p className="mb-2 text-xs text-muted-foreground">Plus votre fiche d’exemple, hors compteurs.</p>
             )}
-            {toutes.length === 0 ? (
-              <FiltreSansResultat reste={etapes.filter((e) => !e.exemple).length} onEnlever={() => setFiltre('tout')} data-testid="file-filtre-vide">
+            {toutes.length === 0 && suiteServie && etatSuite !== 'panne' ? (
+              <FileEnChargement />
+            ) : toutes.length === 0 && !suiteServie ? (
+              <FiltreSansResultat reste={comptes?.tout ?? etapes.filter((e) => !e.exemple).length} onEnlever={() => setFiltre('tout')} data-testid="file-filtre-vide">
                 {libelleVide}
               </FiltreSansResultat>
             ) : (
@@ -472,7 +517,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
                 ) : <Fragment key={`sans-${rang}`}>{lignes}</Fragment>
               })
             )}
-            <SuiteFile reste={toutes.length - repliees - visibles.length} onSuite={voirSuite} />
+            <SuiteFile reste={reste} onSuite={voirSuite} etat={etatSuite} onReessayer={lireLaSuite} />
           </>
         )}
         {maintenant && !illisible && !loading && <RappelsManuels rappels={file?.rappels_manuels} />}
@@ -505,6 +550,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
     ? habiller({
       carte, lignes: loading ? [] : visibles, entiere: loading ? [] : etapes, illisible,
       chargement: loading, ouvrirMessage: setMessageEtape, bandeau: dernierGeste, mouvement, relireLead, telephone,
+      onSuite: !loading && reste > 0 ? (etatSuite === 'panne' ? lireLaSuite : etatSuite === 'charge' ? () => {} : voirSuite) : null,
       tete: teteDehors && (
         <div className="cs-suivi-titre">
           <h2 className="cs-suivi-compte">{titre}</h2>
