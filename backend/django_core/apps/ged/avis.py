@@ -86,6 +86,7 @@ def fichier_recu_par_lien(depot, document):
     try:
         objet = _objet_de_la_fiche(demande) if demande and demande.content_type_id else par
     except Exception:  # noqa: BLE001 — fiche disparue entre-temps : l'avis part sans son nom (D-ENF22-BLE001)
+        logger.warning('avis : nom de la fiche introuvable', exc_info=True)
         objet = par
     try:
         gens = _qui_prevenir(depot, document, demandes, EventType.PORTAIL_DEMANDE_CLIENT)
