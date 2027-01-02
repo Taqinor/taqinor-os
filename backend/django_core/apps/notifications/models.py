@@ -78,11 +78,8 @@ class Notification(models.Model):
     read = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    # VX209(c) — une notification NON LUE de plus de 60 j est archivée (jamais
-    # supprimée — l'historique reste consultable) par la purge périodique
-    # `purge_notifications_anciennes` ; les LUES de plus de 60 j sont
-    # supprimées. Exclue par défaut de `list()` (borné 90 j) — comportement
-    # historique inchangé pour tout le monde tant que rien n'a 60 j.
+    # VX209(c) — sortie de la liste par le ménage de la nuit ou le classement
+    # d'office ; supprimée au bout de 24 mois (durées : ``conservation.py``).
     archived = models.BooleanField(default=False)
     # N1 (décision fondateur du 25/09/2026) — « aucune notification à minuit
     # ni à 23 h ; garde-les toutes, mais aux heures de travail ». Une
@@ -146,8 +143,7 @@ class Notification(models.Model):
                 fields=['company', 'dossier'], name='notif_dossier_ouvert_idx',
                 condition=models.Q(terminee_le__isnull=True)
                 & ~models.Q(dossier='')),
-            # Ce que la cloche lit : jamais l'historique archivé, qui grandit
-            # sans fin.
+            # Ce que la cloche lit : jamais l'historique archivé.
             models.Index(
                 fields=['recipient', 'read', 'created_at'],
                 name='notif_cloche_idx',
@@ -302,7 +298,7 @@ class NotificationRoutingRule(models.Model):
     event_type = models.CharField(
         max_length=40, choices=EventType.choices,
         verbose_name='Type d\'événement')
-    # Ciblage par rôle OU par utilisateur (au moins l'un des deux doit être renseigné).
+    # La cible : un niveau d'accès, un rôle de la société ou une personne.
     target_role = models.CharField(
         max_length=20, choices=ROLE_CHOICES,
         null=True, blank=True, verbose_name='Rôle cible')
@@ -310,6 +306,13 @@ class NotificationRoutingRule(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE,  # on_delete: composition (utilisateur)
         null=True, blank=True, related_name='notification_routing_rules',
         verbose_name='Utilisateur cible')
+    # Un rôle ne se supprime que sans porteur ; sa règle part avec lui et le
+    # destinataire par défaut reprend.
+    target_company_role = models.ForeignKey(
+        'roles.Role', on_delete=models.CASCADE,  # on_delete: composition (role)
+        null=True, blank=True,
+        related_name='notification_routing_rules',
+        verbose_name='Rôle de la société')
     enabled = models.BooleanField(default=True, verbose_name='Actif')
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -324,11 +327,15 @@ class NotificationRoutingRule(models.Model):
     def __str__(self):
         if self.target_user_id:
             return f'{self.get_event_type_display()} → user:{self.target_user_id}'
+        if self.target_company_role_id:
+            return (f'{self.get_event_type_display()} → '
+                    f'role_id:{self.target_company_role_id}')
         return f'{self.get_event_type_display()} → role:{self.target_role}'
 
     def clean(self):
         from django.core.exceptions import ValidationError
-        if not self.target_role and not self.target_user_id:
+        if not (self.target_role or self.target_user_id
+                or self.target_company_role_id):
             raise ValidationError(
                 'Une règle de routage doit cibler soit un rôle, soit un utilisateur.')
 

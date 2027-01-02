@@ -10,7 +10,7 @@ import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
    vient de la réponse serveur, jamais un ticket fictif côté client. */
 
 vi.mock('../../../api/portailApi', () => ({
-  default: { admin: { comptes: { liste: vi.fn(() => Promise.resolve({ data: { count: 0, next: null, previous: null, results: [] } })) }, demandesTicket: { liste: vi.fn(), prendreEnCharge: vi.fn(), lierTicket: vi.fn() } } },
+  default: { admin: { aTraiter: { lire: vi.fn(() => new Promise(() => {})) }, comptes: { liste: vi.fn(() => Promise.resolve({ data: { count: 0, next: null, previous: null, results: [] } })) }, demandesTicket: { liste: vi.fn(), prendreEnCharge: vi.fn(), lierTicket: vi.fn() } } },
 }))
 vi.mock('../../../api/savApi', () => ({ default: { getTickets: vi.fn() } }))
 
@@ -21,6 +21,7 @@ import PortailAdminPage from './PortailAdminPage'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { enveloppe, pagine } from './paginationTest'
 
+import bureau from '../../../../../backend/django_core/apps/portail/contract_samples/bureau_demandes_ticket.json'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -158,9 +159,9 @@ describe('PortailAdminPage — l’onglet de la notification (NT-10)', () => {
     await waitFor(() => expect(portailApi.admin.demandesTicket.liste).toHaveBeenCalled())
   })
 
-  it('un onglet inconnu retombe sur les comptes', () => {
+  it('un onglet inconnu retombe sur « À traiter »', () => {
     ouvrir('/portail/administration?onglet=inconnu')
-    expect(screen.getByRole('tab', { name: "Comptes d'accès" })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'À traiter' })).toHaveAttribute('aria-selected', 'true')
   })
 })
 
@@ -174,5 +175,15 @@ describe('PT-36 — choisir le ticket dans une liste', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: 'Réessayer' }))[0])
     expect((await screen.findAllByRole('link', { name: /créez-le dans Après-vente/ }))[0]).toHaveAttribute('href', '/sav')
     expect(screen.getAllByRole('button', { name: /Confirmer/ })[0]).toBeDisabled()
+  })
+})
+
+describe('F2 — le texte du client', () => {
+  it('se lit en entier, lignes gardées', async () => {
+    portailApi.admin.demandesTicket.liste.mockResolvedValue({ data: enveloppe([bureau.exemple]) })
+    renderPage(<DemandesTicketPortailAdmin />)
+    const texte = (await screen.findAllByText(/de l’eau coule/))[0]
+    expect(texte.textContent).toBe(bureau.exemple.description)
+    expect(texte.className).toContain('whitespace-pre-wrap')
   })
 })

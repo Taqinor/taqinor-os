@@ -22,6 +22,8 @@ NOTE_TACHE = ("Le lien de suivi qu'il a reçu ne s'ouvre plus. « Générer le l
               "l'intervention, en donne un neuf : envoyez-le au numéro noté dans le dossier.")
 # Un chantier ou une intervention annulés n'ont plus de lien à donner (409) : le
 # geste demandé est un appel, jamais « générer ».
+NOTE_TACHE_COUPE = ("Le lien de suivi qu'il a reçu a été coupé par l'équipe. « Liens envoyés », dans le portail "
+                    "client, dit par qui et quand avant d'en donner un neuf : vérifiez à qui vous l'envoyez.")
 NOTE_TACHE_ANNULE = ("Son lien ne s'ouvre plus : {quoi}, et aucun lien ne peut être refait dessus. "
                      "Appelez le client au numéro noté dans le dossier pour lui dire où il en est.")
 
@@ -32,7 +34,9 @@ def demander_nouveau_lien(token):
     L'appelant répond la même chose dans tous les cas."""
     interv = (Intervention.objects.select_related('installation')
               .filter(lien_client_token=token).first())
+    from .liens_envoyes import intervention_du_lien_coupe
     from .public_views import chantier_ferme_au_public
+    interv = interv or intervention_du_lien_coupe(token)
     if interv is None or not _lien_mort(interv) or chantier_ferme_au_public(interv.installation):
         return None
     with transaction.atomic():
@@ -48,7 +52,8 @@ def demander_nouveau_lien(token):
 
 
 def _lien_mort(interv):
-    return bool(interv.annulee or interv.installation.annule or interv.lien_client_expire)
+    return bool(not interv.lien_client_token
+                or interv.annulee or interv.installation.annule or interv.lien_client_expire)
 
 
 def _note(interv):
@@ -56,7 +61,7 @@ def _note(interv):
         return NOTE_TACHE_ANNULE.format(quoi='le chantier est annulé')
     if interv.annulee:
         return NOTE_TACHE_ANNULE.format(quoi="l'intervention est annulée")
-    return NOTE_TACHE
+    return NOTE_TACHE if interv.lien_client_token else NOTE_TACHE_COUPE
 
 
 def _creer_tache(chantier, note):

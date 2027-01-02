@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -16,9 +16,10 @@ const H = vi.hoisted(() => ({
   ipList: vi.fn(() => Promise.resolve({ data: [] })),
   ipCreate: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
   ipRemove: vi.fn(() => Promise.resolve({ data: {} })),
-  posture: vi.fn(() => Promise.resolve({ data: { score: 72, mfa_pct: 90, sso: true, dormant: 1, sod_open: 0, items_faibles: ['1 compte dormant'] } })),
+  posture: vi.fn(() => Promise.resolve({ data: { score: 72, mfa_pct: 12.5, sso_configured: true, dormant_accounts: 4, sod_open_violations: 2, items_faibles: ['1 compte dormant'] } })),
   bgList: vi.fn(() => Promise.resolve({ data: [] })),
   bgGrant: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
+  bgArreter: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
   saList: vi.fn(() => Promise.resolve({ data: [] })),
   saCreate: vi.fn(() => Promise.resolve({ data: {} })),
   saRemove: vi.fn(() => Promise.resolve({ data: {} })),
@@ -31,7 +32,7 @@ vi.mock('../../api/identityApi', () => ({
     networkPolicies: { list: H.npList, create: H.npCreate },
     ipRules: { list: H.ipList, create: H.ipCreate, remove: H.ipRemove },
     posture: H.posture,
-    breakGlass: { list: H.bgList, grant: H.bgGrant },
+    breakGlass: { list: H.bgList, grant: H.bgGrant, arreter: H.bgArreter },
     serviceAccounts: { list: H.saList, create: H.saCreate, remove: H.saRemove },
   },
 }))
@@ -60,26 +61,28 @@ describe('WIR134 SecuriteIdentitePage', () => {
     renderPage()
     expect(screen.getByText('Sécurité & Identité')).toBeInTheDocument()
     await waitFor(() => expect(H.ipList).toHaveBeenCalled())
-    expect(screen.getByText(/Politique réseau/)).toBeInTheDocument()
+    expect(screen.getByText('Adresses réseau autorisées')).toBeInTheDocument()
+    expect(screen.queryByText(/CIDR|allowlist|comportement historique/)).toBeNull()
+    expect(screen.getByText(/10\.0\.0\.0\/8/)).toBeInTheDocument()
   })
 
   it('crée une règle IP (crée la politique au besoin)', async () => {
     renderPage()
     await waitFor(() => expect(H.ipList).toHaveBeenCalled())
-    fireEvent.change(screen.getByLabelText('Plage CIDR'), { target: { value: '10.0.0.0/8' } })
-    fireEvent.click(screen.getByText('Ajouter une règle IP'))
+    fireEvent.change(screen.getByLabelText('Adresses autorisées'), { target: { value: '10.0.0.0/8' } })
+    fireEvent.click(screen.getByText('Ajouter ces adresses'))
     await waitFor(() => expect(H.npCreate).toHaveBeenCalled())
     await waitFor(() => expect(H.ipCreate).toHaveBeenCalledWith(
       expect.objectContaining({ cidr: '10.0.0.0/8', policy: 7 })))
   })
 
-  it('AERR141 — plages IP illisibles : avis + Réessayer, jamais Aucune règle IP', async () => {
+  it('AERR141 — plages IP illisibles : avis + Réessayer, jamais Aucune adresse enregistrée', async () => {
     H.ipList.mockImplementationOnce(() => Promise.reject(new Error('panne')))
     renderPage()
     expect(await screen.findByText(/illisible/)).toBeInTheDocument()
-    expect(screen.queryByText('Aucune règle IP')).toBeNull()
+    expect(screen.queryByText('Aucune adresse enregistrée')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-    expect(await screen.findByText('Aucune règle IP')).toBeInTheDocument()
+    expect(await screen.findByText('Aucune adresse enregistrée')).toBeInTheDocument()
   })
 
   it('lit TOUTES les pages des règles IP (51 objets ⇒ 51 lignes)', async () => {
@@ -90,7 +93,7 @@ describe('WIR134 SecuriteIdentitePage', () => {
       results: page === 1 ? tout.slice(0, 50) : tout.slice(50),
     } }))
     renderPage()
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Supprimer la règle' })).toHaveLength(51))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Supprimer 10/ })).toHaveLength(51))
     H.ipList.mockImplementation(() => Promise.resolve({ data: [] }))
   })
 
@@ -101,6 +104,11 @@ describe('WIR134 SecuriteIdentitePage', () => {
     await waitFor(() => expect(H.posture).toHaveBeenCalled())
     expect(await screen.findByText('72')).toBeInTheDocument()
     expect(screen.getByText('1 compte dormant')).toBeInTheDocument()
+    const bloc = screen.getByTestId('posture').textContent.replace(/[\u00a0\u202f]/g, ' ')
+    expect(bloc).toContain('Double vérification activée : 12,5 %')
+    expect(bloc).toContain('(SSO) : configuré')
+    expect(bloc).toContain('Comptes sans connexion récente : 4')
+    expect(bloc).toContain('Cumuls de droits à revoir : 2')
   })
 
   it('AERR57 — lecture du profil rejetée : aucun enregistrement possible', async () => {
@@ -155,7 +163,7 @@ describe('WIR134 SecuriteIdentitePage', () => {
     H.ipList.mockImplementation(() => Promise.resolve({ data: [{ id: 4, cidr: '10.0.0.0/24', label: 'Bureau' }] }))
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Supprimer la règle' }))
+    await user.click(await screen.findByRole('button', { name: /^Supprimer 10/ }))
     expect(await screen.findByText(/Supprimer la plage « 10\.0\.0\.0\/24 »/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(screen.queryByText(/Supprimer la plage/)).toBeNull())
@@ -163,7 +171,7 @@ describe('WIR134 SecuriteIdentitePage', () => {
     // CAD177 — le verrou anti-double-clic du Button tombe après 400 ms sans
     // rendu du bouton (Annuler ne le re-rend pas).
     await new Promise((r) => setTimeout(r, 450))
-    await user.click(screen.getByRole('button', { name: 'Supprimer la règle' }))
+    await user.click(screen.getByRole('button', { name: /^Supprimer 10/ }))
     await confirmerSuppression(user)
     await waitFor(() => expect(H.ipRemove).toHaveBeenCalledWith(4))
     H.ipList.mockImplementation(() => Promise.resolve({ data: [] }))
@@ -184,5 +192,21 @@ describe('WIR134 SecuriteIdentitePage', () => {
     await user.type(screen.getByLabelText('Motif'), 'panne')
     await user.click(donner)
     await waitFor(() => expect(H.bgGrant).toHaveBeenCalledWith({ user_id: 6, motif: 'panne', duree_minutes: 60 }))
+  })
+
+  it('un accès d’urgence en cours s’arrête tout de suite, après un oui', async () => {
+    const octroi = { id: 8, user: 6, motif: 'panne', actif: true, active_jusqu_a: '2027-01-02T10:00:00', revoque_le: null, accorde_par: 5 }
+    H.bgList.mockResolvedValue({ data: [octroi, { ...octroi, id: 9, actif: false, revoque_le: '2027-01-01T09:30:00' }] })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('tab', { name: /Accès d'urgence/ }))
+    // Un seul bouton : l'accès déjà terminé n'en a pas.
+    await user.click(await screen.findByRole('button', { name: /^Mettre fin maintenant/ }))
+    expect(H.bgArreter).not.toHaveBeenCalled()
+    H.bgList.mockResolvedValue({ data: [{ ...octroi, actif: false, revoque_le: '2027-01-02T09:40:00' }] })
+    const fenetre = await screen.findByRole('alertdialog')
+    await user.click(within(fenetre).getByRole('button', { name: 'Mettre fin maintenant' }))
+    await waitFor(() => expect(H.bgArreter).toHaveBeenCalledWith(8))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Mettre fin/ })).toBeNull())
   })
 })

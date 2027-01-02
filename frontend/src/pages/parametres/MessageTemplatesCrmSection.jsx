@@ -13,6 +13,7 @@ import { SectionTitle, Field, ChargementErreur, ErreurChamp } from './peComponen
 import crmApi from '../../api/crmApi'
 import { useConfirmDialog } from '../../ui/confirm'
 import toutesLesPages from './toutesLesPages'
+import useDroitsReglages, { lectureSi } from './useDroitsReglages'
 import useEchecsLecture from './useEchecsLecture'
 import EchecLecture from './EchecLecture'
 import { garderLeSens } from './sensLecture'
@@ -36,6 +37,7 @@ const lireModeles = () => toutesLesPages((params) => crmApi.getMessageTemplates(
 export default function MessageTemplatesCrmSection() {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
   const { confirmDelete: confirmerSuppression } = useConfirmDialog()
+  const { litCrm } = useDroitsReglages()
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -58,7 +60,7 @@ export default function MessageTemplatesCrmSection() {
   // Les relectures d'après écriture ne démontent pas la liste : un texte refusé
   // reste dans son champ.
   const load = () => {
-    suivre('modeles', lireModeles()
+    suivre('modeles', lectureSi(litCrm, lireModeles)
       .then((rows) => setTemplates(rows)))
       .finally(() => setLoading(false))
   }

@@ -19,9 +19,11 @@ import { downloadBlobInGesture, filenameFromResponse } from '../../../utils/down
 import { StatutApprobation, StatutSignature, errMessage, toutesLesPages } from './shared.js'
 import { ChampDocument, ChampCommentaire } from './ChampsGed.jsx'
 import DecisionDialogue from './DecisionDialogue.jsx'
+import DialogueFormulaire from './DialogueFormulaire.jsx'
 import { SuiviSignature } from './SuiviSignature.jsx'
 import LiensASigner, { LiensASignerDialog } from './LiensASigner.jsx'
 import { bilanDuLot, liensDe } from './liensSignature'
+import useArriveeSignature from './useArriveeSignature'
 import { toastSiMuet } from '../listesGed'
 import { useConfirmDialog } from '../../../ui/confirm'
 import ContenuFenetre from '../ContenuFenetre'
@@ -40,7 +42,14 @@ import ContenuFenetre from '../ContenuFenetre'
    (useState/useEffect, pas de react-query).
    ========================================================================== */
 
+// Demande que l'utilisateur ne peut pas trancher : on dit qui est attendu.
+function approbateurAffiche(r) {
+  if (r.statut !== 'en_attente' || r.peut_decider) return r.approbateur_nom || '—'
+  return r.approbateur_nom ? `En attente de ${r.approbateur_nom}` : 'En attente d’un approbateur'
+}
+
 export default function ApprobationPage() {
+  const arrivee = useArriveeSignature()
   const [demandes, setDemandes] = useState([])
   const [signatures, setSignatures] = useState([])
   const [modeles, setModeles] = useState([])
@@ -52,8 +61,9 @@ export default function ApprobationPage() {
   // Boîtes de dialogue.
   const [reviewDoc, setReviewDoc] = useState(null)   // demander une revue
   const [decision, setDecision] = useState(null)     // { demande, type:'approuver'|'rejeter' }
-  const [signFor, setSignFor] = useState(null)       // demander une signature (document)
+  const [signFor, setSignFor] = useState(arrivee.signer)       // demander une signature (document)
   const [genModele, setGenModele] = useState(null)   // générer depuis un modèle
+  const [showModele, setShowModele] = useState(false) // créer un modèle
   const [multiFor, setMultiFor] = useState(null)     // XGED2 — circuit multi-signataires
   const [roles, setRoles] = useState([])             // ZGED1 — rôles réutilisables
   const [showEnvoiMasse, setShowEnvoiMasse] = useState(false) // PACT135
@@ -105,7 +115,7 @@ export default function ApprobationPage() {
   const demandeColumns = useMemo(() => [
     { id: 'document', header: 'Document', accessor: (r) => r.document_nom || `#${r.document}` },
     { id: 'demandeur', header: 'Demandeur', accessor: (r) => r.demandeur_nom || '—', width: 140 },
-    { id: 'approbateur', header: 'Approbateur', accessor: (r) => r.approbateur_nom || '—', width: 140 },
+    { id: 'approbateur', header: 'Approbateur', accessor: approbateurAffiche, width: 200 },
     {
       id: 'statut', header: 'Statut', width: 130,
       accessor: (r) => r.statut,
@@ -151,12 +161,12 @@ export default function ApprobationPage() {
   const lotColumns = useMemo(() => [
     { id: 'libelle', header: 'Lot', accessor: (r) => r.libelle || `Lot #${r.id}` },
     { id: 'modele', header: 'Modèle', accessor: (r) => r.modele_nom || '—', width: 160 },
-    { id: 'total', header: 'Total', width: 80, align: 'right', accessor: (r) => r.total },
-    { id: 'envoyes', header: 'Demandes', width: 100, align: 'right', accessor: (r) => r.nb_envoyes },
-    { id: 'vus', header: 'Vus', width: 80, align: 'right', accessor: (r) => r.nb_vus },
-    { id: 'signes', header: 'Signés', width: 90, align: 'right', accessor: (r) => r.nb_signes },
-    { id: 'refuses', header: 'Refusés', width: 90, align: 'right', accessor: (r) => r.nb_refuses },
-    { id: 'erreurs', header: 'Erreurs', width: 90, align: 'right', accessor: (r) => r.nb_erreurs },
+    { id: 'total', header: 'Total', width: 80, accessor: (r) => r.total },
+    { id: 'envoyes', header: 'Demandes', width: 100, accessor: (r) => r.nb_envoyes },
+    { id: 'vus', header: 'Vus', width: 80, accessor: (r) => r.nb_vus },
+    { id: 'signes', header: 'Signés', width: 90, accessor: (r) => r.nb_signes },
+    { id: 'refuses', header: 'Refusés', width: 90, accessor: (r) => r.nb_refuses },
+    { id: 'erreurs', header: 'Erreurs', width: 90, accessor: (r) => r.nb_erreurs },
     {
       id: 'created_at', header: 'Créé le', width: 150,
       accessor: (r) => r.created_at, cell: (v) => formatDateTime(v),
@@ -164,10 +174,11 @@ export default function ApprobationPage() {
   ], [])
 
   // ── Actions de ligne ──────────────────────────────────────────────────
-  const demandeActions = (r) => (r.statut === 'en_attente' ? [
+  // `peut_decider` est calculé par le serveur avec sa propre règle.
+  const demandeActions = (r) => (r.statut === 'en_attente' ? (r.peut_decider ? [
     { id: 'approuver', label: 'Approuver', icon: CheckCircle2, onClick: () => setDecision({ demande: r, type: 'approuver' }) },
     { id: 'rejeter', label: 'Rejeter', icon: XCircle, destructive: true, onClick: () => setDecision({ demande: r, type: 'rejeter' }) },
-  ] : [
+  ] : []) : [
     // Un document approuvé peut passer à la signature (approbation→signature).
     ...(r.statut === 'approuve'
       ? [{ id: 'signer', label: 'Demander la signature', icon: FileSignature, onClick: () => setSignFor({ id: r.document, nom: r.document_nom }) }]
@@ -235,7 +246,7 @@ export default function ApprobationPage() {
 
   return (
     <>
-      <Tabs defaultValue="approbations">
+      <Tabs defaultValue={arrivee.onglet}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="approbations">Approbations</TabsTrigger>
           <TabsTrigger value="signatures">Signatures</TabsTrigger>
@@ -248,7 +259,7 @@ export default function ApprobationPage() {
         <TabsContent value="approbations">
           <ListShell
             title="Approbations & revue"
-            subtitle="Workflow de validation documentaire (revue → décision)."
+            subtitle="Faites relire un document, puis approuvez-le ou rejetez-le."
             actions={<Button onClick={() => setReviewDoc({})}><Send /> Demander une revue</Button>}
             columns={demandeColumns}
             rows={demandes}
@@ -271,7 +282,7 @@ export default function ApprobationPage() {
                 <Button variant="outline" onClick={() => setMultiFor({})}>
                   <Users /> Circuit multi-signataires
                 </Button>
-                <Button onClick={() => setSignFor({})}><FileSignature /> Nouvelle demande</Button>
+                <Button onClick={() => setSignFor({})}><FileSignature /> Faire signer un document</Button>
               </div>
             )}
             columns={signatureColumns}
@@ -282,15 +293,15 @@ export default function ApprobationPage() {
             searchable
             exportName="demandes-signature"
             emptyTitle="Aucune demande de signature"
-            emptyDescription="Créez une demande de signature sur un document."
+            emptyDescription="« Faire signer un document » prépare le lien à envoyer à la personne."
           />
         </TabsContent>
 
         <TabsContent value="envoi-masse">
           <ListShell
             title="Envoi en masse"
-            subtitle="Un modèle fusionné avec N destinataires (CSV ou clients CRM) → un document + une demande de signature par destinataire."
-            actions={<Button onClick={() => setShowEnvoiMasse(true)}><Mail /> Nouvel envoi</Button>}
+            subtitle="Un même modèle pour plusieurs personnes : chacune reçoit son document à signer."
+            actions={modeles.length > 0 && <Button onClick={() => setShowEnvoiMasse(true)}><Mail /> Nouvel envoi</Button>}
             columns={lotColumns}
             rows={lots}
             loading={loading}
@@ -298,14 +309,17 @@ export default function ApprobationPage() {
             searchable
             exportName="lots-envoi"
             emptyTitle="Aucun envoi en masse"
-            emptyDescription="Lancez un envoi en masse depuis un modèle de document."
+            emptyDescription={modeles.length > 0
+              ? 'Lancez un envoi en masse depuis un modèle de document.'
+              : 'Il faut d’abord un modèle de document : créez-le dans l’onglet « Modèles ».'}
           />
         </TabsContent>
 
         <TabsContent value="modeles">
           <ListShell
             title="Modèles de documents"
-            subtitle="Fusion (attestations, courriers) → PDF déposé en GED."
+            subtitle="Attestations, courriers : remplissez un modèle, le PDF est rangé dans les documents."
+            actions={<Button onClick={() => setShowModele(true)}><Plus /> Nouveau modèle</Button>}
             columns={modeleColumns}
             rows={modeles}
             loading={loading}
@@ -314,7 +328,7 @@ export default function ApprobationPage() {
             searchable
             exportName="modeles-document"
             emptyTitle="Aucun modèle"
-            emptyDescription="Créez un modèle de document (fusion → PDF)."
+            emptyDescription="Créez un premier modèle : un texte à compléter à chaque utilisation."
           />
         </TabsContent>
 
@@ -420,6 +434,12 @@ export default function ApprobationPage() {
           preselect={signFor.id ? signFor : null}
           onClose={() => setSignFor(null)}
           onDone={() => { setSignFor(null); load() }}
+        />
+      )}
+      {showModele && (
+        <NouveauModeleDialog
+          onClose={() => setShowModele(false)}
+          onDone={() => { setShowModele(false); load() }}
         />
       )}
       {genModele && (
@@ -594,9 +614,9 @@ function DemanderSignatureDialog({ documents, preselect, onClose, onDone }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <ContenuFenetre>
-        <DialogHeader><DialogTitle>Demander une signature</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Faire signer</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
-          <ChampDocument documents={preselect ? [{ id: preselect.id, nom: preselect.nom }] : documents} documentId={documentId} setDocumentId={setDocumentId} disabled={!!preselect} />
+          <ChampDocument documents={preselect?.nom ? [preselect] : documents} documentId={documentId} setDocumentId={setDocumentId} disabled={!!preselect} />
           <div>
             <Label>Nom du signataire</Label>
             <Input value={nom} onChange={(e) => setNom(e.target.value)} />
@@ -612,6 +632,60 @@ function DemanderSignatureDialog({ documents, preselect, onClose, onDone }) {
         </DialogFooter>
       </ContenuFenetre>
     </Dialog>
+  )
+}
+
+// Texte saisi → HTML du modèle : « [Nom du client] » devient un champ à remplir.
+function corpsDepuisTexte(texte) {
+  const echappe = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\{/g, '&#123;')
+  const champ = (_m, nom) => {
+    const cle = nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
+    return cle ? `{{ ${cle} }}` : `[${nom}]`
+  }
+  return texte.trim().split(/\n{2,}/)
+    .map((p) => `<p>${echappe(p).replace(/\[([^\][\n]+)\]/g, champ).replace(/\n/g, '<br>')}</p>`)
+    .join('')
+}
+
+function NouveauModeleDialog({ onClose, onDone }) {
+  const [nom, setNom] = useState('')
+  const [categorie, setCategorie] = useState('')
+  const [texte, setTexte] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const submit = async () => {
+    if (!nom.trim()) { toast.error('Donnez un nom au modèle.'); return }
+    if (!texte.trim()) { toast.error('Écrivez le texte du document.'); return }
+    setSaving(true)
+    try {
+      await gedApi.createModeleDocument({
+        nom: nom.trim(), categorie: categorie.trim(), corps_html: corpsDepuisTexte(texte),
+      })
+      toast.success('Modèle créé.')
+      onDone()
+    } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
+  }
+
+  return (
+    <DialogueFormulaire titre="Nouveau modèle de document" onClose={onClose} submit={submit} saving={saving}>
+      <div>
+        <Label htmlFor="modele-nom">Nom du modèle</Label>
+        <Input id="modele-nom" value={nom} onChange={(e) => setNom(e.target.value)} />
+      </div>
+      <div>
+        <Label htmlFor="modele-categorie">Catégorie (facultative)</Label>
+        <Input id="modele-categorie" value={categorie} onChange={(e) => setCategorie(e.target.value)} />
+      </div>
+      <div>
+        <Label htmlFor="modele-texte">Texte du document</Label>
+        <Textarea id="modele-texte" rows={6} value={texte} onChange={(e) => setTexte(e.target.value)} />
+        <p className="text-xs text-muted-foreground">
+          Mettez entre crochets ce qui change à chaque fois, par exemple [Nom du client].
+        </p>
+      </div>
+    </DialogueFormulaire>
   )
 }
 
@@ -658,7 +732,7 @@ function GenererModeleDialog({ modele, onClose, onDone }) {
           <div className="flex flex-col gap-2">
             {jetons.map((j) => (
               <div key={j}>
-                <Label htmlFor={`gen-${j}`}>{j}</Label>
+                <Label htmlFor={`gen-${j}`}>{j.replace(/_/g, ' ')}</Label>
                 <Input id={`gen-${j}`} value={valeurs[j] ?? ''}
                   onChange={(e) => setValeurs((v) => ({ ...v, [j]: e.target.value }))} />
               </div>

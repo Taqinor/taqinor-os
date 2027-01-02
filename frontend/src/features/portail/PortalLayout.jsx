@@ -9,6 +9,7 @@ import {
 } from '../../design/tenantTheme'
 import coreApi from '../../api/coreApi'
 import portailApi from '../../api/portailApi'
+import { ARABE_RELU } from '../lien/langueLien'
 import {
   LANGUE_PAR_DEFAUT, LANGUES, chrome, directionLangue, libelle,
 } from './langue'
@@ -37,6 +38,8 @@ import { CIBLES } from './cibles'
    shell, et l'arabe bascule le sens d'écriture (`dir="rtl"`). Une lecture ou
    une écriture en échec laisse la langue courante : le portail ne se met
    jamais à moitié en arabe à cause d'une requête perdue.
+   D-PP-28 — tant que l'arabe n'est pas relu (`ARABE_RELU`), ni bouton ni langue lue : un compte
+   resté sur « AR » revient en français, et retrouvera son choix.
    ========================================================================== */
 
 export default function PortalLayout({ titre, titreAr, items, children }) {
@@ -71,7 +74,7 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
   // NTPRT34 — langue choisie par CE compte portail (serveur). Un échec de
   // lecture garde le français : jamais d'erreur visible pour un libellé.
   useEffect(() => {
-    if (doitChanger) return undefined
+    if (doitChanger || !ARABE_RELU) return undefined
     let annule = false
     portailApi.preference.get()
       .then((r) => {
@@ -127,7 +130,7 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
             {marque.nomAffichage || libelle({ label: titre, labelAr: titreAr }, langue)}
           </span>
           <span className="ms-auto" />
-          {!doitChanger && (
+          {!doitChanger && ARABE_RELU && (
             <div className="flex items-center gap-1"
                  role="group" aria-label={chrome(langue, 'langue')}>
               {LANGUES.map((code) => (

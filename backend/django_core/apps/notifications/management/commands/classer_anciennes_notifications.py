@@ -13,15 +13,13 @@ Une ligne classée ici porte ``terminee_le = created_at``, ce qu'aucun geste ne
 produit : les chiffres de suivi l'ignorent, et un retour en arrière reste
 possible (``filter(terminee_le=F('created_at'))``).
 """
-from datetime import timedelta
-
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import F
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from apps.notifications.conservation import RETENTION
 from apps.notifications.models import Notification
-from apps.notifications.sweeps import NOTIFICATION_RETENTION_DAYS
 
 PAQUET = 1000
 
@@ -51,8 +49,7 @@ class Command(BaseCommand):
         ouvertes = Notification.objects.filter(
             created_at__lt=avant, terminee_le__isnull=True)
         livrees = ouvertes.filter(programmee_pour__isnull=True, archived=False)
-        vieilles = livrees.filter(created_at__lt=maintenant - timedelta(
-            days=NOTIFICATION_RETENTION_DAYS))
+        vieilles = livrees.filter(created_at__lt=maintenant - RETENTION)
         a_archiver = vieilles.count()
         cles = list(livrees.order_by('pk').values_list('pk', flat=True))
         non_lues = livrees.filter(read=False).count()
@@ -75,5 +72,5 @@ class Command(BaseCommand):
         self.stdout.write(
             f'dont {non_lues} non lue(s) ; {retenues} retenue(s), laissée(s).')
         self.stdout.write(
-            f'{a_archiver} ont plus de {NOTIFICATION_RETENTION_DAYS} jours : '
+            f'{a_archiver} ont plus de {RETENTION.days} jours : '
             'gardées en base, hors de la liste.')

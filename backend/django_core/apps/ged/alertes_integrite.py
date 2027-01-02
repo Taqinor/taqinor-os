@@ -28,7 +28,7 @@ def alerter_archives_compromises(company, archivages):
             f'Archive légale {etat} : « {archivage.document.nom} »',
             body=('Le contrôle d\'intégrité nocturne a trouvé cette archive '
                   f'{etat}. Consultez son dossier de preuve.'),
-            company=company)
+            link=f'/ged?document={archivage.document_id}', company=company)
     noms = ', '.join(a.document.nom for a, _ in archivages[:5])
     consigner_echec_tache('ged.verifier_integrite_archives', ArchiveLegaleCompromise(
         f'{len(archivages)} archive(s) légale(s) altérée(s) ou introuvable(s) : {noms}'))

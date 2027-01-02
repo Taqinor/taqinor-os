@@ -278,11 +278,33 @@ class InvitationTests(TestCase):
         self.assertNotIn(self._jeton(), str(resp.data))
         etat = self.public.post(
             f'{self.OUBLI}lien/', {'jeton': self._jeton()}, format='json').data
-        self.assertEqual(etat, {'etat': 'valide', 'identifiant': 'salma.b', 'invitation': True})
+        self.assertEqual(etat, {'etat': 'valide', 'identifiant': 'salma.b', 'invitation': True,
+                                'longueur_minimale': 12})
         self.assertEqual(self._choisir(self._jeton()).status_code, 200)
         self.assertEqual(self._connexion('salma.b'), 200)
         self.assertEqual(self._etat(self._jeton()), 'utilise')
         self.assertIsNone(self.gerant.get(f'{self.URL}{cible.pk}/').data['invitation'])
+
+    def test_nouvel_utilisateur_sans_adresse_recoit_un_lien_a_copier(self):
+        """Le formulaire complet passe par l'invitation : aucun mot de passe tapé."""
+        chef = User.objects.get(username='tr23_chef')
+        resp = self._inviter(
+            email='', username='karim', phone_number='0600000000', supervisor=chef.pk)
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertFalse(resp.data['courriel_parti'])
+        cible = User.objects.get(username='karim')
+        self.assertEqual((cible.phone_number, cible.supervisor_id), ('0600000000', chef.pk))
+        self.assertFalse(cible.has_usable_password())
+        lien = self._lien(cible).data['lien']
+        self.assertEqual(self._choisir(lien.split('#')[1]).status_code, 200)
+        self.assertEqual(self._connexion('karim'), 200)
+
+    def test_ni_adresse_ni_identifiant_ou_identifiant_pris(self):
+        resp = self._inviter(email='')
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertIn('email', resp.data)
+        resp = self._inviter(username='TR23_chef')
+        self.assertEqual((resp.status_code, resp.data['detail']), (409, "Ce nom d'utilisateur est déjà pris."))
 
     def test_le_lien_dure_sept_jours(self):
         from datetime import timedelta
@@ -509,6 +531,42 @@ class GestesUrgentsTests(TestCase):
         portail.portee = 'portail_client'
         self.assertEqual(self._api(portail).get(adresse).status_code, 403)
 
+    def test_demander_un_acces(self):
+        """TR-60 — une ligne chez l'administrateur, aucun droit donné, une seule
+        demande ouverte par page ; terminée ou rôle changé, on peut redemander."""
+        from apps.notifications.models import Notification
+        from apps.notifications.traitees import terminer
+        adresse, corps = '/api/django/auth/demander-acces/', {'page': '/ventes/devis', 'droit': 'ventes_voir'}
+        api = self._api(self.sans)
+        droits = list(self.sans.role.permissions)
+
+        def demande(**plus):
+            resp = api.post(adresse, {**corps, **plus}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.content)
+            return resp.data['deja']
+        recues = Notification.objects.filter(dossier__startswith=f'acces:{self.sans.pk}:')
+        self.assertEqual([demande(), demande(), demande(page='/paie')], [False, True, False])
+        self.assertEqual({n.recipient_id for n in recues}, {self.directeur.pk})
+        self.assertEqual(recues.count(), 2)
+        self.assertFalse(demande(page='/admin/roles', droit=''))
+        self.assertTrue(recues.filter(title__endswith="demande l'accès à Rôles").exists())
+        ligne = recues.get(body__contains='/ventes/devis')
+        self.assertIn("demande l'accès à", ligne.title)
+        self.assertEqual(ligne.link, f'/admin/users?compte={self.sans.pk}')
+        self.sans.role.refresh_from_db()
+        self.assertEqual(self.sans.role.permissions, droits)
+        terminer(recues.filter(pk=ligne.pk))
+        self.assertEqual([demande(), demande()], [False, True])
+        role = Role.objects.create(company=self.company, nom='Autre poste', permissions=['stock_voir'])
+        self.assertEqual(self._api(self.directeur).patch(
+            f'/api/django/users/{self.sans.pk}/', {'role': role.pk}, format='json').status_code, 200)
+        self.assertFalse(recues.filter(terminee_le__isnull=True).exists())
+        self.sans.refresh_from_db()
+        for refuse, code in (({'page': 'https://ailleurs.ma'}, 400), ({'page': '/a?b=<i>'}, 400), ({}, 400),
+                             ({'page': '/stock', 'droit': 'stock_voir'}, 409)):
+            self.assertEqual(self._api(self.sans).post(adresse, refuse, format='json').status_code, code, refuse)
+        self.assertEqual(APIClient().post(adresse, corps, format='json').status_code, 401)
+
     def test_telephone_perdu(self):
         """TR-68 — retirée, tracée, la personne prévenue ; jamais pour soi."""
         from apps.notifications.models import Notification
@@ -531,25 +589,34 @@ class GestesUrgentsTests(TestCase):
         self.chef.refresh_from_db()
         self.assertTrue(self.chef.totp_enabled)
 
-    def test_un_administrateur_debloque_un_directeur_sans_prendre_son_compte(self):
-        """Comportement actuel, pas une règle du fondateur : il débloque, mais ne
-        déconnecte pas, ne touche ni au code à 6 chiffres ni au mot de passe."""
+    def test_un_administrateur_debloque_un_directeur_et_rien_d_autre(self):
+        """Décidé le 02/01/2027 — même protégé, dernier ou super-administrateur :
+        il débloque ; rôle, mot de passe, adresse, identifiant, séances et
+        fermeture restent à un Directeur."""
         from datetime import timedelta
         from django.utils import timezone
         from apps.roles.permissions_registre import ADMIN_PERMISSIONS
         api = self._api(self._compte('tr36_admin', ADMIN_PERMISSIONS, nom='Administrateur'))
-        User.objects.filter(pk=self.directeur.pk).update(
-            locked_until=timezone.now() + timedelta(hours=2))
-        empreinte = self.directeur.password
-        rep = self._geste(self.directeur, 'debloquer', api)
-        self.assertEqual((rep.status_code, rep.data['bloque_jusqua']), (200, None))
-        for geste in ('fermer-appareils', 'retirer-double-verification', 'reinitialiser-mot-de-passe'):
-            with self.subTest(geste=geste):
-                rep = api.post(f'{self.URL}{self.directeur.pk}/{geste}/',
-                               {'password': self.MDP}, format='json')
-                self.assertEqual((rep.status_code, rep.json().get('code')), (403, 'role_directeur'))
-        self.directeur.refresh_from_db()
-        self.assertEqual((self.directeur.locked_until, self.directeur.password), (None, empreinte))
+        fiche = f'{self.URL}{self.directeur.pk}/'
+        colonnes = ('password', 'email', 'username', 'role_id', 'is_active', 'acces_jusquau', 'totp_enabled')
+        for etat in ({}, {'is_protected': True}, {'is_protected': False, 'is_superuser': True}):
+            User.objects.filter(pk=self.directeur.pk).update(
+                locked_until=timezone.now() + timedelta(hours=2), **etat)
+            avant = User.objects.filter(pk=self.directeur.pk).values(*colonnes).get()
+            with self.subTest(etat=etat):
+                rep = self._geste(self.directeur, 'debloquer', api)
+                self.assertEqual((rep.status_code, rep.data['bloque_jusqua']), (200, None))
+                for geste in ('fermer-appareils', 'retirer-double-verification', 'reinitialiser-mot-de-passe'):
+                    self.assertEqual(api.post(f'{fiche}{geste}/').status_code, 403, geste)
+                for champs in ({'role': self.cible.role_id}, {'email': 'pirate@x.ma'}, {'username': 'pirate'},
+                               {'is_active': False}, {'acces_jusquau': '2099-01-31'}):
+                    self.assertEqual(api.patch(fiche, champs, format='json').status_code, 403, champs)
+                self.assertEqual(api.delete(fiche).status_code, 403)
+                self.assertEqual(User.objects.filter(pk=self.directeur.pk).values(*colonnes).get(), avant)
+
+    def test_debloquer_un_directeur_reste_ferme_a_un_simple_gerant(self):
+        gerant = self._compte('tr36_gerant', ['users_voir', 'users_gerer'])
+        self.assertEqual(self._geste(self.directeur, 'debloquer', self._api(gerant)).status_code, 403)
 
     def test_gardes_des_gestes_urgents(self):
         autre = Company.objects.create(nom='TR36 B', slug='tr36-b')

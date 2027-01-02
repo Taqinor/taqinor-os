@@ -8,7 +8,7 @@ from datetime import timedelta
 
 import pyotp
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -90,3 +90,43 @@ class AdminDjango2faTests(TestCase):
         self.assertEqual(client.get(self.index).status_code, 302)
         _client, resp = self._post('asec12_su', otp=pyotp.TOTP(self.secret).now())
         self.assertEqual(resp.status_code, 200)
+
+    def test_fermer_l_appareil_ferme_la_seance_admin(self):
+        client, resp = self._post('asec12_su', otp=pyotp.TOTP(self.secret).now())
+        self.assertEqual(client.get(self.index).status_code, 200)
+        UserSession.objects.filter(user=self.su).update(revoked=True)
+        self.assertEqual(client.get(self.index).status_code, 302)
+
+    def test_mot_de_passe_change_d_ici_ferme_tout(self):
+        from authentication.lien_mot_de_passe import creer_lien
+        client, _resp = self._post('asec12_su', otp=pyotp.TOTP(self.secret).now())
+        seance = UserSession.objects.create(user=self.staff, company=self.company, jti='staff-tel')
+        creer_lien(self.staff)
+        finissait = self.staff.liens_mot_de_passe.get().expire_le
+        url = reverse('admin:auth_user_password_change', args=[self.staff.pk])
+        corps = {'password1': 'Panneaux-2028!x', 'password2': 'autre', 'usable_password': 'true'}
+        self.assertEqual(client.post(url, corps).status_code, 200)  # refusé : rien ne bouge
+        seance.refresh_from_db()
+        self.assertFalse(seance.revoked)
+        corps['password2'] = corps['password1']
+        self.assertEqual(client.post(url, corps).status_code, 302)
+        seance.refresh_from_db()
+        self.assertTrue(seance.revoked)
+        self.assertLess(self.staff.liens_mot_de_passe.get().expire_le, finissait)
+
+    def test_une_adresse_changee_d_ici_attend_aussi(self):
+        """REP-4 — la fiche de /admin/ pose la même attente et prévient."""
+        from django.contrib.admin.sites import site
+        from django.core import mail
+        from django.test import RequestFactory
+        User.objects.filter(pk=self.staff.pk).update(email='avant@asec12.ma')
+        self.staff.refresh_from_db()
+        self.staff.email = 'apres@y.ma'
+        requete = RequestFactory().post('/')
+        requete.user = self.staff  # ni Directeur, ni superutilisateur
+        with override_settings(ANYMAIL={'SENDINBLUE_API_KEY': 'cle-de-test'}), \
+                self.captureOnCommitCallbacks(execute=True):
+            site._registry[User].save_model(requete, self.staff, None, True)
+        self.staff.refresh_from_db()
+        self.assertIsNotNone(self.staff.liens_a_partir_de)
+        self.assertIn(['avant@asec12.ma'], [m.to for m in mail.outbox])

@@ -25,6 +25,7 @@ import logging
 from django.db import models
 
 from .sens_lecture import garder_le_sens
+from .texte_modele import refus_accolade, refuser_mise_en_forme, sur_une_ligne
 
 logger = logging.getLogger(__name__)
 
@@ -327,7 +328,8 @@ class EmailTemplate(models.Model):
             if cle_vide in context and not str(context[cle_vide] or '').strip():
                 tpl = {k: (v or '').replace(f' {{{cle_vide}}}', '') for k, v in tpl.items()}
         return {
-            'sujet': garder_le_sens(_safe_format(tpl['sujet'], context)),
+            'sujet': garder_le_sens(sur_une_ligne(
+                _safe_format(tpl['sujet'], context))),
             'corps': garder_le_sens(_safe_format(tpl['corps'], context)),
         }
 
@@ -339,6 +341,7 @@ class _Default(dict):
 
 def _formater(text, context):
     """Rendu STRICT (lève sur une accolade non appariée)."""
+    refuser_mise_en_forme(text)
     return (text or '').format_map(_Default(context))
 
 
@@ -356,18 +359,16 @@ def _safe_format(text, context):
         return text or ''
 
 
-#: APAR13 — message sous le champ quand le texte ne se rend pas.
-MESSAGE_ACCOLADE = (
-    "Accolade non fermée ou isolée : un placeholder s'écrit entre deux "
-    "accolades, par exemple {reference}.")
-
-
 def erreur_de_rendu(text):
     """APAR13 — ``None`` si ``text`` se rend par le MÊME moteur que l'envoi
     (``_formater`` sur un contexte factice), sinon le message FR à afficher
     sous le champ."""
+    refus = refus_accolade(text)
+    if refus:
+        return refus
     try:
         _formater(text, {})
     except (ValueError, IndexError, KeyError, AttributeError):
-        return MESSAGE_ACCOLADE
+        return ('Écrivez le mot seul entre accolades, sans « : » ni « ! », '
+                'par exemple {reference}.')
     return None

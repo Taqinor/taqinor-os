@@ -156,6 +156,36 @@ REFUS_DERNIER_DIRECTEUR = (
 CODE_DERNIER_DIRECTEUR = 'dernier_directeur'
 
 
+def herite_sans_role():
+    """REP-3 — un compte sans rôle ne voit rien : son ancien palier « admin » ne
+    fait plus de lui quelqu'un sur qui compter. Sous les essais d'avant les rôles,
+    où la règle est éteinte, il compte encore."""
+    from django.db.models import Q
+    from . import permissions
+    return Q(pk__in=[]) if permissions.SANS_ROLE_REFUSE else Q(
+        role__isnull=True, role_legacy=ROLE_ADMIN)
+
+
+def est_directeur_en_fonction(compte):
+    """``est_directeur``, moins le compte sans rôle que REP-3 arrête : la même règle
+    que ``directeurs_actifs``, sur un compte déjà lu."""
+    from core.passe_outre import est_directeur
+    from . import permissions
+    return est_directeur(compte) and not (
+        permissions.SANS_ROLE_REFUSE and permissions.est_sans_role(compte))
+
+
+def dirige_une_autre_societe(compte):
+    """Porte-t-il un rôle de Directeur dans une AUTRE société dont il est membre ?
+    Chez lui, son rôle est celui du compte : l'appartenance garde celui du premier jour."""
+    from core.passe_outre import CODE_DROIT
+    from .models import AppartenanceSociete
+    return any(CODE_DROIT in (droits or []) for droits in AppartenanceSociete.objects.filter(
+        user_id=compte.pk).exclude(
+            company_id=getattr(compte, '_company_id_attache', compte.company_id),
+        ).values_list('role__permissions', flat=True))
+
+
 def directeurs_actifs(company_id):
     """Les comptes ACTIFS de cette société sur qui compter comme Directeur : la
     règle de ``core.passe_outre.est_directeur``, écrite en requête, donc jamais
@@ -168,8 +198,7 @@ def directeurs_actifs(company_id):
     User = get_user_model()
     return User.objects.filter(
         Q(is_superuser=True) | Q(portee=User.PORTEE_INTERNE) & (
-            Q(role__permissions__contains=[CODE_DROIT])
-            | Q(role__isnull=True, role_legacy=ROLE_ADMIN)),
+            Q(role__permissions__contains=[CODE_DROIT]) | herite_sans_role()),
         is_active=True, acces_jusquau__isnull=True, company_id=company_id)
 
 
@@ -177,11 +206,27 @@ def _reste_un_directeur(cible):
     return directeurs_actifs(cible.company_id).exclude(pk=cible.pk).exists()
 
 
+def enregistrer_en_gardant_un_directeur(serializer, **champs):
+    """Enregistre un compte ou un rôle ; 409, rien d'écrit, si la société n'a alors
+    plus de Directeur. Un geste à la fois par société : deux Directeurs qui se
+    retirent le rôle au même instant ne passent pas tous les deux."""
+    from django.db import transaction
+    from .models import Company
+    societe = serializer.instance.company_id
+    with transaction.atomic():
+        if societe is not None:
+            Company.objects.select_for_update(no_key=True).get(pk=societe)
+        avant = directeurs_actifs(societe).exists()
+        instance = serializer.save(**champs)
+        if avant and not directeurs_actifs(societe).exists():
+            _lever_dernier_directeur()
+    return instance
+
+
 def exiger_un_autre_directeur(cible):
     """D-CHL5-95 — 409 ``dernier_directeur`` si ``cible`` est le dernier
     Directeur actif de sa société. Vaut pour tout acteur, lui-même compris."""
-    from core.passe_outre import est_directeur
-    if cible.is_active and est_directeur(cible) and not _reste_un_directeur(cible):
+    if cible.is_active and est_directeur_en_fonction(cible) and not _reste_un_directeur(cible):
         _lever_dernier_directeur()
 
 
@@ -195,8 +240,7 @@ def sans_le_dernier_directeur(company_id, comptes):
     liste emporterait tous les Directeurs actifs de la société, celui qui s'est
     connecté le plus récemment (``derniere_activite``) reste, d'abord parmi
     ceux dont l'accès n'a pas de fin."""
-    from core.passe_outre import est_directeur
-    directeurs = [c for c in comptes if est_directeur(c)]
+    directeurs = [c for c in comptes if est_directeur_en_fonction(c)]
     if not directeurs or directeurs_actifs(company_id).exclude(
             pk__in=[c.pk for c in directeurs]).exists():
         return comptes, None
@@ -211,7 +255,7 @@ def refus_retrait_directeur(acteur, cible, role_apres):
     Directeur, sinon ``None``. ``acteur`` absent = geste automatique (annuaire
     externe, rôle par défaut d'une fonction) : jamais."""
     from core.passe_outre import CODE_DROIT, est_directeur
-    if getattr(cible, 'is_superuser', False) or not est_directeur(cible):
+    if getattr(cible, 'is_superuser', False) or not est_directeur_en_fonction(cible):
         return None
     if role_apres is None and cible.role_id is None:
         return None  # compte hérité sans rôle : rien ne change
@@ -252,15 +296,36 @@ def codes_plus_larges(permissions_acteur, permissions_role):
 
 def role_plus_large(acteur, permissions):
     """Vrai si un acteur non administrateur vise un jeu de permissions portant
-    un code qu'il n'a pas lui-même (sans rôle fin = jeu vide)."""
-    return not getattr(acteur, 'is_admin_role', False) and bool(
-        codes_plus_larges(_perms(acteur), permissions))
+    un code qu'il n'a pas lui-même (sans rôle fin = jeu vide). Administrateur le
+    temps d'un accès d'urgence : ses permissions d'avant font foi."""
+    if not getattr(acteur, 'is_admin_role', False):
+        return bool(codes_plus_larges(_perms(acteur), permissions))
+    from importlib import import_module  # sans arête statique core → apps
+    avant = import_module('apps.identity.selectors').permissions_avant_urgence(acteur)
+    return avant is not None and bool(codes_plus_larges(avant, permissions))
 
 
-def exiger_role_pas_plus_large(acteur, permissions):
+def leve_sa_propre_limite(acteur, permissions):
+    """Vrai si ce jeu, pris pour soi, ferait voir plus d'enregistrements que la
+    portée ``records_scope_*`` portée aujourd'hui (aucun marqueur = tout)."""
+    from types import SimpleNamespace
+
+    from core.scoping import record_scope_for
+    ordre = ('self', 'team', 'subtree', 'all')
+    apres = SimpleNamespace(
+        is_authenticated=True, is_superuser=False, is_admin_role=False,
+        role=SimpleNamespace(permissions=list(permissions or [])))
+    avant = record_scope_for(acteur)
+    return avant != 'all' and ordre.index(record_scope_for(apres)) > ordre.index(avant)
+
+
+def exiger_role_pas_plus_large(acteur, permissions, cible=None):
     """ASEC2/ASEC55/TR-10 — LE refus de toutes les portes du même geste (attribuer,
-    définir, modifier ou supprimer un rôle) : 403 ``role_plus_large``."""
-    if role_plus_large(acteur, permissions):
+    définir, modifier ou supprimer un rôle) : 403 ``role_plus_large``. ``cible`` :
+    le compte qui reçoit le rôle (on ne lève pas sa propre portée)."""
+    if role_plus_large(acteur, permissions) or (
+            cible is not None and cible.pk == getattr(acteur, 'pk', None)
+            and leve_sa_propre_limite(acteur, permissions)):
         from rest_framework.exceptions import PermissionDenied
         raise PermissionDenied({
             'detail': "Ce rôle est plus large que le vôtre : vous ne pouvez "

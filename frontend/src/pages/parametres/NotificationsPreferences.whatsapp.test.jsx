@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 
 vi.mock('../../lib/monitoring', () => ({
   isMonitoringEnabled: () => false,
@@ -39,7 +39,8 @@ const LISTE = [
   type('chat_mention', 'Vous avez été mentionné', 'Messages et annonces', true, { obligatoire: true }),
 ]
 const CANAUX = { push: 'inactif', email_configure: true, adresse: 'salma@exemple.ma' }
-const ouvrir = () => render(<MemoryRouter><NotificationsPreferences /></MemoryRouter>)
+const ouvrir = () => render(
+  <MemoryRouter initialEntries={[`/${window.location.hash}`]}><NotificationsPreferences /></MemoryRouter>)
 
 beforeEach(() => {
   notificationsApi.getPreferences.mockResolvedValue({ data: LISTE })
@@ -101,6 +102,32 @@ describe('Mes notifications — par famille (NT-30)', () => {
     Element.prototype.scrollIntoView = vi.fn()
     ouvrir()
     expect(await screen.findByRole('switch', { name: 'Stock bas par e-mail' })).toBeChecked()
+  })
+
+  it('trois alertes aux noms voisins disent chacune quand elles partent', async () => {
+    notificationsApi.getPreferences.mockResolvedValue({ data: [
+      type('premier_contact_depasse', 'Nouveau lead sans premier contact', 'Prospects et relances', true),
+      type('lead_non_contacte', 'Lead non contacté (SLA)', 'Prospects et relances', true),
+      type('hot_lead_unread', 'Lead chaud pas encore contacté', 'Prospects et relances', true)] })
+    window.location.hash = '#lead_non_contacte'
+    Element.prototype.scrollIntoView = vi.fn()
+    ouvrir()
+    for (const quand of [/^Quelques minutes après/, /^Plus tard, si le prospect attend/, /publicité Meta/]) {
+      expect(await screen.findByText(quand)).toBeInTheDocument()
+    }
+  })
+
+  it('« Régler » sur la page déjà ouverte ouvre la famille et défile', async () => {
+    const defiler = vi.fn()
+    Element.prototype.scrollIntoView = defiler
+    let aller
+    const Navigateur = () => { aller = useNavigate(); return null }
+    render(<MemoryRouter><Navigateur /><NotificationsPreferences /></MemoryRouter>)
+    await screen.findByRole('radiogroup', { name: 'Stock et achats' })
+    expect(screen.queryByRole('switch', { name: 'Stock bas par e-mail' })).not.toBeInTheDocument()
+    act(() => { aller('/#stock_low') })
+    expect(await screen.findByRole('switch', { name: 'Stock bas par e-mail' })).toBeInTheDocument()
+    expect(defiler).toHaveBeenCalled()
   })
 
   it('un échec le dit et relit les réglages', async () => {
@@ -245,6 +272,14 @@ describe('M’envoyer un essai (NT-43)', () => {
     await waitFor(() => expect(notificationsApi.essai).toHaveBeenCalled())
     await act(async () => { await vi.advanceTimersByTimeAsync(20_000) })
     expect(screen.getByText(/cet appareil ne l’a pas reçu/)).toBeInTheDocument()
+  })
+
+  it('deux tapes ne font qu’un essai, même si la réponse est immédiate', async () => {
+    notificationsApi.essai.mockResolvedValue({ data: { etat: 'parti', motif: '' } })
+    await essayer('M’envoyer un essai par e-mail')
+    await screen.findByText(/^Essai envoyé/)
+    fireEvent.click(screen.getByRole('button', { name: 'M’envoyer un essai par e-mail' }))
+    expect(notificationsApi.essai).toHaveBeenCalledTimes(1)
   })
 
   it('donne le motif quand l’e-mail n’est pas parti', async () => {

@@ -13,6 +13,9 @@ import { statusPill } from '../../../ui/module'
 import { toast } from '../../../ui'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { toastSiMuet } from '../listesGed'
+import { errMessage } from '../messageErreur'
+
+export { errMessage }
 
 /** ADOC31 — lit une liste GED paginée EN ENTIER (StandardPagination : 50 par
  *  défaut, 200 max) et renvoie une réponse `{ data: [...] }` (même forme
@@ -22,20 +25,6 @@ export async function toutesLesPages(appel, params = {}) {
   const res = await fetchAllPages(
     (page) => appel({ ...params, page, page_size: 200 }).then((r) => r?.data))
   return { data: Array.isArray(res) ? res : (res?.results ?? []) }
-}
-
-/** Extrait un message d'erreur serveur lisible (jamais de JSON brut). */
-export function errMessage(err, fallback = 'Une erreur est survenue — réessayez.') {
-  const data = err?.response?.data
-  if (typeof data === 'string' && data) return data
-  if (data?.detail) return data.detail
-  // Première erreur de champ (ex. { document: 'Document inconnu.' }).
-  if (data && typeof data === 'object') {
-    const first = Object.values(data)[0]
-    if (Array.isArray(first) && first.length) return String(first[0])
-    if (typeof first === 'string' && first) return first
-  }
-  return err?.detail ?? fallback
 }
 
 /** Réponse DRF paginée ou tableau brut -> tableau. */
@@ -143,4 +132,5 @@ export const CIBLES_LIEN = [
   { value: 'facturation.facture', label: 'Facture' },
   { value: 'installations.installation', label: 'Chantier' },
   { value: 'sav.ticket', label: 'Ticket SAV' },
+  { value: 'sav.equipement', label: 'Équipement' },
 ]

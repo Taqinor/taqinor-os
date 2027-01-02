@@ -332,6 +332,9 @@ class _Webhook:
     target_url = 'https://integration.example.test/hooks/taqinor'
     secret = 'secret-calx368'
 
+    def subscribes_to(self, event):
+        return True
+
 
 class TransportTests(SimpleTestCase):
     databases = {'default'}  # ACAL275 : le servi lit l'écart au devis

@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 
@@ -387,10 +388,50 @@ VUES_ADMISES_MOT_DE_PASSE_A_CHANGER = frozenset({
 })
 
 
-def exiger_mot_de_passe_change_hors_sortie(request, user):
-    """APFS3 — ``exiger_mot_de_passe_change`` sur une requête DRF dont la vue
-    n'est pas une des trois portes de sortie ; une ``HttpRequest`` nue (les
-    middlewares) n'est jamais refusée ici."""
+#: REP-3 — ce qu'un compte sans rôle ouvre encore : savoir qui il est, sortir,
+#: changer son mot de passe, et passer dans une société où il a un rôle.
+VUES_ADMISES_SANS_ROLE = VUES_ADMISES_MOT_DE_PASSE_A_CHANGER | {
+    'authentication.views.SwitchCompanyView',
+}
+
+CODE_COMPTE_SANS_ROLE = 'compte_sans_role'
+
+MESSAGE_COMPTE_SANS_ROLE = (
+    "Votre compte n'a pas encore de rôle : demandez-en un à un administrateur.")
+
+
+#: Éteint sous le lanceur d'essais seulement : des milliers d'essais d'avant les
+#: rôles créent leurs comptes avec l'ancien palier. Ceux de la règle l'allument ;
+#: aucun réglage de serveur ne le porte.
+SANS_ROLE_REFUSE = not settings.TESTING
+
+
+def est_sans_role(user):
+    """REP-3 (décidé le 02/01/2027) — compte de l'équipe sans rôle : il ne voit
+    rien, quel que soit son ancien palier (``role_legacy``). Ni un compte du
+    portail (borné par sa portée), ni un super-administrateur."""
+    return bool(not user.role_id and not user.is_superuser and not user.est_externe)
+
+
+def _refuser_sans_role(user, vue, nom):
+    if (not SANS_ROLE_REFUSE or nom in VUES_ADMISES_SANS_ROLE
+            or not est_sans_role(user)):
+        return
+    from rest_framework.exceptions import PermissionDenied
+    if user.is_taqinor_support:
+        # Le support TAQINOR n'a pas de rôle dans une société : ses seuls écrans.
+        if any(getattr(p, 'admet_support_sans_role', False)
+               for p in (vue, *vue.permission_classes)):  # jamais get_permissions : il peut lire request.user
+            return
+        raise PermissionDenied('Réservé aux personnes de cette société.')
+    raise PermissionDenied({
+        'detail': MESSAGE_COMPTE_SANS_ROLE, 'code': CODE_COMPTE_SANS_ROLE})
+
+
+def exiger_compte_en_etat(request, user):
+    """APFS3, REP-3 — refuse un mot de passe à changer, puis un compte sans
+    rôle, sur une requête DRF dont la vue n'est pas une porte de sortie ; une
+    ``HttpRequest`` nue (les middlewares) n'est jamais refusée ici."""
     from rest_framework.request import Request
 
     if not isinstance(request, Request):
@@ -401,6 +442,7 @@ def exiger_mot_de_passe_change_hors_sortie(request, user):
     nom = f'{type(vue).__module__}.{type(vue).__qualname__}'
     if nom not in VUES_ADMISES_MOT_DE_PASSE_A_CHANGER:
         exiger_mot_de_passe_change(user)
+    _refuser_sans_role(user, vue, nom)
 
 
 def est_operateur_plateforme(user):

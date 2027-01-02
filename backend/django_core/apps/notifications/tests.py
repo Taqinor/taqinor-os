@@ -427,7 +427,7 @@ class DigestTaskTests(TestCase):
 
     def test_recap_et_balayage_muets_un_jour_non_ouvre(self):
         """ASOC22 (C-ASOC-141) — samedi (lun-ven par défaut) : ni récap ni
-        balayage ; lundi : récap et garantie émis."""
+        balayage ; mardi : récap et garantie émis."""
         from datetime import date, timedelta
         from apps.crm.models import Client
         from apps.installations.models import Installation
@@ -448,7 +448,7 @@ class DigestTaskTests(TestCase):
                 statut=Installation.Statut.CLOTURE),
             date_fin_garantie=date.today() + timedelta(days=30))
         for jour, attendu in ((date(2026, 11, 14), False),
-                              (date(2026, 11, 16), True)):
+                              (date(2026, 11, 17), True)):
             with mock.patch('apps.notifications.digests.localdate',
                             return_value=jour), \
                     mock.patch('apps.notifications.sweeps.localdate',
@@ -508,6 +508,7 @@ class DigestTaskTests(TestCase):
         self.assertIn('Devis en attente', notif.body)
         self.assertIn('Paiements en retard : 1', notif.body)
         self.assertIn('SAV ouverts : 1', notif.body)
+        self.assertIn('maintenances dues : 1, SAV ouverts : 1', notif.phrase)
         self.assertIn('Maintenances dues : 1', notif.body)
 
     def test_recap_retard_meme_definition_que_l_alerte(self):
@@ -537,6 +538,26 @@ class DigestTaskTests(TestCase):
             recipient=self.manager, event_type=EventType.DIGEST).first()
         self.assertIsNotNone(notif)
         self.assertIn('hebdomadaire', notif.title.lower())
+
+    def test_le_lundi_un_seul_recapitulatif(self):
+        """F1 — celui de la semaine porte les chiffres et le « nouveau » du
+        jour, et remplace celui du vendredi."""
+        from datetime import date
+
+        from .digests import daily_digest, weekly_digest
+        recaps = Notification.objects.filter(
+            recipient=self.manager, event_type=EventType.DIGEST)
+        for jour, attendu in (
+                (date(2026, 11, 16), ['Récapitulatif hebdomadaire : 1 à faire']),
+                (date(2026, 11, 17), ['Récapitulatif quotidien : 1 à faire'])):
+            recaps.delete()
+            with mock.patch('apps.notifications.digests.localdate',
+                            return_value=jour):
+                daily_digest()
+                if jour.weekday() == 0:
+                    weekly_digest()
+            self.assertEqual(
+                list(recaps.values_list('title', flat=True)), attendu)
 
     def test_digest_scoped_per_company(self):
         """Un manager ne reçoit QUE le résumé de SA société."""
@@ -1489,7 +1510,8 @@ class Enf11NotificationsSchemaTests(SimpleTestCase):
                     corps['content']['application/json']['schema'])
                 self.assertEqual(
                     sorted(tuple(b['required']) for b in schema['anyOf']),
-                    [('target_role',), ('target_user',)])
+                    [('target_company_role',), ('target_role',),
+                     ('target_user',)])
                 self.assertIs(corps.get('required'), True)
         corps = self._operation('patch', 'routing-rules/{id}/')['requestBody']
         self.assertNotIn('anyOf', self._composant(

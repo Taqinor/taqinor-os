@@ -40,20 +40,33 @@ Le relais relit les heures de chaque personne (environ 11 requêtes par personne
 | Quoi | Durée | Ensuite |
 |---|---|---|
 | Information lue | 60 jours après sa création | Supprimée |
-| Information jamais lue | 60 jours | Archivée : hors de la liste, gardée sans limite |
+| Information jamais lue | 60 jours | Archivée : hors de la liste, puis supprimée au bout de 24 mois |
 | « À faire » sans suite | Jusqu'au geste | Reste visible, quel que soit son âge |
-| Ligne terminée | 60 jours après sa **création** | Supprimée |
+| Ligne terminée | 60 jours après le jour où elle est **terminée** | Supprimée |
+| Ligne classée d'office le 02/01/2027 | 60 jours après sa création | Archivée, puis 24 mois |
 | État d'un envoi (push, e-mail) | La vie de la ligne | Part avec elle |
 | Message WhatsApp | La durée déclarée au registre (prospects, 3 ans) | Numéro et texte effacés, date et statut gardés |
 | Abonnement d'un téléphone | Jusqu'à ce que le navigateur le dise mort | Supprimé |
 
 Corrigé ici : la commande `classer_anciennes_notifications` marquait lues des lignes déjà archivées, et le ménage de la nuit
-suivante les aurait supprimées. Le ménage ne supprime plus aucune ligne archivée (`test_classer_ne_fait_rien_supprimer`).
+suivante les aurait supprimées (`test_classer_ne_fait_rien_supprimer`).
 
-**Propositions au fondateur (rien n'est changé).**
-- **K1.** Compter les 60 jours d'une ligne terminée depuis le jour où elle est terminée. Aujourd'hui, un « à faire » de 80 jours
-  terminé ce matin ne paraît pas dans « Terminées » et disparaît la nuit suivante.
-- **K2.** Supprimer les lignes archivées après 12 mois. Aujourd'hui elles s'accumulent sans fin, avec des noms de clients.
+**Décidé par le fondateur le 02/01/2027, construit** (`conservation.py`, tests `PurgeNotificationsAnciennesTests`)
+- **K1.** Les 60 jours d'une ligne terminée partent du jour où elle est terminée ; « Terminées » la montre aussi longtemps.
+- **K2.** Une archive est supprimée au bout de 24 mois, par le ménage de 2 h 45, société par société, par paquets de 1 000. Aucune
+  colonne ne date l'archivage : il faut 24 mois et 60 jours depuis l'arrivée, et 24 mois depuis la dernière lecture. Une archive
+  peut donc partir un peu plus tard, jamais plus tôt.
+- **Les lignes classées le 02/01/2027.** Les plus jeunes n'étaient pas archivées mais « terminées » : l'ancien ménage les aurait
+  supprimées à 60 jours. Elles sont maintenant archivées, et aucune ne part avant le 02/01/2029.
+
+**Compter avant la première nuit, sans rien écrire** (la commande n'a pas d'option pour écrire) :
+
+`python manage.py compter_nettoyage_notifications`, puis avec `--le 2029-01-02`
+
+Mesuré sur 100 000 lignes : le compte 0,05 s, le ménage de 40 000 archives 1,5 s.
+
+Une ligne par société : à supprimer, à archiver, archives de plus de 24 mois. Aujourd'hui, le dernier nombre doit être 0. Avec
+`--le`, il montre les archives ordinaires de 2026 qui arriveront au bout de leurs 24 mois, jamais les lignes classées ce jour-là.
 
 ## La commande unique, sur 140 000 lignes
 

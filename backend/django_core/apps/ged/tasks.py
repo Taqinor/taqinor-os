@@ -263,3 +263,10 @@ def migrer_pieces_jointes_task():
         total['documents'], total['liens'], total['skipped'],
         total['reserves'])
     return total
+
+
+@shared_task(name='ged.lire_le_texte_du_pdf', soft_time_limit=60, time_limit=90)
+def lire_le_texte_du_pdf(version_id):
+    """Les mots d'un PDF qui vient d'arriver entrent dans la recherche."""
+    from .texte_pdf import indexer
+    return indexer(version_id)

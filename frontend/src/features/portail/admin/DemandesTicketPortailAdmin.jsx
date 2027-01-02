@@ -37,7 +37,7 @@ function ChoixTicket({ row, edit, onChoisir, onRelire }) {
   if (!edit.tickets) return <span className="text-sm text-muted-foreground" role="status">Chargement…</span>
   if (edit.tickets.length === 0) {
     return (
-      <span className="text-sm text-muted-foreground">
+      <span className="min-w-0 text-sm text-muted-foreground">
         Aucun ticket pour ce client : <Link to="/sav" className="text-primary underline">créez-le dans Après-vente</Link>.
       </span>
     )
@@ -45,7 +45,7 @@ function ChoixTicket({ row, edit, onChoisir, onRelire }) {
   return (
     <select aria-label={`Ticket SAV à lier — ${row.sujet}`} value={edit.ticketId}
             onChange={(e) => onChoisir(e.target.value)}
-            className="h-8 w-44 rounded-md border border-border bg-background px-2 text-sm">
+            className="min-h-11 w-full min-w-0 sm:h-8 sm:min-h-0 sm:w-44 rounded-md border border-border bg-background px-2 text-sm">
       <option value="">Choisir le ticket…</option>
       {edit.tickets.map((t) => <option key={t.id} value={String(t.id)}>{libelleTicket(t)}</option>)}
     </select>
@@ -123,7 +123,8 @@ export default function DemandesTicketPortailAdmin() {
   // résolue ni refusée (le serveur répond 409 au-delà).
   const liaisonModifiable = (row) => !['resolue', 'refusee'].includes(row.statut)
   const boutonRefuser = (row) => (
-    <Button variant="ghost" size="sm" onClick={() => setEdit({ id: row.id, motif: '', mode: 'refus' })}>
+    <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-0"
+            onClick={() => setEdit({ id: row.id, motif: '', mode: 'refus' })}>
       Refuser
     </Button>
   )
@@ -132,6 +133,11 @@ export default function DemandesTicketPortailAdmin() {
     { id: 'client', header: 'Client', width: 160, accessor: (r) => r.client_nom || '—' },
     { id: 'chantier', header: 'Chantier', width: 200, accessor: (r) => r.chantier_nom || '—' },
     { id: 'sujet', header: 'Sujet', width: 200, accessor: (r) => r.sujet },
+    {
+      // F2 — ce que le client a écrit, en entier, lignes gardées.
+      id: 'description', header: 'Message', width: 280, exportValue: (r) => r.description || '',
+      cell: (_v, r) => <span className="block whitespace-pre-wrap break-words text-sm">{r.description || '—'}</span>,
+    },
     {
       id: 'statut', header: 'Statut', width: 130, sortable: false,
       cell: (_v, row) => (
@@ -146,12 +152,12 @@ export default function DemandesTicketPortailAdmin() {
       cell: (_v, row) => {
         if (row.ticket_id && edit?.id !== row.id) {
           return (
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2 whitespace-normal">
               <Link to={`/sav?id=${row.ticket_id}`} className="text-primary underline">
                 Voir le ticket SAV{row.ticket_reference ? ` ${row.ticket_reference}` : ''}
               </Link>
               {liaisonModifiable(row) && (
-                <Button variant="ghost" size="sm"
+                <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-0"
                         onClick={() => choisirTicket(row, 'lier')}>
                   Modifier le ticket lié
                 </Button>
@@ -163,28 +169,29 @@ export default function DemandesTicketPortailAdmin() {
         if (!row.ticket_id && row.statut !== 'soumise') return null
         if (edit?.id === row.id) {
           return (
-            <span className="flex items-center gap-1.5">
+            <span className="flex w-full flex-wrap items-center gap-1.5 whitespace-normal">
               {edit.mode === 'refus' ? (
-                <Input aria-label={`Motif du refus — ${row.sujet}`} className="h-8 w-40"
+                <Input aria-label={`Motif du refus — ${row.sujet}`} className="min-h-11 w-full min-w-0 sm:h-8 sm:min-h-0 sm:w-40"
                        placeholder="Motif du refus" value={edit.motif}
                        onChange={(e) => setEdit((s) => ({ ...s, motif: e.target.value }))} />
               ) : (
                 <ChoixTicket row={row} edit={edit} onRelire={() => choisirTicket(row, edit.mode)}
                              onChoisir={(ticketId) => setEdit((s) => ({ ...s, ticketId }))} />
               )}
-              <Button size="sm" variant="outline"
+              <Button size="sm" variant="outline" className="min-h-11 sm:min-h-0"
                       disabled={busyId === row.id
                         || (edit.mode === 'refus' ? !edit.motif.trim() : !Number(edit.ticketId))}
                       onClick={() => confirmerPriseEnCharge(row)}>
                 <Check /> Confirmer
               </Button>
-              <Button size="sm" variant="ghost" aria-label="Annuler" onClick={() => setEdit(null)}><X /></Button>
+              <Button size="sm" variant="ghost" className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0" aria-label="Annuler"
+                      onClick={() => setEdit(null)}><X /></Button>
             </span>
           )
         }
         return (
-          <span className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => choisirTicket(row, 'prise')}>
+          <span className="flex flex-wrap items-center gap-2 whitespace-normal">
+            <Button variant="outline" size="sm" className="min-h-11 sm:min-h-0" onClick={() => choisirTicket(row, 'prise')}>
               Prendre en charge
             </Button>
             {boutonRefuser(row)}

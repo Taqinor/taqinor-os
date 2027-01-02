@@ -121,7 +121,7 @@ export default function RolesManagement() {
         <EmptyState icon={ShieldCheck} title="Aucun rôle défini"
           description="Créez un rôle pour dire ce qu'une personne voit et fait." />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
           <Card className={cn('p-2', choisi && 'hidden lg:block')}>
             <ListeRoles roles={roles} choisi={montre.id} onChoisir={(r) => choisir(r.id)} />
           </Card>

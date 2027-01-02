@@ -82,6 +82,7 @@ def liens_de_dossier(company, clients):
             'chantier': None, 'objet': None, 'lieu': None, 'ouvert': ouvert, 'annule': False,
             'expire_le': lien.expire_le, 'premiere_ouverture': lien.premiere_ouverture,
             'derniere_ouverture': lien.derniere_ouverture, 'demande_le': demandes.get(lien.client_id),
+            'coupe': None,
         })
     return lignes
 

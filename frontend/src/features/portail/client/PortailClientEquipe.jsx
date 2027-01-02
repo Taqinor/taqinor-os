@@ -24,6 +24,14 @@ const TON_STATUT = {
   revoquee: 'neutral',
 }
 
+const NON_PARTI = "Invitation enregistrée, mais l'e-mail n'est pas parti : votre collègue ne l'a pas reçue."
+// Une phrase par choix : ce que le serveur permet réellement à ce rôle.
+const DROITS = {
+  lecture: 'Votre collègue pourra tout consulter, montants compris, sans rien accepter, payer, demander ni envoyer.',
+  ecriture: 'Votre collègue pourra aussi accepter un devis, annoncer un paiement, demander un dépannage '
+    + 'et envoyer des documents. Il ne pourra pas inviter d’autres personnes.',
+}
+
 function messageErreur(err) {
   const d = err?.response?.data
   return d?.detail
@@ -66,15 +74,27 @@ export default function PortailClientEquipe() {
     setEnvoi(true)
     try {
       const r = await portailApi.equipe.inviter({ email: email.trim(), role })
-      setMessageOk(r?.data?.email_envoye === false
-        ? "Invitation enregistrée, mais l'e-mail n'est pas parti : votre collègue ne l'a pas reçue."
-        : 'Invitation envoyée.')
+      if (r?.data?.email_envoye === false) setMessageErr(NON_PARTI)
+      else setMessageOk('Invitation envoyée.')
       setEmail('')
       charger()
     } catch (err) {
       setMessageErr(messageErreur(err))
     } finally {
       setEnvoi(false)
+    }
+  }
+
+  const renvoyer = async (membre) => {
+    setMessageErr(null)
+    setMessageOk(null)
+    try {
+      const r = await portailApi.equipe.renvoyer(membre.id)
+      if (r?.data?.email_envoye === false) setMessageErr(NON_PARTI)
+      else setMessageOk(`Invitation renvoyée à ${membre.email}.`)
+      charger()
+    } catch (err) {
+      setMessageErr(messageErreur(err))
     }
   }
 
@@ -125,21 +145,23 @@ export default function PortailClientEquipe() {
 
       {peutGerer && (
         <Card className="p-4">
-          <form onSubmit={inviter} className="flex flex-col gap-3">
+          <form noValidate onSubmit={inviter} className="flex flex-col gap-3">
             <h2 className="font-medium">Inviter un collègue</h2>
+            <p className="text-xs text-muted-foreground"><span aria-hidden="true" className="text-destructive">*</span> obligatoire : l’invitation part à cette adresse.</p>
             <label className="flex flex-col gap-1.5 text-sm">
-              E-mail
-              <Input type="email" value={email}
+              <span>E-mail <span aria-hidden="true" className="text-destructive">*</span></span>
+              <Input type="email" value={email} required autoComplete="off"
                      onChange={(e) => setEmail(e.target.value)} />
             </label>
             <label className="flex flex-col gap-1.5 text-sm">
               Rôle
-              <select value={role} onChange={(e) => setRole(e.target.value)}
+              <select value={role} onChange={(e) => setRole(e.target.value)} aria-describedby="droits-du-role"
                       className="h-9 rounded-md border border-border bg-background px-2">
                 <option value="lecture">Lecture seule</option>
                 <option value="ecriture">Lecture et écriture</option>
               </select>
             </label>
+            <p id="droits-du-role" className="text-xs text-muted-foreground">{DROITS[role]}</p>
             <Button type="submit" disabled={envoi || !email.trim()}>
               {envoi ? 'Envoi…' : 'Inviter'}
             </Button>
@@ -167,10 +189,16 @@ export default function PortailClientEquipe() {
                     : ''}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={TON_STATUT[m.statut] || 'neutral'}>
                   {m.statut_display}
                 </Badge>
+                {peutGerer && m.statut === 'en_attente' && (
+                  <Button variant="outline" size="sm" className="min-h-11 sm:min-h-0"
+                          aria-describedby={`membre-${m.id}`} onClick={() => renvoyer(m)}>
+                    Renvoyer l’invitation
+                  </Button>
+                )}
                 {peutGerer && m.statut !== 'revoquee' && (
                   <Button variant="outline" size="sm" aria-describedby={`membre-${m.id}`}
                           onClick={() => revoquer(m)}>

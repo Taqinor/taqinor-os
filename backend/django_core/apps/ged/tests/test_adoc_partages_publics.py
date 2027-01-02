@@ -401,6 +401,9 @@ class PiecesDUneFicheTests(TestCase):
         return resp.data
 
     def test_dt35_pieces_du_client_jointes_et_classees_en_une_liste(self):
+        # Le créneau d'une photo de terrain est une marque interne : il ne se lit jamais dans le nom.
+        from apps.records.models import Attachment
+        Attachment.objects.filter(filename='toit.jpg').update(filename='slot:panneaux_en_pose|toit.jpg')
         pieces = {p['nom']: p for p in self.pieces(self.client_crm, 'crm.client')}
         self.assertEqual(set(pieces), {'toit.jpg', 'facade.jpg', 'FAC-202701-0007.pdf'})
         self.assertEqual(pieces['toit.jpg']['origine'], {
@@ -739,6 +742,11 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual((lu.data['documents'], lu.data['nombre']), ([], 2))
         self.assertNotIn('deux.pdf', lu.content.decode())
         self.assertEqual(APIClient().get(f"{BASE}public/{garde.data['token']}/", {'tout': '1'}).status_code, 403)
+        adresse = f"{BASE}public/{garde.data['token']}/?liste=1"
+        self.assertEqual(APIClient().post(adresse, {'password': 'faux'}, format='json').status_code, 403)
+        lus = APIClient().post(adresse, {'password': 's3cret'}, format='json')
+        self.assertEqual([d['nom'] for d in lus.data['documents']], ['un.pdf', 'deux.pdf'])
+        self.assertEqual(PartageGed.objects.get(pk=garde.data['id']).telechargements, 0)
 
     def test_dt31_un_fichier_recu_par_lien_dit_d_ou_il_vient(self):
         dossier = self.classer('plan.pdf', self.co).folder
@@ -779,6 +787,7 @@ class PiecesDUneFicheTests(TestCase):
         # Le nom du fichier importe peu : c'est le lien qui dit de quelle demande il s'agit.
         self.assertEqual(self.deposer_par_lien(attendues[0]['adresse'], 'IMG_1234.jpg'), 201)
         self.assertEqual({d['libelle']: d['recue'] for d in self.demandes(api)}, {'CIN': True, 'Facture': False})
+        self.assertEqual([bool(d['document']) for d in self.demandes(api)], [False, True])
         self.assertIn('IMG_1234.jpg', [p['nom'] for p in self.pieces(self.client_crm, 'crm.client')])
         # Un fichier classé là par quelqu'un d'autre ne solde pas la demande d'un client.
         services.matcher_depot_demandes(Document.objects.create(

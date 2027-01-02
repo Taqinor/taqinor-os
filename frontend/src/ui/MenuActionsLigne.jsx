@@ -10,7 +10,7 @@ export default function MenuActionsLigne({ declencheur, children }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{declencheur}</DropdownMenuTrigger>
       <DropdownMenuContent align="end" collisionPadding={8}
-        className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
+        className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto max-md:[&_[role=menuitem]]:min-h-11">
         {children}
       </DropdownMenuContent>
     </DropdownMenu>

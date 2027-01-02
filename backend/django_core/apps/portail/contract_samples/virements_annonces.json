@@ -1,5 +1,5 @@
 {
-  "_doc": "BUR-5 — GET portail/virements-annonces/ : les virements que les clients disent avoir faits, à vérifier d'abord. a_verifier est faux dès que la tâche est cochée ou que le reste dû a baissé ; une ligne traitée disparaît après 90 jours. Rien n'est encaissé ici.",
+  "_doc": "BUR-5 — GET portail/virements-annonces/ : les virements que les clients disent avoir faits, à vérifier d'abord. a_verifier est faux dès que la tâche est cochée ou que le reste dû a baissé ; une ligne traitée disparaît après 90 jours. recu : le reçu joint, lu par l'ERP avec les droits de la personne, ou null. corrections : ce que le client avait dit avant chaque correction (question P), de la plus ancienne à la plus récente. Rien n'est encaissé ici.",
   "endpoint": "GET /api/django/portail/virements-annonces/",
   "forme_serveur": "element",
   "exemple": {
@@ -11,7 +11,9 @@
     "montant": "12500.00",
     "reste_du": "25000.00",
     "recu_joint": true,
+    "recu": "/api/django/records/attachments/9/download/",
     "annonce_le": "2027-01-02T08:30:00Z",
-    "a_verifier": true
+    "a_verifier": true,
+    "corrections": ["Corrigé par le client le 02/01/2027 ; il avait dit 9 072,00 MAD le 31/12/2026."]
   }
 }

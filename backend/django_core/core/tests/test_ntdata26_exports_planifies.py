@@ -155,6 +155,48 @@ class ExportsDusTests(TestCase):
         self.assertIn('désactivé', export.dernier_detail['detail'])
         self.assertEqual(export.created_by_id, directeur.pk)
 
+    def test_createur_parti_sans_etre_desactive_suspend_l_extrait(self):
+        """REP-5 — accès terminé, société quittée ou rôle retiré valent départ :
+        aucune ligne ne part. Membre encore de cette société : il continue."""
+        from datetime import timedelta
+        from importlib import import_module
+
+        from django.apps import apps as django_apps
+        from django.utils import timezone
+        Role = django_apps.get_model('roles', 'Role')  # ENF20 : aucune arête core -> apps.roles
+        droits = import_module('apps.roles.permissions_registre').DIRECTEUR_PERMISSIONS
+        ailleurs = Company.objects.create(nom='Ailleurs', slug='rep5-ailleurs')
+        ici, la_bas = (Role.objects.create(company=c, nom='Directeur', permissions=droits)
+                       for c in (self.company, ailleurs))
+        appartenance = django_apps.get_model('authentication', 'AppartenanceSociete')
+        hier = timezone.localdate() - timedelta(days=1)
+        for nom, champs, membre, continue_ in (
+                ('en poste', {}, False, True),
+                ('fini', {'acces_jusquau': hier}, False, False),
+                ('parti', {'company': ailleurs, 'role': la_bas}, False, False),
+                ('des deux', {'company': ailleurs, 'role': la_bas}, True, True),
+                ('sans role', {'role': None}, False, False)):
+            with self.subTest(createur=nom):
+                createur = User.objects.create_user(
+                    username=f'rep5-{nom}', password='x', company=self.company, role=ici)
+                export = self._export(created_by=createur)
+                User.objects.filter(pk=createur.pk).update(**champs)
+                if membre:
+                    appartenance.objects.create(user=createur, company=self.company, role=ici)
+                with mock.patch('authentication.permissions.SANS_ROLE_REFUSE', True):
+                    scheduled_export.executer(ScheduledExport.objects.get(pk=export.pk), now=MARDI_02H)
+                export.refresh_from_db()
+                self.assertEqual(export.actif, continue_, export.dernier_detail)
+
+    def test_l_heure_choisie_est_celle_du_maroc(self):
+        """« À 6 h » part à 6 h ici, quelle que soit l'heure UTC."""
+        from zoneinfo import ZoneInfo
+        for cron, parti in (('0 6 * * *', 1), ('0 5 * * *', 0)):
+            self._export(titre=cron, cron=cron)
+            ici = datetime(2026, 6, 16, 6, 35, tzinfo=ZoneInfo('Africa/Casablanca'))
+            with mock.patch('django.utils.timezone.now', return_value=ici.astimezone(dt_timezone.utc)):
+                self.assertEqual(len(scheduled_export.executer_exports_dus()), parti)
+
     def test_createur_supprime_suspend_l_extrait(self):
         """APFS103 — un créateur SUPPRIMÉ (SET_NULL) ne rend pas l'extrait
         illimité : ``pre_delete`` le suspend avec une cause nommée."""

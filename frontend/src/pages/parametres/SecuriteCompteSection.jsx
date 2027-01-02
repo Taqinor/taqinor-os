@@ -85,8 +85,9 @@ export function MotDePasse({ sobre = false }) {
           <div>
             <label htmlFor="mdp-nouveau" className="mb-1 block text-sm font-medium text-foreground">Nouveau mot de passe</label>
             <Input id="mdp-nouveau" type="password" value={next}
-                   onChange={e => setNext(e.target.value)}
+                   onChange={e => setNext(e.target.value)} aria-describedby="mdp-nouveau-aide"
                    autoComplete="new-password" />
+            <p id="mdp-nouveau-aide" className="mt-1 text-[13px] text-muted-foreground">Au moins 12 caractères.</p>
           </div>
           <div>
             <label htmlFor="mdp-confirmation" className="mb-1 block text-sm font-medium text-foreground">Confirmer le nouveau mot de passe</label>

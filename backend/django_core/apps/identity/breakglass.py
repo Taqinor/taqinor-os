@@ -2,7 +2,8 @@
 
 Élève un compte au rôle Administrateur pour une durée bornée (contourne
 ``enforce_sso``), journalise l'octroi, notifie tous les Directeurs, et
-s'auto-révoque à l'échéance (commande de nettoyage + check on-the-fly).
+s'auto-révoque à l'échéance (tâche planifiée, et chaque requête de la personne :
+``authentication.cookie_auth``).
 """
 from __future__ import annotations
 
@@ -15,7 +16,9 @@ from django.utils import timezone
 from authentication.journal_comptes import tracer
 from apps.roles.services import (
     role_administrateur, role_for_company, role_utilisateur)
-from core.passe_outre import CODE_DROIT, est_directeur
+from core.conflit_etat import ConflitEtat
+from authentication.role_tiers import est_directeur_en_fonction
+from core.passe_outre import CODE_DROIT
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +27,7 @@ REFUS_SOI_MEME = (
     "Personne ne s'accorde l'accès d'urgence à soi-même : demandez à un autre "
     'Directeur ou Administrateur de vous l\'accorder.')
 CODE_SOI_MEME = 'acces_urgence_soi_meme'
+CODE_TERMINE = 'acces_urgence_termine'
 
 
 def acting_user_has_mfa(user):
@@ -58,7 +62,7 @@ def grant_break_glass(*, target, motif, duree_minutes, accorde_par):
     )
     # D-CHL5-89 — le rôle « Administrateur », jamais « aucun rôle » (qui vaut
     # Directeur). Un Directeur dépanné garde le sien.
-    role = None if est_directeur(target) else role_administrateur(company)
+    role = None if est_directeur_en_fonction(target) else role_administrateur(company)
     if role is not None:
         target.role_legacy = CustomUser.ROLE_ADMIN
         target.role = role
@@ -84,9 +88,10 @@ def _role_pose_par(grant, target):
     return pose is not None and target.role_id == pose.pk
 
 
-def revoke_break_glass(grant):
+def revoke_break_glass(grant, acteur=None):
     """Révoque un octroi : restaure le rôle antérieur s'il porte encore celui
-    de l'octroi, puis horodate la révocation."""
+    de l'octroi, puis horodate la révocation. ``acteur`` : la personne qui
+    l'arrête avant l'heure, nommée dans l'historique."""
     if grant.revoque_le is not None:
         return grant
     target = grant.user
@@ -99,22 +104,46 @@ def revoke_break_glass(grant):
         target.save(update_fields=['role_legacy', 'role'])
     grant.revoque_le = timezone.now()
     grant.save(update_fields=['revoque_le'])
-    _audit(grant.company, target, None, 'BREAK_GLASS révoqué')
-    tracer(None, target, "Accès d'urgence terminé", 'terminé', champ='acces_urgence')
+    _audit(grant.company, target, acteur, 'BREAK_GLASS révoqué')
+    tracer(acteur, target, "Accès d'urgence terminé",
+           "arrêté avant l'heure" if acteur else 'terminé', champ='acces_urgence')
     return grant
 
 
-def revoke_expired(company=None):
-    """Révoque tous les octrois échus non encore révoqués. Idempotent."""
+@transaction.atomic
+def arreter(company, grant_id, acteur):
+    """Décision du 02/01/2027 — arrête tout de suite un accès de ``company`` :
+    404 s'il n'existe pas, 409 s'il est déjà terminé. La prochaine requête de la
+    personne se lit avec son rôle d'avant."""
+    from rest_framework.exceptions import NotFound
+
+    from .models import BreakGlassGrant
+    grant = BreakGlassGrant.objects.select_for_update().filter(
+        company=company, pk=grant_id).first()
+    if grant is None:
+        raise NotFound("Cet accès d'urgence n'existe pas.")
+    if grant.revoque_le is not None:
+        raise ConflitEtat({'detail': "Cet accès d'urgence est déjà terminé.",
+                           'code': CODE_TERMINE})
+    return revoke_break_glass(grant, acteur)
+
+
+def revoke_expired(company=None, user=None):
+    """Révoque les octrois échus non encore révoqués (de ``company``, de
+    ``user``). Idempotent, aussi entre deux requêtes simultanées."""
     from .models import BreakGlassGrant
     qs = BreakGlassGrant.objects.filter(
         revoque_le__isnull=True, active_jusqu_a__lte=timezone.now())
     if company is not None:
         qs = qs.filter(company=company)
+    if user is not None:
+        qs = qs.filter(user_id=user.pk)
     n = echecs = 0
     for grant in qs:
         try:  # ACEL16 — un octroi en échec n'arrête jamais les suivants
             with transaction.atomic():
+                if not qs.select_for_update().filter(pk=grant.pk).exists():
+                    continue  # une autre requête vient de le faire
                 revoke_break_glass(grant)
             n += 1
         except Exception:  # noqa: BLE001 — journalisé et compté (D-ENF22-BLE001)

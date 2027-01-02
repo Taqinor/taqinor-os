@@ -128,6 +128,8 @@ class RoleSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
         supprimer ce rôle, ou ``null`` : l'écran le dit avant le geste."""
         from authentication.role_tiers import role_plus_large
         user = self._request_user()
+        if user is not None and passe_outre.role_reserve(user, obj):
+            return passe_outre.REFUS_ROLE_RESERVE
         if user is None or getattr(user, 'is_admin_role', False):
             return None
         if role_plus_large(user, obj.permissions):

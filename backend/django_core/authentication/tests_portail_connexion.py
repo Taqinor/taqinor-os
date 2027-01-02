@@ -62,8 +62,7 @@ class PortailFaceAuBureauTests(_Societe):
         """Les 28 routes de la matrice, plus les réinitialisations et la pub."""
         codes = {}
         for nom, methode, adresse, corps, _ in MATRICE + [
-                ('réinitialiser', 'post', 'users/{cible}/reinitialiser-mot-de-passe/',
-                 {'password': NEUF}, ()),
+                ('réinitialiser', 'post', 'users/{cible}/reinitialiser-mot-de-passe/', None, ()),
                 ('adresse', 'patch', 'users/{cible}/', {'email': 'pirate@x.ma'}, ()),
                 ('donner un accès d\'urgence', 'post', 'identity/break-glass/',
                  {'user_id': self.cible.pk, 'motif': 'x'}, ()),

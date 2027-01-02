@@ -51,6 +51,15 @@ describe('PortailClientDocuments — ADOC135', () => {
       .toBe(`/api/django/portail/mes-documents/${doc.id}/telecharger/`)
   })
 
+  it('C10 — montre ce que le client a envoyé : nom, type, date', async () => {
+    portailApi.documents.liste.mockResolvedValue(reponseContrat('portail', 'mes_documents'))
+    const [envoi] = exempleContrat('portail', 'mes_documents').envoyes
+    renderPage()
+    const section = await screen.findByRole('region', { name: 'Ce que vous nous avez envoyé' })
+    expect(section).toHaveTextContent(envoi.nom)
+    expect(section).toHaveTextContent(`${envoi.type} · envoyé le ${formatDate(envoi.date)}`)
+  })
+
   it('un document sans version n’affiche aucune ligne de version', async () => {
     portailApi.documents.liste.mockResolvedValue(
       reponseContrat('portail', 'mes_documents', 'exemple_sans_version'))

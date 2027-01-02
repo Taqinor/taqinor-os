@@ -24,6 +24,7 @@ vi.mock('../../../ui', async (orig) => {
 
 import portailApi from '../../../api/portailApi'
 import PortailFournisseurBcf from './PortailFournisseurBcf.jsx'
+import refus from '../../../../../backend/django_core/apps/portail/contract_samples/mes_bcf_confirmation.json'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -61,5 +62,19 @@ describe('PortailFournisseurBcf — AERR128', () => {
     portailApi.fournisseur.bonsCommande.liste.mockRejectedValue({ response: { status: 502, data: {} } })
     renderPage()
     expect(await screen.findByText('Commandes indisponibles')).toBeTruthy()
+  })
+})
+
+describe('F10 — date passée', () => {
+  it('le refus du serveur se lit sous le champ, sans remerciement', async () => {
+    portailApi.fournisseur.bonsCommande.liste.mockResolvedValue({ data: { results: [BCF] } })
+    portailApi.fournisseur.bonsCommande.confirmer.mockRejectedValue(
+      { response: { status: 400, data: refus.exemple_date_passee } })
+    renderPage()
+    await screen.findByText('BCF-2026-0031')
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer une date' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer cette date' }))
+    expect(await screen.findByText(refus.exemple_date_passee.date_confirmee_fournisseur[0])).toBeTruthy()
+    expect(toastSpy.success).not.toHaveBeenCalled()
   })
 })

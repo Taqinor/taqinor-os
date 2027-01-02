@@ -76,7 +76,7 @@ def _rappeler(ligne, maintenant):
     fenetre = fenetre_de(ligne.recipient, ligne.company, maintenant)
     Notification.objects.filter(pk=ligne.pk).update(
         rappels=RAPPELEE, read=False, read_at=None, vue_le=None,
-        retenue_le=None, envois=None,
+        retenue_le=None, reportee_le=None, envois=None,
         programmee_pour=fenetre.prochaine_ouverture)
     if fenetre.ouverte:
         services._livrer_differee(ligne.pk, maintenant)

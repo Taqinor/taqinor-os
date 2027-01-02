@@ -24,6 +24,8 @@ from authentication.selectors import active_companies, peut_se_connecter
 
 from . import services
 from .droits import compte_dans, peut_voir
+from .gabarit import PUSH_TEXTE
+from .heures import SONNENT_A_L_OUVERTURE
 from .liens import lien_a_ouvrir
 from .models import (
     Notification, NotificationPreference, PushSubscription)
@@ -36,8 +38,11 @@ logger = logging.getLogger(__name__)
 PARTI, ECHEC, NON_ENVOYE = 'parti', 'echec', 'non_envoye'
 COUPE = 'coupé dans les réglages'
 PAR_L_EMETTEUR = 'e-mail envoyé par ailleurs'
-EN_RAFALE = 'le téléphone a sonné, et un e-mail pareil vient de partir'
+TELEPHONE = 'le téléphone a reçu l’alerte'
 DEJA_SONNE = 'déjà annoncé par une autre ligne du même prospect'
+#: F4 — l'envoi « 3 devis à relancer » nomme aussi cette ligne.
+EN_GROUPE = 'annoncé avec d’autres lignes, en un seul envoi'
+RIEN_A_FAIRE = 'rien à faire ce jour-là'
 #: Le message a pu partir : ce canal-là n'est pas retenté.
 INTERROMPU = 'envoi interrompu, résultat inconnu'
 
@@ -45,6 +50,8 @@ INTERROMPU = 'envoi interrompu, résultat inconnu'
 DELAI_RELAIS = datetime.timedelta(minutes=15)
 #: Au-delà (un week-end férié compris), la ligne n'est plus relayée.
 RELAIS_MAX = datetime.timedelta(days=4)
+#: F8 — un prospect attend la réouverture, congés d'été compris.
+FERMETURE_MAX = datetime.timedelta(days=60)
 #: L'attente après chaque reprise ratée ; la dernière est définitive.
 PAUSES = (datetime.timedelta(hours=1), datetime.timedelta(hours=4))
 ESSAIS_MAX = len(PAUSES) + 1
@@ -131,16 +138,28 @@ def _coupes(ligne):
     return {c for c in ('push', 'email') if choix and not getattr(choix, c)}
 
 
-def _canaux_a_reprendre(ligne):
-    """Par quoi retenter ``ligne``, dans l'ordre ; rien si un canal l'a portée."""
+def _sans_email(ligne, ensemble=None):
+    """Un envoi groupé garde son e-mail si une seule ligne en a besoin."""
+    if ensemble is None:
+        from . import groupe
+        ensemble = groupe.ratees_ensemble(ligne)
+    return all(une.sans_email for une in ensemble or [ligne])
+
+
+def _canaux_a_reprendre(ligne, sans_email):
+    """Par quoi retenter ``ligne``, dans l'ordre ; rien si un canal l'a portée.
+    L'e-mail parti avant un report ne porte pas le retour de la ligne."""
     etats = {c: v for c, v in ligne.envois.items() if c in ('push', 'email')}
-    if any(v['etat'] == PARTI for v in etats.values()):
+    if any(v['etat'] == PARTI and not (
+            ligne.reportee_le and v['motif'] == PAR_L_EMETTEUR)
+           for v in etats.values()):
         return []
     user = ligne.recipient
     if (ligne.event_type in ACTION_EVENT_TYPES
             and user.portee == user.PORTEE_INTERNE
-            and any(v['motif'] != COUPE for v in etats.values())):
-        coupes = _coupes(ligne) | ({'email'} if ligne.sans_email else set())
+            and any(v['motif'] not in (COUPE, EN_GROUPE)
+                    for v in etats.values())):
+        coupes = _coupes(ligne) | ({'email'} if sans_email else set())
         voulus = [c for c in ('push', 'email') if c not in coupes]
     else:
         voulus = [c for c, v in etats.items() if v['etat'] == ECHEC]
@@ -161,6 +180,16 @@ def _essais(ligne, maintenant):
     return faits if maintenant - dernier >= PAUSES[faits - 1] else None
 
 
+def _sonne_le(ligne):
+    """D'où compter ``RELAIS_MAX`` : l'arrivée, ou pour un prospect qui a
+    attendu l'ouverture (F8) l'heure de son envoi."""
+    if ligne.event_type not in SONNENT_A_L_OUVERTURE:
+        return ligne.created_at
+    return max([ligne.created_at, *(
+        datetime.datetime.fromisoformat(v['le'])
+        for c, v in ligne.envois.items() if c in ('push', 'email'))])
+
+
 def prochaine_reprise(ligne):
     """``{'le', 'canaux', 'essai', 'sur'}`` de la prochaine reprise de
     ``ligne``, ou ``None`` : vue, portée par un canal, ou abandonnée. Elle
@@ -174,35 +203,44 @@ def prochaine_reprise(ligne):
         return None
     le = ligne.created_at + DELAI_RELAIS if not faits else (
         datetime.datetime.fromisoformat(relais['le']) + PAUSES[faits - 1])
-    canaux = [] if le > ligne.created_at + RELAIS_MAX \
-        else _canaux_a_reprendre(ligne)
+    canaux = [] if le > _sonne_le(ligne) + RELAIS_MAX \
+        else _canaux_a_reprendre(ligne, _sans_email(ligne))
     return {'le': le, 'canaux': canaux, 'essai': faits + 1,
             'sur': ESSAIS_MAX} if canaux else None
 
 
 def _reprendre(ligne, maintenant):
     """Une reprise de ``ligne`` ; vrai si un canal l'a portée."""
+    from . import groupe
     user = compte_dans(ligne.recipient, ligne.company)
     essais = _essais(ligne, maintenant)
-    canaux = [] if essais is None else _canaux_a_reprendre(ligne)
+    if essais is None:
+        return False
+    ensemble = groupe.ratees_ensemble(ligne)
+    canaux = _canaux_a_reprendre(ligne, _sans_email(ligne, ensemble))
     if not canaux:
         return False
     relais = {'etat': ECHEC, 'motif': INTERROMPU,
               'le': maintenant.isoformat(), 'essais': essais + 1}
     pris = {**ligne.envois, 'relais': relais}
-    if not Notification.objects.filter(
-            pk=ligne.pk, envois=ligne.envois, read=False,
-            vue_le__isnull=True).update(envois=pris):
+    lignes = Notification.objects.filter(
+        pk__in=[une.pk for une in ensemble] or [ligne.pk])
+    if not lignes.filter(envois=ligne.envois, read=False,
+                         vue_le__isnull=True).update(envois=pris):
         return False
+    titre, texte, lien = groupe.message(ensemble) if ensemble else (
+        ligne.title, ligne.body, ligne.link)
+    discret = (titre, PUSH_TEXTE) if ensemble else None
     for canal in canaux:
         resultat = etat(user, canal, services.envoyer_par(
-            canal, user, ligne.event_type, ligne.title, ligne.body,
-            lien_a_ouvrir(user, ligne.event_type, ligne.link) or None, ligne))
+            canal, user, ligne.event_type, titre, texte,
+            lien_a_ouvrir(user, ligne.event_type, lien) or None, ligne,
+            discret=discret))
         relais = {**relais, 'etat': resultat[0], 'motif': resultat[1]}
         pris = {**pris, 'relais': relais, canal: {
             'etat': resultat[0], 'motif': resultat[1],
             'le': maintenant.isoformat()}}
-        Notification.objects.filter(pk=ligne.pk).update(envois=pris)
+        lignes.update(envois=pris)
         services._audit_notify(
             user, ligne.company, ligne.event_type, channel=canal,
             ok=resultat[0] == PARTI, instance=ligne,
@@ -214,8 +252,8 @@ def _reprendre(ligne, maintenant):
 
 def _envoyer_le_du(ligne):
     """L'envoi prévu n'a jamais eu lieu (serveur arrêté, file perdue)."""
-    from . import regroupement
-    if regroupement.est_retouche(
+    from . import groupe, regroupement
+    if groupe.cle(ligne) or regroupement.est_retouche(
             ligne.event_type, ligne.title, ligne.dossier):
         return regroupement.envoyer(ligne.pk, ligne.created_at.isoformat())
     user = compte_dans(ligne.recipient, ligne.company)
@@ -227,15 +265,25 @@ def _envoyer_le_du(ligne):
 
 
 def _a_reprendre(maintenant):
-    """Les lignes que personne n'a vues et qu'aucun envoi n'a portées."""
+    """Les lignes que personne n'a vues et qu'aucun envoi n'a portées.
+
+    F8 — un prospect arrivé portes closes n'attend pas le quart d'heure : il
+    sonne dès l'ouverture, même s'il est arrivé juste avant."""
+    from . import regroupement
+    prospect = Q(event_type__in=SONNENT_A_L_OUVERTURE)
+    recent = maintenant - RELAIS_MAX
     return Notification.objects.select_related(
         'recipient', 'company').filter(
         Q(event_type__in=ACTION_EVENT_TYPES, recipient__portee='interne')
         | Q(envois={}) | Q(envois__push__etat=ECHEC)
         | Q(envois__email__etat=ECHEC),
+        Q(created_at__gte=recent) | prospect & (
+            Q(envois={}) | Q(envois__push__le__gte=recent.isoformat())
+            | Q(envois__email__le__gte=recent.isoformat())),
+        Q(created_at__lte=maintenant - DELAI_RELAIS) | prospect & Q(
+            envois={}, created_at__lte=maintenant - regroupement.ATTENTE),
         company__in=active_companies(), envois__isnull=False,
-        created_at__gte=maintenant - RELAIS_MAX,
-        created_at__lte=maintenant - DELAI_RELAIS,
+        created_at__gte=maintenant - FERMETURE_MAX,
         read=False, vue_le__isnull=True, terminee_le__isnull=True,
         programmee_pour__isnull=True, archived=False).order_by('pk')
 
@@ -255,7 +303,10 @@ def relayer(maintenant=None):
             if cle not in ouvertes:
                 ouvertes[cle] = fenetre_de(
                     ligne.recipient, ligne.company, maintenant).ouverte
-            if not ouvertes[cle]:
+            if not ouvertes[cle] or (
+                    ligne.created_at > maintenant - DELAI_RELAIS
+                    and fenetre_de(ligne.recipient, ligne.company,
+                                   ligne.created_at).ouverte):
                 continue
         if not peut_voir(compte_dans(ligne.recipient, ligne.company),
                          ligne.event_type, ligne.link):

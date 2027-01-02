@@ -343,6 +343,8 @@ jobs:
             # ADEP101 — corpus de parite des calculs devis : lu par frontend/scripts/solar_*corpus.mjs
             # (importes par solar.corpus.test.jsx / solar.calculs.corpus.test.mjs).
             grep -qE '^backend/django_core/apps/ventes/tests/fixtures/solar_(corpus|calculs_)' <<< "$changed" && frontend=true || true
+            # Témoin « arabe relu » : affirmé côté messages et côté pages (PageBilingue.test.jsx).
+            grep -qE '^backend/django_core/apps/portail/tests/arabe_relu\.json$' <<< "$changed" && frontend=true || true
             # ADVS46 — classification.test.mjs parse core/product_roles.py (parite des roles produit).
             grep -qE '^backend/django_core/core/product_roles\.py$' <<< "$changed" && frontend=true || true
             # Lot 9 — frontend/src/test/fixtures/contractSamples.js lit le golden du registre des permissions.

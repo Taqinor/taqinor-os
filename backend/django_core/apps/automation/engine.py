@@ -643,7 +643,10 @@ def _resolve_target(target_model, target_id, company):
     """Résout ``label.model`` + id en instance, SCOPÉE société. None sinon.
 
     Le filtre société empêche de résoudre (et donc d'écrire dans) la cible d'un
-    autre tenant si un couple label/id venait à croiser. Ne lève jamais.
+    autre tenant si un couple label/id venait à croiser. Un modèle sans champ
+    ``company`` ne dit pas à qui il est : jamais résolu pour une société
+    (« Simuler » montrait l'e-mail d'une demande d'inscription d'un autre).
+    Ne lève jamais.
     """
     if not target_model or not target_id:
         return None
@@ -652,7 +655,11 @@ def _resolve_target(target_model, target_id, company):
         app_label, model_name = target_model.split('.', 1)
         model = django_apps.get_model(app_label, model_name)
         lookup = {'pk': target_id}
-        if company is not None and _has_company_fk(model):
+        if company is not None:
+            if isinstance(company, model):  # la fiche société : la sienne seule
+                return company if str(target_id) == str(company.pk) else None
+            if not _has_company_fk(model):
+                return None
             lookup['company'] = company
         return model.objects.filter(**lookup).first()
     except Exception:  # pragma: no cover - défensif

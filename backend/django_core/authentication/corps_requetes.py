@@ -4,7 +4,6 @@ Un corps qui n'est pas un objet JSON (``[null]``, ``-1``…) levait une 500 sur
 ``request.data.get`` ; un champ de mauvais type était coercé en silence. Ces
 sérialiseurs répondent 400 (DRF) et servent aussi de déclaration OpenAPI.
 """
-from django.core.validators import RegexValidator
 from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.openapi import AutoSchema
 from drf_spectacular.types import OpenApiTypes
@@ -143,21 +142,6 @@ class CodeTotp(ChaineStricte):
         return code
 
 
-class MotDePasseReinit(serializers.CharField):
-    """Déclaration (schéma seul) du mot de passe de
-    ``users/{id}/reinitialiser-mot-de-passe/`` : ≥ 8 caractères (``min_length``
-    → ``minLength`` publié), pas entièrement numérique (``RegexValidator`` →
-    ``pattern`` publié). Le serveur reste la vérité (validateurs Django +
-    politique de la société) ; la vue n'utilise pas ce champ pour valider."""
-
-    def __init__(self, **kwargs):
-        kwargs.setdefault('min_length', 8)
-        kwargs.setdefault('trim_whitespace', False)
-        kwargs.setdefault('validators', [RegexValidator(
-            r'^[\s\S]*\D[\s\S]*$', message='Mot de passe entièrement numérique.')])
-        super().__init__(**kwargs)
-
-
 class TwoFactorEnableRequete(serializers.Serializer):
     code = CodeTotp()
 
@@ -225,32 +209,3 @@ def statut_refus_avatar(err):
     """413 pour la taille, 415 pour le type réel (voir ``avatars.store_avatar``)."""
     return (status.HTTP_413_REQUEST_ENTITY_TOO_LARGE if err.startswith('Fichier trop')
             else status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
-
-
-#: ENF11 — réinitialisation : la forme (≥ 8 caractères, pas entièrement
-#: numérique) est publiée au schéma → 400 ; ce que le schéma ne peut pas dire
-#: (mot de passe trop courant, politique propre à la société) relève de l'état
-#: de la société → 409, même corps ``{"password": [...]}``.
-REQUETE_REINIT = inline_serializer('ReinitialiserMotDePasseRequete', {
-    'password': MotDePasseReinit()})
-REPONSES_REINIT = {
-    200: inline_serializer('ReinitialiserMotDePasseReponse', {
-        'detail': serializers.CharField()}),
-    409: OpenApiResponse(
-        description="Mot de passe refusé par la politique (trop courant, "
-                    "règles de la société) : {\"password\": […]}."),
-}
-
-
-def mot_de_passe_du_corps(request):
-    """``password`` du corps ; un corps non objet (``-1.5``) levait
-    ``AttributeError`` (500) : 400 à la place (api-fuzz-full 41773314544)."""
-    if not hasattr(request.data, 'get'):
-        raise serializers.ValidationError(
-            {'detail': 'Un objet JSON est attendu en corps.'})
-    return request.data.get('password', '')
-
-
-def statut_refus_mot_de_passe(brut):
-    forme = not isinstance(brut, str) or len(brut) < 8 or brut.isdigit()
-    return status.HTTP_400_BAD_REQUEST if forme else status.HTTP_409_CONFLICT

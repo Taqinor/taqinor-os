@@ -10,13 +10,15 @@ import {
 import { estFerieFixeMa } from '../../lib/feriesMaroc'
 import toutesLesPages from './toutesLesPages'
 import Chiffres from '../../features/notifications/admin/Chiffres'
-import CiblesAnnonce from '../../features/notifications/admin/CiblesAnnonce'
-import { AUCUNE_CIBLE, cibleEnvoyee, cibleIncomplete } from '../../features/notifications/admin/cibles'
+import AnnoncesPanel from '../../features/notifications/admin/Annonces'
+import CibleRegle from '../../features/notifications/admin/CibleRegle'
+import { CIBLE_PAR_DEFAUT, NIVEAUX, corpsDeRegle } from '../../features/notifications/admin/cibles'
 import SuiviEnvois from '../../features/notifications/admin/SuiviEnvois'
 import DefautsRole from '../../features/notifications/admin/DefautsRole'
 import { formatDate } from '../../lib/format'
 import { toastErreurNonAffichee } from '../../lib/toast'
-import { useConfirmDialog } from '../../ui/confirm'
+import useConfirmationPosee from '../../features/notifications/useConfirmationPosee'
+import PasCharge from '../../features/notifications/admin/PasCharge'
 import useBrouillonGarde, { useBrouillon } from './useBrouillonGarde'
 import { useEcritureSure } from './ecrituresConcurrentes'
 import { ErreursChamps } from './valeursAvant'
@@ -52,37 +54,37 @@ function joursVersMasque(jours) {
 // « 8.00 » en base se lit « 8 ».
 const versEcran = (data) => ({ ...data, hours_per_day: data?.hours_per_day && Number(data.hours_per_day), working_days: masqueVersJours(data?.working_days) })
 
-const ROLES = [
-  { value: 'admin', label: 'Direction (accès complet)' },
-  { value: 'responsable', label: 'Responsables' },
-  { value: 'normal', label: 'Toutes les autres personnes' },
-]
-// M-18 — le routage vise un NIVEAU d'accès, pas un rôle de la société.
-const nomDuNiveau = (r) => ROLES.find((x) => x.value === r.target_role)?.label
+// La personne ou le rôle visé, sinon le niveau d'accès.
+const nomDeLaCible = (r) => r.cible_nom
+  || NIVEAUX.find((x) => x.value === r.target_role)?.label
   || r.target_role_label || `#${r.target_user}`
 
 function RoutingRulesPanel() {
   const estAdmin = useIsAdmin()
-  const { confirmDelete } = useConfirmDialog()
+  const { confirmDelete } = useConfirmationPosee()
   const [rules, setRules] = useState([])
   const [loading, setLoading] = useState(true)
-  const [form, setForm] = useState({ event_type: '', target_role: 'responsable' })
+  const [panne, setPanne] = useState(false)
+  const [form, setForm] = useState({ event_type: '', cible: CIBLE_PAR_DEFAUT })
   const recaler = useBrouillonGarde(form, { depuisLeDepart: true })
   const { erreurs, echouer } = useResultatEnregistrement(form)
   // APAR21 — seuls les événements ROUTABLES (liste unique du serveur, clé
   // `routable` des préférences) sont proposés : plus de clé tapée à la main.
   const [routables, setRoutables] = useState([])
-  useEffect(() => {
-    notificationsApi.getPreferences()
-      .then((r) => setRoutables((Array.isArray(r.data) ? r.data : []).filter((p) => p.routable)))
-      .catch(() => setRoutables([]))
-  }, [])
+  const lireChoix = () => notificationsApi.getPreferences()
+    .then((r) => setRoutables((Array.isArray(r.data) ? r.data : []).filter((p) => p.routable)))
+    .catch((err) => { console.warn('RoutingRulesPanel.lireChoix : échec', err); setRoutables([]) })
+  useEffect(() => { lireChoix() }, [])
 
   const load = () => {
     setLoading(true)
     toutesLesPages((params) => notificationsApi.getRoutingRules(params))
-      .then((rows) => setRules(rows))
-      .catch((err) => toastErreurNonAffichee(err, 'Chargement des règles impossible.'))
+      .then((rows) => { setRules(rows); setPanne(false) })
+      .catch((err) => {
+        console.warn('RoutingRulesPanel.load : échec', err)
+        setPanne(true)
+        toastErreurNonAffichee(err, 'Chargement des règles impossible.')
+      })
       .finally(() => setLoading(false))
   }
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount: reuses the shared `load` refresh helper (D-ENF22)
@@ -92,17 +94,17 @@ function RoutingRulesPanel() {
     if (!form.event_type.trim()) { toast.error('Choisissez une notification.'); return }
     try {
       await notificationsApi.saveRoutingRule(null, {
-        event_type: form.event_type.trim(), target_role: form.target_role, enabled: true,
+        event_type: form.event_type.trim(), ...corpsDeRegle(form.cible), enabled: true,
       })
       toast.success('Règle ajoutée.')
-      setForm({ event_type: '', target_role: 'responsable' })
+      setForm({ event_type: '', cible: CIBLE_PAR_DEFAUT })
       recaler()
       load()
     } catch (e) { echouer(e); toastErreurNonAffichee(e, 'La règle n’a pas été ajoutée.') }
   }
   const supprimer = async (r) => {
     // AERR147 — la boîte nomme l'événement et le rôle avant toute suppression.
-    if (!await confirmDelete({ title: `Supprimer la règle « ${r.event_label || r.event_type} → ${nomDuNiveau(r)} » ?` })) return
+    if (!await confirmDelete({ title: `Supprimer la règle « ${r.event_label || r.event_type} → ${nomDeLaCible(r)} » ?` })) return
     try { await notificationsApi.deleteRoutingRule(r.id); load() }
     catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
   }
@@ -111,7 +113,9 @@ function RoutingRulesPanel() {
     <Card role="group" aria-label="Qui reçoit quoi" className="mb-4"><CardContent className="pt-4 sm:pt-5">
       <h3 {...ancre('Qui reçoit quoi')} className="mb-3 text-lg font-semibold">Qui reçoit quoi</h3>
       <p className="mb-3 text-sm text-muted-foreground">
-        Le groupe prévenu quand une notification n’a pas de destinataire désigné.
+        Qui est prévenu quand une notification n’a pas de destinataire désigné.
+        Les notifications absentes de la liste ne se règlent pas ici : elles
+        vont aux personnes qu’elles concernent.
       </p>
       <ErreursChamps.Provider value={erreurs}>
       <div className="mb-3 flex flex-wrap items-end gap-2">
@@ -129,20 +133,18 @@ function RoutingRulesPanel() {
           <ErreurChamp champ="event_type" />
         </div>
         <div className="max-sm:w-full">
-          <Label>Destinataires</Label>
-          <Select value={form.target_role}
-                  onValueChange={(v) => setForm((f) => ({ ...f, target_role: v }))}>
-            <SelectTrigger className="w-64 max-sm:w-full" aria-label="Destinataires de la règle"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <CibleRegle valeur={form.cible}
+                      onChange={(v) => setForm((f) => ({ ...f, cible: v }))} />
           <ErreurChamp champ="target_role" />
+          <ErreurChamp champ="target_company_role" />
+          <ErreurChamp champ="target_user" />
         </div>
         {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Ajouter</Button>}
       </div>
       </ErreursChamps.Provider>
-      {loading ? <Spinner /> : rules.length === 0 ? (
+      {loading ? <Spinner /> : panne ? (
+        <PasCharge texte="Les règles n’ont pas pu être chargées." reessayer={() => { lireChoix(); load() }} />
+      ) : rules.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucune règle définie.</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
@@ -150,10 +152,10 @@ function RoutingRulesPanel() {
             <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <Badge tone="info">{r.event_label || r.event_type}</Badge>
-                <span className="text-muted-foreground">→ {nomDuNiveau(r)}</span>
+                <span className="text-muted-foreground">→ {nomDeLaCible(r)}</span>
                 {!r.enabled && <Badge tone="neutral">désactivée</Badge>}
               </span>
-              <IconButton size="md" variant="ghost" label={`Supprimer : ${r.event_label || r.event_type}, ${nomDuNiveau(r)}`}
+              <IconButton size="md" variant="ghost" label={`Supprimer : ${r.event_label || r.event_type}, ${nomDeLaCible(r)}`}
                           className="text-destructive hover:text-destructive"
                           onClick={() => supprimer(r)}>
                 <Trash2 className="size-4" />
@@ -168,11 +170,12 @@ function RoutingRulesPanel() {
 
 function CalendrierPanel() {
   const estAdmin = useIsAdmin()
-  const { confirmDelete } = useConfirmDialog()
+  const { confirmDelete } = useConfirmationPosee()
   const [wh, setWh] = useState(null)
   const [holidays, setHolidays] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [panne, setPanne] = useState(false)
   const [holForm, setHolForm] = useState({ date: '', nom: '', recurrent_annuel: false })
   const { recaler, modifie, lu } = useBrouillon(wh)
   const { resultat, erreurs, reussir, echouer } = useResultatEnregistrement(wh)
@@ -186,9 +189,14 @@ function CalendrierPanel() {
       .then(([w, jours]) => {
         setWh(versEcran(w.data))
         setHolidays(jours)
+        setPanne(false)
         recaler()
       })
-      .catch((err) => toastErreurNonAffichee(err, 'Chargement du calendrier impossible.'))
+      .catch((err) => {
+        console.warn('CalendrierPanel.load : échec', err)
+        setPanne(true)
+        toastErreurNonAffichee(err, 'Chargement du calendrier impossible.')
+      })
       .finally(() => setLoading(false))
   }
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount: reuses the shared `load` refresh helper (D-ENF22)
@@ -237,11 +245,18 @@ function CalendrierPanel() {
     catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
   }
 
-  if (loading || !wh) return <Card className="mb-4"><CardContent className="pt-4 sm:pt-5"><Spinner /></CardContent></Card>
+  const titre = <h3 className="mb-3 text-lg font-semibold">Calendrier ouvré &amp; jours fériés</h3>
+  if (loading || panne || !wh) return (
+    <Card role="group" aria-label="Calendrier ouvré &amp; jours fériés" className="mb-4"><CardContent className="pt-4 sm:pt-5">
+      {titre}
+      {panne && !loading
+        ? <PasCharge texte="Le calendrier n’a pas pu être chargé." reessayer={load} /> : <Spinner />}
+    </CardContent></Card>
+  )
 
   return (
     <Card role="group" aria-label="Calendrier ouvré &amp; jours fériés" className="mb-4"><CardContent className="pt-4 sm:pt-5">
-      <h3 className="mb-3 text-lg font-semibold">Calendrier ouvré &amp; jours fériés</h3>
+      {titre}
       <ErreursChamps.Provider value={erreurs}>
       <div className="mb-3 flex flex-wrap gap-2">
         {JOURS.map((j, idx) => (
@@ -322,115 +337,12 @@ function CalendrierPanel() {
   )
 }
 
-function AnnoncesPanel() {
-  const estAdmin = useIsAdmin()
-  const { confirmDelete } = useConfirmDialog()
-  const [annonces, setAnnonces] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [form, setForm] = useState({ titre: '', corps: '', lecture_obligatoire: false })
-  const [cible, setCible] = useState(AUCUNE_CIBLE)
-  const recaler = useBrouillonGarde([form, cible], { depuisLeDepart: true })
-  const { erreurs, echouer } = useResultatEnregistrement(form)
-
-  const load = () => {
-    setLoading(true)
-    toutesLesPages((params) => notificationsApi.getAnnonces(params))
-      .then((rows) => setAnnonces(rows))
-      .catch((err) => toastErreurNonAffichee(err, 'Chargement des annonces impossible.'))
-      .finally(() => setLoading(false))
-  }
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount: reuses the shared `load` refresh helper (D-ENF22)
-  useEffect(() => { load() }, [])
-
-  const creer = async () => {
-    if (!form.titre.trim()) { toast.error('Titre requis.'); return }
-    if (cibleIncomplete(cible)) { toast.error('Choisissez au moins un destinataire.'); return }
-    try {
-      await notificationsApi.createAnnonce({
-        titre: form.titre.trim(), corps: form.corps,
-        ...cibleEnvoyee(cible), lecture_obligatoire: form.lecture_obligatoire,
-      })
-      toast.success('Annonce créée, en brouillon.')
-      setForm({ titre: '', corps: '', lecture_obligatoire: false })
-      setCible(AUCUNE_CIBLE)
-      recaler()
-      load()
-    } catch (e) { echouer(e); toastErreurNonAffichee(e, 'Création impossible.') }
-  }
-  const publier = async (id) => {
-    try { await notificationsApi.publierAnnonce(id); toast.success('Annonce publiée.'); load() }
-    catch (e) { toastErreurNonAffichee(e, 'Publication impossible.') }
-  }
-  const supprimer = async (a) => {
-    if (!await confirmDelete({ title: `Supprimer l'annonce « ${a.titre} » ?` })) return
-    try { await notificationsApi.deleteAnnonce(a.id); load() }
-    catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
-  }
-
-  return (
-    <Card role="group" aria-label="Annonces internes" className="mb-4"><CardContent className="pt-4 sm:pt-5">
-      <h3 className="mb-3 text-lg font-semibold">Annonces internes</h3>
-      <ErreursChamps.Provider value={erreurs}>
-      <div className="mb-4 grid justify-items-start gap-3">
-        <div className="w-full">
-          <Label htmlFor="annonce-titre">Titre</Label>
-          <Input id="annonce-titre" value={form.titre}
-                 onChange={(e) => setForm((f) => ({ ...f, titre: e.target.value }))} />
-          <ErreurChamp champ="titre" />
-        </div>
-        <div className="w-full">
-          <Label htmlFor="annonce-message">Message</Label>
-          <Textarea id="annonce-message" autoResize rows={2} value={form.corps}
-                 onChange={(e) => setForm((f) => ({ ...f, corps: e.target.value }))} />
-          <ErreurChamp champ="corps" />
-        </div>
-        {estAdmin && <CiblesAnnonce valeur={cible} onChange={setCible} />}
-        <label className="flex items-center gap-1.5 min-h-11 text-sm">
-          <Switch checked={form.lecture_obligatoire}
-                  onCheckedChange={(v) => setForm((f) => ({ ...f, lecture_obligatoire: !!v }))} />
-          Lecture obligatoire
-        </label>
-        {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
-      </div>
-      </ErreursChamps.Provider>
-      {loading ? <Spinner /> : annonces.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Aucune annonce.</p>
-      ) : (
-        <ul className="flex flex-col gap-1.5">
-          {annonces.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="font-medium">{a.titre}</span>
-                <span className="text-muted-foreground">{a.cible_noms?.join(', ') || a.cible_type_label}</span>
-                <Badge tone={a.publiee ? 'success' : 'neutral'}>{a.publiee ? 'Publiée' : 'Brouillon'}</Badge>
-                {a.lecture_obligatoire && <Badge tone="warning">Lecture obligatoire</Badge>}
-                {a.corps && <span className="w-full whitespace-pre-line text-muted-foreground">{a.corps}</span>}
-              </span>
-              <span className="ml-auto flex shrink-0 items-center gap-1.5">
-                {!a.publiee && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => publier(a.id)}>
-                    <Send className="size-3.5" /> Publier
-                  </Button>
-                )}
-                <IconButton size="md" variant="ghost" label={`Supprimer : ${a.titre}`}
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => supprimer(a)}>
-                  <Trash2 className="size-4" />
-                </IconButton>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </CardContent></Card>
-  )
-}
-
 function WhatsAppTemplatesPanel() {
   const estAdmin = useIsAdmin()
-  const { confirmDelete } = useConfirmDialog()
+  const { confirmDelete } = useConfirmationPosee()
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(true)
+  const [panne, setPanne] = useState(false)
   const [form, setForm] = useState({ name: '', body_fr: '', language: 'fr' })
   const recaler = useBrouillonGarde(form, { depuisLeDepart: true })
   const { erreurs, echouer } = useResultatEnregistrement(form)
@@ -438,8 +350,12 @@ function WhatsAppTemplatesPanel() {
   const load = () => {
     setLoading(true)
     toutesLesPages((params) => notificationsApi.getWhatsAppTemplates(params))
-      .then((rows) => setTemplates(rows))
-      .catch((err) => toastErreurNonAffichee(err, 'Chargement des modèles impossible.'))
+      .then((rows) => { setTemplates(rows); setPanne(false) })
+      .catch((err) => {
+        console.warn('WhatsAppTemplatesPanel.load : échec', err)
+        setPanne(true)
+        toastErreurNonAffichee(err, 'Chargement des modèles impossible.')
+      })
       .finally(() => setLoading(false))
   }
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount: reuses the shared `load` refresh helper (D-ENF22)
@@ -495,7 +411,9 @@ function WhatsAppTemplatesPanel() {
         {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
       </div>
       </ErreursChamps.Provider>
-      {loading ? <Spinner /> : templates.length === 0 ? (
+      {loading ? <Spinner /> : panne ? (
+        <PasCharge texte="Les modèles n’ont pas pu être chargés." reessayer={load} />
+      ) : templates.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucun modèle.</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
@@ -540,14 +458,16 @@ export default function NotificationsAdminSection() {
   return (
     <div>
       {!estAdmin && <PhraseLectureSeule />}
-      <Chiffres />
-      {estAdmin && <><SuiviEnvois /><DefautsRole /></>}
       <fieldset disabled={!estAdmin} className="contents">
+      {/* Cet identifiant est celui que vise la recherche des réglages. */}
+      <AnnoncesPanel idTitre="annonce-titre" />
       <RoutingRulesPanel />
+      {estAdmin && <DefautsRole />}
       <CalendrierPanel />
-      <AnnoncesPanel />
       <WhatsAppTemplatesPanel />
       </fieldset>
+      <Chiffres />
+      {estAdmin && <SuiviEnvois />}
     </div>
   )
 }

@@ -160,7 +160,7 @@ export function ChampMontant({ administrateur, children, ...champ }) {
   const acces = useAccesMontant({ administrateur })
   if (acces === 'absent') return null
   if (acces === 'visible') return <Field {...champ}>{children}</Field>
-  return <Field label={champ.label}><p className="text-sm text-muted-foreground">réservé</p></Field>
+  return <Field label={champ.label}><p id={champ.htmlFor} className="text-sm text-muted-foreground">réservé</p></Field>
 }
 
 // ── Image upload zone ─────────────────────────────────────────────────────────

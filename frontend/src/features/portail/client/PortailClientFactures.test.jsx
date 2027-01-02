@@ -19,7 +19,7 @@ import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractS
    plutôt qu'un scoping DOM par carte. */
 
 vi.mock('../../../api/portailApi', () => ({
-  default: { factures: { liste: vi.fn(), payer: vi.fn(), annoncerVirement: vi.fn() } },
+  default: { factures: { liste: vi.fn(), payer: vi.fn(), annoncerVirement: vi.fn(), pdfUrl: (id) => `/facture/${id}.pdf` } },
 }))
 
 import portailApi from '../../../api/portailApi'
@@ -57,6 +57,9 @@ describe('PortailClientFactures — AUD137', () => {
     // bouton et une mention « reste dû », jamais trois.
     expect(screen.getAllByRole('button', { name: /payer/i })).toHaveLength(1)
     expect(screen.getAllByText(/reste dû/i)).toHaveLength(1)
+    // L'émise et la payée se lisent ; l'annulée, non.
+    expect(screen.getAllByRole('link', { name: /^Voir la facture/ }).map((a) => a.getAttribute('href')))
+      .toEqual(['/facture/101.pdf', '/facture/100.pdf'])
   })
 
   it('PT-26 — « Payer » montre comment payer, dans la carte de la facture', async () => {

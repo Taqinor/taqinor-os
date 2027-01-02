@@ -105,8 +105,9 @@ class AutomationFkTests(TestCase):
         declare requis -> la cle est toujours servie (null si vide)."""
         self.demande.status = ApprovalRequest.Status.PENDING
         self.demande.save(update_fields=['status'])
-        r = self.api.patch(f'{BASE}/approval-requests/{self.demande.pk}/',
-                           {'payload': {'montant': 150}}, format='json')
+        r = _api(self.collegue_a).patch(
+            f'{BASE}/approval-requests/{self.demande.pk}/',
+            {'payload': {'montant': 150}}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
         for cle in ('request_type_nom', 'demandeur_nom', 'decided_by_nom',
                     'decided_on_behalf_of_nom'):

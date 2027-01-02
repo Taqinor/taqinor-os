@@ -32,7 +32,11 @@ _LIEN_ENVOYE = inline_serializer('LienEnvoye', {
     'expire_le': serializers.DateTimeField(allow_null=True),
     'premiere_ouverture': serializers.DateTimeField(allow_null=True),
     'derniere_ouverture': serializers.DateTimeField(allow_null=True),
-    'demande_le': serializers.DateField(allow_null=True)}, many=True)
+    'demande_le': serializers.DateField(allow_null=True),
+    'coupe': inline_serializer('LienCoupe', {
+        'id': serializers.IntegerField(),
+        'par': serializers.CharField(allow_null=True),
+        'le': serializers.DateTimeField()}, allow_null=True)}, many=True)
 
 
 def _clients_visibles(user):
@@ -41,13 +45,19 @@ def _clients_visibles(user):
     return scope_client_queryset(client_base_qs(user.company), user)
 
 
+def _clients_joignables(user):
+    """À qui un lien s'envoie encore. Un client anonymisé garde son virement à vérifier, et son lien se coupe."""
+    return _clients_visibles(user).filter(is_anonymized=False)
+
+
 class LienDossierClientView(APIView):
     permission_classes = [IsAdminOrResponsableTier, IsResponsableOrAdmin, HasPermissionOrLegacy('ventes_voir')]
     permission_module = 'ventes'
 
     @staticmethod
     def _client(request, client_id):
-        client = _clients_visibles(request.user).filter(pk=client_id).first()
+        clients = _clients_visibles if request.method == 'DELETE' else _clients_joignables
+        client = clients(request.user).filter(pk=client_id).first()
         if client is None:
             raise NotFound('Client introuvable.')
         return client
@@ -56,12 +66,13 @@ class LienDossierClientView(APIView):
     def _servi(request, lien):
         from apps.ventes.services import public_url
 
-        from .courriels import message_lien_dossier, nom_du_client
+        from .courriels import en_arabe, message_lien_dossier, nom_du_client
         if not lien:
             return {'url': None, 'message': None, 'expire_le': None}
         url = public_url(f'/dossier/{lien.token}', request)
         return {'url': url, 'expire_le': lien.expire_le,
-                'message': message_lien_dossier(nom_du_client(lien.company, lien.client_id), url)}
+                'message': message_lien_dossier(nom_du_client(lien.company, lien.client_id), url,
+                                                en_arabe(lien.company, lien.client_id))}
 
     @extend_schema(responses=_LIEN)
     def get(self, request, client_id):
@@ -86,20 +97,30 @@ class LienDossierClientView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+_AVEC_LA_COMMERCIALE = [
+    IsAdminOrResponsableTier | HasPermissionOrLegacy('ventes_modifier'),
+    IsResponsableOrAdmin, HasPermissionOrLegacy('ventes_voir')]
+
+
 class LiensEnvoyesView(APIView):
     """PT-44 — ``GET portail/liens-envoyes/`` : par client, les liens qu'il a reçus,
     ouverts par lui ou non, et ceux dont il demande un nouveau (contrat
     ``contract_samples/liens_envoyes.json``). L'adresse n'y figure jamais (AUD141) :
-    elle se copie par le geste de chaque lien."""
-    permission_classes = LienDossierClientView.permission_classes
+    elle se copie par le geste de chaque lien.
+
+    Question M (fondateur, 02/01/2027) — la commerciale lit aussi ceux de SES clients,
+    sans le lien « Votre dossier », qui montre des montants (D-PP-20). Question S — elle envoie et
+    copie leur lien de suivi ; elle ne coupe jamais."""
+    permission_classes = _AVEC_LA_COMMERCIALE
     permission_module = 'ventes'
 
     @extend_schema(responses=_LIEN_ENVOYE)
     def get(self, request):
         from apps.installations.liens_envoyes import liens_de_suivi
-        clients = _clients_visibles(request.user)
-        lignes = (liens_de_suivi(request.user.company, clients)
-                  + lien_dossier.liens_de_dossier(request.user.company, clients))
+        clients = _clients_joignables(request.user)
+        lignes = liens_de_suivi(request.user.company, clients)
+        if IsAdminOrResponsableTier().has_permission(request, self):
+            lignes += lien_dossier.liens_de_dossier(request.user.company, clients)
         # Ce qui attend un geste d'abord, puis par client.
         return Response(sorted(lignes, key=lambda x: (
             x['demande_le'] is None, x['client_nom'].casefold(), x['client'], x['type'])))
@@ -113,17 +134,29 @@ _LIEN_A_REMETTRE = inline_serializer('LienSuiviARemettre', {
 _REFUS_LIEN = inline_serializer('LienSuiviRefuse', {'detail': serializers.CharField()})
 
 
+class RemiseLienRequete(serializers.Serializer):
+    #: Vrai : la personne copie le lien ou part l'envoyer, la demande du client est close.
+    remis = serializers.BooleanField(required=False, default=False)
+    #: Question V — le numéro de la coupure que la personne a lue (``coupe.id`` de la liste).
+    coupure = serializers.IntegerField(required=False, allow_null=True, default=None)
+
+
 class CouperLienSuiviView(APIView):
     """PT-44, BUR-3 — ``POST|DELETE portail/liens-envoyes/suivi/<intervention>/`` : le lien
     et son message prêt (contrat ``lien_suivi_a_remettre.json``), ou sa coupure."""
-    permission_classes = LienDossierClientView.permission_classes
     permission_module = 'ventes'
 
-    @extend_schema(request=None, responses={200: _LIEN_A_REMETTRE, 409: _REFUS_LIEN})
+    def get_permissions(self):
+        classes = _AVEC_LA_COMMERCIALE if self.request.method == 'POST' else LienDossierClientView.permission_classes
+        return [classe() for classe in classes]
+
+    @extend_schema(request=RemiseLienRequete, responses={200: _LIEN_A_REMETTRE, 409: _REFUS_LIEN})
     def post(self, request, intervention_id):
         from apps.installations.liens_envoyes import a_remettre
-        lien = a_remettre(request.user.company, _clients_visibles(request.user),
-                          intervention_id, request.user, request)
+        corps = RemiseLienRequete(data=request.data)
+        corps.is_valid(raise_exception=True)
+        lien = a_remettre(request.user.company, _clients_joignables(request.user),
+                          intervention_id, request.user, request, **corps.validated_data)
         if lien is None:
             raise NotFound('Lien de suivi introuvable.')
         return Response(lien)
@@ -146,8 +179,10 @@ _VIREMENT_ANNONCE = inline_serializer('VirementAnnonceBureau', {
     'montant': serializers.DecimalField(max_digits=14, decimal_places=2),
     'reste_du': serializers.DecimalField(max_digits=14, decimal_places=2),
     'recu_joint': serializers.BooleanField(),
+    'recu': serializers.CharField(allow_null=True),
     'annonce_le': serializers.DateTimeField(),
-    'a_verifier': serializers.BooleanField()}, many=True)
+    'a_verifier': serializers.BooleanField(),
+    'corrections': serializers.ListField(child=serializers.CharField())}, many=True)
 
 
 class VirementsAnnoncesView(APIView):
@@ -185,3 +220,34 @@ class ActiviteClientsView(APIView):
         from .activite import du_bureau
         sav = HasPermissionOrLegacy('sav_voir')().has_permission(request, self)
         return Response(du_bureau(request.user.company, _clients_visibles(request.user), sav=sav))
+
+
+_A_TRAITER = inline_serializer('PortailATraiter', {
+    'virements': serializers.ListField(child=serializers.DictField(), allow_null=True),
+    'liens': serializers.ListField(child=serializers.DictField(), allow_null=True),
+    'pannes': serializers.ListField(child=serializers.DictField(), allow_null=True),
+    'invites': serializers.ListField(child=serializers.DictField(), allow_null=True)})
+
+
+class ATraiterView(APIView):
+    """MATIN-1 — ``GET portail/a-traiter/`` : ce qui attend le bureau (contrat ``a_traiter.json``).
+    Chaque partie suit le droit de l'écran où elle vit ; lecture seule. La commerciale y lit les
+    demandes de lien de suivi de SES clients et, sans pouvoir les traiter, leurs problèmes signalés
+    (question U, fondateur, 02/01/2027) : jamais un virement, ni une invitation (BUR-1, BUR-6)."""
+    permission_classes = [IsAdminOrResponsableTier | HasPermissionOrLegacy('ventes_modifier')]
+
+    @extend_schema(responses=_A_TRAITER)
+    def get(self, request):
+        from .a_traiter import du_bureau
+        from .views import ComptePortailClientViewSet, DemandeTicketPortailViewSet
+
+        def ouvre(ecran):
+            vue = ecran()
+            return all(p().has_permission(request, vue) for p in ecran.permission_classes)
+        responsable = IsAdminOrResponsableTier().has_permission(request, self)
+        liens = ouvre(LiensEnvoyesView)
+        return Response(du_bureau(
+            request.user, _clients_visibles(request.user), dossier=responsable,
+            virements=ouvre(VirementsAnnoncesView), liens=liens, pannes_lues=liens and not responsable,
+            tickets=responsable and HasPermissionOrLegacy('sav_voir')().has_permission(request, self),
+            demandes=ouvre(DemandeTicketPortailViewSet), invites=ouvre(ComptePortailClientViewSet)))

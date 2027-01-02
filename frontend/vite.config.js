@@ -105,7 +105,7 @@ function roofBuilderTsPlugin() {
 // POI-2 — ce que les pages des liens client (client.html) prennent de Radix et des icônes ; le reste
 // n'est chargé que par l'application. Plafond tenu par scripts/check_bundle_budget.mjs.
 const RADIX_SOCLE = /[\\/]node_modules[\\/]@radix-ui[\\/](primitive|react-(compose-refs|context|dialog|dismissable-layer|focus-guards|focus-scope|id|label|portal|presence|primitive|slot|use-[a-z-]+))[\\/]/
-const ICONES_CLIENT = /[\\/]node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/](?!icons[\\/]|lucide-react)|[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](camera|check|chevron-right|circle-alert|circle-check|circle-exclamation-point|clock|download|eraser|file-text|info|key-round|pen-line|shield-check|star|sun|triangle-alert|triangle-exclamation-point|wifi-off|x)\.m?js$/
+const ICONES_CLIENT = /[\\/]node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/](?!icons[\\/]|lucide-react)|[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](camera|check|chevron-right|circle-alert|circle-check|circle-exclamation-point|clock|download|eraser|file-text|info|key-round|languages|message-square|paperclip|pen-line|shield-check|star|sun|triangle-alert|triangle-exclamation-point|wifi-off|x)\.m?js$/
 
 // POI-2 — client.html : pas de manifeste (un client n'installe pas l'ERP sur son téléphone), et le morceau de
 // la page demandée part en même temps que l'entrée, au lieu d'attendre qu'elle soit lue.

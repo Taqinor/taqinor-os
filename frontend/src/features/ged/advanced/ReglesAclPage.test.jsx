@@ -58,7 +58,8 @@ describe('PACT133 ReglesAclPage', () => {
   it('liste les règles avec condition, rôle, niveau et priorité', async () => {
     renderPage()
     expect((await screen.findAllByText('Contrats confidentiels')).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/tags contient confidentiel/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Étiquettes contient confidentiel/).length).toBeGreaterThan(0)
+    expect(document.body.textContent).not.toMatch(/\bACL\b|custom_data|\btags\b/)
     expect(screen.getAllByText('Commercial').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Lecture').length).toBeGreaterThan(0)
   })
@@ -70,7 +71,8 @@ describe('PACT133 ReglesAclPage', () => {
     await userEvent.click(screen.getAllByRole('button', { name: /Nouvelle règle/i })[0])
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByLabelText('Nom de la règle'), 'Devis sensibles')
-    await userEvent.type(within(dialog).getByLabelText('Champ de la condition'), 'type')
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Champ de la condition' }))
+    await userEvent.click(within(await screen.findByRole('listbox')).getByText('Nom du document'))
     await userEvent.type(within(dialog).getByLabelText('Valeur de la condition'), 'devis')
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Choisir un rôle cible' }))
     await userEvent.click(within(await screen.findByRole('listbox')).getByText('Commercial'))
@@ -79,7 +81,7 @@ describe('PACT133 ReglesAclPage', () => {
     await waitFor(() => {
       expect(gedApi.createRegleAclMetadonnee).toHaveBeenCalledWith({
         nom: 'Devis sensibles',
-        condition_group: { op: 'and', conditions: [{ field: 'type', operator: 'eq', value: 'devis' }] },
+        condition_group: { op: 'and', conditions: [{ field: 'nom', operator: 'eq', value: 'devis' }] },
         role: '7',
         niveau: 'lecture',
         priorite: 0,

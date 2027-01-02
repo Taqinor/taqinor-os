@@ -16,6 +16,7 @@ import datetime
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.db.models import F
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -164,8 +165,7 @@ class PurgeNotificationsAnciennesTests(TestCase):
         Notification.objects.filter(
             pk__in=[lue.pk, non_lue.pk, faite.pk]).update(
             event_type=EventType.APPROVAL_REQUESTED)
-        Notification.objects.filter(pk=faite.pk).update(
-            terminee_le=timezone.now())
+        self._age(faite, terminee_le=61)  # K1 : 61 jours depuis le geste
         api = APIClient()
         api.force_authenticate(info.recipient)
 
@@ -203,6 +203,139 @@ class PurgeNotificationsAnciennesTests(TestCase):
         self.assertIsNone(archivee.terminee_le)
         self.assertTrue(a_faire.archived)
         self.assertEqual(a_faire.terminee_le, a_faire.created_at)
+
+    def _age(self, ligne, **jours):
+        """Pose ``champ=jours`` écoulés ; ``archived`` tel quel."""
+        Notification.objects.filter(pk=ligne.pk).update(**{
+            champ: valeur if champ == 'archived' or valeur is None
+            else timezone.now() - datetime.timedelta(days=valeur)
+            for champ, valeur in jours.items()})
+        return ligne
+
+    def test_soixante_jours_depuis_le_jour_ou_elle_est_terminee(self):
+        """K1 (fondateur, 02/01/2027) — terminée ce matin, une vieille ligne
+        se lit dans « Terminées » et passe la nuit ; 61 jours après le geste
+        elle n'y est plus et le ménage l'efface."""
+        from rest_framework.test import APIClient
+
+        from .sweeps import _sweep_purge_notifications
+        ce_matin, hier_encore, finie = (
+            self._age(self._create_at(read=True, days_old=200), terminee_le=j)
+            for j in (0, 59, 61))
+        api = APIClient()
+        api.force_authenticate(self.user)
+        vues = {n['id'] for n in api.get(
+            '/api/django/notifications/notifications/?vue=terminees'
+        ).data['results']}
+        self.assertEqual(vues, {ce_matin.pk, hier_encore.pk})
+        _sweep_purge_notifications(self.company)
+        self.assertEqual(set(Notification.objects.values_list(
+            'pk', flat=True)), vues)
+
+    def test_une_vieille_information_rouverte_ou_reportee_reste(self):
+        """Rouverte, elle revient dans la cloche et passe la nuit ; reportée,
+        elle n'est pas archivée avant son retour."""
+        from rest_framework.test import APIClient
+
+        from .sweeps import _sweep_purge_notifications
+        rouverte = self._age(
+            self._create_at(read=True, days_old=200), terminee_le=20)
+        la_veille = self._age(
+            self._create_at(read=True, days_old=59.9), terminee_le=20)
+        reportee = self._age(
+            self._create_at(read=False, days_old=61),
+            reportee_le=0, programmee_pour=-1)
+        api = APIClient()
+        api.force_authenticate(self.user)
+        url = '/api/django/notifications/notifications/'
+        api.post(f'{url}{la_veille.pk}/rouvrir/')
+        la_veille.refresh_from_db()
+        self.assertGreater(
+            la_veille.created_at, timezone.now() - datetime.timedelta(hours=1))
+        la_veille.delete()
+        api.post(f'{url}{rouverte.pk}/rouvrir/')
+        for _nuit in range(2):
+            self.assertEqual(
+                [n['id'] for n in api.get(url).data['results']],
+                [rouverte.pk])
+            reportee.refresh_from_db()
+            self.assertFalse(reportee.archived)
+            _sweep_purge_notifications(self.company)
+
+    def test_une_archive_part_au_bout_de_24_mois(self):
+        """K2 (fondateur, 02/01/2027) — pas un jour plus tôt, par paquets, et
+        seulement dans la société du ménage."""
+        from unittest import mock
+
+        from . import conservation
+        vieilles = [self._age(self._create_at(read=False, days_old=800),
+                              archived=True) for _ in range(5)]
+        # 24 mois d'âge, mais archivée 60 jours après son arrivée.
+        pas_encore = self._age(
+            self._create_at(read=False, days_old=740), archived=True)
+        lue_depuis = self._age(self._create_at(read=True, days_old=900),
+                               archived=True, read_at=30)
+        ailleurs = _make_company('Purge Co voisine')
+        voisine = Notification.objects.create(
+            company=ailleurs, recipient=_make_user(
+                ailleurs, username='purge_voisine'),
+            event_type=EventType.DIGEST, title='T')
+        self._age(voisine, archived=True, created_at=800)
+        with mock.patch.object(conservation, 'PAQUET', 2):
+            self.assertEqual(conservation.nettoyer(self.company), len(vieilles))
+        self.assertEqual(
+            set(Notification.objects.values_list('pk', flat=True)),
+            {pas_encore.pk, lue_depuis.pk, voisine.pk})
+
+    def test_les_lignes_classees_d_office_restent_24_mois(self):
+        """K2 — rangées le 02/01/2027 : archivées à 60 jours au lieu d'être
+        supprimées, puis gardées 24 mois depuis le rangement, même celles qui
+        étaient déjà vieilles ce jour-là."""
+        from io import StringIO
+
+        from dateutil.relativedelta import relativedelta
+        from django.core.management import call_command
+
+        from .conservation import nettoyer
+        for lu in (True, False):
+            for age in (5, 300):
+                self._create_at(read=lu, days_old=age)
+        jour = timezone.now()
+        call_command('classer_anciennes_notifications', '--appliquer',
+                     f'--avant={jour.isoformat()}', stdout=StringIO())
+        for nuit in (datetime.timedelta(days=1), datetime.timedelta(days=61),
+                     relativedelta(months=24)):
+            nettoyer(self.company, jour + nuit)
+            self.assertEqual(Notification.objects.count(), 4, nuit)
+        self.assertEqual(Notification.objects.filter(archived=True).count(), 4)
+        nettoyer(self.company, jour + relativedelta(months=24, days=61))
+        self.assertEqual(Notification.objects.count(), 0)
+
+    def test_compter_le_menage_n_ecrit_rien(self):
+        """L'essai à blanc annonce exactement ce que la nuit fera."""
+        from io import StringIO
+
+        from django.core.management import CommandError, call_command
+
+        from .conservation import nettoyer
+        self._create_at(read=True, days_old=61)
+        self._create_at(read=False, days_old=61)
+        self._age(self._create_at(read=False, days_old=800), archived=True)
+        avant = list(Notification.objects.order_by('pk').values())
+        sortie = StringIO()
+        call_command('compter_nettoyage_notifications', stdout=sortie)
+        self.assertIn(
+            f'Société {self.company.pk} : 1 lue(s) ou terminée(s) à '
+            'supprimer, 1 à archiver, 1 archive(s) de plus de 24 mois',
+            sortie.getvalue())
+        self.assertEqual(
+            list(Notification.objects.order_by('pk').values()), avant)
+        self.assertEqual(nettoyer(self.company), 3)
+        call_command('compter_nettoyage_notifications', '--le=2099-01-01',
+                     stdout=sortie)
+        self.assertIn('au 01/01/2099', sortie.getvalue())
+        with self.assertRaises(CommandError):
+            call_command('compter_nettoyage_notifications', '--le=demain')
 
     def test_recent_notifications_untouched(self):
         from .sweeps import _sweep_purge_notifications
@@ -444,3 +577,161 @@ class SweepOwnerFirstRoutingTests(TestCase):
             Notification.objects.filter(
                 recipient=self.manager,
                 event_type=EventType.WARRANTY_EXPIRING).exists())
+
+
+class PremierMatinTests(TestCase):
+    """D-PP-33 — le matin qui suit le classement, rien de ce qui a été classé
+    ne revient : ni résumé, ni appareil, ni rappel, ni alerte refaite."""
+
+    def setUp(self):
+        self.company = _make_company('Premier Matin Co')
+        self.user = User.objects.create_user(
+            username='matin', password='pw', email='matin@example.com',
+            company=self.company, role_legacy='admin')
+
+    def _ligne(self, type_, title='Ancienne', link='', jours=1, **champs):
+        ligne = Notification.objects.create(
+            company=self.company, recipient=self.user, event_type=type_,
+            title=title, link=link, **champs)
+        Notification.objects.filter(pk=ligne.pk).update(
+            created_at=timezone.now() - datetime.timedelta(days=jours))
+        return ligne
+
+    def _classer(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+        call_command('classer_anciennes_notifications', '--appliquer',
+                     f'--avant={timezone.now().isoformat()}',
+                     stdout=StringIO())
+
+    def _demain(self):
+        """Tout ce qui tourne seul dans les jours ouvrés qui suivent."""
+        from . import digests, rappels, sweeps
+        ici = 'apps.notifications'
+        with mock.patch(f'{ici}.digests.is_jour_ouvre', return_value=True), \
+                mock.patch(f'{ici}.sweeps.is_jour_ouvre', return_value=True), \
+                mock.patch(f'{ici}.services._dispatch_webpush') as push, \
+                mock.patch(f'{ici}.services._dispatch_email') as email, \
+                self.captureOnCommitCallbacks(execute=True):
+            digests.daily_digest()
+            digests.weekly_digest()
+            sweeps.livrer_differees()
+            sweeps.reveiller_snoozes()
+            sweeps.sweep_daily()
+            rappels.relancer(
+                self.company, timezone.now() + datetime.timedelta(days=12))
+        return push, email
+
+    def test_rien_de_classe_ne_repart_et_les_compteurs_sont_a_zero(self):
+        from rest_framework.test import APIClient
+
+        from .regroupement import envoyer
+        from .resume_directeur import nouvelles
+        echec = {'etat': 'echec', 'le': timezone.now().isoformat(),
+                 'motif': '', 'essais': 1}
+        anciennes = [
+            self._ligne(EventType.LEAD_ASSIGNED, dossier='lead:1'),
+            self._ligne(EventType.DEVIS_REPLY, dossier='devis:1', envois={}),
+            self._ligne(EventType.SAV_TICKET_OPENED, dossier='ticket:1',
+                        envois={'push': echec, 'email': echec}),
+            self._ligne(EventType.STOCK_LOW, jours=0),
+            self._ligne(EventType.DIGEST, jours=0)]
+        self._classer()
+        push, email = self._demain()
+        for ligne in anciennes:
+            ligne.refresh_from_db()
+            self.assertFalse(envoyer(ligne.pk, ligne.created_at.isoformat()))
+            self.assertTrue(ligne.read, ligne.event_type)
+            self.assertEqual(ligne.terminee_le, ligne.created_at)
+        # Seul l'hebdomadaire sonne : des totaux, aucune ligne classée.
+        self.assertEqual([appel.args[1] for canal in (push, email)
+                          for appel in canal.call_args_list],
+                         ['Récapitulatif hebdomadaire'])
+        self.assertEqual(
+            Notification.objects.exclude(event_type=EventType.DIGEST).count(), 4)
+        resumes = Notification.objects.filter(
+            event_type=EventType.DIGEST, terminee_le__isnull=True)
+        self.assertTrue(resumes)
+        for resume in resumes:
+            self.assertNotIn('à faire', resume.title)
+            self.assertNotIn('Ancienne', f'{resume.body} {resume.phrase}')
+        resumes.delete()
+        self.assertEqual(nouvelles(self.user, self.company), (0, 0))
+        api = APIClient()
+        api.force_authenticate(self.user)
+        compteurs = api.get(
+            '/api/django/notifications/notifications/unread-count/').data
+        self.assertEqual(set(compteurs.values()), {0}, compteurs)
+
+    def test_une_alerte_deja_recue_ne_revient_pas_sous_son_marqueur(self):
+        """Facture, demande d'achat, stock : ces alertes partaient chaque jour
+        sans marqueur ; le premier passage le pose, sans renvoyer la ligne."""
+        from .etats import alerter_etat, alerter_une_fois
+        self._ligne(EventType.BCF_LATE, 'BCF en retard (BCF-1)')
+        self._ligne(EventType.STOCK_LOW,
+                    link=f'stock-reappro-{self.company.pk}-2027-01-01')
+        self._classer()
+
+        def bcf(numero):
+            return alerter_une_fois(
+                self.company, EventType.BCF_LATE, f'bcf:{numero}', '2026-12-20',
+                [self.user], title=f'BCF en retard (BCF-{numero})')
+
+        def stock(*produits):
+            return alerter_etat(
+                self.company, EventType.STOCK_LOW, 'reappro', produits,
+                title='Stock bas', link=f'stock-reappro-{self.company.pk}')
+        self.assertFalse(bcf(1))
+        self.assertFalse(stock(1, 2))
+        self.assertFalse(stock(1, 2))
+        self.assertTrue(bcf(2))
+        self.assertTrue(stock(1, 2, 3))
+        self.assertEqual(Notification.objects.filter(
+            terminee_le__isnull=True).count(), 2)
+
+    def test_une_demande_d_achat_en_attente_ne_revient_pas(self):
+        from apps.installations.models import DemandeAchat
+
+        from .sweeps import _sweep_da_soumise_stale
+        da = DemandeAchat.objects.create(
+            company=self.company, reference='DA-MATIN-1', objet='Câbles',
+            statut=DemandeAchat.Statut.SOUMISE, created_by=self.user)
+        DemandeAchat.objects.filter(pk=da.pk).update(
+            date_modification=timezone.now() - datetime.timedelta(days=9))
+        Notification.objects.all().delete()
+        self._ligne(EventType.DA_SOUMISE_STALE,
+                    link=f'/chantiers/demandes-achat?demande={da.pk}')
+        self._classer()
+        self.assertEqual(_sweep_da_soumise_stale(self.company), 0)
+        self.assertEqual(Notification.objects.count(), 1)
+
+    def test_un_prospect_chaud_ne_resonne_pas_apres_la_purge(self):
+        from .sweeps import (
+            HOT_LEAD_TITRE, _leads_deja_escalades, _sweep_purge_notifications)
+        self._ligne(EventType.HOT_LEAD_UNREAD, HOT_LEAD_TITRE,
+                    '/crm/leads?lead=42', jours=10)
+        self._classer()
+        self.assertEqual(_leads_deja_escalades(self.company), {42})
+        Notification.objects.update(
+            created_at=timezone.now() - datetime.timedelta(days=90))
+        # Terminée par quelqu'un : une ligne classée d'office, elle, est gardée.
+        Notification.objects.update(
+            terminee_le=F('created_at') + datetime.timedelta(minutes=1))
+        _sweep_purge_notifications(self.company)
+        self.assertFalse(Notification.objects.exists())
+        self.assertEqual(_leads_deja_escalades(self.company), {42})
+
+    def test_classer_ne_dit_pas_que_le_superieur_a_vu(self):
+        from .selectors import superior_contact_status
+        lien = '/ventes/devis?devis=7'
+        ligne = self._ligne(
+            EventType.DEVIS_SUPERIOR_CONTACT_REQUESTED, link=lien)
+        self._classer()
+        etat = superior_contact_status(self.company, lien)
+        self.assertTrue(etat['requested'])
+        self.assertEqual(etat['seen_by'], [])
+        Notification.objects.filter(pk=ligne.pk).update(
+            read_at=ligne.created_at)
+        self.assertEqual(
+            superior_contact_status(self.company, lien)['seen_by'], ['matin'])

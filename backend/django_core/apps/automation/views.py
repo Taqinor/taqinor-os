@@ -621,11 +621,35 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
             qs = qs.prefetch_related('decisions')
         return qs
 
+    def perform_update(self, serializer):
+        """Seul le demandeur change sa demande : celui qui décide la montait
+        de 100 à 999 999 puis l'approuvait, sans trace."""
+        instance = serializer.instance
+        if instance.demandeur_id != self.request.user.pk:
+            raise PermissionDenied(
+                'Seule la personne qui a fait la demande peut la modifier. '
+                'Vous pouvez lui demander un complément.')
+        avant = instance.payload
+        super().perform_update(serializer)
+        if avant != serializer.instance.payload:
+            services.journaliser_config(
+                self.request.user, f'demande:{instance.pk}',
+                f"Demande d'accord n° {instance.pk} modifiée",
+                old=avant, new=serializer.instance.payload)
+
     def perform_destroy(self, instance):
+        user = self.request.user
+        if instance.demandeur_id != user.pk and not user.is_admin_role:
+            raise PermissionDenied(
+                'Seule la personne qui a fait la demande, ou le Directeur, '
+                'peut la supprimer.')
         # APFS44 — même prédicat que le gel du PATCH (ASEC69) : une demande
         # décidée (ou à décision partielle) ne s'efface pas avec sa décision.
         if services.demande_figee(instance):
             raise ConflitEtat('Demande déjà décidée : suppression impossible.')
+        services.journaliser_config(
+            user, f'demande:{instance.pk}',
+            f"Demande d'accord n° {instance.pk} supprimée", old=instance.payload)
         instance.delete()
 
     @extend_schema(request=SoumettreDemandeSerializer,

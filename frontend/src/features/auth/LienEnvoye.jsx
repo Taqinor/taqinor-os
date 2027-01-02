@@ -93,7 +93,7 @@ export default function LienEnvoye({ demande, marque, onRevenir }) {
         <h2>Rien reçu&nbsp;?</h2>
         <p>
           Regardez dans les indésirables. Sinon, demandez à la personne qui gère {marque.nom} dans
-          votre entreprise&nbsp;: elle peut vous donner un nouveau mot de passe.
+          votre entreprise&nbsp;: elle peut vérifier votre adresse et vous envoyer un lien.
         </p>
         <Renvoyer identifiant={identifiant} premiere={demande} />
       </section>

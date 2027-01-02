@@ -30,7 +30,7 @@ import fetchAllPages from '../../utils/fetchAllPages'
        clic ne crée pas de doublon — l'UI le reflète en gardant simplement la
        confirmation affichée.
 
-   Épinglées d'abord, puis les plus récentes. Aucun droit d'écriture ici :
+   Lectures obligatoires à faire, épinglées, puis les plus récentes. Aucun droit d'écriture ici :
    créer/publier/consulter la conformité restent dans Paramètres (admin). */
 
 function dateFr(value) {
@@ -42,12 +42,14 @@ function dateFr(value) {
   })
 }
 
-// Épinglées d'abord ; à égalité, la plus récemment publiée d'abord. L'annonce
-// ciblée par `?annonce=` passe avant tout le reste.
+// L'annonce ciblée par `?annonce=`, puis les lectures obligatoires à faire, puis
+// les épinglées ; à égalité, la plus récente d'abord. Confirmée à l'instant,
+// une annonce garde sa place jusqu'au rechargement.
 function trier(annonces, cibleId) {
   const rang = (a) => {
     if (cibleId != null && String(a.id) === String(cibleId)) return 0
-    return a.epinglee ? 1 : 2
+    if (a.lecture_obligatoire && (!a.lu_par_moi || a.confirmee)) return 1
+    return a.epinglee ? 2 : 3
   }
   return [...annonces].sort((a, b) => {
     const dr = rang(a) - rang(b)
@@ -103,7 +105,7 @@ export default function AnnoncesPage() {
       await notificationsApi.accuserLectureAnnonce(annonce.id)
       // Idempotent : un second clic laisse la confirmation en place.
       setAnnonces((rows) => rows.map((a) => (
-        a.id === annonce.id ? { ...a, lu_par_moi: true } : a)))
+        a.id === annonce.id ? { ...a, lu_par_moi: true, confirmee: true } : a)))
       toast.success('Lecture confirmée.')
     } catch (err) {
       toastErreurNonAffichee(err, 'Confirmation impossible.')

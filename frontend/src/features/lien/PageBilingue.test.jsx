@@ -9,8 +9,9 @@ import api from '../../api/axios'
 import SuiviClient from '../installations/client/SuiviClient'
 import DossierClientPage from '../portail/dossier/DossierClientPage'
 import { traduire } from './arabe'
-import { arabeCharge } from './langueLien'
+import { ARABE_RELU, arabeCharge } from './langueLien'
 import PageBilingue from './PageBilingue'
+import temoin from '../../../../backend/django_core/apps/portail/tests/arabe_relu.json'
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() })
 
@@ -23,6 +24,11 @@ const motsFrancais = (texte, permis) => (texte.replace(/^Français/, '').replace
   .filter((mot) => !permis.includes(mot))
 
 describe('PT-41, PT-42 — l’arabe des pages par lien', () => {
+  // Le même témoin est affirmé côté messages (`apps/portail/tests/test_txt_messages_client.py`).
+  it('question N : l’arabe s’allume côté pages et côté messages, ou d’aucun', () => {
+    expect(ARABE_RELU).toBe(temoin.arabe_relu)
+  })
+
   it('avant la relecture : ni bouton ni arabe, sauf pour qui relit avec ?langue=ar', async () => {
     ouvrir('/lien/x', <PageBilingue><p>Bonjour</p></PageBilingue>)
     expect(screen.queryByRole('button')).toBeNull()

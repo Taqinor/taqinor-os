@@ -23,12 +23,18 @@ export default function ConditionOperateurValeur({
           </SelectContent>
         </Select>
       </div>
-      {operateur !== 'exists' && (
-        <div>
-          <Label>Valeur</Label>
-          <Input aria-label="Valeur de la condition" value={valeur} onChange={(e) => setValeur(e.target.value)} className="w-40" />
-        </div>
-      )}
+      <ValeurCondition operateur={operateur} valeur={valeur} setValeur={setValeur} />
     </>
+  )
+}
+
+// La saisie de la valeur, sans objet pour l'opérateur `exists`.
+export function ValeurCondition({ operateur, valeur, setValeur }) {
+  if (operateur === 'exists') return null
+  return (
+    <div>
+      <Label>Valeur</Label>
+      <Input aria-label="Valeur de la condition" value={valeur} onChange={(e) => setValeur(e.target.value)} className="w-40" />
+    </div>
   )
 }

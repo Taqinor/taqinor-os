@@ -46,7 +46,7 @@ export const PAGES_REGLAGES = [
   { to: '/parametres/playbooks', label: 'Playbooks', mots: 'playbook, tâches par étape, méthode de vente' },
   { to: '/parametres/alertes-kpi', label: 'Alertes KPI', mots: 'alertes kpi, seuil d’alerte, indicateur, objectif' },
   { to: '/parametres/corbeille', label: 'Corbeille', mots: 'corbeille, supprimé, restaurer, récupérer, effacé' },
-  { to: '/parametres/export', label: 'Export & sauvegarde', mots: 'export, import, excel, csv, télécharger mes données, sauvegarde, importer' },
+  { to: '/parametres/export', label: 'Export & sauvegarde', mots: 'export, import, exporter les clients, excel, csv, télécharger mes données, sauvegarde, importer' },
   { to: '/parametres/export-reversibilite', label: 'Export de réversibilité', mots: 'réversibilité, tout exporter, quitter le logiciel' },
   { to: '/parametres/messages-accueil', label: 'Messages d’accueil', mots: 'message d’accueil, bonjour, mot pour un employé' },
   { to: '/parametres/objets-personnalises', label: 'Objets personnalisés', mots: 'objets personnalisés, nouvel objet' },
@@ -60,8 +60,8 @@ export const PAGES_REGLAGES = [
   { to: '/parametres/maintenance', label: 'Fenêtre de maintenance', mots: 'maintenance, arrêt prévu, interruption' },
   { to: '/parametres/historique-statut', label: 'Historique des statuts', mots: 'historique des statuts, pannes passées' },
   { to: '/parametres/notifications', label: 'Mes notifications', mots: 'mes notifications, mes alertes, ne plus recevoir, silence, son', pourTous: true },
-  { to: '/mes-appareils', label: 'Mes appareils', mots: 'appareils, téléphone perdu, session, déconnecter un appareil', pourTous: true },
-  { to: '/admin/users', label: 'Utilisateurs', mots: 'utilisateurs, créer un compte, nouvel employé, inviter, collaborateur, désactiver un compte, réinitialiser le mot de passe' },
+  { to: '/mes-appareils', label: 'Mes appareils', mots: 'appareils, téléphone perdu, session, déconnexion, me déconnecter, déconnecter un appareil', pourTous: true },
+  { to: '/admin/users', label: 'Utilisateurs', mots: 'utilisateurs, créer un compte, ajouter un utilisateur, nouvel employé, inviter, collaborateur, désactiver un compte, supprimer un utilisateur, réinitialiser le mot de passe' },
   { to: '/admin/roles', label: 'Rôles', mots: 'rôles, droits, permissions, accès, autorisations' },
   { to: '/admin/securite-identite', label: 'Sécurité & identité', mots: 'sécurité, identité, sso, connexion unique' },
   { to: '/admin/gouvernance-acces', label: 'Gouvernance des accès', mots: 'revue des accès, droits, qui a accès' },
@@ -71,7 +71,7 @@ const enPage = ({ to, label, mots, reglages }) => ({ tab: to, nom: label, mots, 
 
 export const SETTINGS_SEARCH_INDEX = [
   { tab: 'onboarding', mots: 'prise en main, onboarding, guide, démarrage, checklist de configuration' },
-  { tab: 'societe', mots: 'entreprise, société, informations légales, en-tête, pied de page', reglages: [
+  { tab: 'societe', mots: 'entreprise, société, informations légales, mentions légales, en-tête, pied de page', reglages: [
     ['#pe-nom', 'Nom de l’entreprise', 'nom de la société, raison sociale'],
     ['#pe-adresse', 'Adresse', 'siège, ville, adresse postale'],
     ['#pe-email', 'Email', 'e-mail, mail, courriel'],
@@ -81,7 +81,7 @@ export const SETTINGS_SEARCH_INDEX = [
     ['#pe-couleur-hex', 'Couleur principale', 'couleur, charte, apparence pdf'],
     ['#pe-rib', 'RIB / IBAN', 'rib, iban, compte bancaire, virement, coordonnées bancaires'],
     ['#pe-banque', 'Banque', 'nom de la banque'],
-    ['#pe-ice', 'ICE', 'identifiant commun de l’entreprise'],
+    ['#pe-ice', 'ICE', 'identifiant commun de l’entreprise, mentions légales'],
     ['#pe-if', 'IF (Identifiant Fiscal)', 'if, identifiant fiscal'],
     ['#pe-rc', 'RC (Registre de Commerce)', 'rc, registre de commerce'],
     ['#pe-patente', 'Patente / Taxe professionnelle', 'tp'],
@@ -111,7 +111,7 @@ export const SETTINGS_SEARCH_INDEX = [
     ['#pe-ramadan-appel-fin', 'Ramadan : fin des appels', 'heures d’appel du ramadan'],
     ['#pe-round-robin-plafond', 'Plafond de leads par commercial', 'plafond de leads ouverts, répartition automatique, affectation, round-robin, nombre maximum de leads'],
     [bloc('CRM — Étiquettes & motifs'), 'Étiquettes et motifs de perte', 'étiquettes, tags, motif de perte, lead perdu, couleur d’étiquette'],
-    [bloc('CRM — Canaux / sources'), 'Canaux et sources', 'canaux, sources, origine des leads, provenance'],
+    [bloc('CRM — Canaux / sources'), 'Canaux et sources', 'canaux, sources, origine des leads, provenance, facebook, instagram, google'],
   ] },
   { tab: 'clients', mots: 'clients, fiche client', reglages: [
     [bloc('Champs personnalisés des fiches clients'), 'Champs des fiches clients', 'champs personnalisés client, ajouter un champ client'],
@@ -145,7 +145,7 @@ export const SETTINGS_SEARCH_INDEX = [
     [bloc('Barème ONEE résidentiel (TTC)'), 'Barème ONEE résidentiel', 'onee, tarif électricité, prix du kwh, paliers, tranches, lydec, redal'],
     [bloc('Force motrice / agricole'), 'Tarif force motrice et agricole', 'agricole, force motrice'],
     [bloc('Surplus injecté'), 'Surplus injecté', 'injection, revente, rachat, net-metering'],
-    [bloc('Hypothèses de rentabilité'), 'Autoconsommation et pertes', 'autoconsommation, pertes système, onduleur'],
+    [bloc('Hypothèses de rentabilité'), 'Autoconsommation et pertes', 'autoconsommation, pertes système, rendement d’onduleur'],
     [bloc('Productible & irradiation (PVGIS)'), 'Productible et irradiation (PVGIS)', 'productible, pvgis, ensoleillement, inclinaison, azimut, orientation'],
     [bloc('Tranches horaires et leurs tarifs'), 'Tranches horaires', 'heures de pointe, heures creuses, moyenne tension'],
     ['#tarif-redevance_compteur_mad_mois', 'Redevance du compteur', 'compteur, abonnement'],
@@ -180,9 +180,9 @@ export const SETTINGS_SEARCH_INDEX = [
     [bloc('Webhooks entrants'), 'Webhooks entrants', 'webhook'],
   ] },
   { tab: 'notifications', mots: 'notifications, alertes, réglages de départ par rôle', reglages: [
-    [bloc('Qui reçoit quoi'), 'Qui reçoit quoi', 'destinataires, règles de routage, qui est prévenu'],
-    [libre('Date du jour férié'), 'Jours fériés', 'jours fériés, calendrier ouvré, aïd, jour chômé, congés'],
-    [libre('Heures par jour'), 'Heures de travail par jour', 'horaires de travail, jours ouvrés, semaine'],
+    [bloc('Qui reçoit quoi'), 'Qui reçoit quoi', 'notifications, alertes, destinataires, règles de routage, qui est prévenu'],
+    [libre('Date du jour férié'), 'Jours fériés', 'jours fériés, calendrier ouvré, aïd, jour chômé, congés, vacances'],
+    [libre('Heures par jour'), 'Heures de travail par jour', 'horaires de travail, jours ouvrés, semaine, samedi, dimanche, week-end'],
     ['#annonce-titre', 'Annonces internes', 'annonce, message à l’équipe'],
     [bloc('Modèles de messages WhatsApp'), 'Modèles WhatsApp des notifications', 'gabarits whatsapp'],
   ] },
@@ -198,17 +198,17 @@ export const SETTINGS_SEARCH_INDEX = [
   { tab: 'equipe', mots: 'équipe, rôles, utilisateurs, employés, départements, fonctions, organisation, organigramme, équipe terrain, équipe commerciale, techniciens' },
   { tab: 'confidentialite', mots: 'confidentialité, données personnelles, vie privée', reglages: [
     [bloc('Registre des traitements (CNDP)'), 'Registre des traitements (CNDP)', 'cndp, 09-08, rgpd'],
-    [bloc('Demandes de personnes concernées'), 'Demandes de personnes', 'droit d’accès, effacer un client, anonymiser'],
+    [bloc('Demandes de personnes concernées'), 'Demandes de personnes', 'droit d’accès, effacer un client, supprimer un client, anonymiser'],
     [bloc('Registre de consentement'), 'Consentements', 'consentement, stop'],
   ] },
   { tab: 'messages', mots: 'messages, rappel', reglages: [
     ['[id^="pe-niv-jours-"]', 'Niveaux de relance des impayés', 'niveaux de relance, relances des impayés, facture impayée, facture en retard, jours de retard'],
-    [bloc('Messages WhatsApp'), 'Messages WhatsApp', 'whatsapp, message whatsapp, darija, texte du message'],
+    [bloc('Messages WhatsApp'), 'Messages WhatsApp', 'whatsapp, message whatsapp, darija, texte du message, sms'],
     ['#pe-msg-fr-devis_unique', 'Message WhatsApp d’un devis', 'envoyer un devis'],
     ['#pe-msg-fr-facture', 'Message WhatsApp d’une facture', 'envoyer une facture'],
     ['#pe-msg-fr-rappel_rdv', 'Message de rappel de rendez-vous', 'rappel, rendez-vous'],
   ] },
-  { tab: 'envois', mots: 'ce que vos clients reçoivent, envois automatiques, messages automatiques aux clients, arrêter les messages', reglages: [
+  { tab: 'envois', mots: 'ce que vos clients reçoivent, envois automatiques, messages automatiques aux clients, arrêter les messages, bloquer les emails clients', reglages: [
     [libre('Envoyer : Relance d\'une facture impayée'), 'Relance automatique des factures impayées', 'couper les relances'],
     [libre('Envoyer : Rappel d\'un rendez-vous'), 'Rappel de rendez-vous au client', 'rappel, rendez-vous'],
     ['#pe-envois-delai', 'Rappel avant la date limite d’une facture', 'rappel, échéance, avant la date limite'],
@@ -225,12 +225,12 @@ export const SETTINGS_SEARCH_INDEX = [
     [bloc('Webhooks'), 'Webhooks', 'webhook'],
   ] },
   { tab: 'referentiels', mots: 'référentiels', reglages: [
-    ['[id^="cre-lib-"]', 'Cadences de relance commerciale', 'cadences de relance commerciale, relances des leads, suivi commercial, étapes de relance'],
+    ['[id^="cre-lib-"]', 'Cadences de relance commerciale', 'cadences de relance commerciale, relances des leads, relancer un client, relancer un prospect, suivi commercial, étapes de relance'],
     [bloc('Taux de TVA'), 'Liste des taux de TVA', 'tva, taux de tva'],
     [bloc('Conditions de paiement'), 'Conditions de paiement', 'délai de paiement, 30 jours, échéance'],
     [bloc('Unités de mesure'), 'Unités de mesure', 'unité, mètre, pièce'],
   ] },
-  { tab: 'traductions', mots: 'langue, arabe, anglais', reglages: [
+  { tab: 'traductions', mots: 'langue, arabe, anglais, français', reglages: [
     [libre('Rechercher une traduction'), 'Traductions', 'traduction, libellés par langue, textes des écrans, changer un mot'],
   ] },
   { tab: 'i18n_couverture', mots: 'couverture i18n, couverture des traductions, textes non traduits' },
@@ -242,7 +242,7 @@ export const SETTINGS_SEARCH_INDEX = [
   { tab: 'avance', mots: 'avancé, calculs', reglages: [
     ['#pe-remise-max', 'Limite de remise conseillée (%)', 'remise maximum, réduction, rabais'],
     ['#pe-discount-thr', 'Seuil d’approbation de remise (%)', 'remise, approbation du directeur'],
-    ['#pe-prix-cible', 'Prix cible par kWc (MAD)', 'prix au kwc'],
+    ['#pe-prix-cible', 'Prix cible par kWc (MAD)', 'prix au kwc, prix kwc, prix'],
     ['#pe-onee', 'Tarif ONEE moyen (MAD/kWh)', 'onee, tarif électricité, hypothèses roi'],
     ['#pe-productible', 'Productible (kWh/kWc)', 'rendement, production'],
     ['#pe-seuil_regime_declaration_kwc', 'Seuils de la loi 82-21', '82-21, déclaration, autorisation, anre, seuil régime'],
@@ -271,9 +271,9 @@ const SANS_SENS = new Set(('a au aux avec ce ces comment dans de des d du en est
 // Même mot, plusieurs façons de l'écrire.
 const ECRITURES = [
   [/\be[ -]mail/g, 'email'], [/\bwhats app/g, 'whatsapp'], [/\bwat?s?app?\b/g, 'whatsapp'],
-  [/\bcheck[ -]list/g, 'checklist'], [/\bmails?\b/g, 'email'], [/\bn°/g, 'numero '],
+  [/\bcheck[ -]list/g, 'checklist'], [/\bmails?\b/g, 'email'], [/\bn°/g, 'numero '], [/\bentetes?\b/g, 'en-tete'],
 ]
-const singulier = (mot) => (mot.length > 3 ? mot.replace(/[sx]$/, '') : mot)
+const singulier = (mot) => (mot.length > 3 ? mot.replace(/s$|(?<=[ae]u)x$/, '') : mot)
 const decouper = (texte) => ECRITURES
   .reduce((t, [motif, mot]) => t.replace(motif, mot), sansAccents(texte))
   .split(/[^a-z0-9]+/).filter(Boolean).map(singulier)
@@ -329,11 +329,25 @@ function chercher(cherches, pareil) {
   }).filter(Boolean).sort((a, b) => b.note - a.note)
 }
 
+// Une phrase (« tva de mon devis ») : rien ne porte tous ses mots, alors ce qui en
+// porte le plus. Un mot resté seul doit être le nom entier d'un réglage, sinon
+// « mode sombre » ouvrirait « mode de paiement ».
+function chercherEnPartie(cherches, pareil) {
+  for (let n = cherches.length - 1; n > 0; n -= 1) {
+    const trouves = cherches.flatMap((_, i) => (
+      chercher([...cherches, ...cherches].slice(i, i + n), pareil).filter(t => n > 1 || t.note === 2)))
+    if (trouves.length) return trouves.filter((t, i) => trouves.findIndex(x => x.tab === t.tab) === i)
+  }
+  return []
+}
+
 /** Les sections où ce qu'on a tapé désigne un réglage, la plus juste d'abord
  *  (≥ 2 caractères). `champs` : où placer le curseur, le premier étant `champ`. */
 export function searchSettings(query) {
   const cherches = enMots(query)
   if (cherches.join('').length < 2) return []
   const justes = chercher(cherches, (c, m) => m.startsWith(c))
-  return justes.length ? justes : chercher(cherches, presque)
+  if (justes.length) return justes
+  const proches = chercher(cherches, presque)
+  return proches.length ? proches : chercherEnPartie(cherches, (c, m) => m.startsWith(c))
 }

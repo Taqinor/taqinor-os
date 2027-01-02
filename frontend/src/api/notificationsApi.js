@@ -42,7 +42,9 @@ const notificationsApi = {
   chiffres: () => api.get('/notifications/chiffres/'),
   // { suite, lignes: [{ id, event_label, personne, creee_le, cloche, push, email, reprise }] } ;
   // chaque canal : { etat, le, motif } ; `reprise` : { le, canaux, essai, sur } ou null.
-  suivi: (filtre = 'tout', avant) => api.get('/notifications/suivi/', { params: avant ? { filtre, avant } : { filtre } }),
+  suivi: (filtre = 'tout', avant, personne) => api.get('/notifications/suivi/', {
+    params: { filtre, ...(avant ? { avant } : {}), ...(personne ? { personne } : {}) },
+  }),
   // NT-45 — { roles: [{ id, nom }], types } ; `types` a la forme des préférences.
   defautsRole: (role = '') => api.get('/notifications/defauts-role/', { params: role ? { role } : {} }),
   reglerDefautsRole: (role, reglages) => api.post('/notifications/defauts-role/', { role, reglages }),
@@ -83,8 +85,12 @@ const notificationsApi = {
   getAnnonces: (params) => api.get('/notifications/annonces/', { params }),
   ciblesAnnonce: () => api.get('/notifications/annonces/cibles/'),
   createAnnonce: (data) => api.post('/notifications/annonces/', data),
+  updateAnnonce: (id, data) => api.patch(`/notifications/annonces/${id}/`, data),
   deleteAnnonce: (id) => api.delete(`/notifications/annonces/${id}/`),
+  nombreDestinatairesAnnonce: (id) =>
+    api.get(`/notifications/annonces/${id}/nombre-destinataires/`),
   publierAnnonce: (id) => api.post(`/notifications/annonces/${id}/publier/`),
+  conformiteAnnonce: (id) => api.get(`/notifications/annonces/${id}/conformite/`),
   accuserLectureAnnonce: (id) =>
     api.post(`/notifications/annonces/${id}/accuser-lecture/`),
   // XMKT25 — registre des gabarits WhatsApp (créer/soumettre/décider).

@@ -172,7 +172,7 @@ class TestRoleLegacyStaysConsistent(RoleTierBase):
     def test_create_user_via_api_with_admin_role_sets_admin_legacy(self):
         api = self._client_for(self.owner)
         resp = api.post('/api/django/users/', {
-            'username': 'newadmin', 'password': 'secretpass1',
+            'username': 'newadmin', 'password': 'secretpass-123',
             'email': 'n@n.com', 'role': self.admin_role.id}, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
         created = User.objects.get(username='newadmin')
@@ -182,7 +182,7 @@ class TestRoleLegacyStaysConsistent(RoleTierBase):
     def test_register_view_with_admin_role_sets_admin_legacy(self):
         api = self._client_for(self.owner)
         resp = api.post('/api/django/register/', {
-            'username': 'regadmin', 'password': 'secretpass1',
+            'username': 'regadmin', 'password': 'secretpass-123',
             'email': 'r@r.com', 'role': self.admin_role.id}, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
         created = User.objects.get(username='regadmin')
@@ -191,7 +191,7 @@ class TestRoleLegacyStaysConsistent(RoleTierBase):
     def test_create_user_with_responsable_role_sets_responsable_legacy(self):
         api = self._client_for(self.owner)
         resp = api.post('/api/django/users/', {
-            'username': 'newresp', 'password': 'secretpass1',
+            'username': 'newresp', 'password': 'secretpass-123',
             'email': 'rr@n.com', 'role': self.resp_role.id}, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
         created = User.objects.get(username='newresp')
@@ -200,7 +200,7 @@ class TestRoleLegacyStaysConsistent(RoleTierBase):
     def test_create_user_with_commercial_role_stays_normal_legacy(self):
         api = self._client_for(self.owner)
         resp = api.post('/api/django/users/', {
-            'username': 'newcom', 'password': 'secretpass1',
+            'username': 'newcom', 'password': 'secretpass-123',
             'email': 'co@n.com', 'role': self.commercial_role.id},
             format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
@@ -432,6 +432,10 @@ class TestAucunCheminSansRole(RoleTierBase):
         etranger = Role.objects.create(company=ailleurs, nom='Chef', permissions=ALL_PERMISSIONS)
         r = self._fiche(http, cible, role=etranger.pk)
         self.assertContains(r, 'appartient pas à la société du compte')
+        # Passé dans une autre société : « Utilisateur » là-bas, jamais l'ancien rôle.
+        self.assertEqual(self._fiche(http, cible, company=ailleurs.pk).status_code, 302)
+        cible.refresh_from_db()
+        self.assertEqual((cible.role.nom, cible.role.company), ('Utilisateur', ailleurs))
 
         portail = Role.objects.create(
             company=self.company, nom='Portail — Client', permissions=list(PORTAIL_CLIENT_PERMISSIONS))
@@ -515,3 +519,25 @@ class TestAucunCheminSansRole(RoleTierBase):
             self.assertIsNone(portail.role_id)
         self.assertFalse(User.objects.get(username='herite-normal').can_view_buy_prices)
         self.assertFalse(portail.can_view_buy_prices or portail.can_view_marge)
+
+
+class TestSaPropreLimite(RoleTierBase):
+    def test_on_ne_leve_pas_sa_propre_portee(self):
+        """Un chef d'équipe qui voit les siens ne se donne pas un rôle qui voit tout."""
+        codes = ['users_voir', 'users_gerer', 'crm_voir']
+        borne, large, serre = (
+            Role.objects.create(company=self.company, nom=nom, permissions=codes + portee)
+            for nom, portee in (('Borné', ['records_scope_equipe']), ('Sans borne', []),
+                                ('Serré', ['records_scope_soi'])))
+        chef = User.objects.create_user(
+            username='chef-equipe', password='x', role=borne, company=self.company)
+        collegue = User.objects.create_user(
+            username='collegue', password='x', role=serre, company=self.company, supervisor=chef)
+        api = self._client_for(chef)
+        r = api.patch(f'/api/django/users/{chef.pk}/', {'role': large.pk}, format='json')
+        self.assertEqual((r.status_code, r.data['code']), (403, 'role_plus_large'), r.data)
+        chef.refresh_from_db()
+        self.assertEqual(chef.role, borne)
+        for cible, role in ((collegue, large), (chef, serre)):  # autrui, ou plus étroit : permis
+            r = api.patch(f'/api/django/users/{cible.pk}/', {'role': role.pk}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)

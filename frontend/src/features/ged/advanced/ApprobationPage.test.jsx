@@ -27,6 +27,7 @@ vi.mock('../../../api/gedApi', () => ({
         corps_html: '<p>Attestation {{ nom }}</p>' },
     ] })),
     // ADOC13 — génération depuis un modèle avec le contexte saisi.
+    createModeleDocument: vi.fn(() => Promise.resolve({ data: { id: 3 } })),
     genererModele: vi.fn(() => Promise.resolve({ data: { document: 34, created: true } })),
     getDocumentsList: vi.fn(() => Promise.resolve({ data: [] })),
     getRolesSignataire: vi.fn(() => Promise.resolve({ data: [] })),
@@ -245,7 +246,7 @@ describe('ADOC63 ApprobationPage — lien de signature', () => {
     gedApi.getLotsEnvoi.mockResolvedValue({ data: [] })
     renderPage()
     await userEvent.click(await screen.findByRole('tab', { name: 'Signatures' }))
-    await userEvent.click((await screen.findAllByRole('button', { name: /Nouvelle demande/i }))[0])
+    await userEvent.click((await screen.findAllByRole('button', { name: /Faire signer un document/i }))[0])
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByText('Choisir un document…').closest('button'))
     await userEvent.click(within(await screen.findByRole('listbox')).getByText('Bail.pdf'))
@@ -276,7 +277,7 @@ describe('F7 ApprobationPage — choix du document sans document', () => {
     gedApi.getLotsEnvoi.mockResolvedValue({ data: [] })
     renderPage()
     await userEvent.click(await screen.findByRole('tab', { name: 'Signatures' }))
-    await userEvent.click((await screen.findAllByRole('button', { name: /Nouvelle demande/i }))[0])
+    await userEvent.click((await screen.findAllByRole('button', { name: /Faire signer un document/i }))[0])
     return within(await screen.findByRole('dialog'))
   }
 
@@ -454,5 +455,71 @@ describe('SIG-3 — le bureau sait où en est chaque signature', () => {
     const ligne = await voir(demande)
     expect(within(ligne).getByText(phrase)).toBeInTheDocument()
     expect(within(ligne).getByText({ refuse: 'Refusée', en_attente: 'En attente' }[demande.statut])).toBeInTheDocument()
+  })
+})
+
+describe('FR-3 — arriver sur les signatures depuis Documents', () => {
+  it('ouvre l’onglet et la demande, document déjà choisi, une seule fois', async () => {
+    gedApi.getDocumentsList.mockResolvedValue({ data: [{ id: 8, nom: 'contrat.pdf' }] })
+    gedApi.createDemandeSignature.mockResolvedValue({ data: { id: 4 } })
+    const user = userEvent.setup()
+    renderGedPage(ApprobationPage, '/ged/approbation?onglet=signatures&signer=8')
+    const fenetre = await screen.findByRole('dialog', { name: 'Faire signer' })
+    expect(await within(fenetre).findByText('contrat.pdf')).toBeInTheDocument()
+    const [nom, email] = within(fenetre).getAllByRole('textbox')
+    await user.type(nom, 'Karim Alami')
+    await user.type(email, 'karim@exemple.ma')
+    await user.click(within(fenetre).getByRole('button', { name: 'Créer la demande' }))
+    await waitFor(() => expect(gedApi.createDemandeSignature).toHaveBeenCalledWith({
+      document: 8, signataire_nom: 'Karim Alami', signataire_email: 'karim@exemple.ma',
+    }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('tab', { name: 'Signatures' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'Faire signer un document' })).toBeInTheDocument()
+  })
+})
+
+describe('ApprobationPage — gestes acceptés par le serveur', () => {
+  const revue = (extra) => ({
+    id: 4, document: 8, document_nom: 'Devis.pdf', demandeur_nom: 'Reda', approbateur_nom: null,
+    statut: 'en_attente', created_at: '2026-09-01T09:00:00Z', ...extra,
+  })
+
+  it.each([
+    [null, 'En attente d’un approbateur'], ['Meryem', 'En attente de Meryem'],
+  ])('refusé par le serveur : aucun geste, on dit qui est attendu (%s)', async (nom, texte) => {
+    gedApi.getDemandesApprobation.mockResolvedValue({ data: [revue({ peut_decider: false, approbateur_nom: nom })] })
+    renderPage()
+    expect((await screen.findAllByText(texte)).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Rejeter' })).toBeNull()
+  })
+
+  it('accepté par le serveur : Approuver et Rejeter', async () => {
+    gedApi.getDemandesApprobation.mockResolvedValue({ data: [revue({ peut_decider: true })] })
+    renderPage()
+    expect((await screen.findAllByRole('button', { name: 'Approuver' })).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: 'Rejeter' }).length).toBeGreaterThan(0)
+  })
+
+  it('sans modèle : pas d’envoi en masse, et on peut créer un modèle', async () => {
+    gedApi.getModelesDocument.mockResolvedValue({ data: [] })
+    gedApi.getLotsEnvoi.mockResolvedValue({ data: [] })
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Envoi en masse' }))
+    expect((await screen.findAllByText(/Il faut d’abord un modèle/)).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /Nouvel envoi/ })).toBeNull()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Modèles' }))
+    await userEvent.click((await screen.findAllByRole('button', { name: /Nouveau modèle/ }))[0])
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('Nom du modèle'), 'Attestation')
+    await userEvent.click(within(dialog).getByLabelText('Texte du document'))
+    await userEvent.paste('Bonjour [Nom du client] <merci>\n\nFait le [date].')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Créer' }))
+    await waitFor(() => expect(gedApi.createModeleDocument).toHaveBeenCalledWith({
+      nom: 'Attestation', categorie: '',
+      corps_html: '<p>Bonjour {{ nom_du_client }} &lt;merci&gt;</p><p>Fait le {{ date }}.</p>',
+    }))
   })
 })

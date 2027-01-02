@@ -107,6 +107,61 @@ class RelanceTests(XGed8Base):
         self.assertEqual(demande.nombre_relances, 0)
 
 
+class RelanceSansDestinataireTests(XGed8Base):
+    """Une relance n'est comptée que si quelqu'un a été prévenu."""
+
+    def _externe(self):
+        return services.creer_demande_document(
+            folder=self.folder_a, company=self.co_a, libelle='Facture',
+            destinataire_email='contact@exemple.test', created_by=self.admin_a)
+
+    def test_contact_externe_non_compte(self):
+        demande = self._externe()
+        resp = auth(self.admin_a).post(
+            f'/api/django/ged/demandes-document/{demande.pk}/relancer/')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.data['nombre_relances'], 0)
+        self.assertIsNone(resp.data['derniere_relance_le'])
+        self.assertFalse(resp.data['relance_possible'])
+
+    def test_compte_desactive_non_compte(self):
+        parti = make_user(self.co_a, 'xged8-parti', 'responsable')
+        parti.is_active = False
+        parti.save(update_fields=['is_active'])
+        demande = services.creer_demande_document(
+            folder=self.folder_a, company=self.co_a, libelle='CIN',
+            utilisateur=parti)
+        services.relancer_demande_document(demande)
+        demande.refresh_from_db()
+        self.assertEqual(demande.nombre_relances, 0)
+
+    def test_relance_en_masse_ne_rend_que_les_prevenus(self):
+        self._externe()
+        interne = services.creer_demande_document(
+            folder=self.folder_a, company=self.co_a, libelle='CIN',
+            utilisateur=self.admin_a)
+        relancees = services.relancer_demandes_document_dues(self.co_a)
+        self.assertEqual([d.pk for d in relancees], [interne.pk])
+
+    def test_interne_relance_possible(self):
+        demande = services.creer_demande_document(
+            folder=self.folder_a, company=self.co_a, libelle='CIN',
+            utilisateur=self.admin_a)
+        resp = auth(self.admin_a).get(
+            f'/api/django/ged/demandes-document/{demande.pk}/')
+        self.assertTrue(resp.data['relance_possible'])
+
+
+class ExigencePorteeTests(XGed8Base):
+    def test_exigence_dit_le_nom_du_dossier(self):
+        exigence = ExigenceDossier.objects.create(
+            company=self.co_a, folder=self.folder_a, libelle='CIN')
+        resp = auth(self.admin_a).get(
+            f'/api/django/ged/exigences-dossier/{exigence.pk}/')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.data['folder_nom'], 'Dossier Salarié')
+
+
 class ApiScopingTests(XGed8Base):
     def test_checklist_endpoint(self):
         ExigenceDossier.objects.create(

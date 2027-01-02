@@ -20,6 +20,8 @@ ferait.
 """
 import logging
 
+from apps.parametres.texte_modele import sur_une_ligne
+
 logger = logging.getLogger(__name__)
 
 __all__ = ['simuler_regle']
@@ -76,7 +78,8 @@ def _decrire_email(source, instance, company, context):
                       destinataire=destinataire, statut_prevu='skipped')
     return _effet(source.action_type,
                   f'Un email partirait à {destinataire}.',
-                  destinataire=destinataire, sujet=sujet, corps=corps,
+                  destinataire=destinataire,
+                  sujet=sur_une_ligne(sujet), corps=corps,
                   statut_prevu='success')
 
 

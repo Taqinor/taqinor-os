@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import api from '../../api/axios'
+import { attenteDemandee } from '../auth/refusConnexion'
 import { fetchMe } from '../auth/store/authSlice'
 import { resolveLandingFromAuth } from '../../lib/apps/landing'
 import { portalHomePath } from './portalScope'
@@ -68,7 +69,9 @@ export default function PortailMotDePasse() {
         || resolveLandingFromAuth(store.getState().auth), { replace: true })
     } catch (err) {
       setErreur(
-        err?.response?.data?.detail
+        err?.response?.status === 429
+          ? `Trop d’essais en peu de temps. Recommencez dans ${attenteDemandee(err)}.`
+          : err?.response?.data?.detail
         || 'Impossible de changer le mot de passe.',
       )
     } finally {

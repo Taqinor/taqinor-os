@@ -289,3 +289,23 @@ def basculer_acces_comptes(actif, **filtre):
     for compte in changes:
         tracer_acces(compte, actif)
     return nb
+
+
+def compte_de_connexion(identifiant):
+    """Le compte que CET identifiant ouvre : l'écriture exacte d'abord (c'est
+    elle que le mot de passe prouve), sinon la même sans la casse. Deux comptes
+    « nadia » et « Nadia » ne partagent ni verrou, ni séance, ni appareil."""
+    from .models import CustomUser
+    identifiant = (identifiant or '').strip()
+    if not identifiant:
+        return None
+    proches = CustomUser.objects.filter(username__iexact=identifiant)
+    return min(proches, key=lambda c: (c.username != identifiant, c.pk), default=None)
+
+
+def identifiant_pris(identifiant, sauf=None):
+    """Un autre compte, de n'importe quelle société, a-t-il cet identifiant à la
+    casse près ? « nadia » et « Nadia » se confondraient à la connexion."""
+    from .models import CustomUser
+    return CustomUser.objects.filter(
+        username__iexact=(identifiant or '').strip()).exclude(pk=getattr(sauf, 'pk', None)).exists()

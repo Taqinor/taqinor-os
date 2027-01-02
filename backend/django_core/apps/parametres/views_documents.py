@@ -24,7 +24,7 @@ from core.conflit_etat import ConflitEtat
 from .models import SettingsAuditLog
 from .models_documents import DEVIS_TEXT_KEYS, DocumentTemplates
 from .serializers_documents import DocumentTemplatesSerializer
-from .views_common import _audit_company
+from .views_common import _audit_company, societe_exigee
 
 
 # Libellé FR par champ pour l'audit (N55).
@@ -48,9 +48,7 @@ _DOC_AUDIT_FIELDS = {
 
 def _templates(request):
     """DocumentTemplates de la société de l'utilisateur (get-or-create)."""
-    return DocumentTemplates.get(
-        company=request.user.company if request.user.company_id else None
-    )
+    return DocumentTemplates.get(company=societe_exigee(request))
 
 
 #: Mots entre accolades que le PDF sait remplir, champ par champ.

@@ -1,0 +1,37 @@
+diff --git a/backend/caddy/Caddyfile b/backend/caddy/Caddyfile
+index e36afb1c53..14b39e0f51 100644
+--- a/backend/caddy/Caddyfile
++++ b/backend/caddy/Caddyfile
+@@ -31,8 +31,8 @@
+ 		format filter {
+ 			wrap json
+ 			fields {
+-				request>uri regexp `((?:/|%2[Ff])taches(?:/|%2[Ff])flux(?:/|%2[Ff]))[^/?#&%\s"'<>.]+|((?:/|%2[Ff])(?:intervention-rapport|intervention|photo-client)(?:/|%2[Ff]))[A-Za-z0-9_.:-]{16,}|(^|[^A-Za-z0-9_-])(tq[cft]_)[A-Za-z0-9_-]{20,}` `${1}${2}${3}${4}<jeton>`
+-				request>headers>Referer regexp `((?:/|%2[Ff])taches(?:/|%2[Ff])flux(?:/|%2[Ff]))[^/?#&%\s"'<>.]+|((?:/|%2[Ff])(?:intervention-rapport|intervention|photo-client)(?:/|%2[Ff]))[A-Za-z0-9_.:-]{16,}|(^|[^A-Za-z0-9_-])(tq[cft]_)[A-Za-z0-9_-]{20,}` `${1}${2}${3}${4}<jeton>`
++				request>uri regexp `((?:/|%2[Ff])taches(?:/|%2[Ff])flux(?:/|%2[Ff]))[^/?#&%\s"'<>.]+|((?:(?:/|%2[Ff])(?:intervention-rapport|intervention|photo-client|dossier|suivi|e|payer|acte|pre-visite|rdv|signature|signataire|partage|depot|public|ticket|equipement|booking|questionnaire|proposal)(?:/|%2[Ff])|(?:[?&]|%3[Ff]|%26)token(?:=|%3[Dd])))[A-Za-z0-9_.:-]{16,}|(^|[^A-Za-z0-9_-])(tq[cft]_)[A-Za-z0-9_-]{20,}` `${1}${2}${3}${4}<jeton>`
++				request>headers>Referer regexp `((?:/|%2[Ff])taches(?:/|%2[Ff])flux(?:/|%2[Ff]))[^/?#&%\s"'<>.]+|((?:(?:/|%2[Ff])(?:intervention-rapport|intervention|photo-client|dossier|suivi|e|payer|acte|pre-visite|rdv|signature|signataire|partage|depot|public|ticket|equipement|booking|questionnaire|proposal)(?:/|%2[Ff])|(?:[?&]|%3[Ff]|%26)token(?:=|%3[Dd])))[A-Za-z0-9_.:-]{16,}|(^|[^A-Za-z0-9_-])(tq[cft]_)[A-Za-z0-9_-]{20,}` `${1}${2}${3}${4}<jeton>`
+ 			}
+ 		}
+ 	}
+diff --git a/backend/nginx/nginx.conf b/backend/nginx/nginx.conf
+index 657fbcf7f5..92fbc7fee4 100644
+--- a/backend/nginx/nginx.conf
++++ b/backend/nginx/nginx.conf
+@@ -110,7 +110,7 @@ http {
+     }
+     map $requete_sans_flux $requete_sans_lien {
+         default $requete_sans_flux;
+-        "~^(?P<rq_avant3>.*?(?:/|%2[Ff])(?:intervention-rapport|intervention|photo-client)(?:/|%2[Ff]))[A-Za-z0-9_.:-]{16,}(?P<rq_apres3>.*)$" "${rq_avant3}<jeton>${rq_apres3}";
++        "~^(?P<rq_avant3>.*?(?:(?:/|%2[Ff])(?:intervention-rapport|intervention|photo-client|dossier|suivi|e|payer|acte|pre-visite|rdv|signature|signataire|partage|depot|public|ticket|equipement|booking|questionnaire|proposal)(?:/|%2[Ff])|(?:[?&]|%3[Ff]|%26)token(?:=|%3[Dd])))[A-Za-z0-9_.:-]{16,}(?P<rq_apres3>.*)$" "${rq_avant3}<jeton>${rq_apres3}";
+     }
+     map $requete_sans_lien $requete_masquee {
+         default $requete_sans_lien;
+@@ -123,7 +123,7 @@ http {
+     }
+     map $referent_sans_flux $referent_sans_lien {
+         default $referent_sans_flux;
+-        "~^(?P<rf_avant3>.*?(?:/|%2[Ff])(?:intervention-rapport|intervention|photo-client)(?:/|%2[Ff]))[A-Za-z0-9_.:-]{16,}(?P<rf_apres3>.*)$" "${rf_avant3}<jeton>${rf_apres3}";
++        "~^(?P<rf_avant3>.*?(?:(?:/|%2[Ff])(?:intervention-rapport|intervention|photo-client|dossier|suivi|e|payer|acte|pre-visite|rdv|signature|signataire|partage|depot|public|ticket|equipement|booking|questionnaire|proposal)(?:/|%2[Ff])|(?:[?&]|%3[Ff]|%26)token(?:=|%3[Dd])))[A-Za-z0-9_.:-]{16,}(?P<rf_apres3>.*)$" "${rf_avant3}<jeton>${rf_apres3}";
+     }
+     map $referent_sans_lien $referent_masque {
+         default $referent_sans_lien;

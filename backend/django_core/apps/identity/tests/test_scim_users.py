@@ -57,6 +57,15 @@ class ScimUsersTests(TestCase):
         r = self._client().get(base)
         self.assertEqual(r.status_code, 404)
 
+    def test_identifiant_d_une_autre_societe_409_pas_500(self):
+        UserFactory(company=self.other, username='Voisin')
+        moi = UserFactory(company=self.company, username='moi')
+        for nom in ('Voisin', 'voisin'):
+            r = self._client().post(self.base, {'userName': nom}, format='json')
+            self.assertEqual(r.status_code, 409, r.content)
+            r = self._client().put(f'{self.base}/{moi.pk}', {'userName': nom}, format='json')
+            self.assertEqual(r.status_code, 409, r.content)
+
     def test_create_user_scoped_to_token_company(self):
         r = self._client().post(self.base, {
             'userName': 'jdoe',
@@ -203,3 +212,61 @@ class ScimUsersTests(TestCase):
         self.assertFalse(u.is_active)
         self.assertFalse(
             UserSession.objects.filter(user=u, revoked=False).exists())
+
+    def test_patch_standard_coupe_le_compte(self):
+        """La désactivation telle que les annuaires l'envoient (``Operations``)."""
+        formes = (
+            [{'op': 'replace', 'path': 'active', 'value': False}],
+            [{'op': 'Replace', 'path': 'active', 'value': 'False'}],
+            [{'op': 'replace', 'value': {'active': False}}],
+            [{'op': 'Add', 'path': 'title', 'value': 'Chef'},
+             {'op': 'Replace', 'path': 'urn:ietf:params:scim:schemas:core:2.0:User:active',
+              'value': [{'value': 'False'}]}],
+        )
+        for operations in formes:
+            cible = UserFactory(company=self.company)
+            session = UserSession.objects.create(
+                company=self.company, user=cible, jti=f'op-{cible.pk}', revoked=False)
+            with self.subTest(operations=operations):
+                r = self._client().patch(
+                    f'{self.base}/{cible.pk}', {'Operations': operations}, format='json')
+                self.assertEqual((r.status_code, r.json()['active']), (200, False), r.content)
+                cible.refresh_from_db()
+                session.refresh_from_db()
+                self.assertEqual((cible.is_active, session.revoked), (False, True))
+
+    def test_active_en_texte_ou_illisible(self):
+        """« false » en texte ne réactive pas ; ce qui n'a pas de sens est refusé."""
+        cible = UserFactory(company=self.company)
+        for valeur, attendu, actif in (
+                ('False', 200, False), ('false', 200, False), ('True', 200, True),
+                ('peut-être', 400, True), (None, 400, True)):
+            r = self._client().patch(f'{self.base}/{cible.pk}', {'active': valeur}, format='json')
+            cible.refresh_from_db()
+            self.assertEqual((r.status_code, cible.is_active), (attendu, actif), valeur)
+        for operations in ([], 'x', [1], [{'op': 'replace'}], [{'op': 'x', 'path': 'active', 'value': False}],
+                           [{'op': 'remove', 'path': 'active'}]):
+            r = self._client().patch(
+                f'{self.base}/{cible.pk}', {'Operations': operations}, format='json')
+            self.assertEqual(r.status_code, 400, operations)
+
+    def test_patch_standard_nom_et_courriel(self):
+        cible = UserFactory(company=self.company, first_name='Ali', last_name='Alaoui')
+        r = self._client().patch(f'{self.base}/{cible.pk}', {'Operations': [
+            {'op': 'replace', 'path': 'name.familyName', 'value': 'Idrissi'},
+            {'op': 'replace', 'path': 'emails[type eq "work"].value', 'value': 'ali@exemple.ma'},
+            {'op': 'replace', 'path': 'userName', 'value': 'ali.idrissi'}]}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        cible.refresh_from_db()
+        self.assertEqual(
+            (cible.first_name, cible.last_name, cible.email, cible.username, cible.is_active),
+            ('Ali', 'Idrissi', 'ali@exemple.ma', 'ali.idrissi', True))
+
+    def test_l_annuaire_ne_change_pas_l_identifiant_d_un_directeur(self):
+        chef = UserFactory(company=self.company, username='chef-scim', role_legacy=CustomUser.ROLE_ADMIN)
+        for corps in ({'userName': 'pirate'},
+                      {'Operations': [{'op': 'replace', 'path': 'userName', 'value': 'pirate'}]}):
+            r = self._client().patch(f'{self.base}/{chef.pk}', corps, format='json')
+            self.assertEqual(r.status_code, 403, r.content)
+            chef.refresh_from_db()
+            self.assertEqual(chef.username, 'chef-scim')

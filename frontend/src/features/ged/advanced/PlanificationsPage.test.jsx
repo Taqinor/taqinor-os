@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
+import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
@@ -18,7 +18,9 @@ import PlanificationsPage from './PlanificationsPage.jsx'
 vi.mock('../../../api/gedApi', () => ({
   default: {
     getPlanificationsDocument: vi.fn(),
-    getDocumentsList: vi.fn(() => Promise.resolve({ data: [{ id: 4, nom: 'Bail.pdf' }] })),
+    getDocumentsList: vi.fn(() => Promise.resolve({ data: [
+      { id: 4, nom: 'Bail.pdf' }, { id: 5, nom: 'Plan.pdf', folder_nom: 'Maâref' }, { id: 6, nom: 'Plan.pdf', folder_nom: 'Agdal' },
+    ] })),
     getUsers: vi.fn(() => Promise.resolve({ data: [{ id: 2, username: 'reda' }] })),
     createPlanificationDocument: vi.fn(() => Promise.resolve({ data: { id: 9 } })),
     updatePlanificationDocument: vi.fn(() => Promise.resolve({ data: {} })),
@@ -61,7 +63,11 @@ describe('PACT137 PlanificationsPage', () => {
     await userEvent.click(screen.getAllByRole('button', { name: /Nouvelle planification/i })[0])
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Choisir un document' }))
-    await userEvent.click(within(await screen.findByRole('listbox')).getByText('Bail.pdf'))
+    // Deux documents du même nom se distinguent par leur dossier, et la liste se cherche.
+    expect(await screen.findByRole('option', { name: 'Plan.pdf (dossier Agdal)' })).toBeInTheDocument()
+    await userEvent.type(screen.getByPlaceholderText('Chercher par nom…'), 'bail')
+    expect(screen.queryByRole('option', { name: /Plan/ })).toBeNull()
+    await userEvent.click(screen.getByRole('option', { name: 'Bail.pdf' }))
     await userEvent.type(within(dialog).getByLabelText('Libellé de la planification'), 'Relancer J+7')
     fireEvent.change(within(dialog).getByLabelText('Échéance'), { target: { value: '2027-01-10' } })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Créer' }))
@@ -81,7 +87,10 @@ describe('PACT137 PlanificationsPage', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Marquer faite' })[0])
     await waitFor(() => {
       expect(gedApi.updatePlanificationDocument).toHaveBeenCalledWith(8, { faite: true })
-      expect(toast.success).toHaveBeenCalledWith('Planification marquée faite.')
+      expect(toast.success).toHaveBeenCalledWith(
+        'Planification marquée faite.', expect.objectContaining({ action: expect.anything() }))
     })
+    await act(async () => { await toast.success.mock.lastCall[1].action.onClick() })
+    expect(gedApi.updatePlanificationDocument).toHaveBeenLastCalledWith(8, { faite: false })
   })
 })

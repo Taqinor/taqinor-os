@@ -17,6 +17,9 @@ vi.mock('../../api/portailApi', () => ({
   default: { preference: { get: api.langue, set: api.setLangue }, recherche: api.recherche },
 }))
 
+const relecture = vi.hoisted(() => ({ faite: false }))
+vi.mock('../lien/langueLien', async (original) => ({ ...await original(), get ARABE_RELU() { return relecture.faite } }))
+
 import PortalClientLayout from './client/PortalClientLayout.jsx'
 
 const defiler = vi.fn()
@@ -27,6 +30,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  relecture.faite = false
   vi.clearAllMocks()
   delete Element.prototype.scrollIntoView
 })
@@ -63,7 +67,16 @@ describe('Coquille du portail', () => {
     expect(defiler.mock.contexts[0].textContent).toBe('Mes données')
   })
 
+  it('D-PP-28 : arabe pas encore relu, ni bouton ni page retournée, même pour un compte resté sur « AR »', async () => {
+    api.langue.mockResolvedValue({ data: { langue: 'ar' } })
+    const { container } = renderCoquille()
+    await waitFor(() => expect(defiler).toHaveBeenCalled())
+    expect(container.firstChild.getAttribute('dir')).toBe('ltr')
+    expect(screen.queryByRole('button', { name: 'AR' })).toBeNull()
+  })
+
   it('PT-02 : en arabe, même largeur tenue, sens de droite à gauche, contenu rendu', async () => {
+    relecture.faite = true
     api.langue.mockResolvedValue({ data: { langue: 'ar' } })
     const { container } = renderCoquille()
     await waitFor(() => expect(container.firstChild.getAttribute('dir')).toBe('rtl'))
@@ -95,6 +108,7 @@ describe('Coquille du portail', () => {
     expect(screen.getByRole('link', { name: 'Mon mot de passe' }).getAttribute('href'))
       .toBe('/portail/client/mot-de-passe')
     cleanup()
+    relecture.faite = true
     api.langue.mockResolvedValue({ data: { langue: 'ar' } })
     renderCoquille()
     expect(await screen.findByRole('link', { name: 'كلمة المرور' })).toBeTruthy()

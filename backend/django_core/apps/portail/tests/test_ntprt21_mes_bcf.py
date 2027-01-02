@@ -14,6 +14,8 @@ Run :
     python manage.py test apps.portail.tests.test_ntprt21_mes_bcf -v2
 """
 import datetime
+import json
+import pathlib
 import itertools
 
 from django.test import TestCase
@@ -33,6 +35,10 @@ from apps.stock.models import Fournisseur
 from authentication.models import Company, CustomUser
 
 URL_LISTE = '/api/django/portail/mes-bons-commande/'
+
+# F10 — une date confirmée ne peut plus être passée.
+CONTRAT = pathlib.Path(__file__).parents[1] / 'contract_samples' / 'mes_bcf_confirmation.json'
+DEMAIN = datetime.date.today() + datetime.timedelta(days=1)
 
 
 def url_confirmer(bcf_id):
@@ -179,14 +185,14 @@ class MesBcfConfirmationTests(TestCase):
         """Critère NTPRT21 : identique au flux tokenisé XPUR22."""
         demandee = self.bcf_a.date_livraison_prevue
         res = self.api.post(url_confirmer(self.bcf_a.id), {
-            'date_confirmee': '2026-03-18',
+            'date_confirmee': DEMAIN.isoformat(),
             'numero_confirmation': 'ACK-42',
         }, format='json')
 
         self.assertEqual(res.status_code, 200, res.data)
         self.bcf_a.refresh_from_db()
         self.assertEqual(self.bcf_a.date_confirmee_fournisseur,
-                         datetime.date(2026, 3, 18))
+                         DEMAIN)
         self.assertEqual(self.bcf_a.numero_confirmation_fournisseur, 'ACK-42')
         # La date DEMANDÉE d'origine reste intacte : l'OTD promis-vs-reçu
         # doit rester mesurable.
@@ -194,7 +200,7 @@ class MesBcfConfirmationTests(TestCase):
 
     def test_confirmer_le_bcf_d_un_autre_fournisseur_est_404(self):
         res = self.api.post(url_confirmer(self.bcf_b.id),
-                            {'date_confirmee': '2026-03-18'}, format='json')
+                            {'date_confirmee': DEMAIN.isoformat()}, format='json')
         self.assertEqual(res.status_code, 404)
         self.bcf_b.refresh_from_db()
         self.assertIsNone(self.bcf_b.date_confirmee_fournisseur)
@@ -203,6 +209,14 @@ class MesBcfConfirmationTests(TestCase):
         res = self.api.post(url_confirmer(self.bcf_a.id), {}, format='json')
         self.assertEqual(res.status_code, 400)
         self.assertIn('date_confirmee_fournisseur', res.data)
+
+    def test_une_date_passee_est_refusee_sans_rien_ecrire(self):
+        contrat = json.loads(CONTRAT.read_text(encoding='utf-8'))['exemple_date_passee']
+        for passee in ('2020-01-01', ' 2020-01-01 '):
+            res = self.api.post(url_confirmer(self.bcf_a.id), {'date_confirmee': passee}, format='json')
+            self.assertEqual((res.status_code, res.data), (400, contrat), passee)
+        self.bcf_a.refresh_from_db()
+        self.assertIsNone(self.bcf_a.date_confirmee_fournisseur)
 
     def test_date_invalide_nomme_le_champ_fautif(self):
         res = self.api.post(url_confirmer(self.bcf_a.id),
@@ -216,7 +230,7 @@ class MesBcfConfirmationTests(TestCase):
         api = APIClient()
         api.force_authenticate(user=client_user)
         res = api.post(url_confirmer(self.bcf_a.id),
-                       {'date_confirmee': '2026-03-18'}, format='json')
+                       {'date_confirmee': DEMAIN.isoformat()}, format='json')
         self.assertEqual(res.status_code, 403)
 
     def test_un_fournisseur_d_une_autre_societe_ne_confirme_rien(self):
@@ -227,7 +241,7 @@ class MesBcfConfirmationTests(TestCase):
         api = APIClient()
         api.force_authenticate(user=etranger)
         res = api.post(url_confirmer(self.bcf_a.id),
-                       {'date_confirmee': '2026-03-18'}, format='json')
+                       {'date_confirmee': DEMAIN.isoformat()}, format='json')
         self.assertEqual(res.status_code, 404)
         self.bcf_a.refresh_from_db()
         self.assertIsNone(self.bcf_a.date_confirmee_fournisseur)

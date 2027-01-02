@@ -51,6 +51,7 @@ const identityApi = {
   breakGlass: {
     list: (params) => api.get('/identity/break-glass/', { params }),
     grant: (data) => api.post('/identity/break-glass/', data),
+    arreter: (id) => api.post(`/identity/break-glass/${id}/arreter/`, {}, { suppressErrorToast: true }),
   },
 
   // NTSEC28 — bannière légale de connexion (pré-auth). `get` renvoie le texte

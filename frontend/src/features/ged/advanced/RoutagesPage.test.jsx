@@ -51,44 +51,43 @@ beforeEach(() => {
 describe('PACT136 RoutagesPage', () => {
   it('liste les routages avec un aperçu des segments (statique vs jeton)', async () => {
     renderPage()
-    expect((await screen.findAllByText('paie_bulletin')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Bulletins de paie')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Paie').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('{{ annee }}').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(String(new Date().getFullYear())).length).toBeGreaterThan(0)
+    expect(document.body.textContent).not.toMatch(/paie_bulletin|\{\{|code de module/)
   })
 
   it('crée un routage', async () => {
     renderPage()
-    await screen.findAllByText('paie_bulletin')
+    await screen.findAllByText('Bulletins de paie')
 
-    await userEvent.click(screen.getAllByRole('button', { name: /Nouveau routage/i })[0])
+    await userEvent.click(screen.getAllByRole('button', { name: /Nouveau rangement/i })[0])
     const dialog = await screen.findByRole('dialog')
-    await userEvent.type(within(dialog).getByLabelText('Source'), 'rh_document')
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Fichiers à ranger' }))
+    await userEvent.click(within(await screen.findByRole('listbox')).getByText('Avoirs clients'))
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Choisir un cabinet cible' }))
     await userEvent.click(within(await screen.findByRole('listbox')).getByText('Paie'))
-    // `userEvent.type` traite `{{` comme l'ÉCHAPPEMENT d'une accolade
-    // littérale : taper 'RH/{{ annee }}' produit 'RH/{ annee }}'. Le jeton
-    // de gabarit se saisit donc au presse-papier, jamais frappe à frappe.
-    const champDossier = within(dialog).getByLabelText('Dossier cible')
-    await userEvent.click(champDossier)
-    await userEvent.paste('RH/{{ annee }}')
+    await userEvent.type(within(dialog).getByLabelText('Dossier de rangement'), 'Avoirs')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ajouter l’année' }))
+    expect(within(dialog).getByText(`Avoirs/${new Date().getFullYear()}`)).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Créer' }))
 
     await waitFor(() => {
       expect(gedApi.createRoutageDocumentaire).toHaveBeenCalledWith({
-        source: 'rh_document', cabinet_cible: '1', dossier_cible: 'RH/{{ annee }}', tags_defaut: [],
+        source: 'ventes_avoir', cabinet_cible: '1', dossier_cible: 'Avoirs/{{ annee }}', tags_defaut: [],
       })
-      expect(toast.success).toHaveBeenCalledWith('Routage créé.')
+      expect(toast.success).toHaveBeenCalledWith('Rangement créé.')
     })
   })
 
   it('désactive un routage actif', async () => {
     renderPage()
-    await screen.findAllByText('paie_bulletin')
+    await screen.findAllByText('Bulletins de paie')
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Désactiver' })[0])
     await waitFor(() => {
       expect(gedApi.updateRoutageDocumentaire).toHaveBeenCalledWith(6, { actif: false })
-      expect(toast.success).toHaveBeenCalledWith('Routage désactivé.')
+      expect(toast.success).toHaveBeenCalledWith('Rangement désactivé.')
     })
   })
 })
