@@ -10,15 +10,16 @@
   DR-1 (`core/pdf.py`) a été RETIRÉ de la PR (il cassait le logo https du calepinage) et remplacé par le correctif
   borné de Documents, `apps/ged/html_sans_ressource.py` (`e06718de84`) : ne jamais retoucher `core/pdf.py` ici.
 - **À la fusion** : déployer (`scripts/deploy-prod.ps1` de `origin/main`, aucun déploiement en cours), vérifier
-  `dernier_demarrage.sha` de l'extérieur. Cela ferme en production le trou de l'abonnement push et celui des
-  modèles de documents (0 modèle en production le 02/01, rien à faire tourner).
+  `dernier_demarrage.sha` de l'extérieur. Cela met en ligne les correctifs de sécurité de la PR (0 modèle de
+  document en production le 02/01 : aucune clé à faire tourner).
 - **PR suivante, à ouvrir DÈS la fusion** : plier les six branches (elles portent D-PP-49 à D-PP-95 en cours de
   construction). Doit être en ligne avant lundi 4 janvier 8 h (correctif du premier matin de la cloche,
   Notifications `28a021464f9`). Rejeu en direct (deux `relecteur-leger`) et critique opus avant fusion. Migration
   notifications 0095 et 0096. Après son déploiement : commande des anciens PDF cherchables (à blanc d'abord).
 - **Dépôt PUBLIC** : aucun détail d'exploitation d'un trou non corrigé dans un fichier ou un message de commit.
-- **À transmettre aux propriétaires** : CRM (`resoudre-gps` : contrôle du lien contournable ; `assignable-users`
-  propose le compte portail ; rôles en lecture voient « Nouveau lead ») ; API publique (adresse des webhooks) ;
+- **À transmettre aux propriétaires** : deux constats de sécurité hors de nos modules (CRM et API publique ; le
+  détail est dans le message de la session Notifications du 02/01 à 13 h 57, jamais dans le dépôt) ; CRM
+  (`assignable-users` propose le compte portail ; rôles en lecture voient « Nouveau lead ») ;
   Ventes (prévenir à l'envoi sans coordonnées société) ; Stock (export refusé : code technique) ; propriétaire de
   l'assistant (tâches en clair).
 - **À remettre à Reda** : les deux fichiers d'arabe à relire (`arabe-a-relire-documents.md`, `-portail.md`) dès
