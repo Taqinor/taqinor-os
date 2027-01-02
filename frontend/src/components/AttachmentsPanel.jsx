@@ -68,6 +68,7 @@ export default function AttachmentsPanel({ model, id, onChange }) {
             {/* Téléchargement via le proxy Django (a.url) — jamais MinIO direct. */}
             <a
               href={a.url}
+              aria-label={a.filename}
               target="_blank"
               rel="noopener noreferrer"
               className="att-name flex min-w-0 flex-1 items-center gap-2 font-medium text-foreground hover:text-primary hover:underline"
@@ -93,16 +94,17 @@ export default function AttachmentsPanel({ model, id, onChange }) {
               ) : (
                 <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               )}
-              <NomDeFichier nom={a.filename} />
-              {isImage(a.mime) && brokenThumbs[a.id] && (
-                <span className="shrink-0 text-xs text-muted-foreground">(Aperçu indisponible)</span>
-              )}
+              {/* DT-26 — le détail sous le nom : à côté, il ne laissait que « e… » au téléphone. */}
+              <span className="grid min-w-0">
+                <NomDeFichier nom={a.filename} />
+                <span className="text-xs font-normal text-muted-foreground">
+                  {formatFileSize(a.size)}
+                  {a.uploaded_by_nom ? ` · ${a.uploaded_by_nom}` : ''}
+                  {a.created_at ? ` · ${formatDate(a.created_at)}` : ''}
+                  {isImage(a.mime) && brokenThumbs[a.id] && <span> · Aperçu indisponible</span>}
+                </span>
+              </span>
             </a>
-            <span className="shrink-0 text-xs text-muted-foreground">
-              {formatFileSize(a.size)}
-              {a.uploaded_by_nom ? ` · ${a.uploaded_by_nom}` : ''}
-              {a.created_at ? ` · ${formatDate(a.created_at)}` : ''}
-            </span>
             {(isAdmin || a.peut_retirer) && (
               <button
                 type="button"

@@ -57,6 +57,14 @@ describe('AttachmentsPanel (AERR61)', () => {
 })
 
 describe('AttachmentsPanel (AERR68)', () => {
+  it('DT-26 — taille, auteur et date vivent sous le nom, jamais à côté', async () => {
+    recordsApi.getAttachments.mockResolvedValueOnce({ data: [{ id: 7, filename: 'facture-electricite-residence.pdf',
+      mime: 'application/pdf', size: 10, url: '/x', uploaded_by_nom: 'Salma', created_at: '2027-01-01T10:00:00Z' }] })
+    render(<AttachmentsPanel model="sav.ticket" id={1} />)
+    const lien = await screen.findByRole('link', { name: 'facture-electricite-residence.pdf' })
+    expect(lien).toHaveTextContent('Salma · 01/01/2027')
+  })
+
   it('la boîte de suppression nomme le fichier ; Annuler ne supprime rien', async () => {
     recordsApi.getAttachments.mockResolvedValueOnce({
       data: [{ id: 7, filename: 'devis-signe.pdf', mime: 'application/pdf', size: 10, url: '/x' }],
