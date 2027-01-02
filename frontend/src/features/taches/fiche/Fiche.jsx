@@ -19,6 +19,7 @@ import {
   apercu, cleBrouillonFiche, envoyerEnPartant, garderBrouillonFiche, lireBrouillonFiche, oublierBrouillonFiche, signalerEcrite,
 } from '../lib/fiche'
 import { refusPerime, versionVue } from '../lib/versions'
+import { demanderSerie } from '../lib/serie'
 import { estEnLigne, useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import {
@@ -505,10 +506,11 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
     return tour
   }, [erreur, appliquer, charger])
 
-  const annulable = (message, geste) => proposerAnnuler({
+  const toastDe = (message, geste) => ({
     message,
     onAnnuler: geste ? async () => { await annulerGeste(geste); setAvertissements([]); signalerEcrite(); await charger() } : undefined,
   })
+  const annulable = (message, geste) => proposerAnnuler(toastDe(message, geste))
 
   // Critique serveur n° 7 — un refus au champ (400, ou 409 d'ÉTAT : heure sans échéance, sous-tâche non déplaçable, boucle
   // de blocage) se dit SOUS son champ de la fiche, sans toast par-dessus ; une écriture partie au démontage (la fiche
@@ -528,8 +530,11 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   }
 
   const planifier = async (quand) => {
+    const avant = tache.jour_prevu
     const r = await ecrire((lock) => planifierOuEnfiler({ ...tache, id }, quand, lock, aujourdhui), 'quand')
-    if (r && !r.data?.enFile) annulable(quand.quelque_jour ? 'Plus tard' : `Prévue ${jourCourt(quand.jour_prevu, aujourdhui) || 'sans jour'}`, r.geste)
+    if (!r || r.data?.enFile) return
+    const toast = toastDe(quand.quelque_jour ? 'Plus tard' : `Prévue ${jourCourt(quand.jour_prevu, aujourdhui) || 'sans jour'}`, r.geste)
+    if (!demanderSerie({ tache: r.data?.tache, avant, toast, apres: appliquer })) proposerAnnuler(toast)
   }
   const reporter = async (jour) => {
     const quand = { jour_prevu: jour, moment: '', quelque_jour: false }

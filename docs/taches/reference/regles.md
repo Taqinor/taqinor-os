@@ -416,8 +416,13 @@ contexte)` (§1.6, appelle `deriver_heure`, `deriver_rappel`) · `analyser` (orc
   28/03) ; + n ans bornés.
 - Au-delà de `date_fin` → `None` et `actif = False`. `fin_apres` = N (PT-14) : la série s'arrête de même quand elle a N occurrences vivantes depuis `date_debut`, sautées comprises (rouvrir ou annuler retire la suivante, donc rend la fois). Posé dans la fiche, N compte celle-ci et les suivantes : `date_debut` devient l'occurrence ouverte (PT-15). Une seule occurrence ouverte (invariant 5) ; une manquée reste
   seule. Sauter = occurrence `annule` + suivante. Modifier la règle vaut pour la suivante ; `appliquer_a_l_ouverte`
-  recale l'ouverte sur la première date ≥ J. Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
+  recale l'ouverte sur la première date ≥ J ; `suivre_l_ouverte` (PT-18) fait l'inverse. Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
   née si sa `lock_version` n'a pas bougé.
+- **« Celle-ci seulement » / « Toutes les suivantes » (PT-18)** : déplacer une occurrence ne touche jamais la règle ;
+  l'écran demande ensuite, seulement si le nouveau jour n'est pas déjà un jour de la série (jamais pour une routine,
+  les jours travaillés, ni « après fait » sans jour fixe ; jamais depuis « Reporter » ou sans réseau). « Toutes » :
+  hebdo = ce jour en remplace UN dans la semaine ; mensuel = même forme (rang + jour, 5e → dernier ; ou quantième) ;
+  annuel et « tous les N » = la série repart de ce jour ; « N fois » garde son compte. « Annuler » remet tout.
 - **Routine** (compte du rythme 0, puce « routine ») ⇔ `frequence ∈ {quotidien, jours_ouvres}` ET `intervalle = 1`.
 
 **Les 26 cas datés (B1-B25 : annexe B d'origine, recalculés exacts par `verif23/recurrence.py`, 25/25 — repris

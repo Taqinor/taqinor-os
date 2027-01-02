@@ -322,7 +322,7 @@
 .tch .fiche-point { display: flex; align-items: center; gap: 4px; min-height: 48px; }
 /* PT-19 — lues sans réseau : même place que les champs, sans case à toucher */
 .tch .fiche-note-lue { margin: 0; padding: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; color: var(--tch-texte); }
-.tch .fiche-point-vide { width: 16px; height: 16px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--tch-point); }
+.tch .fiche-point-vide { width: 16px; height: 16px; flex: none; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--tch-texte-doux); }
 .tch .fiche-point .titre { flex: 1; font-size: 1rem; }
 .tch .fiche-point .titre.faite { color: var(--tch-texte-doux); text-decoration: line-through; }
 .tch .fiche-ajout { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--tch-texte-doux); }
@@ -454,3 +454,9 @@
 .tch .atrier-bandeau .bandeau-icone { width: 32px; height: 32px; border-radius: 9px; color: var(--tch-accent); }
 .tch .atrier-bandeau .bandeau-titre { margin: 5px 0 0; }
 .tch .atrier-bandeau .tri-gestes { margin: 2px 0 0; }
+
+/* PT-18 — « Déplacer aussi les suivantes ? » : deux réponses de même poids, l'une sous l'autre (pouce) */
+.tch .question-serie { display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 16px; }
+.tch .question-serie p { margin: 0; overflow-wrap: anywhere; }
+.tch .question-serie-choix { display: flex; flex-direction: column; gap: 8px; }
+.tch .question-serie-choix .bouton { flex: none; width: 100%; }

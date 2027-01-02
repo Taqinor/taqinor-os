@@ -1402,7 +1402,7 @@ Auth : S / J:x · 409 : oui = `lock_version` requis · Idem. : C `client_id`, K 
 | POST | `/api/django/taches/convertir-activite/` | convertir `{activite_ids}` ou `{toutes}` (200 partiel) | S | — | N | bandeau d'À trier | s2, s6a, C20 |
 | DELETE | `/api/django/taches/rappels/{id}/` | retirer | S | — | N | fiche | s3 |
 | POST | `/api/django/taches/rappels/{id}/repeter/` | « Encore 10 min · 1 h · Demain 9 h » · « Insister » | S | — | — | fiche ouverte par le rappel | s3, A17 |
-| PATCH | `/api/django/taches/recurrences/{id}/` | modifier (+ `appliquer_a_l_ouverte`), arrêter (`actif:false`) | S | — | — | fiche → Répéter | s2 |
+| PATCH | `/api/django/taches/recurrences/{id}/` | modifier (+ `appliquer_a_l_ouverte` ; `suivre_l_ouverte` : la règle prend le jour de l'occurrence ouverte, PT-18), arrêter (`actif:false`) | S | — | — | fiche → Répéter | s2 |
 | POST | `/api/django/taches/checklist/` | ajouter un point `{"tache_id","libelle"}` | S | — | — | Fiche | T10 |
 | PATCH | `/api/django/taches/checklist/{id}/` | `{"libelle"?,"fait"?}` | S | — | — | Fiche | T10 |
 | DELETE | `/api/django/taches/checklist/{id}/` | retirer | S | — | N | Fiche | T10 |

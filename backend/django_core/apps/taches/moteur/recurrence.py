@@ -194,6 +194,40 @@ def _apres_fait(regle, fait, est_ouvre):
     return None
 
 
+def _mois_deplace(regle, vers):
+    """Le nouveau repère d'une règle mensuelle : même forme (rang + jour, ou quantième), pris sur `vers`. « Le dernier »
+    reste le dernier tant que `vers` est dans la dernière semaine (le dernier jour, pour un quantième)."""
+    fin = fin_de_mois(vers)
+    if regle.rang_dans_mois and len(_jours_du_masque(regle.jours_semaine)) == 1:
+        rang = (vers.day - 1) // 7 + 1
+        dernier = regle.rang_dans_mois == -1 and (fin - vers).days < 7
+        return {'rang_dans_mois': -1 if rang > 4 or dernier else rang,
+                'jours_semaine': ''.join('1' if i == vers.weekday() else '0' for i in range(7))}
+    return {'jour_du_mois': -1 if regle.jour_du_mois == -1 and vers == fin else vers.day}
+
+
+def regle_deplacee(regle, de, vers):
+    """PT-18, « toutes les suivantes » : les champs de la règle qui changent quand l'occurrence du jour `de` passe au
+    jour `vers`. Hebdomadaire : ce jour-là en remplace UN dans la semaine, les autres restent ; mensuel : même forme ;
+    annuel et « tous les N » : la série repart de `vers`. Jamais un départ après la fin de la série."""
+    f, n, change = regle.frequence, max(1, regle.intervalle), {}
+    if f == Frequence.JOURS_OUVRES or vers == de:
+        return {}
+    if regle.mode == ModeRecurrence.APRES_FAIT and f != Frequence.HEBDO:
+        return {}  # la suivante part du jour où c'est fait : aucun jour fixe à déplacer
+    if f == Frequence.HEBDO:
+        jours = set(_jours_du_masque(regle.jours_semaine)) or {regle.date_debut.weekday()}
+        if vers.weekday() not in jours:
+            jours = (jours - {de.weekday()}) | {vers.weekday()}
+            change['jours_semaine'] = ''.join('1' if i in jours else '0' for i in range(7))
+    elif f == Frequence.MENSUEL:
+        change.update(_mois_deplace(regle, vers))
+    if n > 1 or f in (Frequence.QUOTIDIEN, Frequence.ANNUEL) or vers < regle.date_debut:
+        if regle.date_fin is None or vers <= regle.date_fin:
+            change['date_debut'] = vers
+    return {c: v for c, v in change.items() if getattr(regle, c) != v}
+
+
 def epuisee(regle, nees):
     """PT-14 : la série « N fois » a déjà ses N occurrences (`nees`, celle qu'on ferme comprise)."""
     return regle.fin_apres is not None and nees >= regle.fin_apres

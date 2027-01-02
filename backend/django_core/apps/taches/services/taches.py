@@ -31,7 +31,7 @@ from apps.taches.models.projets import Projet
 from apps.taches.models.rythme import ReglagesRythme
 from apps.taches.models.taches import ElementChecklist, EtiquetteTache, RegleRecurrence, Tache
 from apps.taches.moteur.gabarits import format_heure, format_jour
-from apps.taches.moteur.recurrence import epuisee, prochaine_occurrence
+from apps.taches.moteur.recurrence import epuisee, prochaine_occurrence, regle_deplacee
 from apps.taches.selectors.base import (
     TACHE_CONFIDENTIELLE, etiquettes_de, filtrer_q, gestes_de, jours_travailles_de, projets_de, rappels_de,
     sections_de, taches_de,
@@ -42,8 +42,8 @@ from apps.taches.selectors.liens import cible_visible, libelle_de_cible
 from apps.taches.serializers.formes import charger_items
 from apps.taches.services.creation import creer_taches
 from apps.taches.services.gestes import (
-    detacher_d_un_parent_supprime, enregistrer_geste, op_champ, op_creation, op_suppression_douce,
-    op_suppression_dure, quitter_une_activite_prise,
+    LISTE_BLANCHE, detacher_d_un_parent_supprime, enregistrer_geste, op_champ, op_creation,
+    op_suppression_douce, op_suppression_dure, quitter_une_activite_prise,
 )
 from apps.taches.services.planification import (
     CODE_DEJA_CLOSE, avertissements_du_jour, phrase_close, planifier, refus_close, verifier_version,
@@ -582,12 +582,16 @@ def _ligne_de_la_suivante(t, jour, etiquettes, checklist):
             'etiquettes': etiquettes, 'checklist': checklist}
 
 
+def _nees(user, regle):
+    return taches_de(user).filter(recurrence=regle, occurrence_du__gte=regle.date_debut).count()
+
+
 def _serie_epuisee(user, regle):
     """PT-14 : « 5 fois » se compte sur les occurrences VIVANTES de la série depuis son départ, sautées comprises —
     « Annuler » et « Rouvrir » suppriment la suivante, le compte suit sans rien défaire de plus."""
     if regle.fin_apres is None:
         return False
-    return epuisee(regle, taches_de(user).filter(recurrence=regle, occurrence_du__gte=regle.date_debut).count())
+    return epuisee(regle, _nees(user, regle))
 
 
 def _occurrence_suivante(user, t, maintenant, aujourdhui, *, apres_fait):
@@ -1060,9 +1064,30 @@ def _compter_depuis(regle, ouverte):
     regle.date_debut = ouverte.occurrence_du
 
 
+def _suivre_l_ouverte(user, ouverte, regle, ops):
+    """PT-18, « toutes les suivantes » : l'occurrence ouverte a changé de jour, la règle la suit. « N fois » garde son
+    compte : un départ avancé ne compte plus celles d'avant, la fin baisse d'autant."""
+    vers = ouverte.jour_prevu
+    if vers is None or ouverte.occurrence_du is None:
+        return
+    nees = _nees(user, regle) if regle.fin_apres else 0
+    avant = {champ: getattr(regle, champ) for champ in LISTE_BLANCHE['regle_recurrence']}
+    _appliquer_regle(regle, regle_deplacee(regle, ouverte.occurrence_du, vers))
+    if not taches_de(user).filter(recurrence=regle, occurrence_du=vers).exclude(pk=ouverte.pk).exists():
+        ancienne, ouverte.occurrence_du = ouverte.occurrence_du, vers
+        Tache.objects.filter(pk=ouverte.pk).update(occurrence_du=vers)
+        if ancienne != vers:
+            ops.append(op_champ('tache', ouverte, 'occurrence_du', ancienne))
+    if regle.fin_apres:
+        regle.fin_apres = max(1, regle.fin_apres + _nees(user, regle) - nees)
+    ops += [op_champ('regle_recurrence', regle, champ, valeur) for champ, valeur in avant.items()
+            if getattr(regle, champ) != valeur]
+
+
 def modifier_regle(user, regle_id, donnees, *, aujourdhui=None):
     """`PATCH recurrences/{id}/` : modifie la règle (elle vaut pour la SUIVANTE), l'arrête (`actif: false`)
-    ou, avec `appliquer_a_l_ouverte`, recale l'occurrence ouverte → `ResultatEcriture` de la série."""
+    ou, avec `appliquer_a_l_ouverte`, recale l'occurrence ouverte → `ResultatEcriture` de la série ;
+    `suivre_l_ouverte` (PT-18) fait l'inverse : la règle prend le jour de l'occurrence ouverte."""
     aujourdhui = aujourdhui or timezone.localdate()
     with transaction.atomic():
         regle = _regle_du_compte(user, regle_id, verrou=True)
@@ -1073,8 +1098,10 @@ def modifier_regle(user, regle_id, donnees, *, aujourdhui=None):
         _appliquer_regle(regle, valeurs)
         if 'actif' in donnees:
             regle.actif = donnees['actif']
-        regle.save()
         ops = []
+        if donnees.get('suivre_l_ouverte') and ouverte is not None:
+            _suivre_l_ouverte(user, ouverte, regle, ops)
+        regle.save()
         if donnees.get('appliquer_a_l_ouverte') and ouverte is not None:
             _recaler_l_ouverte(user, ouverte, regle, aujourdhui, ops)
         geste = enregistrer_geste(user, 'modification', 'Modifiée', ops) if ops else None

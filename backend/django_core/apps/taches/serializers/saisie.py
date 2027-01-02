@@ -704,6 +704,7 @@ class RecurrenceEntreeSerializer(CorpsTaches):
         'min_value': MESSAGE_VALEUR_INCONNUE, 'max_value': MESSAGE_VALEUR_INCONNUE})
     actif = BooleenStrict(required=False)
     appliquer_a_l_ouverte = BooleenStrict(required=False)
+    suivre_l_ouverte = BooleenStrict(required=False)
 
     regles_croisees = ((valeur('jour_du_mois', None, *JOURS_DU_MOIS),),
                        (valeur('rang_dans_mois', None, *RANGS_DU_MOIS),))

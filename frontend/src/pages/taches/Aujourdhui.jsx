@@ -22,6 +22,7 @@ import { annoncer, annulerToast, fermerToast, proposerAnnuler, useEtatGestes } f
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
 import { useCompteTaches, useEnLigne, useRetourReseau } from '../../features/taches/lib/enLigne'
 import { ecrireJournee, lireJournee } from '../../features/taches/horsligne/cacheJournee'
+import { demanderSerie } from '../../features/taches/lib/serie'
 import { rafraichirDetails } from '../../features/taches/horsligne/cacheDetails'
 import { MESSAGE_EN_FILE as TOAST_EN_FILE, abandonner, cocherTache, compteFile, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
 import { corpsQuand, quandAffiche, accord, aujourdhuiIso, heureDuConflit, jourChome, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
@@ -671,7 +672,7 @@ export default function Aujourdhui() {
    * (« → ven. 20 », « → Sans jour ») et porte ses nouveaux champs : un autre jour ne compte plus dans la journée
    * affichée (« essentiel f/p », gardées — R2-019).
    */
-  const poserJour = useCallback(async (item, quand, message, lockVersion = item.lock_version) => {
+  const poserJour = useCallback(async (item, quand, message, lockVersion = item.lock_version, serie = false) => {
     const cle = cleDe(item)
     const champs = typeof quand === 'string' ? { jour_prevu: quand } : { ...QUAND_VIDE, ...quand }
     const jour = champs.jour_prevu ?? null
@@ -727,13 +728,7 @@ export default function Aujourdhui() {
       const geste = { annule: false }
       poser()
       const envoi = enchainer(cle, () => client.planifierTache(item.id, { ...champs, lock_version: version }))
-      const toast = reste && jour ? proposerAnnuler({
-        // R3-021 — le geste dit ce qui se passe : prévue ce jour-là, mais l'échéance la garde aujourd'hui
-        message: `Prévue ${jourCourt(jour, aujourdhui)} — l'échéance reste aujourd'hui`,
-        libelle: "Repousser l'échéance",
-        apres: null,
-        onAnnuler: () => enchainer(cle, repousser),
-      }) : proposerAnnuler({
+      const annonce = {
         message: reste ? `${message} — l'échéance reste aujourd'hui` : message,
         onAnnuler: async () => {
           geste.annule = true
@@ -748,11 +743,20 @@ export default function Aujourdhui() {
             throw err
           }
         },
-      })
+      }
+      const toast = reste && jour ? proposerAnnuler({
+        // R3-021 — le geste dit ce qui se passe : prévue ce jour-là, mais l'échéance la garde aujourd'hui
+        message: `Prévue ${jourCourt(jour, aujourdhui)} — l'échéance reste aujourd'hui`,
+        libelle: "Repousser l'échéance",
+        apres: null,
+        onAnnuler: () => enchainer(cle, repousser),
+      }) : proposerAnnuler(annonce)
       envoi.then(({ data }) => {
         setConflit(null)
         patcher(cle, (it) => ({ ...it, lock_version: data.tache?.lock_version ?? it.lock_version }))
         if (!geste.annule) poserProgression(data.progression) // `tache_ecrite.progression` : la progression suit sans relire la journée
+        // PT-18 — un jour CHOISI (jamais « Reporter ») demande si la série suit
+        if (serie && !geste.annule) demanderSerie({ tache: data.tache, avant: item.jour_prevu, toast: annonce })
       }, (err) => {
         if (geste.annule) return
         oter()
@@ -1117,7 +1121,7 @@ export default function Aujourdhui() {
             setFeuille(null)
             // pour plus tard, la ligne quitte la journée : le geste commun du menu ⋯ (optimiste, Annuler)
             if (quand.quelque_jour) actions.surAction('reserve', feuille.item)
-            else poserJour(feuille.item, quand, messageQuand(quand, jourFeuille, donnees?.prochain_jour_ouvre))
+            else poserJour(feuille.item, quand, messageQuand(quand, jourFeuille, donnees?.prochain_jour_ouvre), undefined, true)
           }}
         />
       ),

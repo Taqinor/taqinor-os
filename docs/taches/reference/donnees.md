@@ -637,7 +637,7 @@ Opérations : `{"op":"champ","objet","id","champ","avant","apres"}` · `{"op":"c
 
 | `objet` | Champs restaurables |
 |---|---|
-| `tache` | titre, notes, statut, fait_le, annule_le, priorite, jour_prevu, moment, heure_debut, echeance, echeance_heure, quelque_jour, estimation_minutes, projet, section, reports, reports_tranches, premier_jour_prevu, rang_projet, rang_jour, triee_le, en_attente_de, bloquee_par, jalon, confidentiel, clos_par_erp, `lien` (revalidé par `resolve_target`) |
+| `tache` | titre, notes, statut, fait_le, annule_le, priorite, jour_prevu, moment, heure_debut, echeance, echeance_heure, quelque_jour, estimation_minutes, projet, section, reports, reports_tranches, premier_jour_prevu, rang_projet, rang_jour, triee_le, en_attente_de, bloquee_par, jalon, confidentiel, clos_par_erp, `lien` (revalidé par `resolve_target`), occurrence_du |
 | `projet` | nom, objectif, icone, couleur, priorite, statut, statut_depuis, date_debut, echeance, termine_le, issue, bilan, risque, domaine, planification_le, rang, confidentiel, affichage |
 | `section` | nom, rang, date_debut, date_fin |
 | `element_checklist` | libelle, fait, fait_le, rang |
@@ -648,6 +648,7 @@ Opérations : `{"op":"champ","objet","id","champ","avant","apres"}` · `{"op":"c
 | `reglages_rythme` | mode, palier, palier_source, bloc_debut, refus_montee, blocs_a_sauter, baisse_refusee, essai_restant, tenir_reference, tenir_fixee_le, tenir_silence_jusquau, pauses_sollicitations |
 | `suggestion_tache` | statut, tache, decidee_le |
 | `incitation_coach` | reponse, repondu_le |
+| `regle_recurrence` | jours_semaine, jour_du_mois, rang_dans_mois, date_debut, fin_apres (« toutes les suivantes », PT-18) |
 
 Jamais : `proprietaire`, `company`, `parent`, `content_type`/`object_id` bruts, `activite_origine`, `client_id`,
 `source`, `lock_version`, `JetonAcces`, « Tout effacer ». Sans `geste_id` (pas d'Annuler) : jetons, `vu/`,

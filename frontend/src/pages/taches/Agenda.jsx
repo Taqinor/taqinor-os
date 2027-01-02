@@ -9,6 +9,7 @@ import PlanifierSemaine, { chargeSuivie, resume as resumeJour } from '../../feat
 import VueMois from '../../features/taches/agenda/VueMois'
 import CoquilleTaches, { EVENEMENT_SAISIR } from '../../features/taches/coquille/CoquilleTaches'
 import { annoncer, proposerAnnuler } from '../../features/taches/lib/gestes'
+import { demanderSerie } from '../../features/taches/lib/serie'
 import { annulerEtRecaler } from '../../features/taches/lib/versions'
 import {
   ABR_JOURS, ABR_MOIS, aujourdhuiIso, duree as dureeTexte, jourLong, jourNomme, texteRetard,
@@ -762,10 +763,8 @@ function usePlacement(setDonnees, setErreur, aujourdhui) {
       setPosees((p) => Object.fromEntries(Object.entries(p).filter(([, t]) => t.id !== item.id)))
     }
     annulerPose.current = annuler
-    proposerAnnuler({
-      message: heureDebut ? `Placée à ${heureDebut}` : `Placée ${jourNomme(jour, aujourdhui)}`,
-      onAnnuler: annuler,
-    })
+    const toast = { message: heureDebut ? `Placée à ${heureDebut}` : `Placée ${jourNomme(jour, aujourdhui)}`, onAnnuler: annuler }
+    if (!demanderSerie({ tache: reponse?.data?.tache, avant: item.jour_prevu, toast })) proposerAnnuler(toast)
   }, [setDonnees, setErreur, aujourdhui])
 
   /** Durée de la tâche posée, par pas de 15 min (Maj+↓ / Maj+↑, ou 30 min · 1 h · 2 h) ; ou de `bloc`, dont le bas a été tiré à
