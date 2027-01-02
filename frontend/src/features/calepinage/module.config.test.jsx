@@ -152,6 +152,30 @@ describe('calepinage — module.config (CAL34)', () => {
     expect(routes[iReleve].element.type).toBe(WithAtelier)
   }, DELAI_REGISTRE)
 
+  it('ACAL1314 — `/calepinage/:id/client` (« Montrer au client ») est déclarée APRÈS `/calepinage/:id`, montée plein écran, sous la garde de LECTURE', async () => {
+    const { default: config } = await import('./module.config.jsx')
+    const { buildModuleRoutes } = await import('../../router/moduleRoutes.jsx')
+    const WithLayout = () => null
+    const WithAtelier = () => null
+    const passe = () => null
+    const routes = buildModuleRoutes({
+      WithLayout, WithAtelier, authLoader: passe, roleLoader: () => passe,
+    })
+    const chemins = routes.map((r) => r.path)
+    const iClient = chemins.indexOf('/calepinage/:id/client')
+    expect(iClient, 'route « Montrer au client » absente : /calepinage/:id/client').toBeGreaterThanOrEqual(0)
+    expect(iClient).toBeGreaterThan(chemins.indexOf('/calepinage/:id'))
+    // Plein écran : ni barre latérale ni en-tête de l'ERP devant le client.
+    expect(routes[iClient].element.type).toBe(WithAtelier)
+    // Lire suffit pour montrer (un Technicien au relevé l'ouvre par « Voir en 3D ») : jamais la garde de création.
+    const declaree = config.routes.find((r) => r.path === '/calepinage/:id/client')
+    expect(declaree.perm).toBe('calepinage_voir')
+    expect(declaree.permRepliPalier).toBe(true)
+    // Une seule déclaration, et pas d'entrée de nav : l'écran s'ouvre depuis UN calepinage.
+    expect(config.routes.filter((r) => r.path === '/calepinage/:id/client')).toHaveLength(1)
+    expect(config.nav.items.some((i) => String(i.to).endsWith('/client'))).toBe(false)
+  }, DELAI_REGISTRE)
+
   it('les trois routes du module vivent toutes sous le préfixe `/calepinage`', async () => {
     const { default: config } = await import('./module.config.jsx')
     for (const route of config.routes) {

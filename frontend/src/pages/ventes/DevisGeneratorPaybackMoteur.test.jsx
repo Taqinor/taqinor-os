@@ -12,7 +12,7 @@
 //
 // Run : npx vitest run src/pages/ventes/DevisGeneratorPaybackMoteur.test.jsx
 import { describe, it, expect, vi } from 'vitest'
-import { act, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
@@ -403,6 +403,100 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     expect(simulation()).toContain(motif)
     expect(simulation()).not.toContain('met plus de temps que prévu')
   }, 20000)
+
+  // L93K-1 (ACAL2148) — deux tailles : deux calculs. Celui de l'option batterie est coupé (60 s) ou échoue alors que
+  // « sans batterie » a répondu : la tuile n'affichait AUCUN chiffre. Elle garde la colonne reçue et dit l'autre indisponible.
+  describe('L93K-1 — la colonne « sans batterie » reçue reste affichée quand le calcul de l’option batterie tarde ou échoue', () => {
+    const chiffree = (nb, eco) => ({ ...APERCU.valeurs.sans, nb_panneaux: { ...APERCU.valeurs.sans.nb_panneaux, valeur: nb },
+      economies_annuelles: { ...APERCU.valeurs.sans.economies_annuelles, valeur: eco } })
+    const reponse = (valeurs) => ({ data: { ...APERCU, livrabilite: null, valeurs } })
+    const lignes = (id, produit, quantite, variante) => ({ ...ligneProduit({
+      id, produit, quantite, prix_unitaire: '1200.00', taux_tva: '20.00', ordre: id }), variante })
+    // Le devis de la fiche : 8 panneaux sans batterie, 5 avec ; `avec` : ce que rend CHAQUE calcul de l'option batterie.
+    const ouvrir = async (avec) => {
+      const devis = devisRouvert(RANGEE.lead)
+      devis.data.etude_params = { scenario: 'Les deux' }
+      devis.data.lignes = [lignes(1, PANNEAU, '8', 'sans'), lignes(2, PANNEAU, '5', 'avec'), lignes(3, ONDULEUR, '1', 'sans'),
+        lignes(4, HYBRIDE, '1', 'avec'), lignes(5, BATTERIE, '1', 'avec')]
+      ventesApi.getDevisById.mockResolvedValue(devis)
+      ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+      ventesApi.apercuConception.mockImplementation((corps) => {
+        const nb = corps?.imposes?.nb_panneaux
+        if (!nb) return Promise.resolve(reponse({ sans: chiffree(8, 5814), avec: chiffree(8, 7935) }))
+        return nb === 5 ? avec() : Promise.resolve(reponse({ sans: chiffree(8, 5538) }))
+      })
+      const { container } = renderEdition()
+      await act(async () => { fireEvent.change(container.querySelector('#gen-hiver'), { target: { value: '800' } }) })
+      const carte = () => container.querySelector('#gen-sec-simulation')
+      return {
+        carte, simulation: () => carte().textContent.replace(/\s/g, ''),
+        economie: (opt) => carte().querySelector(`[data-figure="economie_annuelle"][data-figure-option="${opt}"]`)
+          ?.getAttribute('data-figure-value')?.replace(/\D/g, '') ?? null,
+        avec: () => carte().querySelector('[data-testid="apercu-avec-indisponible"]'),
+        demandes: (nb) => ventesApi.apercuConception.mock.calls.filter(([c]) => c?.imposes?.nb_panneaux === nb).length,
+      }
+    }
+    const delai = () => Object.assign(new Error('timeout of 60000ms exceeded'), { code: 'ECONNABORTED' })
+
+    it('pendant l’attente : « sans batterie » chiffrée, l’autre colonne dit « calcul en cours… » ; délai dépassé : elle dit pourquoi, « Réessayer » ne redemande QUE l’option batterie', async () => {
+      let couper = null
+      let essais = 0
+      const ecran = await ouvrir(() => {
+        essais += 1
+        if (essais > 1) return Promise.resolve(reponse({ avec: chiffree(5, 7736) }))
+        return new Promise((_, rejeter) => { couper = () => rejeter(delai()) })
+      })
+      await waitFor(() => expect(ecran.economie('sans')).toBe('5538'), { timeout: 5000 })
+      expect(ecran.avec()).toHaveTextContent(/Option avec batterie : calcul en cours…/)
+      expect(ecran.economie('avec')).toBeNull() // jamais l'économie de « sans » sous l'étiquette « avec »
+      expect(ecran.simulation()).not.toContain('7935')
+      await act(async () => { couper() })
+      await waitFor(() => expect(ecran.avec()).toHaveTextContent(
+        /Option avec batterie pas disponible pour l’instant : le serveur met plus de temps que prévu à répondre\./), { timeout: 5000 })
+      // La colonne reçue reste : ni page vide, ni « Aperçu indisponible », ni bandeau « Pas à jour ».
+      expect(ecran.economie('sans')).toBe('5538')
+      expect(ecran.carte().querySelector('[data-testid="apercu-conception-attente"]')).toBeNull()
+      expect(ecran.carte().querySelector('[data-testid="apercu-pas-a-jour"]')).toBeNull()
+      expect(ecran.carte().querySelector('[data-testid="bandeau-modele-conception"]').textContent).not.toMatch(/calcul en cours/)
+      expect(ecran.simulation()).toContain('Productionannuelle(sansbatterie)')
+      const avant = { sans: ecran.demandes(8), avec: ecran.demandes(5) }
+      await act(async () => { fireEvent.click(within(ecran.avec()).getByRole('button', { name: 'Réessayer', hidden: true })) })
+      await waitFor(() => expect(ecran.economie('avec')).toBe('7736'), { timeout: 5000 })
+      expect(ecran.economie('sans')).toBe('5538')
+      expect(ecran.avec()).toBeNull()
+      expect(ecran.demandes(5)).toBe(avant.avec + 1)
+      expect(ecran.demandes(8)).toBe(avant.sans) // « sans », déjà reçue pour ces mêmes lignes, n'est pas recalculée
+    }, 20000)
+
+    it('à l’ouverture d’un devis, ses tailles (`offres-tailles`) sont demandées UNE fois, pas une avant le devis et une après', async () => {
+      const devis = devisRouvert(RANGEE.lead)
+      devis.data.updated_at = '2026-12-28T10:00:00Z'
+      ventesApi.getDevisById.mockResolvedValue(devis)
+      ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+      ventesApi.apercuConception.mockResolvedValue({ data: APERCU })
+      const { container } = renderEdition()
+      await waitFor(() => expect(container.querySelector('#gen-num')?.value).toBe(devis.data.reference), { timeout: 5000 })
+      await waitFor(() => expect(ventesApi.getOffresTaillesDevis).toHaveBeenCalled(), { timeout: 5000 })
+      await act(async () => { await new Promise((r) => { setTimeout(r, 200) }) })
+      expect(ventesApi.getOffresTaillesDevis).toHaveBeenCalledTimes(1)
+      expect(ventesApi.getOffresTaillesDevis).toHaveBeenCalledWith('336')
+    }, 20000)
+
+    it('502 sans phrase, ou refus chiffré du serveur (409) : la colonne reçue reste, la raison servie est dite', async () => {
+      const ecran = await ouvrir(() => Promise.reject(Object.assign(new Error('Request failed'), { response: { status: 502, data: '' } })))
+      await waitFor(() => expect(ecran.avec()).toHaveTextContent(/Option avec batterie pas disponible pour l’instant\./), { timeout: 5000 })
+      expect(ecran.economie('sans')).toBe('5538')
+      expect(ecran.economie('avec')).toBeNull()
+      expect(within(ecran.avec()).getByRole('button', { name: 'Réessayer', hidden: true })).toBeInTheDocument()
+      cleanup()
+      const motif = 'La simulation de la pose est en cours : réessayez dans une minute.'
+      const second = await ouvrir(() => Promise.reject(Object.assign(new Error('Request failed'),
+        { response: { status: 409, data: { detail: motif } } })))
+      await waitFor(() => expect(second.avec()).toHaveTextContent(
+        `Option avec batterie pas disponible pour l’instant : ${motif.charAt(0).toLowerCase()}${motif.slice(1)}`), { timeout: 5000 })
+      expect(second.economie('sans')).toBe('5538')
+    }, 20000)
+  })
 
   it('paybacks du tableau et de la falaise : étiquetés « du moteur », au dixième', async () => {
     const ligne = { panneaux: 8, kwc: 4.4, onduleur: 'Onduleur hybride', ratio_onduleur_kwc: 1.1,
