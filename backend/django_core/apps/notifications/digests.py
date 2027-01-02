@@ -28,8 +28,8 @@ from .models import Notification
 from .types_evenements import EventType
 from .droits import a_le_droit
 from .resume_directeur import destinataires_en_attente
-from .services import notify, resolve_prefs
-from .silence import deja_fait, en_nombre
+from .services import notify
+from .silence import en_nombre
 from .traitees import terminer
 
 logger = logging.getLogger(__name__)
@@ -206,20 +206,14 @@ def _terminer_precedents(user, company, title):
         terminee_le__isnull=True))
 
 
-def _deja_parti_sans_cloche(user, title):
-    """Cloche coupée : aucune ligne ne dit que le récapitulatif du jour est
-    parti. Une tâche rejouée le renverrait."""
-    return not resolve_prefs(user, EventType.DIGEST)['in_app'] \
-        and deja_fait(f'recapitulatif:{user.pk}:{_objet(title)}')
-
-
 def _envoyer(user, company, title, summary, periode, quotidien):
     """Émet le récapitulatif de ``user`` ; rend 1 s'il est parti. Celui du
     Directeur part à l'heure dite, sans attendre l'ouverture des bureaux."""
-    from .resume_directeur import a_un_resume, ranger
+    from .resume_directeur import (
+        a_un_resume, deja_parti_sans_cloche, ranger)
     suite, body, phrase, pks = _resume_personnel(
         user, company, summary, periode, quotidien)
-    if not body or _deja_parti_sans_cloche(user, title) or notify(
+    if not body or deja_parti_sans_cloche(user, _objet(title)) or notify(
             user, EventType.DIGEST,
             (f'{title} : {suite}' if suite else title)[:OBJET_EMAIL_MAX],
             body=body, link='/notifications',
