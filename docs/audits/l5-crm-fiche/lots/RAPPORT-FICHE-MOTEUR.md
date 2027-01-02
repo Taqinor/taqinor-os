@@ -20,6 +20,8 @@ Les chemins de test sont sous `frontend/src/`. « CV » = `features/crm/workspac
 Ma branche est maintenant la tête de la liste (`f1fef96ecc`, qui contenait déjà mon `e0b78ed555`) plus ce commit. `origin/main` (`778b48f9a1`) n'y est PAS fusionné : deux conflits hors de mes fichiers (`backend/django_core/apps/crm/tests_cad54_reattribution.py`, `docs/CODEMAP.md`), laissés à leurs propriétaires.
 Gardes rouges sur cet arbre réuni, hors de mes fichiers : `check_forme_code` (`backend/django_core/apps/crm/cadence_reponses.py`, +4 lignes) ; `check_test_placement` (cinq tests neufs sans « Nouveau fichier car » : `workspace/LeadWorkspace.catalogueCi`, `.nomVide`, `.opposition`, `.questionnaire`, `pages/crm/leads/views/EtatVideVueLeads`).
 
+Contrôles de cette poussée (arbre réuni, 02/01/2027) : `npm run lint` : rien ; `npx vitest run` entier : 1 277 fichiers, 20 388 tests, **1 rouge hors de mes fichiers** : `features/crm/workspace/ChiffresDossier.test.jsx:170` attend « 5,7 kWc · 1 brouillon » et reçoit « 4,56 ou 5,7 kWc · 1 brouillon » (session écran ; déjà rouge sur `f1fef96ecc`, mon commit n'y change que `crmApi.js` et ce rapport) ; `node --test` : 4 660 verts, 0 rouge ; build réussi ; `check_routes_appelees`, doublons, choix déclarés, libellés du Froid, noms d'étape : verts. `python scripts/ci_guards.py stage-names` lance aussi `scripts.tests.test_ci_guards`, rouge ici comme sur `main` seul (2 cas `TestControleBranche`, liés à cet environnement). Playwright non joué.
+
 ## 0. Tâches tenues pour finies (état au 01/01/2027, troisième groupe)
 
 Chemins sous `frontend/src/`. W = `features/crm/workspace`, P = `pages/crm/leads`. Une tâche absente de cette liste n'est pas tenue pour finie : voir §8.
