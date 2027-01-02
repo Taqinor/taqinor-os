@@ -149,6 +149,39 @@ beforeEach(() => {
   gedApi.getPartagePublic.mockResolvedValue({ data: INFOS })
 })
 
+describe('DT-57 — pages publiques en arabe', () => {
+  it('« العربية » passe la page de droite à gauche ; « facture-12.pdf » et les nombres gardent leur ordre', async () => {
+    gedApi.getDepotPublic.mockResolvedValue({ data: {
+      societe: 'Taqinor', message: 'Votre facture, SVP', formats: ['application/pdf'], taille_max_octets: 10485760, quota_fichiers_restant: 2 } })
+    gedApi.deposerPublique.mockResolvedValue({ data: { document: 5 } })
+    renderAt('/ged/depot/dep-1')
+    const page = await screen.findByRole('main')
+    expect(page).toHaveAttribute('dir', 'ltr')
+    await userEvent.click(screen.getByRole('button', { name: 'العربية' }))
+    expect(page).toHaveAttribute('dir', 'rtl')
+    expect(page).toHaveAttribute('lang', 'ar')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('\u2068Taqinor\u2069 تطلب منكم وثيقة')
+    expect(screen.getByText('Votre facture, SVP')).toHaveAttribute('dir', 'auto')
+    await userEvent.upload(screen.getByLabelText('الملف'), new File(['x'], 'facture-12.pdf', { type: 'application/pdf' }))
+    // Isolé : le nom se lit d'un bloc, dans son propre sens, au milieu de l'arabe.
+    expect(screen.getByText('جاهز للإرسال: \u2068facture-12.pdf\u2069')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'إرسال الملف' }))
+    expect(await screen.findByText('شكرًا! تم استلام ملفكم.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Français' }))
+    expect(screen.getByText('Merci ! Votre fichier a bien été déposé.')).toBeInTheDocument()
+  })
+
+  it('?lang=ar — un refus connu se lit en arabe, un refus inconnu en français, jamais une clé', async () => {
+    gedApi.getDepotPublic.mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Ce lien de dépôt est introuvable ou a été révoqué.' } } })
+    const { unmount } = renderAt('/ged/depot/dep-1?lang=ar')
+    expect(await screen.findByRole('alert')).toHaveTextContent('رابط الإرسال هذا غير موجود أو تم إلغاؤه.')
+    unmount()
+    gedApi.getDepotPublic.mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Motif jamais traduit.' } } })
+    renderAt('/ged/depot/dep-1?lang=ar')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Motif jamais traduit.')
+  })
+})
+
 describe('ASEC77 PublicPartagePage', () => {
   it('DT-16 — dit qui envoie quoi et jusqu’à quand ; le fichier ne part qu’au geste', async () => {
     const pdf = new Blob(['%PDF-'], { type: 'application/pdf' })

@@ -14,7 +14,7 @@ import { Download, FileText } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { Button, Input } from '../../ui'
 import { errMessage } from '../../features/ged/advanced/shared.js'
-import { formatDate } from '../../lib/format'
+import { useLanguePublique, useTextes } from '../../features/ged/public/langue'
 import { downloadBlobInGesture, filenameFromResponse } from '../../utils/downloadBlob'
 import PagePublique, { Carte, PanneReseau } from './PagePublique'
 import { estPanne } from './panneReseau'
@@ -28,23 +28,24 @@ const typeLisible = (mime) => {
   return mime?.startsWith('image/') ? 'Image' : 'Fichier'
 }
 
-const titreDuContenu = (infos, nombre) => {
-  if (!infos.mot_de_passe_requis) return nombre > 1 ? `${nombre} documents` : infos.document_nom
-  return nombre > 1 ? `${nombre} documents protégés par un mot de passe` : 'Document protégé par un mot de passe'
+const titreDuContenu = (infos, n, t) => {
+  if (!infos.mot_de_passe_requis) return n > 1 ? t('{n} documents', { n }) : infos.document_nom
+  return n > 1 ? t('{n} documents protégés par un mot de passe', { n }) : t('Document protégé par un mot de passe')
 }
 
 /* DT-52 — chaque document du lien, avec son propre téléchargement. */
 function LesDocuments({ documents, occupe, onTelecharger }) {
+  const t = useTextes()
   if (!documents.length) return null
   return (
-    <ul className="grid gap-2" aria-label="Documents du lien">
+    <ul className="grid gap-2" aria-label={t('Documents du lien')}>
       {documents.map((d) => (
         <li key={d.id} className="flex items-center gap-3 rounded-md border border-border px-3 py-2">
           <span className="min-w-0 flex-1 text-sm">
-            <span className="block font-medium [overflow-wrap:anywhere]">{d.nom}</span>
-            <span className="text-muted-foreground">{typeLisible(d.mime)}</span>
+            <span dir="auto" className="block font-medium [overflow-wrap:anywhere]">{d.nom}</span>
+            <span className="text-muted-foreground">{t(typeLisible(d.mime))}</span>
           </span>
-          <Button type="button" variant="outline" aria-label={`Télécharger ${d.nom}`} disabled={occupe}
+          <Button type="button" variant="outline" aria-label={t('Télécharger {nom}', { nom: d.nom })} disabled={occupe}
             onClick={() => onTelecharger(d)}>
             <Download aria-hidden="true" />
           </Button>
@@ -56,6 +57,8 @@ function LesDocuments({ documents, occupe, onTelecharger }) {
 
 export default function PublicPartagePage() {
   const { token } = useParams()
+  const langue = useLanguePublique()
+  const { t } = langue
   // loading | panne | invalid | pret
   const [status, setStatus] = useState('loading')
   const [infos, setInfos] = useState(null)
@@ -109,45 +112,46 @@ export default function PublicPartagePage() {
   }
 
   const titre = infos?.envoye_par && status === 'pret'
-    ? `${plusieurs ? `${nombre} documents envoyés` : 'Un document envoyé'} par ${infos.envoye_par}` : 'Document partagé'
+    ? t(plusieurs ? '{n} documents envoyés par {nom}' : 'Un document envoyé par {nom}', { n: nombre, nom: infos.envoye_par })
+    : t('Document partagé')
   return (
-    <PagePublique titre={titre} societe={infos?.societe} telephone={infos?.telephone}>
-      {status === 'loading' && <p role="status">Chargement…</p>}
+    <PagePublique langue={langue} titre={titre} societe={infos?.societe} telephone={infos?.telephone}>
+      {status === 'loading' && <p role="status">{t('Chargement…')}</p>}
       {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); lire() }} />}
-      {status === 'invalid' && <p role="alert" className="page-error">{error}</p>}
+      {status === 'invalid' && <p role="alert" className="page-error">{t(error)}</p>}
 
       {status === 'pret' && (
         <Carte>
           <div className="flex items-start gap-3">
             <FileText className="mt-1 size-6 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="break-words font-semibold">{titreDuContenu(infos, nombre)}</p>
-              {!protege && !plusieurs && <p className="text-sm text-muted-foreground">{typeLisible(infos.mime)}</p>}
+              <p dir="auto" className="break-words font-semibold">{titreDuContenu(infos, nombre, t)}</p>
+              {!protege && !plusieurs && <p className="text-sm text-muted-foreground">{t(typeLisible(infos.mime))}</p>}
             </div>
           </div>
           {plusieurs && <LesDocuments documents={infos.documents} occupe={fichier === 'envoi'} onTelecharger={(d) => telecharger(null, d)} />}
           {infos.expires_at && (
-            <p className="text-sm text-muted-foreground">Ce lien marche jusqu'au {formatDate(infos.expires_at, { long: true })}.</p>
+            <p className="text-sm text-muted-foreground">{t("Ce lien marche jusqu'au {date}.", { date: langue.date(infos.expires_at) })}</p>
           )}
           <form onSubmit={telecharger} noValidate className="grid gap-3">
             {protege && (
               <div className="grid gap-1">
-                <label className="form-label" htmlFor="ged-partage-mdp">Mot de passe</label>
-                <Input id="ged-partage-mdp" type="password" autoComplete="off"
+                <label className="form-label" htmlFor="ged-partage-mdp">{t('Mot de passe')}</label>
+                <Input id="ged-partage-mdp" type="password" dir="ltr" autoComplete="off"
                   value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
             )}
-            {error && <p role="alert" className="page-error">{error}</p>}
+            {error && <p role="alert" className="page-error">{t(error)}</p>}
             {fichier !== 'panne' && (
               <Button type="submit" size="lg" disabled={fichier === 'envoi' || throttled || (protege && !password)}>
-                <Download aria-hidden="true" /> {fichier === 'envoi' ? 'Téléchargement…' : plusieurs ? 'Tout télécharger' : 'Télécharger'}
+                <Download aria-hidden="true" /> {t(fichier === 'envoi' ? 'Téléchargement…' : plusieurs ? 'Tout télécharger' : 'Télécharger')}
               </Button>
             )}
-            {plusieurs && <p className="text-sm text-muted-foreground">« Tout télécharger » donne un seul fichier ZIP.</p>}
+            {plusieurs && <p className="text-sm text-muted-foreground">{t('« Tout télécharger » donne un seul fichier ZIP.')}</p>}
             {throttled && fichier === 'repos' && (
-              <p className="text-sm text-muted-foreground">Patientez quelques secondes avant de réessayer.</p>
+              <p className="text-sm text-muted-foreground">{t('Patientez quelques secondes avant de réessayer.')}</p>
             )}
-            {fichier === 'fini' && <p role="status" className="text-sm">{plusieurs ? 'C’est téléchargé.' : 'Le document est téléchargé.'}</p>}
+            {fichier === 'fini' && <p role="status" className="text-sm">{t(plusieurs ? 'C’est téléchargé.' : 'Le document est téléchargé.')}</p>}
           </form>
         </Carte>
       )}

@@ -21,8 +21,8 @@ import { useParams } from 'react-router-dom'
 import gedApi from '../../api/gedApi'
 import { Button } from '../../ui'
 import { errMessage } from '../../features/ged/advanced/shared.js'
-import NoIndex from '../../components/NoIndex'
-import { PanneReseau } from './PagePublique'
+import { useLanguePublique, useTextes } from '../../features/ged/public/langue'
+import PagePublique, { PanneReseau } from './PagePublique'
 import { estPanne } from './panneReseau'
 
 // Types de champ dont la VALEUR doit être saisie par le signataire (XGED3).
@@ -30,6 +30,8 @@ const CHAMP_SAISIE = new Set(['texte', 'date', 'case'])
 
 export default function PublicSignaturePage({ mode = 'signature' }) {
   const { token } = useParams()
+  const langue = useLanguePublique()
+  const { t } = langue
   const signataireMode = mode === 'signataire'
 
   // loading | panne | valid | invalid | done
@@ -185,27 +187,27 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
   const signataireNom = demande?.signataire_nom || demande?.nom
 
   return (
-    <div className="ui-root page page-publique" style={{ maxWidth: 640, margin: '40px auto', padding: '0 16px' }}>
-      <NoIndex />
-      <h2>Signature électronique</h2>
+    <PagePublique langue={langue} titre={t('Signature électronique')}>
       <p className="text-sm text-muted-foreground">
-        Signature à valeur légale (loi 53-05). Consultez le document avant de signer.
+        {t('Signature à valeur légale (loi 53-05). Consultez le document avant de signer.')}
       </p>
 
-      {status === 'loading' && <p role="status">Chargement…</p>}
+      {status === 'loading' && <p role="status">{t('Chargement…')}</p>}
 
       {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); consulter() }} />}
 
       {status === 'invalid' && (
-        <p role="alert" className="page-error">{error}</p>
+        <p role="alert" className="page-error">{t(error)}</p>
       )}
 
       {status === 'done' && (
         <div role="status" className="page-card" style={{ marginTop: 16 }}>
           {(demande?.statut || demande?.demande_statut) === 'refuse'
-            ? <p>Vous avez refusé de signer ce document. Merci, votre décision a été enregistrée.</p>
-            : <p>Merci{signataireNom ? ` ${signataireNom}` : ''} ! Votre signature a bien été enregistrée.</p>}
-          {error && <p className="text-sm text-muted-foreground">{error}</p>}
+            ? <p>{t('Vous avez refusé de signer ce document. Merci, votre décision a été enregistrée.')}</p>
+            : <p>{signataireNom
+              ? t('Merci {nom} ! Votre signature a bien été enregistrée.', { nom: signataireNom })
+              : t('Merci ! Votre signature a bien été enregistrée.')}</p>}
+          {error && <p className="text-sm text-muted-foreground">{t(error)}</p>}
         </div>
       )}
 
@@ -213,36 +215,37 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
         <div style={{ marginTop: 16 }}>
           {docNom && (
             <p>
-              Document à signer : <strong>{docNom}</strong>
-              {signataireNom ? <> — destinataire : <strong>{signataireNom}</strong></> : null}
+              {t('Document à signer :')} <strong><bdi>{docNom}</bdi></strong>
+              {signataireNom ? <><br />{t('Destinataire :')} <strong><bdi>{signataireNom}</bdi></strong></> : null}
             </p>
           )}
 
           <DocumentApercu url={apercuUrl} mime={demande?.apercu_mime} />
 
-          {error && <p role="alert" className="page-error">{error}</p>}
+          {error && <p role="alert" className="page-error">{t(error)}</p>}
 
           {/* ZGED2 — code d'authentification extra avant de débloquer la signature. */}
           {otpRequis ? (
             <div className="page-card" style={{ marginTop: 16 }}>
               <p className="text-sm">
-                Un code de vérification est requis avant de signer.
+                {t('Un code de vérification est requis avant de signer.')}
               </p>
               {!codeEnvoye ? (
-                <Button type="button" onClick={envoyerCode}>Recevoir un code</Button>
+                <Button type="button" onClick={envoyerCode}>{t('Recevoir un code')}</Button>
               ) : (
                 <div className="flex flex-col gap-2" style={{ marginTop: 8 }}>
-                  <label className="form-label" htmlFor="ged-otp">Code reçu</label>
+                  <label className="form-label" htmlFor="ged-otp">{t('Code reçu')}</label>
                   <input
                     id="ged-otp"
                     className="form-control"
+                    dir="ltr"
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     inputMode="numeric"
                     autoComplete="one-time-code"
                   />
                   <Button type="button" onClick={validerCode} disabled={submitting || !code.trim()}>
-                    {submitting ? 'Vérification…' : 'Valider le code'}
+                    {t(submitting ? 'Vérification…' : 'Valider le code')}
                   </Button>
                 </div>
               )}
@@ -253,7 +256,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
               {champs.filter((c) => CHAMP_SAISIE.has(c.type_champ)).map((c) => (
                 <div key={c.id} style={{ marginBottom: 12 }}>
                   <label className="form-label" htmlFor={`champ-${c.id}`}>
-                    {c.type_champ_ref_detail?.libelle || libelleChamp(c.type_champ)}
+                    {c.type_champ_ref_detail?.libelle || t(libelleChamp(c.type_champ))}
                     {c.requis ? ' *' : ''}
                   </label>
                   {c.type_champ === 'case' ? (
@@ -278,14 +281,15 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
 
               <div style={{ marginBottom: 12 }}>
                 <label className="form-label" htmlFor="ged-sig-nom">
-                  Votre nom (apposé comme signature)
+                  {t('Votre nom (apposé comme signature)')}
                 </label>
                 <input
                   id="ged-sig-nom"
                   className="form-control"
+                  dir="auto"
                   value={signatureTexte}
                   onChange={(e) => setSignatureTexte(e.target.value)}
-                  placeholder={signataireNom || 'Prénom Nom'}
+                  placeholder={signataireNom || t('Prénom Nom')}
                 />
               </div>
 
@@ -296,32 +300,32 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
                   onChange={(e) => setConsentement(e.target.checked)}
                 />
                 <span className="text-sm">
-                  Je consens à signer ce document par voie électronique et
-                  reconnais la valeur juridique de cette signature (loi 53-05).
+                  {t('Je consens à signer ce document par voie électronique et reconnais la valeur juridique de cette signature (loi 53-05).')}
                 </span>
               </label>
 
               <div className="flex gap-2">
                 <Button type="submit" disabled={submitting || !consentement}>
-                  {submitting ? 'Signature…' : 'Signer le document'}
+                  {t(submitting ? 'Signature…' : 'Signer le document')}
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowRefus((v) => !v)}
                 >
-                  Refuser
+                  {t('Refuser')}
                 </Button>
               </div>
 
               {showRefus && (
                 <div className="page-card" style={{ marginTop: 16 }}>
                   <label className="form-label" htmlFor="ged-refus-motif">
-                    Motif du refus
+                    {t('Motif du refus')}
                   </label>
                   <textarea
                     id="ged-refus-motif"
                     className="form-control"
+                    dir="auto"
                     value={motif}
                     onChange={(e) => setMotif(e.target.value)}
                     rows={3}
@@ -333,7 +337,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
                     disabled={submitting || !motif.trim()}
                     style={{ marginTop: 8 }}
                   >
-                    {submitting ? 'Envoi…' : 'Confirmer le refus'}
+                    {t(submitting ? 'Envoi…' : 'Confirmer le refus')}
                   </Button>
                 </div>
               )}
@@ -341,7 +345,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
           )}
         </div>
       )}
-    </div>
+    </PagePublique>
   )
 }
 
@@ -358,10 +362,11 @@ function libelleChamp(type) {
  * selon le mime ; sans URL, message honnête (jamais un écran cassé).
  */
 function DocumentApercu({ url, mime }) {
+  const t = useTextes()
   if (!url) {
     return (
       <p className="text-sm text-muted-foreground" style={{ marginTop: 8 }}>
-        L’aperçu du document n’est pas disponible ; vous pouvez tout de même signer ci-dessous.
+        {t('L’aperçu du document n’est pas disponible ; vous pouvez tout de même signer ci-dessous.')}
       </p>
     )
   }
@@ -371,12 +376,12 @@ function DocumentApercu({ url, mime }) {
       {isImage ? (
         <img
           src={url}
-          alt="Aperçu du document à signer"
+          alt={t('Aperçu du document à signer')}
           style={{ maxWidth: '100%', border: '1px solid var(--border, #ddd)', borderRadius: 6 }}
         />
       ) : (
         <iframe
-          title="Aperçu du document"
+          title={t('Aperçu du document')}
           src={url}
           style={{ width: '100%', height: 420, border: '1px solid var(--border, #ddd)', borderRadius: 6 }}
         />
