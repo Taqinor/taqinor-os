@@ -6540,7 +6540,7 @@ def _resoudre_dossier_cible(routage, contexte):
     (segments séparés par '/', jetons résolus). Renvoie le `Folder` final."""
     # Un jeton sans valeur (une remise n'a pas de client) ne crée pas de dossier sans nom.
     segments = [nom for seg in routage.dossier_cible.split('/')
-                if (nom := _resoudre_jetons(seg, contexte).strip())] or ['À classer']
+                if (nom := _resoudre_jetons(seg, contexte).strip(' -–_' if '{{' in seg else None))] or ['À classer']
     parent = None
     folder = None
     for segment in segments:  # ENF28 : un homonyme manuel → le plus ancien

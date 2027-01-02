@@ -70,6 +70,8 @@ class ChecklistTests(XGed8Base):
             return {x['libelle'] for x in (lu['results'] if isinstance(lu, dict) else lu)}
         self.assertEqual(lues(lecteur), {commun.libelle})
         self.assertEqual(lues(self.admin_a), {'RIB', 'CIN'})
+        checklist = f'/api/django/ged/demandes-document/checklist/?folder={self.folder_a.pk}'
+        self.assertEqual([auth(u).get(checklist).status_code for u in (lecteur, self.admin_a)], [404, 200])
 
     def test_checklist_present_without_pending_demande(self):
         # ADOC12 — sans demande ni document, une exigence est MANQUANTE.

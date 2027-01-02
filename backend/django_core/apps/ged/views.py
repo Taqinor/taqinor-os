@@ -3810,7 +3810,7 @@ class DemandeDocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet
                 status=status.HTTP_400_BAD_REQUEST)
         folder = Folder.objects.filter(
             company=request.user.company, pk=_pk(folder_id, 'folder')).first()
-        if folder is None:
+        if folder is None or not selectors.folder_lisible(folder, request.user):
             return Response(
                 {'folder': 'Dossier inconnu.'}, status=status.HTTP_404_NOT_FOUND)
         resultat = services.checklist_dossier(folder)

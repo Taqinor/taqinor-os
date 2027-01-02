@@ -127,9 +127,10 @@ class ServiceTests(ZGed6Base):
         self.assertEqual(tags, {'bulletin'})
 
     def test_un_jeton_sans_valeur_ne_cree_pas_de_dossier_sans_nom(self):
-        for chemin, attendu in (('Remises/{{ client }}', ['Remises']), ('{{ client }}', ['À classer'])):
+        for chemin, attendu in (('Remises/{{ client }}', ['Remises']), ('{{ client }}', ['À classer']),
+                                ('{{ client }} - {{ annee }}', ['2027'])):
             routage = RoutageDocumentaire(company=self.co_a, cabinet_cible=self.cab_a, dossier_cible=chemin)
-            folder = services._resoudre_dossier_cible(routage, {})
+            folder = services._resoudre_dossier_cible(routage, {'annee': 2027})
             self.assertEqual(([folder.nom], folder.parent), (attendu, None))
 
     def test_idempotent_par_source_reference(self):
