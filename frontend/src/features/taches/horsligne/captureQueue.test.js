@@ -215,6 +215,22 @@ describe('R2-008a — hors ligne, la PHRASE part en file : le serveur la lit au 
       .toEqual([['2026-11-18', false], [null, true]])
   })
 
+  it('écrite avant-hier, elle part avec son âge : « demain » se lit au jour où elle a été écrite', async () => {
+    api.saisieRapide.mockImplementation((corps) => Promise.resolve(corps.apercu ? lue('Payer', { priorite: 0 }) : { data: {} }))
+    const apercus = () => api.saisieRapide.mock.calls.filter(([c]) => c.apercu).map(([c]) => c.il_y_a)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const ecrite = new Date('2035-05-05T10:00:00Z') // un téléphone réglé n'importe comment : la durée reste juste
+      for (const [secondes, attendu] of [[2 * 86400, 2 * 86400], [-3600, undefined], [400 * 86400, undefined]]) {
+        vi.setSystemTime(ecrite)
+        await enfilerPhrase({ textes: ['Payer demain'], cid: `k${secondes}` })
+        vi.setSystemTime(ecrite.getTime() + secondes * 1000)
+        await rejouerFile(file)
+        expect(apercus().at(-1)).toBe(attendu)
+      }
+    } finally { vi.useRealTimers() }
+  })
+
   it('une coupure pendant l\'aperçu du rejeu laisse la phrase en file ; rien n\'est créé', async () => {
     api.saisieRapide.mockRejectedValue(new Error('Network Error'))
     await enfilerPhrase({ textes: ['Test ce soir'], cid: 'k4' })

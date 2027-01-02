@@ -470,10 +470,11 @@ def aujourdhui(user, jour, maintenant, *, tout=False, assistant=False):
 
 
 def badge(user, jour):
-    """GET badge/ : `{n, jour, a_trier}` — `n` par `compter_journee`, la seule définition (invariant 11) ;
+    """GET badge/ : `{n, jour, a_trier, maintenant}` — `n` par `compter_journee`, la seule définition (invariant 11) ;
     `a_trier` = `a_trier.boite_reception` d'`aujourdhui/` (une requête de plus : la pastille de l'onglet
-    « À trier » n'a plus à lire toute la journée)."""
-    return {'n': sel.compter_journee(user, jour), 'jour': jour.isoformat(), 'a_trier': _boite_a_trier(user)}
+    « À trier » n'a plus à lire toute la journée) ; `maintenant` cale l'horloge de l'appareil."""
+    return {'n': sel.compter_journee(user, jour), 'jour': jour.isoformat(), 'a_trier': _boite_a_trier(user),
+            'maintenant': timezone.localtime().replace(microsecond=0).isoformat()}
 
 
 # --- « Ailleurs dans l'ERP » -----------------------------------------------------------------------
