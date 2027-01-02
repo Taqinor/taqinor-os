@@ -21,7 +21,7 @@ export default function DefautsRole() {
       if (numero !== dernier.current) return
       setRoles(r.data.roles ?? [])
       setTypes(r.data.types)
-      if (texte) setMessage({ texte: `Enregistré : ${texte}`, annuler: annulerPose(annuler), famille })
+      setMessage(texte ? { texte: `Enregistré : ${texte}`, annuler: annulerPose(annuler), famille } : null)
     }).catch((err) => {
       console.warn('DefautsRole : échec', err)
       if (numero !== dernier.current) return

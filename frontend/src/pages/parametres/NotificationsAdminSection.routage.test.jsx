@@ -224,8 +224,9 @@ describe('Administration au téléphone', () => {
   it('les listes de personnes se relisent après une panne', async () => {
     const avant = apiMock.ciblesAnnonce.getMockImplementation()
     apiMock.ciblesAnnonce.mockImplementation(() => Promise.reject(new Error('panne')))
+    apiMock.defautsRole.mockRejectedValueOnce(new Error('panne'))
     afficher(<NotificationsAdminSection />)
-    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(3))
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(4))
     apiMock.ciblesAnnonce.mockImplementation(() => Promise.resolve({ data: { roles: [], personnes: [] } }))
     screen.getAllByRole('alert').forEach((a) => fireEvent.click(within(a).getByRole('button', { name: 'Réessayer' })))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
