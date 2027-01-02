@@ -724,10 +724,10 @@ def _jour_de_relance(t, relancer_le):
     aujourdhui = timezone.localdate()
     if relancer_le is not None:
         if relancer_le < aujourdhui:
-            raise serializers.ValidationError({'relancer_le': [MESSAGE_RELANCE_PASSEE]})
+            raise refus_etat({'relancer_le': [MESSAGE_RELANCE_PASSEE]})
         return relancer_le
     if t.jour_prevu is None or t.jour_prevu <= aujourdhui:
-        raise serializers.ValidationError({'relancer_le': [MESSAGE_RELANCE_REQUISE]})
+        raise refus_etat({'relancer_le': [MESSAGE_RELANCE_REQUISE]})
     return t.jour_prevu
 
 
