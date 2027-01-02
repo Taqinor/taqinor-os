@@ -59,9 +59,19 @@ function texteRappelAncre(r) {
 const SANS_JOUR = "Cette tâche n'a pas de jour : choisis la date du rappel."
 const JOUR_MANQUANT = 'Choisis le jour du rappel.'
 
+const HEURE_MAROC = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** TT-60 — « 09:00 », sauf quand le jour visé est aujourd'hui et que 9 h est passée : la prochaine heure pleine. */
+function heureProposee(jour, aujourdhui) {
+  const maintenant = HEURE_MAROC.format(new Date())
+  if (jour !== aujourdhui || maintenant < '09:00') return '09:00'
+  const suivante = Number(maintenant.slice(0, 2)) + 1
+  return suivante > 23 ? '23:59' : `${String(suivante).padStart(2, '0')}:00`
+}
+
 function Rappel({ tache, aujourdhui, ecrire, annulable, onPoserJour, refus }) {
   const [choix, setMode] = useState('meme')
-  const [heureRappel, setHeureRappel] = useState('09:00')
+  const [heureTapee, setHeureRappel] = useState(null)
   const [jourChoisi, setJourChoisi] = useState('')
   const [manque, setManque] = useState(false)
   const ancre = Boolean(tache.echeance)
@@ -70,6 +80,8 @@ function Rappel({ tache, aujourdhui, ecrire, annulable, onPoserJour, refus }) {
   // `jour: null` d'un « Jour : Ce champ ne peut être nul. » en toast) ; seul le jour choisi est proposé
   const sansJour = !pivot
   const mode = sansJour ? 'choisir' : choix
+  const jourVise = mode === 'choisir' ? jourChoisi : mode === 'veille' ? ajouterJours(pivot, -1) : pivot
+  const heureRappel = heureTapee ?? heureProposee(jourVise, aujourdhui)
 
   const poser = async () => {
     let corps

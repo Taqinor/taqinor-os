@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -132,6 +132,37 @@ describe('TCH85 — fiche → Plus', () => {
     expect(await within(bloc).findByText('5 rappels au plus par tâche.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Poser le rappel' }))
     await waitFor(() => expect(within(bloc).queryByRole('alert')).toBeNull())
+  })
+
+  describe('TT-60 — l\'heure proposée est à venir (heure de Casablanca)', () => {
+    // 16 h UTC en juin = 17 h à Casablanca (seule l'heure compte ici : le jour est la propriété `aujourdhui`)
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-06-17T16:00:00Z')) })
+    afterEach(() => { vi.useRealTimers() })
+    const duJour = { ...tache, jour_prevu: AUJOURDHUI, echeance: null, rappels: [] }
+
+    it('à 17 h, une tâche du jour propose 18:00, et c\'est 18:00 qui part ; la veille ou un autre jour : 09:00', async () => {
+      const user = userEvent.setup()
+      api.lireTache.mockResolvedValue({ data: duJour })
+      monter()
+      await ouvrirPlus(user)
+      const champHeure = screen.getByLabelText('Heure du rappel')
+      expect(champHeure).toHaveValue('18:00')
+      await user.click(screen.getByRole('radio', { name: 'Choisir' }))
+      fireEvent.change(screen.getByLabelText('Jour du rappel'), { target: { value: '2026-11-20' } })
+      expect(champHeure).toHaveValue('09:00')
+      await user.click(screen.getByRole('radio', { name: 'Le jour même' }))
+      await user.click(screen.getByRole('button', { name: 'Poser le rappel' }))
+      await waitFor(() => expect(api.poserRappel).toHaveBeenCalledWith(20, { jour: AUJOURDHUI, heure: '18:00' }, { erreurSousLeChamp: true }))
+    })
+
+    it('une heure tapée n\'est jamais remplacée', async () => {
+      const user = userEvent.setup()
+      api.lireTache.mockResolvedValue({ data: duJour })
+      monter()
+      await ouvrirPlus(user)
+      fireEvent.change(screen.getByLabelText('Heure du rappel'), { target: { value: '07:15' } })
+      expect(screen.getByLabelText('Heure du rappel')).toHaveValue('07:15')
+    })
   })
 
   describe('R4-24 — rappel d\'une tâche SANS jour ni échéance', () => {
