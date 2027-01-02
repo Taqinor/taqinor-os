@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import recordsApi from '../../api/recordsApi'
 import fetchAllPages from '../../utils/fetchAllPages'
+import { jourEcheanceSociete } from '../../lib/dateLocale'
 import {
   Button, Badge, Card, CardHeader, CardTitle, CardContent,
   EmptyState, Spinner, Input,
@@ -418,7 +419,7 @@ export default function MesActivitesPage() {
             <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span className="flex-1 text-sm">
               Planifier une suite : <strong>{suggestion.activity_type_nom}</strong>
-              {' '}({addDaysIso(suggestion.delai_jours)}) ?
+              {' '}({jourEcheanceSociete(addDaysIso(suggestion.delai_jours))}) ?
             </span>
             <Button size="sm" onClick={acceptSuggestion}
                     loading={suggestionBusy} disabled={suggestionBusy}>
@@ -492,7 +493,7 @@ export default function MesActivitesPage() {
                   key: 'due',
                   header: 'Échéance',
                   cellClassName: 'tabular-nums',
-                  cell: (it) => (it.due ? String(it.due).slice(0, 10) : '—'),
+                  cell: (it) => jourEcheanceSociete(it.due),
                 },
                 {
                   key: 'montant',
@@ -616,7 +617,7 @@ export default function MesActivitesPage() {
                     columns={[
                       { key: 'type', header: 'Type', cell: (a) => [a.activity_type_icone, a.activity_type_nom].filter(Boolean).join(' ') || '—' },
                       { key: 'summary', header: 'Résumé', cell: (a) => a.summary || '—' },
-                      { key: 'due_date', header: 'Échéance', cellClassName: 'tabular-nums', cell: (a) => a.due_date || '—' },
+                      { key: 'due_date', header: 'Échéance', cellClassName: 'tabular-nums', cell: (a) => jourEcheanceSociete(a.due_date) },
                       {
                         key: 'enregistrement',
                         header: 'Enregistrement',

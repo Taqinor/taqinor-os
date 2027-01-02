@@ -77,3 +77,18 @@ describe('TT-51 — une tâche sans date est dite « Sans date »', () => {
     expect(ligne).not.toHaveTextContent('À venir')
   })
 })
+
+describe('TT-52 — les dates sont écrites en clair', () => {
+  it('liste et file de travail : JJ/MM/AAAA, jamais « 2027-01-01 »', async () => {
+    serveur.mine = { ...vide(), a_venir: [{ id: 1, summary: 'Prévue', due_date: '2027-01-01' }] }
+    serveur.file = fileAvec([
+      { kind: 'activite', title: 'En file', urgency: 'overdue', due: '2026-12-28', activity_id: 2 },
+      { kind: 'approbation', title: 'Avec heure', urgency: 'today', due: '2026-12-29T10:00:00Z' },
+    ])
+    const { container } = rendre()
+    await screen.findByText('Prévue')
+    await screen.findByText('En file')
+    expect(container.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+    for (const jour of ['01/01/2027', '28/12/2026', '29/12/2026']) expect(screen.getByText(jour)).toBeInTheDocument()
+  })
+})
