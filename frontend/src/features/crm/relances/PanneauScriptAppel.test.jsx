@@ -1162,6 +1162,27 @@ describe('L5S-153/154/156 — l’appel sous la ligne de la file', () => {
     expect(questions()).toHaveLength(entier)
   })
 
+  it('L5S-154 : changer de forme garde la note en cours', async () => {
+    serveur()
+    await monter()
+    fireEvent.click(screen.getByRole('button', { name: 'Saisir l’issue de l’appel' }))
+    const note = () => document.querySelector('textarea')
+    fireEvent.change(note(), { target: { value: 'Sa femme décide avec lui' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Revenir à trois questions' }))
+    expect(note()).toHaveValue('Sa femme décide avec lui')
+    fireEvent.click(screen.getByRole('button', { name: 'Voir tout le script' }))
+    expect(note()).toHaveValue('Sa femme décide avec lui')
+  })
+
+  it('L5S-154 : la fiche montre toujours son panneau entier, même quand la file est en forme courte', async () => {
+    serveur()
+    window.localStorage.setItem('taqinor.relance.forme-appel.moi', '"courte"')
+    render(<MemoryRouter><PanneauScriptAppel mode="fiche" leadId={ETAPE_APPEL.lead} telephone={ETAPE_APPEL.lead_telephone} onComposer={noop} /></MemoryRouter>)
+    await screen.findByTestId('questions-appel')
+    expect(questions().length).toBeGreaterThan(3)
+    expect(screen.queryByRole('button', { name: 'Voir tout le script' })).toBeNull()
+  })
+
   it('L5S-153 : la forme courte dit la phrase, sans une consigne dedans', async () => {
     serveur()
     window.localStorage.setItem('taqinor.relance.forme-appel.moi', '"courte"')
