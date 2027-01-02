@@ -27,6 +27,7 @@ from rest_framework.exceptions import (
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
+from authentication.adresse_courriel import adresse_changee
 from authentication.mixins import TenantMixin
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL, non_blanc
 from authentication.permissions import (
@@ -234,7 +235,7 @@ class ComptePortailClientViewSet(_PortailBaseViewSet):
         try:
             user, envoye = services.renvoyer_identifiants_portail_client(
                 request.user.company, compte.client_id,
-                adresse=services.adresse_portail(request=request))
+                adresse=services.adresse_portail(request=request), adresse_changee=adresse_changee)
         except services.RenvoiImpossible as exc:
             return Response({'detail': str(exc)}, status=409)
         return Response({

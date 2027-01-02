@@ -432,17 +432,17 @@ def avec_identifiant(comptes):
             portail_client_id=OuterRef('client_id')).values('username')[:1]))
 
 
-def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
+def renvoyer_identifiants_portail_client(company, client_id, *, adresse, adresse_changee):
     """PT-06 — Nouveau mot de passe temporaire, envoyé à l'e-mail ACTUEL de la
     fiche client (une adresse corrigée est le cas courant). Rend ``(user,
     envoye)``. Le mot de passe ne change QUE si le message est parti : sinon le
     client perdrait un accès que personne ne pourrait lui redonner. Jamais
-    rendu à l'appelant ; ses séances ouvertes se ferment."""
+    rendu à l'appelant ; ses séances ouvertes se ferment. ``adresse_changee`` prévient
+    l'ancienne adresse : reçu de la vue, ce module étant lu par ventes (contrat d'import)."""
     from django.db import transaction
     from django.utils.crypto import get_random_string
 
     from apps.crm.selectors import get_company_client
-    from authentication.adresse_courriel import adresse_changee
     from authentication.journal_comptes import COURANT, tracer
     from authentication.selectors import fermer_liens, revoke_user_sessions
 
