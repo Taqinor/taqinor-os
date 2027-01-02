@@ -93,6 +93,21 @@ class ListeTests(BaseApi):
         lues = list(liste_taches(self.u1, {'periode': 'faites_semaine'}, aujourdhui=jeudi))
         self.assertEqual([t.pk for t in lues], [ce_jeudi.pk, mardi.pk, lundi_tot.pk])
 
+    def test_faites_la_semaine_derniere_du_lundi_au_dimanche(self):
+        """TT-55 — `periode=faites_semaine_derniere` : lundi 9 0 h à dimanche 15 compris, même enveloppe et même compte
+        que « Faites cette semaine »."""
+        from testkit.time import frozen
+
+        def a_l_heure(jour, heure):
+            return timezone.make_aware(datetime.datetime(2026, 11, jour, heure, 0))
+        faites = {jour: fabriques.tache(self.u1, projet=fabriques.projet(self.u1, nom=f'P{jour}'),
+                                        statut=StatutTache.FAIT, fait_le=a_l_heure(jour, heure))
+                  for jour, heure in ((8, 23), (9, 0), (15, 23), (16, 0))}
+        with frozen('2026-11-19 15:00:00'):
+            corps = self._liste('periode=faites_semaine_derniere').json()
+        self.assertEqual([ligne['id'] for ligne in corps.get('results', [])], [faites[15].pk, faites[9].pk])
+        self.assertEqual((corps['total'], corps['activites_closes']), (2, []))
+
     def test_faites_cette_semaine_servies_avec_fait_le(self):
         faite = fabriques.tache(self.u1, statut=StatutTache.FAIT, fait_le=timezone.now())
         fabriques.tache(self.u1)

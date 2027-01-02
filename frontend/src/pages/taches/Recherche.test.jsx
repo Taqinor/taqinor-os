@@ -173,6 +173,28 @@ describe('TCH87 — Recherche', () => {
     expect(await screen.findByRole('button', { name: 'Projet' })).toBeInTheDocument()
   })
 
+  it('TT-55 — « En retard » est au premier niveau : le serveur ne sert que les retards', async () => {
+    const user = userEvent.setup()
+    const retard = item(50, 'Relancer Alami', { jour_prevu: '2026-11-18' })
+    api.listerTaches.mockResolvedValue({ data: { results: [retard], count: 1, next: null } })
+    render(<MemoryRouter initialEntries={['/taches/recherche']}><Recherche aujourdhui="2026-11-19" /></MemoryRouter>)
+    await user.click(within(screen.getByLabelText('Filtres')).getByRole('checkbox', { name: 'En retard' }))
+    expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ periode: 'retard' }), { suppressErrorToast: true })
+    expect(await screen.findByRole('region', { name: 'Ouvertes (1)' })).toHaveTextContent('Relancer Alami')
+  })
+
+  it('TT-55 — « Faites la semaine dernière » : ses jours et sa phrase ; une seule des deux semaines à la fois', async () => {
+    const user = userEvent.setup()
+    const faite = item(51, 'Devis Settat', { statut: 'fait', fait_le: '2026-11-13T09:05:00Z', jour_prevu: null, heure_debut: null })
+    api.listerTaches.mockResolvedValue({ data: { results: [faite], count: 1, next: null, total: 1, activites_closes: [] } })
+    render(<MemoryRouter initialEntries={['/taches/recherche?periode=faites_semaine']}><Recherche aujourdhui="2026-11-19" /></MemoryRouter>)
+    await user.click(screen.getByRole('checkbox', { name: 'Faites la semaine dernière' }))
+    expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ periode: 'faites_semaine_derniere' }), { suppressErrorToast: true })
+    expect(screen.getByRole('checkbox', { name: 'Faites cette semaine' })).toHaveAttribute('aria-checked', 'false')
+    expect(await screen.findByRole('region', { name: 'ven. 13 (1)' })).toBeInTheDocument()
+    expect(screen.getByText('1 faite la semaine dernière')).toBeInTheDocument()
+  })
+
   it('R2-124 — « Faites cette semaine » (puce visible) : les faites depuis lundi, par jour, le plus récent en haut, compte par jour', async () => {
     const user = userEvent.setup()
     const faite = (id, titre, faitLe) => item(id, titre, { statut: 'fait', fait_le: faitLe, jour_prevu: null, heure_debut: null })

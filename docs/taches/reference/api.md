@@ -2217,7 +2217,8 @@ jour »), compté en UNE requête pour toutes les cartes ; 0 quand il n'y en a p
   (`jour_prevu` < J ou `echeance` < J), `faites_semaine` (R2-124, « Faites cette semaine » de la Recherche : les
   FAITES dont `fait_le` ≥ lundi 0 h de la semaine de J — statut `fait` imposé, tri `fait_le` par défaut, la plus
   récente d'abord ; mêmes filtres de société et de propriétaire que toute liste ; valeur acceptée aussi dans les
-  `filtres` d'une vue) · `tri` ∈ `rang` (défaut), `echeance`, `priorite`, `fait_le` · `groupe` ∈
+  `filtres` d'une vue), `faites_semaine_derniere` (TT-55 : la même chose et la même enveloppe, du lundi au dimanche
+  d'avant) · `tri` ∈ `rang` (défaut), `echeance`, `priorite`, `fait_le` · `groupe` ∈
   `projet` · `statut` ∈ valeurs de `StatutTache` (sans lui : ouvertes ; `inclure_faites=1` : + faites) · toute autre
   valeur → 400 « Valeur inconnue. ».
 - **Réordonner — deux sens, à ne pas confondre** : `taches/{id}/reordonner/` et `checklist/{id}/reordonner/` : `avant_id`

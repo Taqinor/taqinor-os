@@ -37,7 +37,7 @@ from apps.taches.selectors.base import (
     sections_de, taches_de,
 )
 from apps.taches.selectors.base import normalise_sql
-from apps.taches.selectors.journee import ROUTINE, faites_de_la_semaine
+from apps.taches.selectors.journee import ROUTINE, bornes_du_jour, faites_de_la_semaine, lundi_de
 from apps.taches.selectors.liens import cible_visible, libelle_de_cible
 from apps.taches.serializers.formes import charger_items
 from apps.taches.services.creation import creer_taches
@@ -60,7 +60,10 @@ VUES = ('boite', 'quelque_jour')
 #: `faites_semaine` (R2-124, « Faites cette semaine » de la Recherche) : les FAITES depuis lundi 0 h de la semaine du
 #: jour, la plus récente d'abord (statut et tri par défaut imposés par la période).
 FAITES_SEMAINE = 'faites_semaine'
-PERIODES = ('aujourdhui', 'semaine', 'retard', FAITES_SEMAINE)
+#: TT-55 : la semaine d'avant, du lundi au dimanche ; même forme.
+FAITES_SEMAINE_DERNIERE = 'faites_semaine_derniere'
+SEMAINES_FAITES = (FAITES_SEMAINE, FAITES_SEMAINE_DERNIERE)
+PERIODES = ('aujourdhui', 'semaine', 'retard', *SEMAINES_FAITES)
 #: `fait_le` : la plus récemment faite d'abord (« Faites (n) » d'un projet : `?projet=&statut=fait&tri=fait_le`).
 TRIS = ('rang', 'echeance', 'priorite', 'fait_le')
 GROUPES = ('projet',)
@@ -140,6 +143,14 @@ def _filtrer_vue(qs, vue):
     return qs
 
 
+def _semaine_faite(periode, aujourdhui):
+    """(lundi, dernier jour) de la semaine que `periode` (`SEMAINES_FAITES`) demande."""
+    lundi = lundi_de(aujourdhui)
+    if periode == FAITES_SEMAINE_DERNIERE:
+        return lundi - datetime.timedelta(days=7), lundi - datetime.timedelta(days=1)
+    return lundi, aujourdhui
+
+
 def _filtrer_periode(qs, periode, aujourdhui):
     if periode == 'aujourdhui':
         return qs.filter(jour_prevu=aujourdhui)
@@ -147,23 +158,24 @@ def _filtrer_periode(qs, periode, aujourdhui):
         return qs.filter(jour_prevu__gte=aujourdhui, jour_prevu__lte=aujourdhui + datetime.timedelta(days=6))
     if periode == 'retard':
         return qs.filter(Q(jour_prevu__lt=aujourdhui) | Q(echeance__lt=aujourdhui))
-    if periode == FAITES_SEMAINE:
+    if periode in SEMAINES_FAITES:
         # R3-003 : la liste ne porte que ce que `total` compte (`compte_du_jour` : une routine et une sous-tâche
         # valent 0 — la sous-tâche est exclue ICI, même quand `cible=` garde les sous-tâches des autres listes)
-        lundi = aujourdhui - datetime.timedelta(days=aujourdhui.weekday())
-        return (qs.filter(fait_le__gte=timezone.make_aware(datetime.datetime.combine(lundi, datetime.time.min)),
-                          parent__isnull=True)
-                .exclude(ROUTINE))
+        du, au = _semaine_faite(periode, aujourdhui)
+        debut, fin = bornes_du_jour(du)[0], bornes_du_jour(au)[1]
+        return qs.filter(fait_le__gte=debut, fait_le__lt=fin, parent__isnull=True).exclude(ROUTINE)
     return qs
 
 
 def entete_de_liste(user, params, *, aujourdhui=None):
-    """Les clés que `GET taches/` ajoute à sa page : pour `periode=faites_semaine` seulement, `total` (LA somme des
+    """Les clés que `GET taches/` ajoute à sa page : pour les `SEMAINES_FAITES` seulement, `total` (LA somme des
     faites de la semaine, celle de la Revue et de l'Agenda) et `activites_closes` `[{jour, titre}]` (comptées dans
     `total`, absentes de `results`) — R3-003, choix C-16 ; `{}` sinon (aucune requête)."""
-    if _choix(params, 'periode', PERIODES) != FAITES_SEMAINE:
+    periode = _choix(params, 'periode', PERIODES)
+    if periode not in SEMAINES_FAITES:
         return {}
-    return faites_de_la_semaine(user, aujourdhui or timezone.localdate())
+    aujourdhui = aujourdhui or timezone.localdate()
+    return faites_de_la_semaine(user, _semaine_faite(periode, aujourdhui)[1])
 
 
 def _filtrer_lien(qs, params):
@@ -192,7 +204,7 @@ def liste_taches(user, params, *, assistant=False, aujourdhui=None):
     tâches liées à une fiche ERP (✓+). Un compte ne lit jamais que SES tâches."""
     aujourdhui = aujourdhui or timezone.localdate()
     periode = _choix(params, 'periode', PERIODES)
-    faites_semaine = periode == FAITES_SEMAINE
+    faites_semaine = periode in SEMAINES_FAITES
     qs = taches_de(user).filter(statut__in=(StatutTache.FAIT,) if faites_semaine else _statuts(params))
     qs = _filtrer_lien(_filtrer_vue(qs, _choix(params, 'vue', VUES)), params)
     qs = _filtrer_periode(qs, periode, aujourdhui)

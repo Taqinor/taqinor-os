@@ -21,7 +21,7 @@ import { ajouterJours } from '../../features/taches/ui/SelecteurQuand'
 
 /* ============================================================================
    TCH87 — Recherche (`/taches/recherche?q=`) : un champ « Chercher dans mes tâches », deux groupes
-   « Ouvertes ({n}) » puis « Faites ({n}) ». Filtres visibles : Faites cette semaine (R2-124 : groupes par jour,
+   « Ouvertes ({n}) » puis « Faites ({n}) ». Filtres visibles : En retard · Faites la semaine dernière (TT-55) · Faites cette semaine (R2-124 : groupes par jour,
    « Aujourd'hui (n) », « Hier (n) », « mar. 17 (n) ») · Faites aussi · Projet ▾ · Priorité haute ;
    repliés : Aujourd'hui · À revoir · 7 prochains jours · Sans date · En attente · Plus tard · Avec échéance ·
    Étiquette ▾, le tri, « Enregistrer cette vue » (« Nom de la vue ») et les vues déjà enregistrées (TCH166 : un
@@ -52,6 +52,12 @@ const RECENTES_MAX = 10
    lundi, la plus récente d'abord ; l'écran les groupe par jour de `fait_le` (heure murale servie : la date est la
    partie avant « T »). Le filtre vit dans l'adresse (`?periode=faites_semaine`) : retour arrière et lien gardent la vue. */
 const FAITES_SEMAINE = 'faites_semaine'
+/* TT-55 — la semaine d'avant, même forme (lundi à dimanche) : une seule des deux à la fois, la période de l'adresse. */
+const FAITES_SEMAINE_DERNIERE = 'faites_semaine_derniere'
+const SEMAINES = {
+  [FAITES_SEMAINE]: { puce: 'Faites cette semaine', fin: 'depuis lundi' },
+  [FAITES_SEMAINE_DERNIERE]: { puce: 'Faites la semaine dernière', fin: 'la semaine dernière' },
+}
 
 /** « Aujourd'hui » · « Hier » · « mar. 17 » : le titre du groupe d'un jour de la semaine. */
 function titreDuJourFait(jour, aujourdhui) {
@@ -83,6 +89,7 @@ function parJourFait(lignes, aujourdhui, activites = []) {
 
 /** Puces servies par `GET taches/?periode=` (aujourdhui : jour prévu = J ; semaine : J à J+6) ; ET entre les deux = J. */
 function periodeServie(puces) {
+  if (puces.includes('en_retard')) return 'retard' // TT-55
   if (puces.includes('aujourdhui')) return 'aujourdhui'
   if (puces.includes('sept_jours')) return 'semaine'
   return null
@@ -102,7 +109,7 @@ function filtresDeLEcran({ q, faites, haute, reserve, projetId, etiquetteId, puc
   if (etiquetteId != null) filtres.etiquettes = [etiquetteId]
   if (haute) filtres.priorite_min = 3
   if (puces.includes('en_attente')) filtres.statuts = ['en_attente']
-  const periode = semaine ? FAITES_SEMAINE : periodeServie(puces)
+  const periode = semaine || periodeServie(puces)
   if (periode) filtres.periode = periode
   if (puces.includes('avec_echeance')) filtres.echeance = true
   if (TRI_SERVI[tri]) filtres.tri = TRI_SERVI[tri]
@@ -112,6 +119,7 @@ function filtresDeLEcran({ q, faites, haute, reserve, projetId, etiquetteId, puc
 /** Les réglages de l'écran qui rendent les `filtres` d'une vue (l'inverse de `filtresDeLEcran`). */
 function ecranDeLaVue(filtres) {
   const puces = []
+  if (filtres.periode === 'retard') puces.push('en_retard')
   if (filtres.periode === 'aujourdhui') puces.push('aujourdhui')
   if (filtres.periode === 'semaine') puces.push('sept_jours')
   if (filtres.statuts?.includes('en_attente')) puces.push('en_attente')
@@ -124,7 +132,7 @@ function ecranDeLaVue(filtres) {
     etiquetteId: filtres.etiquettes?.[0] ?? null,
     puces,
     tri: TRI_SERVI[filtres.tri] ? filtres.tri : 'manuel',
-    semaine: filtres.periode === FAITES_SEMAINE,
+    semaine: SEMAINES[filtres.periode] ? filtres.periode : null,
   }
 }
 
@@ -133,6 +141,7 @@ function correspond(tache, puce, aujourdhui) {
   const jour = tache.jour_prevu
   switch (puce) {
     case 'aujourdhui': return jour === aujourdhui
+    case 'en_retard': return (Boolean(jour) && jour < aujourdhui) || (Boolean(tache.echeance) && tache.echeance < aujourdhui)
     case 'a_revoir': return (Boolean(jour) && jour < aujourdhui) || (tache.reports ?? 0) >= 3
     case 'sept_jours': return Boolean(jour) && jour >= aujourdhui && jour <= ajouterJours(aujourdhui, 6)
     case 'sans_date': return !jour && !tache.quelque_jour
@@ -255,14 +264,14 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
     return () => clearTimeout(minuteur)
   }, [saisie, q, setParams])
 
-  const semaine = params.get('periode') === FAITES_SEMAINE
-  const poserSemaine = useCallback((actif) => setParams((actuels) => {
+  const semaine = SEMAINES[params.get('periode')] ? params.get('periode') : null // null, ou laquelle des deux
+  const poserSemaine = useCallback((laquelle) => setParams((actuels) => {
     const suite = new URLSearchParams(actuels)
-    if (actif) suite.set('periode', FAITES_SEMAINE)
+    if (laquelle) suite.set('periode', laquelle)
     else suite.delete('periode')
     return suite
   }, { replace: true }), [setParams])
-  const periode = semaine ? FAITES_SEMAINE : periodeServie(puces)
+  const periode = semaine || periodeServie(puces)
   const triServi = TRI_SERVI[tri]
   const serveur = recentes || faites || haute || reserve || projetId != null || etiquetteId != null || periode != null
   const mots = q.trim()
@@ -291,7 +300,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
         taches: r.data?.next ? await listerToutesLesTaches(filtres, silence) : (r.data?.results ?? []),
         // R3-093 (contrat L1, `faites_semaine.json`) : `total` et `activites_closes` sont servis sur chaque page de
         // `periode=faites_semaine` — la page 1 suffit pour eux ; la liste, elle, est lue en entier
-        semaineServie: periode === FAITES_SEMAINE && Number.isInteger(r.data?.total)
+        semaineServie: SEMAINES[periode] && Number.isInteger(r.data?.total)
           ? { total: r.data.total, activites: Array.isArray(r.data.activites_closes) ? r.data.activites_closes : [] }
           : null,
       }))
@@ -476,7 +485,10 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
 
       <div className="puces es-filtres" aria-label="Filtres">
         <button type="button" className="puce" role="checkbox" aria-checked={recentes} onClick={() => setRecentes((v) => !v)}>Ajoutées récemment</button>
-        <button type="button" className="puce" role="checkbox" aria-checked={semaine} onClick={() => poserSemaine(!semaine)}>Faites cette semaine</button>
+        <button type="button" className="puce" role="checkbox" aria-checked={puces.includes('en_retard')} onClick={() => basculerPuce('en_retard')}>En retard</button>
+        {Object.entries(SEMAINES).map(([cle, { puce }]) => (
+          <button key={cle} type="button" className="puce" role="checkbox" aria-checked={semaine === cle} onClick={() => poserSemaine(semaine === cle ? null : cle)}>{puce}</button>
+        ))}
         <button type="button" className="puce" role="checkbox" aria-checked={faites} onClick={() => setFaites((v) => !v)}>Faites aussi</button>
         <button
           type="button"
@@ -551,7 +563,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
 
       {/* passe visuelle n° 46 (recherche.html) : le mot cherché surligné, la méta de statut de chaque résultat */}
       {approches ? <p className="es-sous es-approche" role="status">{`Rien de tel pour « ${mots} » : voici ce qui s'en approche.`}</p> : null}
-      {semaine && totalSemaine > 0 ? <p className="es-sous" role="status">{`${accord(totalSemaine, 'faite')} depuis lundi`}</p> : null}
+      {semaine && totalSemaine > 0 ? <p className="es-sous" role="status">{`${accord(totalSemaine, 'faite')} ${SEMAINES[semaine].fin}`}</p> : null}
       <div ref={racine} className="es-resultats">
         {semaine ? joursFaits.map((groupe) => (
           <Groupe key={groupe.jour} titre={groupe.titre} lignes={groupe.taches} activites={groupe.activites} aujourdhui={aujourdhui} surligne={mots} onOuvrir={ouvrirFiche} onTerminer={terminer} onAction={action} />
@@ -566,7 +578,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
       {rien ? (
         <div className="vide-etat">
           <span className="vide-picto"><Search className="i" aria-hidden="true" /></span>
-          <p className="vide-phrase">{mots ? `Rien pour « ${mots} »` : (semaine ? 'Rien de fait depuis lundi' : 'Rien pour ces filtres')}</p>
+          <p className="vide-phrase">{mots ? `Rien pour « ${mots} »` : (semaine ? `Rien de fait ${SEMAINES[semaine].fin}` : 'Rien pour ces filtres')}</p>
         </div>
       ) : null}
     </CoquilleTaches>
