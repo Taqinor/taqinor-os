@@ -47,3 +47,24 @@ erreurs (droits par ligne, transactions) ; elles ne sont pas revenues, ni seules
 
 ## Pas joué
 Un circuit lancé depuis l'écran, documents, achats, accords de remise, la plupart des tuiles des responsables ; WebKit.
+
+# Rejeu du poste sur `325fbf18f` : trois points
+Vu ici = Chromium, 1366 et 390 px, serveur local jetable, comptes de démonstration.
+
+| Point | État |
+|---|---|
+| G3, « Ma file » | `ma-file-retards-nommes.patch`, **à appliquer par le poste** (`MesActivitesPage.jsx` et son test, propriétaire : lead). Chaque retard porte le nom de ce qui est compté. Vu ici : « 1 activité en retard · 4 approbations · 2 leads dont la date de relance est passée · 1 chantier à la pose en retard ». L'accueil compte des étapes de relance : les deux nombres restent différents, c'est normal. Test rouge avant |
+| N1, total d'un lot | corrigé dans `ConfirmationApprobation.jsx`, test rouge avant. Vu ici : « 450,00 MAD au total pour 2 demandes, dont 1 sans montant lisible, demandées par … (2) ». Si AUCUNE demande du lot n'a de montant, aucun total ne s'affiche, comme avant |
+| N2, ≡ couvert à 390 px | **défaut de la coque, déjà sur `main`, pas corrigé ici**. `main` (`ef56b63f1e`) et la branche, construits tous les deux et mesurés côte à côte : mêmes positions au pixel dans chaque cas |
+
+N2, en détail (`/approbations`, compte `demo_admin`) : ≡ occupe de 20 à 62 px ; `.header-right` déborde vers la gauche quand l'en-tête a plus de boutons.
+| En-tête | Copilote (gauche, droite) | Toucher le centre de ≡ ouvre |
+|---|---|---|
+| ordinaire | 192, 225 | le menu |
+| + sélecteur de société | 52, 85 | le menu, le bord est couvert |
+| + sélecteur d'entité | 40, 73 | **le Copilote** |
+| + société et entité | 38, 71 | **le Copilote** |
+| + « ? Aide », société et entité | 68, 101 | **l'Aide** |
+
+Les sélecteurs et l'Aide ont été allumés par des réponses simulées. Le compte du poste n'est pas connu d'ici : à rapprocher de cette liste.
+Fichiers : `components/layout/Header.jsx`, `styles/deploy/02-coquille.css` (propriétaire : deploy). Aucune tâche écrite : au poste de décider.

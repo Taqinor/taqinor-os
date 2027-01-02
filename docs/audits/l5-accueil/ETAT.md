@@ -4,17 +4,16 @@
 
 Branche `l5-accueil/campagne` (`main` du 02/01 fusionné dedans). Régime :
 EXISTANT, niveau L5. PR unique : https://github.com/Taqinor/taqinor-os/pull/1822, **FERMÉE par le poste sans fusion** (une
-seule PR à la fois pour toute la campagne L5). Le poste la rouvre à son tour : 1827 (ventes lot 1), ventes lot 2, SAV,
-Reporting, puis l'accueil. La session cloud ne la rouvre pas et n'en ouvre pas d'autre. **Rien n'est fusionné, rien n'est en ligne.**
+seule PR à la fois pour toute la campagne L5). Reporting est fusionné : selon le poste, c'est le tour de l'accueil. La session cloud ne la rouvre pas et n'en ouvre pas d'autre. **Rien n'est fusionné, rien n'est en ligne.**
 
 **Revue d'écran du poste sur `4ce630374` : traitée le 02/01, détail dans `revue-ecran-0201.md`.** Les deux correctifs
 (rôle exigé par une étape, **défaut présent aussi sur `main`** ; « Ma file ») sont APPLIQUÉS par le poste : `c0d681fc08`, ne pas les
 réappliquer. Question ouverte chez Reda, rien à construire avant sa réponse : `decisions-a-poser.md` § E.
-À fusionner seul si le poste le veut : `0cd7be05af6e2c9e1d3ab7d0cb60b4110ced4131`, posé sur `main` (`f719622de6`) : plus d'étape 2 avant l'étape 1.
+**Rejeu du poste sur `325fbf18f`, trois points (détail : fin de `revue-ecran-0201.md`)** : total d'un lot, corrigé ; « Ma file », **correctif À
+APPLIQUER PAR LE POSTE : `ma-file-retards-nommes.patch`** ; ≡ couvert au téléphone : **`main` fait pareil, pas corrigé ici**.
 
 **H1 à H11 : RÉPONDUES par Reda le 01/01/2027** (`decisions-a-poser.md`, `docs/claude-memory/accueil-approbations-decisions-l5.md`).
-Le lot 5 les construit : `BRIEF-LOT5.md` (contrat, lanes 5A à 5F). H11 est fait (migration additive `automation/0023`).
-**Le lot 5 est entier sur la branche (5A à 5F)** : plus aucun onglet en erreur. Restent chez leurs propriétaires : achats, documents.
+**Le lot 5 est entier sur la branche** (`BRIEF-LOT5.md`, 5A à 5F ; migration additive `automation/0023`). Restent chez leurs propriétaires : achats, documents.
 
 **Vu à l'écran ici** (Chromium, ordinateur et iPhone 13 émulé ; serveur local jetable, base construite depuis les modèles, comptes
 de démonstration ; ce n'est PAS l'ERP d'essai et ne remplace pas la preuve du poste) : accueil et bande (pleine : réponse
@@ -92,13 +91,13 @@ fichiers. Échecs connus, hors de nos fichiers, jamais rejoués sur `main` (la C
 | Pièce jointe fermée à celui qui décide | corrigé, et « Nouvelle demande » permet d'en joindre une |
 | Achats et circuits décidés absents des onglets de suivi | l'écran le dit ; les servir : ACHT2038, ASEC102 |
 | L'achat du Directeur lui-même passait sans motif | corrigé dans la boîte ; route directe et séparation stricte : ACHT2037 |
-| Lot du moteur de circuits : ordre des étapes, propre demande du Directeur ; « Ma file » | corrigé : le poste a appliqué `circuits-et-ma-file.patch` tel quel (commit `c648adc06b`, même empreinte vérifiée). **Ne pas le réappliquer.** ASEC98, ASEC100, ASEC101 restent à cocher selon L5.md § 5 |
+| Lot du moteur de circuits : ordre des étapes, propre demande du Directeur ; « Ma file » | corrigé : le poste a appliqué `circuits-et-ma-file.patch` tel quel (commit `c648adc06b`, même empreinte vérifiée). **Ne pas le réappliquer.** Coche : § 7 |
 | Le suppléant et la demande de l'absent | le texte était faux, pas le code (§ 5) |
 | Chiffres de relance de « Commercial responsable » | répondu « Whole team » (02/01, par le poste) ; l'écran écrit « équipe ». Écart sur trois autres rôles : `decisions-a-poser.md` § D |
 
 | Contrôle joué ici le 02/01, lot 5 entier | Résultat |
 |---|---|
-| Suites `reporting`, `automation`, `notifications`, `records`, `core`, `main` du 02/01 compris | 5 768 jouées, 5 échecs connus (plus bas) |
+| Suites `reporting`, `automation`, `notifications`, `records`, `core`, `main` avec Reporting (`28f51e02bf`) compris | 6 035 jouées, 5 échecs connus (§ 2) |
 | `vitest run` approbations, accueil, menu, api, reporting | 704 sur 704 ; tout l'écran : arrêté deux fois avant la fin, non établi |
 | Contrôle du schéma d'API en mode strict, migrations manquantes, toutes les gardes | sans erreur |
 
@@ -116,7 +115,6 @@ Réglé : les claims (`HomeMenu.jsx`, dossier des approbations) sont tenues par 
 
 ### 4. Attend le fondateur
 - Une question de fond : § E de `decisions-a-poser.md`. Restent ses références visuelles et ses mots d'ambiance (`decisions-a-poser.md` § C).
-- Le déploiement, après fusion.
 
 ### 5. Choix pris seul (réversibles ; jamais des décisions de Reda)
 - Délégation : la posent, la changent et la retirent l'absent lui-même ou un administrateur. Un responsable ne le fait plus pour
@@ -138,15 +136,17 @@ regardées que par leur auteur et l'orchestrateur. Chaque question a maintenant 
 Non vérifié dans le code : l'historique « un rappel vous a été envoyé » de la fiche ; qu'un technicien n'a pas « Mes relances ».
 
 ### 7. Reste à construire
-**Chez d'autres propriétaires (tâches écrites, non construites)** : ASEC99 (le
-demandeur d'un circuit n'apprend jamais la réponse), ADOC203 (le second approbateur d'un document n'est jamais averti),
-ADEP110 (page interdite après un changement de société ; correctif prêt : `e8-bascule-societe.patch`), ADOC204, ADOC205,
-ACHT2036, ACHT2037 (suppléance et passe-outre du Directeur pour documents et achats), ACHT2038 et ASEC102
-(achats et circuits décidés absents des onglets de suivi), ADEP111 (le
-bandeau « Installer » couvre les formulaires au téléphone).
+**Tâches de plan, pour la coche du poste (rien n'est coché ici)**
+| Tâche | Verdict sur cette branche |
+|---|---|
+| ASEC101 | **PROUVÉE** : `tests_ody10_badges.py::test_ma_file_dit_qui_et_combien_comme_la_boite` (mêmes lignes et même nombre, chaque rôle) |
+| ASEC98 | construite, RESTE OUVERTE : `etapes_a_mi_sla` rend encore une étape dont ce n'est pas le tour (joué : étapes 1 et 2 rendues à mi-délai) ; manquent un test de `approuver_etape(step=étape 2)` et de `etape_courante` relue |
+| ASEC100 | construite, RESTE OUVERTE : son test n'affirme ni l'AUTRE étape approuvée, ni la sienne relue `en_attente` |
+| ASEC99, ASEC102, ADEP110 (correctif prêt : `e8-bascule-societe.patch`), ADEP111, ADOC203 à 205, ACHT2036 à 2038 | OUVERTES, non construites |
+| ADEV116, ATCH11 | OUVERTES, hors de ce lot (`tri.md`) |
 **Sans décision, pas fait** : A8 (garder cochées les lignes en échec d'un lot) demande une petite fonction dans le tableau
 commun `frontend/src/ui` (`deselectKeys`), hors périmètre ; libellé périmé « contrats »
 (`components/ApprobationsAttentionCard.jsx`) ; une connexion avec `?next=` laisse voir les favoris du compte précédent
 jusqu'au premier passage par l'accueil (`Login.jsx`, `PortailMotDePasse.jsx`) ; écran d'arrivée et reprise d'application
 encore communs aux comptes d'un même navigateur ; A13 (un seul rappel par jour) attend la mesure du volume par le poste.
-**Après décision** : tout est construit, hors achats et documents (ligne ci-dessus).
+**Après décision** : tout est construit, hors achats et documents (tableau ci-dessus).
