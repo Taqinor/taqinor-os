@@ -200,6 +200,13 @@ LIGNES = [
     ('D1a', 'Réunion le mardi 15/12', 'Réunion', {'jour_prevu': j(15, 12)}),
     ('D1b', 'Réunion lundi 15 décembre', 'Réunion', {'jour_prevu': j(15, 12)}, ('deux_jour',)),
     ('D2', 'Call Monday, Dec 14', 'Call', {'jour_prevu': j(14, 12)}, (), None, 'capture', 'journee'),
+    # ATCH31 — le quantième écrit AVANT « de chaque mois »
+    ('D3', 'Payer loyer le 1er de chaque mois', 'Payer loyer',
+     {'jour_prevu': j(1, 12), 'recurrence': rec('mensuel', 1, jour_du_mois=1)}),
+    ('D3a', 'Payer loyer le 10 de chaque mois', 'Payer loyer',
+     {'jour_prevu': j(10, 12), 'recurrence': rec('mensuel', 1, jour_du_mois=10)}),
+    ('D4', 'Pay rent on the 1st of every month', 'Pay rent',
+     {'jour_prevu': j(1, 12), 'recurrence': rec('mensuel', 1, jour_du_mois=1)}),
 ]
 
 

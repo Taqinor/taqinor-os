@@ -88,7 +88,7 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `priorite` | `!!` = 2, `!!!` = 3 ; `p1` = 3, `p2` = 2, `p3` = 1 | idem | `priorite` |
 | `etiquette` | `%mot` (lettre après `%`) | idem | existante (par `cle_nom`), sinon créée |
 | `duree` | N min, N mn, N minutes, ~Nm, ~Nh ; `Nh`/`NhMM` nus si N ≤ 6 (NhMM : N ≤ 4) ; après « pendant / durée » : Nh, NhMM, N heures jusqu'à 16 h ; après « pour » : formes ≤ 6 h | N min, ~30m, N hours ; après « for » : formes ≤ 6 h ; après « during » : jusqu'à 16 h | `estimation_minutes`, borné 5-960 |
-| `recurrence` | tous les [N] jours ; chaque lundi ; tous les lundis [et jeudis] ; toutes les N semaines ; chaque jour ouvré, chaque jour travaillé, en semaine ; chaque mois [le J] ; tous les N mois ; chaque fin de mois ; chaque premier / deuxième / troisième / quatrième / dernier vendredi ; chaque année ; suffixe « après fait » | every [N] day(s), every monday, every weekday, every N weeks, every month [on the J], every N months, every year ; `every!` = après fait | `RegleRecurrence` (§2) ; 1re occurrence → `jour_prevu` |
+| `recurrence` | tous les [N] jours ; chaque lundi ; tous les lundis [et jeudis] ; toutes les N semaines ; chaque jour ouvré, chaque jour travaillé, en semaine ; chaque mois [le J] ; le J[er] de chaque mois ; tous les N mois ; chaque fin de mois ; chaque premier / deuxième / troisième / quatrième / dernier vendredi ; chaque année ; suffixe « après fait » | every [N] day(s), every monday, every weekday, every N weeks, every month [on the J], on the Jth of every month, every N months, every year ; `every!` = après fait | `RegleRecurrence` (§2) ; 1re occurrence → `jour_prevu` |
 | `rappel` | rappel [date] [à] heure ; rappelle-moi [date] [à] heure | remind [me] [date] at heure | `rappel` (§1.6) |
 
 Ambiguïtés tranchées : « 5/6 » = 5 juin (jamais 6 mai, même en anglais : choix Maroc) ; « 2h » = durée, « à 2h » =
@@ -304,6 +304,9 @@ Prio · Autre. Repère §0. Les lignes **en gras** sont corrigées par rapport �
 | D1a | Réunion le mardi 15/12 | Réunion | 15/12 | | | | 0 | |
 | D1b | Réunion lundi 15 décembre | Réunion | 15/12 | | | | 0 | le 15 est un mardi : `deux_jour` |
 | D2 | *capture* Call Monday, Dec 14 | Call | 14/12 | | | | 0 | `dans:"journee"` |
+| D3 | Payer loyer le 1er de chaque mois | Payer loyer | 01/12 | | | | 0 | mensuel J=1 |
+| D3a | Payer loyer le 10 de chaque mois | Payer loyer | 10/12 | | | | 0 | mensuel J=10 |
+| D4 | Pay rent on the 1st of every month | Pay rent | 01/12 | | | | 0 | mensuel J=1 |
 
 Total : 39 (annexe A, dont 5 corrigées) + 16 anglaises et mixtes + 25 pièges + 6 captures = **86 phrases**, puis les phrases ajoutées depuis (R6, D).
 

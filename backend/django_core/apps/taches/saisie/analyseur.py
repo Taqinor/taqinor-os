@@ -265,6 +265,9 @@ MOTIFS_ANALYSEUR = (
     _m('recurrence', rf'(?<!\w){_EV}\s+(?:(?P<n>\d+)\s+)?(?:mois|months?)'
        r'(?:\s+(?:le|on\s+the|on|the)\s+(?P<j>\d{1,2}|dernier|last)(?:er|st|nd|rd|th)?)?(?!\w)'
        + _AF, 'rec_mensuel'),
+    # le quantième écrit avant : « le 1er de chaque mois », « on the 1st of every month »
+    _m('recurrence', rf'(?<!\w)(?:(?:on\s+)?the|le)\s+(?P<j>\d{{1,2}})(?:er|st|nd|rd|th)?\s+(?:de|of)\s+{_EV}\s+'
+       r'(?:(?P<n>\d+)\s+)?(?:mois|months?)(?!\w)' + _AF, 'rec_mensuel'),
     _m('recurrence', r'(?<!\w)(?:chaque\s+(?:annee|an)|tous\s+les\s+(?:(?P<n>\d+)\s+)?ans)(?!\w)'
        + _AF, 'rec_annuel'),
     _m('recurrence', r'(?<!\w)every(?P<bang>!)?\s+(?:(?P<n>\d+)\s+)?years?(?!\w)' + _AF,
