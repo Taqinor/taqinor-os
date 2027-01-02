@@ -5,6 +5,7 @@ Vérifie que les producteurs émettent bien une notification in-app :
 - DEVIS_ACCEPTED quand un Devis passe au statut « accepté » ;
 - SAV_TICKET_OPENED (YEVNT4) quand un ticket SAV est CRÉÉ.
 """
+import contextlib
 import datetime
 from decimal import Decimal
 from unittest import mock
@@ -17,7 +18,9 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client, Lead, LeadActivity
 from apps.crm.services import notify_devis_opened
-from apps.notifications import gestes, regroupement, resume_directeur
+from apps.notifications import (
+    gestes, groupe, regroupement, resume_directeur)
+from apps.notifications.envois import relayer
 from apps.notifications.models import (
     Notification, NotificationPreference)
 from apps.notifications.rappels import relancer, terminer_rappels_perimes
@@ -550,7 +553,9 @@ class DestinatairesLiesTests(SocleRoles):
                 point=VisiteExterne.Point.PROPOSITION)
         detecter_concurrent(self.company, appareil_id='appareil-9')
         with mock.patch('apps.notifications.digests.is_jour_ouvre',
-                        return_value=True):
+                        return_value=True), mock.patch(
+                            'apps.notifications.digests.jour_de_la_semaine',
+                            return_value=False):
             daily_digest()
 
         def ligne(event_type):
@@ -829,14 +834,50 @@ class ResumeDuDirecteurTests(SocleRoles):
         self.assertEqual(livrer_notifications_differees(), 0)
         self.assertEqual(self.cloche(self.directeur), [])
 
-    def test_le_resume_compte_puis_range_les_lignes(self):
-        from unittest import mock
+    @contextlib.contextmanager
+    def un_mardi(self):
+        from apps.notifications import digests
+        with mock.patch.object(
+                digests, 'is_jour_ouvre', return_value=True), \
+                mock.patch.object(
+                    digests, 'jour_de_la_semaine', return_value=False):
+            yield
 
+    def le_plan_du_matin(self, prevues):
+        """Le récapitulatif, puis le message du matin de Tâches ; ce que dit
+        le premier et ce que le téléphone reçoit du second."""
+        from apps.notifications import digests
+        self.prevenir(EventType.STOCK_LOW)
+        with self.un_mardi(), mock.patch(
+                'apps.taches.selectors.journee.compter_journee',
+                return_value=prevues):
+            digests.daily_digest()
+        with mock.patch('apps.notifications.services._dispatch_webpush') \
+                as push, self.captureOnCommitCallbacks(execute=True):
+            self.prevenir(EventType.TACHES_PLAN_DU_JOUR)
+        self.assertEqual(self.recues(
+            self.directeur, EventType.TACHES_PLAN_DU_JOUR).filter(
+                terminee_le__isnull=True).count(), 1)
+        return self.recues(
+            self.directeur, EventType.DIGEST).get().body, push.call_count
+
+    def test_le_plan_du_matin_rejoint_le_recapitulatif(self):
+        """F6 — dit à 7 h 30, il garde sa ligne et ne sonne plus à 8 h 30."""
+        corps, push = self.le_plan_du_matin(3)
+        self.assertIn("\n\nTâches : 3 prévues aujourd'hui.", corps)
+        self.assertEqual(push, 0)
+
+    def test_un_plan_que_le_recapitulatif_n_a_pas_dit_sonne(self):
+        corps, push = self.le_plan_du_matin(0)
+        self.assertNotIn('Tâches :', corps)
+        self.assertEqual(push, 1)
+
+    def test_le_resume_compte_puis_range_les_lignes(self):
         from apps.notifications import digests
         self.prevenir(EventType.DEVIS_OPENED)
         self.prevenir(EventType.DEVIS_OPENED)
         self.prevenir(EventType.STOCK_LOW)
-        with mock.patch.object(digests, 'is_jour_ouvre', return_value=True):
+        with self.un_mardi():
             self.assertEqual(digests.daily_digest(), 1)
         resume = self.recues(self.directeur, EventType.DIGEST).get()
         self.assertIsNone(resume.programmee_pour)
@@ -1253,18 +1294,110 @@ class RetouchesTests(SocleRoles):
                        company=self.company)
         return [a.args[1] for a in email.call_args_list]
 
-    def test_des_prospects_qui_attendent_ensemble_un_seul_email(self):
-        """SEM-21 — le téléphone a sonné : un e-mail ; les lignes restent."""
-        self.assertEqual(self.attendent(4, push=1), ['Prospect 0 attend'])
-        lignes = self.recues(
-            self.commercial, EventType.PREMIER_CONTACT_DEPASSE)
-        self.assertEqual(lignes.filter(terminee_le__isnull=True).count(), 4)
-        lignes.update(
-            created_at=timezone.now() - datetime.timedelta(minutes=6))
-        self.assertEqual(self.attendent(1, push=1), ['Prospect 0 attend'])
+    def test_le_telephone_a_recu_l_alerte_pas_d_email(self):
+        """F2 — « attend depuis 5 min » ; les lignes restent."""
+        self.assertEqual(self.attendent(4, push=1), [])
+        self.assertEqual(self.recues(
+            self.commercial, EventType.PREMIER_CONTACT_DEPASSE).filter(
+                terminee_le__isnull=True).count(), 4)
 
     def test_sans_telephone_chaque_email_part(self):
         self.assertEqual(len(self.attendent(3, push=0)), 3)
+
+    def non_contacte(self, numero):
+        """(push, e-mails) de « Lead non contacté » pour ce prospect."""
+        with mock.patch('apps.notifications.services._dispatch_webpush') \
+                as push, mock.patch(
+                    'apps.notifications.services._dispatch_email') as email, \
+                self.captureOnCommitCallbacks(execute=True):
+            notify(self.commercial, EventType.LEAD_NON_CONTACTE,
+                   'Lead non contacté', link=f'/crm/leads?lead={numero}',
+                   company=self.company)
+        return push.call_count, email.call_count
+
+    def test_lead_non_contacte_ne_sonne_pas_une_seconde_fois(self):
+        """F3 — la ligne reste ; un prospect jamais annoncé sonne."""
+        self.attendent(1, push=1)
+        self.assertEqual(self.non_contacte(1), (0, 0))
+        self.assertEqual(self.recues(
+            self.commercial, EventType.LEAD_NON_CONTACTE).filter(
+                terminee_le__isnull=True).count(), 1)
+        self.assertEqual(self.non_contacte(2)[0], 1)
+
+    def relancer_des_devis(self, combien):
+        with mock.patch('apps.notifications.sweeps.envoyer_apres_retouches'
+                        '.apply_async') as plus_tard, \
+                self.captureOnCommitCallbacks(execute=True):
+            for n in range(combien):
+                notify(self.commercial, EventType.DEVIS_NUDGE_DUE,
+                       f'Relance {n}', objet=f'Client {n}',
+                       link=f'/ventes/devis?devis={n + 1}',
+                       company=self.company)
+        with mock.patch('apps.notifications.services._is_webpush_configured',
+                        return_value=True), mock.patch(
+                            'apps.notifications.services._dispatch_webpush',
+                            return_value=1) as push, mock.patch(
+                                'apps.notifications.services._dispatch_email',
+                                return_value=True) as email:
+            for appel in plus_tard.call_args_list:
+                regroupement.envoyer(*appel.args[0])
+            relayer(timezone.now() + datetime.timedelta(minutes=20))
+        return push, email
+
+    def test_les_devis_a_relancer_du_matin_en_un_seul_envoi(self):
+        """F4 — trois lignes, une sonnerie, sans nom sur l'écran verrouillé."""
+        NotificationPreference.objects.create(
+            company=self.company, user=self.commercial, push=True, email=True,
+            event_type=EventType.DEVIS_NUDGE_DUE)
+        push, email = self.relancer_des_devis(3)
+        self.assertEqual(
+            [a.args[1:] for a in push.call_args_list],
+            [('3 devis à relancer',
+              'Ouvrez la notification pour voir le dossier.')])
+        (envoi,) = email.call_args_list
+        self.assertEqual(envoi.args[1:], (
+            '3 devis à relancer', '• Client 0\n• Client 1\n• Client 2'))
+        self.assertEqual(self.recues(
+            self.commercial, EventType.DEVIS_NUDGE_DUE).filter(
+                terminee_le__isnull=True,
+                envois__push__etat='parti').count(), 3)
+
+    def test_un_seul_devis_a_relancer_garde_son_message(self):
+        push, _email = self.relancer_des_devis(1)
+        self.assertEqual(
+            [a.args[1] for a in push.call_args_list],
+            ['Relance de devis à faire'])
+
+    def test_un_envoi_groupe_rate_se_reprend_une_fois(self):
+        from apps.notifications.envois import prochaine_reprise
+        with mock.patch('apps.notifications.envois.empechement',
+                        return_value=''), mock.patch(
+                            'apps.notifications.services._dispatch_webpush',
+                            return_value=0):
+            lignes = [notify(
+                self.commercial, EventType.DEVIS_NUDGE_DUE, 'R',
+                link=f'/ventes/devis?devis={n}', company=self.company)
+                for n in (1, 2)]
+            groupe.envoyer(lignes, self.commercial, {'push': True})
+            for ligne in lignes:
+                ligne.refresh_from_db()
+            self.assertEqual(
+                [prochaine_reprise(ligne) is None for ligne in lignes],
+                [False, True])
+
+    def test_aucune_relance_due_n_est_plus_envoye(self):
+        """F5 — sauf s'il signale des prospects que personne ne suit."""
+        from apps.crm.management.commands.notifier_relances_dues import (
+            DIGEST_ZERO_TITRE, _ligne_sans_responsable)
+        for corps, sonneries in (
+                ('Rien.', 0), (_ligne_sans_responsable(2), 1)):
+            with mock.patch('apps.notifications.services._dispatch_webpush') \
+                    as push, self.captureOnCommitCallbacks(execute=True):
+                ligne = notify(
+                    self.commercial, EventType.RELANCE_DUE, DIGEST_ZERO_TITRE,
+                    body=corps, link='/crm/cockpit', company=self.company)
+            self.assertEqual(push.call_count, sonneries)
+            self.assertEqual(ligne.terminee_le is None, bool(sonneries))
 
     def test_un_push_long_est_coupe_entre_deux_mots(self):
         from apps.notifications.gabarit import (
@@ -1319,9 +1452,13 @@ class SansSuiteTests(SocleRoles):
         instant = self.LUNDI + datetime.timedelta(days=jours)
         with frozen(instant), mock.patch(
                 'apps.notifications.services._dispatch_webpush') as push, \
-                self.captureOnCommitCallbacks(execute=True):
-            faits = relancer(self.company, instant)
-            self.assertEqual(relancer(self.company, instant), 0)
+                mock.patch('apps.notifications.sweeps.envoyer_apres_retouches'
+                           '.apply_async') as plus_tard:
+            with self.captureOnCommitCallbacks(execute=True):
+                faits = relancer(self.company, instant)
+                self.assertEqual(relancer(self.company, instant), 0)
+            for appel in plus_tard.call_args_list:
+                regroupement.envoyer(*appel.args[0])
         return faits, [appel.args[0] for appel in push.call_args_list]
 
     def appeler(self):
@@ -1344,6 +1481,17 @@ class SansSuiteTests(SocleRoles):
         self.assertFalse(Notification.objects.filter(
             terminee_le__isnull=True).exists())
         self.assertEqual(self.le(30), (0, []))
+
+    def test_les_rappels_du_matin_sonnent_une_fois(self):
+        """F7 — trois prospects sans suite : trois lignes, un envoi."""
+        with frozen(self.LUNDI + datetime.timedelta(minutes=1)):
+            for nom in ('Deux', 'Trois'):
+                Lead.objects.create(
+                    company=self.company, nom=nom, owner=self.commercial)
+        Notification.objects.update(read=True)
+        self.assertEqual(self.le(2), (3, [self.commercial]))
+        self.assertEqual(self.recues(self.commercial).filter(
+            rappels=1, read=False).count(), 3)
 
     def test_un_appel_note_avant_le_rappel_arrete_tout(self):
         self.appeler()

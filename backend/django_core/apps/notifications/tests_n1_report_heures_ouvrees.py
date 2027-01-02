@@ -37,6 +37,7 @@ from testkit.time import frozen
 from apps.installations import tests_suivi_client
 from apps.installations.models import Installation
 from apps.notifications import selectors, services
+from apps.notifications.heures import SONNENT_A_L_OUVERTURE
 from apps.notifications.models import (
     Holiday,
     Notification,
@@ -233,22 +234,62 @@ class ReportHorsFenetreTests(_Base):
         n, _email = self._notifier(MARDI_23H10)
         self.assertEqual(n.programmee_pour, _t(2026, 10, 1, 10))
 
-    def test_un_nouveau_prospect_passe_ses_heures_aussi(self):
-        """Décision fondateur du 04/10/2026 : les prospects, 24 h sur 24."""
-        from apps.notifications.heures import regler
-        regler(self.meryem, self.company, datetime.time(10), datetime.time(17))
-        n, email = self._notifier(MARDI_23H10, event_type=EventType.LEAD_NEW)
-        self.assertIsNone(n.programmee_pour)
-        email.assert_called_once()
+    def test_un_prospect_du_soir_se_lit_et_sonne_a_l_ouverture(self):
+        """F8 (fondateur, 02/01/2027, à la place du 04/10/2026)."""
+        _n, email = self._notifier(
+            _t(2026, 10, 2, 19), event_type=EventType.LEAD_NEW)
+        email.assert_called_once()  # à 19 h, la journée (20 h) court encore
+        vendredi = _t(2026, 10, 2, 20, 15)
+        for event_type in SONNENT_A_L_OUVERTURE:
+            n, email = self._notifier(
+                vendredi, event_type=event_type, link='/crm/leads?lead=7')
+            email.assert_not_called()
+            self.assertIsNone(n.programmee_pour)  # dans la cloche le soir même
+            self.assertEqual(n.created_at, vendredi)
+        self.assertEqual(self._balayage(DIMANCHE_11H), 0)
+        self.assertEqual(self._balayage(LUNDI_08H30), 1)  # un prospect, un envoi
+        self.assertEqual(self._balayage(
+            LUNDI_08H30 + datetime.timedelta(minutes=30)), 0)
+
+    def _balayage(self, moment):
+        """Les e-mails du passage de cinq minutes."""
+        from apps.notifications.sweeps import livrer_differees
+        with frozen(moment), mock.patch.object(
+                services, '_dispatch_email', return_value=True) as email:
+            livrer_differees()
+        return email.call_count
+
+    def test_un_prospect_lu_dans_le_week_end_ne_sonne_plus(self):
+        n, _email = self._notifier(
+            _t(2026, 10, 2, 21), event_type=EventType.LEAD_NEW)
+        Notification.objects.filter(pk=n.pk).update(vue_le=DIMANCHE_11H)
+        self.assertEqual(self._balayage(LUNDI_08H30), 0)
+
+    def test_un_prospect_d_avant_un_long_pont_sonne_a_la_reouverture(self):
+        for jour in range(5, 9):
+            Holiday.objects.create(
+                company=self.company, date=datetime.date(2026, 10, jour),
+                nom='Pont')
+        self._notifier(_t(2026, 10, 2, 21), event_type=EventType.LEAD_NEW)
+        self.assertEqual(self._balayage(LUNDI_08H30), 0)
+        self.assertEqual(self._balayage(_t(2026, 10, 9, 8, 30)), 1)
+
+    def test_cloche_coupee_le_prospect_sonne_aussi_a_l_ouverture(self):
+        NotificationPreference.objects.create(
+            company=self.company, user=self.meryem, in_app=False, email=True,
+            event_type=EventType.LEAD_NEW)
+        _n, email = self._notifier(
+            _t(2026, 10, 2, 21), event_type=EventType.LEAD_NEW)
+        email.assert_not_called()
+        self.assertEqual(self._balayage(LUNDI_08H30), 1)
 
     @override_settings(NOTIFICATIONS_TOUJOURS_IMMEDIATES=(
         'lead_new', 'stock_low', 'inconnu'))
     def test_l_ecran_dit_ce_qui_sonne_malgre_ses_heures(self):
-        """Il annonçait « sauf une alerte de sécurité », et un prospect
-        sonnait à 23 h."""
-        self.assertEqual(self._api().get(URL_HEURES).data['a_toute_heure'], [
-            'une alerte de sécurité', 'un nouveau prospect',
-            '« Stock bas »'])
+        """F8 — un prospect n'y est plus, même si la société le nomme."""
+        self.assertEqual(
+            self._api().get(URL_HEURES).data['a_toute_heure'],
+            ['une alerte de sécurité', '« Stock bas »'])
         magasinier = User.objects.create_user(
             username='n1-magasin', password='x', company=self.company,
             role=self._role('Magasinier'))
@@ -602,19 +643,30 @@ class ChaqueTypeChaqueCanalTests(_Base):
     def _attendus(self, types, canaux=CANAUX):
         return Counter({(t, c): 1 for t in types for c in canaux})
 
+    def _sonneries(self, types):
+        """F2 — le téléphone a sonné : pas d'e-mail « attend depuis 5 min »."""
+        attendus = self._attendus(types)
+        attendus.pop((EventType.PREMIER_CONTACT_DEPASSE, 'email'), None)
+        return attendus
+
     def _jouer(self, moment, ouverture):
         """Ce qui part tout de suite, puis tout le reste à ``ouverture``."""
         tous = set(EventType.values)
         immediats = tous if ouverture is None else tous & set(
             settings.NOTIFICATIONS_TOUJOURS_IMMEDIATES)
+        # F4 — les devis à relancer attendent leurs voisins ; F8 — un prospect
+        # se lit la nuit, mais ne sonne qu'à l'ouverture.
+        attendent = {EventType.DEVIS_NUDGE_DUE} if ouverture is None \
+            else SONNENT_A_L_OUVERTURE
         self._tout_emettre(moment)
         self.assertEqual(self._visibles(), immediats)
-        self.assertEqual(self.partis, self._attendus(immediats))
+        self.assertEqual(
+            self.partis, self._sonneries(immediats - attendent))
         for passage in range(3):
             self._balayer((ouverture or moment) + datetime.timedelta(
                 minutes=5 + 20 * passage))
         self.assertEqual(self._visibles(), tous)
-        self.assertEqual(self.partis, self._attendus(tous))
+        self.assertEqual(self.partis, self._sonneries(tous))
 
     def test_aux_heures_de_travail_tout_part_une_fois(self):
         self._choisir()
@@ -671,14 +723,17 @@ class ChaqueTypeChaqueCanalTests(_Base):
                 (MERCREDI_09H, ('Quotidien',))):
             with frozen(moment):
                 for titre in titres:
+                    services.notify(self.meryem, EventType.CHAT_MENTION, 'N')
                     _envoyer(self.meryem, self.company, titre,
-                             [('SAV ouverts', 1)], 'du jour', False)
+                             [('SAV ouverts', 1)], 'du jour',
+                             titre == 'Quotidien')
         self.assertEqual(
             [(ligne.title, ligne.terminee_le is None)
              for ligne in Notification.objects.filter(
-                 recipient=self.meryem).order_by('pk')],
-            [('Quotidien', False), ('Hebdomadaire', True),
-             ('Quotidien', True)])
+                 recipient=self.meryem,
+                 event_type=EventType.DIGEST).order_by('pk')],
+            [('Quotidien : 1 à faire', False), ('Hebdomadaire', True),
+             ('Quotidien : 1 à faire', True)])
 
     def test_le_code_de_signature_part_a_toute_heure_tout_coupe(self):
         """D-PP-39 — le client attend ce code devant son écran : ni les heures

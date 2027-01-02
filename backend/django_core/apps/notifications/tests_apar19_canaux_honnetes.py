@@ -507,6 +507,28 @@ class SuiviDesEnvoisTests(TestCase):
             f'/api/django/notifications/notifications/{ligne.pk}/read/',
             corps, format='json')
 
+    def test_le_suivi_d_une_seule_personne(self):
+        self.prevenir()
+        notify(self.chef, EventType.CHAT_MENTION, 'Citation',
+               company=self.company)
+        self.assertEqual(len(self.suivi()), 2)
+        seules = self.suivi(personne=self.user.pk)
+        self.assertEqual([ligne['personne'] for ligne in seules], ['suivie'])
+        self.assertEqual(
+            self.suivi(personne=self.user.pk, avant=seules[0]['id']), [])
+        self.assertEqual(
+            self.suivi(personne=self.user.pk, filtre='echecs'), [])
+
+        etrangere = User.objects.create_user(
+            username='ailleurs', password='pw',
+            company=Company.objects.create(nom='Ailleurs', slug='suivi-ail'))
+        url = '/api/django/notifications/suivi/'
+        refus = [self.api.get(url, {'personne': qui})
+                 for qui in (etrangere.pk, 2147483647)]
+        self.assertEqual([rep.status_code for rep in refus], [404, 404])
+        self.assertEqual(refus[0].data['detail'], refus[1].data['detail'])
+        self.assertNotIn('lignes', refus[0].data)
+
     def test_partie_puis_vue_puis_ouverte_dans_la_cloche(self):
         ligne = self.prevenir()
         self.assertEqual(self.etats(), ('recue', 'parti', 'parti'))
@@ -783,7 +805,9 @@ class DeuxCentsPersonnesTests(TestCase):
             'fcm.googleapis.com', 'web.push.apple.com'])
 
     def recapituler(self, balayage):
-        with frozen(self.LUNDI), \
+        # F1 — le lundi, le quotidien se tait devant celui de la semaine.
+        vendredi = balayage is daily_digest
+        with frozen(self.LUNDI - timedelta(days=3 * vendredi)), \
                 self.captureOnCommitCallbacks(execute=True), \
                 CaptureQueriesContext(connection) as releve:
             return balayage(), len(releve)
@@ -792,7 +816,7 @@ class DeuxCentsPersonnesTests(TestCase):
         NotificationRoutingRule.objects.create(
             company=self.company, event_type=EventType.DIGEST,
             target_role='admin')
-        with frozen(self.LUNDI - timedelta(hours=1)):
+        with frozen(self.LUNDI - timedelta(days=3, hours=1)):
             Notification.objects.bulk_create(Notification(
                 company=self.company, recipient=personne, title='À voir',
                 event_type=EventType.CHAT_MENTION) for personne in self.equipe)
@@ -803,7 +827,8 @@ class DeuxCentsPersonnesTests(TestCase):
             self.assertEqual(
                 (emis, self.courrier.call_count, self.file.call_count),
                 (200, 5, 195))
-            self.assertLessEqual(requetes, 200 * 20 + 100)
+            # F6 — dix lectures de plus par personne : sa journée de Tâches.
+            self.assertLessEqual(requetes, 200 * 27 + 100)
             # La même tâche rejouée : personne ne le reçoit deux fois.
             self.assertEqual(self.recapituler(balayage)[0], 0)
 
@@ -817,6 +842,18 @@ class DeuxCentsPersonnesTests(TestCase):
         for _ in range(2):  # la file rejoue la tâche
             self.recapituler(weekly_digest)
         self.assertEqual(self.courrier.call_count, 1)
+
+    def test_publier_repond_sans_attendre_les_envois(self):
+        """Le Directeur attend la réponse à l'écran : aucun e-mail n'est envoyé
+        pendant son clic, tous partent ensuite par la file."""
+        annonce = Annonce.objects.create(company=self.company, titre='Pont')
+        with frozen(_MERCREDI_14H), \
+                self.captureOnCommitCallbacks(execute=True):
+            publish_annonce(annonce)
+        self.assertEqual(
+            (self.courrier.call_count, self.file.call_count), (0, 200))
+        self.vider_la_file()
+        self.assertEqual(self.courrier.call_count, 200)
 
     def test_une_annonce_se_publie_une_seule_fois(self):
         annonce = Annonce.objects.create(company=self.company, titre='Fermeture')

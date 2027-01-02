@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5723, operations: 8633, components: 4526}
+counts: {paths: 5725, operations: 8635, components: 4527}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2500,6 +2500,7 @@ operations:
 - put /api/django/notifications/annonces/{id}/ -> django_notifications_annonces_update
 - post /api/django/notifications/annonces/{id}/accuser-lecture/ -> django_notifications_annonces_accuser_lecture_create
 - get /api/django/notifications/annonces/{id}/conformite/ -> django_notifications_annonces_conformite_retrieve
+- get /api/django/notifications/annonces/{id}/nombre-destinataires/ -> django_notifications_annonces_nombre_destinataires_retrieve
 - post /api/django/notifications/annonces/{id}/publier/ -> django_notifications_annonces_publier_create
 - get /api/django/notifications/approbations-a-moi/ -> django_notifications_approbations_a_moi_list
 - get /api/django/notifications/attention-summary/ -> django_notifications_attention_summary_retrieve
@@ -6868,6 +6869,7 @@ operations:
 - put /api/v1/notifications/annonces/{id}/ -> v1_notifications_annonces_update
 - post /api/v1/notifications/annonces/{id}/accuser-lecture/ -> v1_notifications_annonces_accuser_lecture_create
 - get /api/v1/notifications/annonces/{id}/conformite/ -> v1_notifications_annonces_conformite_retrieve
+- get /api/v1/notifications/annonces/{id}/nombre-destinataires/ -> v1_notifications_annonces_nombre_destinataires_retrieve
 - post /api/v1/notifications/annonces/{id}/publier/ -> v1_notifications_annonces_publier_create
 - get /api/v1/notifications/approbations-a-moi/ -> v1_notifications_approbations_a_moi_list
 - get /api/v1/notifications/attention-summary/ -> v1_notifications_attention_summary_retrieve
@@ -9168,7 +9170,7 @@ query_params:
   get /api/django/notifications/messages-accueil/: ordering page page_size search
   get /api/django/notifications/notifications/: avant ordering page page_size search unread vue
   get /api/django/notifications/routing-rules/: enabled event_type ordering page page_size search
-  get /api/django/notifications/suivi/: avant filtre
+  get /api/django/notifications/suivi/: avant filtre personne
   get /api/django/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/django/offlinesync/operations/: module ordering page page_size search statut
   get /api/django/onboarding/prise-en-main/referents/: employe role
@@ -10072,7 +10074,7 @@ query_params:
   get /api/v1/notifications/messages-accueil/: ordering page page_size search
   get /api/v1/notifications/notifications/: avant ordering page page_size search unread vue
   get /api/v1/notifications/routing-rules/: enabled event_type ordering page page_size search
-  get /api/v1/notifications/suivi/: avant filtre
+  get /api/v1/notifications/suivi/: avant filtre personne
   get /api/v1/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/v1/offlinesync/operations/: module ordering page page_size search statut
   get /api/v1/onboarding/prise-en-main/referents/: employe role
@@ -10677,6 +10679,7 @@ components:
 - AnnonceConformite
 - AnnonceConformiteLu
 - AnnonceConformiteManquant
+- AnnonceNombreDestinataires
 - AnnonceProduitPlateforme
 - AnnoncePublierRequest
 - AnnonceRequest

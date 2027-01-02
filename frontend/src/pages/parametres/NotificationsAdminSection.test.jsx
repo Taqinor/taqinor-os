@@ -29,6 +29,9 @@ const { apiMock } = vi.hoisted(() => ({
     getAnnonces: vi.fn(() => Promise.resolve({ data: [] })),
     ciblesAnnonce: vi.fn(() => Promise.resolve({ data: { roles: [], personnes: [] } })),
     createAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
+    updateAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
+    conformiteAnnonce: vi.fn(),
+    nombreDestinatairesAnnonce: vi.fn(),
     publierAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     deleteAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     getWhatsAppTemplates: vi.fn(() => Promise.resolve({ data: [] })),
@@ -166,6 +169,38 @@ describe('AERR143 — un refus dit une fois', () => {
   })
 })
 
+describe('« Qui reçoit quoi » vise un rôle ou une personne', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  it('dit sous le titre où vont les types hors de la liste', () => {
+    afficher(<NotificationsAdminSection />)
+    expect(screen.getByRole('group', { name: 'Qui reçoit quoi' }))
+      .toHaveTextContent('Les notifications absentes de la liste ne se règlent pas ici')
+  })
+
+  it('la liste nomme la cible, et l’ajout envoie la personne choisie', async () => {
+    const user = userEvent.setup()
+    apiMock.getPreferences.mockResolvedValueOnce({
+      data: [{ event_type: 'digest', event_label: 'Résumé', routable: true }] })
+    apiMock.ciblesAnnonce.mockResolvedValue({
+      data: { roles: [{ id: 3, nom: 'Pose', nombre: 2 }], personnes: [{ id: 8, nom: 'Salma' }] } })
+    apiMock.getRoutingRules.mockResolvedValueOnce({
+      data: [{ id: 5, event_type: 'digest', event_label: 'Résumé', target_company_role: 3, cible_nom: 'Rôle Pose', enabled: true }] })
+    apiMock.saveRoutingRule.mockResolvedValueOnce({ data: {} })
+    afficher(<NotificationsAdminSection />)
+    await screen.findByText('→ Rôle Pose')
+    await screen.findByRole('option', { name: 'Salma' })
+    await user.click(screen.getByRole('combobox', { name: 'Notification' }))
+    await user.click(await screen.findByRole('option', { name: 'Résumé' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Destinataires de la règle' }), 'Salma')
+    const carte = screen.getByRole('group', { name: 'Qui reçoit quoi' })
+    await user.click(within(carte).getByRole('button', { name: 'Ajouter' }))
+    await waitFor(() => expect(apiMock.saveRoutingRule).toHaveBeenCalledWith(
+      null, { event_type: 'digest', target_user: 8, enabled: true }))
+    apiMock.ciblesAnnonce.mockResolvedValue({ data: { roles: [], personnes: [] } })
+  })
+})
+
 describe('AERR147 — suppressions confirmées', () => {
   afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks() })
 
@@ -275,6 +310,19 @@ describe('Suivi des envois', () => {
   const servir = (...lignes) => apiMock.suivi.mockResolvedValue({ data: { lignes, suite: false } })
   const carte = async () => within(await screen.findByRole('region', { name: 'Suivi des envois' }))
 
+  it('cherche une personne par son nom et ne demande que ses envois', async () => {
+    const user = userEvent.setup()
+    apiMock.ciblesAnnonce.mockResolvedValue({
+      data: { roles: [], personnes: [{ id: 8, nom: 'Salma' }] } })
+    afficher(<NotificationsAdminSection />)
+    const c = await carte()
+    await user.click(c.getByRole('combobox', { name: 'Chercher une personne' }))
+    const liste = within(await screen.findByRole('listbox'))
+    await user.click(await liste.findByRole('option', { name: 'Salma' }))
+    await waitFor(() => expect(apiMock.suivi).toHaveBeenLastCalledWith('tout', undefined, 8))
+    apiMock.ciblesAnnonce.mockResolvedValue({ data: { roles: [], personnes: [] } })
+  })
+
   it('dit par canal ce qui est parti, ouvert, et pourquoi le reste ne l’est pas', async () => {
     servir(ligne(3, { cloche: canal('ouverte'), push: canal('ouvert'), email: canal('non_envoye', 'aucune adresse e-mail') }))
     afficher(<NotificationsAdminSection />)
@@ -315,5 +363,130 @@ describe('Suivi des envois', () => {
     afficher(<NotificationsAdminSection />, LECTEUR)
     expect(screen.queryByRole('region', { name: 'Suivi des envois' })).toBeNull()
     expect(apiMock.suivi).not.toHaveBeenCalled()
+  })
+})
+
+describe('Annonces internes : les décisions du Directeur', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks() })
+  const annonce = (plus) => ({
+    id: 7, titre: 'Consignes toiture', corps: 'Harnais.', cible_type: 'tous',
+    cible_type_label: 'Toute la société', publiee: false, lecture_obligatoire: false, ...plus,
+  })
+  const servir = (...lignes) => apiMock.getAnnonces.mockResolvedValueOnce({ data: lignes })
+
+  it('D1 — corrige un brouillon, jamais une annonce publiée', async () => {
+    const user = userEvent.setup()
+    servir(annonce(), annonce({ id: 8, titre: 'Déjà partie', publiee: true }))
+    afficher(<NotificationsAdminSection />)
+    await screen.findByText('Déjà partie')
+    expect(screen.queryByRole('button', { name: 'Modifier : Déjà partie' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Modifier : Consignes toiture' }))
+    const titre = screen.getAllByLabelText('Titre')[1]
+    await user.clear(titre)
+    await user.type(titre, 'Consignes en toiture')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(apiMock.updateAnnonce).toHaveBeenCalledWith(7, {
+      titre: 'Consignes en toiture', corps: 'Harnais.', lecture_obligatoire: false,
+      jour_publication: null, jour_fin: null,
+    }))
+  })
+
+  it('D2 — dit qui a lu et qui manque, sur demande, pour une lecture obligatoire', async () => {
+    const user = userEvent.setup()
+    apiMock.conformiteAnnonce.mockResolvedValueOnce({ data: {
+      lus: [{ user_id: 1, nom: 'Salma Idrissi', date_lecture: '2027-01-02T10:00:00Z' }],
+      manquants: [{ user_id: 2, nom: 'Karim Bennani' }], total_cibles: 2,
+    } })
+    servir(annonce({ publiee: true, lecture_obligatoire: true }),
+           annonce({ id: 8, titre: 'Simple note', publiee: true }))
+    afficher(<NotificationsAdminSection />)
+    await screen.findByText('Simple note')
+    expect(screen.queryByRole('button', { name: 'Qui a lu : Simple note' })).toBeNull()
+    expect(apiMock.conformiteAnnonce).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Qui a lu : Consignes toiture' }))
+    expect(await screen.findByText('Salma Idrissi, le 02/01/2027')).toBeInTheDocument()
+    expect(screen.getByText('Karim Bennani')).toBeInTheDocument()
+    expect(apiMock.conformiteAnnonce).toHaveBeenCalledWith(7)
+  })
+
+  it('D3 — demande « Publier à N personnes ? » avant d’envoyer', async () => {
+    const user = userEvent.setup()
+    servir(annonce({ id: 5, titre: 'Note atelier' }), annonce())
+    apiMock.nombreDestinatairesAnnonce
+      .mockResolvedValueOnce({ data: { nombre: 1 } })
+      .mockResolvedValueOnce({ data: { nombre: 6 } })
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+    afficher(<NotificationsAdminSection />)
+    const publier = (titre) => screen.getByRole('button', { name: `Publier : ${titre}` })
+    await screen.findByText('Note atelier')
+    expect(apiMock.nombreDestinatairesAnnonce).not.toHaveBeenCalled()
+    await user.click(publier('Note atelier'))
+    await waitFor(() => expect(confirmer).toHaveBeenCalled())
+    expect(confirmer.mock.calls[0][0]).toContain('Publier à 1 personne ?')
+    expect(apiMock.publierAnnonce).not.toHaveBeenCalled()
+    await user.click(publier('Consignes toiture'))
+    await waitFor(() => expect(apiMock.publierAnnonce).toHaveBeenCalledWith(7))
+    expect(confirmer.mock.calls[1][0]).toContain('Publier à 6 personnes ?')
+  })
+
+  it('« Publier » se voit tout de suite et ne part qu’une fois', async () => {
+    const user = userEvent.setup()
+    servir(annonce())
+    let compter, envoyer
+    apiMock.nombreDestinatairesAnnonce.mockReturnValueOnce(new Promise((ok) => { compter = ok }))
+    apiMock.publierAnnonce.mockReturnValueOnce(new Promise((ok) => { envoyer = ok }))
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    afficher(<NotificationsAdminSection />)
+    const bouton = await screen.findByRole('button', { name: 'Publier : Consignes toiture' })
+    await user.click(bouton)
+    expect(screen.getByText('Un instant…')).toBeInTheDocument()
+    expect(bouton).toBeDisabled()
+    compter({ data: { nombre: 6 } })
+    expect(await screen.findByText('Publication en cours…')).toBeInTheDocument()
+    await user.click(bouton)
+    expect(screen.getByRole('button', { name: 'Modifier : Consignes toiture' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Supprimer : Consignes toiture' })).toBeDisabled()
+    servir(annonce({ publiee: true }))
+    envoyer({ data: {} })
+    expect(await screen.findByText('Publiée')).toBeInTheDocument()
+    expect(screen.queryByText('Publication en cours…')).toBeNull()
+    expect(apiMock.publierAnnonce).toHaveBeenCalledTimes(1)
+    expect(apiMock.nombreDestinatairesAnnonce).toHaveBeenCalledTimes(1)
+  })
+
+  it('D4 — choisit un jour, le dit dans la liste, et sait le retirer', async () => {
+    const user = userEvent.setup()
+    servir(annonce({ jour_publication: '2099-01-12' }))
+    servir(annonce({ jour_publication: '2099-01-12' }))
+    afficher(<NotificationsAdminSection />)
+    expect(await screen.findByText('Partira le 12/01/2099 à 8 h')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Titre'), 'Réunion')
+    await user.type(screen.getByLabelText('Jour de publication (facultatif)'), '2099-02-03')
+    const carte = screen.getByRole('group', { name: 'Annonces internes' })
+    await user.click(within(carte).getByRole('button', { name: 'Créer' }))
+    await waitFor(() => expect(apiMock.createAnnonce).toHaveBeenCalledWith(
+      expect.objectContaining({ titre: 'Réunion', jour_publication: '2099-02-03' })))
+    await user.click(screen.getByRole('button', { name: 'Modifier : Consignes toiture' }))
+    await user.click(screen.getByRole('button', { name: 'Retirer le jour' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(apiMock.updateAnnonce).toHaveBeenCalledWith(
+      7, expect.objectContaining({ jour_publication: null })))
+  })
+
+  it('D5 — un dernier jour facultatif, montré dans la liste, sans épingle', async () => {
+    const user = userEvent.setup()
+    const finie = annonce({ id: 8, titre: 'Ancienne', publiee: true, jour_fin: '2026-12-01', is_expiree: true })
+    servir(annonce({ jour_fin: '2099-01-20' }), finie)
+    servir()
+    afficher(<NotificationsAdminSection />)
+    expect(await screen.findByText('Jusqu’au 20/01/2099')).toBeInTheDocument()
+    expect(screen.getByText('Terminée le 01/12/2026')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/pingl/i)).toBeNull()
+    await user.type(screen.getByLabelText('Titre'), 'Réunion')
+    await user.type(screen.getByLabelText('Dernier jour (facultatif)'), '2099-02-03')
+    const carte = screen.getByRole('group', { name: 'Annonces internes' })
+    await user.click(within(carte).getByRole('button', { name: 'Créer' }))
+    await waitFor(() => expect(apiMock.createAnnonce).toHaveBeenCalledWith(
+      expect.objectContaining({ jour_fin: '2099-02-03', jour_publication: null })))
   })
 })

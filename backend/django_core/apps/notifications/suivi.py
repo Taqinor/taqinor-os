@@ -97,11 +97,14 @@ def decrire(ligne, coupes):
     }
 
 
-def lire(company, filtre=TOUT, avant=None):
-    """Les notifications de ``company``, les plus récentes d'abord."""
+def lire(company, filtre=TOUT, avant=None, personne=None):
+    """Les notifications de ``company``, les plus récentes d'abord ;
+    ``personne`` : celles d'un seul compte."""
     lignes = Notification.objects.filter(
         FILTRES[filtre], company=company).select_related(
         'recipient', 'company').order_by('-pk')
+    if personne:
+        lignes = lignes.filter(recipient_id=personne)
     if avant:
         lignes = lignes.filter(pk__lt=avant)
     page = list(lignes[:PAR_PAGE + 1])

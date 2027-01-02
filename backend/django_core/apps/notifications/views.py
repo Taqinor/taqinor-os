@@ -6,6 +6,7 @@ destinataire/utilisateur sont posés côté serveur, jamais lus du corps.
 """
 import re as _re
 
+from django.db import transaction
 from django.db.models import Func, Q, TextField, Value
 from django.db.models.functions import Concat
 from django.utils import timezone
@@ -37,6 +38,7 @@ from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsAnyRole,
 )
 
+from .conservation import RETENTION, terminees_visibles
 from .defauts_role import defauts_de
 from .models import (
     Annonce,
@@ -65,7 +67,7 @@ from .reglages import regler
 from .silence import MOTIF_ADRESSE_PUSH, adresse_push
 from .services import (
     acknowledge_annonce, annonce_compliance_report, annonce_recipients,
-    annonces_adressees, appareil_connu, cibles_d_annonce, classer_annonce,
+    annonces_adressees, appareil_connu, cibles_d_annonce, classer_annonce, lecteurs_attendus,
     _is_email_configured, merged_preferences,
     publish_annonce, resolve_vapid_keys, EVENEMENTS_ROUTABLES_CHOIX, set_template_approval_status,
     submit_template_for_approval,
@@ -152,6 +154,8 @@ class RegleRoutageEcritureSerializer(serializers.Serializer):
     target_user = serializers.IntegerField(
         required=False, allow_null=True,
         help_text='Utilisateur ciblé — ou ``target_role``.')
+    target_company_role = serializers.IntegerField(
+        required=False, allow_null=True)
     enabled = serializers.BooleanField(required=False)
 
 
@@ -174,6 +178,8 @@ class _RegleRoutageCiblePubliee(OpenApiSerializerExtension):
              'required': ['target_role']},
             {'properties': {'target_user': {'type': 'integer'}},
              'required': ['target_user']},
+            {'properties': {'target_company_role': {'type': 'integer'}},
+             'required': ['target_company_role']},
         ]}
 
 
@@ -276,17 +282,14 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             # Les autres actions (detail, read/unread, read-all) restent SUR
             # LA QUERYSET COMPLÈTE : un lien profond envoyé par email vers une
             # notification plus ancienne doit continuer de fonctionner.
-            from datetime import timedelta as _timedelta
-
-            from .sweeps import NOTIFICATION_RETENTION_DAYS
-            horizon = timezone.now() - _timedelta(
-                days=NOTIFICATION_RETENTION_DAYS)
-            qs = qs.filter(
-                Q(created_at__gte=horizon) | Q(
-                    event_type__in=ACTION_EVENT_TYPES,
-                    terminee_le__isnull=True),
-                archived=False,
-                terminee_le__isnull=vue != 'terminees')  # NT-20
+            maintenant = timezone.now()
+            if vue == 'terminees':  # NT-20
+                gardees = terminees_visibles(maintenant)
+            else:
+                gardees = Q(terminee_le__isnull=True) & (
+                    Q(created_at__gte=maintenant - RETENTION)
+                    | Q(event_type__in=ACTION_EVENT_TYPES))
+            qs = qs.filter(gardees, archived=False)
         if self.action == 'list':
             qs = self._suite(qs).alias(cherche=_TEXTE_CHERCHE)
         return qs
@@ -529,7 +532,8 @@ class NotificationRoutingRuleViewSet(SettingsAuditedMixin, TenantMixin,
         return [IsAdminRole()]
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().select_related(
+            'target_user', 'target_company_role')
         event_type = self.request.query_params.get('event_type')
         if event_type:
             qs = qs.filter(event_type=event_type)
@@ -733,6 +737,7 @@ class WhatsAppTemplateViewSet(SettingsAuditedMixin, TenantMixin,
 _LIGNE_LECTURE = {
     'user_id': serializers.IntegerField(),
     'username': serializers.CharField(),
+    'nom': serializers.CharField(),
 }
 _CONFORMITE = inline_serializer('AnnonceConformite', {
     'lus': inline_serializer('AnnonceConformiteLu', {
@@ -798,6 +803,19 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(company=self.request.user.company, auteur=self.request.user)
 
+    def perform_update(self, serializer):
+        """Seul un brouillon se corrige : une annonce publiée se remplace."""
+        with transaction.atomic():
+            # La ligne est verrouillée : le balayage ne publie pas entre le
+            # contrôle et l'écriture.
+            if Annonce.objects.select_for_update().filter(
+                    pk=serializer.instance.pk).values_list(
+                        'publiee', flat=True).first():
+                raise ConflitEtat(
+                    'Une annonce publiée ne se corrige pas : écrivez-en une '
+                    'nouvelle.')
+            super().perform_update(serializer)
+
     def perform_destroy(self, instance):
         classer_annonce(instance)
         super().perform_destroy(instance)
@@ -807,6 +825,9 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
     def publier(self, request, pk=None):
         """Publie immédiatement l'annonce (idempotent si déjà publiée)."""
         annonce = self.get_object()
+        if not annonce.publiee and annonce.is_expiree():
+            raise ConflitEtat(
+                'Le dernier jour est passé : corrigez-le avant de publier.')
         if not annonce.publiee and not annonce_recipients(annonce).exists():
             return Response({'detail': (
                 'Personne ne correspond à cette cible : rien n’a été publié.')},
@@ -827,6 +848,15 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
     def cibles(self, request):
         """NT-53 — les rôles et les personnes qui recevraient l'annonce."""
         return Response(cibles_d_annonce(request.user.company))
+
+    @extend_schema(responses=inline_serializer(
+        'AnnonceNombreDestinataires', {'nombre': serializers.IntegerField()}))
+    @action(detail=True, methods=['get'], url_path='nombre-destinataires',
+            permission_classes=[IsAdminRole])
+    def nombre_destinataires(self, request, pk=None):
+        """Combien de personnes la publication préviendrait : sans l'auteur,
+        le même compte que « Ont lu » et « N'ont pas lu »."""
+        return Response({'nombre': len(lecteurs_attendus(self.get_object()))})
 
     # ── XKB6 — Accusé de lecture obligatoire + rapport de conformité ────────
 

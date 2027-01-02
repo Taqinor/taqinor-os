@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Badge, Button, Card, CardContent, Spinner } from '../../../ui'
 import notificationsApi from '../../../api/notificationsApi'
 import { quandCourt, retourCourt } from '../../../lib/format'
+import ChoixPersonne from './ChoixPersonne'
 
 const FILTRES = [['tout', 'Toutes'], ['echecs', 'Ratées'], ['attente', 'En attente']]
 const CANAUX = [['cloche', 'Cloche'], ['push', 'Téléphone'], ['email', 'E-mail']]
@@ -63,21 +64,26 @@ function Envoi({ e }) {
   )
 }
 
+// Sans personne ni page précédente, l'appel ne porte que le filtre.
+const demander = (filtre, personne, avant) => notificationsApi.suivi(
+  ...(personne ? [filtre, avant, personne] : avant ? [filtre, avant] : [filtre]))
+
 /* Une notification a-t-elle été envoyée, ouverte, ratée, et sera-t-elle retentée ? */
 export default function SuiviEnvois() {
   const [filtre, setFiltre] = useState('tout')
   const [page, setPage] = useState(null)
   const [panne, setPanne] = useState(false)
-  const lire = (voulu, deja = []) => notificationsApi.suivi(voulu, deja.at(-1)?.id)
+  const [personne, setPersonne] = useState(null)
+  const lire = (voulu, deja = []) => demander(voulu, personne, deja.at(-1)?.id)
     .then((r) => { setPage({ ...r.data, lignes: [...deja, ...r.data.lignes] }); setPanne(false) })
     .catch((err) => { console.warn('SuiviEnvois.lire : échec', err); setPanne(true) })
   useEffect(() => {
     let actif = true
-    notificationsApi.suivi(filtre)
-      .then((r) => { if (actif) { setPage(r.data); setPanne(false) } })
+    demander(filtre, personne)
+      .then((r) => { if (actif) { setPage({ lignes: [], ...r.data }); setPanne(false) } })
       .catch((err) => { console.warn('SuiviEnvois : échec', err); if (actif) setPanne(true) })
     return () => { actif = false }
-  }, [filtre])
+  }, [filtre, personne])
 
   return (
     <Card className="mb-4" role="region" aria-label="Suivi des envois">
@@ -87,6 +93,8 @@ export default function SuiviEnvois() {
           « Envoyée » : le service d’envoi l’a acceptée. « Ouverte » : la personne l’a touchée.
           Un envoi raté, ou un « à faire » pas encore vu, est retenté trois fois au plus. Aucun WhatsApp ne part tout seul.
         </p>
+        <ChoixPersonne valeur={personne}
+                       onChange={(v) => { if (v !== personne) { setPage(null); setPersonne(v) } }} />
         <div role="group" aria-label="Filtrer les envois" className="flex flex-wrap gap-2 pb-3">
           {FILTRES.map(([cle, nom]) => (
             <Button key={cle} variant={filtre === cle ? 'default' : 'outline'} className="min-h-11"

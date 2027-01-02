@@ -24,6 +24,7 @@ from authentication.selectors import active_companies, peut_se_connecter
 
 from . import services
 from .droits import compte_dans, peut_voir
+from .heures import SONNENT_A_L_OUVERTURE
 from .liens import lien_a_ouvrir
 from .models import (
     Notification, NotificationPreference, PushSubscription)
@@ -36,8 +37,11 @@ logger = logging.getLogger(__name__)
 PARTI, ECHEC, NON_ENVOYE = 'parti', 'echec', 'non_envoye'
 COUPE = 'coupé dans les réglages'
 PAR_L_EMETTEUR = 'e-mail envoyé par ailleurs'
-EN_RAFALE = 'le téléphone a sonné, et un e-mail pareil vient de partir'
+TELEPHONE = 'le téléphone a reçu l’alerte'
 DEJA_SONNE = 'déjà annoncé par une autre ligne du même prospect'
+#: F4 — l'envoi « 3 devis à relancer » nomme aussi cette ligne.
+EN_GROUPE = 'annoncé avec d’autres lignes, en un seul envoi'
+RIEN_A_FAIRE = 'rien à faire ce jour-là'
 #: Le message a pu partir : ce canal-là n'est pas retenté.
 INTERROMPU = 'envoi interrompu, résultat inconnu'
 
@@ -45,6 +49,7 @@ INTERROMPU = 'envoi interrompu, résultat inconnu'
 DELAI_RELAIS = datetime.timedelta(minutes=15)
 #: Au-delà (un week-end férié compris), la ligne n'est plus relayée.
 RELAIS_MAX = datetime.timedelta(days=4)
+PONT_MAX = datetime.timedelta(days=15)
 #: L'attente après chaque reprise ratée ; la dernière est définitive.
 PAUSES = (datetime.timedelta(hours=1), datetime.timedelta(hours=4))
 ESSAIS_MAX = len(PAUSES) + 1
@@ -139,7 +144,8 @@ def _canaux_a_reprendre(ligne):
     user = ligne.recipient
     if (ligne.event_type in ACTION_EVENT_TYPES
             and user.portee == user.PORTEE_INTERNE
-            and any(v['motif'] != COUPE for v in etats.values())):
+            and any(v['motif'] not in (COUPE, EN_GROUPE)
+                    for v in etats.values())):
         coupes = _coupes(ligne) | ({'email'} if ligne.sans_email else set())
         voulus = [c for c in ('push', 'email') if c not in coupes]
     else:
@@ -214,8 +220,8 @@ def _reprendre(ligne, maintenant):
 
 def _envoyer_le_du(ligne):
     """L'envoi prévu n'a jamais eu lieu (serveur arrêté, file perdue)."""
-    from . import regroupement
-    if regroupement.est_retouche(
+    from . import groupe, regroupement
+    if groupe.cle(ligne) or regroupement.est_retouche(
             ligne.event_type, ligne.title, ligne.dossier):
         return regroupement.envoyer(ligne.pk, ligne.created_at.isoformat())
     user = compte_dans(ligne.recipient, ligne.company)
@@ -233,8 +239,11 @@ def _a_reprendre(maintenant):
         Q(event_type__in=ACTION_EVENT_TYPES, recipient__portee='interne')
         | Q(envois={}) | Q(envois__push__etat=ECHEC)
         | Q(envois__email__etat=ECHEC),
+        # F8 — un prospect arrivé la veille d'un long pont sonne à l'ouverture.
+        Q(created_at__gte=maintenant - RELAIS_MAX) | Q(
+            envois={}, event_type__in=SONNENT_A_L_OUVERTURE,
+            created_at__gte=maintenant - PONT_MAX),
         company__in=active_companies(), envois__isnull=False,
-        created_at__gte=maintenant - RELAIS_MAX,
         created_at__lte=maintenant - DELAI_RELAIS,
         read=False, vue_le__isnull=True, terminee_le__isnull=True,
         programmee_pour__isnull=True, archived=False).order_by('pk')

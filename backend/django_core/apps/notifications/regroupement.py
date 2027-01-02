@@ -15,6 +15,7 @@ import datetime
 import logging
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from authentication.selectors import peut_se_connecter
@@ -67,6 +68,9 @@ SE_REMPLACENT = (
 #: D'autres messages passent par le type « lead assigné » (activité confiée,
 #: score franchi) : seul celui-ci se retouche et se relit.
 TITRE_LEAD_ASSIGNE = 'Nouveau lead assigné'
+#: F5 — ce que le rappel quotidien écrit un jour sans relance.
+RIEN_A_RELANCER = "Aucune relance due aujourd'hui"
+AU_RECAPITULATIF = 'compté dans le récapitulatif du matin'
 #: SEM-06 — le second message d'une même passation : ses relances héritées.
 TITRE_HERITAGE = 'Dossier repris — relances héritées'
 
@@ -95,11 +99,55 @@ def _deja_confie(ligne):
     return ecrire_sans_sonner(ligne)
 
 
-def deja_sonne(ligne):
+def attend_l_ouverture(ligne, user):
+    """F8 — la ligne est dans la cloche ; son envoi attend les heures de
+    travail (celles de la personne, si elle a choisi les siennes)."""
+    from .heures import SONNENT_A_L_OUVERTURE
+    from .services import _report_hors_fenetre
+    return ligne is not None and ligne.event_type in SONNENT_A_L_OUVERTURE \
+        and _report_hors_fenetre(
+            ligne.event_type, ligne.company, True, user) is not None
+
+
+def rien_a_relancer(ligne):
+    """F5 — « Aucune relance due aujourd'hui » : rien à faire, rien à envoyer.
+    Le même message part s'il signale des prospects que personne ne suit."""
+    return ligne['event_type'] == EventType.RELANCE_DUE \
+        and ligne['title'] == RIEN_A_RELANCER \
+        and 'sans responsable' not in ligne['body']
+
+
+def _sans_sonner(ligne):
+    """La ligne d'un rappel du jour qui n'a pas à sonner, ou ``None``."""
+    from .envois import RIEN_A_FAIRE
+    from .resume_directeur import deja_au_resume
+    from .services import ecrire_sans_sonner
+    if rien_a_relancer(ligne):
+        return ecrire_sans_sonner(
+            {**ligne, 'terminee_le': timezone.now()}, RIEN_A_FAIRE)
+    if deja_au_resume(ligne):
+        return ecrire_sans_sonner(ligne, AU_RECAPITULATIF)
+    return None
+
+
+def _a_deja_attendu(ligne):
+    """F3 — « attend depuis 5 min » a déjà prévenu cette personne pour ce
+    prospect : « Lead non contacté » garde sa ligne, sans sonner."""
+    from .envois import PARTI
+    return bool(ligne.dossier) and Notification.objects.filter(
+        Q(envois__push__etat=PARTI) | Q(envois__email__etat=PARTI),
+        recipient=ligne.recipient_id, dossier=ligne.dossier,
+        event_type=EventType.PREMIER_CONTACT_DEPASSE).exists()
+
+
+def deja_sonne(ligne, canal='push'):
     """SEM-18 — un prospect arrivé et confié à la même personne dans le même
     geste ne sonne qu'une fois : l'alerte de la demande suffit."""
     from .services import resolve_prefs
-    if ligne is None or ligne.event_type != EventType.LEAD_ASSIGNED \
+    if ligne is not None and ligne.event_type == EventType.LEAD_NON_CONTACTE:
+        return _a_deja_attendu(ligne)
+    if canal != 'push' or ligne is None \
+            or ligne.event_type != EventType.LEAD_ASSIGNED \
             or ligne.title != TITRE_LEAD_ASSIGNE or not ligne.dossier:
         return False
     return Notification.objects.filter(
@@ -113,13 +161,15 @@ def deja_sonne(ligne):
 
 
 def email_de_trop(ligne, resultats):
-    """SEM-21 — cinq prospects qui attendent à la même minute : un e-mail, pas
-    cinq ; chacun a déjà été annoncé à son arrivée. Seulement si le push de
-    CETTE ligne est parti : sans téléphone activé, chaque e-mail part."""
+    """F2 — pas d'e-mail « attend depuis 5 min » quand le téléphone a reçu
+    l'alerte ; il part si le push a raté ou si aucun appareil n'est activé.
+    SEM-21 — « Lead non contacté » : un e-mail par rafale, pas cinq."""
     from . import envois
     if ligne is None or resultats.get('push', ('',))[0] != envois.PARTI \
             or ligne.event_type not in SANS_CONTACT:
         return False
+    if ligne.event_type == EventType.PREMIER_CONTACT_DEPASSE:
+        return True
     return Notification.objects.filter(
         recipient=ligne.recipient_id, event_type=ligne.event_type,
         created_at__gte=ligne.created_at - RAFALE,
@@ -205,7 +255,7 @@ def regrouper(ligne, maintenant=None):
         # Le premier rappel remplace aussi l'annonce elle-même.
         classer_lien(ligne['recipient'], {
             ligne['event_type'], EventType.ANNONCE_PUBLISHED}, ligne['link'])
-        return None
+        return _sans_sonner(ligne)
     for types in SE_REMPLACENT:
         if ligne['event_type'] in types and ligne['dossier']:
             classer(ligne['company'], [ligne['dossier']], types,
@@ -264,7 +314,9 @@ def attendre(ligne, prefs=None):
     geste prévient beaucoup de monde par les canaux ``prefs``."""
     if ligne is None:
         return False
-    retouche = est_retouche(ligne.event_type, ligne.title, ligne.dossier)
+    from . import groupe
+    retouche = groupe.cle(ligne) or est_retouche(
+        ligne.event_type, ligne.title, ligne.dossier)
     if not retouche and not (
             prefs and (prefs.get('push') or prefs.get('email'))
             and passe_par_la_file()):
@@ -273,6 +325,18 @@ def attendre(ligne, prefs=None):
         pk, touchee = ligne.pk, ligne.created_at.isoformat()
         attente = ATTENTE.total_seconds() if retouche else 0
         transaction.on_commit(lambda: _planifier(pk, touchee, attente))
+    return True
+
+
+def attendre_ensemble(ligne):
+    """F4, F7 — une ligne qui vient d'être livrée attend celles qui la suivent ;
+    faux si son type part seul."""
+    from . import groupe
+    if not groupe.cle(ligne):
+        return False
+    livree = Notification.objects.only('created_at').get(pk=ligne.pk)
+    transaction.on_commit(lambda: _planifier(
+        livree.pk, livree.created_at.isoformat(), ATTENTE.total_seconds()))
     return True
 
 
@@ -309,6 +373,7 @@ def _relire(ligne):
 def envoyer(pk, touchee):
     """L'envoi attendu de la ligne ``pk``, sauf si elle a été retouchée depuis
     ``touchee``, lue ou classée. Rend True s'il est parti."""
+    from . import groupe
     from .droits import compte_dans, peut_voir
     from .services import _diffuser_hors_app, resolve_prefs
     ligne = Notification.objects.select_related('recipient', 'company').filter(
@@ -321,9 +386,14 @@ def envoyer(pk, touchee):
     user = compte_dans(ligne.recipient, ligne.company)
     if not peut_voir(user, ligne.event_type, ligne.link):
         return False
+    prefs = resolve_prefs(user, ligne.event_type)
+    ensemble = groupe.du_groupe(ligne, user) if groupe.cle(ligne) else []
+    if len(ensemble) > 1:
+        # La dernière arrivée envoie pour toutes.
+        return ensemble[-1].pk == ligne.pk and groupe.envoyer(
+            ensemble, user, prefs)
     _diffuser_hors_app(
         user, ligne.company, ligne.event_type, ligne.title,
-        ligne.body, ligne.link or None,
-        resolve_prefs(user, ligne.event_type), instance=ligne,
+        ligne.body, ligne.link or None, prefs, instance=ligne,
         skip_email=ligne.sans_email)
     return True

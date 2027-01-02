@@ -1,5 +1,7 @@
 import datetime
+from zoneinfo import ZoneInfo
 
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
@@ -161,7 +163,8 @@ class NotificationRoutingRuleSerializer(IdInconnu404Mixin,
     """FG4 — Serializer des règles de routage (admin seulement)."""
     # ENF17 — l'utilisateur ciblé d'une AUTRE société = id absent ; ENF11 —
     # id absent (inconnu OU d'une autre société, même réponse) = 404.
-    same_company_fields = ('target_user',)
+    same_company_fields = ('target_user', 'target_company_role')
+    cible_nom = serializers.SerializerMethodField()
     event_label = serializers.CharField(
         source='get_event_type_display', read_only=True)
     # CI #997 fuzz : une règle ciblant un utilisateur n'a pas de rôle — le
@@ -175,9 +178,17 @@ class NotificationRoutingRuleSerializer(IdInconnu404Mixin,
         fields = [
             'id', 'event_type', 'event_label',
             'target_role', 'target_role_label', 'target_user',
-            'enabled', 'created_at',
+            'target_company_role', 'cible_nom', 'enabled', 'created_at',
         ]
         read_only_fields = ['id', 'event_label', 'target_role_label', 'created_at']
+
+    def get_cible_nom(self, regle) -> str:
+        """La personne ou le rôle visé ; vide pour un niveau d'accès."""
+        if regle.target_user_id:
+            return nom_de(regle.target_user)
+        if regle.target_company_role_id:
+            return f'Rôle {regle.target_company_role.nom}'
+        return ''
 
     def validate_event_type(self, value):
         # APAR21 — seule la liste UNIQUE des événements routables est
@@ -195,25 +206,33 @@ class NotificationRoutingRuleSerializer(IdInconnu404Mixin,
         # PATCH ``{}`` d'une règle valide était refusé) ; une règle qui perdrait
         # toute cible est un refus d'état (409).
         instance = self.instance
-        role = data.get('target_role', getattr(instance, 'target_role', None))
-        cible = data.get('target_user', getattr(instance, 'target_user', None))
-        if not role and not cible:
+        role, cible, metier = (
+            data.get(champ, getattr(instance, champ, None)) for champ in
+            ('target_role', 'target_user', 'target_company_role'))
+        if metier and (role or cible):
+            raise serializers.ValidationError(
+                'Choisissez un seul destinataire pour la règle.')
+        if data.get('target_user') and data['target_user'].portee != 'interne':
+            raise serializers.ValidationError(
+                {'target_user': 'Choisissez une personne de votre équipe.'})
+        if not (role or cible or metier):
             message = 'Une règle de routage doit cibler soit un rôle, soit un utilisateur.'
             if instance is not None:
                 from core.conflit_etat import ConflitEtat
                 raise ConflitEtat(message)
             raise serializers.ValidationError(message)
-        self._refuser_un_double(data, role, cible)
+        self._refuser_un_double(data, role, cible, metier)
         return data
 
-    def _refuser_un_double(self, data, role, cible):
+    def _refuser_un_double(self, data, role, cible, metier):
         """Deux règles pareilles : en supprimer une laisserait croire le
         groupe retiré alors qu'il reste prévenu."""
         request = self.context.get('request')
         type_ = data.get('event_type', getattr(self.instance, 'event_type', None))
         if request is not None and NotificationRoutingRule.objects.filter(
                 company=request.user.company, event_type=type_,
-                target_role=role, target_user=cible).exclude(
+                target_role=role, target_user=cible,
+                target_company_role=metier).exclude(
                     pk=getattr(self.instance, 'pk', None)).exists():
             raise ConflitEtat('Cette règle existe déjà.')
 
@@ -284,6 +303,62 @@ class WhatsAppTemplateSerializer(ChampsStrictsBornesMixin, serializers.ModelSeri
         ]
 
 
+_CASABLANCA = ZoneInfo('Africa/Casablanca')
+
+
+class JourCasablanca(serializers.DateField):
+    """Un jour sans heure à l'écran : ``heure`` à Casablanca en base."""
+
+    def __init__(self, heure, **kwargs):
+        self.heure = heure
+        super().__init__(required=False, allow_null=True, **kwargs)
+
+    def to_internal_value(self, data):
+        return datetime.datetime.combine(
+            super().to_internal_value(data), self.heure, tzinfo=_CASABLANCA)
+
+    def to_representation(self, value):
+        try:
+            value = value.astimezone(_CASABLANCA)
+        except OverflowError:  # dernière heure de l'an 9999
+            pass
+        return super().to_representation(value.date())
+
+
+def _jour(instant):
+    return instant.astimezone(_CASABLANCA).date()
+
+
+def _controler_jour_publication(instant, stocke):
+    """Jamais un jour passé ; un jour déjà enregistré reste accepté."""
+    if instant is None or (stocke and _jour(stocke) == _jour(instant)):
+        return
+    maintenant = timezone.now()
+    if instant > maintenant:
+        return
+    raise serializers.ValidationError({'jour_publication': (
+        'Il est plus de 8 h : choisissez un autre jour, ou publiez maintenant.'
+        if _jour(instant) == _jour(maintenant)
+        else 'Choisissez un jour à venir.')})
+
+
+def _controler_jour_fin(fin, depart, stocke):
+    """Le dernier jour suit le départ ; sans départ prévu, jamais un jour
+    passé."""
+    if fin is None:
+        return
+    if depart is not None:
+        if _jour(fin) > _jour(depart):
+            return
+        message = 'Le dernier jour doit suivre le jour de publication.'
+    elif (stocke and _jour(stocke) == _jour(fin)) or (
+            _jour(fin) >= _jour(timezone.now())):
+        return
+    else:
+        message = 'Choisissez un jour à venir.'
+    raise serializers.ValidationError({'jour_fin': message})
+
+
 class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                         ChampsStrictsBornesMixin,
                         serializers.ModelSerializer):
@@ -309,6 +384,11 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     date_expiration = serializers.DateTimeField(
         required=False, allow_null=True,
         default_timezone=datetime.timezone.utc)
+    # L'écran choisit des jours : départ à 8 h.
+    jour_publication = JourCasablanca(
+        datetime.time(8), source='date_publication')
+    jour_fin = JourCasablanca(
+        datetime.time(23, 59, 59), source='date_expiration')
 
     class Meta:
         model = Annonce
@@ -318,6 +398,7 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             'cible_type', 'cible_type_label', 'cible_role',
             'cible_roles', 'cible_personnes', 'cible_noms', 'lu_par_moi',
             'cible_departement_nom', 'date_publication', 'date_expiration',
+            'jour_publication', 'jour_fin',
             'publiee', 'date_publication_effective', 'epinglee',
             'lecture_obligatoire', 'is_expiree', 'lus_count',
             'created_at', 'updated_at',
@@ -327,6 +408,21 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             'date_publication_effective', 'is_expiree', 'lus_count',
             'created_at', 'updated_at',
         ]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if 'jour_publication' in self.initial_data:
+            _controler_jour_publication(
+                attrs.get('date_publication'),
+                getattr(self.instance, 'date_publication', None))
+        if {'jour_publication', 'jour_fin'} & set(self.initial_data):
+            stocke = getattr(self.instance, 'date_expiration', None)
+            _controler_jour_fin(
+                attrs.get('date_expiration', stocke),
+                attrs.get('date_publication', getattr(
+                    self.instance, 'date_publication', None)),
+                stocke)
+        return attrs
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_auteur_nom(self, obj):
