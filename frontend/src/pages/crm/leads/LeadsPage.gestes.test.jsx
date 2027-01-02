@@ -12,7 +12,7 @@ import {
 import {
   PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, CONVERSION_STAGE, EMPTY_FILTERS, CANAL_LABELS,
 } from '../../../features/crm/stages'
-import { RAISONS_FROID, RAISONS_INTERNES } from '../../../features/crm/raisonsFroid'
+import { RAISONS_FROID, RAISONS_PROPOSEES } from '../../../features/crm/raisonsFroid'
 import { DUREE_ANNULER_MS } from '../../../features/crm/signesListe/annulerEtape'
 import {
   LISTE, lead, LEADS, PERMISSIONS, monter, attendreLead, attendreCarte,
@@ -62,11 +62,14 @@ describe('LeadsPage — barre d\'actions en masse', () => {
 
     await userEvent.click(within(barreMasse()).getByRole('combobox', { name: 'Raison de mise au Froid' }))
     const proposees = (await screen.findAllByRole('option')).map((o) => o.textContent)
-    expect(proposees).toEqual(RAISONS_FROID.map(([, libelle]) => libelle))
+    expect(proposees).toEqual(RAISONS_PROPOSEES.map(([, libelle]) => libelle))
+    for (const interne of ['Fiche de test', 'Contact Odoo froid archivé', 'Liste froide : deux appels sans réponse']) {
+      expect(proposees).not.toContain(interne)
+    }
     // Le contrat serveur fait foi : tous ses codes sauf ceux en attente.
     const attendus = Object.entries(documentContrat('crm', 'lead').notes.codes_raison)
       .filter(([, etat]) => etat !== 'standby').map(([code]) => code).sort()
-    expect([...RAISONS_FROID.map(([code]) => code), ...RAISONS_INTERNES].sort()).toEqual(attendus)
+    expect(RAISONS_FROID.map(([code]) => code).sort()).toEqual(attendus)
     expect(attendus).not.toContain('plus_tard_date')
 
     const [code, libelle] = RAISONS_FROID[0]

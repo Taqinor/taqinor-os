@@ -23,7 +23,7 @@ export function echapDejaPris(e) {
   ))
 }
 
-const enLot = (corps, options) => crmApi.bulkLeads(corps, ...(options ? [options] : []))
+const enLot = (corps, options) => (options ? crmApi.bulkLeads(corps, options) : crmApi.bulkLeads(corps))
   .then((r) => ({ ...r, data: sautsLisibles(r?.data) }))
 
 const signeesEcartees = (n) => (n ? `${n} fiche${n > 1 ? 's signées écartées' : ' signée écartée'} : une fiche `

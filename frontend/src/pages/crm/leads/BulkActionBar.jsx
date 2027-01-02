@@ -10,7 +10,7 @@ import { Download, X, MoreHorizontal } from 'lucide-react'
 import {
   PIPELINE_STAGES, STAGE_LABELS, PRIORITE_LABELS, COLD_STAGE,
 } from '../../../features/crm/stages'
-import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
+import { RAISONS_PROPOSEES } from '../../../features/crm/raisonsFroid'
 import useCanaux from '../../../features/crm/useCanaux'
 import {
   Button, Input,
@@ -233,7 +233,7 @@ export default function BulkActionBar({
                 <SelectValue placeholder="Raison…" />
               </SelectTrigger>
               <SelectContent>
-                {RAISONS_FROID.map(([code, libelle]) => (
+                {RAISONS_PROPOSEES.map(([code, libelle]) => (
                   <SelectItem key={code} value={code}>{libelle}</SelectItem>
                 ))}
               </SelectContent>
