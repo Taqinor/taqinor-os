@@ -78,7 +78,7 @@ function LienACopier({ compte }) {
 export function FenetreLien({ compte, onFermer }) {
   return (
     <ResponsiveDialog open onOpenChange={(o) => { if (!o) onFermer() }}
-      title={`Inviter ${compte.email}`} className="modal max-w-lg">
+      title={`Inviter ${compte.email}`} className="max-w-lg">
       <LienACopier compte={compte} />
     </ResponsiveDialog>
   )
@@ -118,7 +118,7 @@ export default function InviterPersonne({ roles, postes, estDirecteur, onFermer,
     const { compte, courriel_parti: parti } = invitee
     return (
       <ResponsiveDialog open onOpenChange={(o) => { if (!o) onFermer() }}
-        title={parti ? 'Invitation envoyée' : "Le courriel n'est pas parti"} className="modal max-w-lg">
+        title={parti ? 'Invitation envoyée' : "Le courriel n'est pas parti"} className="max-w-lg">
         <div className="flex flex-col gap-4">
           <p className="text-sm text-foreground">
             {parti
@@ -141,7 +141,7 @@ export default function InviterPersonne({ roles, postes, estDirecteur, onFermer,
     <ResponsiveDialog open onOpenChange={(o) => { if (!o) onFermer() }}
       title="Inviter une personne"
       description="Elle reçoit un lien et choisit elle-même son mot de passe."
-      className="modal max-w-lg">
+      className="max-w-lg">
       <Form onSubmit={envoyer} className="gap-4">
         <FormField label="Adresse e-mail" required htmlFor="inviter-email" error={errors.email}>
           <Input id="inviter-email" type="email" required autoFocus autoComplete="off" value={form.email}

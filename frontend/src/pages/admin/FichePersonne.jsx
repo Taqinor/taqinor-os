@@ -144,7 +144,7 @@ export default function FichePersonne({
 
   return (
     <ResponsiveDialog open onOpenChange={(o) => { if (!o) onFermer() }}
-      title={`Employé — ${nomDe(compte)}`} className="modal max-w-xl">
+      title={`Employé — ${nomDe(compte)}`} className="max-w-xl">
       <Form onSubmit={enregistrer} className="gap-5">
         <div className="flex items-center gap-4">
           <Avatar name={nomDe(compte)} src={compte.avatar_url} size={64} />
