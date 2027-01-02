@@ -20,7 +20,7 @@ import { Input } from '../../ui/Input'
 import { estHeic, estPhoto } from '../../ui/file-utils'
 import { errMessage } from '../../features/ged/messageErreur'
 import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
-import { estPanne } from './panneReseau'
+import { etatDePanne, PANNES } from './panneReseau'
 
 const NOMS = {
   'application/pdf': ['PDF', /\.pdf$/i], 'image/png': ['PNG', /\.png$/i],
@@ -140,7 +140,8 @@ export default function PublicDepotPage() {
   const lire = useCallback(() => gedApi.getDepotPublic(token)
     .then((res) => { setInfo(res.data || {}); setStatus('valid') })
     .catch((err) => {
-      if (estPanne(err)) { setStatus('panne'); return }
+      const panne = etatDePanne(err)
+      if (panne) { setStatus(panne); return }
       setError(errMessage(err, 'Ce lien de dépôt est introuvable ou a expiré.'))
       setStatus('invalid')
     }), [token])
@@ -152,7 +153,7 @@ export default function PublicDepotPage() {
   return (
     <PagePublique langue={langue} titre={titre} telephone={info?.telephone}>
       {status === 'loading' && <p role="status">{t('Chargement…')}</p>}
-      {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); lire() }} />}
+      {PANNES.includes(status) && <PanneReseau etat={status} onReessayer={() => { setStatus('loading'); lire() }} />}
       {status === 'invalid' && <LienMort raison={error} />}
       {status === 'valid' && (
         <Carte>

@@ -3,17 +3,21 @@
 import { Languages, MessageSquare, TriangleAlert } from 'lucide-react'
 import NoIndex from '../../components/NoIndex'
 import { FRANCAIS, LanguePubliqueContext, useTextes } from '../../features/ged/public/langue'
+import { TROP_D_ESSAIS } from '../../features/ged/messageErreur'
 import { waHref } from '../../lib/contactLinks'
 import { Button } from '../../ui/Button'
 
-export function PanneReseau({ onReessayer, occupe = false, children }) {
+export function PanneReseau({ onReessayer, etat = 'panne', occupe = false, children }) {
   const t = useTextes()
+  const patienter = etat === 'patienter'
   return (
     <div role="alert" className="grid gap-3 rounded-xl border border-warning/40 bg-warning/10 p-4">
       <p className="flex items-center gap-2 font-semibold">
-        <TriangleAlert className="size-5 shrink-0 text-warning" aria-hidden="true" /> {t('Connexion impossible')}
+        <TriangleAlert className="size-5 shrink-0 text-warning" aria-hidden="true" /> {t(patienter ? TROP_D_ESSAIS : 'Connexion impossible')}
       </p>
-      <p className="text-sm">{children ?? t('Vérifiez votre connexion internet, puis réessayez. Votre lien marche toujours.')}</p>
+      {!patienter && (
+        <p className="text-sm">{children ?? t('Vérifiez votre connexion internet, puis réessayez. Votre lien marche toujours.')}</p>
+      )}
       <Button type="button" size="lg" onClick={onReessayer} disabled={occupe}>
         {t(occupe ? 'Un instant…' : 'Réessayer')}
       </Button>
