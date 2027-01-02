@@ -142,13 +142,13 @@ function catalogue(etape, type, props) {
     // L5S-142 — un clic note la première réponse du groupe, comme « Fait » puis « Confirmer » ; `suite` se
     // lit avant ce clic.
     pasjoint: groupe && !verrou
-      ? { libelle: groupe.label, chemin: [groupe.label], directe: groupe.membres[0].reponse, suite: suiteAnnoncee(etape, groupe.membres[0].reponse) }
+      ? { libelle: groupe.label, chemin: [groupe.label], directe: groupe.membres[0].reponse, suite: suiteAnnoncee(etape, groupe.membres[0].reponse, props.joursOuvres) }
       : (nonJoint ? issue(PARCOURS.groupes?.pas_joint?.label, nonJoint) : null),
     // D-SUIVI-4 — le bouton s'écrit « Sans réponse » (mot de la table) ; le libellé entier de la réponse reste
     // le nom lu, avec le même mot en tête.
     // L5S-143 — message ouvert depuis l'ERP : un clic suffit. Sinon « Pas ouvert » demande d'abord la case.
     sansreponse: sansReponse && !verrou ? {
-      ...issue(sansReponse.label, sansReponse), directe: sansReponse, suite: suiteAnnoncee(etape, sansReponse),
+      ...issue(sansReponse.label, sansReponse), directe: sansReponse, suite: suiteAnnoncee(etape, sansReponse, props.joursOuvres),
       ...(heureTraite(etape.message_ouvert_le)
         ? { libelle: table.sans_reponse, nom: sansReponse.label.replace(/^Pas de réponse/, table.sans_reponse) }
         : { libelle: table.pas_ouvert, nom: PARCOURS.gestes.find((g) => g.id === 'pas_ouvert')?.nom_lu, panneau: true }),
@@ -371,7 +371,7 @@ export default function LigneSuivi(props) {
   const actionsAppel = !avecIssues ? null : [
     numeroAppel && { code: 'composer', libelle: 'Composer le numéro', suite: numeroLisible(etape.lead_telephone), href: numeroAppel },
     // Une `precision` décrit ce qui s'ouvre ensuite : elle se lit là-bas, pas pendant l'appel.
-    ...issuesEtape.map((r) => ({ code: r.id, libelle: r.label, suite: suiteAnnoncee(etape, { ...r, precision: '' }) })),
+    ...issuesEtape.map((r) => ({ code: r.id, libelle: r.label, suite: suiteAnnoncee(etape, { ...r, precision: '' }, props.joursOuvres) })),
     { code: 'autre', libelle: 'Autre issue' },
     { code: 'fermer', libelle: 'Fermer sans noter' },
   ].filter(Boolean)
@@ -518,7 +518,7 @@ export default function LigneSuivi(props) {
       )}
       {actif && retour && (
         <RetourAppel
-          etape={etape} rapides={issuesRapides} onAutre={autreIssue} occupe={busyId === etape.id} onFerme={fermerRetour}
+          etape={etape} joursOuvres={props.joursOuvres} rapides={issuesRapides} onAutre={autreIssue} occupe={busyId === etape.id} onFerme={fermerRetour}
           onEnvoyer={(reponse, note) => { fermerRetour(); envoyer(reponse, { note }) }}
         />
       )}

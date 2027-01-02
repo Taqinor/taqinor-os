@@ -114,6 +114,8 @@ export default function RelanceEtapeRow({
   // parent rafraîchir (même callback que Fait/Sauter/Reporter, ex.
   // `CadenceFrise.onChanged`) — optionnel, une ligne readOnly n'en a pas besoin.
   onVisiteChanged,
+  // N5 — les jours travaillés servis : la suite annoncée dit le vrai jour.
+  joursOuvres,
   // CAD101 — appelé après une « pièce reçue » enregistrée (la touche est
   // close, une étape « préparer le devis » est née) pour que le parent relise
   // sa file ; à défaut, `onVisiteChanged` (même rôle : « rafraîchis-toi »).
@@ -654,7 +656,7 @@ export default function RelanceEtapeRow({
       )}
       {!readOnly && panel === 'fait' && (
         <PanneauFait
-          etape={etape} busy={busy} navigate={navigate} enAvance={enAvance}
+          etape={etape} busy={busy} navigate={navigate} enAvance={enAvance} joursOuvres={joursOuvres}
           valeurs={{
             questionsTouche, toucheMessage, messageOuvertLe, issueAppel, sansOuverture, libelleSansOuverture,
             affichageReponses, reponseId, groupeOuvert, groupeActif, reponseChoisie, confirmationCochee,

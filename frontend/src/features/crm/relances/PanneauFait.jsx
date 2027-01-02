@@ -17,7 +17,7 @@ const REPONSE_EN_AVANCE = 'Étape à venir : la réponse est enregistrée à la 
   + 'date d’aujourd’hui (« traitée en avance ») — le reste du suivi garde ses dates.'
 
 export default function PanneauFait({
-  etape, busy, navigate, enAvance,
+  etape, busy, navigate, enAvance, joursOuvres,
   valeurs: {
     questionsTouche, toucheMessage, messageOuvertLe, issueAppel, sansOuverture,
     libelleSansOuverture, affichageReponses, reponseId, groupeOuvert, groupeActif,
@@ -172,7 +172,7 @@ export default function PanneauFait({
         <p className="text-xs text-muted-foreground" data-testid="suite-reponse">
           {reponseChoisie.junk && perduJunk
             ? 'Le lead passe perdu (motif junk) : toutes ses relances s’arrêtent, sans aucune suite.'
-            : suiteAnnoncee(etape, reponseChoisie)}
+            : suiteAnnoncee(etape, reponseChoisie, joursOuvres)}
         </p>
       )}
       {erreurOutcome && (
