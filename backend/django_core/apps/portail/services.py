@@ -357,6 +357,9 @@ def provisionner_compte_portail_client(company, client_id, avec_envoi=False, adr
             client=client,
             defaults={'token_acces': secrets.token_urlsafe(32)},
         )
+        # N2 — deux demandes à la fois pour le même client passent l'une après l'autre :
+        # la seconde trouve l'accès de la première, sans second compte ni second e-mail.
+        ComptePortailClient.objects.select_for_update().get(pk=compte.pk)
 
         # Idempotence : un compte utilisateur déjà rattaché à CE client dans
         # CETTE société est renvoyé tel quel (ni mot de passe réinitialisé, ni

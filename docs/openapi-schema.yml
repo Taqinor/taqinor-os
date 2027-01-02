@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5685, operations: 8593, components: 4463}
+counts: {paths: 5687, operations: 8595, components: 4463}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2698,6 +2698,7 @@ operations:
 - post /api/django/portail/clients/{client_id}/lien-dossier/ -> django_portail_clients_lien_dossier_create
 - get /api/django/portail/comptes-portail/ -> django_portail_comptes_portail_list
 - post /api/django/portail/comptes-portail/ -> django_portail_comptes_portail_create
+- post /api/django/portail/comptes-portail/ouvrir-acces/ -> django_portail_comptes_portail_ouvrir_acces_create
 - get /api/django/portail/comptes-portail/{id}/ -> django_portail_comptes_portail_retrieve
 - patch /api/django/portail/comptes-portail/{id}/ -> django_portail_comptes_portail_partial_update
 - put /api/django/portail/comptes-portail/{id}/ -> django_portail_comptes_portail_update
@@ -7046,6 +7047,7 @@ operations:
 - post /api/v1/portail/clients/{client_id}/lien-dossier/ -> v1_portail_clients_lien_dossier_create
 - get /api/v1/portail/comptes-portail/ -> v1_portail_comptes_portail_list
 - post /api/v1/portail/comptes-portail/ -> v1_portail_comptes_portail_create
+- post /api/v1/portail/comptes-portail/ouvrir-acces/ -> v1_portail_comptes_portail_ouvrir_acces_create
 - get /api/v1/portail/comptes-portail/{id}/ -> v1_portail_comptes_portail_retrieve
 - patch /api/v1/portail/comptes-portail/{id}/ -> v1_portail_comptes_portail_partial_update
 - put /api/v1/portail/comptes-portail/{id}/ -> v1_portail_comptes_portail_update

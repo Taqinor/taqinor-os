@@ -205,6 +205,8 @@ const portailApi = {
     comptes: {
       liste: (params) => api.get('/portail/comptes-portail/', { params }),
       creer: (payload) => api.post('/portail/comptes-portail/', payload),
+      // N2 — la ligne et l'accès en une seule demande ; refaite, elle rend le même accès.
+      ouvrirAcces: (client) => api.post('/portail/comptes-portail/ouvrir-acces/', { client }, { timeout: 60000 }),
       patch: (id, payload) => api.patch(`/portail/comptes-portail/${id}/`, payload),
       provisionnerAcces: (id) =>
         api.post(`/portail/comptes-portail/${id}/provisionner-acces/`, {}),
