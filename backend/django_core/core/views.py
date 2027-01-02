@@ -1083,8 +1083,8 @@ class ScheduledExportViewSet(TenantMixin, viewsets.ModelViewSet):
     """FG383 — extraits planifiés vers SFTP/S3 (CRUD + run manuel, gated).
 
     Multi-tenant : ``TenantMixin`` filtre par société et impose ``company``.
-    L'écriture (création/planification) est réservée au palier admin/responsable
-    (une destination externe est sensible). Aucune importation d'app domaine :
+    Lecture et écriture réservées au palier admin/responsable, seul à ouvrir
+    l'écran (une destination externe est sensible). Aucune importation d'app domaine :
     données via ``core.data_explorer`` (datasets enregistrés), livraison via le
     runner ``core.scheduled_export`` (no-op propre si non configuré).
 
@@ -1096,10 +1096,7 @@ class ScheduledExportViewSet(TenantMixin, viewsets.ModelViewSet):
     queryset = ScheduledExport.objects.all()
     pagination_class = None
 
-    def get_permissions(self):
-        if self.action in ('list', 'retrieve'):
-            return [IsAuthenticatedInterne()]
-        return [IsAdminOrResponsableTier()]
+    permission_classes = [IsAdminOrResponsableTier]
 
     @extend_schema(request=None, responses=ScheduledExportSerializer)
     @action(detail=True, methods=['post'])
@@ -1437,8 +1434,8 @@ class BrandedTemplateViewSet(TenantMixin, viewsets.ModelViewSet):
     """FG393 — éditeur de modèles imprimables/brandés (PDF/email/WhatsApp).
 
     Multi-tenant : ``TenantMixin`` filtre par société et impose ``company``.
-    L'écriture est réservée au palier admin/responsable ; la lecture est ouverte
-    à tout utilisateur authentifié. Aucune importation d'app domaine : le rendu
+    Lecture réservée au palier admin/responsable, seul à ouvrir l'écran ;
+    l'écriture exige aussi `parametres_modifier`. Aucune importation d'app domaine : le rendu
     passe par le moteur SÛR ``core.templating`` (substitution littérale).
 
       * ``POST …/branded-templates/{id}/preview/`` — rend le modèle avec un
@@ -1451,7 +1448,7 @@ class BrandedTemplateViewSet(TenantMixin, viewsets.ModelViewSet):
 
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
-            return [IsAuthenticatedInterne()]
+            return [IsAdminOrResponsableTier()]
         return [IsAdminOrResponsableTier(), HasPermissionOrLegacy('parametres_modifier')()]
 
     @extend_schema(

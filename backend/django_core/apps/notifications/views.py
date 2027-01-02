@@ -477,8 +477,7 @@ class NotificationRoutingRuleViewSet(SettingsAuditedMixin, TenantMixin,
                                      viewsets.ModelViewSet):
     """FG4 — CRUD des règles de routage de notifications (admin uniquement).
 
-    Lecture : tout rôle (l'UI des paramètres de notification est accessible
-    à tous). Écriture : admin seulement (créer/modifier/supprimer les règles).
+    Lecture : palier de l'écran Paramètres (admin/responsable). Écriture : admin seulement (créer/modifier/supprimer les règles).
     Tout est scopé à la société (TenantMixin). company est posée côté serveur."""
     audit_section, audit_libelle = 'notifications', 'Règle de routage'  # ASOC82
     queryset = NotificationRoutingRule.objects.all()
@@ -488,7 +487,7 @@ class NotificationRoutingRuleViewSet(SettingsAuditedMixin, TenantMixin,
 
     def get_permissions(self):
         if self.action in self.READ_ACTIONS:
-            return [IsAnyRole()]
+            return [IsAdminOrResponsableTier()]
         return [IsAdminRole()]
 
     def get_queryset(self):

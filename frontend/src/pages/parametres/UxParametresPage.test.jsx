@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /* NTUX27 — écran /parametres/ux : moitié frontend d'un backend
@@ -21,7 +21,7 @@ vi.mock('../../ui/confirm', async (importOriginal) => ({
   toast: { success: (...a) => toastSuccess(...a), error: (...a) => toastError(...a) },
 }))
 
-import { MemoryRouter } from 'react-router-dom'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
 import UxParametresPage from './UxParametresPage'
 import config from '../../features/parametres/module.config.jsx'
 
@@ -32,6 +32,9 @@ const PARAMS = {
   max_vues_par_utilisateur: 50, max_favoris_par_utilisateur: 30,
 }
 const ROLES = [{ id: 1, nom: 'Directeur' }, { id: 2, nom: 'Commercial' }]
+
+const rendre = (auth = { role: 'admin', role_nom: 'Directeur', permissions: ['parametres_modifier'] }) =>
+  renderAvecAuth(<UxParametresPage />, auth)
 
 beforeEach(() => {
   api.get.mockReset().mockResolvedValue({ data: PARAMS })
@@ -51,7 +54,7 @@ describe('UxParametresPage — NTUX27', () => {
   })
 
   it('charge et pré-remplit les réglages + le rôle déjà autorisé', async () => {
-    render(<MemoryRouter><UxParametresPage /></MemoryRouter>)
+    rendre()
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/uxviews/parametres/'))
     expect(await screen.findByDisplayValue('400')).toBeInTheDocument()
     expect(screen.getByDisplayValue('10')).toBeInTheDocument()
@@ -61,9 +64,17 @@ describe('UxParametresPage — NTUX27', () => {
     expect(screen.getByText('Directeur')).toBeInTheDocument()
   })
 
+  it('sans `parametres_modifier` : les valeurs se lisent, rien ne se change ni ne s’enregistre', async () => {
+    rendre({ role: 'responsable', role_nom: 'Commercial responsable', permissions: ['crm_voir'] })
+    expect(await screen.findByDisplayValue('400')).toBeDisabled()
+    expect(screen.getByRole('switch', { name: /vues partagées/ })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+  })
+
   it('enregistrer envoie un PATCH avec le formulaire complet', async () => {
     const user = userEvent.setup()
-    render(<MemoryRouter><UxParametresPage /></MemoryRouter>)
+    rendre()
     await screen.findByDisplayValue('400')
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/uxviews/parametres/', PARAMS))
@@ -72,7 +83,7 @@ describe('UxParametresPage — NTUX27', () => {
 
   it('désactiver le partage d\'équipe puis enregistrer envoie false', async () => {
     const user = userEvent.setup()
-    render(<MemoryRouter><UxParametresPage /></MemoryRouter>)
+    rendre()
     await screen.findByDisplayValue('400')
     await user.click(screen.getByLabelText("Autoriser les vues partagées d'équipe"))
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
@@ -83,7 +94,7 @@ describe('UxParametresPage — NTUX27', () => {
 
   it('retirer le rôle pré-sélectionné (jeton MultiSelect) vide la liste au PATCH', async () => {
     const user = userEvent.setup()
-    render(<MemoryRouter><UxParametresPage /></MemoryRouter>)
+    rendre()
     await screen.findByDisplayValue('400')
     await user.click(screen.getByRole('button', { name: 'Retirer Directeur' }))
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
@@ -94,7 +105,7 @@ describe('UxParametresPage — NTUX27', () => {
 
   it('modifier le seuil de vues max avant enregistrement', async () => {
     const user = userEvent.setup()
-    render(<MemoryRouter><UxParametresPage /></MemoryRouter>)
+    rendre()
     await screen.findByDisplayValue('400')
     const champ = screen.getByLabelText('Nombre maximum de vues personnelles par utilisateur')
     await user.clear(champ)
@@ -107,7 +118,7 @@ describe('UxParametresPage — NTUX27', () => {
 
   it('échec du chargement : toast, jamais un crash', async () => {
     api.get.mockRejectedValue(new Error('boom'))
-    render(<MemoryRouter><UxParametresPage /></MemoryRouter>)
+    rendre()
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('Chargement des réglages UX impossible.'))
   })
 })
@@ -116,7 +127,7 @@ describe('UxParametresPage — AERR56', () => {
   it('lecture des rôles rejetée : formulaire non proposé, aucun PATCH', async () => {
     const user = userEvent.setup()
     getRoles.mockReset().mockRejectedValueOnce(new Error('boom'))
-    render(<MemoryRouter><UxParametresPage /></MemoryRouter>)
+    rendre()
     expect(await screen.findByText(/Réglages non chargés/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
     expect(api.patch).not.toHaveBeenCalled()
@@ -129,7 +140,7 @@ describe('UxParametresPage — AERR56', () => {
 describe('TP-39 UX : le résultat reste près du bouton', () => {
   it('succès puis réseau coupé', async () => {
     const user = userEvent.setup()
-    render(<MemoryRouter><UxParametresPage /></MemoryRouter>)
+    rendre()
     await screen.findByDisplayValue('400')
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
     expect(await screen.findByRole('status')).toHaveTextContent('Enregistré')

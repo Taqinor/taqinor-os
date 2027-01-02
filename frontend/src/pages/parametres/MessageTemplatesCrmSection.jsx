@@ -13,6 +13,8 @@ import { SectionTitle, Field, ChargementErreur } from './peComponents'
 import crmApi from '../../api/crmApi'
 import { useConfirmDialog } from '../../ui/confirm'
 import toutesLesPages from './toutesLesPages'
+import useEchecsLecture from './useEchecsLecture'
+import EchecLecture from './EchecLecture'
 import { garderLeSens } from './sensLecture'
 
 // Placeholders disponibles au rendu (render_template, apps/crm/views.py) :
@@ -32,12 +34,12 @@ export default function MessageTemplatesCrmSection() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [newNom, setNewNom] = useState('')
+  const [echecs, suivre] = useEchecsLecture()
 
   const load = () => {
     setLoading(true)
-    toutesLesPages((params) => crmApi.getMessageTemplates(params))
-      .then((rows) => setTemplates(rows))
-      .catch(() => setError('Impossible de charger les modèles.'))
+    suivre('modeles', toutesLesPages((params) => crmApi.getMessageTemplates(params))
+      .then((rows) => setTemplates(rows)))
       .finally(() => setLoading(false))
   }
 
@@ -98,7 +100,8 @@ export default function MessageTemplatesCrmSection() {
         </p>
 
         <ChargementErreur loading={loading} error={error} />
-        {!loading && templates.length === 0 && (
+        <EchecLecture erreur={echecs.modeles} onRetry={load} />
+        {!loading && !echecs.modeles && templates.length === 0 && (
           <p className="mb-3 text-xs text-muted-foreground">Aucun modèle configuré.</p>
         )}
 

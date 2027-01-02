@@ -133,7 +133,7 @@ export default function AchatsParametresPage() {
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">
               <ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" />
-              Conformité fournisseur (XPUR1)
+              Conformité fournisseur
             </h2>
             <label className="flex items-center gap-2 text-sm text-foreground">
               <Switch
@@ -162,7 +162,7 @@ export default function AchatsParametresPage() {
                 onCheckedChange={(v) => setField('budget_departement_actif', v)}
               />
               Refuser une demande d&apos;achat qui dépasse le budget restant du
-              département (NTP2P4)
+              département
             </label>
             <label className="flex items-center gap-2 text-sm text-foreground">
               <Switch
@@ -172,7 +172,7 @@ export default function AchatsParametresPage() {
                 onCheckedChange={(v) => setField('onboarding_fournisseur_obligatoire', v)}
               />
               Exiger un dossier d&apos;onboarding VALIDÉ avant tout bon de
-              commande fournisseur (NTP2P7)
+              commande fournisseur
             </label>
             <label className="flex items-center gap-2 text-sm text-foreground">
               <Switch
@@ -182,7 +182,7 @@ export default function AchatsParametresPage() {
                 onCheckedChange={(v) => setField('sod_stricte', v)}
               />
               Séparation des tâches : interdire au créateur d&apos;approuver sa
-              propre demande ou note de frais escaladée (NTP2P37)
+              propre demande ou note de frais escaladée
             </label>
             <label className="flex items-center gap-2 text-sm text-foreground">
               <Switch
@@ -192,7 +192,7 @@ export default function AchatsParametresPage() {
                 onCheckedChange={(v) => setField('plafond_notes_frais_actif', v)}
               />
               Notifier immédiatement le valideur direction quand une note de
-              frais dépasse le seuil d&apos;escalade (NTP2P11/NTP2P45)
+              frais dépasse le seuil d&apos;escalade
             </label>
             <p className="text-xs text-muted-foreground">
               Les quatre sont désactivés par défaut : tant qu&apos;ils le sont,
@@ -203,7 +203,7 @@ export default function AchatsParametresPage() {
 
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
-            <h2 className="text-sm font-semibold">RAS-TVA (LF 2024 — XPUR2)</h2>
+            <h2 className="text-sm font-semibold">RAS-TVA (loi de finances 2024)</h2>
             <label className="flex items-center gap-2 text-sm text-foreground">
               <Switch
                 id="ap-ras-tva-actif"
@@ -233,7 +233,7 @@ export default function AchatsParametresPage() {
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="text-sm font-semibold">
-              Tolérances du rapprochement 3 voies (XPUR10)
+              Tolérances du rapprochement 3 voies
             </h2>
             <p className="text-xs text-muted-foreground">
               0 = comportement historique (aucune tolérance, tout écart passe
