@@ -185,11 +185,11 @@ def _permissions_effectives_csv(lignes, filename_suffix):
 
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(['type', 'principal', 'niveau', 'source'])
+    writer.writerow(['type', 'principal', 'niveau', 'source', 'voit'])
     for ligne in lignes:
         writer.writerow([
             ligne['type'], ligne['label'],
-            ligne['niveau'] or '', ligne['source'],
+            ligne['niveau'] or '', ligne['source'], 'oui' if ligne['voit'] else 'non',
         ])
     response = HttpResponse(buf.getvalue(), content_type='text/csv; charset=utf-8')
     response['Content-Disposition'] = (
