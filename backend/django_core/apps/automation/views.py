@@ -478,7 +478,8 @@ class AutomationRunViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
 class AutomationApprovalViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     """Approbations (N73). Liste et approve/reject réservées au palier
     propriétaire (admin/responsable). Approuver relance l'action différée."""
-    queryset = AutomationApproval.objects.select_related('rule').all()
+    queryset = AutomationApproval.objects.select_related(
+        'rule', 'requested_by', 'decided_by').all()
     serializer_class = AutomationApprovalSerializer
     filter_backends = [filters.OrderingFilter]
     ordering_fields = ['date_creation', 'status']
@@ -587,7 +588,7 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
     Un employé ne voit que ses propres demandes ; un approbateur (admin ou
     responsable) voit tout ce qui est scopé à sa société."""
     queryset = ApprovalRequest.objects.select_related(
-        'request_type', 'demandeur', 'decided_by').all()
+        'request_type', 'demandeur', 'decided_by', 'decided_on_behalf_of').all()
     serializer_class = ApprovalRequestSerializer
     parser_classes = [JSONParser, MultiPartParser]
     filter_backends = [filters.OrderingFilter]
@@ -615,6 +616,9 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
             qs = qs.filter(
                 demandeur_id__in=services.visible_demandeur_ids_for(
                     self.request.user))
+        # Une lecture seulement : après une décision, le compte est relu.
+        if self.action in ('list', 'retrieve'):
+            qs = qs.prefetch_related('decisions')
         return qs
 
     def perform_destroy(self, instance):

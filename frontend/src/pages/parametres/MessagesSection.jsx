@@ -43,8 +43,8 @@ const estModifie = (m) => Boolean((m.corps_fr && m.corps_fr !== m.default_fr)
 
 export default function MessagesSection({
   profile,
-  niveaux, setNiveau, saveNiveaux, niveauxSaved, niveauxError, addNiveau, delNiveau, seedNiveaux,
-  messages, setMsgField, saveMessage, resetMessage, msgSavedCle,
+  niveaux, niveauxModifies = false, setNiveau, saveNiveaux, niveauxSaved, niveauxError, addNiveau, delNiveau, seedNiveaux,
+  messages, messageModifie = () => false, setMsgField, saveMessage, resetMessage, msgSavedCle,
   echecs = {}, relire = {},
 }) {
   const peutModifier = useCanModifierParametres() // TP-42
@@ -55,7 +55,8 @@ export default function MessagesSection({
         <CardContent className="pt-4 sm:pt-5">
           <SectionTitle label="Niveaux de relance" icon={<><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></>}/>
           <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-            Seuils de retard (en jours) pour relancer les factures impayées.
+            Après combien de jours de retard relancer une facture impayée. Vaut pour
+            les prochaines relances : celles déjà parties ne changent pas.
             Un niveau par e-mail part tout seul au client, avec ce message s&apos;il
             est rempli. Un niveau par WhatsApp, courrier ou appel donne une tâche
             à votre équipe.
@@ -66,19 +67,19 @@ export default function MessagesSection({
           </p>
           <EchecLecture erreur={echecs.niveaux} onRetry={relire.niveaux} />
           {niveaux.map(n => (
-            <div key={n.id} className="mb-3 rounded-lg border border-border p-3">
+            <div key={n.id} role="group" aria-label={n.nom} className="mb-3 rounded-lg border border-border p-3">
               <div className="pe-grid-relance mb-2">
-                <Field label={`Niveau ${n.ordre}`} htmlFor={`pe-niv-nom-${n.id}`}>
+                <Field label={`Niveau ${n.ordre}`} htmlFor={`pe-niv-nom-${n.id}`} champ={`niveau-${n.id}-nom`}>
                   <Input id={`pe-niv-nom-${n.id}`} value={n.nom}
                          onChange={e => setNiveau(n.id, 'nom', e.target.value)} />
                 </Field>
-                <Field label="Jours (J+)" htmlFor={`pe-niv-jours-${n.id}`}>
+                <Field label="Jours de retard" htmlFor={`pe-niv-jours-${n.id}`} champ={`niveau-${n.id}-delai_jours`}>
                   <Input id={`pe-niv-jours-${n.id}`} type="number" step="any" value={n.delai_jours}
                          onChange={e => setNiveau(n.id, 'delai_jours', e.target.value)} />
                 </Field>
               </div>
               {/* L766 — message du niveau en textarea (round-trip à l'enregistrement). */}
-              <Field label="Message / consigne" htmlFor={`pe-niv-msg-${n.id}`}>
+              <Field label="Message au client, ou consigne à l’équipe" htmlFor={`pe-niv-msg-${n.id}`} champ={`niveau-${n.id}-message`}>
                 <Textarea id={`pe-niv-msg-${n.id}`} className="min-h-[54px] resize-y"
                           value={n.message ?? ''}
                           placeholder="Ex : Rappel amiable, la facture {reference} est échue…"
@@ -108,8 +109,8 @@ export default function MessagesSection({
             <Button type="button" size="sm" variant="outline" onClick={addNiveau}>
               <Plus className="size-3.5" aria-hidden="true" /> Ajouter un niveau
             </Button>
-            {peutModifier && (
-              <Button type="button" variant={niveauxSaved ? 'success' : 'destructive'}
+            {peutModifier && (niveauxModifies || niveauxSaved) && (
+              <Button type="button" variant={niveauxSaved ? 'success' : 'default'}
                       onClick={saveNiveaux}>
                 {niveauxSaved ? (
                   <><Check className="size-4" aria-hidden="true" /> Niveaux enregistrés</>
@@ -143,7 +144,7 @@ export default function MessagesSection({
           </p>
           {peutModifier && <PhrasePortee section="messages" />}
           {messages.map(m => (
-            <div key={m.cle} className="mt-2.5 border-t border-border pt-2.5">
+            <div key={m.cle} role="group" aria-label={m.label} className="mt-2.5 border-t border-border pt-2.5">
               <div className="mb-1 text-xs font-semibold text-foreground">
                 {m.label}
                 {m.placeholders?.length > 0 && (
@@ -157,7 +158,7 @@ export default function MessagesSection({
                   </span>
                 )}
               </div>
-              <Field label="Français" htmlFor={`pe-msg-fr-${m.cle}`}>
+              <Field label="Français" htmlFor={`pe-msg-fr-${m.cle}`} champ={`message-${m.cle}-corps_fr`}>
                 <Textarea id={`pe-msg-fr-${m.cle}`} className="min-h-[54px] resize-y"
                           value={m.corps_fr}
                           onChange={e => setMsgField(m.cle, 'corps_fr', e.target.value)} />
@@ -165,7 +166,7 @@ export default function MessagesSection({
               {accoladeSeule(m.corps_fr) && (
                 <p className="mb-1 text-[11.5px] text-destructive">{ALERTE_ACCOLADE}</p>
               )}
-              <Field label="Darija (laisser vide = utiliser le Français)" htmlFor={`pe-msg-dr-${m.cle}`}>
+              <Field label="Darija (laisser vide = utiliser le Français)" htmlFor={`pe-msg-dr-${m.cle}`} champ={`message-${m.cle}-corps_darija`}>
                 <Textarea id={`pe-msg-dr-${m.cle}`} className="min-h-[54px] resize-y"
                           value={m.corps_darija}
                           onChange={e => setMsgField(m.cle, 'corps_darija', e.target.value)} />
@@ -189,7 +190,7 @@ export default function MessagesSection({
                 )}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                {peutModifier && (
+                {peutModifier && (messageModifie(m) || msgSavedCle === m.cle) && (
                   <Button type="button" size="sm"
                           variant={msgSavedCle === m.cle ? 'success' : 'default'}
                           onClick={() => saveMessage(m)}>

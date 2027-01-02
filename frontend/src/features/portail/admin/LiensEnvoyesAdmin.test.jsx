@@ -6,7 +6,7 @@ import contrat from '../../../../../backend/django_core/apps/portail/contract_sa
 import remise from '../../../../../backend/django_core/apps/portail/contract_samples/lien_suivi_a_remettre.json'
 
 vi.mock('../../../api/portailApi', () => ({ default: {
-  dossier: { lien: vi.fn(), fermerLien: vi.fn() },
+  dossier: { lien: vi.fn(), ouvrirLien: vi.fn(), fermerLien: vi.fn() },
   admin: { liensEnvoyes: { liste: vi.fn(), remettreSuivi: vi.fn(), couperSuivi: vi.fn() } },
 } }))
 import portailApi from '../../../api/portailApi'
@@ -35,6 +35,29 @@ describe('PT-44 — les liens envoyés', () => {
     expect(screen.queryByText(/jeton|token/i)).toBeNull()
   })
 
+  it('MAQ-1 — « Votre dossier » redemandé : « Copier » en refait un neuf et relit la liste', async () => {
+    const ecrire = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: ecrire } })
+    portailApi.dossier.ouvrirLien.mockResolvedValue({ data: { url: 'https://exemple.test/dossier/neuf', message: 'Bonjour Nadia Alaoui, voici votre dossier : https://exemple.test/dossier/neuf' } })
+    ouvrir([{ ...dossier, ouvert: false, demande_le: '2027-01-02' }])
+    expect((await screen.findAllByText('Nouveau lien demandé')).length).toBeGreaterThan(0)
+    fireEvent.click(await bouton(/Copier le message et le lien de Nadia Alaoui/))
+    await waitFor(() => expect(ecrire).toHaveBeenCalledWith('Bonjour Nadia Alaoui, voici votre dossier : https://exemple.test/dossier/neuf'))
+    await waitFor(() => expect(portailApi.admin.liensEnvoyes.liste).toHaveBeenCalledTimes(2))
+    vi.unstubAllGlobals()
+  })
+
+  it('MAQ-4 — trois vues comptées : tous, redemandés, pas encore ouverts', async () => {
+    ouvrir([suivi, { ...dossier, client_nom: 'Omar Tazi' }])
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouveau lien demandé · 1' }))
+    expect(screen.queryByText('Omar Tazi')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Pas encore ouverts · 1' }))
+    expect(screen.queryAllByText('Omar Tazi').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Nadia Alaoui')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tous · 2' }))
+    expect(screen.queryAllByText('Nadia Alaoui').length).toBeGreaterThan(0)
+  })
+
   it('« Envoyer » puis « Ouvrir WhatsApp » : deux gestes, avec le lien neuf', async () => {
     const fenetre = vi.spyOn(window, 'open').mockReturnValue(null)
     ouvrir([suivi])
@@ -59,7 +82,7 @@ describe('PT-44 — les liens envoyés', () => {
 
   it('« Votre dossier » montre des montants : jamais proposé au numéro du chantier', async () => {
     ouvrir([dossier])
-    await bouton(/Copier le lien de Nadia Alaoui/)
+    await bouton(/Copier le message et le lien de Nadia Alaoui/)
     expect(screen.queryByRole('button', { name: /Envoyer/ })).toBeNull()
   })
 

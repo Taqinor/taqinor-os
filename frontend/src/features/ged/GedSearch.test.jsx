@@ -13,6 +13,8 @@ vi.mock('../../api/gedApi', () => ({
     getVues: vi.fn(), createVue: vi.fn(), deleteVue: vi.fn(),
   },
 }))
+const droit = vi.hoisted(() => ({ envoyer: false }))
+vi.mock('./droits', () => ({ usePeutEnvoyerUnLien: () => droit.envoyer }))
 vi.mock('../../lib/search/entityRoutes', async (original) => ({
   ...(await original()),
   useEntitySearch: (terme) => ({
@@ -46,6 +48,7 @@ beforeEach(() => {
   gedApi.createVue.mockResolvedValue({ data: { id: 1 } })
   gedApi.deleteVue.mockResolvedValue({ data: {} })
   trouve()
+  droit.envoyer = false
 })
 
 describe('GedSearch — ce que la recherche trouve', () => {
@@ -56,11 +59,26 @@ describe('GedSearch — ce que la recherche trouve', () => {
     await chercher('benzorgati')
     expect(await screen.findByText('2 pièces trouvées pour « benzorgati »')).toBeInTheDocument()
     expect(screen.getByText(/jointe : lead Benzorgati/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ouvrir lead Benzorgati' })).toHaveAttribute('href', '/crm/leads?lead=7')
-    await userEvent.click(screen.getByRole('button', { name: 'FAC-202701-0007.pdf' }))
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche : lead Benzorgati' })).toHaveAttribute('href', '/crm/leads?lead=7')
+    await userEvent.click(screen.getByRole('button', { name: /^FAC-202701-0007.pdf, / }))
     expect(onOpenDocument).toHaveBeenCalledWith({ id: 2, nom: 'FAC-202701-0007.pdf' }, [{ id: 2, nom: 'FAC-202701-0007.pdf' }])
-    await userEvent.click(screen.getByRole('button', { name: 'facade.jpg' }))
+    await userEvent.click(screen.getByRole('button', { name: /^facade.jpg, / }))
     expect(await screen.findByRole('img', { name: 'facade.jpg' })).toHaveAttribute('src', '/x/9')
+  })
+
+  it('MQ-6 — un document trouvé se partage de la ligne, par ceux qui envoient des liens', async () => {
+    trouve(FACTURE, PHOTO)
+    const { unmount } = ouvrir()
+    await chercher('benz')
+    expect(await screen.findByText('PDF · Benzorgati · 02/01/2027')).toBeInTheDocument() // le client, une seule fois
+    expect(screen.queryByRole('button', { name: /^Partager/ })).toBeNull()
+    unmount()
+    droit.envoyer = true
+    ouvrir()
+    await chercher('benz')
+    await userEvent.click(await screen.findByRole('button', { name: 'Partager FAC-202701-0007.pdf' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('FAC-202701-0007.pdf')
+    expect(screen.queryByRole('button', { name: 'Partager facade.jpg' })).toBeNull()
   })
 
   it('une recherche refusée se dit, et « Réessayer » la relance', async () => {

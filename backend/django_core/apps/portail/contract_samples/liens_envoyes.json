@@ -1,5 +1,5 @@
 {
-  "_doc": "PT-44 — GET portail/liens-envoyes/ : les liens remis aux clients. Jamais l'adresse (AUD141). Un lien de suivi fermé n'y figure que si le client en demande un nouveau. premiere/derniere_ouverture (PT-45) : l'heure seulement, null = pas encore ouvert.",
+  "_doc": "PT-44 — GET portail/liens-envoyes/ : les liens remis aux clients. Jamais l'adresse (AUD141). Un lien fermé n'y figure que si le client en demande un nouveau (`demande_le`) ; refaire un lien « Votre dossier » termine sa demande. premiere/derniere_ouverture (PT-45) : l'heure seulement, null = pas encore ouvert.",
   "endpoint": "GET /api/django/portail/liens-envoyes/",
   "forme_serveur": "element",
   "exemple": {

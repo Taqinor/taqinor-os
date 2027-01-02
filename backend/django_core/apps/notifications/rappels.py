@@ -14,6 +14,8 @@ import logging
 from django.db.models import Q
 from django.utils import timezone
 
+from authentication.selectors import peut_se_connecter
+
 from . import services
 from .calendar_utils import ajouter_jours_ouvres
 from .heures import fenetre_de
@@ -32,6 +34,10 @@ SUIVIS = frozenset({
 RAPPELEE, MONTEE = 1, 2
 #: Où mène le rappel quotidien des relances, sans prospect désigné.
 COCKPIT = '/crm/cockpit'
+#: SEM-25 — « Une tâche à 11 h », « Rappel visite » : l'heure est passée. La
+#: tâche reste dans Tâches, la visite dans Visites. Une visite réservée par un
+#: client porte le même type et reste, elle, à traiter : d'où le titre.
+RAPPEL_VISITE = 'Rappel visite'
 
 
 def _ouvertes(company):
@@ -49,8 +55,11 @@ def terminer_rappels_perimes(company, maintenant):
     jour = timezone.localtime(maintenant).replace(
         hour=0, minute=0, second=0, microsecond=0)
     return terminer(Notification.objects.filter(
-        company=company, event_type=E.RELANCE_DUE, dossier='',
-        link=COCKPIT, created_at__lt=jour, terminee_le__isnull=True,
+        Q(event_type=E.RELANCE_DUE, dossier='', link=COCKPIT)
+        | Q(event_type=E.TACHES_RAPPEL)
+        | Q(event_type=E.APPOINTMENT_REMINDER,
+            title__startswith=RAPPEL_VISITE),
+        company=company, created_at__lt=jour, terminee_le__isnull=True,
         programmee_pour__isnull=True))
 
 
@@ -77,7 +86,7 @@ def _au_dessus(ligne):
     """Le supérieur de la personne ; sans lui, qui répond de ce type."""
     from django.contrib.auth import get_user_model
     superieur = ligne.recipient.supervisor
-    if superieur is not None and superieur.is_active:
+    if peut_se_connecter(superieur):
         candidats = get_user_model().objects.filter(pk=superieur.pk)
     else:
         candidats = services.resolve_recipients(ligne.company, ligne.event_type)
@@ -87,14 +96,17 @@ def _au_dessus(ligne):
     return candidats.exclude(pk__in=deja.values('recipient'))
 
 
-def _monter(ligne):
+def _monter(ligne, absent=False):
+    """``absent`` : la personne ne peut plus se connecter, la rappeler ne
+    servirait à rien."""
     nom = ligne.recipient.get_full_name() or ligne.recipient.username
     services.notify_many(
         list(_au_dessus(ligne)), ligne.event_type, ligne.title,
         body=ligne.body, link=ligne.link, company=ligne.company,
         reason=NotificationReason.MANAGER, auteur=None,
         objet=ligne.objet or ligne.title, dossier=ligne.dossier,
-        phrase=f'Sans suite chez {nom}, déjà rappelé.')
+        phrase=f"L'accès de {nom} est terminé." if absent
+        else f'Sans suite chez {nom}, déjà rappelé.')
     Notification.objects.filter(pk=ligne.pk).update(rappels=MONTEE)
 
 
@@ -114,9 +126,10 @@ def relancer(company, maintenant=None):
         if jour < du:
             continue
         try:
-            if rappelee:
-                _monter(ligne)
-            elif not ligne.recipient.is_active or _deja_relancee(ligne):
+            absent = not peut_se_connecter(ligne.recipient)
+            if rappelee or absent:
+                _monter(ligne, absent)
+            elif _deja_relancee(ligne):
                 continue
             else:
                 _rappeler(ligne, maintenant)

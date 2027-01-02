@@ -7,7 +7,7 @@ import { ecrireTexte, lireTexte } from './stockage'
    Abandonner passent par un menu ou un dialogue nommant la tâche — aucune touche seule).
 
    | j · k                | ligne suivante / précédente (Proposé compris), focus sur son titre |
-   | Espace               | Fait (défait) — `terminer`                                        |
+   | Espace               | Fait (défait) — `terminer` (sur un autre bouton de la ligne : ce bouton) |
    | e · d · m · x · h · *| `renommer` · `quand` · `deplacer` · `selectionner` · `heure` · `essentiel` |
    | Alt+↑ · Alt+↓        | `monter` · `descendre` (réordonner)                               |
    | Maj+↓                | `allonger` (bloc d'agenda, +15 min)                               |
@@ -37,6 +37,14 @@ export function dansUnChamp(cible) {
   if (!cible || typeof cible.closest !== 'function') return false
   if (cible.isContentEditable) return true
   return Boolean(cible.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"], [role="combobox"]'))
+}
+
+/** Espace sur un bouton l'active : sur ★, « Demain », « Projet… » ou ⋯, la touche est à CE bouton — elle cochait la tâche.
+ *  « Fait » ne vaut que sur le titre de la ligne (ou son rond, qui fait la même chose ; en mode
+ *  sélection, le rond SÉLECTIONNE : la touche est à lui). */
+const surUnAutreBouton = (cible) => {
+  const bouton = cible?.closest?.('button, a[href], [role="button"], [role="checkbox"]')
+  return Boolean(bouton) && !bouton.matches('.ligne-corps-bouton, .case:not(.selection)')
 }
 
 /** Vrai tant qu'un dialogue modal est ouvert : le clavier de la liste se tait. */
@@ -120,6 +128,7 @@ export function useClavierListe(surAction, { actif = true } = {}) {
       const ligne = e.target?.closest?.('[data-ligne]') ?? null
       if (action === 'annuler') { e.preventDefault(); rappel.current?.('annuler', { ligne: null, cle: null }); return }
       if (!ligne || !zone.contains(ligne)) return
+      if (e.key === ' ' && surUnAutreBouton(e.target)) return
       e.preventDefault()
       if (e.key === ' ') espaceGere.current = true
       rappel.current?.(action, { ligne, cle: ligne.dataset.ligne })

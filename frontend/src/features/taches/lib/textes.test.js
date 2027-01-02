@@ -68,6 +68,10 @@ describe('TCH46 — jours', () => {
 
   it('une date vide ou invalide ne produit aucun texte', () => {
     expect(jourCourt(null, AUJOURDHUI)).toBe('')
+    // autour du nouvel an, l'année n'est pas dite à treize jours au plus
+    expect(jourCourt('2026-12-31', '2027-01-04')).toBe('jeu. 31 déc.')
+    expect(jourCourt('2026-12-21', '2027-01-04')).toBe('21/12/2026')
+    expect(jourCourt('2027-01-05', '2026-12-30')).toBe('mar. 5')
     expect(jourCourt('', AUJOURDHUI)).toBe('')
     expect(echeanceTexte(null, AUJOURDHUI)).toBeNull()
   })

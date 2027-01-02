@@ -6,6 +6,7 @@ heures s'ajoutent à la fenêtre de la société (jours ouvrés, fériés, Ramad
 """
 import datetime
 
+from django.conf import settings
 from django.utils import timezone
 
 from . import selectors
@@ -15,6 +16,14 @@ from .selectors import (
     FenetreNotifications)
 
 _MAX_ESSAIS = 15
+#: Ce que la personne lit pour chaque type de
+#: ``NOTIFICATIONS_TOUJOURS_IMMEDIATES`` ; les autres se lisent à leur libellé.
+_EN_CLAIR = {
+    'lead_new': 'un nouveau prospect',
+    'lead_assigned': 'un prospect qu’on vous confie',
+    'lead_callback_requested': 'un client qui demande un rappel',
+    'taches_rappel': 'vos rappels de tâches',
+}
 
 
 def heures_de(user):
@@ -57,13 +66,26 @@ def fenetre_de(user, company, maintenant):
     return societe
 
 
+def a_toute_heure(user):
+    """Ce qui sonne même pendant les heures calmes de ``user`` : la sécurité,
+    et parmi les exceptions de la société les types que son rôle reçoit."""
+    from .droits import peut_voir
+    from .types_evenements import EventType
+    types = [t for t in getattr(
+        settings, 'NOTIFICATIONS_TOUJOURS_IMMEDIATES', ()) or ()
+        if t in EventType.values and peut_voir(user, t)]
+    return ['une alerte de sécurité'] + [
+        _EN_CLAIR.get(t) or f'« {EventType(t).label} »' for t in types]
+
+
 def lire(user, company):
     """Ce que montre « Mes notifications »."""
     societe = heures_de_la_societe(company)
     siennes = heures_de(user)
     debut, fin = siennes or societe
     return {'debut': debut, 'fin': fin, 'personnelles': siennes is not None,
-            'societe_debut': societe[0], 'societe_fin': societe[1]}
+            'societe_debut': societe[0], 'societe_fin': societe[1],
+            'a_toute_heure': a_toute_heure(user)}
 
 
 def regler(user, company, debut=None, fin=None):

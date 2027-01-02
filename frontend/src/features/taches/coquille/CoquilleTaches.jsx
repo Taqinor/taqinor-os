@@ -17,11 +17,13 @@ import { useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { definirProprietaire } from '../../../api/tachesApi'
 import { derniereSynchro as lireDerniereSynchro, viderCacheALaDeconnexion } from '../horsligne/cacheJournee'
 import {
-  MESSAGE_AUTRE_COMPTE, abandonner, brancherRejeu, definirCompteFile, etatFile, garderLaMienne, prendreLAutre, rejouerFile, useVersionFile,
+  MESSAGE_AUTRE_COMPTE, abandonner, brancherChangementDeCompte, brancherRejeu, definirCompteFile, direRejeu, etatFile, garderLaMienne,
+  prendreLAutre, rejouerFile, relireLesEcrans, titreDeLOp, useVersionFile,
 } from '../horsligne/captureQueue'
 import { heureDuConflit, lirePartage } from '../lib/textes'
 import { MARQUE_FICHE } from '../lib/fiche'
 import { lettreCoupee, raccourcisLettre } from '../lib/clavierListe'
+import useGardeFocus from './gardeFocus'
 
 /* ============================================================================
    TCH43 — LA coquille de l'app Tâches : UNE seule, montée par chaque page de
@@ -301,7 +303,7 @@ function LignesRefusees({ ops }) {
     <>
       {ops.slice(0, 3).map((op) => (
         <div key={op.client_op_id} className="entete-date" role="status">
-          <span>{`Non envoyée : ${motifRefus(op)}`}</span>
+          <span>{`Non envoyée : ${titreDeLOp(op) ? `« ${titreDeLOp(op)} » · ` : ''}${motifRefus(op)}`}</span>
           <button type="button" className="bouton lien" onClick={() => abandonner(op.client_op_id)}>Abandonner</button>
         </div>
       ))}
@@ -363,6 +365,7 @@ export default function CoquilleTaches({
   const barre = useRef(null)
   const titreH1 = useRef(null)
   const replie = useTitreReplie(barre, titreH1)
+  useGardeFocus()
 
   const ouvrirSaisie = useCallback(() => setSaisieOuverte(true), [])
   const fermerSaisie = useCallback(() => {
@@ -393,9 +396,11 @@ export default function CoquilleTaches({
     const direAutreCompte = () => proposerAnnuler({ message: MESSAGE_AUTRE_COMPTE })
     const retirer = brancherRejeu({ surJetees: direAutreCompte })
     const retirerCache = viderCacheALaDeconnexion()
-    rejouerFile().then((res) => { if (res?.jetees.length) direAutreCompte() }) // ATCH8 — au montage aussi
+    rejouerFile().then((res) => { if (res?.jetees.length) direAutreCompte(); direRejeu(res) }) // ATCH8 — au montage aussi
     return () => { retirer(); retirerCache() }
   }, [userId, companyId])
+  // au montage seulement : un rendu pendant la reconnexion ne doit pas oublier qui était là
+  useEffect(() => brancherChangementDeCompte(redux?.store), [redux?.store])
 
   // R2-088 — « Messages sans délai » vaut dès l'ouverture de Tâches (et après un rechargement), pas seulement après un
   // passage dans Réglages : la dernière valeur connue (celle que Réglages a lue au serveur ou posée) est gardée sur
@@ -460,8 +465,9 @@ export default function CoquilleTaches({
   const premierConflit = file.conflits[0]
   const conflitFile = premierConflit ? {
     heure: heureDuConflit(premierConflit.actuel),
-    onGarder: async () => { await garderLaMienne(premierConflit.opId); await rejouerFile() },
-    onPrendre: () => prendreLAutre(premierConflit.opId),
+    titre: premierConflit.actuel?.titre ?? '', // la fiche n'est pas ouverte : sans lui, on ne sait pas de quoi il s'agit
+    onGarder: async () => { await garderLaMienne(premierConflit.opId); direRejeu(await rejouerFile()) },
+    onPrendre: async () => { await prendreLAutre(premierConflit.opId); relireLesEcrans() },
   } : null
   const surClicCapture = (e) => {
     if (enLigne || !e.target.closest?.('[data-necessite-reseau]')) return

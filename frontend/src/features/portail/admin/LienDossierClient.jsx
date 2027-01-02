@@ -26,14 +26,14 @@ export default function LienDossierClient({ clientId }) {
     setEnvoi(true)
     try { await geste() } catch (err) { toast.error(err?.response?.data?.detail ?? echec) } finally { setEnvoi(false) }
   }
-  const copier = (url) => navigator.clipboard.writeText(url)
-    .then(() => toast.success('Lien copié'), () => toast.error('Copie impossible : sélectionnez le lien.'))
+  const copier = (texte, dit) => navigator.clipboard.writeText(texte)
+    .then(() => toast.success(dit), () => toast.error('Copie impossible : sélectionnez le lien.'))
   const ouvrir = () => faire(async () => {
     setLien((await portailApi.dossier.ouvrirLien(clientId)).data)
   }, "Le lien n'a pas pu être créé.")
   const fermer = () => faire(async () => {
     await portailApi.dossier.fermerLien(clientId)
-    setLien({ url: null, expire_le: null })
+    setLien({ url: null, message: null, expire_le: null })
   }, "Le lien n'a pas pu être fermé.")
 
   return (
@@ -46,7 +46,8 @@ export default function LienDossierClient({ clientId }) {
       </p>
       {lien.url && <Input readOnly aria-label="Lien à envoyer au client" value={lien.url} onFocus={(e) => e.target.select()} />}
       <div className="flex flex-wrap gap-2">
-        {lien.url && <Button size="sm" variant="outline" onClick={() => copier(lien.url)}>Copier le lien</Button>}
+        {lien.url && <Button size="sm" onClick={() => copier(lien.message, 'Message copié, avec le lien')}>Copier le message</Button>}
+        {lien.url && <Button size="sm" variant="outline" onClick={() => copier(lien.url, 'Lien copié')}>Copier le lien seul</Button>}
         <Button size="sm" variant="outline" disabled={envoi} onClick={ouvrir}>
           {lien.url ? 'Prolonger de 30 jours' : 'Créer le lien'}
         </Button>

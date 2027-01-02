@@ -1,4 +1,4 @@
-import { useContext, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useRef, useSyncExternalStore } from 'react'
 import { ReactReduxContext } from 'react-redux'
 
 /* TCH43 — « Suis-je en ligne ? » : UNE source pour toute l'app Tâches (coquille,
@@ -21,6 +21,17 @@ const lire = () => (typeof navigator === 'undefined' ? true : navigator.onLine !
 /** `true` tant que le navigateur se dit connecté ; bascule seul sur `offline` / `online`. */
 export function useEnLigne() {
   return useSyncExternalStore(abonner, lire, () => true)
+}
+
+/** Au retour du réseau, `relire()` : un écran ouvert sans réseau se remplit de lui-même, sans geste. */
+export function useRetourReseau(relire) {
+  const geste = useRef(relire)
+  useEffect(() => { geste.current = relire })
+  useEffect(() => {
+    const surRetour = () => geste.current?.()
+    window.addEventListener('online', surRetour)
+    return () => window.removeEventListener('online', surRetour)
+  }, [])
 }
 
 /** Lecture ponctuelle (hors rendu : au moment d'un geste). */

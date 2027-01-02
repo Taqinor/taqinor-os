@@ -4,13 +4,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, EyeOff, History, Loader2, X } from 'lucide-react'
 import gedApi from '../../api/gedApi'
-import { Button, Dialog, DialogContent, DialogTitle, IconButton } from '../../ui'
+import { Button, Dialog, DialogTitle, IconButton } from '../../ui'
 import ExternalLink from '../../ui/ExternalLink'
 import NomDeFichier from '../../ui/NomDeFichier'
 import { useIsMobile } from '../../ui/ResponsiveDialog'
 import { useDroitGed } from './droits'
 import { toutesLesPages } from './listesGed'
 import { CompareVersionsDialog, RedactZonesDialog, SplitDocumentDialog, VersionsDialog } from './VersionsDocument'
+import ContenuFenetre from './ContenuFenetre'
 
 /** Sous cette largeur, l'aperçu ne tient pas à côté de la liste. */
 const ETROIT = '(max-width: 1279px)'
@@ -144,7 +145,7 @@ export default function ApercuDocument({ document: doc, suite, onAller, onClose,
   if (etroit) {
     return (
       <Dialog open onOpenChange={(ouvert) => { if (!ouvert) onClose() }}>
-        <DialogContent data-apercu showClose={false} aria-describedby={undefined} className="max-w-3xl grid-cols-[minmax(0,1fr)]">{contenu}</DialogContent>
+        <ContenuFenetre data-apercu showClose={false} aria-describedby={undefined} className="max-w-3xl grid-cols-[minmax(0,1fr)]">{contenu}</ContenuFenetre>
       </Dialog>
     )
   }

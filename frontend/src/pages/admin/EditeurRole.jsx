@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Eye } from 'lucide-react'
 import { useSelector } from 'react-redux'
 import rolesApi from '../../api/rolesApi'
@@ -13,7 +13,9 @@ import { droitsManquants } from './comparerDroits'
 import DroitsDuRole from './DroitsDuRole'
 import EcartDeDroits from './EcartDeDroits'
 import { PERMISSION_GROUPS, enListe, nomDuDroit } from './droitsParDomaine'
+import { compteDesPorteurs } from './etatCompte'
 import { rolePresqueIdentique } from './lectureRole'
+import { Resume } from './RoleEnClair'
 import { nomDuRole } from '../../lib/nomDuRole'
 
 const memes = (a, b) => a.length === b.length && a.every((c) => b.includes(c))
@@ -87,6 +89,7 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
   const [nom, setNom] = useState(role?.nom ?? '')
   const [permissions, setPermissions] = useState(depart)
   const [erreur, setErreur] = useState(null)
+  const champNom = useRef(null)
   const [saving, setSaving] = useState(false)
   const [aConfirmer, setAConfirmer] = useState(false)
   const modulesDesactives = useSelector(selectModulesDesactives)
@@ -126,7 +129,10 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
     e.preventDefault()
     const raison = refus()
     setErreur(raison)
-    if (raison) return
+    if (raison) {
+      if (permissions.length > 0) champNom.current?.focus() // seul le nom est en cause
+      return
+    }
     if (touchees.length > 0) setAConfirmer(true)
     else enregistrer()
   }
@@ -152,21 +158,31 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <CardTitle>{modele ? `${titre}, à partir de « ${nomDuRole(modele.nom)} »` : titre}</CardTitle>
         {modifie && <Badge tone="warning">Modifié</Badge>}
+        {role && (
+          <p className="basis-full text-sm text-muted-foreground">
+            {role.users_count > 0 ? compteDesPorteurs(role) : 'Aucune personne ne porte ce rôle.'}
+          </p>
+        )}
       </div>
       <Form onSubmit={soumettre} className="gap-5">
         <div className="flex flex-col gap-1.5 sm:max-w-xs">
           <Label htmlFor="role-nom" required>Nom du rôle</Label>
-          <Input id="role-nom" autoFocus value={nom} placeholder="ex: Comptable, Magasinier…"
+          <Input id="role-nom" ref={champNom} autoFocus aria-describedby={erreur ? 'role-erreur' : undefined} value={nom} placeholder="ex: Comptable, Magasinier…"
             onChange={(e) => setNom(e.target.value)} />
         </div>
-        <Button type="button" variant="outline" size="sm" className="self-start" onClick={lectureSeule}>
-          <Eye /> Lecture seule
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button type="button" variant="outline" className="min-h-11" onClick={lectureSeule}><Eye /> Lecture seule</Button>
+          <p className="text-[13px] text-muted-foreground">Remplace les cases cochées : tout se voit, rien ne se modifie.</p>
+        </div>
         <DroitsDuRole groupes={groupes} permissions={permissions} onChange={basculer} onTout={toutDuDomaine} manques={manques} />
         <DroitsQuiManquent manques={manques} onAjouter={(codes) => toutDuDomaine(codes, true)} />
         <ApplicationsDuRole permissions={permissions} setPermissions={setPermissions} />
+        <section aria-label="Ce que ce rôle permet" className="flex flex-col gap-3">
+          <h3 className="font-display text-base font-semibold">Ce que ce rôle permet</h3>
+          <Resume permissions={permissions} />
+        </section>
         <RoleVoisin voisin={voisin} />
-        {erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>}
+        {erreur && <p id="role-erreur" role="alert" className="text-sm text-destructive">{erreur}</p>}
         {/* Collée au vrai bas de la zone qui défile : sans cela, la liste passait aussi dessous. */}
         <FormActions className="-bottom-8 max-sm:flex-row-reverse max-sm:[&>[type=submit]]:flex-1 max-md:bottom-[calc(-64px-max(0.9rem,env(safe-area-inset-bottom)))]">
           <Button type="button" variant="ghost" onClick={onFermer}>Annuler</Button>

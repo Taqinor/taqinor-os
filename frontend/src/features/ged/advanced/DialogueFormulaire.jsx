@@ -1,6 +1,7 @@
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Button, Dialog, DialogHeader, DialogTitle, DialogFooter,
 } from '../../../ui'
+import ContenuFenetre from '../ContenuFenetre'
 
 /* Coquille commune des dialogues de création GED (coffres, planifications,
    routages, tags, checklist, règles, rétention…) : titre, colonne de champs,
@@ -10,7 +11,7 @@ export default function DialogueFormulaire({
 }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>{titre}</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
           {children}
@@ -19,7 +20,7 @@ export default function DialogueFormulaire({
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button onClick={submit} disabled={saving}>{saving ? libelleEnCours : libelle}</Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

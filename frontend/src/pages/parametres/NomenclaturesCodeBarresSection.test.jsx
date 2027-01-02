@@ -92,3 +92,19 @@ describe('ZSTK12 — liste des nomenclatures', () => {
     }))
   })
 })
+
+describe('Nomenclatures — refus à la création', () => {
+  it('lit le refus sous le champ et garde la saisie', async () => {
+    stockApi.getNomenclaturesCodeBarres.mockResolvedValue({ data: [] })
+    stockApi.createNomenclatureCodeBarres.mockRejectedValue({
+      response: { status: 400, data: { nom: ['Ce nom est déjà pris.'] } },
+    })
+    wrap(<NomenclaturesCodeBarresSection />)
+    await screen.findByText('Aucune nomenclature')
+    const champ = screen.getByPlaceholderText('Nom de la nomenclature')
+    fireEvent.change(champ, { target: { value: 'GS1' } })
+    fireEvent.click(screen.getByRole('button', { name: /Créer/ }))
+    expect(await screen.findByTestId('erreur-nom')).toHaveTextContent('Ce nom est déjà pris.')
+    expect(champ).toHaveValue('GS1')
+  })
+})

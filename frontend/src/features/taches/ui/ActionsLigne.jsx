@@ -185,7 +185,7 @@ export function useActionsLigne({
     const vu = pris(quandAffiche(corps, item, aujourdhui), CHAMPS_QUAND)
     if (!estEnLigne()) {
       try {
-        await enfilerReport(item.id, corps)
+        await enfilerReport(item, corps)
       } catch (err) {
         annoncer(frenchError(err))
         return

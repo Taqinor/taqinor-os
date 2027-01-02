@@ -58,6 +58,19 @@ describe('ExportsPlanifiesSection (PACT123)', () => {
     expect(within(statut).getByText(/0 6 \* \* 1/)).toBeInTheDocument()
   })
 
+  it('un refus se lit sous son champ et la saisie reste', async () => {
+    const user = userEvent.setup()
+    mockGets([])
+    post.mockRejectedValue({ response: { status: 400, data: { cron: ['Planification non valide.'] } } })
+    renderAvecRole('admin')
+    const titre = await screen.findByPlaceholderText('Titre (ex. Ventes du mois vers le comptable)')
+    await user.type(titre, 'Ventes')
+    await user.type(screen.getByPlaceholderText('Jeu de données'), 'devis')
+    await user.click(screen.getByRole('button', { name: /Créer l'export/ }))
+    expect(await screen.findByTestId('erreur-cron')).toHaveTextContent('Planification non valide.')
+    expect(titre).toHaveValue('Ventes')
+  })
+
   it('crée un export complet sans jamais envoyer company', async () => {
     const user = userEvent.setup()
     mockGets([])

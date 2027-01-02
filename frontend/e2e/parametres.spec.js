@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test'
 
 test('E14: settings load, a change saves and is reflected', async ({ page }) => {
-  await page.goto('/parametres')
+  await page.goto('/parametres?onglet=societe')
   const email = page.locator('input[name="email"]')
   // The field only renders once the profile has loaded.
   await expect(email).toBeVisible({ timeout: 20_000 })

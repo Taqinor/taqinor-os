@@ -4,11 +4,12 @@ import { useState } from 'react'
 import { Folder, Loader2 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import {
-  Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, toast,
+  Button, Dialog, DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle, toast,
 } from '../../ui'
 import { annonceAnnulable } from '../../components/annonceAnnulable'
 import { toastSiMuet } from './listesGed'
 import { buildFolderTree, flattenVisible } from './tree.js'
+import ContenuFenetre from './ContenuFenetre'
 
 /** Déplace, ou dit pourquoi le serveur a refusé. */
 async function deplacer(doc, folder) {
@@ -41,7 +42,7 @@ export default function DeplacerDialog({ document: doc, folders, onClose, onDone
   }
   return (
     <Dialog open onOpenChange={(ouvert) => { if (!ouvert) onClose() }}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>Déplacer vers…</DialogTitle>
           <DialogDescription className="[overflow-wrap:anywhere]">{doc.nom}</DialogDescription>
@@ -60,7 +61,7 @@ export default function DeplacerDialog({ document: doc, folders, onClose, onDone
         <DialogFooter>
           <DialogClose asChild><Button type="button" variant="ghost">Annuler</Button></DialogClose>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

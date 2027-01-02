@@ -147,6 +147,8 @@ BEST_EFFORT = {
         ('paiement', 'apps.notifications.signals.notify'),
     'apps.notifications.traitees.facture_reglee':
         ('paiement', 'apps.notifications.traitees.classer'),
+    'apps.portail.receivers.fermer_tache_du_virement':
+        ('paiement', 'apps.portail.avis_virement.fermer_taches'),
     'apps.onboarding.receivers._complete_on_intervention_completed':
         ('intervention', 'apps.onboarding.receivers.completer_par_evenement'),
     # PEM4 — l'abonné générique de la prise en main, un par événement

@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import api from '../../api/axios'
-import { Button } from '../../ui'
+import { Button } from '../../ui/Button'
 import NoIndex from '../../components/NoIndex'
 
 export default function PublicBookingPage() {

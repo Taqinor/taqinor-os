@@ -49,7 +49,20 @@ describe('ClientDetailPanel — WIR17(b) : dossier documentaire', () => {
 
   it('SEM-04 — ouvrir un client montre ses pièces, sans passer par « Éditer »', async () => {
     renderPanel(client)
+    await userEvent.click(screen.getByRole('tab', { name: 'Pièces' }))
     expect(await screen.findByTestId('volet-pieces')).toHaveTextContent('crm.client 21')
+  })
+
+  it('MQ-5 — au téléphone, le pied ne garde que deux boutons ; les autres suivent le contenu', async () => {
+    const large = window.matchMedia
+    window.matchMedia = (q) => ({ matches: q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} })
+    try {
+      renderPanel(client)
+      const dossier = await screen.findByRole('button', { name: 'Voir dossier documentaire' })
+      expect(dossier.closest('.modal-body')).not.toBeNull()
+      const pied = screen.getByRole('button', { name: 'Fermer' }).closest('.modal-footer')
+      expect(pied.querySelectorAll('button')).toHaveLength(2)
+    } finally { window.matchMedia = large }
   })
 
   // AVIS335 (T2) — mesuré dans Chromium (modale 512 px) : le pied sans retour

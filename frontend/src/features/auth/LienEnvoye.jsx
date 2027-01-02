@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, Mail } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import motDePasseOublieApi from './motDePasseOublieApi'
-import { BoutonPrincipal, EcranSansSession } from './EcranSansSession'
+import { BoutonPrincipal, EcranSansSession, TitreAnnonce } from './EcranSansSession'
 import { dureeEnMots, refusDeDemande } from './refusConnexion'
 
 export function RetourConnexion() {
@@ -20,20 +20,18 @@ const ETAPES = [
 ]
 
 /** Les secondes qui restent, relues sur l'horloge (un onglet en veille reprend juste). */
-function Attente({ secondes }) {
+function Attente({ secondes, onFini }) {
   const [reste, setReste] = useState(secondes)
   useEffect(() => {
     const fin = Date.now() + secondes * 1000
     const minuterie = setInterval(() => {
       const r = Math.max(0, Math.ceil((fin - Date.now()) / 1000))
       setReste(r)
-      if (r === 0) clearInterval(minuterie)
+      if (r === 0) onFini()
     }, 1000)
     return () => clearInterval(minuterie)
-  }, [secondes])
-  return reste > 0
-    ? <span role="timer">Vous pourrez en demander un autre dans {dureeEnMots(reste)}.</span>
-    : 'Vous pouvez en demander un autre.'
+  }, [secondes, onFini])
+  return <p role="timer">Vous pourrez en demander un autre dans {dureeEnMots(reste)}.</p>
 }
 
 /** TR-16 — « Renvoyer le lien » : trop tôt, rien ne part et l'écran dit sur
@@ -42,6 +40,8 @@ function Renvoyer({ identifiant, premiere }) {
   const [reponse, setReponse] = useState(premiere.accepte ? null : premiere)
   const [refus, setRefus] = useState(null)
   const [essai, setEssai] = useState(0)
+  const [fini, setFini] = useState(false)
+  const finir = useCallback(() => setFini(true), [])
   const occupe = useRef(false)
 
   const renvoyer = async () => {
@@ -51,6 +51,7 @@ function Renvoyer({ identifiant, premiere }) {
     try {
       setReponse((await motDePasseOublieApi.demander(identifiant)).data)
       setEssai((n) => n + 1)
+      setFini(false)
     } catch (err) {
       setRefus(refusDeDemande(err))
     } finally {
@@ -61,13 +62,23 @@ function Renvoyer({ identifiant, premiere }) {
   let message = null
   if (refus) message = `${refus.titre} ${refus.suite || ''}`
   else if (reponse?.accepte) message = 'Un autre lien vient de partir, si le compte existe.'
+  else if (reponse && fini) message = 'Vous pouvez en demander un autre.'
   else if (reponse) {
-    message = <>Un lien a déjà été demandé. <Attente key={essai} secondes={reponse.renvoyer_dans_s} /></>
+    message = (
+      <>
+        Un lien a déjà été demandé.
+        <span className="sr-only"> Vous pourrez en demander un autre dans {dureeEnMots(reponse.renvoyer_dans_s)}.</span>
+      </>
+    )
   }
   return (
     <>
       <button type="button" className="cnx-second" onClick={renvoyer}>Renvoyer le lien</button>
       <p role="status">{message}</p>
+      {/* Hors de la zone annoncée, qui dit l'attente une fois : sinon chaque seconde serait lue à voix haute. */}
+      {!refus && !fini && reponse && !reponse.accepte && (
+        <Attente key={essai} secondes={reponse.renvoyer_dans_s} onFini={finir} />
+      )}
     </>
   )
 }
@@ -76,10 +87,8 @@ function Renvoyer({ identifiant, premiere }) {
     identique que le compte existe ou non. */
 export default function LienEnvoye({ demande, marque, onRevenir }) {
   const { identifiant } = demande
-  const titre = useRef(null)
-  useEffect(() => { titre.current?.focus() }, [])
   return (
-    <EcranSansSession pied={(
+    <EcranSansSession titre="Regardez vos courriels" pied={(
       <section className="cnx-rien" aria-label="Rien reçu">
         <h2>Rien reçu&nbsp;?</h2>
         <p>
@@ -91,8 +100,7 @@ export default function LienEnvoye({ demande, marque, onRevenir }) {
     )}>
       <RetourConnexion />
       <span className="cnx-tuile cnx-tuile--grande"><Mail size={30} aria-hidden="true" /></span>
-      {/* L'écran vient de changer : le curseur va au titre, lu à voix haute. */}
-      <h1 tabIndex={-1} ref={titre}>Regardez vos courriels</h1>
+      <TitreAnnonce>Regardez vos courriels</TitreAnnonce>
       <p className="cnx-texte">
         Si un compte existe pour <strong>{identifiant}</strong>, un lien vient de partir à
         l’adresse de ce compte.

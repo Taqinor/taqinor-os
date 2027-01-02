@@ -35,10 +35,12 @@ vi.mock('../../api/stockApi', () => ({
 import stockApi from '../../api/stockApi'
 import DonneesSection from './DonneesSection.jsx'
 
-function renderSection() {
+function renderSection({ avecDialogue = false } = {}) {
   return render(
     <MemoryRouter>
-      <ThemeProvider><DonneesSection /></ThemeProvider>
+      <ThemeProvider>
+        {avecDialogue ? <ConfirmProvider><DonneesSection /></ConfirmProvider> : <DonneesSection />}
+      </ThemeProvider>
     </MemoryRouter>,
   )
 }
@@ -251,6 +253,41 @@ describe('PV7 — fiches techniques (type_fiche, édition, PDF)', () => {
     })
   })
 
+  it.each([
+    ['Ne pas enregistrer', 0], ['Garder ma version', 1],
+  ])('fiche — bouton au premier changement ; conflit « %s » : %i écriture', async (reponse, ecritures) => {
+    const user = userEvent.setup()
+    stockApi.getFichesTechniques.mockResolvedValue({ data: [FICHE_MODULE] })
+    stockApi.getProduits.mockResolvedValue({ data: PRODUITS })
+    stockApi.updateFicheTechnique.mockResolvedValue({ data: {} })
+    renderSection({ avecDialogue: true })
+    await screen.findByText('Panneau X')
+    await user.click(screen.getByRole('button', { name: 'Modifier la fiche' }))
+    expect(screen.queryByRole('button', { name: 'Enregistrer les modifications' })).toBeNull()
+    // Un collègue a changé le même champ entre-temps.
+    stockApi.getFichesTechniques.mockResolvedValue({ data: [{ ...FICHE_MODULE, vmp_v: '40' }] })
+    const vmp = screen.getByPlaceholderText('Vmp (V)')
+    await user.clear(vmp)
+    await user.type(vmp, '43')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }))
+    const question = await screen.findByRole('alertdialog')
+    await user.click(within(question).getByRole('button', { name: reponse }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    await waitFor(() => expect(stockApi.updateFicheTechnique).toHaveBeenCalledTimes(ecritures))
+  })
+
+  it('un champ vidé dans la fiche est vidé au serveur, pas ignoré', async () => {
+    const user = userEvent.setup()
+    stockApi.getFichesTechniques.mockResolvedValue({ data: [FICHE_MODULE] })
+    stockApi.getProduits.mockResolvedValue({ data: PRODUITS })
+    stockApi.updateFicheTechnique.mockResolvedValue({ data: {} })
+    renderSection({ avecDialogue: true })
+    await user.click(await screen.findByRole('button', { name: 'Modifier la fiche' }))
+    await user.clear(screen.getByPlaceholderText('Vmp (V)'))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }))
+    await waitFor(() => expect(stockApi.updateFicheTechnique).toHaveBeenCalledWith(7, { vmp_v: null }))
+  })
+
   it('édite une fiche existante et enregistre les modifications (round-trip)', async () => {
     const user = userEvent.setup()
     stockApi.getFichesTechniques.mockResolvedValue({ data: [FICHE_MODULE] })
@@ -272,7 +309,8 @@ describe('PV7 — fiches techniques (type_fiche, édition, PDF)', () => {
     await waitFor(() => {
       expect(stockApi.updateFicheTechnique).toHaveBeenCalledWith(
         7,
-        expect.objectContaining({ produit: 3, type_fiche: 'module', vmp_v: '42' }),
+        // Seul le champ changé part.
+        { vmp_v: '42' },
       )
     })
   })
@@ -297,18 +335,22 @@ describe('PV7 — fiches techniques (type_fiche, édition, PDF)', () => {
     const source = screen.getByPlaceholderText('Source de la zone de serrage')
     expect(source).toHaveValue('notice Aiko, p. 12')
 
-    // Source effacée : refus du serveur affiché avec le libellé du champ.
+    // Source effacée : refus du serveur écrit sous son champ, saisie gardée.
     await user.clear(source)
+    const min = screen.getByPlaceholderText('Zone de serrage min (mm)')
+    await user.clear(min)
+    await user.type(min, '350')
     await user.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }))
     const alerte = await screen.findByRole('alert')
-    expect(alerte).toHaveTextContent('Source de la zone de serrage')
+    expect(alerte).toHaveTextContent('Zone de serrage saisie sans source.')
+    expect(source.parentElement).toContainElement(alerte)
+    expect(min).toHaveValue(350)
     const payload = stockApi.updateFicheTechnique.mock.calls[0][1]
-    expect(payload).toMatchObject({ serrage_min_mm: '345', serrage_max_mm: '415' })
-    // Un champ vide n'est jamais envoyé (ni 0, ni chaîne vide).
-    expect(payload).not.toHaveProperty('serrage_source')
+    // La source effacée part vide : c'est elle que le serveur refuse.
+    expect(payload).toEqual({ serrage_min_mm: '350', serrage_source: '' })
   })
 
-  it('ACAL571 — la source de serrage part quand elle est remplie ; un min/max vidé ne part jamais', async () => {
+  it('ACAL571 — la source de serrage part quand elle est remplie ; un min/max vidé part sans valeur, jamais 0', async () => {
     const user = userEvent.setup()
     stockApi.getFichesTechniques.mockResolvedValue({
       data: [{ ...FICHE_MODULE, serrage_min_mm: 345, serrage_max_mm: 415,
@@ -322,12 +364,12 @@ describe('PV7 — fiches techniques (type_fiche, édition, PDF)', () => {
     await user.click(screen.getByRole('button', { name: 'Modifier la fiche' }))
     await user.clear(screen.getByPlaceholderText('Zone de serrage min (mm)'))
     await user.clear(screen.getByPlaceholderText('Zone de serrage max (mm)'))
+    await user.type(screen.getByPlaceholderText('Source de la zone de serrage'), ' bis')
     await user.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }))
     await waitFor(() => expect(stockApi.updateFicheTechnique).toHaveBeenCalled())
     const payload = stockApi.updateFicheTechnique.mock.calls[0][1]
-    expect(payload).toHaveProperty('serrage_source', 'notice Aiko, p. 12')
-    expect(payload).not.toHaveProperty('serrage_min_mm')
-    expect(payload).not.toHaveProperty('serrage_max_mm')
+    expect(payload).toHaveProperty('serrage_source', 'notice Aiko, p. 12 bis')
+    expect(payload).toMatchObject({ serrage_min_mm: null, serrage_max_mm: null })
   })
 })
 

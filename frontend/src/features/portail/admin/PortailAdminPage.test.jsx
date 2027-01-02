@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router-dom'
    (`apps/portail/tests/test_bur_roles.py::test_bur1_ce_que_chaque_role_lit`). */
 vi.mock('./ComptesPortailAdmin', () => ({ default: () => 'écran comptes' }))
 vi.mock('./LiensEnvoyesAdmin', () => ({ default: () => 'écran liens' }))
+vi.mock('./ActiviteClientsAdmin', () => ({ default: () => 'écran activité' }))
 vi.mock('./AcceptationsDevisPortailAdmin', () => ({ default: () => 'écran acceptations' }))
 vi.mock('./PaiementsFacturePortailAdmin', () => ({ default: () => 'écran paiements' }))
 vi.mock('./DocumentsClientPortailAdmin', () => ({ default: () => 'écran documents' }))
@@ -20,7 +21,7 @@ const ouvrir = (auth, onglet = '') => render(
     <MemoryRouter initialEntries={[`/portail/administration${onglet && `?onglet=${onglet}`}`]}><PortailAdminPage /></MemoryRouter>
   </Provider>)
 const onglets = () => screen.queryAllByRole('tab').map((t) => t.textContent)
-const TOUS = ["Comptes d'accès", 'Liens envoyés', 'Acceptations de devis', 'Paiements de facture',
+const TOUS = ["Comptes d'accès", 'Liens envoyés', 'Activité des clients', 'Acceptations de devis', 'Paiements de facture',
   'Documents client', 'Jalons de chantier', 'Demandes de ticket']
 
 afterEach(cleanup)

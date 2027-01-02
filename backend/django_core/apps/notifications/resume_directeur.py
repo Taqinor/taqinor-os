@@ -58,6 +58,15 @@ def va_au_resume(user, event_type, company, reason=''):
             and not regle_de_routage_active(company, event_type))
 
 
+def deja_parti_sans_cloche(user, objet):
+    """Cloche coupée : aucune ligne ne dit que le récapitulatif ``objet`` est
+    parti. Une tâche rejouée le renverrait."""
+    from .services import resolve_prefs
+    from .silence import deja_fait
+    return not resolve_prefs(user, EventType.DIGEST)['in_app'] \
+        and deja_fait(f'recapitulatif:{user.pk}:{objet}')
+
+
 def en_attente(user, company):
     from .models import Notification
     return Notification.objects.filter(
@@ -90,10 +99,11 @@ def destinataires_en_attente(company):
     """Les comptes actifs qui ont des lignes masquées : leur résumé part même
     si une règle de routage réserve le récapitulatif à quelqu'un d'autre."""
     from django.contrib.auth import get_user_model
-    return list(get_user_model().objects.filter(
+    from .selectors import sans_acces_termine
+    return list(sans_acces_termine(get_user_model().objects.filter(
         is_active=True, notifications__company=company,
         notifications__au_resume=True,
-        notifications__programmee_pour__isnull=False).distinct())
+        notifications__programmee_pour__isnull=False).distinct()))
 
 
 def lignes_du_resume(attente):

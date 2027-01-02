@@ -10,6 +10,12 @@ import { test, expect } from '@playwright/test'
 import { creerTaches, jourServeur, lireTache, ouvrirEcran, reinitialiser, titreUnique } from './taches-aides'
 
 const IPHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
+const plusJours = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
+/** Le lundi de la semaine SUIVANTE (serveur) : sept jours à venir, sans ligne « maintenant ». */
+async function lundiProchain(page) {
+  const jour = await jourServeur(page)
+  return plusJours(jour, 7 - ((new Date(`${jour}T00:00:00Z`).getUTCDay() + 6) % 7))
+}
 const BUREAU = { viewport: { width: 1440, height: 900 } }
 
 test.describe('Tâches — l\'Agenda sur iPhone (tactile)', () => {
@@ -48,6 +54,28 @@ test.describe('Tâches — l\'Agenda sur iPhone (tactile)', () => {
     const boite = await libelle.boundingBox()
     expect(boite.height, 'une seule ligne de 0,75 rem').toBeLessThan(24)
     expect(boite.x, 'dans la gouttière, jamais hors de l\'écran').toBeGreaterThanOrEqual(0)
+  })
+
+  test('§2.8 — tenir un bloc au doigt le choisit, le créneau touché ensuite le déplace, puis sa durée se touche', async ({ page }) => {
+    await reinitialiser(page)
+    const jour = await jourServeur(page)
+    const titre = titreUnique('Passer chez le fournisseur')
+    const [tache] = await creerTaches(page, [titre], { jour_prevu: jour, heure_debut: '10:00', estimation_minutes: 60 })
+    await ouvrirEcran(page, `/taches/agenda?vue=jour&jour=${jour}`, 'agenda')
+    const bloc = page.locator(`[data-bloc="${tache.id}"]`)
+    await bloc.scrollIntoViewIfNeeded()
+    const b = await bloc.boundingBox()
+    const cdp = await page.context().newCDPSession(page)
+    const doigt = [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }]
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: doigt })
+    // le bandeau paraît quand l'appui long est reconnu, doigt encore posé : c'est lui qu'on attend avant de lever
+    await expect(page.getByText(`Touche un créneau pour déplacer ${titre}`)).toBeVisible()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(page.getByText(`Touche un créneau pour déplacer ${titre}`)).toBeVisible()
+    await page.getByRole('button', { name: 'Placer à 13:00' }).tap()
+    await expect.poll(async () => (await lireTache(page, tache.id)).heure_debut).toMatch(/^13:00/)
+    await page.getByRole('group', { name: `Durée de ${titre}` }).getByRole('radio', { name: '2 h' }).tap()
+    await expect.poll(async () => (await lireTache(page, tache.id)).estimation_minutes).toBe(120)
   })
 })
 
@@ -163,5 +191,58 @@ test.describe('Tâches — l\'Agenda au bureau', () => {
     await page.getByRole('button', { name: new RegExp(titre) }).first().click() // dans « À placer »
     const arrets = await page.evaluate(() => document.querySelectorAll('.grille-agenda .ag-creneau-vide:not([tabindex="-1"])').length)
     expect(arrets, 'un seul arrêt de Tab dans la grille').toBe(1)
+  })
+
+  /** Glisse `de` vers `vers` à la souris réelle (le glisser natif du navigateur), lâché à `y` px du haut de la cible. */
+  const glisser = (de, vers, y) => de.dragTo(vers, { sourcePosition: { x: 30, y: 8 }, targetPosition: { x: 40, y } })
+
+  test('§1.7 / TT-62 — Semaine à la souris : changer de jour et d\'heure, tirer le bas, passer « Toute la journée » et en revenir', async ({ page }) => {
+    await reinitialiser(page)
+    const lundi = await lundiProchain(page)
+    const [mardi, mercredi] = [plusJours(lundi, 1), plusJours(lundi, 2)]
+    const [tache] = await creerTaches(page, [titreUnique('Monter la structure')], { jour_prevu: mardi, heure_debut: '10:00', estimation_minutes: 60 })
+    await ouvrirEcran(page, `/taches/agenda?vue=semaine&jour=${lundi}`, 'agenda')
+    const bloc = page.locator(`.semaine [data-bloc="${tache.id}"]`)
+    const colonne = page.locator(`.semaine .ag-colonne[data-jour="${mercredi}"]`)
+    await expect(bloc).toBeVisible()
+    const heure = await colonne.evaluate((c) => c.getBoundingClientRect().height / 14)
+    await glisser(bloc, colonne, heure * 5 + 8) // 07:00 + 5 h
+    await expect.poll(async () => { const t = await lireTache(page, tache.id); return `${t.jour_prevu} ${t.heure_debut?.slice(0, 5)}` }).toBe(`${mercredi} 12:00`)
+
+    await expect(page.getByText('Placée à 12:00').first()).toBeVisible()
+    const b = await bloc.boundingBox()
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height - 3)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height - 3 + heure, { steps: 6 })
+    await expect(bloc.locator('.ag-etirer')).toHaveAttribute('data-duree', '2 h')
+    await page.mouse.up()
+    await expect.poll(async () => (await lireTache(page, tache.id)).estimation_minutes).toBe(120)
+    expect((await bloc.boundingBox()).height, 'le bloc garde sa nouvelle hauteur').toBeGreaterThan(b.height + heure * 0.9)
+
+    const caseJeudi = page.locator(`.semaine [data-journee="${plusJours(lundi, 3)}"]`)
+    await glisser(bloc, caseJeudi, 8)
+    await expect.poll(async () => { const t = await lireTache(page, tache.id); return `${t.jour_prevu} ${t.heure_debut}` }).toBe(`${plusJours(lundi, 3)} null`)
+    await expect(bloc).toHaveCount(0)
+    await caseJeudi.locator('.ag-tj-tache').dragTo(colonne.locator('.ag-creneau-vide[data-m="540"]')) // visible sans défiler
+    await expect.poll(async () => { const t = await lireTache(page, tache.id); return `${t.jour_prevu} ${t.heure_debut?.slice(0, 5)} ${t.estimation_minutes}` })
+      .toBe(`${mercredi} 09:00 120`)
+  })
+
+  test('une tâche qui passe minuit : sa suite le lendemain, dite dans « Toute la journée » ; glissée, elle garde sa durée', async ({ page }) => {
+    await reinitialiser(page)
+    const lundi = await lundiProchain(page)
+    const [mardi, mercredi] = [plusJours(lundi, 1), plusJours(lundi, 2)]
+    const titre = titreUnique('Basculer le serveur')
+    const [tache] = await creerTaches(page, [titre], { jour_prevu: mardi, heure_debut: '23:00', estimation_minutes: 120 })
+    await ouvrirEcran(page, `/taches/agenda?vue=semaine&jour=${lundi}`, 'agenda')
+    await expect(page.locator(`.semaine [data-journee="${mercredi}"]`).getByText(`${titre} · jusqu'à 01:00`)).toBeVisible()
+    const bloc = page.locator(`.semaine .ag-colonne[data-jour="${mardi}"] [data-bloc="${tache.id}"]`)
+    await bloc.scrollIntoViewIfNeeded()
+    const colonne = page.locator(`.semaine .ag-colonne[data-jour="${mercredi}"]`)
+    const heure = await colonne.evaluate((c) => c.getBoundingClientRect().height / 17) // la grille va de 07:00 à 24:00
+    await glisser(bloc, colonne, heure * 15 + 8)
+    await expect.poll(async () => { const t = await lireTache(page, tache.id); return `${t.jour_prevu} ${t.heure_debut?.slice(0, 5)} ${t.estimation_minutes}` })
+      .toBe(`${mercredi} 22:00 120`)
+    await expect(page.locator(`.semaine [data-journee="${plusJours(lundi, 3)}"]`).getByText(titre)).toHaveCount(0) // finie à minuit pile
   })
 })

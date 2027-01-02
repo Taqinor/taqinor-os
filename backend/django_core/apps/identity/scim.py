@@ -301,7 +301,7 @@ class ScimUserDetailView(APIView):
         if fields:
             user.save(update_fields=list(set(fields)))
         if 'active' in body and was_active != active:
-            tracer_acces(user, active, "Compte actif, changé par l'annuaire de la société", acteur=None)
+            tracer_acces(user, active, "Accès au compte, changé par l'annuaire de la société", acteur=None)
         return Response(scim_user_repr(user, request),
                         content_type='application/scim+json')
 

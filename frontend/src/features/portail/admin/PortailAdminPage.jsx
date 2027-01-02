@@ -20,11 +20,13 @@ import DocumentsClientPortailAdmin from './DocumentsClientPortailAdmin'
 import JalonsChantierPortailAdmin from './JalonsChantierPortailAdmin'
 import DemandesTicketPortailAdmin from './DemandesTicketPortailAdmin'
 import LiensEnvoyesAdmin from './LiensEnvoyesAdmin'
+import ActiviteClientsAdmin from './ActiviteClientsAdmin'
 import { ongletsPermis } from './ongletsPermis'
 
 const ONGLETS = {
   comptes: { nom: "Comptes d'accès", Ecran: ComptesPortailAdmin },
   'liens-envoyes': { nom: 'Liens envoyés', Ecran: LiensEnvoyesAdmin },
+  activite: { nom: 'Activité des clients', Ecran: ActiviteClientsAdmin },
   'acceptations-devis': { nom: 'Acceptations de devis', Ecran: AcceptationsDevisPortailAdmin },
   'paiements-facture': { nom: 'Paiements de facture', Ecran: PaiementsFacturePortailAdmin },
   'documents-client': { nom: 'Documents client', Ecran: DocumentsClientPortailAdmin },

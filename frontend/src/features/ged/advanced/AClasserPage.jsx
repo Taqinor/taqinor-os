@@ -19,7 +19,7 @@ function Fichier({ doc }) {
   return (
     <span className="grid min-w-0">
       {doc.url
-        ? <ExternalLink href={doc.url} className="text-left font-medium hover:underline"><NomDeFichier nom={doc.nom} /></ExternalLink>
+        ? <ExternalLink href={doc.url} className="text-left font-medium hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center"><NomDeFichier nom={doc.nom} /></ExternalLink>
         : <NomDeFichier nom={doc.nom} />}
       <span className="text-xs text-muted-foreground">
         {[doc.auteur, formatDate(doc.date)].filter(Boolean).join(' · ')}
@@ -29,6 +29,7 @@ function Fichier({ doc }) {
 }
 
 function Propositions({ doc, occupe, onRelier, onChercher }) {
+  const autre = doc.propositions.length ? 'Une autre fiche' : 'Chercher la fiche'
   return (
     <span className="flex flex-wrap gap-2">
       {doc.propositions.map((fiche) => (
@@ -38,9 +39,9 @@ function Propositions({ doc, occupe, onRelier, onChercher }) {
           <Link2 className="size-4" aria-hidden="true" /> {fiche.libelle}
         </Button>
       ))}
-      <Button size="sm" variant="ghost" disabled={occupe} aria-label={`Chercher une fiche pour ${doc.nom}`}
+      <Button size="sm" variant="ghost" disabled={occupe} aria-label={`${autre} pour ${doc.nom}`}
         onClick={() => onChercher(doc)}>
-        <Search className="size-4" aria-hidden="true" /> {doc.propositions.length ? 'Une autre fiche' : 'Chercher la fiche'}
+        <Search className="size-4" aria-hidden="true" /> {autre}
       </Button>
     </span>
   )

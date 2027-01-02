@@ -516,6 +516,55 @@ function budgetForChunk(fileName) {
   return PER_CHUNK_BUDGET_KB
 }
 
+// POI-2 (02/01/2027) — premier chargement d'un lien envoyé au client (client.html) : scripts + styles que
+// le navigateur télécharge avant d'afficher la page la plus lourde. Mesuré de 206 à 238 Ko gzip (contre
+// environ 1 490 avant, quand le lien ouvrait toute l'application). Une page qui dépasse ne lève pas ce plafond :
+// elle charge sa partie lourde à la demande (`lazy`).
+export const CLIENT_BUDGET_KB = 250
+
+/** Tous les morceaux qu'un fichier tire avec lui par import STATIQUE (lui compris). */
+function fermetureStatique(assetsDir, racines) {
+  const vus = new Set()
+  const aLire = [...racines]
+  while (aLire.length) {
+    const nom = aLire.pop()
+    if (vus.has(nom) || !existsSync(path.join(assetsDir, nom))) continue
+    vus.add(nom)
+    if (!nom.endsWith('.js')) continue
+    const code = readFileSync(path.join(assetsDir, nom), 'utf8')
+    for (const m of code.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([^"']+\.js)["']/g)) aLire.push(m[1])
+  }
+  return vus
+}
+
+/** POI-2 — poids du premier écran de chaque page de client.html ; `null` si le build n'en a pas. */
+export function checkClientFirstLoad(distDir) {
+  const page = path.join(distDir, 'client.html')
+  if (!existsSync(page)) return null
+  const assetsDir = path.join(distDir, 'assets')
+  const html = readFileSync(page, 'utf8')
+  const communs = [...html.matchAll(/(?:src|href)="\/assets\/([^"]+)"/g)].map((m) => m[1])
+  const table = JSON.parse(html.match(/<script>(\[\[.*?\]\]\])\.forEach/)?.[1] || '[["(entrée)",[]]]')
+  const violations = []
+  // POI-3 — une feuille de styles avant « Chargement de votre page… » retient ce premier texte (0,6 s contre 3,9 s).
+  const feuille = html.indexOf('rel="stylesheet"')
+  if (feuille !== -1 && feuille < html.indexOf('id="root"')) {
+    violations.push('  - client.html : une feuille de styles précède « Chargement de votre page… » et retient le premier texte')
+  }
+  const pages = table.map(([adresse, fichiers]) => {
+    const tous = fermetureStatique(assetsDir, [...communs, ...fichiers.map((f) => f.replace('assets/', ''))])
+    const kb = [...tous].reduce((somme, f) => somme + gzipSizeKb(path.join(assetsDir, f)), 0)
+    if (kb > CLIENT_BUDGET_KB) {
+      violations.push(`  - lien client ${adresse} : ${kb.toFixed(1)} Ko (gzip) > budget ${CLIENT_BUDGET_KB} Ko`)
+    }
+    for (const lourd of [...tous].filter((f) => HEAVY_VENDOR_CHUNK_NAMES.some((n) => f.startsWith(`${n}-`) && n !== 'datatable'))) {
+      violations.push(`  - lien client ${adresse} : télécharge ${lourd}`)
+    }
+    return { adresse, kb }
+  })
+  return { pages, violations }
+}
+
 export function checkBundleBudget(distDir) {
   const assetsDir = path.join(distDir, 'assets')
   if (!existsSync(assetsDir)) {
@@ -565,8 +614,10 @@ export function checkBundleBudget(distDir) {
   }
   const { violations: preloadViolations, preloadCount } = checkModulePreloads(distDir)
   violations.push(...preloadViolations)
+  const client = checkClientFirstLoad(distDir)
+  if (client) violations.push(...client.violations)
 
-  return { violations, totalKb, perFile, chunkCount, preloadCount }
+  return { violations, totalKb, perFile, chunkCount, preloadCount, client }
 }
 
 function main() {
@@ -593,6 +644,10 @@ function main() {
     `[check_bundle_budget] Chunks: ${result.chunkCount} (plafond ${MAX_CHUNK_COUNT}) · `
     + `modulepreload index.html: ${result.preloadCount}`,
   )
+
+  for (const { adresse, kb } of result.client?.pages ?? []) {
+    console.log(`[check_bundle_budget] Lien client ${adresse} : ${kb.toFixed(1)} Ko (budget ${CLIENT_BUDGET_KB} Ko)`)
+  }
 
   if (result.violations.length > 0) {
     console.error('\n[check_bundle_budget] BUDGET DÉPASSÉ :')
