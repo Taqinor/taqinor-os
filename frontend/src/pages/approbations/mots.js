@@ -17,6 +17,16 @@ export const CIBLE_TELEPHONE = 'max-md:min-h-12'
 // sa taille, c'est sa zone de toucher, invisible, qui s'agrandit.
 export const CASE_TACTILE = "relative min-h-0 after:absolute after:-inset-3.5 after:content-['']"
 
+// Les champs qu'un type de demande sait nommer (les clés du serveur), et leur saisie.
+export const CHAMPS_COMMUNS = {
+  montant: { libelle: 'Montant (MAD)', saisie: { inputMode: 'decimal' } },
+  tiers: { libelle: 'Fournisseur ou personne' },
+  date_debut: { libelle: 'Date de début', saisie: { type: 'date' } },
+  date_fin: { libelle: 'Date de fin', saisie: { type: 'date' } },
+  quantite: { libelle: 'Quantité', saisie: { inputMode: 'decimal' } },
+  reference: { libelle: 'Référence' },
+}
+
 export const cleDe = (r) => `${r.source}-${r.id}`
 export const titreDe = (r) => r.libelle || `#${r.id}`
 export const aUnMontant = (r) => r.montant !== null && r.montant !== undefined && r.montant !== ''

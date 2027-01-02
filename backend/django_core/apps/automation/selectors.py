@@ -131,13 +131,20 @@ def demandes_libres_demandees(user):
 
 
 def champs_de_la_demande(req):
-    """``(clé, libellé, valeur)`` de ce que le demandeur a rempli, dans
-    l'ordre du formulaire ; une clé hors du formulaire n'est pas servie."""
+    """``(clé, libellé, valeur)`` de ce que le demandeur a rempli : les champs
+    communs d'abord, puis ceux que la société a nommés sur le type (« motif »).
+    Une clé hors du formulaire n'est pas servie."""
     from .models import ApprovalFieldKey
 
     payload = req.payload if isinstance(req.payload, dict) else {}
-    return [(cle, str(ApprovalFieldKey(cle).label), payload[cle])
-            for cle in ApprovalFieldKey.values
+    type_ = req.request_type
+    propres = [cle for cle in dict.fromkeys([
+        *(type_.champs_requis or []), *(type_.champs_optionnels or []),
+        *(type_.champs_config or {})]) if cle not in ApprovalFieldKey.values]
+    libelles = [(cle, str(ApprovalFieldKey(cle).label))
+                for cle in ApprovalFieldKey.values]
+    libelles += [(cle, cle[:1].upper() + cle[1:]) for cle in propres]
+    return [(cle, libelle, payload[cle]) for cle, libelle in libelles
             if payload.get(cle) not in (None, '', [], {})]
 
 

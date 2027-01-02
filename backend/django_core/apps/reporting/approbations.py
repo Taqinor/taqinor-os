@@ -92,8 +92,10 @@ def _ligne_automation(approval):
 def _montant_demande(payload):
     """Le montant écrit par le demandeur, ou ``None`` s'il n'y en a pas de
     lisible (champ libre du formulaire)."""
+    # « 1 250,50 », comme on l'écrit en français.
+    texte = ''.join(str((payload or {}).get('montant')).split())
     try:
-        montant = Decimal(str((payload or {}).get('montant')))
+        montant = Decimal(texte.replace(',', '.'))
     except InvalidOperation:
         return None
     return montant if montant.is_finite() else None

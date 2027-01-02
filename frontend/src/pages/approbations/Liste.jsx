@@ -60,7 +60,7 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, onOuvrir, raison }) {
           </span>
         </div>
         {aUnMontant(r) && (
-          <span className="text-right text-base font-semibold tabular-nums">{formatMAD(r.montant)}</span>
+          <span className="whitespace-nowrap text-right text-base font-semibold tabular-nums">{formatMAD(r.montant)}</span>
         )}
         {decidable(r) ? (
           <div className="flex justify-end gap-2 max-md:w-full max-md:[&>button]:flex-1">

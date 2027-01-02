@@ -56,7 +56,7 @@ export default function Decidees() {
                   <span className="text-sm text-muted-foreground">{detail}</span>
                 </span>
                 {aUnMontant(r) && (
-                  <span className="font-semibold tabular-nums">{formatMAD(r.montant)}</span>
+                  <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">{formatMAD(r.montant)}</span>
                 )}
               </Card>
             </li>

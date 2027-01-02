@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Inbox, Plus, Trash2 } from 'lucide-react'
 import automationApi from '../../api/automationApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import {
-  Badge, Button, Card, EmptyState, Input, Label, Select, SelectTrigger, SelectValue,
+  Badge, Button, Card, Checkbox, EmptyState, Input, Label, Select, SelectTrigger, SelectValue,
   SelectContent, SelectItem, Spinner, toast,
 } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
@@ -13,7 +13,7 @@ import { formatMAD } from '../../lib/format'
 import useVue from './useVue'
 import { EchecChargement } from './commun'
 import {
-  SOURCE_LABELS, CIBLE_TELEPHONE, aUnMontant, cleDe, jourEnMots, nomDe, titreDe,
+  SOURCE_LABELS, CASE_TACTILE, CHAMPS_COMMUNS, CIBLE_TELEPHONE, aUnMontant, cleDe, jourEnMots, nomDe, titreDe,
 } from './mots'
 
 /* Onglet « Mes demandes » : où en est chacune de MES demandes (`?vue=mes_demandes`),
@@ -39,6 +39,31 @@ function phraseEtat(r) {
   return attend.length
     ? `En attente · attend la décision de ${attend.join(', ')}`
     : 'En attente'
+}
+
+// Un champ de la demande : son nom en clair, et la saisie qui lui va.
+function Champ({ cle, valeur, requis, onChange }) {
+  const id = useId()
+  const commun = CHAMPS_COMMUNS[cle]
+  const libelle = commun?.libelle || cle.charAt(0).toUpperCase() + cle.slice(1)
+  return (
+    <div>
+      <Label htmlFor={id} required={requis}>{libelle}</Label>
+      <Input id={id} {...commun?.saisie} value={valeur ?? ''} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  )
+}
+
+// Les champs d'un type, obligatoires d'abord ; un champ masqué ne se demande pas.
+function champsDe(type) {
+  const reglages = type?.champs_config || {}
+  const requis = new Set([...(type?.champs_requis || []),
+    ...Object.keys(reglages).filter((c) => reglages[c] === 'requis')])
+  const autres = [...(type?.champs_optionnels || []),
+    ...Object.keys(reglages).filter((c) => reglages[c] === 'optionnel')]
+  return [...new Set([...requis, ...autres])]
+    .filter((c) => requis.has(c) || reglages[c] !== 'masque')
+    .map((cle) => ({ cle, requis: requis.has(cle) }))
 }
 
 // (a) Soumettre une demande libre ; les types sont ceux de la société.
@@ -101,15 +126,9 @@ function NouvelleDemande({ onFermer, onEnvoyee }) {
               </SelectContent>
             </Select>
           </div>
-          {(selectedType?.champs_requis || []).map((champ) => (
-            <div key={champ}>
-              <Label>{champ}</Label>
-              <Input
-                aria-label={champ}
-                value={demValues[champ] || ''}
-                onChange={(e) => setDemValues((v) => ({ ...v, [champ]: e.target.value }))}
-              />
-            </div>
+          {champsDe(selectedType).map(({ cle, requis }) => (
+            <Champ key={cle} cle={cle} requis={requis} valeur={demValues[cle]}
+                   onChange={(valeur) => setDemValues((v) => ({ ...v, [cle]: valeur }))} />
           ))}
         </div>
       )}
@@ -158,28 +177,24 @@ function Completer({ demande, onFermer, onEnvoyee }) {
             Aucun champ à corriger — renvoyer relance simplement la demande.
           </p>
         ) : Object.keys(resoumettreState.values).map((champ) => (
-          <div key={champ}>
-            <Label>{champ}</Label>
-            <Input
-              aria-label={champ}
-              value={resoumettreState.values[champ] ?? ''}
-              onChange={(e) => setResoumettreState((s) => ({
-                ...s, values: { ...s.values, [champ]: e.target.value },
-              }))}
-            />
-          </div>
+          <Champ key={champ} cle={champ} valeur={resoumettreState.values[champ]}
+                 onChange={(valeur) => setResoumettreState((s) => ({
+                   ...s, values: { ...s.values, [champ]: valeur },
+                 }))} />
         ))}
       </div>
     </ResponsiveDialog>
   )
 }
 
+const TYPE_VIDE = { nom: '', communs: [], autres: '', palier: 'responsable' }
+
 // (b) Administrateur : définir et supprimer les types de demande.
 function TypesDeDemande() {
   const { confirmDelete } = useConfirmDialog()
   const [types, setTypes] = useState([])
   const [busy, setBusy] = useState(false)
-  const [typeForm, setTypeForm] = useState({ nom: '', champs: '', palier: 'responsable' })
+  const [typeForm, setTypeForm] = useState(TYPE_VIDE)
 
   const load = () => toutes(automationApi.getApprovalRequestTypes)
     .then((t) => setTypes(liste(t)))
@@ -190,7 +205,8 @@ function TypesDeDemande() {
     if (!typeForm.nom.trim()) { toast.error('Nom du type requis.'); return }
     setBusy(true)
     try {
-      const champs_requis = typeForm.champs.split(',').map((c) => c.trim()).filter(Boolean)
+      const champs_requis = [...new Set([
+        ...typeForm.communs, ...typeForm.autres.split(',').map((c) => c.trim()).filter(Boolean)])]
       await automationApi.saveApprovalRequestType(null, {
         nom: typeForm.nom.trim(),
         champs_requis,
@@ -198,7 +214,7 @@ function TypesDeDemande() {
         enabled: true,
       })
       toast.success('Type créé.')
-      setTypeForm({ nom: '', champs: '', palier: 'responsable' })
+      setTypeForm(TYPE_VIDE)
       load()
     } catch (err) { toast.error(err?.response?.data?.detail || 'Création impossible.') }
     finally { setBusy(false) }
@@ -226,14 +242,9 @@ function TypesDeDemande() {
       <h3 className="text-sm font-semibold">Types de demande (administrateur)</h3>
       <div className="flex flex-wrap items-end gap-2">
         <div>
-          <Label>Nom</Label>
-          <Input value={typeForm.nom} placeholder="Note de frais"
+          <Label htmlFor="type-nom">Nom</Label>
+          <Input id="type-nom" value={typeForm.nom} placeholder="Note de frais"
                  onChange={(e) => setTypeForm((f) => ({ ...f, nom: e.target.value }))} />
-        </div>
-        <div>
-          <Label>Champs requis (séparés par des virgules)</Label>
-          <Input value={typeForm.champs} placeholder="montant, motif"
-                 onChange={(e) => setTypeForm((f) => ({ ...f, champs: e.target.value }))} />
         </div>
         <div>
           <Label>Qui décide</Label>
@@ -245,8 +256,27 @@ function TypesDeDemande() {
             </SelectContent>
           </Select>
         </div>
-        <Button type="button" onClick={creerType} disabled={busy}>Créer le type</Button>
       </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">Ce que la personne doit remplir</legend>
+        <div className="flex flex-wrap gap-x-5 gap-y-3">
+          {Object.entries(CHAMPS_COMMUNS).map(([cle, { libelle }]) => (
+            <label key={cle} className="flex items-center gap-2 text-sm">
+              <Checkbox className={CASE_TACTILE} checked={typeForm.communs.includes(cle)}
+                        onCheckedChange={(oui) => setTypeForm((f) => ({
+                          ...f, communs: oui ? [...f.communs, cle] : f.communs.filter((c) => c !== cle),
+                        }))} />
+              {libelle}
+            </label>
+          ))}
+        </div>
+        <div className="max-w-sm">
+          <Label htmlFor="type-autres-champs">Autres champs, séparés par des virgules</Label>
+          <Input id="type-autres-champs" value={typeForm.autres} placeholder="Motif, destination"
+                 onChange={(e) => setTypeForm((f) => ({ ...f, autres: e.target.value }))} />
+        </div>
+      </fieldset>
+      <Button type="button" onClick={creerType} disabled={busy}>Créer le type</Button>
       {types.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {types.map((t) => (
@@ -321,7 +351,7 @@ export default function MesDemandes() {
                     </span>
                   </span>
                   {aUnMontant(r) && (
-                    <span className="font-semibold tabular-nums">{formatMAD(r.montant)}</span>
+                    <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">{formatMAD(r.montant)}</span>
                   )}
                 </div>
                 <div className="flex flex-col gap-1 border-t border-border pt-2 text-sm">

@@ -1457,13 +1457,16 @@ class TestDroitEgalDecision(RolesBase):
             company=self.company, demandeur=self.tiers,
             request_type=ApprovalRequestType.objects.create(
                 company=self.company, nom='Note de frais',
+                champs_requis=['montant', 'motif'],
                 palier_approbateur='responsable'),
-            payload={'montant': '450', 'tiers': 'Hôtel Atlas',
-                     'reference': 'F-12'})
+            payload={'montant': '1 250,50', 'tiers': 'Hôtel Atlas',
+                     'reference': 'F-12', 'motif': 'Salon de Rabat',
+                     'hors_formulaire': 'x'})
         (it,) = [it for it in self._api(self.comptes['Responsable']).get(
             self._url()).data['items'] if it['source'] == 'demande_libre']
         self.assertEqual(it['demandeur'], 'Salma Chraibi')
-        self.assertEqual(it['detail'], 'Hôtel Atlas · Référence : F-12')
+        self.assertEqual(str(it['montant']), '1250.50')
+        self.assertEqual(it['detail'], 'Hôtel Atlas · Référence : F-12 · Motif : Salon de Rabat')
 
     def test_formulaire_incomplet_se_dit_sans_cacher_l_etape(self):
         from core.models import FormulaireDefinition

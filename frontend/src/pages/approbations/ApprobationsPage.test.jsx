@@ -670,6 +670,39 @@ describe('ApprobationsPage — L5 H4/H6 quatre onglets et boutons selon le droit
     expect(screen.queryByRole('checkbox', { name: 'Choisir Congé exceptionnel' })).toBeNull()
   })
 
+  it('« Nouvelle demande » nomme les champs, demande les facultatifs, tait les masqués', async () => {
+    automationApi.getApprovalRequestTypes.mockResolvedValueOnce({ data: { results: [] } })
+    automationApi.getApprovalRequestTypes.mockResolvedValueOnce({ data: { results: [{
+      id: 4, nom: 'Congé', enabled: true, champs_requis: ['date_debut', 'motif'],
+      champs_optionnels: ['tiers', 'quantite'], champs_config: { quantite: 'masque' } }] } })
+    automationApi.createApprovalRequest.mockResolvedValue({ data: {} })
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Mes demandes' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle demande' }))
+    const boite = within(await screen.findByRole('dialog'))
+    fireEvent.change(await boite.findByRole('combobox', { name: 'Type de demande' }), { target: { value: '4' } })
+    expect(await boite.findByLabelText(/Date de début/)).toHaveAttribute('type', 'date')
+    expect(boite.getByLabelText('Fournisseur ou personne')).toBeInTheDocument()
+    expect(boite.queryByLabelText('Quantité')).toBeNull()
+    fireEvent.change(boite.getByLabelText(/Date de début/), { target: { value: '2027-01-12' } })
+    fireEvent.change(boite.getByLabelText(/Motif/), { target: { value: 'Mariage' } })
+    fireEvent.click(boite.getByRole('button', { name: 'Soumettre' }))
+    await waitFor(() => expect(automationApi.createApprovalRequest).toHaveBeenCalledWith({
+      request_type: '4', payload: { date_debut: '2027-01-12', motif: 'Mariage' } }))
+  })
+
+  it('un type se crée avec des cases, sans mot-clé à connaître', async () => {
+    automationApi.saveApprovalRequestType.mockResolvedValue({ data: {} })
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Mes demandes' }))
+    fireEvent.change(await screen.findByLabelText('Nom'), { target: { value: 'Note de frais' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Montant (MAD)' }))
+    fireEvent.change(screen.getByLabelText(/Autres champs/), { target: { value: 'Motif, ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Créer le type' }))
+    await waitFor(() => expect(automationApi.saveApprovalRequestType).toHaveBeenCalledWith(
+      null, expect.objectContaining({ champs_requis: ['montant', 'Motif'] })))
+  })
+
   it('« Mes demandes » dit l’état de chacune et offre « Nouvelle demande »', async () => {
     serveurAvecVues({ mes_demandes: [
       ligne({ etat: 'en_attente', attend: ['Reda'] }),
