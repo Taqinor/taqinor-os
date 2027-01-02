@@ -149,6 +149,40 @@ describe('ACAL866 (a) — /ventes/devis/:id monte l’écran de détail du devis
   })
 })
 
+/* Sans session, le vrai routeur : ce qu'une adresse montre à quelqu'un qui n'est pas connecté. */
+describe('Sans connexion', () => {
+  let router, store
+
+  beforeAll(async () => {
+    const { default: api } = await import('../api/axios')
+    const { default: axios } = await import('axios')
+    // Le serveur répond « pas de session » à tout, renouvellement compris.
+    const refuser = (config) => Promise.reject(
+      Object.assign(new Error('401'), { config, response: { status: 401, data: {}, headers: {}, config } }))
+    api.defaults.adapter = refuser
+    axios.defaults.adapter = refuser
+    ;({ store } = await import('../store'))
+    ;({ default: router } = await import('./index'))
+    const { logout } = await import('../features/auth/store/authSlice')
+    store.dispatch(logout())
+  }, 60000)
+  afterEach(() => { cleanup(); vi.unstubAllEnvs() })
+
+  it('TR-21 — une adresse inconnue mène à la connexion, et y revient ensuite', async () => {
+    await router.navigate('/nimporte?x=1')
+    expect(router.state.location.pathname).toBe('/login')
+    expect(new URLSearchParams(router.state.location.search).get('next')).toBe('/nimporte?x=1')
+  })
+
+  it('TR-20 — la page d’inscription fermée mène à la connexion, ouverte elle s’affiche', async () => {
+    await router.navigate('/register')
+    expect(router.state.location.pathname).toBe('/login')
+    vi.stubEnv('VITE_TENANT_SIGNUP_ENABLED', '1')
+    await router.navigate('/register')
+    expect(router.state.location.pathname).toBe('/register')
+  })
+})
+
 /* Lot 3, tour 4 — un essai par couple (profil, page) : le VRAI routeur, sa vraie garde et la vraie
    page montée, avec les permissions réelles du rôle. Attendu = réponse de la vue du serveur qui
    nourrit la page (`InstallationViewSet` : list, aujourdhui, planning_semaine, materiel ; le parc

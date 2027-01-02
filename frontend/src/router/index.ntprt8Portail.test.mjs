@@ -60,11 +60,10 @@ test('roleLoader applique la MÊME bascule avant le contrôle de rôle', () => {
   )
 })
 
-test('le catch-all bascule un compte portail connecté, sans exiger de session', () => {
-  assert.match(routerSrc, /const notFoundLoader = async \(\) => \{/)
-  // Un anonyme doit toujours voir le 404 (pas de redirection vers /login).
-  assert.match(routerSrc, /if \(!isAuthenticated\) return null/)
-  assert.match(routerSrc, /\{ path: '\*', loader: notFoundLoader,/)
+// TR-21 — le 404 anonyme montrait le menu complet : l'adresse inconnue porte
+// désormais la garde commune (bascule portail ET connexion exigée).
+test('le catch-all porte authLoader : bascule portail, et connexion exigée', () => {
+  assert.match(routerSrc, /\{ path: '\*', loader: authLoader,/)
 })
 
 test('la route /portail/client exige la portée EXACTE portail_client', () => {

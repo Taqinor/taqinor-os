@@ -6,11 +6,15 @@ la valeur). Le PATCH/PUT générique refuse ``password`` (400
 ``password_via_reinitialisation``) ; la création sans mot de passe rend 400 (et
 non plus un 500).
 """
+import re
 from datetime import timedelta
+from io import StringIO
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import SimpleTestCase, TestCase
+from django.core import mail
+from django.core.cache import cache
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
@@ -24,10 +28,11 @@ from apps.roles.permissions_registre import (
     COMMERCIAL_PERMISSIONS,
     DIRECTEUR_PERMISSIONS,
 )
-from authentication import services
-from authentication.models import Company, UserSession
+from authentication import lien_mot_de_passe, password_policy, services
+from authentication.models import Company, LienMotDePasse, UserSession
 from authentication.services import exiger_courriel
 from authentication.session_policy import SESSION_CLAIM
+from authentication.tasks import envoyer_lien_mot_de_passe_task
 
 User = get_user_model()
 
@@ -295,3 +300,201 @@ class ReinitialisationMotDePasseTests(TestCase):
         for mauvais in (':', '1234567890'):
             with self.assertRaises(Exception):
                 champ.run_validation(mauvais)
+
+
+_OUBLI = '/api/django/auth/mot-de-passe-oublie/'
+_ENVOI_REEL = {'SENDINBLUE_API_KEY': 'cle-de-test'}
+
+
+_TACHE = 'authentication.tasks.envoyer_lien_mot_de_passe_task.delay'
+
+
+@override_settings(ANYMAIL=_ENVOI_REEL, PUBLIC_BASE_URL='https://erp.exemple.ma')
+class MotDePasseOublieTests(TestCase):
+    """TR-15 / TR-16 / TR-17 — lien à usage unique, sans jamais révéler un
+    compte. La file d'envoi est jouée sur place."""
+
+    NOUVEAU = 'Toiture-solaire-2027'
+
+    def setUp(self):
+        cache.clear()
+        file = mock.patch(_TACHE, side_effect=envoyer_lien_mot_de_passe_task)
+        file.start()
+        self.addCleanup(file.stop)
+        self.co = Company.objects.create(slug='tr15', nom='TR15')
+        self.role = Role.objects.create(
+            company=self.co, nom='Commercial',
+            permissions=list(COMMERCIAL_PERMISSIONS))
+        self.salma = User.objects.create_user(
+            username='salma', email='salma@taqinor.ma', password='Ancien-123',
+            company=self.co, role=self.role)
+        self.api = APIClient()
+
+    def _demander(self, identifiant='salma'):
+        return self.api.post(_OUBLI, {'identifiant': identifiant}, format='json')
+
+    def _jeton(self, rang=-1):
+        return re.search(r'/nouveau-mot-de-passe#(\S+)', mail.outbox[rang].body).group(1)
+
+    def _choisir(self, jeton, mot_de_passe=NOUVEAU):
+        return self.api.post(f'{_OUBLI}choisir/', {
+            'jeton': jeton, 'mot_de_passe': mot_de_passe}, format='json')
+
+    def _etat(self, jeton):
+        return self.api.post(f'{_OUBLI}lien/', {'jeton': jeton}, format='json').data
+
+    def _connexion(self, mot_de_passe):
+        return self.api.post('/api/django/token/', {
+            'username': 'salma', 'password': mot_de_passe}, format='json')
+
+    # ── La demande ───────────────────────────────────────────────────────
+    def test_meme_reponse_que_le_compte_existe_ou_non(self):
+        User.objects.create_user(username='sans-adresse', password='x', company=self.co)
+        User.objects.create_user(username='parti', email='p@taqinor.ma', password='x',
+                                 company=self.co, is_active=False)
+        corps = []
+        for identifiant in ('salma', 'personne', 'sans-adresse', 'parti'):
+            resp = self._demander(identifiant)
+            self.assertEqual(resp.status_code, 200, resp.content)
+            corps.append(resp.data)
+        self.assertEqual(corps, [corps[0]] * 4)
+        self.assertEqual([m.to for m in mail.outbox], [['salma@taqinor.ma']])
+
+    def test_une_majuscule_de_trop_ne_bloque_personne(self):
+        self._demander('Salma')
+        self.assertEqual([m.to for m in mail.outbox], [['salma@taqinor.ma']])
+        self.assertIn('Votre identifiant : salma', mail.outbox[0].body)
+
+    def test_rien_du_compte_n_est_lu_dans_la_requete_publique(self):
+        # Le temps de réponse ne doit pas distinguer un compte réel.
+        with mock.patch(_TACHE) as file, \
+                self.assertNumQueries(0):
+            self._demander()
+        file.assert_called_once_with('salma', 'https://erp.exemple.ma')
+
+    def test_le_compte_d_un_directeur_ne_recoit_pas_de_lien(self):
+        # D-CHL5-73 ; la décision 7 du tri reste à prendre.
+        directeur = Role.objects.create(company=self.co, nom='Directeur',
+                                        permissions=list(DIRECTEUR_PERMISSIONS))
+        User.objects.create_user(username='dir', email='d@taqinor.ma', password='x',
+                                 company=self.co, role=directeur)
+        self.assertEqual(self._demander('dir').data, self._demander('personne').data)
+        self.assertEqual(mail.outbox, [])
+
+    def test_le_lien_part_de_l_adresse_publique_jamais_de_l_hote_envoye(self):
+        self.api.post(_OUBLI, {'identifiant': 'salma'}, format='json', HTTP_HOST='testserver')
+        self.assertIn('https://erp.exemple.ma/nouveau-mot-de-passe#', mail.outbox[0].body)
+        requete = RequestFactory().get('/', HTTP_HOST='pirate.ma')
+        with override_settings(PUBLIC_BASE_URL='', ALLOWED_HOSTS=['*']):
+            self.assertEqual(lien_mot_de_passe.base_des_liens(requete), '')
+
+    def test_la_base_ne_garde_pas_le_jeton(self):
+        self._demander()
+        self.assertNotIn(self._jeton(), str(LienMotDePasse.objects.values().get()))
+
+    def test_sans_envoi_configure_aucun_lien_en_production(self):
+        with override_settings(ANYMAIL={}), \
+                self.assertLogs('authentication.lien_mot_de_passe', 'ERROR') as journal:
+            self.assertEqual(self._demander().status_code, 200)
+        self.assertNotIn('salma', ''.join(journal.output))
+        self.assertEqual(LienMotDePasse.objects.count(), 0)
+
+    def test_le_lien_s_affiche_dans_la_console_d_un_poste_de_travail(self):
+        sortie = StringIO()
+        with override_settings(
+                ANYMAIL={}, DEBUG=True,
+                EMAIL_BACKEND='core.email_backends.EnveloppeEmailBackend',
+                EMAIL_BACKEND_REEL='django.core.mail.backends.console.EmailBackend',
+                EMAIL_DESTINATAIRES_AUTORISES=['salma@taqinor.ma']), \
+                mock.patch('sys.stdout', sortie):
+            self._demander()
+        self.assertIn('/nouveau-mot-de-passe#', sortie.getvalue())
+
+    def test_file_d_envoi_en_panne_dite_a_tout_le_monde(self):
+        with mock.patch(_TACHE, side_effect=OSError), \
+                self.assertLogs('authentication.views_mot_de_passe_oublie', 'ERROR'):
+            self.assertEqual(self._demander('personne').status_code, 503)
+
+    # ── Le lien ouvert ───────────────────────────────────────────────────
+    def test_le_lien_change_le_mot_de_passe_une_seule_fois(self):
+        seance = UserSession.objects.create(
+            company=self.co, user=self.salma, jti='vieux-telephone')
+        self._demander()
+        jeton = self._jeton()
+        self.assertEqual(self._etat(jeton), {'etat': 'valide', 'identifiant': 'salma'})
+        self.assertEqual(self._choisir(jeton).status_code, 200)
+
+        self.assertEqual(self._connexion('Ancien-123').status_code, 401)
+        self.assertEqual(self._connexion(self.NOUVEAU).status_code, 200)
+        seance.refresh_from_db()
+        self.assertTrue(seance.revoked)
+        self.assertTrue(SettingsAuditLog.objects.filter(
+            field='user:salma:mot_de_passe', user=self.salma).exists())
+
+        encore = self._choisir(jeton, 'Autre-toiture-2028')
+        self.assertEqual((encore.status_code, encore.data['code']), (404, 'lien_utilise'))
+        self.assertEqual(self._connexion(self.NOUVEAU).status_code, 200)
+
+    def test_un_mot_de_passe_refuse_laisse_le_lien_utilisable(self):
+        self._demander()
+        refus = self._choisir(self._jeton(), '123')
+        self.assertEqual(refus.status_code, 400)
+        self.assertTrue(refus.data['mot_de_passe'])
+        self.assertEqual(self._choisir(self._jeton()).status_code, 200)
+
+    def test_un_lien_expire_dit_pourquoi_et_pour_quel_compte(self):
+        # TR-17 — l'écran renvoie un lien sans rien retaper.
+        self._demander()
+        LienMotDePasse.objects.update(expire_le=timezone.now())
+        self.assertEqual(self._etat(self._jeton()),
+                         {'etat': 'expire', 'identifiant': 'salma'})
+        refus = self._choisir(self._jeton())
+        self.assertEqual((refus.status_code, refus.data['code']), (404, 'lien_expire'))
+        self.assertEqual(refus.data['detail'], 'Ce lien a expiré.')
+
+    def test_un_mot_de_passe_change_entre_temps_ferme_le_lien(self):
+        self._demander()
+        User.objects.filter(pk=self.salma.pk).update(password_changed_at=timezone.now())
+        self.assertEqual(self._etat(self._jeton())['etat'], 'expire')
+
+    def test_un_lien_inconnu_ou_d_un_compte_desactive_ne_dit_rien(self):
+        self._demander()
+        User.objects.filter(pk=self.salma.pk).update(is_active=False)
+        for jeton in ('n-importe-quoi', self._jeton()):
+            self.assertEqual(self._etat(jeton), {'etat': 'inconnu', 'identifiant': ''})
+            self.assertEqual(self._choisir(jeton).status_code, 404)
+
+    def test_la_double_verification_reste_demandee(self):
+        self.salma.totp_enabled = True
+        self.salma.save()
+        self._demander()
+        self._choisir(self._jeton())
+        resp = self._connexion(self.NOUVEAU)
+        self.assertEqual(resp.status_code, 401)
+        self.assertTrue(resp.data['otp_required'])
+
+    def test_le_verrou_de_connexion_tombe(self):
+        for _ in range(10):
+            password_policy.register_failed_login(self.salma, '127.0.0.1')
+        self.assertTrue(password_policy.is_locked(self.salma, '127.0.0.1'))
+        self._demander()
+        self._choisir(self._jeton())
+        self.assertFalse(password_policy.is_locked(self.salma, '127.0.0.1'))
+
+    # ── TR-16 — la limite ────────────────────────────────────────────────
+    def test_une_demande_trop_rapide_n_envoie_rien_et_dit_l_attente(self):
+        for identifiant in ('salma', 'personne'):
+            premiere, seconde = self._demander(identifiant), self._demander(identifiant)
+            self.assertEqual((premiere.data['accepte'], premiere.data['renvoyer_dans_s']), (True, 60))
+            self.assertEqual(seconde.status_code, 200)
+            self.assertEqual(seconde.data['detail'], premiere.data['detail'])
+            self.assertFalse(seconde.data['accepte'])
+            self.assertTrue(1 <= seconde.data['renvoyer_dans_s'] <= 60)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_au_plus_trois_envois_par_heure(self):
+        with mock.patch.object(lien_mot_de_passe, 'PAUSE_SECONDES', 0):
+            reponses = [self._demander().data for _ in range(5)]
+        self.assertEqual([r['accepte'] for r in reponses], [True, True, True, False, False])
+        self.assertGreater(reponses[-1]['renvoyer_dans_s'], 3000)
+        self.assertEqual(len(mail.outbox), 3)
