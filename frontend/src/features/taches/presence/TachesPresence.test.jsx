@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
@@ -170,6 +171,18 @@ describe('TCH102 — BoutonTachesIci (✓+)', () => {
     await waitFor(() => expect(mocks.saisieRapide.mock.calls.some(([corps]) => corps.apercu === false)).toBe(true))
     const envoi = mocks.saisieRapide.mock.calls.find(([corps]) => corps.apercu === false)[0]
     expect(envoi.lignes[0].lien).toEqual({ cible: 'crm.lead', id: 9 })
+  })
+})
+
+describe('TT-46 — la pastille ✓+ dans l’en-tête', () => {
+  // jsdom ne mesure pas : on vérifie que chaque règle de la pastille vise bien un élément rendu.
+  it('les règles de l’icône et du compte visent le bouton (hors de tout .tch de page)', async () => {
+    monter('/crm/leads?lead=12')
+    await screen.findByTestId('tch-ici-nb')
+    const css = readFileSync('src/styles/taches/presence.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const regles = [...css.matchAll(/([^{}]*\.tch-ici-(?:icone|nb)\b[^{}]*)\{/g)].map((m) => m[1].trim())
+    expect(regles.length).toBeGreaterThan(0)
+    expect(regles.filter((s) => !document.querySelector(s))).toEqual([])
   })
 })
 
