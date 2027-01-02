@@ -92,7 +92,7 @@ Les trois ajouts du bureau ont été regardés sur l'ERP : lien « Votre dossier
 - **Facturation, écran Factures** : la notification mène à la bonne ligne, mais rien n'y dit qu'un virement est annoncé. Montrer sur la ligne « Virement annoncé : 9 072,00 MAD le 31/12/2026 » et le reçu. Données : `AvisVirementPortail` ; le reçu est déjà une pièce jointe de la facture.
 - **Facturation, PDF de facture** : pour une seule ligne, le RIB passe seul en page 2 ; les montants s'écrivent « 9072.00 MAD » au lieu de « 9 072,00 MAD » ; une barre « | » reste devant le RIB en bas de page.
 - **Stock** : l'e-mail d'accès du portail fournisseur (`stock/services.py`) n'a pas été repris par PT-05.
-- **Bureau de la campagne** : `TypesTachesTests.test_quatre_types_en_fin_d_enum` (`apps/notifications/tests.py`) est rouge : il exige les quatre types de tâches en fin de liste, et `chantier_lien_demande` a été ajouté après eux. Le ranger avant, ou changer le test.
+- **Bureau de la campagne** : l'ordre des types de tâches est corrigé (`d7cb12304e`, fusionné ici).
 
 ### Nouvelle question
 | | Tâche | Question | Options | Conseillé |
@@ -103,6 +103,86 @@ Les trois ajouts du bureau ont été regardés sur l'ERP : lien « Votre dossier
 - Après corrections : Django `apps.portail`, `apps.sav` et lien de suivi 1 866 tests OK ; `vitest` (portail, liens, SAV, chantiers, fiche client, routeur) 4 590 verts. VC-2 à VC-6 rejoués sur le vrai serveur.
 - Base d'essai créée sans rejouer les migrations. Aucun e-mail n'est parti : le message d'accès a été intercepté, puis son mot de passe a servi à la première connexion.
 - Navigateur : Chromium seulement, ni Safari ni vrai téléphone.
+
+## Trois autres clients, tous les liens, et les tâches restantes (02/01/2027, suite)
+
+### 1. Trois profils joués au navigateur
+Société à deux chantiers et deux contacts (Atlas Textile) ; client dont le chantier est annulé ; client dont le bureau a retiré l'accès.
+
+| N° | Constat | État | SHA |
+|---|---|---|---|
+| VC-9 | Un lien contenant un caractère nul (`%00`) rend une erreur 500 sur presque toutes les adresses publiques. Rien ne fuit | demande au bureau | |
+| VC-10 | Accès retiré par le bureau : le lien « Votre dossier », avec ses montants, restait ouvert. Il se ferme avec l'accès. Un client anonymisé n'a plus de dossier non plus | corrigé | 673e4ab3d1 |
+| VC-11 | Deux chantiers : deux pages de suivi identiques. Chacune dit son lieu (« · Tanger »), comme les garanties du dossier (capture 5) | corrigé | 673e4ab3d1 |
+| VC-12 | La page d'un ticket au lien mort ne disait pas quoi faire (capture 6) | corrigé | 903dda21dc |
+| VC-13 | Trop de visites en une minute étaient annoncées comme un lien mort. La page parle maintenant d'un souci passager | corrigé | 903dda21dc |
+| VC-14 | « Régénérer le jeton » promettait de couper d'anciens liens, mais plus aucune page ne lit ce jeton. Bouton retiré | corrigé | 0f9ff9f199 |
+| VC-15 | Pour ouvrir un accès, la liste ne montrait que le nom de famille : deux « Chraibi » semblables, donc un risque d'ouvrir le mauvais dossier. Prénom et e-mail (ou téléphone) ajoutés | corrigé | 0f9ff9f199 |
+| VC-16 | Pose planifiée et « Donner des nouvelles » : le message prêt ne contient pas le lien de suivi | demande à Chantiers | |
+
+- **Contact sans montants** : la page de suivi n'en porte aucun, et les messages du chantier vont au contact sur place avec ce seul lien. Dans le portail à onglets, un membre invité en « lecture » voit au contraire toutes les factures et les devis : question K.
+- **Chantier annulé** : page neutre, et « Demander un nouveau lien » crée une tâche « chantier annulé, appelez le client ». Le dossier demande toujours de régler la facture : question L.
+- **Accès retiré** : connexion et dossier fermés, lien de suivi ouvert (D-PP-9, aucun montant).
+
+### 2. Chaque page par lien avec un mauvais jeton
+Jeton inconnu ou mal formé : même refus neutre partout (404, sauf VC-9), sans nom ni montant. Ci-dessous, lien **mort** (expiré, annulé, fermé ou déjà utilisé) comparé à lien **inconnu**.
+
+| Page | Lien mort | Différent d'inconnu ? |
+|---|---|---|
+| Suivi, « Votre dossier », compte rendu, invitation, pré-visite | 404 | non |
+| Espace fournisseur, dépôt d'un tiers, document partagé, questionnaire | 404 | non |
+| Proposition (données), acte signé | 404 | non (acte : lu dans le code) |
+| `/payer`, expiré | 200, **référence** à l'écran, **montant** dans la réponse | **oui, fuite** |
+| `/payer`, réglé | 200, **référence et nom complet du client** | **oui, fuite** |
+| `/rdv` | « a expiré », « créneau déjà réservé » | oui, sans donnée |
+| GED : partage, dépôt, signature, signataire | 410 au lieu de 404 | oui, sans donnée |
+| Tableau de bord partagé, discussion, équipement retiré | 410 | oui (lu dans le code) |
+| Salle de vente | éteinte par réglage, 404 | 410 si allumée (lu dans le code) |
+
+Autre société : par un lien d'une société, les factures, devis et documents d'une autre société ou d'un autre client rendent 404, en lecture comme en écriture. Un jeton de suivi n'ouvre pas le dossier, ni l'inverse. Le bureau d'une société ne lit ni ne coupe les liens d'une autre.
+
+### 3. Tâches B, C, D restantes
+
+| Tâche | État | SHA | Ce qui a changé |
+|---|---|---|---|
+| PT-38 | fait | 903dda21dc | Après une coupure, « Réessayer » et le texte saisi reste |
+| PT-40 | fait | be995e446d, 318f899272 | Nom, adresse et téléphone de la société sur les pages de suivi, dossier, compte rendu et ticket ; rien de vide. `/payer` : à Facturation |
+| PT-44 | fait | ea75ddd904 | Nouvel onglet « Liens envoyés » (capture 4) : demandes de nouveau lien en tête, renvoi en deux touches, copier, couper |
+| PT-45 | fait, sauf paiement | ea75ddd904 | Première et dernière ouverture du suivi et du dossier. L'heure seulement, ni adresse ni appareil |
+| PT-46 | vu, en partie | | Messages prêts avec lien : devis, rappel de pose, compte rendu, réception, facture. Sans lien : VC-16 |
+| PT-47 | fait | 0f9ff9f199 | « Ouvert » veut dire que le client peut se connecter ; sinon « Pas encore ouvert » |
+| PT-48 | fait | 0f9ff9f199 | La page d'administration parle en phrases simples |
+| PT-52 | vu, en partie | | Suivi et dossier (factures comprises) s'ouvrent sans connexion. Proposition non prouvée : son document ne se fabriquait pas dans ma base d'essai |
+
+Choix faits :
+- Aucune alerte à la première ouverture : l'heure se lit dans l'onglet. Une ouverture faite par l'équipe compte aussi, et l'écran le dit.
+- « Votre dossier » se copie mais ne s'envoie pas depuis l'onglet : le numéro du chantier peut être celui du contact sur place, qui ne doit pas voir les montants.
+- Un lien de suivi fermé n'apparaît que si son client en redemande un. Une demande reste en tête tant que sa tâche, sur le chantier, n'est pas close.
+- Après une coupure par le bureau, « Demander un nouveau lien » ne prévient personne : le porteur peut être la mauvaise personne.
+
+**Migrations**, additives : `installations/0155` (une table) et `portail/0014` (deux colonnes vides).
+
+### Demandes précises aux propriétaires
+- **GED, à corriger en premier** : un lien de signature annulé ou expiré, jamais signé, affiche « Merci ! Votre signature a bien été enregistrée. » (`PublicSignaturePage.jsx`, tout 410 est pris pour « fait » ; capture 6, à gauche). C'est faux.
+- **Facturation** : `/payer` expiré ou réglé doit rendre une page neutre, sans référence, nom ni montant ; y ajouter l'adresse et le téléphone de la société ; noter son ouverture (PT-45). Dire sur chaque facture de quel chantier il s'agit.
+- **SAV** : `/e/<jeton mort>` montre tout le formulaire de panne ; le client écrit pour rien.
+- **GED, CRM (`/rdv`, salle de vente), Facturation** : leurs pages de lien mort ne disent pas quoi faire. Phrase proposée : « Répondez au message qui vous l'a transmis pour en recevoir un nouveau. »
+- **Chantiers** : VC-16, ajouter le lien de suivi aux deux messages (`PlanificationPage.jsx`, `messagePose` ; `MaterielChantiers.jsx` et `AujourdhuiChantiers.jsx`), comme le fait déjà `useRappelPose.jsx`.
+- **Bureau de la campagne** : VC-9, une garde commune qui rend 404 pour un caractère nul dans une adresse. `check_forme_code.py` : le constat `ticket_public_repondre` attend toujours votre accord.
+
+### Nouvelles questions
+| | Question | Options | Conseillé |
+|---|---|---|---|
+| K | Un contact du client qui ne doit pas voir les montants : que lui donne-t-on ? | 1. seulement le lien de suivi ; 2. un rôle « sans montants » dans le portail à onglets | **1** : il existe déjà, et D-PP-1 dit de ne plus développer ce portail |
+| L | Chantier annulé, facture non réglée : que voit le client ? | 1. la facture reste due jusqu'à l'avoir, et le bureau est prévenu à l'annulation ; 2. elle disparaît tout de suite | **1** : seule une décision du bureau change ce qui est dû |
+| M | Qui voit « Liens envoyés » ? | 1. responsables et Directeur (fait) ; 2. aussi la commerciale, pour ses clients | **2**, sans les liens « Votre dossier », réservés par D-PP-20 |
+
+### Vérifié, et limites
+- Django, après fusion de `l5-pp/pr3-lots` : `apps.portail`, `apps.sav`, `apps.notifications`, suivi et compte rendu, 2 612 tests, 1 rouge propre à ma base sans migrations (`test_makemigrations_notifications_sans_changement`). `apps.parametres` : 1 289 tests, 3 erreurs de même origine (`PlanLicence` absent, semé par une migration).
+- Écrans, suite entière, avant cette fusion : `vitest` 20 686 verts, 1 rouge dans le calepinage (`ReleveVisite.test.jsx`), non touché ici et vert relancé seul. `node --test` : 4 595 verts.
+- `backend-lint-fast` : 59 gardes OK. Trois formes de réponse vides laissées par mes envois précédents (`check_openapi_shapes.py`) sont corrigées.
+- Joué sur le vrai serveur d'essai : envoyer, copier, couper, puis rouvrir le lien coupé (rien ne s'ouvre). Aucun message n'est parti.
+- Base d'essai créée sans rejouer les migrations : leur SQL a été relu, pas exécuté. Chromium seulement, ni Safari ni vrai téléphone.
 
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
