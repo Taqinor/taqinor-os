@@ -29,10 +29,10 @@ Généré par `python scripts/check_on_delete.py --financial`. Ce tableau recens
 | `backend/django_core/apps/automation/models.py::AutomationRule.company` | backend/django_core/apps/automation/models.py:254 | authentication.Company | CASCADE |
 | `backend/django_core/apps/automation/models.py::AutomationRun.company` | backend/django_core/apps/automation/models.py:427 | authentication.Company | CASCADE |
 | `backend/django_core/apps/automation/models.py::AutomationApproval.company` | backend/django_core/apps/automation/models.py:471 | authentication.Company | CASCADE |
-| `backend/django_core/apps/automation/models.py::ApprovalRequestType.company` | backend/django_core/apps/automation/models.py:553 | authentication.Company | CASCADE |
-| `backend/django_core/apps/automation/models.py::ApprovalRequest.company` | backend/django_core/apps/automation/models.py:650 | authentication.Company | CASCADE |
-| `backend/django_core/apps/automation/models.py::ApprovalDelegation.company` | backend/django_core/apps/automation/models.py:740 | authentication.Company | CASCADE |
-| `backend/django_core/apps/automation/models.py::IncomingWebhookTrigger.company` | backend/django_core/apps/automation/models.py:816 | authentication.Company | CASCADE |
+| `backend/django_core/apps/automation/models.py::ApprovalRequestType.company` | backend/django_core/apps/automation/models.py:557 | authentication.Company | CASCADE |
+| `backend/django_core/apps/automation/models.py::ApprovalRequest.company` | backend/django_core/apps/automation/models.py:654 | authentication.Company | CASCADE |
+| `backend/django_core/apps/automation/models.py::ApprovalDelegation.company` | backend/django_core/apps/automation/models.py:744 | authentication.Company | CASCADE |
+| `backend/django_core/apps/automation/models.py::IncomingWebhookTrigger.company` | backend/django_core/apps/automation/models.py:820 | authentication.Company | CASCADE |
 | `backend/django_core/apps/calepinage/models.py::Calepinage.devis` | backend/django_core/apps/calepinage/models.py:70 | ventes.Devis | SET_NULL |
 | `backend/django_core/apps/calepinage/models.py::CalepinageVariante.devis` | backend/django_core/apps/calepinage/models.py:404 | ventes.Devis | SET_NULL |
 | `backend/django_core/apps/crm/models.py::Lead.company` | backend/django_core/apps/crm/models.py:744 | authentication.Company | CASCADE |
