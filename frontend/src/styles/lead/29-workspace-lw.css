@@ -485,6 +485,9 @@
   display: block;
   overflow-y: auto;
 }
+/* L5F-197 — en création c'est `.lw-body--create` qui défile : la colonne ne doit pas être elle-même une zone de
+   défilement, sinon la rangée de repères (collante) part avec le formulaire au lieu de rester en haut. */
+.lw-body--create .lw-zone.lw-center { overflow: visible; }
 
 /* Chaque zone est son PROPRE conteneur de défilement (cause racine P0
    éliminée : plus jamais un excès clippé faute de min-height:0). */

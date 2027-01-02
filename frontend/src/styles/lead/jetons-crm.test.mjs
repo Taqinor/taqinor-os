@@ -326,3 +326,13 @@ test('suivi : le cadre du clavier se voit partout, l\'or compris', () => {
   assert.deepEqual(rates, [])
   assert.deepEqual(cadres.filter((c) => !fonds[c]), [])
 })
+
+// L5F-197 (essai 6) — « Nouveau lead », formulaire complet : la rangée de repères défilait hors de l'écran (mesuré :
+// 1 736 px au-dessus après un clic). En création c'est le corps qui défile ; la colonne ne doit pas être une zone de
+// défilement à elle seule, sinon la rangée collante part avec le formulaire.
+test('en création, la colonne des sections ne défile pas elle-même : la rangée de repères reste collée', () => {
+  const fiche = sansCommentaires(lire('29-workspace-lw.css'))
+  assert.match(fiche, /\.lw-body--create\s*\{[^}]*overflow-y:\s*auto/)
+  assert.match(fiche, /\.lw-body--create \.lw-zone\.lw-center\s*\{\s*overflow:\s*visible;?\s*\}/)
+  assert.match(fiche, /\.lw-secnav\s*\{[^}]*position:\s*sticky/)
+})
