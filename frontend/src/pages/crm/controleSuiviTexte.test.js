@@ -154,7 +154,9 @@ describe('phraseExceptions', () => {
 
   it('la somme de la phrase égale celle des sections, standby en retard compris', () => {
     const { exceptions } = exempleContrat('crm', 'controle_suivi', 'exemple_alerte')
-    const totaux = Object.values(exceptions).map((section) => section.total)
+    // D-SUIVI-29 — « rangées avant la règle » se lit à part : jamais comptée dans la phrase.
+    exceptions.froid_avant_regle = { total: 258, lignes: [] }
+    const totaux = Object.entries(exceptions).filter(([cle]) => cle !== 'froid_avant_regle').map(([, section]) => section.total)
     totaux.forEach((total) => expect(total).toBeGreaterThan(0))
     const dits = phraseExceptions(exceptions, 'alerte').split(', ')
       .map((morceau) => Number(morceau.match(/^\d+/)[0]))
