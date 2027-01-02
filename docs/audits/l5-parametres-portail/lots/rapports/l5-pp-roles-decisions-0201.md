@@ -2,12 +2,9 @@
 
 Branche `l5-pp/roles-lot2`. Décisions transmises par le bureau ; aucune n'a été prise ici.
 
-## Questions au fondateur, avec ma recommandation
+## Questions au fondateur
 
-1. **Clé d'API d'une personne dont le rôle a été réduit.** Recommandé : la clé ne peut jamais plus que le rôle actuel de son auteur ; ses accès en trop sont coupés et la personne prévenue. Rien n'est construit.
-2. **« Lecture seule ».** Le rôle livré ne porte aucun prix d'achat, marge, salaire, paie ni export ; il voit les prix de vente et les coordonnées des clients. C'est conforme au registre, relu en base. La revue a vu le **bouton** du même nom dans l'éditeur : il coche aussi prix d'achat, marges et bulletins de paie. L'écran le dit maintenant. Recommandé : que le bouton laisse ces données à cocher une par une.
-3. **Compte sans rôle** (essayé en local) : il voit les prix d'achat et la marge dans le catalogue, et les listes de devis, factures, commandes fournisseurs, chantiers et documents lui répondent. Clients, tickets, tâches et comptes lui sont refusés. « Mes droits » lui dit pourtant qu'il n'a pas de rôle. Repli voulu pour les anciens comptes ; l'API ne permet plus d'en créer. Recommandé : ne rien ouvrir sans rôle, après avoir compté ces comptes en production.
-4. **Un Administrateur peut-il encore entrer dans le compte d'un autre ?** Oui, pas dans celui d'un Directeur. Il change l'adresse e-mail de la personne (accepté, vérifié), puis envoie le lien à cette adresse. Il peut aussi copier l'invitation d'un compte pas encore ouvert. Tout est à l'historique. Recommandé : prévenir l'ancienne adresse, et attendre 24 h avant tout lien après un changement d'adresse. Le texte « Vie privée » reste vrai.
+Quatre questions posées (clé d'API, bouton « Lecture seule », compte sans rôle, adresse e-mail changée par un Administrateur). Détail donné au bureau ; réponses du 02/01/2027 construites, voir `l5-pp-roles-reponses-0201.md`.
 
 Toujours en attente : TR-63, décision 11 (TR-60).
 
