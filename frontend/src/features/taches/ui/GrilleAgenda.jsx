@@ -182,6 +182,15 @@ function BlocExterne({ ev, style, ouvert, versGauche, onBasculer }) {
   )
 }
 
+/** TT-106 — les bornes (heures pleines) de la grille : `debut`–`fin`, élargies seulement si un bloc ou un rendez-vous en sort. */
+function bornes(jours, debut, fin) {
+  const tout = jours.flatMap(evenements)
+  return [
+    Math.min(debut, ...tout.map((ev) => Math.floor(ev.debut / 60))),
+    Math.min(24, Math.max(fin, ...tout.map((ev) => Math.ceil(ev.fin / 60)))),
+  ]
+}
+
 /** R2-107 — les heures (en minutes) où un créneau vide est offert : toutes, ou (`libres`) seulement celles qui ne
  *  tombent pas SOUS un bloc ou un rendez-vous (un créneau caché sous un bloc ne se voit ni ne se touche). */
 function heuresOffertes(jour, debut, fin, pas, libres) {
@@ -372,13 +381,14 @@ function useOuvrirPresDeMaintenant(racine) {
 }
 
 export default function GrilleAgenda({
-  jours, aujourdhui, maintenant = null, debut = 7, fin = 21, pas = 30, nomsJours = {},
+  jours, aujourdhui, maintenant = null, debut: debutVoulu = 7, fin: finVoulue = 21, pas = 30, nomsJours = {},
   placement = null, onDepot = undefined, choisi = null, ligneJournee = null, creneauxLibres = false, onCreneau, onCocher, onOuvrir,
   onDeplacer = undefined,
 }) {
   const racine = useRef(null)
   useOuvrirPresDeMaintenant(racine)
   const plusieurs = jours.length > 1
+  const [debut, fin] = bornes(jours, debutVoulu, finVoulue)
   const heures = []
   for (let h = debut; h < fin; h += 1) heures.push(h)
   const heuresParJour = Object.fromEntries(jours.map((j) => [j.jour, heuresOffertes(j, debut, fin, pas, creneauxLibres)]))

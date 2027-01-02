@@ -93,3 +93,26 @@ describe('R4-40 — la grille s\'ouvre près de maintenant (bureau)', () => {
     cadre.remove()
   })
 })
+
+describe('TT-106 — une tâche avant 7 h ou après 21 h se voit à sa vraie heure', () => {
+  const heuresDe = (container) => [...container.querySelectorAll('.agenda-heures > div')].map((d) => d.textContent)
+  const jourDe = (blocs) => [{ jour: '2026-11-19', ouvre: true, blocs }]
+
+  it('6 h 30 et 22 h : la grille s\'étend, chaque bloc est à son heure', () => {
+    const { container } = monter({ jours: jourDe([
+      { id: 1, titre: 'Visite tôt', heure_debut: '06:30', estimation_minutes: 60 },
+      { id: 2, titre: 'Appel tard', heure_debut: '22:00', estimation_minutes: 60 },
+    ]) })
+    expect(heuresDe(container)[0]).toBe('06:00')
+    expect(heuresDe(container).at(-1)).toBe('22:00')
+    expect(container.querySelector('[data-bloc="1"]').style.top).toBe('calc(var(--tch-heure-h) * 0.5 + 1px)')
+    expect(container.querySelector('[data-bloc="1"]').style.height).toBe('calc(var(--tch-heure-h) * 1 - 2px)')
+    expect(container.querySelector('[data-bloc="2"]').style.top).toBe('calc(var(--tch-heure-h) * 16 + 1px)')
+  })
+
+  it('rien hors de 7 h – 21 h : la grille reste de 07:00 à 20:00', () => {
+    const { container } = monter({ jours: jourDe([{ id: 1, titre: 'Visite', heure_debut: '10:00', estimation_minutes: 60 }]) })
+    expect(heuresDe(container)).toHaveLength(14)
+    expect(heuresDe(container)[0]).toBe('07:00')
+  })
+})
