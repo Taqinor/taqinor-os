@@ -4,7 +4,26 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027) — tête pour essai 5 : 317636fbbf (code ; les commits suivants ne touchent que ce rapport)
+## Message à l'orchestrateur (02/01/2027) — tête pour essai 5 : 89e866e6ee (code ; les commits suivants ne touchent que ce rapport)
+
+**Refusion courte faite** : serveur d430f908fe, moteur aa288d3f71, liste 36017f24d4 (main ef56b63f1e déjà dedans). Un seul
+conflit, `docs/CODEMAP.md` (empreinte régénérée, verte). Aucune migration nouvelle.
+
+**Un ajout à moi dans cette tête** (test d'abord rouge, puis vert) : la carte « Conception » d'un lead signé écrit aussi le
+**montant** du devis signé (« Montant 42 500 MAD »), lu sur le MÊME devis dans `devis[]` de la fiche, que le serveur dit
+suivre l'option acceptée. Le nom de l'option reste non écrit : la fiche ne le reçoit pas (`conception.devis` n'a pas
+`option` ; le serveur le sert seulement dans `GET ventes/conception/<lead>/`, clé `devis_accepte.option`, que la carte
+signée ne lit pas pour rester sur UNE source). Si tu veux le nom de l'option : demande au serveur `conception.devis.option`.
+
+**Contrôles ciblés sur 89e866e6ee** (la suite entière n'a PAS été rejouée sur cette tête, comme demandé) :
+- vitest `src/features/crm` + `src/pages/crm` : 219 fichiers, 4183 passés, 0 échec.
+- `npm run lint` : 0 ; `check-hex` : 0 ; `VITE_E2E=1 npm run build` : 0 ; `check_openapi_schema` OK ; empreinte CODEMAP OK.
+- Playwright `fiche-forme`, `leads`, `mobile` : 87 passés, 1 rouge, 1 sauté. Le rouge était la mesure de la carte signée
+  qui interdisait « MAD » (conséquence de mon ajout) : mesure changée pour exiger que le montant dit soit celui du devis
+  signé ; rejouée seule : verte. Les trois specs n'ont pas été rejouées en entier après ce changement de mesure.
+- Non rejoué sur cette tête : `node --test`, les gardes de `scripts/`, `leads-density`, `leads-board`, `devis`.
+
+### Message précédent — tête pour essai 5 : 317636fbbf
 
 Les deux bloquants de l'essai 4 et ses points 3 et 4 sont corrigés ; refusion faite (liste 552508a6b9, moteur 4258d8aefc,
 serveur 32935e69c8, main ef56b63f1e).
