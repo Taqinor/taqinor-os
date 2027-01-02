@@ -18,8 +18,6 @@ const suiviApi = {
   apercuAbsence: ({ utilisateur, date_debut, date_fin }) => api.get(
     '/crm/relance-etapes/absences/apercu/', { params: { utilisateur, date_debut, date_fin }, ...SILENCE }),
   declarerAbsence: (corps) => api.post('/crm/relance-etapes/absences/', corps, SILENCE),
-  // L5S-167 — la suite de la liste froide : `page_suivante` rendue par la page d'avant.
-  pageListeFroide: (page) => api.get('/crm/leads/liste-froide/', { params: { page }, ...SILENCE }),
   retirerAbsence: (id) => api.delete(`/crm/relance-etapes/absences/${id}/`, SILENCE),
 }
 export default suiviApi

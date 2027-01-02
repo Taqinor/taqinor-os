@@ -37,7 +37,6 @@ vi.mock('../../ui/confirm', () => ({
 
 import { MemoryRouter } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
-import suiviApi from '../../features/crm/relances/suiviApi'
 import { toast } from '../../ui/confirm'
 import PlacementAnciensLeadsCard from './PlacementAnciensLeadsCard'
 import ListeFroideCard from './ListeFroideCard'
@@ -316,47 +315,20 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
     expect(screen.queryByRole('list', { name: 'Fiches de la liste froide' })).toBeNull()
   })
 
-  it('L5S-167 la suite de la liste : page après page jusqu’à la dernière, aucun POST ; sans liste servie, aucun bouton', async () => {
-    const fiche = (n) => ({ lead: n, nom: `Fiche ${n}`, deja_appele: false, appels_passes: 0, dernier_signe: null })
-    const etat = { ...exempleContrat('crm', 'liste_froide', 'exemple_apercu'), dossiers_total: 3, page: 1, page_suivante: 2, dossiers: [fiche(1)] }
+  it('L5S-167 la liste dit combien de fiches sont affichées sur le total servi, sans offrir une suite que la route ne lit pas ; sans liste servie, aucun bouton', async () => {
+    const fiche = { lead: 1, nom: 'Fiche 1', deja_appele: false, appels_passes: 0, dernier_signe: null }
+    const etat = { ...exempleContrat('crm', 'liste_froide', 'exemple_apercu'), dossiers_total: 217, page: 1, page_suivante: 2, dossiers: [fiche] }
     crmApi.getListeFroide.mockResolvedValue({ data: etat })
-    const suite = vi.spyOn(suiviApi, 'pageListeFroide')
-      .mockRejectedValueOnce(new Error('réseau'))
-      // La fiche 1 a glissé d'une page entre-temps : jamais deux fois la même ligne.
-      .mockResolvedValueOnce({ data: { ...etat, page: 2, page_suivante: 3, dossiers: [fiche(1), fiche(2)] } })
-      .mockResolvedValueOnce({ data: { ...etat, page: 3, page_suivante: null, dossiers: [fiche(3)] } })
     const { unmount } = render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: 'Voir la liste' }))
-    const noms = () => within(screen.getByRole('list', { name: 'Fiches de la liste froide' })).getAllByRole('link').map((a) => a.textContent)
-    expect(screen.getByText('1 sur 3, dans l’ordre où elles se prennent.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Voir les fiches suivantes' }))
-    expect(await screen.findByText('La suite de la liste n’a pas pu être chargée.')).toBeInTheDocument()
-    expect(noms()).toEqual(['Fiche 1'])
-    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-    await waitFor(() => expect(noms()).toEqual(['Fiche 1', 'Fiche 2']))
-    expect(screen.getByText('2 sur 3, dans l’ordre où elles se prennent.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Voir les fiches suivantes' }))
-    await waitFor(() => expect(noms()).toEqual(['Fiche 1', 'Fiche 2', 'Fiche 3']))
-    expect(suite.mock.calls).toEqual([[2], [2], [3]])
-    expect(screen.queryByRole('button', { name: 'Voir les fiches suivantes' })).toBeNull()
-    expect(crmApi.prendreListeFroide).not.toHaveBeenCalled()
+    expect(screen.getByText('1 sur 217 affichées, dans l’ordre où elles se prennent.')).toBeInTheDocument()
+    expect(screen.getByTestId('liste-froide-reste')).toHaveTextContent(/^Encore 216, après celles-ci/)
+    expect(screen.queryByRole('button', { name: /suivantes/ })).toBeNull()
     unmount()
     crmApi.getListeFroide.mockResolvedValue({ data: { ...etat, dossiers: undefined } })
     render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)
     await screen.findByTestId('liste-froide-vivier')
     expect(screen.queryByRole('button', { name: 'Voir la liste' })).toBeNull()
-  })
-
-  it('L5S-167 une route qui rend toujours la première page : le bouton part, et la carte dit ce qui reste', async () => {
-    const etat = { ...exempleContrat('crm', 'liste_froide', 'exemple_apercu'), dossiers_total: 217, page: 1, page_suivante: 2 }
-    crmApi.getListeFroide.mockResolvedValue({ data: etat })
-    const suite = vi.spyOn(suiviApi, 'pageListeFroide').mockResolvedValue({ data: etat })
-    render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)
-    fireEvent.click(await screen.findByRole('button', { name: 'Voir la liste' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Voir les fiches suivantes' }))
-    expect(await screen.findByTestId('liste-froide-reste')).toHaveTextContent(/^Encore 216, après celles-ci/)
-    expect(screen.queryByRole('button', { name: 'Voir les fiches suivantes' })).toBeNull()
-    expect(suite).toHaveBeenCalledWith(2)
   })
 
   it('un nombre hors bornes est dit sous le champ, sans être corrigé à sa place', async () => {
