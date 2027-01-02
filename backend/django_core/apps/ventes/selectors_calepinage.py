@@ -84,15 +84,14 @@ def conception_pour_lead(lead, company):
     lead_id = getattr(lead, 'pk', None) or getattr(lead, 'id', None)
     if not lead_id or company is None:
         return vide
-    from django.db.models import Case, When
     from .models import Devis
     tous = Devis.objects.filter(lead_id=lead_id, company=company)
     devis = tous.filter(roof_layout__isnull=False).only('roof_image').order_by('-date_creation', '-id').first()
 
     # ACAL2021 — la pastille lit la CONCEPTION courante (moteur unique), plus le kWc du dernier devis ni du
     # calepinage. R2-10 — le LIEN vers le calepinage et LE devis restent servis : l'accepté, sinon le plus récent.
-    retenu = tous.defer('roof_layout', 'electrical_design', 'pdf_render_meta').order_by(
-        Case(When(statut=Devis.Statut.ACCEPTE, then=0), default=1), '-date_creation', '-id').first()
+    recents = (tous.defer('roof_layout', 'electrical_design', 'pdf_render_meta')
+               .order_by('-date_creation', '-id'))
     ouvert = _calepinage_ouvert_mesure(company, lead_id, avec_kwc=False)
     calepinage = ouvert['calepinage'] if ouvert else None
     kwc, estime = _kwc_de_la_conception(company, lead_id)
@@ -104,7 +103,7 @@ def conception_pour_lead(lead, company):
     # Clé ADDITIVE : le devis accepté du lead, sinon le plus récent (statut :
     # « vendus » ne se dit que d'un devis accepté).
     servie = {'kwc': kwc, 'image_url': image_url, 'calepinage': calepinage,
-              'devis': _devis_servi(retenu)}
+              'devis': _devis_servi(recents.filter(statut='accepte').first() or recents.first())}
     if estime:  # Y-3 — clé ADDITIVE : aucun panneau posé, ce kWc est un besoin estimé
         servie['estime'] = True
     return servie
