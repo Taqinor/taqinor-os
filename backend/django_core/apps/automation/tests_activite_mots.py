@@ -47,13 +47,17 @@ class ActiviteMotsTests(TestCase):
         self.assertEqual(statut, AutomationRun.Status.SUCCESS)
         self.assertEqual(self._notes(), ['Appeler Sara Bennani'])
 
-    def test_un_mot_inconnu_ne_cree_rien(self):
-        rule, statut, message = self._jouer('Bonjour {nom}')
-        self.assertEqual(statut, AutomationRun.Status.SKIPPED)
+    def test_un_mot_inconnu_ne_perd_pas_la_note(self):
+        rule, statut, message = self._jouer('{client_nom} : voir {nom} }')
+        self.assertEqual(statut, AutomationRun.Status.SUCCESS)
+        attendu = 'Sara Bennani : voir {nom} }'
+        self.assertEqual(self._notes(), [attendu])
+        rule, statut, message = self._jouer('Voir {nom}')
         self.assertIn('{nom}', message)
-        self.assertEqual(self._notes(), [])
         effet = simulation.simuler_regle(rule, self.lead, self.co)[0]
-        self.assertEqual(effet['statut_prevu'], 'skipped')
+        self.assertEqual(effet['statut_prevu'], 'success')
+        self.assertEqual(effet['corps'], 'Voir {nom}')
+        self.assertIn('{nom}', effet['effet'])
 
     def test_texte_qui_n_en_est_pas_un(self):
         base = {'trigger_type': TriggerType.LEAD_STAGE_CHANGE,

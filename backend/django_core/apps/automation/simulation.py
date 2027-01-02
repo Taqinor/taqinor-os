@@ -160,13 +160,10 @@ def _decrire_activite(source, instance, company, context):
                       statut_prevu='noop')
     corps, manquantes = actions.corps_activite(
         source, instance, company, context)
-    if manquantes:
-        return _effet(source.action_type,
-                      actions.motif_variables(
-                          manquantes, 'aucune activité ne serait créée'),
-                      statut_prevu='skipped')
+    suite = (' ' + actions.motif_variables(
+        manquantes, 'laissée(s) telle(s) quelle(s)') if manquantes else '')
     return _effet(source.action_type,
-                  'Une activité serait créée.', corps=corps,
+                  'Une activité serait créée.' + suite, corps=corps,
                   statut_prevu='success')
 
 

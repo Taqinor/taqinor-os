@@ -12,6 +12,7 @@ de dépendance externe nouvelle. Aucun prix d'achat ni marge n'est exposé.
   - activity:  {'body': 'Rappeler le client'}
   - sav_ticket:{'type': 'preventif', 'priorite': 'normale', 'description': '...'}
 """
+import re
 import logging
 import string
 
@@ -532,12 +533,19 @@ def _send_sms(rule, instance, company, context, user):
 # ── Activité / tâche, assignation, champ, ticket SAV ───────────────────────
 
 def corps_activite(source, instance, company, context):
-    """``(texte, mots_non_remplacés)`` de la note configurée. Un ancien corps
-    qui n'est pas un texte est laissé tel quel."""
+    """``(texte, mots_non_remplacés)`` de la note configurée. Un mot inconnu
+    reste tel qu'écrit : une note interne se lit encore, un rappel perdu non.
+    Un ancien corps qui n'est pas un texte est laissé tel quel."""
     corps = (source.action_config or {}).get('body') or ''
     if not isinstance(corps, str):
         return corps, []
-    return rendre_texte(corps, instance, company, context)
+    rendu, manquantes = rendre_texte(corps, instance, company, context)
+    if manquantes:
+        rendu = re.sub(
+            r'\{\w+\}',
+            lambda m: rendre_texte(m.group(), instance, company, context)[0],
+            corps)
+    return rendu, manquantes
 
 
 def _create_activity(rule, instance, company, context, user):
@@ -546,12 +554,10 @@ def _create_activity(rule, instance, company, context, user):
     label = getattr(getattr(instance, '_meta', None), 'model_name', '')
     if instance is None or getattr(instance, 'pk', None) is None:
         return Status.NOOP, 'Aucune fiche cible : activité ignorée.'
-    # Mêmes ``{mot}`` et même refus qu'à l'envoi d'un e-mail.
     body, manquantes = corps_activite(rule, instance, company, context)
-    if manquantes:
-        return Status.SKIPPED, motif_variables(
-            manquantes, 'activité non créée')
     body = body or rule.nom
+    suite = (' ' + motif_variables(manquantes, 'laissée(s) telle(s) quelle(s)')
+             if manquantes else '')
     if label != 'lead':
         # APAR25 — produit, contrat, équipement… : note sur le chatter
         # GÉNÉRIQUE de la fiche (``records``) au lieu d'un SUCCESS/NOOP sans
@@ -560,7 +566,7 @@ def _create_activity(rule, instance, company, context, user):
         try:
             from apps.records.services import log_note
             log_note(instance, user, body, company=company)
-            return Status.SUCCESS, 'Activité (note) créée sur la fiche.'
+            return Status.SUCCESS, 'Activité (note) créée sur la fiche.' + suite
         except Exception as exc:
             logger.warning("actions._create_activity : erreur ignorée (mode dégradé)", exc_info=True)
             return Status.FAILED, f'Activité non créée : {exc}'
@@ -570,7 +576,7 @@ def _create_activity(rule, instance, company, context, user):
             LeadActivity.objects.create(
                 company=company, lead=instance,
                 kind=LeadActivity.Kind.NOTE, body=body, user=user)
-            return Status.SUCCESS, 'Activité (note) créée sur le lead.'
+            return Status.SUCCESS, 'Activité (note) créée sur le lead.' + suite
         except Exception as exc:
             logger.warning("actions._create_activity : erreur ignorée (mode dégradé)", exc_info=True)
             return Status.FAILED, f'Activité non créée : {exc}'

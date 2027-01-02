@@ -1,9 +1,10 @@
 """D-PP-47 — une accolade seule est refusée à l'enregistrement d'un message."""
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
 from apps.parametres.models import MessageTemplate
+from apps.parametres.texte_modele import refus_accolade
 from authentication.models import Company
 
 URL = '/api/django/parametres/messages/'
@@ -125,3 +126,23 @@ class AccoladeMessageTests(TestCase):
             f'{url}{niveau.pk}/', {'delai_jours': 9, 'message': 'Ancien {x'},
             format='json')
         self.assertEqual(reponse.status_code, 200)
+
+
+class ConseilAccoladeTests(SimpleTestCase):
+    def test_sans_mot_pas_de_conseil_absurde(self):
+        for texte in ('Merci :}', '{"a": 1}', 'Salut {:>5}', '{- -:x}',
+                      'voir (x)} ici', '{{"a"}}'):
+            with self.subTest(texte=texte):
+                refus = refus_accolade(texte)
+                self.assertIsNotNone(refus)
+                self.assertNotIn('Écrivez', refus)
+                self.assertIn('Les accolades ne servent qu', refus)
+                self.assertIn('{reference}', refus)
+
+    def test_un_mot_reste_propose(self):
+        for texte, mot in (('Bonjour {nom du client', '{nom}'),
+                           ('Devis {{reference}}', '{reference}'),
+                           ('Total {montant:>9}', '{montant}'),
+                           ('Lot {client.nom!r}', '{client.nom}')):
+            with self.subTest(texte=texte):
+                self.assertIn(f'Écrivez {mot}.', refus_accolade(texte))
