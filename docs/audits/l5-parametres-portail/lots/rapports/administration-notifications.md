@@ -13,7 +13,7 @@ ouverte par la commerciale visée, suivi relu. Ni débordement ni erreur. Captur
 | « Coupé dans les réglages » puis « Nouvel essai par e-mail » sur la même ligne | « Gardé en secours » ; « pas prévu pour ce type » quand personne n'a rien coupé |
 | Une annonce supprimée restait dans la cloche et n'ouvrait rien | La ligne part avec elle |
 
-## Ce qu'il ne peut pas faire seul : à décider (rien n'est construit)
+## Décidé par le fondateur le 02/01/2027 : D1, D2, D3, D4, D5 (la fin), D7, D9, D10 construits ; D5 (l'épingle), D6, D8, D11 non
 
 « Serveur prêt » : il l'accepte déjà, l'écran ne le propose pas.
 
@@ -30,3 +30,14 @@ ouverte par la commerciale visée, suivi relu. Ni débordement ni erreur. Captur
 | D9 | Savoir qui reçoit les types hors de la liste (23 sont réglables, les autres vont à la personne concernée) | Une phrase sous le titre, pas un tableau de 98 lignes | Écran |
 | D10 | Chercher une personne dans le suivi des envois | Oui : « Salma dit n'avoir rien reçu » est la vraie question | Écran et un filtre serveur |
 | D11 | Renvoyer à la main une notification ratée | Non : trois essais automatiques ; un doublon gêne plus | Aucun |
+
+| n° | Ce que le Directeur voit maintenant |
+|---|---|
+| D1 | « Modifier » sur un brouillon. Une annonce publiée ne se modifie plus (refusé aussi par le serveur) : on la remplace |
+| D2 | « Qui a lu » sur une lecture obligatoire publiée : les noms de ceux qui ont lu, de ceux qui manquent |
+| D3 | « Publier à 6 personnes ? » ; le nombre compte l'auteur, qui n'est pas prévenu de sa propre annonce |
+| D4 | Un jour de publication ; elle part à 8 h. Aujourd'hui après 8 h est refusé : « Publier » le fait tout de suite |
+| D5 | Un dernier jour, facultatif ; passé ce jour, elle ne se publie plus et sort de la liste |
+| D7 | « Qui reçoit quoi » vise un niveau d'accès, un rôle de la société ou une personne (migration 0096) |
+| D9 | « Les notifications absentes de la liste ne se règlent pas ici : elles vont aux personnes qu'elles concernent. » |
+| D10 | « Une personne » dans le suivi des envois ; un compte désactivé ne s'y cherche pas |

@@ -783,7 +783,9 @@ class DeuxCentsPersonnesTests(TestCase):
             'fcm.googleapis.com', 'web.push.apple.com'])
 
     def recapituler(self, balayage):
-        with frozen(self.LUNDI), \
+        # F1 — le lundi, le quotidien se tait devant celui de la semaine.
+        vendredi = balayage is daily_digest
+        with frozen(self.LUNDI - timedelta(days=3 * vendredi)), \
                 self.captureOnCommitCallbacks(execute=True), \
                 CaptureQueriesContext(connection) as releve:
             return balayage(), len(releve)
@@ -792,7 +794,7 @@ class DeuxCentsPersonnesTests(TestCase):
         NotificationRoutingRule.objects.create(
             company=self.company, event_type=EventType.DIGEST,
             target_role='admin')
-        with frozen(self.LUNDI - timedelta(hours=1)):
+        with frozen(self.LUNDI - timedelta(days=3, hours=1)):
             Notification.objects.bulk_create(Notification(
                 company=self.company, recipient=personne, title='À voir',
                 event_type=EventType.CHAT_MENTION) for personne in self.equipe)
@@ -803,7 +805,8 @@ class DeuxCentsPersonnesTests(TestCase):
             self.assertEqual(
                 (emis, self.courrier.call_count, self.file.call_count),
                 (200, 5, 195))
-            self.assertLessEqual(requetes, 200 * 20 + 100)
+            # F6 — dix lectures de plus par personne : sa journée de Tâches.
+            self.assertLessEqual(requetes, 200 * 27 + 100)
             # La même tâche rejouée : personne ne le reçoit deux fois.
             self.assertEqual(self.recapituler(balayage)[0], 0)
 

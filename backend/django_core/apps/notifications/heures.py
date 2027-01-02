@@ -14,13 +14,19 @@ from .models import HeuresNotification
 from .selectors import (
     _CASABLANCA, CANAL_NOTIFICATIONS, REPLI_FERMETURE, REPLI_OUVERTURE,
     FenetreNotifications)
+from .types_evenements import EventType
 
 _MAX_ESSAIS = 15
+#: F8 (fondateur, 02/01/2027, à la place de sa décision du 04/10/2026) — un
+#: prospect du soir ou du week-end est tout de suite dans la cloche ; le
+#: téléphone et l'e-mail attendent l'ouverture, même si la liste des
+#: exceptions de la société le nomme encore. Un client qui demande un rappel
+#: sonne toujours à toute heure.
+SONNENT_A_L_OUVERTURE = frozenset({
+    EventType.LEAD_NEW, EventType.LEAD_ASSIGNED})
 #: Ce que la personne lit pour chaque type de
 #: ``NOTIFICATIONS_TOUJOURS_IMMEDIATES`` ; les autres se lisent à leur libellé.
 _EN_CLAIR = {
-    'lead_new': 'un nouveau prospect',
-    'lead_assigned': 'un prospect qu’on vous confie',
     'lead_callback_requested': 'un client qui demande un rappel',
     'taches_rappel': 'vos rappels de tâches',
 }
@@ -70,10 +76,10 @@ def a_toute_heure(user):
     """Ce qui sonne même pendant les heures calmes de ``user`` : la sécurité,
     et parmi les exceptions de la société les types que son rôle reçoit."""
     from .droits import peut_voir
-    from .types_evenements import EventType
     types = [t for t in getattr(
         settings, 'NOTIFICATIONS_TOUJOURS_IMMEDIATES', ()) or ()
-        if t in EventType.values and peut_voir(user, t)]
+        if t in EventType.values and t not in SONNENT_A_L_OUVERTURE
+        and peut_voir(user, t)]
     return ['une alerte de sécurité'] + [
         _EN_CLAIR.get(t) or f'« {EventType(t).label} »' for t in types]
 

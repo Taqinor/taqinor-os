@@ -638,10 +638,11 @@ def _report_hors_fenetre(event_type, company, respect_quiet_hours, user=None,
             settings, 'NOTIFICATIONS_QUIET_HOURS_ENABLED', False):
         return None
     immediates = getattr(settings, 'NOTIFICATIONS_TOUJOURS_IMMEDIATES', ())
-    if event_type in (immediates or ()):
+    from .heures import SONNENT_A_L_OUVERTURE, fenetre_de  # NT-40
+    if event_type in (immediates or ()) \
+            and event_type not in SONNENT_A_L_OUVERTURE:
         return None
     try:
-        from .heures import fenetre_de  # NT-40
         fenetre = fenetre_de(user, company, maintenant or timezone.now())
     except Exception:  # pragma: no cover - défensif
         logger.warning("report hors fenetre : échec ignoré, comportement dégradé", exc_info=True)
@@ -652,17 +653,23 @@ def _report_hors_fenetre(event_type, company, respect_quiet_hours, user=None,
 
 
 def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
-                       instance=None, skip_email=False, approval_action=None, badge=None):
+                       instance=None, skip_email=False, approval_action=None,
+                       badge=None, discret=None, reservee=False):
     """Diffusions HORS-APP d'une notification (e-mail, WhatsApp, push).
 
     Partagé par ``notify()`` (envoi immédiat) et par la livraison différée
     (N1, ``livrer_notifications_differees``) : un seul chemin de diffusion,
-    jamais deux qui dériveraient. Best-effort, chaque canal isolé."""
+    jamais deux qui dériveraient. Best-effort, chaque canal isolé.
+
+    F4 — ``discret`` : (titre, texte) du push d'un groupe, déjà sans nom de
+    client ; ``reservee`` : l'envoi a été pris par l'appelant. F8 — une ligne
+    qui attend l'ouverture reste due : ``envois.relayer`` l'enverra."""
     from . import envois
     from .liens import lien_a_ouvrir
-    from .regroupement import deja_sonne, email_de_trop
-    if not envois.reserver(instance, [
-            c for c in ('push', 'email') if prefs.get(c)]):
+    from .regroupement import attend_l_ouverture, deja_sonne, email_de_trop
+    if attend_l_ouverture(instance, user) or not (
+            reservee or envois.reserver(instance, [
+                c for c in ('push', 'email') if prefs.get(c)])):
         return {}
     link = lien_a_ouvrir(user, event_type, link) or None
     resultats = {}
@@ -674,15 +681,15 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
         if canal == 'email' and skip_email:
             resultats[canal] = (envois.PARTI, envois.PAR_L_EMETTEUR)
             continue
-        if canal == 'push' and deja_sonne(instance):
+        if deja_sonne(instance, canal):
             resultats[canal] = (envois.PARTI, envois.DEJA_SONNE)
             continue
         if canal == 'email' and email_de_trop(instance, resultats):
-            resultats[canal] = (envois.PARTI, envois.EN_RAFALE)
+            resultats[canal] = (envois.PARTI, envois.TELEPHONE)
             continue
         resultats[canal] = resultat = envois.etat(user, canal, envoyer_par(
             canal, user, event_type, title, body, link, instance,
-            approval_action=approval_action, badge=badge))
+            approval_action=approval_action, badge=badge, discret=discret))
         _audit_notify(
             user, company, event_type, channel=canal,
             ok=resultat[0] == envois.PARTI, instance=instance,
@@ -691,13 +698,14 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     return resultats
 
 
-def ecrire_sans_sonner(ligne):
-    """Une ligne visible tout de suite dans la cloche, dont une autre ligne du
-    même dossier vient déjà de prévenir la personne."""
+def ecrire_sans_sonner(ligne, motif=None):
+    """Une ligne visible tout de suite dans la cloche, qui n'a pas à sonner :
+    par défaut, une autre ligne du même dossier vient de prévenir la
+    personne."""
     from . import envois
+    motif = motif or envois.DEJA_SONNE
     ecrite = Notification.objects.create(**ligne, envois={})
-    envois.noter(ecrite, push=(envois.PARTI, envois.DEJA_SONNE),
-                 email=(envois.PARTI, envois.DEJA_SONNE))
+    envois.noter(ecrite, push=(envois.PARTI, motif), email=(envois.PARTI, motif))
     _audit_notify(ligne['recipient'], ligne['company'], ligne['event_type'],
                   channel='in_app', ok=True, instance=ecrite)
     return ecrite
@@ -707,6 +715,9 @@ def _diffuser_sans_cloche(user, prefs, essais=0, **ligne):
     """La personne a coupé la cloche pour ce type : rien ne s'affiche, et un
     envoi raté est repris plus tard depuis une ligne masquée."""
     from . import envois
+    from .regroupement import rien_a_relancer
+    if rien_a_relancer(ligne):
+        return
     resultats = _diffuser_hors_app(
         user, ligne['company'], ligne['event_type'], ligne['title'],
         ligne['body'], ligne['link'] or None, prefs,
@@ -725,7 +736,7 @@ def canaux_de(user, event_type):
 
 
 def envoyer_par(canal, user, event_type, title, body, link, instance=None,
-                approval_action=None, badge=None):
+                approval_action=None, badge=None, discret=None):
     """Un envoi par UN canal, sans jamais d'exception ; vrai s'il est parti.
 
     Push (N92) : chaque appareil s'active à part ; sans clé ni appareil, rien
@@ -739,9 +750,9 @@ def envoyer_par(canal, user, event_type, title, body, link, instance=None,
         if canal == 'whatsapp':
             return _dispatch_whatsapp(user, title, body)
         return bool(_dispatch_webpush(
-            user, *push_discret(
+            user, *(discret or push_discret(
                 event_type, title, body,
-                rappel=bool(getattr(instance, 'rappels', 0))), link=link,
+                rappel=bool(getattr(instance, 'rappels', 0)))), link=link,
             approval_action=approval_action, badge=badge,
             notification=instance))
     except Exception as exc:  # pragma: no cover - défensif
@@ -835,8 +846,11 @@ def notify(user, event_type, title, body='', link=None, company=None,
     reason = reason if reason in NotificationReason.values else ''
     from .resume_directeur import va_au_resume
     au_resume = va_au_resume(user, event_type, company, reason)
-    programmee_pour = timezone.now() if au_resume else _report_hors_fenetre(
-        event_type, company, respect_quiet_hours, user)
+    from .heures import SONNENT_A_L_OUVERTURE
+    visible = prefs.get('in_app') and event_type in SONNENT_A_L_OUVERTURE
+    programmee_pour = timezone.now() if au_resume else None if visible \
+        else _report_hors_fenetre(
+            event_type, company, respect_quiet_hours, user)
     ligne_cloche = dict(
         company=company, recipient=user, event_type=event_type,
         title=str(title)[:255], body=str(body or '')[:MAX_BODY_LEN],
@@ -996,6 +1010,9 @@ def _livrer_differee(pk, maintenant):
         return False
     _audit_notify(user, company, event_type, channel='in_app', ok=True,
                   instance=ligne)
+    from .regroupement import attendre_ensemble
+    if attendre_ensemble(ligne):  # F4, F7 — un envoi pour toutes
+        return True
     _diffuser_hors_app(
         user, company, event_type, ligne.title, ligne.body,
         ligne.link or None, prefs, instance=ligne,

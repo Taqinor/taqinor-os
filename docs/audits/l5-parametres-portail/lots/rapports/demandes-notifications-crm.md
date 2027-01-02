@@ -54,3 +54,10 @@ Aucun clic sur la notification ne doit mener à une liste où chercher. « oui �
 | CRM-L8 | Nouvelle demande depuis un appareil déjà connu (`visiteur_appareil_partage`) | /crm/leads?lead=id : sur la fiche, pas à l’endroit | `crm/visites.py:852` | oui : /crm/visiteurs?appareil={appareil_id}, lu pages/crm/VisiteursPage.jsx:81 |
 | CRM-L9 | Concurrent possible (`visiteur_concurrent_suspecte`) | /crm/leads?lead=id (signal IP, 1er lead) : sur la fiche, pas à l’endroit | `crm/visites.py:973` | non : VisiteursPage ne lit pas d'IP |
 | CRM-L10 | Retour de visite technique (`visite_retour_terrain`) | /crm/leads/id -> ?lead= (« Devis final à cocher ») : sur la fiche, pas à l’endroit | `crm/receivers_cadence.py:605` | oui : /ventes/devis?devis={devis.id} |
+
+## Décision F5 du fondateur (02/01/2027)
+« Aucune relance due aujourd'hui » n'est plus envoyé. Notre côté est fait : la ligne naît classée, sans push ni e-mail, sauf si elle signale des prospects sans responsable.
+
+| N° | Où | Aujourd'hui | Demandé |
+|---|---|---|---|
+| CRM-F5 | `crm/management/commands/notifier_relances_dues.py` (`DIGEST_ZERO_TITRE`) | écrit une ligne par personne même quand il n'y a rien à faire | ne plus l'écrire quand aucun prospect n'est sans responsable. S'il y en a, lui donner un titre qui le dise (« 2 prospects sans responsable ») : aujourd'hui nous le reconnaissons à son texte |
