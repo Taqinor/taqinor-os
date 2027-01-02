@@ -17,6 +17,7 @@ from core.conflit_etat import ConflitEtat
 from core.parseurs import sans_nul
 from core.pdf import render_pdf
 
+from .copies import proteger_comme, verifier_coffres
 from .demandes_pieces import matcher_depot_demandes
 from .liens import fin_de_lien, nom_libre
 from .models import (
@@ -5402,6 +5403,7 @@ def scinder_pdf(version, points_de_coupe, *, created_by=None):
                 description=document.description,
                 custom_data=dict(document.custom_data or {}),
                 coffre=document.coffre, created_by=created_by)
+            proteger_comme(new_doc, [document])
             key, _meta = _store_bytes(seg_bytes, mime='application/pdf')
             add_version(
                 new_doc, file_key=key, company=document.company,
@@ -5428,9 +5430,7 @@ def fusionner_pdf(documents_ordonnes, *, cible=None, company=None,
         import fitz  # PyMuPDF
     except Exception:
         raise ValueError(_pdf_lib_indisponible_message())
-    # ADOC4 — on ne mélange jamais des confidentialités différentes.
-    if len({doc.coffre_id for doc in documents_ordonnes}) > 1:
-        raise ValueError("Les documents viennent de coffres différents.")
+    verifier_coffres(documents_ordonnes, cible)
     out = fitz.open()
     try:
         for doc in documents_ordonnes:
@@ -5452,6 +5452,7 @@ def fusionner_pdf(documents_ordonnes, *, cible=None, company=None,
     if cible is not None:
         assert_not_archive_legalement(cible)
         assert_not_legal_hold(cible)
+        proteger_comme(cible, documents_ordonnes, neuf=False)
         # ADOC17 — la fusion vers une cible respecte son check-out.
         add_version(
             cible, file_key=key, company=company,
@@ -5464,6 +5465,7 @@ def fusionner_pdf(documents_ordonnes, *, cible=None, company=None,
     nouveau = create_document(
         company=company, folder=premier.folder, nom=nom,
         created_by=created_by, coffre=premier.coffre)
+    proteger_comme(nouveau, documents_ordonnes)
     add_version(
         nouveau, file_key=key, company=company, filename=f'{nom}.pdf',
         size=len(out_bytes), mime='application/pdf', uploaded_by=created_by)
@@ -6367,7 +6369,8 @@ def caviarder_document(version, zones, *, created_by=None):
         company=document.company, folder=document.folder, nom=nom,
         description=document.description,
         custom_data={'caviarde_depuis': document.pk},
-        created_by=created_by)
+        created_by=created_by, coffre=document.coffre)
+    proteger_comme(new_doc, [document])
     key, _meta = _store_bytes(out_bytes, mime='application/pdf')
     add_version(
         new_doc, file_key=key, company=document.company,
