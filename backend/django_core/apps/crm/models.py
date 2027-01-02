@@ -1498,7 +1498,7 @@ class Lead(LeadPompageMixin, LeadPuissanceMaxMixin, VerrouOptimisteMixin, Recher
                   'projet ? » (vide = pas encore posée). Renseigné à '
                   '« avec le conjoint / la famille » ou « avec un associé / '
                   'la direction », il pose l’étiquette « Décision à '
-                  'plusieurs » qui pilote la touche du dimanche en famille. '
+                  'plusieurs » qui pilote l’étape du dimanche en famille. '
                   'Question ORALE uniquement : jamais dans le questionnaire '
                   'envoyé au client.')
     devis_concurrents = models.CharField(

@@ -4,17 +4,119 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027) — essai 4 lu en entier ; PAS ENCORE « tête pour essai 5 » : deux bloquants en cours
+## Message à l'orchestrateur (02/01/2027, 10:45 UTC) — PAS ENCORE « tête finale de la PR » : deux marqueurs attendus + UN CONFLIT avec main à trancher côté serveur
 
-`essai-fiche-4.md` a joué 2555fddc4. **Déjà corrigés depuis, dans d5f3337864** (tête courante du code) : point 3, barre du
-pouce à quatre boutons (a7e7f695ad : tient à 390 et à 358, mesure e2e ; sous 376 px seul « Appeler » garde son
-pictogramme, donc à 360 aussi) ; point 4, « Froid… » désactivé avec la raison sur un lead signé, ordinateur et téléphone
-(5fcb3b64b2) ; L5F-243, le texte à 12,48 px (aide « @ », d5f3337864).
+**1. Marqueurs** : à 10:38, « Sans responsable corrigé » absent de la liste (8c5698b4a6) et « Sans responsable serveur »
+absent du serveur (a55b03584e). Je revérifie toutes les 10 minutes.
 
-**En cours, trois lanes** : L : bloquant 1 (fiche ouverte depuis le suivi, mise en page selon la largeur du panneau, test
-à 1440, 1366, 1920 ; `origin/main` comparé) + parcours au téléphone (point 7) ; M : bloquant 2 (carte « Conception » sur la
-même source que la pastille) + L5F-244 (orange à 3,03:1) + L5F-245 (saut de 32 à 44 px à 1440) ; N : L5F-246 (requêtes à
-l'ouverture par l'adresse, demandes au moteur).
+**2. BLOQUE LA TÊTE FINALE — conflit de fond avec `origin/main` (28f51e02bf), dans un fichier du serveur.** J'ai essayé la
+fusion de main à blanc (annulée, rien poussé) : 3 conflits. `docs/CODEMAP.md` et `docs/openapi-schema.yml` se règlent
+par régénération (routine). Le troisième n'est PAS à moi (`backend/` m'est interdit) et demande un choix de règle :
+`backend/django_core/apps/reporting/pipeline.py::_lead_value`.
+- Notre branche (serveur, L5F-293, 3d7129b951 / 41a729a774) : valeur d'un lead = total TTC de son devis RETENU
+  (`crm.devis_selectors.devis_retenu_de` : l'accepté, sinon le plus récent ni refusé ni remplacé).
+- `origin/main` (campagne reporting L5, f98bde68be / 70d36be4cc, règle F6/D2) : valeur = somme des devis de
+  `_devis_qui_valent(lead)` : lead SIGNÉ → ses devis signés en vigueur (`devis_signes_en_vigueur`) et rien d'autre ;
+  sinon son dernier devis actif ; mémo par devis `_ttc_du_devis`.
+Les deux règles donnent des chiffres différents (plusieurs devis signés ; lead signé sans devis signé ; « ni refusé ni
+remplacé » contre « actif »). **Demande au SERVEUR** : fusionner `origin/main` dans `l5-crm-fiche/lot-3-serveur`, trancher
+`_lead_value` (et ses tests des deux côtés), pousser, écrire le sha ; je prends alors sa tête et main passe sans conflit
+de fond chez moi. Si tu préfères que je tranche moi-même, dis laquelle des deux règles garder.
+
+**Prêt de mon côté** : `pwsh` 7.4.6 (pour `ci_guards.py stage-names` en entier) et `bandit` 1.9.4 installés ; plus aucun
+changement de produit sur la branche.
+
+### Message précédent — tête pour essai 5 : 89e866e6ee
+
+**Refusion courte faite** : serveur d430f908fe, moteur aa288d3f71, liste 36017f24d4 (main ef56b63f1e déjà dedans). Un seul
+conflit, `docs/CODEMAP.md` (empreinte régénérée, verte). Aucune migration nouvelle.
+
+**Un ajout à moi dans cette tête** (test d'abord rouge, puis vert) : la carte « Conception » d'un lead signé écrit aussi le
+**montant** du devis signé (« Montant 42 500 MAD »), lu sur le MÊME devis dans `devis[]` de la fiche, que le serveur dit
+suivre l'option acceptée. Le nom de l'option reste non écrit : la fiche ne le reçoit pas (`conception.devis` n'a pas
+`option` ; le serveur le sert seulement dans `GET ventes/conception/<lead>/`, clé `devis_accepte.option`, que la carte
+signée ne lit pas pour rester sur UNE source). Si tu veux le nom de l'option : demande au serveur `conception.devis.option`.
+
+**Contrôles ciblés sur 89e866e6ee** (la suite entière n'a PAS été rejouée sur cette tête, comme demandé) :
+- vitest `src/features/crm` + `src/pages/crm` : 219 fichiers, 4183 passés, 0 échec.
+- `npm run lint` : 0 ; `check-hex` : 0 ; `VITE_E2E=1 npm run build` : 0 ; `check_openapi_schema` OK ; empreinte CODEMAP OK.
+- Playwright `fiche-forme`, `leads`, `mobile` : 87 passés, 1 rouge, 1 sauté. Le rouge était la mesure de la carte signée
+  qui interdisait « MAD » (conséquence de mon ajout) : mesure changée pour exiger que le montant dit soit celui du devis
+  signé ; rejouée seule : verte. Les trois specs n'ont pas été rejouées en entier après ce changement de mesure.
+- Non rejoué sur cette tête : `node --test`, les gardes de `scripts/`, `leads-density`, `leads-board`, `devis`.
+
+### Message précédent — tête pour essai 5 : 317636fbbf
+
+Les deux bloquants de l'essai 4 et ses points 3 et 4 sont corrigés ; refusion faite (liste 552508a6b9, moteur 4258d8aefc,
+serveur 32935e69c8, main ef56b63f1e).
+
+**Contrôles, tous joués sur 317636fbbf** :
+- `npx vitest run` entier : **1300 fichiers, 21 191 passés, 0 échec**. `npm run lint` : 0. `node --test` : 4676 passés,
+  0 échec. `VITE_E2E=1 npm run build` : 0.
+- Playwright, 6 specs, un seul ouvrier : **115 passés, 3 rouges, 2 sautés**. `fiche-forme`, `leads`, `leads-board`,
+  `mobile`, `devis` : 0 rouge. Les 3 rouges sont dans `e2e/leads-density.spec.js` (fichier de la LISTE) :
+  - `:206` kanban, 1440 et téléphone : déjà diagnostiqué, rouge sur la branche de la liste seule (demande plus bas).
+  - `:832` « téléphone 390×844, sans groupe : première fiche haute, et le compte de fiches entières » : 7 fiches pour
+    8 attendues. **Rouge aussi sur `origin/claude/focused-ramanujan-syzdet` seule (552508a6b9)**, bâtie et jouée à part
+    sur la même pile (« Expected: >= 8, Received: 7 ») : pas à moi. Cause non cherchée (test arrivé avec L5F-179).
+- Gardes, toutes rc 0 : `check_liste_page1`, `check_fetchallpages_taille_page`, `check_frontend_query_params`,
+  `check_api_shapes`, `check_routes_appelees`, `check_frontend_errors`, `check_test_determinism`,
+  `check_tests_source_regex`, `check_garde_contact`, `check_palier_seul`, `check_ancres_taches`,
+  `check_duplicats_litteraux`, `check_test_placement`, `check_forme_code`, `check_money_monodevise`, empreinte CODEMAP,
+  `check_openapi_schema`.
+- Non joué ici : `ci_guards.py stage-names` en un passage (`check_stages.py` ne finit pas sur cette machine, ADEP21 et
+  QAH11 exigent `pwsh`) ; la suite serveur CRM ; Safari / iOS.
+
+**Les sept points de l'essai 4** : 1 corrigé (c06db8c9af, `main` n'avait pas le défaut) ; 2 corrigé côté écran
+(0e94eb7788 ; option et montant signés attendent le serveur) ; 3 corrigé (a7e7f695ad) ; 4 corrigé (5fcb3b64b2) ;
+5 corrigé (245 : 7114cab362 ; 243 : d5f3337864 ; 244 : 64037dc34c) ; 6 **NON ATTEINT** (6,96 s avec latence émulée,
+demandes au moteur et au socle) ; 7 corrigé, c'était le produit (6375f0e287). Détail ci-dessous.
+
+**Déjà corrigés avant l'essai 4 (il a joué 2555fddc4)** : point 3, barre du pouce à quatre boutons (tient à 390 et à 358,
+mesure e2e ; sous 376 px seul « Appeler » garde son pictogramme) ; point 4, « Froid… » désactivé avec la raison sur un
+lead signé, ordinateur et téléphone ; L5F-243, l'aide « @ » à 12,48 px.
+
+**Fusionné depuis (essai 4)** :
+- **Bloquant 2, carte « Conception » : CORRIGÉ côté écran** (0e94eb7788). Elle tirait « retenue », la puissance et le
+  montant de `GET ventes/conception/<lead>/` (`optionAcceptee ?? livrabilite.option ?? option_retenue`,
+  `valeurs.<option>`). Sur un lead signé elle lit maintenant `server.conception.devis`, la source de la pastille :
+  « Devis signé <référence>, <kWc> », sans montant ni nom d'option (non servis). Rejoué sur la pile, lead signé + brouillon
+  plus récent : pastille « 4,26 kWc vendus », Chiffres « 4,26 kWc, 2 devis dont 1 accepté », carte « Devis signé …,
+  4,26 kWc ». **Demande au SERVEUR** : ajouter `option_acceptee` et `total_ttc` à `_devis_servi`
+  (`apps/ventes/selectors_calepinage.py:121-122`) ; la carte et les Chiffres écriront alors l'option et le montant signés.
+- **L5F-244** (64037dc34c) : le texte orange passe au jeton `text-warning-text` : 3,03 → 6,06 en clair, 11,97 en sombre.
+  `VilleCheckDialog.jsx` garde `text-warning`, non mesuré.
+- **L5F-245** (7114cab362) : la carte « Prochaine action » arrivait tard (232 → 264 px) ; 264 px réservés pour tous les
+  leads : +32 px → 0 à 1440 (0 aussi à 1280 et 1024). Non mesuré : une carte de plus de 264 px (rappel promis + attente).
+- **Lead signé : « Rappeler… »** venait de l'écran (`PanneauAction.jsx`) ; la fiche affiche le libellé servi
+  (« Confirmer la signature et la suite », 4ecbe9f2df). Le suivi dit encore « Rappeler » (`relances/ColonneSuivi.jsx:32`).
+- **L5F-246, vitesse par l'adresse : cible de 3 s NON ATTEINTE avec 150 ms de latence émulée** (b560601b5a). Cascade :
+  socle jusqu'à 3,8 s (dont `roof-tool`, 697 Ko), `auth/me` 3,9-4,0 s, morceaux de la page 4,1-7,1 s, lecture du lead
+  7,1-7,7 s, étape à 7,9 s. Le serveur ne pèse que par `auth/me` et le lead (92 et 252 ms sans latence). Changé : devis,
+  message d'étape et « Vérifier la ville » chargés à la demande : page 611 → 262 Ko gz, 213 → 183 fichiers avant
+  l'étape ; étape lisible (médiane de 3) 7,89 → 6,96 s avec latence ; 1,77 → 1,78 s sans (déjà sous la cible). Non vu au
+  navigateur : le panneau d'attente « Ouverture du devis… ». **Demandes** : au MOTEUR,
+  `pages/crm/leads/LeadDetailPage.jsx:50` et `features/crm/module.config.jsx:154` : lancer `getLead` sans attendre les
+  morceaux (il part à 6,4 s alors qu'`auth/me` finit à 4,1 s ; gain estimé jusqu'à 2 s) ; au socle (`vite.config.js`) :
+  `roof-tool` est importé statiquement par `index`, `ui`, `module.config`, `moduleRoutes`, `offlineOutbox`, `fieldOutbox`,
+  `ecouteurOuverture` (gain non mesuré).
+- **Bloquant 1, fiche ouverte depuis le suivi : CORRIGÉ** (c06db8c9af). Cause : `styles/lead/29-workspace-lw.css`
+  ~405-449 réglait les colonnes de la fiche sur la largeur de la FENÊTRE, pas sur celle du panneau ; corrigé par une
+  requête de conteneur sur `.cs-fiche`. **`origin/main` n'a PAS ce défaut** (bâti et mesuré par la lane : une colonne,
+  champ de note 573 / 539 / 684 px) : il vient de ce lot. Avant → après à 1440 / 1366 / 1920 : carte de l'étape 73 / 69 /
+  184 → 573 / 539 / 684 px de large ; fil 57 / 57 / 168 → 573 / 539 / 684 ; champ de note 0 / 0 / 98 → 212 / 469 / 322.
+  Test de mise en page ajouté à `e2e/fiche-forme.spec.js` (minimums figés aux trois largeurs) ; captures regardées en
+  clair et en sombre par la lane.
+- **Point 7, ouvrir la fiche depuis le suivi au téléphone : c'était le produit, CORRIGÉ** (6375f0e287), test Playwright à
+  390 rouge puis vert. Cause : `styles/deploy/01-base.css:238` (`button:active` rétrécit) faisait rétrécir sous le doigt
+  la zone d'appui de la ligne (`.cs-ligne__phrase::after`, `46-suivi.css:825`) : l'appui sur le nom ne faisait rien.
+  Corrigé dans `46-suivi.css` (feuille du suivi, hors de mes fichiers : à faire relire par la campagne suivi). Le même
+  couple de règles est dans `origin/main` (lu, non mesuré).
+- **Adresse du suivi recollée sur `/crm/leads?...&file=suivi`** : fermer revient au suivi (f7db3bf228, `LeadWorkspace.jsx`).
+- Non traité : au téléphone, le retour de la fiche ouverte depuis le suivi s'appelle encore « Leads »
+  (`BandeauFiche.jsx:122`) ; il ramène bien au suivi.
+- **Refusion faite dans 317636fbbf** : liste 552508a6b9, moteur 4258d8aefc, serveur 32935e69c8, main ef56b63f1e (déjà
+  dedans) ; schéma OpenAPI et empreinte CODEMAP verts.
 
 ### Message précédent — tête pour essai 4 : d5f3337864
 

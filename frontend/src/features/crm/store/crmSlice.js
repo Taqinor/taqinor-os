@@ -3,6 +3,7 @@ import crmApi from '../../../api/crmApi'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { createCancellableThunk, dedupeInFlight, isCancelledError } from '../../../lib/thunkHelpers'
 import { pending, settleLoading, rejected } from '../../../lib/reducersChargement'
+import { LEADS_PAGE_SIZE, avecOrdre, prendreAmorce } from './premiereLecture'
 import { plusRecentContact } from '../contactReel'
 
 // VX164 — garde anti-course PAR RESSOURCE sur les `update*.fulfilled` :
@@ -180,7 +181,7 @@ export const deleteClient = createAsyncThunk('crm/deleteClient', async (id, { re
 // K15 (T4-U1-030, T4-U3-014, mesuré 24/11/2026) — une page de 200 leads coûte ~17 s de sérialisation sur un serveur
 // chargé (686 leads : squelette 45 s, délai de 20 s dépassé 5 fois sur 6) ; la pile de revue sert 50 leads en 2,5 s
 // contre 5,4 s pour 64 leads à 200. Pages de 50 : la première ligne arrive vite et AUCUNE page n'approche le délai.
-export const LEADS_PAGE_SIZE = 50
+export { LEADS_PAGE_SIZE }
 export const leadsChunkReceived = createAction('crm/leadsChunkReceived')
 
 // L5F-311 — l'ordre par défaut du serveur : `['-date_creation', 'id']`.
@@ -212,10 +213,10 @@ export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thun
 function lireLaListe(params, thunkAPI, onPage) {
   return fetchAllPages(
     // parametres-requete: archived, ordering, page, page_size
-    (page) => crmApi.getLeads(
+    (page) => ((page === 1 && prendreAmorce(params)) || crmApi.getLeads(
       { ...params, page, page_size: LEADS_PAGE_SIZE },
       { signal: thunkAPI.signal },
-    ).then((r) => r.data),
+    )).then((r) => r.data),
     { concurrency: 3, onPage },
   )
 }
@@ -228,7 +229,7 @@ function lireLaListe(params, thunkAPI, onPage) {
 async function lireTout(params, thunkAPI) {
   const urgence = thunkAPI.getState()?.crm?.fetchLeadsUrgence
   const liste = await lireLaListe(
-    urgence ? { ...params, ordering: urgence === true ? 'urgence' : urgence } : params,
+    avecOrdre(params, urgence),
     thunkAPI,
     (results, { first }) => thunkAPI.dispatch(
       leadsChunkReceived({ requestId: thunkAPI.requestId, results, first }),

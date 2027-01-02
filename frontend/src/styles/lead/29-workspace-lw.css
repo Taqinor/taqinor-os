@@ -454,6 +454,28 @@
   .lw-haut,
   .lw-bas { gap: 12px; }
 }
+/* Ouverte à côté de la file du suivi, la fiche se met en page selon la largeur du panneau, pas celle
+   de la fenêtre : sous 1024 px de panneau, une seule colonne et c'est le corps qui défile. */
+.cs-fiche { container: fiche-cote / inline-size; }
+@container fiche-cote (max-width: 1023px) {
+  .cs-fiche .lw-body.lw-body--edit { display: flex; }
+  .cs-fiche .lw-body--edit > * { flex-shrink: 0; }
+  .cs-fiche .lw-body--edit .lw-haut,
+  .cs-fiche .lw-body--edit .lw-bas { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .cs-fiche .lw-body--edit .lw-haut { gap: var(--marge); background: none; box-shadow: none; }
+  .cs-fiche .lw-haut > .lw-haut-gauche { border-radius: var(--r-carte); background: var(--surface); box-shadow: var(--ombre-posee); }
+  .cs-fiche .lw-haut > .lw-haut-droite { gap: 12px; }
+  .cs-fiche .lw-haut-droite > .lw-action { border-radius: var(--r-carte); }
+  .cs-fiche .lw-bas > .lw-bas-gauche { padding-bottom: 18px; }
+  .cs-fiche .lw-bas-gauche .lw-fil__suite { max-height: 60dvh; }
+  .cs-fiche .lw-bas > .lw-zone.lw-bas-droite { margin: 0; padding: 0; overflow-y: visible; }
+  /* Le bandeau sur deux rangées : le nom entier d'abord, l'enregistrement et le menu dessous. */
+  .cs-fiche .lw-bandeau { flex-wrap: wrap; }
+  .cs-fiche .lw-bandeau-qui { flex-basis: calc(100% - 120px); }
+  .cs-fiche .lw-bandeau-ligne1 { flex-wrap: wrap; }
+  .cs-fiche .lw-bandeau-ligne1 .lw-bandeau-nom { white-space: normal; overflow-wrap: anywhere; }
+  .cs-fiche .lw-bandeau-droite { flex: 1 1 100%; justify-content: flex-end; }
+}
 @media (max-width: 767px) {
   .lw-body--edit { padding: 12px; }
   .lw-haut-gauche { padding: 14px 16px; }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { Suspense, useEffect, useId, useRef, useState } from 'react'
 import { useInRouterContext, useSearchParams } from 'react-router-dom'
 import { MessageCircle, Phone } from 'lucide-react'
 import { normalizePhoneE164 } from '../../../lib/format'
@@ -7,7 +7,7 @@ import { lecturesApi } from './lecturesFiche'
 import { Dialog, DialogContent, DialogTitle } from '../../../ui'
 import ProchaineAction from '../relances/ProchaineAction'
 import RelanceEtapeRow from '../relances/RelanceEtapeRow'
-import ToucheMessageDialog from '../relances/ToucheMessageDialog'
+import { ToucheMessageDialogParesseux } from './panneauxParesseux'
 import { effacerBrouillon, ecrireBrouillon, lireBrouillon } from '../relances/brouillonTouche'
 import { traiterGesteTouche } from '../relances/refusGeste'
 import MessagePrepare from './MessagePrepare'
@@ -115,7 +115,7 @@ function Anneaux() {
  * @param {string} [prenom] @param {string} [nom]  le titre nomme le prénom, à défaut le nom.
  * @param {string} [telephone] @param {string} [whatsapp]
  * @param {boolean} [nePlusContacter]
- * @param {boolean} [signe]  devis accepté : la hauteur du panneau est réservée (feuille 103).
+ * @param {boolean} [signe]  devis accepté : le titre est le libellé du plan, plus « Rappeler ».
  * @param {string|null} [refus]  lead perdu ou archivé (`refusWhatsApp`) : ni WhatsApp ni Message préparé.
  * @param {number|string} [reloadToken]  changé par le parent après tout geste de suivi.
  * @param {boolean} [compact]  téléphone : « Appeler » et « WhatsApp » sont dans la barre du pouce.
@@ -177,7 +177,7 @@ function Panneau({
   const appelDeVoix = etape?.canal === 'appel'
 
   let titre = null
-  if (appelDeVoix) titre = <>Rappeler <bdi>{prenom || nom}</bdi></>
+  if (appelDeVoix && !signe) titre = <>Rappeler <bdi>{prenom || nom}</bdi></>
   else if (etape) titre = etape.libelle
 
   const quand = retardAction(etape)
@@ -252,10 +252,10 @@ function Panneau({
     // L5F-216 — étape ouverte (ou fiche d'exemple) : « Relance le » n'est pas rendu, le panneau en tient lieu de cible.
     <div
       ref={cadre}
-      // Les étapes arrivent après la fiche : sur un lead signé, leur hauteur est réservée d'avance.
+      // Les étapes arrivent après la fiche : leur hauteur est réservée d'avance (feuille 103).
       className={[
-        'lw-action', compact && 'lw-action--compact', signe && 'lw-action--signe',
-        signe && nePlusContacter && 'lw-action--oppose', signe && !appelable && 'lw-action--sans-numero',
+        'lw-action', compact && 'lw-action--compact',
+        nePlusContacter && 'lw-action--oppose', !appelable && 'lw-action--sans-numero',
       ].filter(Boolean).join(' ')}
       {...((aUneEtape || exemple) && { 'data-field-anchor': 'lf-relance-date', tabIndex: -1 })}
     >
@@ -286,11 +286,13 @@ function Panneau({
         />
       )}
       {messageEtape && (
-        <ToucheMessageDialog
-          etape={messageEtape} open
-          onOpenChange={(o) => { if (!o) setMessageEtape(null) }}
-          onSent={() => { setMessageEtape(null); relire() }}
-        />
+        <Suspense fallback={null}>
+          <ToucheMessageDialogParesseux
+            etape={messageEtape} open
+            onOpenChange={(o) => { if (!o) setMessageEtape(null) }}
+            onSent={() => { setMessageEtape(null); relire() }}
+          />
+        </Suspense>
       )}
       {prepare && (
         <MessagePrepare

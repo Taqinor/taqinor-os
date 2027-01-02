@@ -8,6 +8,7 @@ import { useIsAdmin } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — code fin, sinon palier
 import { fetchLeads, leadsUrgenceDAbord, leadPatchedFromServer,
   relireLeads, relireListe } from '../../../features/crm/store/crmSlice'
+import { amorcerLeads, avecOrdre, ordreDeLecture } from '../../../features/crm/store/premiereLecture'
 import crmApi from '../../../api/crmApi'
 import { EMPTY_FILTERS, archivedParam, CONVERSION_STAGE } from '../../../features/crm/stages'
 import {
@@ -97,6 +98,9 @@ export default function LeadsPage() {
     activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres, ouverture,
   } = useFiltresLeads({ searchParams, leads, currentUser, roleTier, telephone: isMobile })
 
+  // L5F-247 — la première page part au calcul de l'écran, sans attendre son affichage.
+  useState(() => amorcerLeads(avecOrdre(archivedParam(filters.archived), ordreDeLecture(view, filters.tri))))
+
   /* APX4 — « ⛶ Plein écran board ».
      -------------------------------------------------------------------------
      Objectif : rendre les 6 étapes du funnel (STAGES.py) visibles d'un regard
@@ -159,8 +163,7 @@ export default function LeadsPage() {
   // effets) : en changer ne relit rien, et partir de l'écran l'oublie.
   useEffect(() => {
     // L5F-188 — « Par étape » met les retards en tête de colonne : les lire d'abord, rien ne s'insère au-dessus.
-    const ordre = view === 'kanban' && filters.tri === 'recent' ? 'retard' : filters.tri === 'urgence'
-    dispatch(leadsUrgenceDAbord(ordre))
+    dispatch(leadsUrgenceDAbord(ordreDeLecture(view, filters.tri)))
     return () => { dispatch(leadsUrgenceDAbord(false)) }
   }, [dispatch, filters.tri, view])
   // Le filtre « Archivés » est une dimension SERVEUR : on refait l'appel avec
