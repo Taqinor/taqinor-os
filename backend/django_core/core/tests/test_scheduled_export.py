@@ -9,6 +9,7 @@ Couvre :
   * découplage : dataset enregistré sur un modèle de FONDATION (Company).
 """
 from importlib import import_module
+from unittest import mock
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -192,3 +193,44 @@ class ScheduledExportViewSetTests(TestCase):
         resp = ScheduledExportViewSet.as_view({'get': 'list'})(req)
         titres = {row['titre'] for row in resp.data}
         self.assertNotIn('Autre', titres)
+
+
+class ExportsHorsDeLeurEcranTests(TestCase):
+    """REP-5 — ni l'état du système ni le lancement d'un job ne contournent
+    « le Directeur seul »."""
+
+    def setUp(self):
+        from apps.roles.permissions_registre import ADMIN_PERMISSIONS, DIRECTEUR_PERMISSIONS
+        from apps.roles.models import Role
+        self.co = Company.objects.create(nom='Hors écran', slug='hors-ecran')
+        self.comptes = [
+            (User.objects.create_user(username=nom, password='x', company=self.co, role=Role.objects.create(
+                company=self.co, nom=nom, permissions=list(droits))), voit)
+            for nom, droits, voit in (
+                ('vendeur', ['crm_voir'], False),
+                ('gerant', [c for c in ADMIN_PERMISSIONS if c != 'passe_outre_directeur'], False),
+                ('patron', DIRECTEUR_PERMISSIONS, True))]
+        ScheduledExport.objects.create(
+            company=self.co, titre='Vers le comptable', dataset='devis', dernier_statut='echec')
+
+    def _api(self, compte):
+        api = APIClient()
+        api.force_authenticate(user=compte)
+        return api
+
+    def test_l_etat_du_systeme_tait_les_exports(self):
+        for compte, voit in self.comptes:
+            with self.subTest(compte=compte.username):
+                incidents = self._api(compte).get('/api/django/core/status/').data['incidents']
+                self.assertEqual([i['message'] for i in incidents], ['Vers le comptable'] if voit else [])
+
+    def test_lancer_le_passage_des_exports(self):
+        for compte, permis in self.comptes[1:]:
+            with self.subTest(compte=compte.username), \
+                    mock.patch('core.jobs.run_job', return_value='id-1') as lance:
+                resp = self._api(compte).post('/api/django/core/jobs/run/', {
+                    'task': 'core.executer_exports_planifies'}, format='json')
+                self.assertEqual((resp.status_code, lance.called), (202, True) if permis else (403, False))
+                resp = self._api(compte).post('/api/django/core/jobs/run/', {
+                    'task': 'notifications.daily_digest'}, format='json')
+                self.assertEqual(resp.status_code, 202)  # les autres jobs : inchangés

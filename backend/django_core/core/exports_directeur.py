@@ -5,7 +5,7 @@ Un export planifié envoie les données de la société vers un serveur extérie
 ``core.passe_outre.est_directeur`` reconnaît les liste, les crée, les change,
 les lance ou les supprime. Le lancement automatique des exports déjà planifiés
 n'y passe pas : ils continuent."""
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import BasePermission
 
 from authentication.permissions import IsAuthenticatedInterne
@@ -40,3 +40,9 @@ def _exiger_jeu_connu(jeu):
         data_explorer.get_dataset(jeu)
     except data_explorer.DatasetInconnu:
         raise ValidationError({'dataset': ["Ce jeu de données n'existe pas."]}) from None
+
+
+def exiger_directeur_pour_les_exports(user, tache):
+    """Lancer à la main le passage horaire des exports, c'est les lancer."""
+    if tache == 'core.executer_exports_planifies' and not est_directeur(user):
+        raise PermissionDenied(DirecteurSeul.message)
