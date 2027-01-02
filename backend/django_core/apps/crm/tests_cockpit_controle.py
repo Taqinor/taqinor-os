@@ -1434,6 +1434,30 @@ class VolumeTests(_Base):
              ligne['aujourdhui']), (self.acteur.pk, 12 * 4, 12, 12))
         self.assertEqual(avec_douze, avec_deux)
 
+    def test_budget_de_requetes_et_colonnes_lues(self):
+        """L5S-227 — le contrôle tient en 38 requêtes quel que soit le volume,
+        et ses listes d'étapes ne lisent de la fiche que ce qu'une ligne
+        écrit (``COLONNES_LIGNE_ETAPE``) : ni le téléphone, ni l'adresse."""
+        for _rang in range(12):
+            self._dossier()
+        self._controle()                    # caches de processus déjà chauds
+        with CaptureQueriesContext(connection) as requetes:
+            controle = self._controle()
+        self.assertEqual(controle['exceptions']['en_retard']['total'], 12)
+        self.assertLessEqual(len(requetes.captured_queries), 38)
+        des_etapes = [q['sql'] for q in requetes.captured_queries
+                      if q['sql'].split(' FROM ', 1)[-1].startswith(
+                          '"crm_relanceetape"')]
+        self.assertGreaterEqual(len(des_etapes), 4)
+        for sql in des_etapes:
+            colonnes = sql.split(' FROM ', 1)[0]
+            for absente in ('"crm_lead"."telephone"', '"crm_lead"."adresse"',
+                            '"authentication_customuser"."password"'):
+                self.assertNotIn(absente, colonnes, sql[:200])
+        # Les lignes servies gardent leurs noms : rien n'a été relu à part.
+        [ligne, *_autres] = controle['exceptions']['en_retard']['lignes']
+        self.assertTrue(ligne['lead_nom'] and ligne['owner_nom'])
+
 
 class MisesAuFroidTests(_Base):
     """L5S-056 — la liste « mises au Froid » des sept derniers jours."""

@@ -351,6 +351,29 @@ class SuiviEtudeParamsNonChargeeTests(TestCase):
             [q['sql'] for q in ctx.captured_queries
              if 'etude_params' in q['sql']], [])
 
+    def test_la_file_ne_charge_pas_les_champs_longs_de_la_fiche(self):
+        """L5S-227 — ``?scope=all`` : 23 requêtes au plus (devis compris), et
+        aucune ne lit le questionnaire, le tracé du toit ni les notes de
+        visite de la fiche."""
+        from apps.crm.cadence_views import FICHE_HORS_FILE
+
+        self._touches_avec_devis(12)
+        base = '/api/django/crm/relance-etapes/'
+        self.api.get(base, {'scope': 'all'})            # échauffement
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.api.get(base, {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['count'], 12)
+        self.assertLessEqual(len(ctx.captured_queries), 23)
+        self.assertEqual(len(FICHE_HORS_FILE), 16)
+        for champ in FICHE_HORS_FILE:
+            colonne = f'"crm_lead"."{champ.removeprefix("lead__")}"'
+            self.assertEqual(
+                [q['sql'][:120] for q in ctx.captured_queries
+                 if colonne in q['sql']], [], champ)
+        # Ce que la ligne sert de la fiche reste servi.
+        self.assertTrue(all(ligne['lead_nom'] for ligne in resp.data['results']))
+
     def test_requetes_plates(self):
         self._touches_avec_devis(5)
         self._fenetre()  # échauffement

@@ -565,6 +565,19 @@ def _prevu_au_depart(etape):
     return None if etape.nb_reports else etape.due_date.isoformat()
 
 
+#: L5S-227 — ce qu'une ligne d'étape lit, et rien d'autre : les colonnes de
+#: l'étape, et de sa fiche le nom, l'étape du parcours et le responsable. Sans
+#: cette liste, ``select_related('lead', 'lead__owner')`` charge toute la
+#: fiche et tout le compte pour chaque étape lue.
+COLONNES_LIGNE_ETAPE = (
+    'id', 'company', 'lead', 'statut', 'due_date', 'due_at', 'due_initial_at',
+    'traite_le', 'created_at', 'cadence_depart', 'cle', 'libelle', 'cadence',
+    'canal', 'outcome', 'nb_reports',
+    'lead__company', 'lead__nom', 'lead__prenom', 'lead__stage',
+    'lead__owner', 'lead__owner__username', 'lead__owner__first_name',
+    'lead__owner__last_name')
+
+
 def _ligne_etape(etape, extra):
     """Une ligne d'exception qui ouvre le dossier (étape, lead, noms)."""
     from .serializers import nom_affichable_lead, nom_affichable_responsable
@@ -690,6 +703,7 @@ def _taches_ouvertes_anciennes(company, portee_ids, today):
                         lead_id__in=portee_ids, created_at__lt=seuil)
                 .filter(q_tache())
                 .select_related('lead', 'lead__owner')
+                .only(*COLONNES_LIGNE_ETAPE)
                 .order_by('created_at', 'pk'))
 
 
@@ -723,6 +737,7 @@ def _reports(company, portee_ids):
               .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
                       lead_id__in=portee_ids, nb_reports__gte=1)
               .select_related('lead', 'lead__owner')
+              .only(*COLONNES_LIGNE_ETAPE)
               .order_by(Coalesce('due_initial_at', 'due_at').asc(
                   nulls_last=True), F('due_date').asc(), 'pk'))
     return [(etape.lead.owner_id, _ligne_etape(etape, {
@@ -1346,6 +1361,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
             .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
                     lead_id__in=portee_ids, due_date__lt=today)
             .select_related('lead', 'lead__owner')
+            .only(*COLONNES_LIGNE_ETAPE)
             .order_by('due_date', 'due_at', 'pk'))
         taches_anciennes = _taches_ouvertes_anciennes(
             company, portee_ids, today)

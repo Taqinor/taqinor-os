@@ -234,6 +234,16 @@ def _prochaine_touche_publique(etape, *, retard=None):
     }
 
 
+#: L5S-227 — les champs longs de la fiche (textes libres, JSON) que ni la
+#: file ni sa ligne ne lisent : ``list`` ne les charge pas.
+FICHE_HORS_FILE = tuple(f'lead__{champ}' for champ in (
+    'saisies_humaines', 'mois_irrigation', 'ombrage_notes', 'visite_notes',
+    'roof_point', 'roof_outline', 'futures_charges', 'web_questionnaire',
+    'web_estimate', 'custom_data', 'reponses_categorie', 'jours_ouverture',
+    'fermeture_mois', 'releve_conso', 'adresse_siege',
+    'facture_tranche_declaree'))
+
+
 # ── RELANCE FOUNDATION — file « Relances du jour » + actions Fait/Sauter ────
 @extend_schema_view(list=extend_schema(parameters=[sd.param_entier_ou_vide('lead', 'Identifiant du lead.'),
                                                    sd.param_entier_ou_vide('owner', 'Identifiant du responsable.'),
@@ -338,6 +348,10 @@ class RelanceEtapeViewSet(AbsencesActionsMixin, FicheRendueApresLeGeste, Exemple
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
         exemples, qs = self.touches_listees(lead_id, owner)
+        # L5S-227 — la file ne lit aucun de ces champs : sans cela, chaque
+        # étape ramène le questionnaire, le tracé du toit et les notes de
+        # visite de sa fiche.
+        qs = qs.defer(*FICHE_HORS_FILE)
         scope = request.query_params.get('scope')
         complete, rangee = scope == 'all', None
         if lead_id is None and (complete or scope == SCOPE_FAITES):

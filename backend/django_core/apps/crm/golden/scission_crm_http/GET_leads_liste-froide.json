@@ -18,6 +18,9 @@
    }
   ],
   "dossiers_chiffres": 0,
+  "dossiers_total": 1,
+  "page": 1,
+  "page_suivante": null,
   "peut_prendre": true,
   "plafond_appels_ouverts": 30,
   "prise_max": 1,
