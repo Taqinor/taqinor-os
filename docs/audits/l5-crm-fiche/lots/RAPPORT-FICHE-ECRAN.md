@@ -41,7 +41,24 @@ H : L5F-245, vitesse (cascade des requêtes), D1 côté écran (L5F-260), débor
     `apps/crm/cadence_reperes.py` ~640-671 : écrire « Discussion ouverte — touche « {libelle} » : {prepare}. » en
     reconnaissant l'ancien et le nouveau préfixe (`cadence_selectors.py` `_JOURNAL_PREFIXES`,
     `cadence_views._message_ouvert_sur_touche`, `serializers_cadence.py`).
-- H (vitesse, L5F-245, L5F-285, D1 côté écran) : en cours.
+- **H, vitesse et puissance (0267659a91)** :
+  - **Vitesse** : à l'ouverture par adresse directe, 46 requêtes hors suivi → 43 ; lecture des étapes 3 → 1, des visites
+    2 → 1. Les secondes ne sont pas comparables ici (machine partagée) ; le comptage n'a pas été refait après fusion.
+  - **L5F-285** : à 390 la carte « La fiche » ne bouge plus après le premier affichage (avant 469 → 505, e2e rouge puis
+    vert) ; le squelette du panneau d'action attend les étapes, 3 s au plus : au-delà, non garanti.
+  - **D1 / L5F-260, part écran** : l'écran ne recalcule rien ; il affiche le `kwc` de `conception.devis` seulement si ce
+    devis est l'accepté (`ChiffresDossier.jsx:35-45`). Le serveur sert maintenant l'accepté d'abord
+    (`ventes/selectors_calepinage.py:106`, commits 7a4a2544db et f35f415d1c, refusionnés) : à rejouer à l'essai 4.
+  - Lead opposé à 1366 : Énergie ne descend plus au chargement (avant 425 → 534). **Pas corrigé** : à 1440 sur un lead
+    signé, le bloc du haut grandit encore de 74 px ; les dernières lignes du « reste de la fiche » restent atteignables
+    par défilement de la colonne.
+  - **L5F-245 : PAS FAITE, demande au MOTEUR** : le trou de 1,0 à 1,5 s entre le squelette et la fiche vient de
+    `pages/crm/leads/LeadDetailPage.jsx:101-104` (interdit pour moi) : « importer `RouteFallback` depuis
+    `../../../components/RouteFallback` ; sous `if (loading)`, retourner `<RouteFallback />` ».
+- **Refusions (02/01, 08:30 UTC)** : moteur 321d893641, serveur 983c43471b, main e119d09cf1 (129 commits, dont la PR
+  1826 du suivi ; conflits `CODEMAP.md` régénéré et `jetons-crm.test.mjs` : les deux séries de tests gardées).
+  Liste inchangée (f1fef96ecc). `LeadDetailPage.jsx` et `FicheACote.jsx` ne passent toujours ni `leadsQueue` ni
+  `onNavigateLead` (L5F-218 en pleine page, L5F-269).
 
 ### Message précédent (02/01, 00:45 UTC)
 
