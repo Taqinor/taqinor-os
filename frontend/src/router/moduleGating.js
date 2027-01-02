@@ -107,6 +107,18 @@ export function estAutoriseEntree(entree, tier, permissions, roleNom) {
   return roles.includes(tier) && perms.includes(entree.perm)
 }
 
+/* TP-30 — adresse de la page de refus, avec ce qui manque : le palier d'abord (aucun droit
+   ne l'ouvrirait), sinon le droit. `/403` seul quand la route ne déclare ni l'un ni l'autre. */
+export function adresseRefus({ roles, perm, permRepliPalier, permModule } = {}, tier) {
+  const palierExige = !permModule && (!perm || !permRepliPalier || permRepliPalier.dansLePalier)
+  if (roles?.length && palierExige && !roles.includes(tier)) {
+    if (roles.includes('normal')) return '/403'
+    return `/403?reserve=${roles.includes('responsable') ? 'responsable' : 'admin'}`
+  }
+  const droit = perm || (permModule && `${permModule}_voir`)
+  return droit ? `/403?droit=${droit}` : '/403'
+}
+
 /* L5F-291 — `visibleSi: '<clé de /auth/me/>'` : une entrée de MENU dont le serveur dit si la page a un contenu pour
    ce compte. Seul un `false` servi la masque ; l'adresse, elle, reste ouverte et la page dit son refus. */
 export const masqueeAuMenu = (entree, profil) => Boolean(entree?.visibleSi) && profil?.[entree.visibleSi] === false

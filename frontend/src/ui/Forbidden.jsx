@@ -1,6 +1,21 @@
 import { ShieldAlert } from 'lucide-react'
 import { EmptyState } from './EmptyState'
 import { Button } from './Button'
+import { NOMS_DES_DROITS } from './nomsDesDroits'
+
+/* TP-30 — pourquoi la page est refusée, à qui le demander. `adresseRefus`
+   (router/moduleGating.js) pose la raison dans l'adresse ; sans raison connue,
+   la phrase générale. */
+function phraseDuRefus() {
+  const q = new URLSearchParams(window.location.search)
+  const droit = q.get('droit')
+  const nom = Object.hasOwn(NOMS_DES_DROITS, droit ?? '') ? NOMS_DES_DROITS[droit] : null
+  if (nom) return `Il vous manque le droit « ${nom} ». Demandez-le au Directeur : il l'ajoute à votre rôle.`
+  const reserve = q.get('reserve')
+  if (reserve === 'admin') return 'Cette page est réservée à la direction. Demandez au Directeur si vous en avez besoin.'
+  if (reserve === 'responsable') return 'Cette page est réservée aux responsables et à la direction. Demandez au Directeur si vous en avez besoin.'
+  return "Votre rôle ne permet pas d'accéder à cette page. Demandez au Directeur si vous en avez besoin."
+}
 
 /* VX131(c) — Écran 403 réutilisable, jumeau de `NotFound.jsx` : un refus de
    rôle/permission retombait sur un toast technique ou une redirection
@@ -12,17 +27,22 @@ export function Forbidden({ onHome }) {
       <EmptyState
         icon={ShieldAlert}
         tone="warning"
-        title="Accès refusé (403)"
-        description="Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur."
-        action={
-          onHome ? (
-            <Button onClick={onHome}>Retour à l'accueil</Button>
-          ) : (
-            <Button asChild>
-              <a href="/">Retour à l'accueil</a>
-            </Button>
-          )
-        }
+        title="Accès refusé"
+        description={phraseDuRefus()}
+        action={(
+          <div className="flex flex-wrap justify-center gap-2">
+            {window.history.length > 1 && (
+              <Button variant="outline" onClick={() => window.history.back()}>Page précédente</Button>
+            )}
+            {onHome ? (
+              <Button onClick={onHome}>Retour à l'accueil</Button>
+            ) : (
+              <Button asChild>
+                <a href="/">Retour à l'accueil</a>
+              </Button>
+            )}
+          </div>
+        )}
         className="max-w-md border-solid"
       />
     </div>

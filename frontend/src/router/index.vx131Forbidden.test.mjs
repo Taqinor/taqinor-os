@@ -19,8 +19,8 @@ test("index.jsx importe Forbidden en lazy depuis '../ui/Forbidden'", () => {
   assert.match(routerSrc, /const Forbidden = lazy\(\(\)\s*=>\s*import\('\.\.\/ui\/Forbidden'\)\)/)
 })
 
-test('roleLoader redirige un refus vers /403, plus vers /dashboard', () => {
-  assert.match(routerSrc, /return allowed \? null : redirect\('\/403'\)/)
+test('roleLoader redirige un refus vers /403 (avec sa raison, adresseRefus), plus vers /dashboard', () => {
+  assert.match(routerSrc, /return allowed \? null : redirect\(adresseRefus\(/)
   assert.doesNotMatch(routerSrc, /return allowed \? null : redirect\('\/dashboard'\)/)
 })
 

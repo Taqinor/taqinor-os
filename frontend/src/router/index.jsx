@@ -25,7 +25,7 @@ import HorsLigneDemarrage from './HorsLigneDemarrage'
 import { useEntiteActive } from '../lib/entiteActive'
 import { buildModuleRoutes } from './moduleRoutes'
 // ODX6 — source unique des modules désactivés (état /auth/me/ → store).
-import { isModuleDisabled, estAutoriseEntree, REPLI_ROLES } from './moduleGating'
+import { adresseRefus, isModuleDisabled, estAutoriseEntree, REPLI_ROLES } from './moduleGating'
 import { LECTURE_RECEPTION } from '../features/installations/gardesLecture'
 // ODY3 — résolution de l'atterrissage (préférence VX46 → dernier module VX11 →
 // mono-app → Menu d'accueil `/apps`), partagée avec Login.jsx.
@@ -325,7 +325,7 @@ const roleLoader = (roles, perm, permRepliPalier, permModule) => async ({ reques
   const { role, permissions, role_nom: roleNom } = store.getState().auth
   const tier = role || 'normal'
   const allowed = estAutoriseEntree({ roles, perm, permRepliPalier, permModule }, tier, permissions, roleNom)
-  return allowed ? null : redirect('/403')
+  return allowed ? null : redirect(adresseRefus({ roles, perm, permRepliPalier, permModule }, tier))
 }
 
 // ODY3 — Garde de l'ENTRÉE `/`. Jusqu'ici `/` rendait Login SANS aucun loader :
