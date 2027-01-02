@@ -154,6 +154,7 @@
 @media (max-height: 1000px) {
   .kb-card--lead .kb-card-foot { margin-top: 6px; padding-top: 6px; }
   .kb-card--lead .kb-card-foot .kb-quoi { line-height: 17px; }
+  .kb-card--lead .kb-card-foot .sg-jr { height: 18px; }
 }
 .kb-card--lead .kb-card-foot > .kb-quoi {
   display: flex;
@@ -184,8 +185,13 @@
   .kb-card--lead .sg-jr { min-width: 30px; padding: 0 4px; }
   .kb-card--lead .kb-card-devis { width: 16px; margin: 0 -3px; }
 }
+/* L5F-178 — « 123 j Relance commerciale » tient sur une ligne : sinon la pastille en prend une à elle seule. */
+@media (min-width: 769px) and (hover: hover) {
+  .kb-card--lead .kb-card-foot { column-gap: 2px; }
+  .kb-card--lead .kb-quoi > .kb-quoi-texte { letter-spacing: -0.015em; }
+}
 /* Rappel dépassé, après l'action : le mot se replie derrière le triangle. */
-.kb-card--lead .kb-quoi-rappel .quoi-mot { font-size: 0; }
+.kb-card--lead .kb-quoi-rappel .quoi-mot { font-size: 0; line-height: 0; }
 .kb-card--lead .kb-quoi-rappel .quoi-mot::before { content: '\25B2'; font-size: 10px; margin-right: 4px; }
 .kb-card--lead .kb-quoi-texte {
   flex: 0 1 auto;

@@ -204,7 +204,7 @@ describe('LeadsPage — adresse et session', () => {
   })
 
   // Comportement ACTUEL, figé tel quel : une puce cochée puis décochée avant les
-  // 250 ms de la saisie ramène tous les filtres au défaut, ce que la barre
+  // 150 ms de la saisie ramène tous les filtres au défaut, ce que la barre
   // traite comme « Effacer les filtres » : la recherche tapée disparaît.
   it('une puce cochée puis décochée pendant la saisie efface le texte tapé', async () => {
     monter()

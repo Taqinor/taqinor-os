@@ -934,6 +934,40 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
   })
 }
 
+// L5F-178 — des leads tous en retard, noms d'une ligne : la pastille et l'action partagent leur ligne.
+for (const { ecran, entieres } of [
+  { ecran: { width: 1440, height: 900 }, entieres: 5 }, { ecran: { width: 1366, height: 768 }, entieres: 4 },
+]) {
+  test.describe(`Colonne de retards, ${ecran.width} px`, () => {
+    test.use({ viewport: ecran })
+    test(`${entieres} cartes entières, aucune action coupée`, async ({ page }) => {
+      await page.route(/\/crm\/leads\/\?/, async (route) => {
+        const reponse = await route.fetch()
+        const corps = await reponse.json()
+        const results = Array.from({ length: 12 }, (_, i) => ({
+          ...corps.results[0], id: 900000 + i, nom: `Essai ${i}`, prenom: '', societe: '', stage: 'NEW',
+          ville: 'Casablanca', type_installation: 'residentiel', taille_souhaitee_kwc: '6.5', devis: [],
+          is_archived: false, perdu: false, ne_plus_contacter: false, prochaine_touche_at: null,
+          touche_en_retard: true, jours_ouvres_retard: 123, relance_date: '2026-06-10',
+          next_activity: { state: 'overdue', summary: 'Relance commerciale', due_date: '2026-06-10' },
+        }))
+        await route.fulfill({ response: reponse, json: { ...corps, results, count: 12, next: null } })
+      })
+      await ouvrirLeads(page, 'kanban')
+      await expect(page.locator('article.kb-card').first()).toContainText('Relance commerciale')
+      const vu = await page.evaluate(() => {
+        const bas = Math.min(window.innerHeight, document.querySelector('.lp-view-area').getBoundingClientRect().bottom)
+        return {
+          entieres: [...document.querySelectorAll('article.kb-card')].filter((e) => e.getBoundingClientRect().bottom <= bas).length,
+          coupees: [...document.querySelectorAll('.kb-quoi-texte')].filter((e) => e.scrollWidth > e.clientWidth).length,
+        }
+      })
+      expect(vu.coupees).toBe(0)
+      expect(vu.entieres).toBeGreaterThanOrEqual(entieres)
+    })
+  })
+}
+
 // L5F-168 — les cinq gestes du « ⋯ » et « Plein écran », au clavier seul.
 test.describe('Les cinq gestes au clavier', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
