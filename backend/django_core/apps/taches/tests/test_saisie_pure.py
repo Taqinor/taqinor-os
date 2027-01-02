@@ -614,6 +614,16 @@ class CollageTests(unittest.TestCase):
                          [False, True, True, True, False, True, True])
         self.assertEqual(apercu['lignes'][1]['champs']['jour_prevu'], '2026-11-18')
 
+    def test_export_whatsapp_horodatage_et_auteur_retires(self):
+        apercu = coller('[17/11/2026, 09:14] Reda: appeler Karim demain\n'
+                        '[17/11/26, 09:15:02] Reda: envoyer devis lundi\n'
+                        '17/11/2026 09:16 - Reda: relancer banque demain')
+        self.assertEqual(titres(apercu), ['appeler Karim', 'envoyer devis', 'relancer banque'])
+        self.assertEqual([ligne['champs'] for ligne in apercu['lignes']],
+                         [{'priorite': 0, 'jour_prevu': jour} for jour in (j(18), j(23), j(18))])
+        self.assertEqual([ligne['alertes'] for ligne in apercu['lignes']], [[], [], []])
+        self.assertEqual([p['source'] for p in apercu['projets_communs']], [])
+
     def test_lignes_vides_et_ponctuation_seule_retirees(self):
         apercu = coller('---\n\n***\n  \nPremière tâche\n…\n- \nSeconde tâche',
                         projet_impose={'id': 5, 'nom': 'Maison', 'nouveau': False})

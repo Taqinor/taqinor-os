@@ -182,6 +182,8 @@ Réponse de la capture : `dans` = `journee` si un jour est posé (quel qu'il soi
 
 1. Découpe par lignes ; le RETRAIT est mesuré avant normalisation (tabulation = 4 espaces).
 2. Retirées : lignes vides ou de ponctuation seule ; puces de tête `- * • – — · N. N) [ ] ☐ □`.
+   Avant la puce, le préfixe d'un export WhatsApp (« [jj/mm/aa(aa), hh:mm(:ss)] Nom: » ou « jj/mm/aa(aa)[,] hh:mm -
+   Nom: », nom ≤ 40 caractères sans « : ») est retiré ; la ligne compte comme ayant une puce.
 3. `[x] [X] ✓ ✔ ☑` en tête → ligne « déjà faite », décochée dans l'aperçu.
 4. **Titre de groupe** : ligne finissant par « : » suivie d'au moins une ligne → pas une tâche ; les lignes
    suivantes, jusqu'au titre suivant, prennent ce projet (§1.9) sauf `#` propre. Le nom du titre de groupe (et celui de

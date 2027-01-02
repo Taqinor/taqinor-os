@@ -32,6 +32,9 @@ MESSAGE_TROP_DE_PROJETS = '10 nouveaux projets au plus par envoi.'
 _PUCE = re.compile(r'(?:[•·]\s*|[-*–—]\s+|\d{1,3}[.)]\s+)')
 _CASE_FAITE = re.compile(r'(?:\[[xX]\]|✓|✔|☑)\s*')
 _CASE_VIDE = re.compile(r'(?:\[\s?\]|☐|□)\s*')
+# Export WhatsApp : « [jj/mm/aaaa, hh:mm] Nom: » ou « jj/mm/aaaa, hh:mm - Nom: »
+_DATE_HEURE = r'\d{1,2}/\d{1,2}/(?:\d{4}|\d{2}),?\s+\d{1,2}:\d{2}(?::\d{2})?'
+_EXPORT = re.compile(rf'(?:\[{_DATE_HEURE}\]\s*|{_DATE_HEURE}\s+-\s+)[^:]{{1,40}}:\s*')
 
 
 LONGUEUR_MAX_TITRE = 60           # R2-004 : un titre de groupe sans « : » tient sur une ligne courte
@@ -59,8 +62,11 @@ def _mesurer_retrait(brute):
 
 
 def _retirer_prefixes(texte):
-    """`(texte, deja_faite, avait_puce)` : puces de tête, puis case cochée ou vide."""
-    avait = False
+    """`(texte, deja_faite, avait_puce)` : préfixe d'export, puces de tête, puis case cochée ou vide."""
+    m = _EXPORT.match(texte)
+    avait = m is not None  # une ligne d'export n'est jamais « première ligne = projet »
+    if m:
+        texte = texte[m.end():]
     m = _PUCE.match(texte)
     if m:
         texte, avait = texte[m.end():], True
