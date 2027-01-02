@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ChevronDown, CircleX, Search } from 'lucide-react'
 
+import NomModifiable from '../../features/taches/ui/NomModifiable'
 import CoquilleTaches from '../../features/taches/coquille/CoquilleTaches'
 import { BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
 import { estEnLigne, useEnLigne } from '../../features/taches/lib/enLigne'
 import { cocherTache } from '../../features/taches/horsligne/captureQueue'
 import { frenchError } from '../../lib/frenchError'
 import {
-  annulerGeste, classerErreur, creerVue, listerToutesLesEtiquettes, listerTousLesProjets, listerVues, rouvrirTache,
+  annulerGeste, classerErreur, creerVue, listerToutesLesEtiquettes, listerTousLesProjets, listerVues, modifierVue, rouvrirTache, supprimerVue,
   listerTaches, rechercher, listerToutesLesTaches } from '../../api/tachesApi'
 import { proposerAnnuler } from '../../features/taches/lib/gestes'
 import { parcourir, useClavierListe } from '../../features/taches/lib/clavierListe'
@@ -335,6 +336,8 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   }, [projets.length])
   // Sans étiquette au compte, le filtre « Étiquette » n'apparaît pas (textes.md « Recherche »).
   const [etiquettesLues, setEtiquettesLues] = useState(false)
+  // TT-118 — renommée ou supprimée dans la fiche : le filtre la relit
+  useApresCreation(useCallback(() => setEtiquettesLues(false), []))
   useEffect(() => {
     if (!replie || etiquettesLues) return
     listerToutesLesEtiquettes()
@@ -362,6 +365,29 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
     poserSemaine(suite.semaine)
     if (suite.projetId != null) chargerProjets()
     setErreurVue('')
+  }
+  // TT-118 — renommer / supprimer une vue sur sa puce ; « Annuler » défait et relit les vues
+  const proposerDefaireVue = (message, geste) => proposerAnnuler({
+    message,
+    onAnnuler: geste ? async () => {
+      await annulerGeste(geste)
+      const { results } = (await listerVues()).data
+      setVues(results ?? [])
+    } : undefined,
+  })
+  const renommerVue = async (id, nom) => {
+    const { data } = await modifierVue(id, { nom }, { erreurSousLeChamp: true })
+    setVues((liste) => liste.map((v) => (v.id === id ? { ...v, nom: data.nom } : v)))
+    proposerDefaireVue('Renommée', data.geste_id)
+  }
+  const oublierVue = async (id) => {
+    try {
+      const { data } = await supprimerVue(id)
+      setVues((liste) => liste.filter((v) => v.id !== id))
+      proposerDefaireVue('Supprimée', data?.geste_id)
+    } catch (err) {
+      setErreurVue(frenchError(err))
+    }
   }
   const enregistrerVue = async () => {
     try {
@@ -535,7 +561,11 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
           </label>
           {vues.length > 0 ? (
             <div className="puces" role="group" aria-label="Mes vues">
-              {vues.map((vue) => <button key={vue.id} type="button" className="puce" onClick={() => rouvrirVue(vue)}>{vue.nom}</button>)}
+              {vues.map((vue) => (
+                <NomModifiable key={vue.id} nom={vue.nom} max={60} onRenommer={(nom) => renommerVue(vue.id, nom)} onSupprimer={() => oublierVue(vue.id)}>
+                  <button type="button" className="puce" onClick={() => rouvrirVue(vue)}>{vue.nom}</button>
+                </NomModifiable>
+              ))}
             </div>
           ) : null}
           <div className="recherche-vue">

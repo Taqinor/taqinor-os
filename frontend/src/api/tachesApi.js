@@ -257,13 +257,17 @@ export const listerEtiquettes = (params) => api.get('/taches/etiquettes/', { par
 export const creerEtiquette = (corps, options) =>
   // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
   api.post('/taches/etiquettes/', corps, ...[sousLeChamp(options)].filter(Boolean))
-export const modifierEtiquette = (id, corps) => api.patch(`/taches/etiquettes/${id}/`, corps)
+export const modifierEtiquette = (id, corps, options) =>
+  // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
+  api.patch(`/taches/etiquettes/${id}/`, corps, ...[sousLeChamp(options)].filter(Boolean))
 export const supprimerEtiquette = (id) => api.delete(`/taches/etiquettes/${id}/`)
 export const listerVues = () => api.get('/taches/vues/')
 export const creerVue = (corps, options) =>
   // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
   api.post('/taches/vues/', corps, ...[sousLeChamp(options)].filter(Boolean))
-export const modifierVue = (id, corps) => api.patch(`/taches/vues/${id}/`, corps)
+export const modifierVue = (id, corps, options) =>
+  // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
+  api.patch(`/taches/vues/${id}/`, corps, ...[sousLeChamp(options)].filter(Boolean))
 export const supprimerVue = (id) => api.delete(`/taches/vues/${id}/`)
 export const listerSupprimees = () => api.get('/taches/supprimees/')
 export const listerGestes = () => api.get('/taches/gestes/')

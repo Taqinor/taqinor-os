@@ -3,13 +3,14 @@ import { X } from 'lucide-react'
 
 import { frenchError } from '../../../lib/frenchError'
 import {
-  annulerGeste, attendreTache, classerErreur, creerEtiquette, creerTache, listerToutesLesEtiquettes, modifierRecurrence,
-  nouvelleCle, poserRappel, recevoirTache, restaurerTache, retirerRappel, sauterTache, supprimerTache, trancherTache,
+  annulerGeste, attendreTache, classerErreur, creerEtiquette, creerTache, listerToutesLesEtiquettes, modifierEtiquette, modifierRecurrence,
+  nouvelleCle, poserRappel, recevoirTache, restaurerTache, retirerRappel, sauterTache, supprimerEtiquette, supprimerTache, trancherTache,
   rechercher } from '../../../api/tachesApi'
 import { signalerEcrite } from '../lib/fiche'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import { accord, duree, heure, jourCourt } from '../lib/textes'
 import CaseRonde from '../ui/CaseRonde'
+import NomModifiable from '../ui/NomModifiable'
 import { ajouterJours } from '../ui/SelecteurQuand'
 
 /* ============================================================================
@@ -189,7 +190,7 @@ function Repeter({ tache, aujourdhui, ecrire, patcher, erreur }) {
 /** Les étiquettes de la tâche : celles du compte (`etiquettes/`) en puces à bascule, et un champ pour en créer une
  *  à la volée. Poser ou retirer = `PATCH taches/{id}/ {etiquettes:[ids]}` (la réponse remplace la tâche, aucune
  *  relecture de liste) ; « Annuler » défait le geste. Un nom refusé s'affiche sous le champ. */
-function Etiquettes({ tache, patcher, erreur, annulable }) {
+function Etiquettes({ tache, patcher, erreur, annulable, charger }) {
   const [toutes, setToutes] = useState([])
   const [nom, setNom] = useState('')
   const ids = (tache.etiquettes ?? []).map((e) => e.id)
@@ -202,6 +203,34 @@ function Etiquettes({ tache, patcher, erreur, annulable }) {
     return () => { courant = false }
   }, [erreur])
 
+  // TT-118 — renommer / supprimer : la fiche et les listes dessous se relisent, « Annuler » aussi
+  const ecrite = async (message, geste) => {
+    signalerEcrite()
+    await charger()
+    proposerAnnuler({
+      message,
+      onAnnuler: geste ? async () => {
+        await annulerGeste(geste)
+        setToutes(await listerToutesLesEtiquettes())
+        signalerEcrite()
+        await charger()
+      } : undefined,
+    })
+  }
+  const renommer = async (id, neuf) => {
+    const { data } = await modifierEtiquette(id, { nom: neuf }, { erreurSousLeChamp: true })
+    setToutes((liste) => liste.map((e) => (e.id === id ? { ...e, nom: data.nom } : e)))
+    await ecrite('Renommée', data.geste_id)
+  }
+  const supprimer = async (id) => {
+    try {
+      const { data } = await supprimerEtiquette(id)
+      setToutes((liste) => liste.filter((e) => e.id !== id))
+      await ecrite('Supprimée', data?.geste_id)
+    } catch (err) {
+      erreur('etiquettes', frenchError(err))
+    }
+  }
   const basculer = async (id) => {
     const suite = ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]
     const r = await patcher({ etiquettes: suite }, 'etiquettes')
@@ -231,17 +260,18 @@ function Etiquettes({ tache, patcher, erreur, annulable }) {
       <h3 className="fiche-bloc-titre">Étiquettes</h3>
       <div className="puces" role="group" aria-label="Étiquettes de la tâche">
         {toutes.map((e) => (
-          <button
-            key={e.id}
-            type="button"
-            className={ids.includes(e.id) ? 'puce active' : 'puce'}
-            data-p={e.couleur}
-            aria-pressed={ids.includes(e.id)}
-            onClick={() => basculer(e.id)}
-          >
-            <i className="point" aria-hidden="true" />
-            {e.nom}
-          </button>
+          <NomModifiable key={e.id} nom={e.nom} max={40} onRenommer={(neuf) => renommer(e.id, neuf)} onSupprimer={() => supprimer(e.id)}>
+            <button
+              type="button"
+              className={ids.includes(e.id) ? 'puce active' : 'puce'}
+              data-p={e.couleur}
+              aria-pressed={ids.includes(e.id)}
+              onClick={() => basculer(e.id)}
+            >
+              <i className="point" aria-hidden="true" />
+              {e.nom}
+            </button>
+          </NomModifiable>
         ))}
       </div>
       <input
@@ -409,7 +439,7 @@ export default function FichePlus({
       <Repeter tache={tache} aujourdhui={aujourdhui} ecrire={ecrire} patcher={patcher} erreur={erreur} />
       {erreurs.repeter ? <p className="erreur-champ" role="alert">{erreurs.repeter}</p> : null}
 
-      <Etiquettes tache={tache} patcher={patcher} erreur={erreur} annulable={annulable} />
+      <Etiquettes tache={tache} patcher={patcher} erreur={erreur} annulable={annulable} charger={charger} />
       {erreurs.etiquettes ? <p className="erreur-champ" role="alert">{erreurs.etiquettes}</p> : null}
 
       <div className="fiche-champ">

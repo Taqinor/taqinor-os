@@ -380,7 +380,7 @@ Champ « Chercher dans mes tâches » ; résultats en groupes « Ouvertes ({n}) 
 revoir · 7 prochains jours · Sans date · En attente · Plus tard · Avec échéance · Étiquette ▾ », tri, « Enregistrer cette vue »
 (« Nom de la vue ») ; vide « Rien pour « {q} » » (picto loupe au-dessus) ; si les mots seuls ne trouvent rien, une seconde lecture tolère les accents et UNE faute de frappe (mots de 4 lettres au moins) : « Rien de tel pour « {q} » : voici ce qui s'en approche. » (R2-129) ; le curseur est dans le champ à l'ouverture, une croix « Effacer la recherche » à nous, `↓` depuis le champ va au premier résultat puis `j`/`k` (R2-036, R3-093) ; hors ligne : la dernière liste. Bouton des repliés « Plus de
 filtres » ; filtres sans mot et rien trouvé : « Rien pour ces filtres » ; le filtre « Étiquette » n'apparaît que si des
-étiquettes sont servies. Chaque résultat porte son statut en tête de méta : son jour, sinon « Plus tard » ou
+étiquettes sont servies. Chaque vue porte un « ⋯ » (TT-118, nom lu « Modifier « {nom} » ») : « Renommer » (champ « Nouveau nom de « {nom} » », [Renommer] [Fermer], le refus du serveur sous le champ) · « Supprimer » (sans confirmation) ; toasts « Renommée » / « Supprimée » · Annuler. Même menu sur chaque étiquette de la fiche (« Plus » → Étiquettes). Chaque résultat porte son statut en tête de méta : son jour, sinon « Plus tard » ou
 « À trier » (ni jour, ni « Plus tard », ni projet), puis « Suggéré par l'ERP » ; les mots cherchés sont en gras dans le
 titre (casse et accents ignorés). La loupe est dans le champ.
 
