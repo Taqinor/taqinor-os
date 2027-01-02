@@ -60,7 +60,7 @@ Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune P
 - **Ajouts dans des fichiers de Ventes** : lecture des factures et règlements (`selectors_portail.py`), réponse du client (`services.py`, `domain/declin_client.py`, `activity.py`). `/payer`, la page du devis et la signature ne changent pas.
 
 ### Vérifié le 02/01/2027
-- Django : `apps.portail` 557 tests OK ; `apps.sav` et page de suivi 1 308 tests OK. `vitest` (portail, liens, chantiers, SAV, fiche client, routeur) : 4 470 verts.
+- Django : `apps.portail` 557 tests OK ; `apps.sav` et page de suivi 1 308 tests OK. `vitest` (portail, liens, chantiers, SAV, fiche client, routeur) : 4 470 verts. `node --test "src/**/*.test.mjs"` : 4 584 verts, 0 échec, 3 sautés.
 - `backend-lint-fast` : 59 gardes OK. Contrats d'API, schéma, `lint-imports`, migrations, `eslint` : OK. `check_forme_code.py` : le seul constat ci-dessus.
 - Navigateur, serveur simulé : « Votre dossier » en français et les pages par lien en arabe, à 360 et 1440 px, sans débordement ; aucun mot français hors noms, références et textes saisis.
 
