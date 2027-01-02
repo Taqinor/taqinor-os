@@ -211,6 +211,7 @@ function TagDialog({ tags, onClose, onDone }) {
   const [couleur, setCouleur] = useState('#2563eb')
   const [description, setDescription] = useState('')
   const [saving, setSaving] = useState(false)
+  const memeNom = (t) => t.nom.trim().toLowerCase() === nom.trim().toLowerCase() && String(t.parent ?? '') === parent
 
   const submit = async () => {
     if (!nom.trim()) { toast.error('Nom requis.'); return }
@@ -232,6 +233,9 @@ function TagDialog({ tags, onClose, onDone }) {
       <div>
         <Label>Nom</Label>
         <Input value={nom} onChange={(e) => setNom(e.target.value)} />
+        {tags.some(memeNom) && (
+          <p role="status" className="mt-1 text-sm text-warning-text">Un tag porte déjà ce nom : vous allez en créer un second.</p>
+        )}
       </div>
       <div>
         <Label>Parent (optionnel)</Label>
