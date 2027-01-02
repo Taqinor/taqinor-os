@@ -495,7 +495,7 @@ _ANCRE_HEURE = r'(?P<a>(?<!\w)(?:a|at)\s+)?'
 _AVANT_DATE = rf'(?<!\w)(?:(?:le|on)\s+)?(?P<j>{_DOW}),?\s+'
 _FORMES_DATE = (
     r'(?:le\s+)?(?P<d>\d{1,2})/(?P<m>\d{1,2})(?:/(?P<y>\d{4}|\d{2}))?(?![\w/])',
-    rf'(?P<d>\d{{1,2}})(?:er|st|nd|rd|th)?\s+(?P<mois>{_ALT_MOIS})(?:\s+(?P<y>\d{{4}}))?(?![\w/])',
+    rf'(?:le\s+)?(?P<d>\d{{1,2}})(?:er|st|nd|rd|th)?\s+(?P<mois>{_ALT_MOIS})(?:\s+(?P<y>\d{{4}}))?(?![\w/])',
     rf'(?P<mois>{_ALT_MOIS})\s+(?P<d>\d{{1,2}})(?:er|st|nd|rd|th)?(?:,?\s+(?P<y>\d{{4}}))?(?![\w/:])')
 
 

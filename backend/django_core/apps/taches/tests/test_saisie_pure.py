@@ -396,6 +396,14 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual(libelle_jour(datetime(2027, 12, 28).date(), janvier), 'mar. 28 déc. 2027')
         self.assertEqual(libelle_jour(datetime(2027, 3, 12).date(), janvier), 'ven. 12 mars')
 
+    def test_jour_de_semaine_puis_le_et_la_date(self):
+        for date_ecrite in ('15 décembre', '15/12', '15 décembre 2026', '15/12/2026'):
+            for jour in ('mardi', 'lundi'):  # lundi ne concorde pas : la date gagne, `deux_jour`
+                avec = lire(f'Relancer Ali {jour} le {date_ecrite}')
+                sans = lire(f'Relancer Ali {jour} {date_ecrite}')
+                self.assertEqual((avec.titre, avec.champs, avec.alertes), (sans.titre, sans.champs, sans.alertes))
+                self.assertEqual((avec.titre, avec.champs['jour_prevu']), ('Relancer Ali', j(15, 12)))
+
     def test_ignorer_remet_le_jeton_dans_le_titre(self):
         a = lire('Appeler Karim demain', ignorer=[{'type': 'jour', 'source': 'demain'}])
         self.assertEqual((a.titre, a.champs, a.jetons),
@@ -511,6 +519,16 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual(a.titre, '')
         self.assertEqual(
             a.erreurs, {'titre': ['Le titre est vide une fois la date et le projet retirés.']})
+
+    def test_rappel_avant_dit_en_anglais(self):
+        self.assertEqual(lire('Call demain à 10h rappelle-moi 1h30 avant').champs['rappel']['heure'], '08:30')
+        for anglais, francais in (('15 min before', '15 min avant'), ('1 hour before', '1 heure avant'),
+                                  ('1h30 before', '1h30 avant'),
+                                  ('30 minutes before', '30 min avant')):
+            for jour in ('Call demain at 10h', 'Call demain'):  # sans heure de tâche : comme le français
+                en, fr = lire(f'{jour} remind me {anglais}'), lire(f'{jour} rappelle-moi {francais}')
+                self.assertEqual(en.champs, fr.champs, anglais)
+                self.assertEqual(en.titre, fr.titre.replace('rappelle-moi', 'remind me').replace(francais, anglais))
 
     def test_rappel_en_jours_avant(self):
         # semaine simulée (F4) : « la veille » et « 2 jours avant » restaient dans le titre, sans rappel

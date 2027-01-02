@@ -360,7 +360,8 @@ _DECLENCHEUR_RAPPEL = re.compile(r'(?<!\w)(?:rappelle-moi|rappel|remind\s+me|rem
 # « rappelle-moi de X » en tête, valent un délai nul. Sans heure de tâche, rien n'est lu.
 _RAPPEL_AVANT = re.compile(
     r'(?<!\w)(?:avec\s+(?:un\s+)?)?(?:rappelle-moi|rappel|remind\s+me|remind)\s+'
-    rf'(?P<n>\d+|{_ALT_NOMBRES_LETTRES})\s*(?P<u>minutes?|mins?|mn|heures?|h)(?:\s*(?P<mm>\d{{2}}))?\s+avant(?!\w)')
+    rf'(?P<n>\d+|{_ALT_NOMBRES_LETTRES})\s*(?P<u>minutes?|mins?|mn|heures?|hours?|hrs?|h)'
+    r'(?:\s*(?P<mm>\d{2}))?\s+(?:avant|before)(?!\w)')
 _RAPPEL_NU = re.compile(
     r"^\s*(?:rappelle-moi|remind\s+me)\s+(?:de\s+(?!\d)|d'(?!ici))(?=\w)"
     r"|(?<!\w)(?:rappelle-moi|remind\s+me)(?=[\s.!?]*$)")
