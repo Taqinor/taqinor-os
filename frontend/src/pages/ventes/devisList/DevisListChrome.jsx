@@ -41,8 +41,8 @@ function compteSansVue({ total, versionsRemplacees, remplaceesVisibles, filtreAc
 // Toute la vue filtrée, pas la page affichée : les numéros de ses devis sont relus avec les mêmes filtres.
 async function idsDeLaVue({ requete, devis, nombre }) {
   if (!requete || nombre == null || nombre <= devis.length) return devis.map((d) => d.id)
-  const filtres = Object.fromEntries(Object.entries(requete).filter(([cle]) => !['page', 'page_size'].includes(cle)))
   // parametres-requete: page, page_size, q, statut_effectif, actifs, auteurs, avec_exemple, brouillons, onglet, client, corriges_non_relus, tri
+  const filtres = Object.fromEntries(Object.entries(requete).filter(([cle]) => !['page', 'page_size'].includes(cle)))
   return (await lireToutesLesPages((p) => ventesApi.getDevis({ ...filtres, ...p }))).map((d) => d.id)
 }
 
