@@ -341,7 +341,7 @@ l'échéance sans qu'elle y soit déjà posée), le reste « +{n} » (toucher : 
 | Seconde ligne | — (R3-001 : « {pt} des {pl} gardées » n'est plus rendu) ; détail « {c} micro-tâches comptées sur {t} » · « {n} sous-tâches faites (non comptées) » · « {n} routines faites (à part) » |
 | Par reste | Reporter à {jour} · Choisir un jour · Plus tard · Abandonner ; une tâche dont l'échéance est le jour du bilan porte la mention « échéance aujourd'hui » (reportée, son échéance ne change pas, R3-021) |
 | Reportée 3 fois (`a_trancher`) | puce « À revoir : reportée 3 fois » ; « Sans choix, elle reste à sa place. » |
-| Bouton de lot | **Tout reporter à {jour}** (prochain jour travaillé : « Tout reporter à mer. 25 ») |
+| Bouton de lot | **Tout reporter à {jour}** (prochain jour travaillé : « Tout reporter à mer. 25 ») ; après le toucher, tant que chaque reste est sur « Reporter » : « {n} à reporter à {jour} : « Valider » l'applique. » |
 | Constat | UN au plus (§4.4) |
 | Réflexion | « Un mot sur ta journée (facultatif) » ; chaque frappe est gardée sur l'appareil (par compte et par jour de bilan) : fermer la feuille sans valider puis la rouvrir le même soir le retrouve ; « Valider » l'efface |
 | Activités | « À clore dans l'ERP ({n}) » |

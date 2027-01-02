@@ -144,6 +144,29 @@ function Reste({ item, choix, onChoisir, jourReport, minimum, aTrancher, faite, 
   )
 }
 
+/** C13 — « Reporter » est déjà le choix d'emblée : sans cette phrase, le toucher ne changeait rien à l'écran. */
+function ToutReporter({ restes, aTrancher, faites, choix, fixer, lecture, jourReport }) {
+  const [demande, setDemande] = useState(false)
+  const ouverts = restes.filter((item) => !faites.has(item.id))
+  const toutReporte = demande && ouverts.length > 0 && ouverts.every((item) => (choix[item.id]?.choix ?? REPORTER) === REPORTER)
+  // une « à revoir » n'est reportée que si on l'a choisie elle-même (sans choix, elle reste à sa place)
+  const n = ouverts.length + aTrancher.filter((item) => !faites.has(item.id) && choix[item.id]?.choix === REPORTER).length
+  return (
+    <>
+      <div className="restes-tete">
+        <p className="fiche-label">Reste</p>
+        <button type="button" className="bouton second petit" aria-disabled={lecture || undefined}
+          onClick={() => { if (!lecture) { fixer(null, { choix: REPORTER }); setDemande(true) } }}>
+          {`Tout reporter à ${jourReport}`}
+        </button>
+      </div>
+      {toutReporte ? (
+        <p className="carte-source" role="status">{`${n} à reporter à ${jourReport} : « Valider » l'applique.`}</p>
+      ) : null}
+    </>
+  )
+}
+
 function ActiviteAClore({ item, enLigne }) {
   const [faite, setFaite] = useState(false)
   const basculer = async () => {
@@ -197,13 +220,7 @@ function Corps({ donnees, choix, enLigne, aujourdhui, fixer, constat, repondreCo
 
       {restes.length + aTrancher.length > 0 ? (
         <div className="bilan-section">
-          <div className="restes-tete">
-            <p className="fiche-label">Reste</p>
-            <button type="button" className="bouton second petit" aria-disabled={lecture || undefined}
-              onClick={() => { if (!lecture) fixer(null, { choix: REPORTER }) }}>
-              {`Tout reporter à ${jourReport}`}
-            </button>
-          </div>
+          <ToutReporter restes={restes} aTrancher={aTrancher} faites={faites} choix={choix} fixer={fixer} lecture={lecture} jourReport={jourReport} />
           <div role="list">
             {restes.map((item) => (
               <Reste key={`${item.type}:${item.id}`} item={item} jourReport={jourReport} minimum={aujourdhui}

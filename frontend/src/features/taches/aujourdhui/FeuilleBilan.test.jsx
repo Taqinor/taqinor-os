@@ -203,6 +203,24 @@ describe('TCH80 — Valider', () => {
     expect(within(reste).getByRole('button', { name: 'Reporter à jeu. 19' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('C13 — « Tout reporter » répond tout de suite, même quand rien ne change ; un autre choix retire la phrase', async () => {
+    servir()
+    monter()
+    const f = await feuille()
+    const reste = await waitFor(() => {
+      const ligne = f.querySelector('[data-ligne="tache:42"]')
+      expect(ligne).not.toBeNull()
+      return ligne
+    })
+    const dit = () => within(f).queryByText("1 à reporter à jeu. 19 : « Valider » l'applique.")
+    expect(dit()).toBeNull()
+    await userEvent.click(within(f).getByRole('button', { name: 'Tout reporter à jeu. 19' }))
+    expect(dit()).toBeInTheDocument()
+    await userEvent.click(within(reste).getByRole('button', { name: 'Autres choix pour « Timbres »' }))
+    await userEvent.click(within(reste).getByRole('button', { name: 'Abandonner' }))
+    expect(dit()).toBeNull()
+  })
+
   it('Passer ferme sans rien écrire', async () => {
     servir()
     monter()
