@@ -213,7 +213,7 @@ const metaCourte = (meta) => {
 }
 
 /** Les puces de méta d'une ligne, dans l'ordre des maquettes. */
-function metaDe(item, { contexte, aujourdhui, propose, groupeTitre }) {
+function metaDe(item, { contexte, aujourdhui, propose, groupeTitre, sansEcheance }) {
   const puces = contexte === 'recherche' ? statutRecherche(item, aujourdhui) : []
   if (item.type === 'activite') puces.push(<span key="erp">Activité ERP</span>)
   if (contexte === 'projet' && item.jour_prevu) {
@@ -222,7 +222,7 @@ function metaDe(item, { contexte, aujourdhui, propose, groupeTitre }) {
   // TCH78 — une ligne proposée DIT sa raison (« échéance jeudi », « prévue hier ») ; elle remplace la puce d'échéance
   const raison = propose ? item.raison?.texte : ''
   if (raison) puces.push(<span key="raison" className="explique">{raison}</span>)
-  const ech = item.echeance && !raison ? echeanceTexte(item.echeance, aujourdhui) : null
+  const ech = item.echeance && !raison && !sansEcheance ? echeanceTexte(item.echeance, aujourdhui) : null
   // TT-112 — le rouge gras ne vaut que pour aujourd'hui ; un retard se dit en mots
   if (ech) puces.push(<span key="ech" className={item.echeance === aujourdhui ? 'alerte chiffres' : 'fort chiffres'}>{ech.texte}</span>)
   const d = duree(item.estimation_minutes)
@@ -292,6 +292,7 @@ export default function LigneTache({
   glissable = null,
   surligne = '',
   groupeTitre = '',
+  sansEcheance = false,
 }) {
   const cadre = useRef(null)
   const [menuOuvert, setMenuOuvert] = useState(false)
@@ -360,7 +361,7 @@ export default function LigneTache({
   if (balayage.ouvert === 'droite') classes.push('glisse-droite')
   const style = balayage.glisse ? { transform: `translateX(${balayage.dx}px)`, transition: 'none' } : undefined
 
-  const meta = metaDe(item, { contexte, aujourdhui, propose, groupeTitre })
+  const meta = metaDe(item, { contexte, aujourdhui, propose, groupeTitre, sansEcheance })
   const aRevelation = balayage.glisse || balayage.ouvert
 
   return (

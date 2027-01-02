@@ -4,7 +4,7 @@ import * as client from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import { annulerEtRecaler, versionDe } from '../lib/versions'
-import { jourCourt, jourNomme } from '../lib/textes'
+import { jourCourt, jourNomme, echeanceTexte } from '../lib/textes'
 import { Ligne } from './Sections'
 import { Ailleurs } from './LignesErp'
 
@@ -35,6 +35,12 @@ function raisonARevoir(item, aujourdhui) {
   }
   if (item.motif === 'activite_passee') return 'activité passée'
   return ''
+}
+
+/** F18 — le motif dit déjà l'échéance : la puce de la ligne se tait. */
+function ditLEcheance(item, aujourdhui) {
+  const ech = item.echeance ? echeanceTexte(item.echeance, aujourdhui) : null
+  return Boolean(ech) && raisonARevoir(item, aujourdhui).includes(ech.texte)
 }
 
 /** « tâche » : seules les tâches se tranchent ; une activité ERP en retard se coche ou s'ouvre. */
@@ -155,7 +161,8 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
     <div className="liste" role="list">
       {items.map((item) => (
         <div key={cleDe(item)}>
-          <Ligne item={item} contexte={contexte} geste={geste} />
+          <Ligne item={item} contexte={contexte} geste={geste}
+            extra={avecActions && ditLEcheance(item, donnees.jour) ? { sansEcheance: true } : {}} />
           {avecActions && raisonARevoir(item, donnees.jour) ? (
             <p className="revoir-raison">{raisonARevoir(item, donnees.jour)}</p>
           ) : null}
