@@ -424,6 +424,7 @@ test('Lot 92 (V3): fenêtre de révision 1440 × 900 — aucun avis coupé, une 
     revision: { lignes_changees: lignes, non_appliquees: avis, total_ttc_avant: '68600.00', total_ttc_apres: '74300.00' } }) }))
   await page.goto(`/ventes/devis/${devis.id}`)
   await page.getByRole('button', { name: /Plus d'actions/ }).first().click()
+  await page.getByRole('menuitem', { name: 'Versions et variantes' }).click()
   await page.getByRole('menuitem', { name: /Réviser/ }).click()
   const fenetre = page.getByRole('alertdialog')
   await expect(fenetre.getByRole('listitem')).toHaveCount(20, { timeout: 30_000 })

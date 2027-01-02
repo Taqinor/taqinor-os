@@ -919,6 +919,7 @@ etape('PF9.13-ecran', ['ACNC13'], async ({ page, suivi, testInfo }) => {
     const ligne = p.locator(`#devis-row-${d.id}`)
     await expect(ligne).toBeVisible({ timeout: 60_000 })
     await ligne.getByRole('button', { name: `Plus d'actions — ${d.reference}` }).click()
+    await p.getByRole('menuitem', { name: 'Versions et variantes' }).click()
     await p.getByRole('menuitem', { name: 'Variante', exact: true }).click()
     const dlg = p.getByRole('dialog').filter({ hasText: `Créer des variantes — ${d.reference}` })
     await expect(dlg).toBeVisible({ timeout: 30_000 })

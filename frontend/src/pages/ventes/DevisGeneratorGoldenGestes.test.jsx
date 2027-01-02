@@ -209,7 +209,8 @@ describe('SPL41 — golden des gestes du générateur', () => {
     cleanup()
     vue = await monter('/ventes/devis/nouveau')
     await stable(vue)
-    await cliquer(bouton(/Reprendre le brouillon/))
+    // V-E-12 : remise en place SANS clic.
+    expect(screen.getByTestId('draft-repris-banner')).toBeTruthy()
     await figerGeste(vue, 'brouillon-restauration')
   }, 60000)
 
@@ -297,6 +298,7 @@ describe('SPL41 — golden des gestes du générateur', () => {
     await stable(vue)
     // Combobox client : ouvrir, chercher (onSearchClient), choisir.
     await cliquer(document.getElementById('gen-client'))
+    await stable(vue) // la première recherche (200 ms après l'ouverture) part toujours : plus de course avec la frappe
     const recherche = document.querySelector('input[placeholder="Nom ou ICE…"]')
     if (recherche) await taper(recherche, 'Golden')
     await stable(vue)
@@ -335,6 +337,7 @@ describe('SPL41 — golden des gestes du générateur', () => {
     if (dialogue) await cliquer(dialogue)
     await stable(vue)
     const avant = instantaneGeste(vue.container, vue)
+    window.confirm.mockReturnValue(true) // la note tapée est vue : « Abandonner les modifications ? »
     await cliquer([...document.querySelectorAll('button')].filter((b) => /^Annuler$/.test((b.textContent || '').trim())).at(-1))
     await stable(vue)
     await expect(`${avant}== APRÈS « Annuler » ==\n${document.body.textContent.includes('APRES-ENREGISTREMENT') ? 'navigation vers la liste des devis' : 'aucune navigation'}\n`)

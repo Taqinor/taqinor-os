@@ -1164,7 +1164,8 @@ class MontantEnGrandTests(_BaseOnglets):
         extra.setdefault('etude_params', {'scenario': 'Les deux (Sans + Avec)'})
         d = self._devis(**extra)
         LigneDevis.objects.bulk_create([
-            LigneDevis(devis=d, designation=nom, quantite=Decimal(q), prix_unitaire=Decimal(prix), taux_tva=Decimal('20'))
+            LigneDevis(devis=d, designation=nom, quantite=Decimal(q), prix_unitaire=Decimal(prix),
+                       taux_tva=Decimal('20'))
             for nom, q, prix in (('Panneau solaire 550W', 10, base), ('Onduleur réseau 5kW', 1, 9000),
                                  ('Onduleur hybride 5kW', 1, 14000), ('Batterie lithium 5 kWh', 1, 16000))])
         return d
@@ -1303,7 +1304,8 @@ class MontantEnGrandTests(_BaseOnglets):
         with mock.patch.object(sl, 'PAQUET_DE_TOTAUX', 2), mock.patch.object(sl, 'totaux_du_moteur', calcul):
             with self.assertRaises(Arret):
                 etudes.ranger_totaux_affiches(Devis.objects.all())
-        faits = list(Devis.objects.filter(total_affiche_range__isnull=False).order_by('-pk').values_list('pk', flat=True))
+        faits = list(Devis.objects.filter(total_affiche_range__isnull=False).order_by('-pk')
+                     .values_list('pk', flat=True))
         self.assertEqual(faits, list(Devis.objects.order_by('-pk').values_list('pk', flat=True)[:2]))
         self.assertEqual(etudes.ranger_totaux_affiches(Devis.objects.all()), 3)
 
