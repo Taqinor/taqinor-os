@@ -25,10 +25,16 @@ Par lecture seule : annuaire SCIM et SSO, création de société, `recover_owner
 
 ## Ce que la critique du bureau doit lire dans `core` (lignes de la branche)
 
-- `core/health.py` 395-401 et 420-425 : `recent_incidents(exports=)` tait les exports planifiés à qui n'est pas Directeur (premier point autorisé).
+- `core/health.py` 395-400 et 419-424 : `recent_incidents(exports=)` tait les exports planifiés à qui n'est pas Directeur (premier point autorisé).
 - `core/views.py` 1719 : l'état du système passe ce choix (même point) ; 181 : lancer à la main le passage des exports exige un Directeur (second point) ; 62-63 : l'import des deux. Le reste du fichier (1085-1100) est `ScheduledExportViewSet`, autorisé avant.
-- **Hors de la lettre de l'autorisation, à juger** : `core/scheduled_export.py` 604-611 (un export s'arrête quand l'accès de son créateur est terminé, qu'il a quitté la société ou n'a plus de rôle) et 722-747 (lecture de la planification, sortie en fonction). Demandé par le bureau comme suite de gestes à éprouver ; aucune app métier importée, la règle vient d'`authentication`, comme ailleurs dans `core`.
+- **Hors de la lettre de l'autorisation, à juger**, car la règle ne tenait pas sans : `core/scheduled_export.py::_cause_suspension` (un export s'arrête quand l'accès de son créateur est terminé, qu'il a quitté la société ou n'a plus de rôle), `_champs_cron` (une planification illisible est refusée) et `executer_exports_dus` (l'heure choisie est celle du Maroc ; elle était lue en UTC). Aucune app métier importée ; 23 contrats d'import sur 23 tiennent.
+
+## Rejeu par rôle (application construite, 390 et 1440 px)
+
+Directeur, Administrateur, Responsable, Commercial, sans rôle : connexion, rôles, personnes, compte, paramètres, et les cinq réponses. Aucune erreur de page, aucun défilement de côté, aucun droit en trop. Images : `captures-roles-par-role/`. Corrigé au passage : chercher une personne par son nom, chiffres de « Niveau de sécurité », export planifié par choix simples, droits coupés en français, fin d'accès passée confirmée, erreur affichée à tort au Responsable.
 
 ## Relectures
 
-Quatre relecteurs neufs : règles, portes oubliées, derniers correctifs, puis ordre des gestes. Les constats du périmètre sont corrigés avec un essai chacun. Restent chez d'autres sessions : `demande-roles-reporting-essais.md`, `demande-roles-notifications-acces.md`.
+Cinq relecteurs neufs (règles, portes oubliées, correctifs, ordre des gestes, derniers correctifs). Les constats du périmètre sont corrigés, chacun avec son essai. `demande-roles-reporting-essais.md` et `demande-roles-notifications-acces.md` disent ce qui revient à d'autres.
+
+Reste, hors de ce lot : supprimer un compte, l'annuaire SCIM et l'admin Django vérifient le dernier Directeur sans verrou (deux gestes au même instant seulement) ; composants communs : lignes de menu à 32 px, menu fermé encore au clavier, boutons coupés à 200 %, textes sous 12 px ; les listes à valeur calculée (hors « Utilisateurs ») ne cherchent que la valeur brute ; un webhook dont l'auteur est parti se recrée, il ne se reprend pas.
