@@ -230,6 +230,27 @@ class RafraichisseurTests(_Base):
         self.assertEqual(etude_ci.etudier_ci(self.co, entrees, devis=devis)
                          ['taille']['bornes']['toit']['kwc_10'], 35.5)
 
+    def test_acal2147_une_taille_rangee_a_deux_decimales_ne_compte_pas_un_panneau_de_trop(self):
+        """ACAL2147 — les lignes rangent le kWc à deux décimales : 71 × 715 Wc (50,765) se relit 50,77 et comptait
+        72 panneaux. Sur 300 tailles en 715 Wc, plus aucune ne gagne un panneau ; un devis parti garde son compte."""
+        from types import SimpleNamespace
+
+        entiers = etude_ci._taille_en_panneaux_entiers
+        module = {'pmax_wc': 715}
+        self.assertEqual(entiers(50.77, module, []), 50.765)
+        for watt in (585, 710, 715):
+            faux = [n for n in range(1, 301)
+                    if entiers(round(n * watt / 1000.0, 2), {'pmax_wc': watt}, []) != round(n * watt / 1000.0, 6)]
+            self.assertEqual(faux, [], watt)
+        # Une taille tapée se pose toujours en panneaux entiers, au-dessus (CAD177), et le dit.
+        dites = []
+        self.assertEqual(entiers(49, {'pmax_wc': 710}, dites), 49.7)
+        self.assertEqual([h['cle'] for h in dites], ['taille_panneaux_entiers'])
+        # Devis envoyé ou signé : le compte d'avant, ses chiffres ne changent pas.
+        for statut in ('envoye', 'accepte'):
+            self.assertEqual(entiers(50.77, module, [], SimpleNamespace(statut=statut)), 51.48, statut)
+        self.assertEqual(entiers(50.77, module, [], SimpleNamespace(statut='brouillon')), 50.765)
+
     def test_cad177_apercu_taille_saisie_meme_bilan_que_l_etude_du_devis(self):
         # CAD177 (CIQ334, nocturne 37871928670) — 49 kWc saisis se posent en
         # 70 panneaux de 710 Wc (49,7 kWc) : l'aperçu calculait son bilan à
@@ -419,7 +440,7 @@ class ProductionDuCalepinagePartoutTests(_Base):
 
     P50 = 74563.0
 
-    def _simule(self, devis, complete):
+    def _simule(self, devis, complete, watt):
         import copy
 
         from apps.calepinage.models import Calepinage
@@ -427,18 +448,18 @@ class ProductionDuCalepinagePartoutTests(_Base):
         from apps.calepinage.tests.test_acal_ecart_devis import LAYOUT, _simulation
 
         layout = copy.deepcopy(LAYOUT)
-        for zone, modules in zip(layout['zones'], (40, 30)):  # 70 × 710 Wc : les lignes du devis
+        for zone, modules in zip(layout['zones'], (40, 31)):  # 71 panneaux : les lignes du devis
             zone['geometry']['count'] = modules
-            zone['result'] = {'count': modules, 'kwc': modules * 0.71}
+            zone['result'] = {'count': modules, 'kwc': modules * watt / 1000}
         calepinage = Calepinage.objects.create(company=self.co, client=self.client_obj, devis=devis,
                                                titre='ACAL2147', roof_layout=layout)
         depose = _simulation(resultat_calepinage(calepinage)['hash_entree'])
-        depose['production']['total'].update(kwc=49.7, p50_kwh=self.P50, complete=complete)
+        depose['production']['total'].update(kwc=71 * watt / 1000, p50_kwh=self.P50, complete=complete)
         depose['production']['mensuel'] = [{'mois': m, 'p50_kwh': self.P50 * m / 78} for m in range(1, 13)]
         Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
         return resultat_calepinage(Calepinage.objects.get(pk=calepinage.pk))
 
-    def _lus(self, mode, complete):
+    def _lus(self, mode, complete, watt):
         import importlib
         import re
 
@@ -446,14 +467,19 @@ class ProductionDuCalepinagePartoutTests(_Base):
         from apps.ventes.models import ShareLink
         from apps.ventes.quote_engine.builder import build_quote_data
 
-        devis = self._devis(mode=mode, ref='DEV-%s-%d' % (mode[:3].upper(), complete))
+        devis = self._devis(mode=mode, ref='DEV-%s-%d%d' % (mode[:3].upper(), watt, complete))
+        nom = 'Panneau %dW' % watt  # la puissance se lit sur la fiche, puis sur la désignation
+        type(self.panneau).objects.filter(pk=self.panneau.pk).update(nom=nom)
+        FicheTechnique.objects.filter(produit=self.panneau).update(pmax_wc=Decimal(watt))
+        devis.lignes.filter(designation__startswith='Panneau').update(quantite=71, designation=nom)
         with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
-            resultat = self._simule(devis, complete)
+            resultat = self._simule(devis, complete, watt)
             rafraichir_etudes_du_devis(Devis.objects.get(pk=devis.pk), force=True)
             donnees = build_quote_data(Devis.objects.get(pk=devis.pk), {})
             moteur = 'apps.ventes.quote_engine.%s.' % mode
             contexte = importlib.import_module(moteur + 'renderer')._augment(donnees)
-            pdf = re.sub('<[^>]+>', ' ', importlib.import_module(moteur + 'render').build_html(contexte))
+            html = importlib.import_module(moteur + 'render').build_html(contexte)
+            pdf = re.sub('(?s)<style.*?</style>|<[^>]+>', ' ', html)
             fiche = self.api.get('/api/django/ventes/devis/%s/' % devis.pk).json()['etude_params']['etude_ci']
             economie = self.api.get('/api/django/ventes/devis/%s/economie/' % devis.pk).json()
             Devis.objects.filter(pk=devis.pk).update(statut='envoye')
@@ -473,7 +499,36 @@ class ProductionDuCalepinagePartoutTests(_Base):
 
     def test_acal2147_commercial_et_industriel_le_meme_nombre_partout(self):
         for mode in ('commercial', 'industriel'):
-            for complete in (True, False):
-                with self.subTest(mode=mode, complete=complete):
-                    lus = self._lus(mode, complete)
+            for complete, watt in ((True, 710), (False, 710), (True, 715)):  # 715 : 50,765 kWc, lus à 2 décimales
+                with self.subTest(mode=mode, complete=complete, watt=watt):
+                    lus = self._lus(mode, complete, watt)
                     self.assertEqual(lus, dict.fromkeys(lus, self.P50))
+
+    def test_u5_un_devis_parti_relit_son_etude_rangee_sans_repasser_par_le_calcul(self):
+        """U5 — l'étude d'un devis envoyé ou accepté porte un panneau de trop (l'ancien compte) : le document
+        réimprimé, la fiche et la page client redisent ces valeurs rangées, sans appeler le moteur."""
+        import copy
+
+        from apps.ventes.models import ShareLink
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.commercial.render import build_html
+        from apps.ventes.quote_engine.commercial.renderer import _augment
+
+        self._lus('commercial', True, 715)
+        devis = Devis.objects.get(reference='DEV-COM-7151')
+        params = copy.deepcopy(devis.etude_params)
+        params['etude_ci']['bilan']['production_kwh'] = 75613
+        jeton = ShareLink.objects.get(devis=devis).token
+        for statut in ('envoye', 'accepte'):
+            Devis.objects.filter(pk=devis.pk).update(statut=statut, etude_params=params)
+            with self.subTest(statut=statut), mock.patch.object(
+                    etude_ci, 'etudier_ci', side_effect=AssertionError('recalcul')) as moteur:
+                pdf = build_html(_augment(build_quote_data(Devis.objects.get(pk=devis.pk), {})))
+                page = APIClient().get('/api/django/public/proposal/%s/data/' % jeton).json()
+                fiche = self.api.get('/api/django/ventes/devis/%s/' % devis.pk).json()
+                self.assertIn('75\u202f613', pdf)
+                self.assertNotIn('74\u202f563', pdf)
+                self.assertEqual(page['quote']['prod_kwh'], 75613)
+                self.assertEqual(fiche['etude_params']['etude_ci']['bilan']['production_kwh'], 75613)
+                moteur.assert_not_called()
+                self.assertEqual(Devis.objects.get(pk=devis.pk).etude_params['etude_ci'], params['etude_ci'])
