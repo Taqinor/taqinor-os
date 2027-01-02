@@ -12,7 +12,6 @@ import {
 import { useConfirmDialog } from '../../ui/confirm'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { EchecChargement } from './commun'
-import { comptesProposes } from '../parametres/comptesEquipe'
 
 /* ============================================================================
    VX103 — Onglet « Délégations » : suppléant + plage de dates, pur câblage sur
@@ -172,7 +171,7 @@ export default function DelegationsTab() {
                 <Select value={suppleant ? String(suppleant) : undefined} onValueChange={setSuppleant}>
                   <SelectTrigger id="delegation-suppleant"><SelectValue placeholder="Choisir un suppléant…" /></SelectTrigger>
                   <SelectContent>
-                    {comptesProposes(users).filter((u) => u.id !== currentUserId && u.is_active !== false).map((u) => (
+                    {users.filter((u) => u.id !== currentUserId).map((u) => (
                       <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
                     ))}
                   </SelectContent>

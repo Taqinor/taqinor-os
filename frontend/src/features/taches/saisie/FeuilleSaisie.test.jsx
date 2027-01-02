@@ -900,11 +900,13 @@ describe('TCH82 — feuille de saisie', () => {
     it.each([
       ['10:00', 'Ajoutée à mar. 5, 10:00'],
       [null, /^Ajoutée à mar\. 5(?!,)/],
-    ])('TT-53 — un ajout daté d\'un autre jour dit où est la tâche (heure %s)', async (heureDebut, message) => {
+      ['14:00', 'Ajoutée pour demain, 14:00', '2027-01-03'],
+      [null, /^Ajoutée pour demain(?!,)/, '2027-01-03'],
+    ])('TT-53 — un ajout daté d\'un autre jour dit où est la tâche (heure %s)', async (heureDebut, message, jour = '2027-01-05') => {
       vi.useFakeTimers({ toFake: ['Date'] })
       vi.setSystemTime(new Date('2027-01-02T10:00:00Z'))
       try {
-        const creee = { ...creation.creees[0], jour_prevu: '2027-01-05', heure_debut: heureDebut }
+        const creee = { ...creation.creees[0], jour_prevu: jour, heure_debut: heureDebut }
         mocks.saisieRapide.mockImplementation((corps) => Promise.resolve({
           data: corps.apercu ? apercu : { ...creation, creees: [creee] },
         }))

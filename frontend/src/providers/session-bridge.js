@@ -57,7 +57,7 @@ export function emitSessionExpired() {
 // s'arrête une seule fois et dit pourquoi (AccesArrete), au lieu d'un avis par appel refusé, ou d'une demande de mot
 // de passe à quelqu'un qui n'a plus de compte.
 export const ACCES_ARRETE_EVENT = 'taqinor:acces-arrete'
-const RAISONS_D_ARRET = ['societe_suspendue', 'compte_ferme']
+const RAISONS_D_ARRET = ['societe_suspendue', 'compte_ferme', 'compte_sans_role']
 let accesArrete = false
 export const raisonDArret = (erreur) => RAISONS_D_ARRET.find((r) => r === erreur?.response?.data?.code)
 /** Vrai si ce refus arrête la séance : l'écran le dit, l'appelant n'ajoute rien. */

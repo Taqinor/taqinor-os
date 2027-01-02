@@ -242,12 +242,13 @@ class ApprobationTests(Base):
                 'date_debut': str(jour),
                 'date_fin': str(jour + timedelta(days=5))}, format='json')
         for qui, suppleant in (('directeur', 'resp'), ('directeur', 'commercial'),
-                               ('technicien', 'resp'),
-                               ('technicien', 'commercial')):
+                               ('technicien', 'resp')):
             r = deleguer(qui, suppleant)
             self.assertEqual(r.status_code, 403, r.content)
-        # La sienne : toujours (un tiers : lui-même ou un administrateur).
+        # La sienne : toujours. Celle d'un tiers : un administrateur seulement
+        # (règle de la campagne des approbations, ``_exiger_absent``).
         self.assertEqual(deleguer('resp', 'commercial').status_code, 201)
+        self.assertEqual(deleguer('technicien', 'commercial').status_code, 403)
 
 
 class TextesTests(Base):

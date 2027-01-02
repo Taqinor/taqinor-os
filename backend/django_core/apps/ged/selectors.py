@@ -337,11 +337,13 @@ def search_documents(user, query):
     """
     from django.contrib.postgres.search import SearchQuery, SearchRank
     from django.db.models import Q
+
+    from .texte_pdf import critere_du_texte
     base = documents_visible_to_user(user)
     if not query or not str(query).strip():
         return base.none()
     sq = SearchQuery(str(query), config='french', search_type='websearch')
-    return (base.filter(Q(search_vector=sq) | porte_dans_son_nom(query))
+    return (base.filter(Q(search_vector=sq) | critere_du_texte(query) | porte_dans_son_nom(query))
             .annotate(rank=SearchRank('search_vector', sq))
             .order_by('-rank', 'nom'))
 
@@ -981,8 +983,24 @@ def permissions_effectives(document_or_folder):
             'label': user.username,
             'niveau': niveau,
             'source': source,
+            'voit': _ouvre(document_or_folder, user),
         })
     return lignes
+
+
+def _ouvre(cible, user):
+    """Ce que la personne voit VRAIMENT : mêmes bornes que les listes (droit du module, coffre, fiches
+    fermées, montants, ACL). Un niveau vide veut dire « aucune règle posée », pas « aucun accès »."""
+    from types import SimpleNamespace
+
+    from authentication.permissions import LectureDuModule
+    from .views import DocumentViewSet
+    if not user.is_active or not LectureDuModule().has_permission(
+            SimpleNamespace(method='GET', user=user), DocumentViewSet()):
+        return False
+    if isinstance(cible, Document):
+        return _bornes_de_lecture(Document.objects.filter(pk=cible.pk), user).exists()
+    return folder_lisible(cible, user)
 
 
 def _justifie_acl_effective(document_or_folder, user, niveau):

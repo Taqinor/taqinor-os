@@ -9,7 +9,7 @@ import { documentContrat, exempleContrat, reponseContrat } from '../../../test/f
    (peut_gerer:false) ne voit aucun bouton. Charges = contrat mon_equipe.json. */
 
 vi.mock('../../../api/portailApi', () => ({
-  default: { equipe: { liste: vi.fn(), inviter: vi.fn(), revoquer: vi.fn() } },
+  default: { equipe: { liste: vi.fn(), inviter: vi.fn(), revoquer: vi.fn(), renvoyer: vi.fn() } },
 }))
 
 import portailApi from '../../../api/portailApi'
@@ -31,7 +31,9 @@ describe('PortailClientEquipe — ADOC138', () => {
     portailApi.equipe.inviter.mockResolvedValue({ data: contrat.invitation.reponses['201'] })
     renderPage()
     await screen.findByText('collegue@exemple.ma')
-    fireEvent.change(screen.getByLabelText('E-mail'),
+    expect(screen.getByLabelText(/^E-mail/)).toBeRequired() // D1 — et c'est écrit
+    expect(screen.getByText(/obligatoire/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/^E-mail/),
       { target: { value: contrat.invitation.exemple_corps.email } })
     fireEvent.click(screen.getByRole('button', { name: 'Inviter' }))
     await waitFor(() => expect(portailApi.equipe.inviter)
@@ -48,11 +50,34 @@ describe('PortailClientEquipe — ADOC138', () => {
     })
     renderPage()
     await screen.findByText('collegue@exemple.ma')
-    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'a@b.ma' } })
+    fireEvent.change(screen.getByLabelText(/^E-mail/), { target: { value: 'a@b.ma' } })
     fireEvent.click(screen.getByRole('button', { name: 'Inviter' }))
     expect(await screen.findByText(
-      "Invitation enregistrée, mais l'e-mail n'est pas parti : votre collègue ne l'a pas reçue.")).toBeTruthy()
+      "Invitation enregistrée, mais l'e-mail n'est pas parti : votre collègue ne l'a pas reçue."))
+      .toHaveAttribute('role', 'alert')
     expect(screen.queryByText('Invitation envoyée.')).toBeNull()
+  })
+
+  it('C2 — une invitation en attente se renvoie ; un envoi raté est une erreur', async () => {
+    const renvoi = contrat.renvoi.reponses['200']
+    portailApi.equipe.liste.mockResolvedValue(reponseContrat('portail', 'mon_equipe'))
+    portailApi.equipe.renvoyer.mockResolvedValue({ data: { ...renvoi, email_envoye: false } })
+    renderPage()
+    await screen.findByText('collegue@exemple.ma')
+    const boutons = screen.getAllByRole('button', { name: 'Renvoyer l’invitation' })
+    expect(boutons).toHaveLength(1) // pas sur l'invitation déjà acceptée
+    fireEvent.click(boutons[0])
+    expect(await screen.findByRole('alert')).toHaveTextContent('n\'est pas parti')
+    expect(portailApi.equipe.renvoyer).toHaveBeenCalledWith(renvoi.id)
+  })
+
+  it('C3 — chaque choix de rôle dit ce que le collègue pourra faire', async () => {
+    portailApi.equipe.liste.mockResolvedValue(reponseContrat('portail', 'mon_equipe'))
+    renderPage()
+    const role = await screen.findByLabelText('Rôle')
+    expect(role).toHaveAccessibleDescription(/tout consulter, montants compris/)
+    fireEvent.change(role, { target: { value: 'ecriture' } })
+    expect(role).toHaveAccessibleDescription(/accepter un devis/)
   })
 
   it('PT-20 : l’admin révoque un membre — question nommée, puis POST et relecture', async () => {
@@ -95,7 +120,7 @@ describe('PortailClientEquipe — ADOC138', () => {
     })
     renderPage()
     await screen.findByText('collegue@exemple.ma')
-    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'a@b.ma' } })
+    fireEvent.change(screen.getByLabelText(/^E-mail/), { target: { value: 'a@b.ma' } })
     fireEvent.click(screen.getByRole('button', { name: 'Inviter' }))
     expect(await screen.findByText(contrat.invitation.reponses['403'].detail)).toBeTruthy()
   })

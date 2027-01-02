@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { Check, ShieldCheck } from 'lucide-react'
 import PageHeader from '../../components/layout/PageHeader'
 import { Button, CarteContenu, EmptyState, Input, Spinner } from '../../ui'
@@ -24,7 +25,9 @@ export default function NotificationsPreferences() {
   const [ouvertes, setOuvertes] = useState({})
   // `/parametres/notifications#<event_type>` (« Régler » dans la cloche) ouvre
   // la bonne famille et montre la bonne ligne.
-  const [vise, setVise] = useState('')
+  const [vise, setVise] = useState({})
+  const { hash, key } = useLocation()
+  const traitee = useRef(null)
   const [enregistre, setEnregistre] = useState(null)
   const [canaux, setCanaux] = useState({ push: 'lecture' })
   const dernier = useRef(0)
@@ -34,17 +37,21 @@ export default function NotificationsPreferences() {
       const liste = Array.isArray(r.data) ? r.data : []
       setTypes(liste)
       setPanne(false)
-      const cible = liste.find((t) => t.event_type === window.location.hash.slice(1))
-      if (cible) {
-        setOuvertes((o) => ({ ...o, [cible.famille]: true }))
-        setVise(cible.event_type)
-      }
     })
     .catch(() => setPanne(true))
     .finally(() => setLoading(false)), [])
   useEffect(() => { lire() }, [lire])
+  // Une fois par navigation, y compris depuis cette page.
   useEffect(() => {
-    if (vise) document.getElementById(`np-row-${vise}`)?.scrollIntoView({ block: 'center' })
+    const cible = types.find((t) => t.event_type === hash.slice(1))
+    if (!cible || traitee.current === key) return
+    traitee.current = key
+    setRecherche('')
+    setOuvertes((o) => ({ ...o, [cible.famille]: true }))
+    setVise({ id: cible.event_type })
+  }, [hash, key, types])
+  useEffect(() => {
+    if (vise.id) document.getElementById(`np-row-${vise.id}`)?.scrollIntoView({ block: 'center' })
   }, [vise])
 
   const regler = (reglages, texte, annulable = true) => {
@@ -131,7 +138,7 @@ export default function NotificationsPreferences() {
             </p>
             <ul>
               {familles.map(({ nom, types: liste }) => (
-                <Famille key={nom} nom={nom} avecEmail={Boolean(canaux.email_configure)} types={liste} regler={regler} vise={vise}
+                <Famille key={nom} nom={nom} avecEmail={Boolean(canaux.email_configure)} types={liste} regler={regler} vise={vise.id}
                          ouverte={Boolean(ouvertes[nom]) || recherche.trim() !== ''}
                          basculer={() => setOuvertes((o) => ({ ...o, [nom]: !o[nom] }))} />
               ))}

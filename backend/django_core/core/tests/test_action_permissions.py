@@ -464,9 +464,9 @@ class ActionPermissionRatchetTests(SimpleTestCase):
             "crm (pattern d'or) ne devrait avoir aucune @action non gardée.")
 
 
-# APFS112 (D-APFS-1) — dette gelée : registres CNDP et extraits planifiés, non
+# APFS112 (D-APFS-1) — dette gelée : registres CNDP, non
 # tranchés (APFS4) ; ne fait que DÉCROÎTRE (une entrée périmée échoue).
-PALIER_SEUL_DETTE = {'ConsentRecordViewSet', 'RegistreTraitementViewSet', 'ScheduledExportViewSet'}
+PALIER_SEUL_DETTE = {'ConsentRecordViewSet', 'RegistreTraitementViewSet'}
 
 
 def _ecritures_core_au_palier_seul():

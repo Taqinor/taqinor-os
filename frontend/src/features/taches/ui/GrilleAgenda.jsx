@@ -404,6 +404,23 @@ function EtiquetteMaintenant({ maintenant, debut, fin }) {
   )
 }
 
+/** PT-12 — pendant le Ramadan, un voile sur les heures hors de la fenêtre d'appels (`appels_ramadan`) : sous les créneaux, sans
+ *  toucher à rien — on peut toujours y ajouter, y placer, y glisser. La phrase, elle, est dans la page. */
+function HorsAppels({ plage, debut, fin }) {
+  const de = enMinutes(plage?.debut)
+  const a = enMinutes(plage?.fin)
+  if (de === null || a === null) return null
+  const voile = (du, au) => {
+    const haut = Math.max(du, debut * 60)
+    const bas = Math.min(au, fin * 60)
+    return bas > haut ? (
+      <span key={du} className="ag-hors-appels" aria-hidden="true"
+        style={{ top: `calc(var(--tch-heure-h) * ${(haut - debut * 60) / 60})`, height: `calc(var(--tch-heure-h) * ${(bas - haut) / 60})` }} />
+    ) : null
+  }
+  return [voile(0, de), voile(a, JOURNEE)]
+}
+
 function Colonne({ jour, nomJour, props, versGauche = false }) {
   const { aujourdhui, maintenant, debut, fin, pas, placement, onDepot, choisi, onCreneau, onCocher, onOuvrir, onDeplacer } = props
   const { saisie, onGlisserBloc, onEtirerBloc, onAppuiLong } = props
@@ -419,6 +436,7 @@ function Colonne({ jour, nomJour, props, versGauche = false }) {
       data-jour={jour.jour}
       {...(onGlisserBloc ? depotDeBloc(saisie, jour.jour, debut, fin, onGlisserBloc) : null)}
     >
+      <HorsAppels plage={jour.appels_ramadan} debut={debut} fin={fin} />
       <Creneaux
         jour={jour} debut={debut} heures={heures} pas={pas} plusieurs={props.plusieurs ? nomJour : ''}
         placement={placement} onDepot={onDepot} arret={props.arret} onArret={props.onArret} onCreneau={onCreneau}

@@ -70,6 +70,23 @@ class SerieDesJoursTravaillesTests(SimpleTestCase):
                           'sans_donnees', 'sans_donnees', 'sans_donnees'])
         self.assertEqual([b['faites'] for b in serie], [6, 0, 4, 4, 0, 0, 5, 0, 0, 0])
 
+    def test_pt8_un_jour_sans_donnees_ne_prend_la_place_d_aucun_jour_evalue(self):
+        """Semaine simulée : « 5 tâches 6 fois » (dix jours évalués) et, dessous, « 5 jours sur 10 » — le 11 sans
+        données avait poussé le 2 hors de la fenêtre. Les deux disent maintenant dix jours évalués."""
+        from apps.taches.serializers import rythme as forme
+        plans = [self.ligne(j, faites=5) for j in (2, 3, 4, 5, 6, 9, 10, 12, 13, 16)]
+        serie = self.serie(plans)
+        self.assertEqual([b['jour'][-2:] for b in serie],
+                         ['02', '03', '04', '05', '06', '09', '10', '11', '12', '13', '16'])
+        self.assertEqual(forme._trace(5, serie), '5 faites ou plus 10 jours sur 10')
+
+    def test_pt8_douze_barres_au_plus_et_jamais_un_jour_vide_en_tete(self):
+        jours = [datetime.date(2026, 10, n) for n in (26, 27, 28, 29, 30)] + self.LUN_A_VEN
+        avant = self.ligne(2)
+        avant.jour = datetime.date(2026, 10, 26)
+        serie = self.serie([avant, *(self.ligne(j) for j in (2, 9, 16))], jours)
+        self.assertEqual((len(serie), serie[0]['jour']), (11, '2026-11-02'))
+
     def test_une_ligne_sans_statut_sur_un_jour_travaille_est_sans_donnees(self):
         serie = self.serie([self.ligne(12, statut='', faites=0), self.ligne(13)])
         self.assertEqual([(b['jour'][-2:], b['statut_jour']) for b in serie],
@@ -169,9 +186,8 @@ class RythmeLectureTests(BaseRythme):
             ('13', 'sans_donnees', 0), ('16', 'sans_donnees', 0)])
         vide = corps['serie'][4]
         self.assertEqual((vide['objectif'], vide['essentiel_faites'], vide['plan_lignes']), (None, 0, 0))
-        # La trace compte, sur les 10 barres ci-dessus, les jours à 5 faites ou plus : 03 (6), 04 (5), 05 (5),
-        # 11 (5) = 4 ; 06 (4) et 12 (4) sont sous 5, les 4 jours sans données valent 0. Sur 10 = les 10 barres.
-        self.assertEqual(corps['trace'], '5 faites ou plus 4 jours sur 10')
+        # PT-8 : la trace compte les seuls jours ÉVALUÉS, comme la proposition : 03, 04, 05 et 11 à 5 ou plus, sur 6.
+        self.assertEqual(corps['trace'], '5 faites ou plus 4 jours sur 6')
 
     def test_la_serie_ne_remonte_pas_avant_le_premier_jour_evalue(self):
         """Un compte récent n'a pas de barres vides pour les jours d'avant son premier jour lu."""

@@ -1845,13 +1845,38 @@ class Apod1PasseOutreDirecteurTests(TestCase):
         self.assertEqual(r.status_code, 400, r.content)
         self.assertFalse(Role.objects.filter(company=self.societe, nom='Neuf').exists())
         self.assertEqual(self._patch('Directeur', avec).status_code, 200)
-        r = self._patch('Administrateur', ['crm_voir'])
-        self.assertEqual(r.status_code, 400, r.content)
-        self.assertIn(self.REFUS, r.content.decode())
-        # Changer autre chose en gardant le code reste permis.
-        self.assertEqual(self._patch('Administrateur', ['crm_voir', 'stock_voir', self.CODE])
-                         .status_code, 200)
         self.assertEqual(self._patch('Directeur', ['crm_voir']).status_code, 200)
+
+    def test_role_du_directeur_ecrit_par_un_directeur_seul(self):
+        """Décision du 02/01/2027 — le rôle « Directeur » et toute copie qui porte
+        le passe-outre : lus par un Administrateur, jamais changés ni supprimés."""
+        Role.objects.filter(pk=self.perso.pk).update(permissions=['crm_voir', self.CODE])
+        # « Directeur » est réservé par son nom, même sans le droit (rôle ancien).
+        direct = Role.objects.get(company=self.societe, nom='Directeur')
+        Role.objects.filter(pk=direct.pk).update(permissions=['crm_voir'])
+        admin = self.apis['Administrateur']
+        for role in (self.perso, direct):
+            url = f'/api/django/roles/{role.pk}/'
+            avant = Role.objects.filter(pk=role.pk).values().get()
+            lu = admin.get(url)
+            self.assertEqual(lu.status_code, 200)
+            self.assertIn('seul un Directeur', lu.data['refus_gestion'])
+            for r in (admin.patch(url, {'permissions': ['crm_voir', 'stock_voir', self.CODE]}, format='json'),
+                      admin.patch(url, {'nom': 'Autre'}, format='json'),
+                      admin.patch(url, {'perimetre': 'rh'}, format='json'),
+                      admin.delete(url)):
+                self.assertEqual(r.status_code, 403, r.content)
+                self.assertEqual(r.data['code'], 'role_directeur')
+            self.assertEqual(Role.objects.filter(pk=role.pk).values().get(), avant)
+        Role.objects.filter(pk=direct.pk).update(permissions=DIRECTEUR_PERMISSIONS)
+        directeur = self._api_de('apod1-directeur')
+        self.assertIsNone(directeur.get(f'/api/django/roles/{self.perso.pk}/').data['refus_gestion'])
+        self.assertEqual(directeur.delete(f'/api/django/roles/{self.perso.pk}/').status_code, 204)
+
+    def _api_de(self, username):
+        api = APIClient()
+        api.force_authenticate(User.objects.get(username=username))
+        return api
 
     def _migration(self):
         import importlib
@@ -1914,7 +1939,8 @@ class Apod1RegistreTests(SimpleTestCase):
         directeur = compte('Directeur', DIRECTEUR_PERMISSIONS)
         for avant, apres, refuse in (
                 ([], [self.CODE], True), ([self.CODE], [], True), ([self.CODE], None, True),
-                ([self.CODE], [self.CODE, 'crm_voir'], False), (None, ['crm_voir'], False)):
+                ([self.CODE], [self.CODE, 'crm_voir'], True), ([self.CODE], [self.CODE], False),
+                (None, ['crm_voir'], False)):
             with self.subTest(avant=avant, apres=apres):
                 self.assertIs(passe_outre.octroi_refuse(admin, avant, apres), refuse)
                 self.assertFalse(passe_outre.octroi_refuse(directeur, avant, apres))

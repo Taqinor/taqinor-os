@@ -95,6 +95,8 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
                      'detail': 'Code de double authentification invalide.'},
                     code='otp_invalid',
                 )
+            if self.context.get('request') is not None:
+                self.context['request'].code_verifie = True  # seul droit de retenir l'appareil
         return data
 
     def _device_is_trusted(self, user):
@@ -160,7 +162,18 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return token
 
 
-class RegisterSerializer(UniciteEn409Mixin, ChampsStrictsMixin,
+class IdentifiantDistinctMixin:
+    """Un identifiant NEUF ne diffère jamais d'un autre par la seule casse ;
+    celui qu'un compte porte déjà ne bloque pas ses autres changements."""
+
+    def validate_username(self, value):
+        from .selectors import identifiant_pris
+        if value != getattr(self.instance, 'username', None) and identifiant_pris(value, self.instance):
+            raise serializers.ValidationError("Ce nom d'utilisateur est déjà pris.", code='unique')
+        return value
+
+
+class RegisterSerializer(IdentifiantDistinctMixin, UniciteEn409Mixin, ChampsStrictsMixin,
                          serializers.ModelSerializer):
     # CI api-fuzz : un nom d'utilisateur déjà pris = 409 ``unique_conflict`` ;
     # un mot de passe refusé par la politique (Django + société FG22) = 409
@@ -201,6 +214,9 @@ class RegisterSerializer(UniciteEn409Mixin, ChampsStrictsMixin,
         attrs = super().validate(attrs)
         passe_outre.exiger_attribution(  # D-CHL5-71
             getattr(self.context.get('request'), 'user', None), self.context.get('role'))
+        if self.context.get('role') is not None:
+            from .role_tiers import exiger_role_pas_plus_large
+            exiger_role_pas_plus_large(self.context['request'].user, self.context['role'].permissions)
         from .password_policy import validate_new_password
         candidate = CustomUser(
             username=(attrs.get('username') or '').strip(),
@@ -246,7 +262,7 @@ class RegisterSerializer(UniciteEn409Mixin, ChampsStrictsMixin,
         return user
 
 
-class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
+class UserSerializer(IdentifiantDistinctMixin, IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                      serializers.ModelSerializer):
     # ERR-ENF11-FUZZ-USERS — un nom d'utilisateur déjà pris est un 409
     # ``unique_conflict`` (corps conforme, donnée en conflit), plus un 400.
@@ -459,11 +475,13 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
 
     @extend_schema_field(serializers.ListField(child=serializers.DictField()))
     def get_societes_operables(self, obj):
-        """Sociétés que ce compte peut opérer (home + M2M), dédupliquées."""
+        """Sociétés où ce compte peut entrer (celle-ci, puis celles où il porte un
+        rôle) : jamais une société que la bascule refuserait."""
         try:
             return [
                 {'id': c.id, 'nom': c.nom, 'slug': c.slug}
                 for c in obj.societes_operables()
+                if c.id == obj.company_id or obj.peut_basculer_vers(c.id)
             ]
         except Exception:
             return []
@@ -737,6 +755,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         validated_data.pop('password', None)
         fonction_avant = instance.fonction_id
         actif_avant = instance.is_active
+        from .adresse_courriel import adresse_changee
         avant = {champ: getattr(instance, champ) for champ in (
             'role_id', 'acces_jusquau', 'email', 'username')}
         # Sans rôle avant ni après : rien ne change, le palier hérité reste.
@@ -753,6 +772,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             )
         with transaction.atomic():  # organigramme : boucle refusée = rollback
             instance.save()
+            adresse_changee(getattr(self.context.get('request'), 'user', None), instance, avant['email'])
             if instance.fonction_id != fonction_avant:
                 recalculer_hierarchie(instance.company_id)
             if actif_avant and not instance.is_active:
@@ -765,7 +785,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
 
     def _tracer(self, instance, avant):
         """TR-73, TR-76 — le motif d'un changement de rôle, la fin d'accès, et
-        ce qui sert à se connecter : l'identifiant et l'adresse."""
+        l'identifiant de connexion (l'adresse : ``adresse_courriel``)."""
         from .journal_comptes import tracer
         acteur = getattr(self.context.get('request'), 'user', None)
         if self._motif_role and instance.role_id != avant['role_id']:
@@ -774,11 +794,9 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         if instance.acces_jusquau != avant['acces_jusquau']:
             jour = [f'{j:%d/%m/%Y}' if j else 'sans fin' for j in (avant['acces_jusquau'], instance.acces_jusquau)]
             tracer(acteur, instance, "Accès jusqu'au", jour[1], champ='acces_jusquau', avant=jour[0])
-        for colonne, champ, libelle in (
-                ('username', 'identifiant', "Nom d'utilisateur"), ('email', 'courriel', 'Adresse e-mail')):
-            if getattr(instance, colonne) != avant[colonne]:
-                tracer(acteur, instance, libelle, getattr(instance, colonne),
-                       champ=champ, avant=avant[colonne])
+        if instance.username != avant['username']:
+            tracer(acteur, instance, "Nom d'utilisateur", instance.username,
+                   champ='identifiant', avant=avant['username'])
 
 
 class UserModificationSerializer(UserSerializer):

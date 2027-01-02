@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { Outbox, majAtomique } from '../../../lib/offlineOutbox'
 import { createModuleOutboxStore } from '../../../lib/offlineStore'
 import {
-  classerErreur, planifierTache, saisieRapide, terminerTache,
+  classerErreur, modifierPoint, nouvelleCle, planifierTache, saisieRapide, terminerTache,
 } from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
 import { errorMessageFrom, toastError } from '../../../lib/toast'
@@ -16,9 +16,9 @@ const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisi
 
 /* ============================================================================
    TCH100 — La file d'envoi hors ligne du module Tâches : UN `Outbox` (lib/offlineOutbox.js — le moteur unique de
-   l'application, jamais un second) sur `createModuleOutboxStore('taches')`. Trois gestes se mettent en file quand
+   l'application, jamais un second) sur `createModuleOutboxStore('taches')`. Quatre gestes se mettent en file quand
    le réseau manque : AJOUTER (`saisie-rapide/`, `client_id`), COCHER (`terminer/`), REPORTER (`planifier/`,
-   `lock_version` du cache). Le reste de l'app est grisé hors ligne (coquille, `useEnLigne`).
+   `lock_version` du cache), cocher un POINT de check-list (`checklist/{id}/`). Le reste de l'app est grisé hors ligne (coquille, `useEnLigne`).
    Sources : reference/api.md §5, reference/regles.md « Hors ligne et conflit entre appareils » ; textes.md §2.1.
    RÈGLES (donnees.md inv. 31) :
      · chaque op porte le compte qui l'a faite (`user_id`, `company_id`) et envoie `proprietaire_attendu` ;
@@ -30,7 +30,7 @@ const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisi
      · tout (file, cache) est vidé à `taqinor:auth-logout` (poste partagé).
    ========================================================================== */
 
-export const TYPES = { AJOUTER: 'ajouter', COCHER: 'cocher', REPORTER: 'reporter' }
+export const TYPES = { AJOUTER: 'ajouter', COCHER: 'cocher', REPORTER: 'reporter', POINT: 'point' }
 export const MESSAGE_AUTRE_COMPTE = "Une action d'un autre compte a été retirée de la file."
 export const MESSAGE_AUTRE_SOCIETE = 'Faite dans une autre société : elle partira quand tu y reviendras.'
 /** Toast d'un geste mis en file (textes.md §2.15 « Hors ligne »). */
@@ -168,7 +168,8 @@ async function envoyer(op) {
     if (!lignes?.length) throw Object.assign(new Error('Aucune ligne lisible.'), { response: { status: 400, data: { detail: 'Aucune ligne lisible.' } } })
     return saisieRapide({ lignes, apercu: false }, { ...options, cle: op.client_op_id })
   }
-  if (op.op_type === TYPES.COCHER) return terminerTache(tacheId, {}, options)
+  if (op.op_type === TYPES.COCHER) return terminerTache(tacheId, ageDe(op), options) // PT-21 : compte pour son jour
+  if (op.op_type === TYPES.POINT) return modifierPoint(op.payload.pointId, corps, { ...options, cle: op.client_op_id })
   return planifierTache(tacheId, corps, { ...options, cle: op.client_op_id })
 }
 
@@ -242,11 +243,12 @@ if (typeof window !== 'undefined') {
   })
 }
 
-async function enfiler(type, donnees, cible, f = fileTaches()) {
+/** `muet` : un geste en ligne n'est gardé que le temps de sa réponse, « En attente d'envoi » n'a pas à clignoter. */
+async function enfiler(type, donnees, cible, f = fileTaches(), { cle, muet = false } = {}) {
   if (!compte) throw new Error('Aucun compte connecté : l\'action ne peut pas être mise en file.')
   const payload = { type, ...donnees, userId: compte.userId, companyId: compte.companyId }
-  const id = await f.enqueue(type, payload, { target: cible, queuedAt: new Date().toISOString() })
-  notifier()
+  const id = await f.enqueue(type, payload, { clientOpId: cle, target: cible, queuedAt: new Date().toISOString() })
+  if (!muet) notifier()
   return id
 }
 
@@ -296,6 +298,84 @@ export async function cocherTache(tache, corps = {}) {
   const opId = await enfilerCoche(tache)
   proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: `Fait : ${tache.titre}` })
   return { data: { enFile: true, opId, tache: { ...tache, statut: 'fait' } } }
+}
+
+/** Les coches de points de ce compte, refusées comprises : la file les retente, un geste plus récent doit donc les retirer. */
+const pointsEnFile = async (f) => (await f.pending()).filter((op) => op.op_type === TYPES.POINT && op.payload.userId === compte?.userId)
+
+/** Les points cochés (ou décochés) ici et pas encore partis : `Map(id du point → fait)`. */
+export async function pointsEnAttente(f = fileTaches()) {
+  const ops = compte ? await pointsEnFile(f).catch(() => []) : []
+  return new Map(ops.filter((op) => !op.serverError).map((op) => [op.payload.pointId, op.payload.corps.fait]))
+}
+
+/** Une check-list lue du serveur, avec ce qui attend encore de partir. */
+export const avecPointsEnAttente = (points, attente) => (attente.size === 0 ? points
+  : points.map((p) => (attente.has(p.id) ? { ...p, fait: attente.get(p.id) } : p)))
+
+const retirerOps = async (ids, f) => { for (const id of ids) await f.discard(id) }
+
+/** Le dernier état d'un point, GARDÉ sur l'appareil ; rend son numéro et ceux des états plus anciens du même point. */
+async function garderPoint(tache, point, { fait, faits, cle }, f) {
+  const id = await enfiler(TYPES.POINT, {
+    tacheId: tache.id, titre: `${point.libelle} (${tache.titre})`, pointId: point.id, faits, corps: { fait },
+  }, `point:${point.id}`, f, { cle, muet: true })
+  const ids = (await pointsEnFile(f)).filter((op) => op.payload.pointId === point.id).map((op) => op.client_op_id)
+  return { id, anciens: ids.slice(0, ids.indexOf(id)) }
+}
+
+/** Fondateur, 02/01/2027 — cocher (ou décocher) un point sans réseau : le dernier état du même point gagne.
+ *  `faits` : le nombre de points faits après ce geste (la ligne de la journée le montre en attendant). */
+export async function enfilerPoint(tache, point, etat, f = fileTaches()) {
+  const { id, anciens } = await garderPoint(tache, point, etat, f)
+  await retirerOps(anciens, f) // après la mise en file : jamais de coche perdue
+  notifier()
+  return id
+}
+
+/** UN envoi à la fois, dans l'ordre des gestes : une coche en ligne et un rejeu de la file ne se doublent jamais (une
+ *  réponse lente, ou un rejeu, remettait sinon un état dépassé). */
+let tour = Promise.resolve()
+function aSonTour(travail) {
+  const suite = tour.then(travail)
+  tour = suite.catch(() => {})
+  return suite
+}
+
+/** Cocher un point : gardé d'abord sur l'appareil (fermer l'app pendant une réponse lente ne perd rien), puis envoyé ;
+ *  sans réseau ou sans réponse, il reste dans la file (un refus est relancé, et n'y reste pas). */
+export async function cocherPoint(tache, point, fait, points = []) {
+  const cle = nouvelleCle() // la même si la réponse se perd : le serveur reconnaît la seconde demande
+  const envoi = (proprietaire) => modifierPoint(point.id, { fait }, { cle, suppressErrorToast: true, ...proprietaire })
+  if (!compte) return aSonTour(() => envoi())
+  const f = fileTaches()
+  const faits = points.filter((p) => (p.id === point.id ? fait : p.fait)).length
+  const garde = garderPoint(tache, point, { fait, faits, cle }, f)
+  const enFile = async () => {
+    await retirerOps((await garde).anciens, f)
+    notifier()
+    proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: `${fait ? 'Fait' : 'Rouvert'} : ${point.libelle}` })
+    return { data: { enFile: true, opId: cle } }
+  }
+  if (!estEnLigne()) return enFile()
+  garde.catch(() => {})
+  return aSonTour(async () => {
+    const { anciens } = await garde
+    const op = (await f.pending()).find((x) => x.client_op_id === cle)
+    if (!op) return { data: {} } // déjà parti avec la file, ou dépassé par un geste plus récent
+    const { userId, companyId } = op.payload
+    if (userId !== compte?.userId || companyId !== compte.companyId) return { data: { enFile: true, opId: cle } }
+    try {
+      const reponse = await envoi({ proprietaire: userId })
+      await retirerOps([...anciens, cle], f)
+      if (anciens.length) notifier()
+      return reponse
+    } catch (err) {
+      if (!err?.response) return enFile()
+      await retirerOps([cle], f)
+      throw err
+    }
+  })
 }
 
 /** Un report fondu qui ne dit rien de l'heure garde ce que le précédent en disait (effacée, ou choisie). */
@@ -367,7 +447,7 @@ const demarquerSociete = (f) => majAtomique(f.store, (ops) => ops.map((op) => {
  */
 export async function rejouerFile(f = fileTaches()) {
   if (!compte || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null
-  const resultat = await demarquerSociete(f).then(() => enchainer(f)).catch(() => null)
+  const resultat = await aSonTour(() => (compte ? demarquerSociete(f).then(() => enchainer(f)) : null)).catch(() => null)
   const retirees = jetees.splice(0)
   notifier()
   return resultat ? { ...resultat, jetees: retirees } : null

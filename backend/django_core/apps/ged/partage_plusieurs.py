@@ -26,6 +26,11 @@ def documents_du_partage(partage):
     return [partage.document, *autres]
 
 
+def liste_du_partage(partage):
+    return [{'id': d.pk, 'nom': d.nom, 'mime': (v.mime or '') if (v := selectors.latest_version(d)) else ''}
+            for d in documents_du_partage(partage)]
+
+
 def partages_d_un_document(partages, document):
     """Les liens où ce document est parti, seul ou avec d'autres."""
     groupes = partages.model.autres_documents.through.objects.filter(document_id=document)
@@ -62,7 +67,10 @@ def servir_partage(partage, voulu, *, lire, ip):
     """La réponse d'un lien ouvert : ``?document=`` en choisit un (le premier par
     défaut), ``?tout=1`` les rend tous. Compte UN téléchargement par réponse, avant
     de lire, pour qu'un accès concurrent ne dépasse pas le quota ; rendu si le
-    fichier n'a pas pu être lu."""
+    fichier n'a pas pu être lu. ``?liste=1`` ne rend que les noms (le mot de passe
+    vient d'être vérifié) et ne compte rien."""
+    if voulu.get('liste') == '1':
+        return Response({'documents': liste_du_partage(partage)})
     documents, tout = documents_du_partage(partage), voulu.get('tout') == '1'
     if not tout:
         choisi = voulu.get('document') or str(partage.document_id)

@@ -1,0 +1,12 @@
+{
+  "endpoint": "POST /api/django/portail/fournisseur/bcf/<id>/confirmer/",
+  "pourquoi": "F10 — une date de livraison déjà passée est refusée (400) avant tout appel au stock.",
+  "exemple": {
+    "detail": "Merci, votre date de livraison a bien été enregistrée."
+  },
+  "exemple_date_passee": {
+    "date_confirmee_fournisseur": [
+      "Cette date est passée : indiquez le jour où vous livrerez, à partir d'aujourd'hui."
+    ]
+  }
+}

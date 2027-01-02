@@ -52,6 +52,17 @@ export function compteursApresStatut(vue, item, sectionId, faite) {
   return surCompteurs(vue, sectionId, (c) => bougerCompteurs(c, faite ? 'ouvertes' : 'faites', faite ? 'faites' : 'ouvertes', 0))
 }
 
+/** La tâche `item` sort du projet (`sens` = -1 : abandonnée, supprimée, déplacée) ou y revient (+1) : « x sur y » et son étape suivent. */
+export function compteursApresRetrait(vue, item, sectionId, sens) {
+  const genre = genreDe(item?.statut)
+  if (item?.parent_id != null || !genre) return vue
+  const { avancement } = vue
+  const suite = avancement ? {
+    ...vue, avancement: { ...avancement, total: avancement.total + sens, faites: avancement.faites + (genre === 'faites' ? sens : 0) },
+  } : vue
+  return surCompteurs(suite, sectionId, (c) => bougerCompteurs(c, sens < 0 ? genre : null, sens < 0 ? null : genre, sens))
+}
+
 const iso = (valeur) => (typeof valeur === 'string' && valeur ? valeur.slice(0, 10) : null)
 
 /** R3-130 — UNE forme de date pour toute la Chronologie : « mer. 18 nov. » (jour, quantième ET mois, passé comme à venir ; l'année

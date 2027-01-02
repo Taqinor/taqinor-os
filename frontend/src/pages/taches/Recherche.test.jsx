@@ -24,7 +24,7 @@ vi.mock('../../ui/OfflineState', () => ({ OfflineBanner: () => null }))
 const api = vi.hoisted(() => ({
   rechercher: vi.fn(), listerTaches: vi.fn(), listerToutesLesTaches: vi.fn(), listerTousLesProjets: vi.fn(), listerToutesLesEtiquettes: vi.fn(), listerVues: vi.fn(),
   listerSupprimees: vi.fn(), listerGestes: vi.fn(), restaurerProjet: vi.fn(), restaurerTache: vi.fn(), annulerGeste: vi.fn(),
-  terminerTache: vi.fn(), rouvrirTache: vi.fn(), supprimerTache: vi.fn(), lireTache: vi.fn(),
+  terminerTache: vi.fn(), rouvrirTache: vi.fn(), supprimerTache: vi.fn(), trancherTache: vi.fn(), lireTache: vi.fn(),
 }))
 vi.mock('../../api/tachesApi', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
@@ -123,6 +123,23 @@ describe('TCH87 — Recherche', () => {
     monter()
     expect(await screen.findByRole('region', { name: 'Ouvertes (25)' })).toBeInTheDocument()
     expect(screen.queryByText(/^Seulement les 25/)).toBeNull()
+  })
+
+  it('« Abandonner » au menu : la ligne passe sous « Abandonnées », « Annuler » la ramène, jamais en double', async () => {
+    const avant = { data: { projets: [], taches: [item(1, 'Devis Atlas')] } }
+    const apres = { data: { projets: [], taches: [item(1, 'Devis Atlas', { statut: 'annule' })] } }
+    api.rechercher.mockResolvedValue(avant)
+    api.trancherTache.mockImplementation(async () => { api.rechercher.mockResolvedValue(apres); return { data: { geste_id: 9 } } })
+    api.annulerGeste.mockImplementation(async () => { api.rechercher.mockResolvedValue(avant); return { data: { restaurees: [], conflits: [] } } })
+    monter()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /^Actions pour/ }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Abandonner' }))
+    expect(await screen.findByRole('region', { name: 'Abandonnées (1)' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(await screen.findByRole('region', { name: 'Ouvertes (1)' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('region', { name: /^Abandonnées/ })).toBeNull())
+    expect(screen.getAllByRole('button', { name: /^Actions pour/ })).toHaveLength(1)
   })
 
   it('F9 — une tâche abandonnée est sous « Abandonnées », jamais sous « Faites »', async () => {

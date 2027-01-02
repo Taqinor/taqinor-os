@@ -833,6 +833,14 @@ class PlanificationTests(_Base):
         self.assertEqual([s['nom'] for s in sans.json()['sections']], [None])
         self.assertEqual(Section.objects.count(), 0)
 
+    def test_une_date_passee_sans_annee_reste_passee_dans_les_etapes_collees(self):
+        projet, hier = fabriques.projet(self.u1), _j(-1)
+        taches = self._api(self.u1).post(
+            _url(f'projets/{projet.pk}/planification/apercu/'),
+            {'texte': f'Transport\n- Louer la salle avant le {hier:%d/%m}', 'mode': 'etapes'}, format='json',
+        ).json()['sections'][0]['taches']
+        self.assertEqual(taches[0]['echeance'], hier.isoformat())
+
     def test_f3_les_dates_des_etapes_sont_lues_et_creees(self):
         projet = fabriques.projet(self.u1)
         api = self._api(self.u1)

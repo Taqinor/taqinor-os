@@ -75,7 +75,7 @@ describe('refus d’une création sous son champ', () => {
 
   it('objets personnalisés, et la saisie en cours retient le départ', async () => {
     renderAvecAuth(<ObjetsPersonnalisesPage />, ADMIN, { theme: true })
-    await saisirDans('Libellé de l\'objet (ex. Registre de clés)', 'Registre')
+    await saisirDans('Nom (ex. Registre de clés)', 'Registre')
     expect(isAnyFormDirty()).toBe(true)
     cliquer(/Créer l'objet/)
     await attendreRefus('code', 'Registre')

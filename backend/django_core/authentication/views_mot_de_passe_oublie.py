@@ -7,7 +7,7 @@ import logging
 from django.core.validators import RegexValidator
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
-from rest_framework.exceptions import APIException, NotFound
+from rest_framework.exceptions import NotFound
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -35,7 +35,8 @@ MESSAGE_LIEN = {
 
 
 class DemandeLienRequete(serializers.Serializer):
-    identifiant = ChaineStricte(max_length=150, validators=[_NON_BLANC])
+    # 254 : une adresse e-mail entière.
+    identifiant = ChaineStricte(max_length=254, validators=[_NON_BLANC])
 
 
 class LienRequete(serializers.Serializer):
@@ -45,14 +46,6 @@ class LienRequete(serializers.Serializer):
 class ChoisirMotDePasseRequete(LienRequete):
     mot_de_passe = ChaineStricte(max_length=128, trim_whitespace=False,
                                  validators=[_NON_BLANC])
-
-
-class EnvoiIndisponible(APIException):
-    """Même réponse pour tout le monde : la file d'envoi ne répond pas."""
-    status_code = 503
-    default_detail = ("L'envoi du courriel ne marche pas pour le moment. "
-                      'Réessayez dans quelques minutes.')
-    default_code = 'envoi_indisponible'
 
 
 class _VuePublique(APIView):
@@ -84,7 +77,7 @@ class DemanderLienView(_VuePublique):
                     identifiant, liens.base_des_liens(request))
             except Exception as exc:
                 logger.exception('TR-15 : envoi non mis en file')
-                raise EnvoiIndisponible() from exc
+                raise liens.EnvoiIndisponible() from exc
         return Response({'detail': MESSAGE_DEMANDE, 'accepte': accepte,
                          'renvoyer_dans_s': attente})
 
@@ -97,14 +90,16 @@ class EtatDuLienView(_VuePublique):
                 liens.VALIDE, liens.EXPIRE, liens.UTILISE, liens.INCONNU]),
             'identifiant': serializers.CharField(allow_blank=True),
             'invitation': serializers.BooleanField(),
+            'longueur_minimale': serializers.IntegerField(),
         }))
     def post(self, request):
         corps = LienRequete(data=request.data)
         corps.is_valid(raise_exception=True)
-        etat, identifiant, invitation = liens.etat_du_lien(
+        etat, identifiant, invitation, longueur = liens.etat_du_lien(
             corps.validated_data['jeton'])
         return Response({'etat': etat, 'identifiant': identifiant,
-                         'invitation': invitation})
+                         'invitation': invitation,
+                         'longueur_minimale': longueur})
 
 
 class ChoisirMotDePasseView(_VuePublique):

@@ -73,6 +73,10 @@ describe('PACT132 ReglesDossierPage', () => {
     await userEvent.type(within(dialog).getByLabelText('Champ de la condition'), 'nom')
     await userEvent.type(within(dialog).getByLabelText('Valeur de la condition'), 'FACTURE')
 
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Créer' }))
+    expect(toast.error).toHaveBeenCalledWith('Ajoutez au moins une action : sans action, la règle ne fait rien.')
+    expect(gedApi.createRegleDossier).not.toHaveBeenCalled()
+
     // Action : tag "urgent".
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Choisir un tag' }))
     await userEvent.click(within(await screen.findByRole('listbox')).getByText('Urgent'))

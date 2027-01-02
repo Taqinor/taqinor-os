@@ -115,6 +115,18 @@
 .tch .revoir-actions .champ-date { height: 44px; padding: 0 10px; border-radius: var(--tch-rayon-champ); background: var(--tch-panneau);
   box-shadow: inset 0 0 0 1px var(--tch-trait); font-size: var(--tch-taille-tache); color: var(--tch-texte); }
 .tch .replies .propose-actions { padding-top: 4px; }
+/* Au téléphone, les quatre gestes tiennent sur une ligne (zone de toucher de 44 px : `.puce::after`) */
+@media (max-width: 599px) {
+  .tch .revoir-actions { gap: 6px; padding-inline: var(--tch-gouttiere) 12px; }
+  .tch .revoir-actions .puce { flex: 1 0 auto; padding-inline: 6px; }
+  .tch .revoir-actions .puce-decouper { flex: 0 0 auto; padding-inline: 12px; }
+}
+@media (max-width: 374px) {
+  .tch .revoir-actions { padding-left: 12px; }
+  .tch .revoir-actions .libelle-long { display: none; }
+  .tch .revoir-actions .puce[data-court]::before { content: attr(data-court); }
+}
+
 /* R2-021 — la raison d'une ligne d'À revoir, sous elle, alignée sur le titre */
 .tch .revoir-raison { margin: 0; padding: 0 var(--tch-gouttiere) 6px calc(var(--tch-gouttiere) + var(--tch-cible) - 4px);
   font-size: var(--tch-meta); color: var(--tch-texte-doux); background: var(--tch-surface); }

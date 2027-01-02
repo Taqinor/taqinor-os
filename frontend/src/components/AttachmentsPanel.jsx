@@ -12,6 +12,7 @@ import { useIsAdmin } from '../hooks/useHasPermission'
 import { Paperclip, FileText, ImageOff, Trash2 } from 'lucide-react'
 import recordsApi from '../api/recordsApi'
 import { FileUpload } from '../ui/FileUpload'
+import ZoneDeDepot from '../features/ged/ZoneDeDepot'
 import useEstTelephone from '../hooks/useEstTelephone'
 import { useAjoutPieces, useSuppressionPiece } from '../hooks/usePiecesJointes'
 import BoutonsPhotoFichier from './BoutonsPhotoFichier'
@@ -51,7 +52,7 @@ export default function AttachmentsPanel({ model, id, onChange }) {
         {items.length} pièce(s) jointe(s)
       </div>
 
-      {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} aria-label="Fichiers à joindre" tabIndex={-1} multiple busy={envois.enCours} />}
+      {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} aria-label="Fichiers à joindre" tabIndex={-1} multiple busy={envois.enCours}><ZoneDeDepot /></FileUpload>}
       <SuiviEnvois envois={envois} />
       <NomsProposes noms={noms} />
 

@@ -13,6 +13,7 @@ Run :
 """
 from io import StringIO
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
@@ -153,6 +154,9 @@ class TestLastOwnerGuards(TestCase):
         vu = User.objects.create_user(
             username='tr35_vu', password='x', company=self.company)
         UserSession.objects.create(user=vu, company=self.company, jti='tr35')
+        # Un nom à parenthèse est une note technique : tu aussi.
+        apps.get_model('crm', 'AppareilEquipe').objects.create(
+            company=self.company, appareil_id='tr35', cree_par=vu)
         r = auth(self.owner).delete(f'/api/django/users/{vu.id}/')
         self.assertEqual((r.status_code, r.data['code']), (409, 'compte_avec_traces'))
         self.assertEqual(

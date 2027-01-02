@@ -22,6 +22,8 @@ import { annoncer, annulerToast, fermerToast, proposerAnnuler, useEtatGestes } f
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
 import { useCompteTaches, useEnLigne, useRetourReseau } from '../../features/taches/lib/enLigne'
 import { ecrireJournee, lireJournee } from '../../features/taches/horsligne/cacheJournee'
+import { demanderSerie } from '../../features/taches/lib/serie'
+import { rafraichirDetails } from '../../features/taches/horsligne/cacheDetails'
 import { MESSAGE_EN_FILE as TOAST_EN_FILE, abandonner, cocherTache, compteFile, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
 import { corpsQuand, quandAffiche, accord, aujourdhuiIso, heureDuConflit, jourChome, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
 import * as client from '../../api/tachesApi'
@@ -139,6 +141,7 @@ function useAujourdhui(tout, userId, societe) {
       poserDonnees(data)
       setErreur(false)
       setDerniere(heureDe(data.maintenant))
+      rafraichirDetails(userId, societe) // PT-19 — notes et check-lists du jour, pour les lire sans réseau
     } catch {
       if (!vivant.current) return
       setErreur(true)
@@ -406,11 +409,12 @@ function titresEnFile(op) {
 /**
  * R2-008b — les tâches ajoutées HORS LIGNE (file `captureQueue`, op « ajouter » de CE compte) : l'écran les montre tout
  * de suite, grisées « En attente d'envoi », jusqu'au rejeu (la journée se relit alors et elles y prennent leur place) ;
- * et les reports en attente (`reports` : clé de la ligne → jour), et les coches.
+ * et les reports en attente (`reports` : clé de la ligne → jour), les coches, et les points de
+ * check-list cochés.
  */
 function useFileDuJour(surRefus) {
   const version = useVersionFile()
-  const [file, setFile] = useState({ ajouts: [], reports: {}, coches: [] })
+  const [file, setFile] = useState({ ajouts: [], reports: {}, coches: [], points: [] })
   useEffect(() => {
     let courant = true
     const moi = compteFile()?.userId
@@ -425,6 +429,7 @@ function useFileDuJour(surRefus) {
         ajouts: miens.filter((op) => op.op_type === OPS_FILE.AJOUTER)
           .flatMap((op) => titresEnFile(op).map((titre, rang) => ({ cle: `${op.client_op_id}:${rang}`, titre }))),
         coches: miens.filter((op) => op.op_type === OPS_FILE.COCHER).map((op) => `tache:${op.target}`),
+        points: miens.filter((op) => op.op_type === OPS_FILE.POINT).map((op) => [`tache:${op.payload.tacheId}`, op.payload.faits]),
         reports: Object.fromEntries(miens.filter((op) => op.op_type === OPS_FILE.REPORTER)
           .map((op) => [`tache:${op.target}`, op.payload.corps?.jour_prevu ?? null])),
       })
@@ -443,6 +448,10 @@ function faiteHorsLigne(donnees, cle) {
     progression: progressionApres(donnees.progression, item, { fait: true }),
   }
 }
+
+/** Des points cochés en attente d'envoi : la ligne dit « 2/3 » comme la fiche. */
+const pointsHorsLigne = (donnees, [cle, faits]) => (donnees ? mapItems(donnees, (it) => (
+  cleDe(it) === cle && it.checklist ? { ...it, checklist: { ...it.checklist, faits } } : it)) : donnees)
 
 /** Les lignes reportées hors ligne gardent « → lun. 4 » quand l'app est rouverte avant le retour du réseau : sans cela,
  *  la journée gardée les remontrait comme si rien n'avait été fait. Une ligne que son échéance garde ici n'en a pas. */
@@ -557,7 +566,8 @@ export default function Aujourdhui() {
   }, []))
   useEffect(() => {
     if (fileDuJour.coches.length > 0) setDonnees((d) => fileDuJour.coches.reduce(faiteHorsLigne, d))
-  }, [fileDuJour.coches, setDonnees])
+    if (fileDuJour.points.length > 0) setDonnees((d) => fileDuJour.points.reduce(pointsHorsLigne, d))
+  }, [fileDuJour.coches, fileDuJour.points, setDonnees])
   const enEnvoi = useEnvois(donnees?.jour ?? null, setDonnees)
   const [glisse, setGlisse] = useState(null) // la ligne qu'on glisse vers une heure de l'Agenda (bureau seulement)
 
@@ -669,7 +679,7 @@ export default function Aujourdhui() {
    * (« → ven. 20 », « → Sans jour ») et porte ses nouveaux champs : un autre jour ne compte plus dans la journée
    * affichée (« essentiel f/p », gardées — R2-019).
    */
-  const poserJour = useCallback(async (item, quand, message, lockVersion = item.lock_version) => {
+  const poserJour = useCallback(async (item, quand, message, lockVersion = item.lock_version, serie = false) => {
     const cle = cleDe(item)
     const champs = typeof quand === 'string' ? { jour_prevu: quand } : { ...QUAND_VIDE, ...quand }
     const jour = champs.jour_prevu ?? null
@@ -725,13 +735,7 @@ export default function Aujourdhui() {
       const geste = { annule: false }
       poser()
       const envoi = enchainer(cle, () => client.planifierTache(item.id, { ...champs, lock_version: version }))
-      const toast = reste && jour ? proposerAnnuler({
-        // R3-021 — le geste dit ce qui se passe : prévue ce jour-là, mais l'échéance la garde aujourd'hui
-        message: `Prévue ${jourCourt(jour, aujourdhui)} — l'échéance reste aujourd'hui`,
-        libelle: "Repousser l'échéance",
-        apres: null,
-        onAnnuler: () => enchainer(cle, repousser),
-      }) : proposerAnnuler({
+      const annonce = {
         message: reste ? `${message} — l'échéance reste aujourd'hui` : message,
         onAnnuler: async () => {
           geste.annule = true
@@ -746,11 +750,20 @@ export default function Aujourdhui() {
             throw err
           }
         },
-      })
+      }
+      const toast = reste && jour ? proposerAnnuler({
+        // R3-021 — le geste dit ce qui se passe : prévue ce jour-là, mais l'échéance la garde aujourd'hui
+        message: `Prévue ${jourCourt(jour, aujourdhui)} — l'échéance reste aujourd'hui`,
+        libelle: "Repousser l'échéance",
+        apres: null,
+        onAnnuler: () => enchainer(cle, repousser),
+      }) : proposerAnnuler(annonce)
       envoi.then(({ data }) => {
         setConflit(null)
         patcher(cle, (it) => ({ ...it, lock_version: data.tache?.lock_version ?? it.lock_version }))
         if (!geste.annule) poserProgression(data.progression) // `tache_ecrite.progression` : la progression suit sans relire la journée
+        // PT-18 — un jour CHOISI (jamais « Reporter ») demande si la série suit
+        if (serie && !geste.annule) demanderSerie({ tache: data.tache, avant: item, toast: annonce })
       }, (err) => {
         if (geste.annule) return
         oter()
@@ -897,16 +910,18 @@ export default function Aujourdhui() {
     }
   }, [garde, setDonnees, charger])
 
-  const alleger = useCallback(async (ids) => {
+  const alleger = useCallback(async (ids, proposees = []) => {
     try { garde() } catch { return }
     try {
-      const { data } = await client.alleger({ jour: donnees.jour, garder: ids })
+      const { data } = await client.alleger({ jour: donnees.jour, garder: ids, ...(proposees.length ? { proposees } : {}) })
       setDonnees(data.aujourdhui)
       setFeuille(null)
       setParams((actuels) => { const suite = new URLSearchParams(actuels); suite.delete('ouvrir'); return suite }, { replace: true })
       const n = data.renvoyees?.length ?? 0
       proposerAnnuler({
-        message: `${n} ${n >= 2 ? 'retournées' : 'retournée'} aux projets`,
+        message: proposees.length && ids.length
+          ? accord(ids.length, "prévue aujourd'hui", "prévues aujourd'hui")
+          : `${n} ${n >= 2 ? 'retournées' : 'retournée'} aux projets`,
         onAnnuler: async () => { await client.annulerGeste(data.geste_id); await charger() },
       })
     } catch (err) {
@@ -1113,7 +1128,7 @@ export default function Aujourdhui() {
             setFeuille(null)
             // pour plus tard, la ligne quitte la journée : le geste commun du menu ⋯ (optimiste, Annuler)
             if (quand.quelque_jour) actions.surAction('reserve', feuille.item)
-            else poserJour(feuille.item, quand, messageQuand(quand, jourFeuille, donnees?.prochain_jour_ouvre))
+            else poserJour(feuille.item, quand, messageQuand(quand, jourFeuille, donnees?.prochain_jour_ouvre), undefined, true)
           }}
         />
       ),
@@ -1129,7 +1144,7 @@ export default function Aujourdhui() {
         setFeuille(null)
         setParams((actuels) => { const suite = new URLSearchParams(actuels); suite.delete('ouvrir'); return suite }, { replace: true })
       },
-      children: <FeuilleAlleger donnees={donnees} enLigne={enLigne} onGarder={alleger} />,
+      children: <FeuilleAlleger donnees={donnees} enLigne={enLigne} matin={Boolean(feuille?.matin)} onGarder={alleger} />,
     }
   } else if (feuille?.type === 'lier') {
     laFeuille = {
@@ -1215,7 +1230,7 @@ export default function Aujourdhui() {
           avecAstuce={aDesTaches(donnees)}
           onRepondre={repondre}
           onGarder={() => garder(donnees.propose?.pour_objectif ?? [])}
-          onAlleger={() => ouvrirFeuille('alleger')}
+          onAlleger={(options) => ouvrirFeuille('alleger', options)}
           onBilan={(jourBilan) => ouvrirFeuille('bilan', { jour: jourBilan })}
           bilanFait={Boolean(donnees.plan?.cloture_le)}
           onNaviguer={navigate}

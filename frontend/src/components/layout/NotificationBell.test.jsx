@@ -161,6 +161,8 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
       { id: 2, title: 'Disjoncteur bas', read: true, is_action: true, link: '/stock' },
       { id: 3, title: 'Ticket résolu', read: true, is_action: true, link: '/sav?id=9' },
       { id: 4, title: 'Ticket ouvert', read: true, is_action: true, link: '/sav?id=9' },
+      { id: 5, title: 'Chraibi attend depuis 5 min', read: true, is_action: true, link: '/crm/leads?lead=7' },
+      { id: 6, title: 'Nouveau lead assigné', objet: 'Ghita Chraibi, Tanger', read: true, is_action: true, link: '/crm/leads?lead=7' },
     ])
     renderBell()
     await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
@@ -173,6 +175,8 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(screen.queryByText('Ticket ouvert')).not.toBeInTheDocument()
     // SEM-16 — la ligne nomme l'autre fait qu'elle réunit : « Terminé » le ferme aussi.
     expect(screen.getByText('Aussi : Ticket ouvert')).toBeInTheDocument()
+    // Le lundi à 8 h 45 : le nom entier et la ville restent lisibles.
+    expect(screen.getByText('Aussi : Nouveau lead assigné — Ghita Chraibi, Tanger')).toBeInTheDocument()
   })
 
   it('une ligne dit le dossier, la phrase, l’auteur et l’heure ; un nom arabe reste dans le sens de la ligne (NT-11)', async () => {

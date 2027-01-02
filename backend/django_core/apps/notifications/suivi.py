@@ -17,6 +17,8 @@ PAR_PAGE = 30
 EN_SECOURS = 'gardé en secours'
 PAS_PREVU = 'pas prévu pour ce type'
 AU_RESUME = 'compté dans le résumé du jour'
+#: F2, F3 : ce canal s'est tu exprès. « Envoyée » serait faux.
+TUS = (envois.TELEPHONE, envois.DEJA_SONNE)
 TOUT, ECHECS, ATTENTE = 'tout', 'echecs', 'attente'
 FILTRES = {
     TOUT: Q(),
@@ -63,6 +65,8 @@ def _envoi(ligne, canal):
         return {'etat': etat, 'le': ligne.programmee_pour, 'motif': ''}
     if envoi.get('ouvert_le'):
         return {'etat': 'ouvert', 'le': envoi['ouvert_le'], 'motif': ''}
+    if envoi['motif'] in TUS:
+        return {'etat': 'non_envoye', 'le': None, 'motif': envoi['motif']}
     return {'etat': envoi['etat'], 'le': envoi['le'], 'motif': envoi['motif']}
 
 
@@ -97,11 +101,14 @@ def decrire(ligne, coupes):
     }
 
 
-def lire(company, filtre=TOUT, avant=None):
-    """Les notifications de ``company``, les plus récentes d'abord."""
+def lire(company, filtre=TOUT, avant=None, personne=None):
+    """Les notifications de ``company``, les plus récentes d'abord ;
+    ``personne`` : celles d'un seul compte."""
     lignes = Notification.objects.filter(
         FILTRES[filtre], company=company).select_related(
         'recipient', 'company').order_by('-pk')
+    if personne:
+        lignes = lignes.filter(recipient_id=personne)
     if avant:
         lignes = lignes.filter(pk__lt=avant)
     page = list(lignes[:PAR_PAGE + 1])

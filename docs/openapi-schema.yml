@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5727, operations: 8637, components: 4534}
+counts: {paths: 5747, operations: 8659, components: 4549}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -477,6 +477,7 @@ operations:
 - post /api/django/auth/console/tenants/creer/ -> django_auth_console_tenants_creer_create
 - post /api/django/auth/console/tenants/{id}/note/ -> django_auth_console_tenants_note_create
 - post /api/django/auth/console/tenants/{id}/statut/ -> django_auth_console_tenants_statut_create
+- post /api/django/auth/demander-acces/ -> django_auth_demander_acces_create
 - post /api/django/auth/demo-wizard/ -> django_auth_demo_wizard_create
 - get /api/django/auth/demo-wizard/statut/ -> django_auth_demo_wizard_statut_retrieve
 - post /api/django/auth/logout/ -> django_auth_logout_create
@@ -1592,6 +1593,7 @@ operations:
 - put /api/django/ged/modeles-document/{id}/ -> django_ged_modeles_document_update
 - post /api/django/ged/modeles-document/{id}/generer/ -> django_ged_modeles_document_generer_create
 - post /api/django/ged/modeles-document/{id}/rendre/ -> django_ged_modeles_document_rendre_create
+- get /api/django/ged/outils/ -> django_ged_outils_retrieve
 - get /api/django/ged/partages/ -> django_ged_partages_list
 - post /api/django/ged/partages/ -> django_ged_partages_create
 - delete /api/django/ged/partages/{id}/ -> django_ged_partages_destroy
@@ -1601,6 +1603,8 @@ operations:
 - post /api/django/ged/partages/{id}/revoquer/ -> django_ged_partages_revoquer_create
 - get /api/django/ged/pieces/ -> django_ged_pieces_list
 - get /api/django/ged/pieces/a-classer/ -> django_ged_pieces_a_classer_retrieve
+- delete /api/django/ged/pieces/a-classer/{id}/aucune-fiche/ -> django_ged_pieces_a_classer_aucune_fiche_destroy
+- post /api/django/ged/pieces/a-classer/{id}/aucune-fiche/ -> django_ged_pieces_a_classer_aucune_fiche_create
 - get /api/django/ged/pieces/attendues/ -> django_ged_pieces_attendues_list
 - get /api/django/ged/pieces/deja-la/ -> django_ged_pieces_deja_la_retrieve
 - get /api/django/ged/pieces/demandes/ -> django_ged_pieces_demandes_list
@@ -1714,6 +1718,7 @@ operations:
 - put /api/django/ged/vues/{id}/ -> django_ged_vues_update
 - get /api/django/identity/break-glass/ -> django_identity_break_glass_retrieve
 - post /api/django/identity/break-glass/ -> django_identity_break_glass_create
+- post /api/django/identity/break-glass/{id}/arreter/ -> django_identity_break_glass_arreter_create
 - get /api/django/identity/ip-allow-rules/ -> django_identity_ip_allow_rules_list
 - post /api/django/identity/ip-allow-rules/ -> django_identity_ip_allow_rules_create
 - delete /api/django/identity/ip-allow-rules/{id}/ -> django_identity_ip_allow_rules_destroy
@@ -2497,6 +2502,7 @@ operations:
 - put /api/django/notifications/annonces/{id}/ -> django_notifications_annonces_update
 - post /api/django/notifications/annonces/{id}/accuser-lecture/ -> django_notifications_annonces_accuser_lecture_create
 - get /api/django/notifications/annonces/{id}/conformite/ -> django_notifications_annonces_conformite_retrieve
+- get /api/django/notifications/annonces/{id}/nombre-destinataires/ -> django_notifications_annonces_nombre_destinataires_retrieve
 - post /api/django/notifications/annonces/{id}/publier/ -> django_notifications_annonces_publier_create
 - get /api/django/notifications/approbations-a-moi/ -> django_notifications_approbations_a_moi_list
 - get /api/django/notifications/attention-summary/ -> django_notifications_attention_summary_retrieve
@@ -2691,6 +2697,7 @@ operations:
 - put /api/django/parametres/update/ -> django_parametres_update_update
 - post /api/django/parametres/upload-logo/ -> django_parametres_upload_logo_create
 - post /api/django/parametres/upload-signature/ -> django_parametres_upload_signature_create
+- get /api/django/portail/a-traiter/ -> django_portail_a_traiter_retrieve
 - get /api/django/portail/acceptations-devis-portail/ -> django_portail_acceptations_devis_portail_list
 - get /api/django/portail/acceptations-devis-portail/{id}/ -> django_portail_acceptations_devis_portail_retrieve
 - get /api/django/portail/activite-clients/ -> django_portail_activite_clients_list
@@ -2760,6 +2767,7 @@ operations:
 - get /api/django/portail/mes-devis/ -> django_portail_mes_devis_list
 - get /api/django/portail/mes-devis/{id}/ -> django_portail_mes_devis_retrieve
 - post /api/django/portail/mes-devis/{id}/accepter/ -> django_portail_mes_devis_accepter_create
+- post /api/django/portail/mes-devis/{id}/reponse/ -> django_portail_mes_devis_reponse_create
 - get /api/django/portail/mes-documents/ -> django_portail_mes_documents_list
 - post /api/django/portail/mes-documents/ -> django_portail_mes_documents_create
 - get /api/django/portail/mes-documents/{id}/ -> django_portail_mes_documents_retrieve
@@ -2767,6 +2775,7 @@ operations:
 - get /api/django/portail/mes-factures/ -> django_portail_mes_factures_list
 - get /api/django/portail/mes-factures/{id}/ -> django_portail_mes_factures_retrieve
 - post /api/django/portail/mes-factures/{id}/payer/ -> django_portail_mes_factures_payer_create
+- get /api/django/portail/mes-factures/{id}/pdf/ -> django_portail_mes_factures_pdf_retrieve
 - post /api/django/portail/mes-factures/{id}/virement-effectue/ -> django_portail_mes_factures_virement_effectue_create
 - get /api/django/portail/mes-livraisons/ -> django_portail_mes_livraisons_list
 - get /api/django/portail/mes-livraisons/{id}/preuve-photo/ -> django_portail_mes_livraisons_preuve_photo_retrieve
@@ -2776,6 +2785,7 @@ operations:
 - get /api/django/portail/mes-soumissions/{id}/ -> django_portail_mes_soumissions_retrieve
 - get /api/django/portail/mon-equipe/ -> django_portail_mon_equipe_list
 - post /api/django/portail/mon-equipe/ -> django_portail_mon_equipe_create
+- post /api/django/portail/mon-equipe/{id}/renvoyer/ -> django_portail_mon_equipe_renvoyer_create
 - post /api/django/portail/mon-equipe/{id}/revoquer/ -> django_portail_mon_equipe_revoquer_create
 - get /api/django/portail/paiements-facture-portail/ -> django_portail_paiements_facture_portail_list
 - get /api/django/portail/paiements-facture-portail/{id}/ -> django_portail_paiements_facture_portail_retrieve
@@ -3829,6 +3839,7 @@ operations:
 - get /api/django/taches/journee/cloture/ -> django_taches_journee_cloture_retrieve
 - post /api/django/taches/journee/cloturer/ -> django_taches_journee_cloturer_create
 - post /api/django/taches/journee/essentiel/ -> django_taches_journee_essentiel_create
+- get /api/django/taches/journee/hors-ligne/ -> django_taches_journee_hors_ligne_retrieve
 - post /api/django/taches/journee/planifier/ -> django_taches_journee_planifier_create
 - get /api/django/taches/journee/point/ -> django_taches_journee_point_retrieve
 - get /api/django/taches/journee/priorites/ -> django_taches_journee_priorites_retrieve
@@ -4847,6 +4858,7 @@ operations:
 - post /api/v1/auth/console/tenants/creer/ -> v1_auth_console_tenants_creer_create
 - post /api/v1/auth/console/tenants/{id}/note/ -> v1_auth_console_tenants_note_create
 - post /api/v1/auth/console/tenants/{id}/statut/ -> v1_auth_console_tenants_statut_create
+- post /api/v1/auth/demander-acces/ -> v1_auth_demander_acces_create
 - post /api/v1/auth/demo-wizard/ -> v1_auth_demo_wizard_create
 - get /api/v1/auth/demo-wizard/statut/ -> v1_auth_demo_wizard_statut_retrieve
 - post /api/v1/auth/logout/ -> v1_auth_logout_create
@@ -5962,6 +5974,7 @@ operations:
 - put /api/v1/ged/modeles-document/{id}/ -> v1_ged_modeles_document_update
 - post /api/v1/ged/modeles-document/{id}/generer/ -> v1_ged_modeles_document_generer_create
 - post /api/v1/ged/modeles-document/{id}/rendre/ -> v1_ged_modeles_document_rendre_create
+- get /api/v1/ged/outils/ -> v1_ged_outils_retrieve
 - get /api/v1/ged/partages/ -> v1_ged_partages_list
 - post /api/v1/ged/partages/ -> v1_ged_partages_create
 - delete /api/v1/ged/partages/{id}/ -> v1_ged_partages_destroy
@@ -5971,6 +5984,8 @@ operations:
 - post /api/v1/ged/partages/{id}/revoquer/ -> v1_ged_partages_revoquer_create
 - get /api/v1/ged/pieces/ -> v1_ged_pieces_list
 - get /api/v1/ged/pieces/a-classer/ -> v1_ged_pieces_a_classer_retrieve
+- delete /api/v1/ged/pieces/a-classer/{id}/aucune-fiche/ -> v1_ged_pieces_a_classer_aucune_fiche_destroy
+- post /api/v1/ged/pieces/a-classer/{id}/aucune-fiche/ -> v1_ged_pieces_a_classer_aucune_fiche_create
 - get /api/v1/ged/pieces/attendues/ -> v1_ged_pieces_attendues_list
 - get /api/v1/ged/pieces/deja-la/ -> v1_ged_pieces_deja_la_retrieve
 - get /api/v1/ged/pieces/demandes/ -> v1_ged_pieces_demandes_list
@@ -6084,6 +6099,7 @@ operations:
 - put /api/v1/ged/vues/{id}/ -> v1_ged_vues_update
 - get /api/v1/identity/break-glass/ -> v1_identity_break_glass_retrieve
 - post /api/v1/identity/break-glass/ -> v1_identity_break_glass_create
+- post /api/v1/identity/break-glass/{id}/arreter/ -> v1_identity_break_glass_arreter_create
 - get /api/v1/identity/ip-allow-rules/ -> v1_identity_ip_allow_rules_list
 - post /api/v1/identity/ip-allow-rules/ -> v1_identity_ip_allow_rules_create
 - delete /api/v1/identity/ip-allow-rules/{id}/ -> v1_identity_ip_allow_rules_destroy
@@ -6867,6 +6883,7 @@ operations:
 - put /api/v1/notifications/annonces/{id}/ -> v1_notifications_annonces_update
 - post /api/v1/notifications/annonces/{id}/accuser-lecture/ -> v1_notifications_annonces_accuser_lecture_create
 - get /api/v1/notifications/annonces/{id}/conformite/ -> v1_notifications_annonces_conformite_retrieve
+- get /api/v1/notifications/annonces/{id}/nombre-destinataires/ -> v1_notifications_annonces_nombre_destinataires_retrieve
 - post /api/v1/notifications/annonces/{id}/publier/ -> v1_notifications_annonces_publier_create
 - get /api/v1/notifications/approbations-a-moi/ -> v1_notifications_approbations_a_moi_list
 - get /api/v1/notifications/attention-summary/ -> v1_notifications_attention_summary_retrieve
@@ -7061,6 +7078,7 @@ operations:
 - put /api/v1/parametres/update/ -> v1_parametres_update_update
 - post /api/v1/parametres/upload-logo/ -> v1_parametres_upload_logo_create
 - post /api/v1/parametres/upload-signature/ -> v1_parametres_upload_signature_create
+- get /api/v1/portail/a-traiter/ -> v1_portail_a_traiter_retrieve
 - get /api/v1/portail/acceptations-devis-portail/ -> v1_portail_acceptations_devis_portail_list
 - get /api/v1/portail/acceptations-devis-portail/{id}/ -> v1_portail_acceptations_devis_portail_retrieve
 - get /api/v1/portail/activite-clients/ -> v1_portail_activite_clients_list
@@ -7130,6 +7148,7 @@ operations:
 - get /api/v1/portail/mes-devis/ -> v1_portail_mes_devis_list
 - get /api/v1/portail/mes-devis/{id}/ -> v1_portail_mes_devis_retrieve
 - post /api/v1/portail/mes-devis/{id}/accepter/ -> v1_portail_mes_devis_accepter_create
+- post /api/v1/portail/mes-devis/{id}/reponse/ -> v1_portail_mes_devis_reponse_create
 - get /api/v1/portail/mes-documents/ -> v1_portail_mes_documents_list
 - post /api/v1/portail/mes-documents/ -> v1_portail_mes_documents_create
 - get /api/v1/portail/mes-documents/{id}/ -> v1_portail_mes_documents_retrieve
@@ -7137,6 +7156,7 @@ operations:
 - get /api/v1/portail/mes-factures/ -> v1_portail_mes_factures_list
 - get /api/v1/portail/mes-factures/{id}/ -> v1_portail_mes_factures_retrieve
 - post /api/v1/portail/mes-factures/{id}/payer/ -> v1_portail_mes_factures_payer_create
+- get /api/v1/portail/mes-factures/{id}/pdf/ -> v1_portail_mes_factures_pdf_retrieve
 - post /api/v1/portail/mes-factures/{id}/virement-effectue/ -> v1_portail_mes_factures_virement_effectue_create
 - get /api/v1/portail/mes-livraisons/ -> v1_portail_mes_livraisons_list
 - get /api/v1/portail/mes-livraisons/{id}/preuve-photo/ -> v1_portail_mes_livraisons_preuve_photo_retrieve
@@ -7146,6 +7166,7 @@ operations:
 - get /api/v1/portail/mes-soumissions/{id}/ -> v1_portail_mes_soumissions_retrieve
 - get /api/v1/portail/mon-equipe/ -> v1_portail_mon_equipe_list
 - post /api/v1/portail/mon-equipe/ -> v1_portail_mon_equipe_create
+- post /api/v1/portail/mon-equipe/{id}/renvoyer/ -> v1_portail_mon_equipe_renvoyer_create
 - post /api/v1/portail/mon-equipe/{id}/revoquer/ -> v1_portail_mon_equipe_revoquer_create
 - get /api/v1/portail/paiements-facture-portail/ -> v1_portail_paiements_facture_portail_list
 - get /api/v1/portail/paiements-facture-portail/{id}/ -> v1_portail_paiements_facture_portail_retrieve
@@ -8144,6 +8165,7 @@ operations:
 - get /api/v1/taches/journee/cloture/ -> v1_taches_journee_cloture_retrieve
 - post /api/v1/taches/journee/cloturer/ -> v1_taches_journee_cloturer_create
 - post /api/v1/taches/journee/essentiel/ -> v1_taches_journee_essentiel_create
+- get /api/v1/taches/journee/hors-ligne/ -> v1_taches_journee_hors_ligne_retrieve
 - post /api/v1/taches/journee/planifier/ -> v1_taches_journee_planifier_create
 - get /api/v1/taches/journee/point/ -> v1_taches_journee_point_retrieve
 - get /api/v1/taches/journee/priorites/ -> v1_taches_journee_priorites_retrieve
@@ -8988,8 +9010,8 @@ query_params:
   get /api/django/ged/planifications/: document ordering page page_size
   get /api/django/ged/politiques-retention/: actif ordering page page_size search
   get /api/django/ged/politiques-retention/echus/: ordering search
-  get /api/django/ged/public/{token}/: document tout
-  post /api/django/ged/public/{token}/: document tout
+  get /api/django/ged/public/{token}/: document liste tout
+  post /api/django/ged/public/{token}/: document liste tout
   get /api/django/ged/quotas-stockage/: ordering page page_size search
   get /api/django/ged/regles-acl-metadonnee/: ordering page page_size
   get /api/django/ged/regles-approbation/: ordering page page_size
@@ -9172,7 +9194,7 @@ query_params:
   get /api/django/notifications/messages-accueil/: ordering page page_size search
   get /api/django/notifications/notifications/: avant ordering page page_size search unread vue
   get /api/django/notifications/routing-rules/: enabled event_type ordering page page_size search
-  get /api/django/notifications/suivi/: avant filtre
+  get /api/django/notifications/suivi/: avant filtre personne
   get /api/django/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/django/offlinesync/operations/: module ordering page page_size search statut
   get /api/django/onboarding/prise-en-main/referents/: employe role
@@ -9892,8 +9914,8 @@ query_params:
   get /api/v1/ged/planifications/: document ordering page page_size
   get /api/v1/ged/politiques-retention/: actif ordering page page_size search
   get /api/v1/ged/politiques-retention/echus/: ordering search
-  get /api/v1/ged/public/{token}/: document tout
-  post /api/v1/ged/public/{token}/: document tout
+  get /api/v1/ged/public/{token}/: document liste tout
+  post /api/v1/ged/public/{token}/: document liste tout
   get /api/v1/ged/quotas-stockage/: ordering page page_size search
   get /api/v1/ged/regles-acl-metadonnee/: ordering page page_size
   get /api/v1/ged/regles-approbation/: ordering page page_size
@@ -10076,7 +10098,7 @@ query_params:
   get /api/v1/notifications/messages-accueil/: ordering page page_size search
   get /api/v1/notifications/notifications/: avant ordering page page_size search unread vue
   get /api/v1/notifications/routing-rules/: enabled event_type ordering page page_size search
-  get /api/v1/notifications/suivi/: avant filtre
+  get /api/v1/notifications/suivi/: avant filtre personne
   get /api/v1/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/v1/offlinesync/operations/: module ordering page page_size search statut
   get /api/v1/onboarding/prise-en-main/referents/: employe role
@@ -10681,6 +10703,7 @@ components:
 - AnnonceConformite
 - AnnonceConformiteLu
 - AnnonceConformiteManquant
+- AnnonceNombreDestinataires
 - AnnonceProduitPlateforme
 - AnnoncePublierRequest
 - AnnonceRequest
@@ -10862,6 +10885,7 @@ components:
 - BrandedTemplate
 - BrandedTemplateKindEnum
 - BrandedTemplateRequest
+- BreakGlassArrete
 - BreakGlassCree
 - BreakGlassListe
 - BreakGlassOctroi
@@ -11485,6 +11509,8 @@ components:
 - DefiRequest
 - DegradedModeEntree
 - DeletionRecord
+- DemandeAccesReponse
+- DemandeAccesRequest
 - DemandeAchat
 - DemandeAchatLigne
 - DemandeAchatLigneRequest
@@ -12299,9 +12325,11 @@ components:
 - LiberationRequest
 - LicenceStatut
 - LicenceStatutPublic
+- LienCoupe
 - LienDossierClient
 - LienEnvoye
 - LienEnvoyeTypeEnum
+- LienMotDePasseEnvoye
 - LienRequeteRequest
 - LienSuiviARemettre
 - LienSuiviRefuse
@@ -12365,6 +12393,7 @@ components:
 - LotPrelevement
 - LotPrelevementRequest
 - LotSortirCorpsRequest
+- MaPanneParLien
 - MaintenanceBasculeRequestRequest
 - MaintenanceChecklistItem
 - MaintenanceChecklistItemRequest
@@ -12420,6 +12449,7 @@ components:
 - MesDevisPortailLigne
 - MesDevisPortailListe
 - MesDocumentsPortail
+- MesDocumentsPortailEnvoi
 - MesDocumentsPortailLigne
 - MesDocumentsPortailLigneRequest
 - MesFacturesPortailLigne
@@ -12510,6 +12540,7 @@ components:
 - MonEquipePortailInviterRoleEnum
 - MonEquipePortailLigne
 - MonEquipePortailLigneRequest
+- MonEquipePortailRenvoi
 - MonTelephoneReponse
 - MonitoringAbonnementResilierRequest
 - MonitoringConfig
@@ -12625,6 +12656,7 @@ components:
 - OutillageRequest
 - OutillageStatutEnum
 - OutillageSuppressionRefusee
+- OutilsGed
 - OuvertureRequest
 - OwnershipEnum
 - PaginatedAbonnementMonitoringList
@@ -13495,6 +13527,7 @@ components:
 - PompeGardeeEnum
 - PompeHmtSourceEnum
 - PompeSurVariateurRequest
+- PortailATraiter
 - PortailClientConsommationPoint
 - PortailClientMaConsommation
 - PortailClientProchainJalon
@@ -13874,8 +13907,6 @@ components:
 - RegulatoryDossier
 - RegulatoryDossierRequest
 - RegulatoryDossierStatutEnum
-- ReinitialiserMotDePasseReponse
-- ReinitialiserMotDePasseRequeteRequest
 - RelanceEtape
 - RelanceEtapeAnnulation
 - RelanceEtapePhrase
@@ -13912,6 +13943,7 @@ components:
 - RemiseEncaissement
 - RemiseEncaissementRequest
 - RemiseEncaissementStatutEnum
+- RemiseLienRequeteRequest
 - RendezVousTransporteur
 - RendezVousTransporteurRequest
 - RendezVousTransporteurStatutEnum
@@ -14411,6 +14443,7 @@ components:
 - TachesCorpsTacheAttendreRequest
 - TachesCorpsTacheChangementApercuRequest
 - TachesCorpsTacheRequest
+- TachesCorpsTerminerRequest
 - TachesCorpsTrancherRequest
 - TachesCorpsVuRequest
 - TachesCorpsVueRequest
@@ -14420,6 +14453,7 @@ components:
 - TachesEchAgenda_Capacite
 - TachesEchAgenda_FeriesManquants_Element
 - TachesEchAgenda_Jours_Element
+- TachesEchAgenda_Jours_Element_AppelsRamadan
 - TachesEchAgenda_Jours_Element_Charge
 - TachesEchAgenda_Jours_Element_Externes_Element
 - TachesEchAgenda_Jours_Element_TouteLaJournee_Element
@@ -14462,6 +14496,9 @@ components:
 - TachesEchGesteAnnuler_Restaurees_Element
 - TachesEchGestes
 - TachesEchGestes_Results_Element
+- TachesEchHorsLigne
+- TachesEchHorsLigne_Taches_Element
+- TachesEchHorsLigne_Taches_Element_ElementsChecklist_Element
 - TachesEchJeton
 - TachesEchJetonsListe
 - TachesEchJetonsListe_Results_Element

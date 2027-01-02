@@ -39,6 +39,15 @@ describe('PT-35 — panne signalée par le client', () => {
     expect(screen.getByRole('link')).toHaveAttribute('href', `/suivi/${exempleContrat('installations', 'chantier_panne_client').jeton}`)
   })
 
+  it('C11 — le message rouge s’en va dès que le champ est corrigé', () => {
+    montrer({ panne_signalable: true, pannes: [] })
+    fireEvent.click(screen.getByRole('button', { name: 'Signaler un problème' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Écrivez quelques mots.')
+    fireEvent.change(screen.getByLabelText('Que se passe-t-il ?'), { target: { value: 'Voyant rouge' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('les demandes ouvertes mènent à leur page', () => {
     montrer({ panne_signalable: true, pannes: exempleContrat('installations', 'chantier_panne_client', 'exemple_pannes') })
     expect(screen.getByRole('link', { name: /SAV-2026-12-0042 · En cours/ })).toHaveAttribute('href', '/suivi/jeton-du-ticket')

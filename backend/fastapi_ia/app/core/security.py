@@ -173,9 +173,14 @@ def exiger_compte_interne(
     ctx = ActionContext(token_payload.get("company_id"), str(token_payload.get("role") or ""), [], token)
     res = _django_call(ctx, _ME_PATH, method="GET") if token else {"ok": False}
     data = res.get("data") if res.get("ok") else None
-    if not (isinstance(data, dict) and data.get("portee") == "interne"):
-        logger.warning("Compte non interne refuse : user_id=%s company_id=%s chemin=%s",
+    interne = isinstance(data, dict) and data.get("portee") == "interne"
+    # REP-3 : un compte sans role ne voit rien, ici non plus (un super-administrateur n'en a pas besoin).
+    sans_role = interne and not (data.get("role") or data.get("is_superuser"))
+    if not interne or sans_role:
+        logger.warning("Compte %s refuse : user_id=%s company_id=%s chemin=%s",
+                       "sans role" if sans_role else "non interne",
                        token_payload.get("user_id"), token_payload.get("company_id"), request.url.path)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Accès réservé aux comptes internes.")
+                            detail=("Votre compte n'a pas encore de rôle : demandez-en un à un administrateur."
+                                    if sans_role else "Accès réservé aux comptes internes."))
     return token_payload

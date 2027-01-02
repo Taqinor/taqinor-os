@@ -338,6 +338,65 @@ describe('TCH85 — fiche → Plus', () => {
       expect(screen.getByRole('radio', { name: 'chaque mardi' })).not.toBeChecked()
     })
 
+    describe('PT-15 — régler la répétition dans la fiche', () => {
+      const dernierEnvoi = async (corps) => waitFor(() => expect(api.modifierRecurrence).toHaveBeenLastCalledWith(9, corps))
+
+      it('jours choisis : lundi et jeudi ; le dernier jour ne s\'enlève pas', async () => {
+        const user = userEvent.setup()
+        await ouvrirAvec({ frequence: 'hebdo', jours_semaine: '1000000', rang_dans_mois: null, libelle: 'chaque lundi' }, user)
+        const jours = within(screen.getByRole('group', { name: 'Jours de la semaine' }))
+        expect(jours.getByRole('button', { name: 'lundi' })).toHaveAttribute('aria-pressed', 'true')
+        await user.click(jours.getByRole('button', { name: 'lundi' }))
+        expect(api.modifierRecurrence).not.toHaveBeenCalled()
+        await user.click(jours.getByRole('button', { name: 'jeudi' }))
+        await dernierEnvoi({ jours_semaine: '1001000' })
+      })
+
+      it('toutes les 2 semaines ; un nombre impossible ne part pas', async () => {
+        const user = userEvent.setup()
+        await ouvrirAvec({ frequence: 'hebdo', jours_semaine: '1000000', rang_dans_mois: null, libelle: 'chaque lundi' }, user)
+        const champ = screen.getByRole('spinbutton', { name: 'Intervalle' })
+        await user.clear(champ)
+        await user.type(champ, '0{Enter}')
+        expect(api.modifierRecurrence).not.toHaveBeenCalled()
+        await user.clear(champ)
+        await user.type(champ, '2{Enter}')
+        await dernierEnvoi({ intervalle: 2 })
+      })
+
+      it('le premier lundi du mois', async () => {
+        const user = userEvent.setup()
+        await ouvrirAvec({}, user) // chaque dernier vendredi
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Quel jour du mois' }), 'le premier')
+        await dernierEnvoi({ rang_dans_mois: 1, jours_semaine: '0000100', jour_du_mois: null })
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Jour de la semaine' }), 'lundi')
+        await dernierEnvoi({ rang_dans_mois: -1, jours_semaine: '1000000', jour_du_mois: null })
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Quel jour du mois' }), 'le 17')
+        await dernierEnvoi({ rang_dans_mois: null, jours_semaine: '0000000', jour_du_mois: 17 })
+      })
+
+      it('une fin : à une date, après N fois, puis sans fin', async () => {
+        const user = userEvent.setup()
+        await ouvrirAvec({ date_fin: '2027-03-01' }, user)
+        expect(screen.getByLabelText('Dernier jour de la répétition')).toHaveValue('2027-03-01')
+        await user.click(screen.getByRole('radio', { name: 'Sans fin' }))
+        await dernierEnvoi({ date_fin: null, fin_apres: null })
+        await user.click(screen.getByRole('radio', { name: 'Après…' }))
+        await dernierEnvoi({ date_fin: null, fin_apres: 5 })
+      })
+
+      it('« Une date » ne s\'écrit qu\'une fois la date choisie', async () => {
+        const user = userEvent.setup()
+        await ouvrirAvec({ fin_apres: 4, libelle: 'chaque jour, 4 fois', frequence: 'quotidien', rang_dans_mois: null, jours_semaine: '0000000' }, user)
+        expect(screen.getByRole('radio', { name: 'chaque jour' })).toBeChecked()
+        expect(screen.getByRole('spinbutton', { name: 'Nombre de fois' })).toHaveValue(4)
+        await user.click(screen.getByRole('radio', { name: 'Une date' }))
+        expect(api.modifierRecurrence).not.toHaveBeenCalled()
+        fireEvent.change(screen.getByLabelText('Dernier jour de la répétition'), { target: { value: '2026-12-31' } })
+        await dernierEnvoi({ date_fin: '2026-12-31', fin_apres: null })
+      })
+    })
+
     it('série arrêtée : plus de libellé ni d\'actions ; choisir la relance', async () => {
       const user = userEvent.setup()
       await ouvrirAvec({ actif: false }, user)

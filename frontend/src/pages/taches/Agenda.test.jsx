@@ -1074,3 +1074,63 @@ describe('une semaine chargée — passage de minuit, chevauchements, férié', 
     expect(mardi.querySelector('.ag-mj-titres .t')).toHaveAttribute('data-texte', 'Astreinte')
   })
 })
+
+describe('Semaine sur iPhone — jours passés vides et charge sans durée', () => {
+  const vide = { toute_la_journee: [], sans_heure: [], blocs: [], echeances: [], externes: [], ouvre: true, ferie: false }
+  const ligne = (container, debut) => [...container.querySelectorAll('.ag-sem .ag-sj')].find((b) => b.textContent.startsWith(debut))
+
+  it('un jour passé qui ne porte RIEN tient sur une ligne et s\'ouvre toujours au toucher', async () => {
+    const d = agenda()
+    const faite = { ...d.jours[0].sans_heure[0], id: 901, statut: 'fait' }
+    const restee = { ...d.jours[0].sans_heure[0], id: 902, statut: 'a_faire' }
+    const rdv = { cle: '2-z', agenda_id: 2, agenda: 'Microsoft 365', titre: 'Banque', debut: '2026-11-13T10:00:00+01:00', fin: '2026-11-13T11:00:00+01:00', journee_entiere: false }
+    // une semaine entièrement passée : du lundi 9 au dimanche 15
+    d.jours.push(
+      { ...vide, jour: '2026-11-09', faites_nb: 0 },
+      { ...vide, jour: '2026-11-10' },
+      { ...vide, jour: '2026-11-12', faites_nb: 2 },
+      { ...vide, jour: '2026-11-13', faites_nb: 0, externes: [rdv] },
+      { ...vide, jour: '2026-11-14', faites_nb: 0, sans_heure: [restee] },
+      { ...vide, jour: '2026-11-15', faites_nb: 0, sans_heure: [faite] },
+    )
+    lireAgenda.mockResolvedValue({ data: d })
+    const { container } = monter('/taches/agenda?vue=semaine&jour=2026-11-09')
+    await waitFor(() => expect(ligne(container, 'lun.9')?.querySelector('.ag-sj-tete')).toHaveTextContent('0 faite'))
+    expect(ligne(container, 'lun.9')).toHaveClass('compacte')
+    expect(ligne(container, 'lun.9').querySelector('.ag-sj-tete')).toHaveTextContent(/^0 faite$/)
+    // un rendez-vous ou une tâche restée ouverte ne s'y lisent pas : la ligne n'a rien de plus à montrer
+    for (const debut of ['ven.13', 'sam.14']) expect(ligne(container, debut)).toHaveClass('compacte')
+    for (const debut of ['mar.10', 'jeu.12', 'dim.15']) {
+      expect(ligne(container, debut)).not.toHaveClass('compacte')
+    }
+    fireEvent.click(within(ligne(container, 'lun.9')).getByRole('button', { name: 'Lundi 9 novembre' }))
+    await waitFor(() => expect(screen.getByTestId('adresse')).toHaveTextContent('jour=2026-11-09'))
+  })
+
+  it('aujourd\'hui et les jours à venir, même vides, gardent leur hauteur', async () => {
+    const d = agenda()
+    d.jours = [{ ...vide, jour: '2026-11-17', faites_nb: 0 }, { ...vide, jour: '2026-11-18', faites_nb: 0 }]
+    lireAgenda.mockResolvedValue({ data: d })
+    const { container } = monter('/taches/agenda?vue=semaine')
+    await waitFor(() => expect(ligne(container, 'mer.18')).toBeDefined())
+    expect(ligne(container, 'mar.17')).not.toHaveClass('compacte')
+    expect(ligne(container, 'mer.18')).not.toHaveClass('compacte')
+  })
+
+  it('aucune tâche du jour n\'a de durée : « {n} tâches · sans durée », sinon la phrase entière', async () => {
+    const d = agenda()
+    const charge = { restantes_minutes: 0, capacite_minutes: 240, rendez_vous_minutes: 0, disponible_minutes: 240, deborde_minutes: 0 }
+    d.jours.push(
+      { ...vide, jour: '2026-11-18', charge: { ...charge, taches: 1, sans_duree: 1 } },
+      { ...vide, jour: '2026-11-19', charge: { ...charge, taches: 4, sans_duree: 4 } },
+      { ...vide, jour: '2026-11-20', charge: { ...charge, taches: 2, sans_duree: 1, restantes_minutes: 30 } },
+    )
+    lireAgenda.mockResolvedValue({ data: d })
+    const { container } = monter('/taches/agenda?vue=semaine')
+    await waitFor(() => expect(ligne(container, 'mer.18')).toBeDefined())
+    const tete = (debut) => ligne(container, debut).querySelector('.ag-sj-tete')
+    expect(tete('mer.18')).toHaveTextContent(/^1 tâche · sans durée$/)
+    expect(tete('jeu.19')).toHaveTextContent(/^4 tâches · sans durée$/)
+    expect(tete('ven.20')).toHaveTextContent(/^2 tâches · 30 min sur 4 h · 1 sans durée$/)
+  })
+})

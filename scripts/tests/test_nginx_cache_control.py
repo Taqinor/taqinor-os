@@ -354,7 +354,7 @@ class FrontPagesClientTests(unittest.TestCase):
     HTML brut un titre neutre et un « Chargement », jamais le titre de l'ERP."""
 
     MOTIF = "^/intervention(-rapport)?/"
-    LIENS = "^/((dossier|suivi|e|payer|acte|pre-visite|rdv)/[^/]+|portail/invitation/accepter)/?$"
+    LIENS = "^/(dossier|suivi|e|payer|acte|pre-visite|rdv|ged/(signature|signataire|partage|depot))/[^/]|^/portail/invitation/accepter/?$"
     AUTRES = ("^/(acte|pre-visite|rdv|payer|depot-tiers|salle-vente|e|suivi"
               "|fournisseur/lien|ged/(signature|signataire|depot|partage)|portail)/")
 
@@ -417,7 +417,11 @@ class FrontPagesClientTests(unittest.TestCase):
                 uri = adresse.replace(":token", "Zk3uT9x0aB7cQ1mN5vR8yL2wE4sD6fG9")
                 premier = next(m for m in motifs if re.search(m, uri))
                 self.assertEqual(self._html_servi(premier)[0], "/client.html")
-        for uri in ("/portail/client/devis", "/portail/client", "/ged/partage/abc", "/dossiers/4", "/equipements/4"):
+                if uri != adresse:  # lien abîmé : même page, qui le dit (comme `vite preview`)
+                    premier = next(m for m in motifs if re.search(m, uri + "/abc"))
+                    self.assertEqual(self._html_servi(premier)[0], "/client.html")
+        for uri in ("/portail/client/devis", "/portail/client", "/ged/partage", "/ged/depot", "/ged/signatures",
+                    "/dossiers/4", "/equipements/4"):
             self.assertNotRegex(uri, self.LIENS)
 
 
@@ -714,6 +718,22 @@ class JournalJetonMasqueTests(unittest.TestCase):
                 self.assertEqual([a for n, a in directives if n == "error_log"], [["/dev/null"]])
             elif motif.startswith("\\."):
                 self.assertIn(("log_not_found", ["off"]), directives, motif)
+
+    def test_front_jeton_de_chaque_lien_client_jamais_journalise(self):
+        arbre, _ = _blocs(_jetons(FRONT_NGINX.read_text(encoding="utf-8")))
+        source = (ROOT / "frontend/src/features/lien/entree/adresses.js").read_text(encoding="utf-8")
+        adresses = re.findall(r"^  '(/[^']+)':", source, flags=re.M)
+        self.assertGreaterEqual(len(adresses), 10)
+        for adresse in adresses:
+            page = adresse if ":token" in adresse else adresse + "?token=:token"
+            for gabarit in (f"GET {page}?langue=ar HTTP/1.1", f"https://erp.exemple.test{page}",
+                            "https://erp.exemple.test/login?next=" + re.sub(
+                                r"[/?=]", lambda m: f"%{ord(m[0]):02X}", page)):
+                recue = gabarit.replace(":token", JETON_CHANTIER)
+                for variable, brute in (("$requete_sans_lien", "$request"), ("$referent_sans_lien", "$http_referer")):
+                    with self.subTest(recue=recue, variable=variable):
+                        self.assertEqual(variable_journal(arbre, variable, {brute: recue}),
+                                         gabarit.replace(":token", "<jeton>"))
 
     def test_flux_sans_journal_d_erreurs_memes_reglages_que_l_api(self):
         server = server_principal(self.arbre)

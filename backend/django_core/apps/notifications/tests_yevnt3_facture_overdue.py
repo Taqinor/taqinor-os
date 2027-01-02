@@ -143,6 +143,25 @@ class FactureOverdueSweepTests(TestCase):
             Notification.objects.filter(
                 event_type=EventType.FACTURE_OVERDUE).count(), 1)
 
+    def test_facture_classee_a_la_mise_en_ligne_ne_repart_pas(self):
+        """D-PP-33 — elle alertait chaque jour ; le premier passage après le
+        classement ne la renvoie pas, une nouvelle échéance si."""
+        from django.core.management import call_command
+        from django.utils import timezone
+
+        from .sweeps import _sweep_facture_overdue
+        facture = self._make_facture(reference='FA-OV-10')
+        Notification.objects.create(
+            company=self.company, recipient=self.seller,
+            event_type=EventType.FACTURE_OVERDUE, title='Facture en retard',
+            link=f'/ventes/factures?facture={facture.pk}')
+        call_command('classer_anciennes_notifications', '--appliquer',
+                     f'--avant={timezone.now().isoformat()}')
+        self.assertEqual(_sweep_facture_overdue(self.company), 0)
+        self.assertEqual(_sweep_facture_overdue(self.company), 0)
+        self._make_facture(reference='FA-OV-11', client=facture.client)
+        self.assertEqual(_sweep_facture_overdue(self.company), 1)
+
     def test_sweep_daily_wires_facture_overdue(self):
         """`sweep_daily` (la tâche Celery Beat) appelle bien le sweep facture."""
         from unittest import mock

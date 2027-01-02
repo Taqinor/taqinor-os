@@ -15,13 +15,20 @@ const PAGES = {
   '/acte/:token': lazy(() => import('../../../pages/installations/contrats/ActePublicPage')),
   '/pre-visite/:token': lazy(() => import('../../../pages/visites/PreVisitePublicPage')),
   '/rdv/:token': lazy(() => import('../../../pages/crm/PublicBookingPage')),
+  '/ged/signature/:token': lazy(() => import('../../../pages/ged/PublicSignaturePage')),
+  '/ged/signataire/:token': lazy(() => import('../../../pages/ged/PublicSignaturePage')),
+  '/ged/partage/:token': lazy(() => import('../../../pages/ged/PublicPartagePage')),
+  '/ged/depot/:token': lazy(() => import('../../../pages/ged/PublicDepotPage')),
   '/portail/invitation/accepter': lazy(() => import('../../portail/PortailInvitationAccepter')),
 }
+
+// Un destinataire d'un circuit a son propre jeton : même page, autre adresse du serveur.
+const REGLAGES = { '/ged/signataire/:token': { mode: 'signataire' } }
 
 const routeur = createBrowserRouter([
   ...ADRESSES_CLIENT.map((path) => {
     const Page = PAGES[path]
-    return { path, element: <RouteErrorBoundary key={path}><Suspense fallback={<Attente />}><Page /></Suspense></RouteErrorBoundary> }
+    return { path, element: <RouteErrorBoundary key={path}><Suspense fallback={<Attente />}><Page {...REGLAGES[path]} /></Suspense></RouteErrorBoundary> }
   }),
   { path: '*', element: <HorsDuClient /> },
 ])

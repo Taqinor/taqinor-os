@@ -10,6 +10,8 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.notifications.models import Notification
+from apps.notifications.types_evenements import EventType
 from apps.roles.models import Role
 from apps.taches import nocturne
 from apps.taches.choix import (
@@ -224,6 +226,26 @@ class NuitRythmeTests(TestCase):
         for carte, attendu in ((vieille, 'expiree'), (push, 'ignoree'), (ouvert, '')):
             carte.refresh_from_db()
             self.assertEqual(carte.reponse, attendu)
+
+    def test_le_plan_du_matin_deja_dit_au_recapitulatif_n_est_pas_ignore(self):
+        """TCH-F6b : il n'a pas sonné ; sans cela le plan du matin se mettrait en pause tout seul après 14 jours."""
+        fabriques.reglages(self.u1)
+        hier = J - datetime.timedelta(days=1)
+        matin = timezone.make_aware(datetime.datetime.combine(hier, datetime.time(8, 30)))
+        plan, soir = (IncitationCoach.objects.create(
+            company=self.a, proprietaire=self.u1, type=type_, canal=CanalIncitation.PUSH, jour=hier, montre_le=matin)
+            for type_ in ('plan_matin', 'bilan_soir'))
+        recap = Notification.objects.create(company=self.a, recipient=self.u1, event_type=EventType.DIGEST,
+                                            title='Récapitulatif', body="À faire : 2\nTâches : 3 prévues aujourd'hui.")
+        Notification.objects.filter(pk=recap.pk).update(created_at=matin)
+        self.nuit()
+        plan.refresh_from_db()
+        soir.refresh_from_db()
+        self.assertEqual((plan.reponse, soir.reponse), ('', 'ignoree'))
+        recap.delete()  # pas de récapitulatif ce jour-là : le push a sonné, la règle d'avant
+        self.nuit()
+        plan.refresh_from_db()
+        self.assertEqual(plan.reponse, 'ignoree')
 
     def test_pause_apres_14_ignorees(self):
         reglages = fabriques.reglages(self.u1)

@@ -331,6 +331,36 @@ describe('société suspendue pendant le travail', () => {
     expect(screen.queryByText(TITRE_MODALE)).toBeNull()
   })
 
+  it("sans rôle : l'écran dit à qui en demander un, garde la page et sait réessayer (REP-3)", async () => {
+    store.dispatch(setCredentials({ user: { username: 'salma' } }))
+    monterAvecStore()
+    api.defaults.adapter = refuser({ code: 'compte_sans_role', detail: 'x' })
+    await expect(api.get('/crm/leads/')).rejects.toBeTruthy()
+    expect(await screen.findByText("Votre compte n'a pas encore de rôle")).toBeTruthy()
+    expect(screen.getByText(/Demandez-en un à un administrateur/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Votre compte est toujours sans rôle.')).toBeTruthy()
+    expect(screen.getByText('contenu public')).toBeTruthy()
+  })
+
+  it('sans rôle ici mais dans une seconde société : le panneau y mène (REP-3)', async () => {
+    store.dispatch(setCredentials({ user: { username: 'salma', active_company_id: 1,
+      societes_operables: [{ id: 1, nom: 'Ici' }, { id: 2, nom: 'Là-bas' }] } }))
+    monterAvecStore()
+    const envois = []
+    api.defaults.adapter = async (config) => {
+      if (config.url.endsWith('/auth/switch-company/')) envois.push(JSON.parse(config.data))
+      return refuser({ code: 'compte_sans_role', detail: 'x' })(config)
+    }
+    await expect(api.get('/crm/leads/')).rejects.toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Ouvrir Là-bas' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Ouvrir Ici' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Là-bas' }))
+    expect(await screen.findByText(/« Là-bas » n'a pas pu s'ouvrir/)).toBeTruthy()
+    expect(envois).toEqual([{ company_id: 2 }])
+  })
+
   it("un refus de droit ordinaire n'arrête rien", async () => {
     store.dispatch(setCredentials({ user: { username: 'salma' } }))
     monterAvecStore()

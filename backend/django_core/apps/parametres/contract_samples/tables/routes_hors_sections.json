@@ -111,6 +111,7 @@
       "get /api/django/automation/rule-versions/",
       "get /api/django/automation/rule-versions/999999/",
       "get /api/django/notifications/annonces/999999/conformite/",
+      "get /api/django/notifications/annonces/999999/nombre-destinataires/",
       "get /api/django/notifications/annonces/cibles/",
       "get /api/django/notifications/defauts-role/",
       "get /api/django/notifications/suivi/",

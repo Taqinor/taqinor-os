@@ -227,7 +227,7 @@ sortie([AclGed.objects.filter(document_id=${g.doc.id}).count(), RegleAclMetadonn
         if (passe) await s.p.reload(); else await s.p.goto('/ged/regles-acl')
         if (gouv) {
           expect((await regles).status(), `${passe}${c.nomRole} : règles lues`).toBe(200)
-          await expect(s.p.getByText("Règles d'accès par métadonnée").first(), `${passe}${c.nomRole} : écran des règles`).toBeVisible(V)
+          await expect(s.p.getByText("Règles d'accès automatiques").first(), `${passe}${c.nomRole} : écran des règles`).toBeVisible(V)
         } else {
           // Le Commercial (palier normal) n'entre pas sur l'écran des règles (route GED avancée) : écran de refus de
           // l'application, aucune saisie de règle.

@@ -24,11 +24,12 @@ from apps.taches.choix import (
 )
 from apps.taches.confidentialite import ASSISTANT, ECRAN, nom_pour
 from apps.taches.entrees import (
-    MOTIF_ANNEE_BORNEE, MOTIF_SEMAINE, Choix, ChoixEntier, DateBornee, HeureStricte, MotifPublie, champ_heure,
+    MOTIF_ANNEE_BORNEE, MOTIF_HEURE_OU_RIEN, MOTIF_SEMAINE, Choix, ChoixEntier, DateBornee, HeureStricte, MotifPublie,
+    champ_heure,
 )
 from apps.taches.saisie.analyseur import analyser
 from apps.taches.saisie.collage import (
-    MAX_LIGNES, MESSAGE_TROP_DE_LIGNES, decouper_collage, erreurs_limites, marquer_doublons,
+    MAX_LIGNES, MESSAGE_TROP_DE_LIGNES, decouper_collage, erreurs_limites, jours_passes, marquer_doublons,
 )
 from apps.taches.saisie.grammaire import ProjetConnu
 from apps.taches.selectors.base import (
@@ -42,7 +43,8 @@ from apps.taches.serializers.formes import (
 from apps.taches.serializers.corps import DATE, ENTIER, CorpsTaches, absent, parmi, present, valeur
 from apps.taches.services.etiquettes import MAX_IDS, MAX_Q, MESSAGE_NOM_ETIQUETTE_LONG, MESSAGE_NOM_VUE_LONG
 from apps.taches.services.taches import (
-    ACTIONS_LOT, CHOIX_TRANCHER, GESTES_ECHO, GROUPES, LISTES, MAX_LOT, MESSAGE_ATTENTE_LONGUE, MESSAGE_ATTENTE_VIDE,
+    ACTIONS_LOT, CHOIX_TRANCHER, FIN_APRES_MAX, GESTES_ECHO, GROUPES, LISTES, MAX_LOT,
+    MESSAGE_ATTENTE_LONGUE, MESSAGE_ATTENTE_VIDE,
     MESSAGE_ESTIMATION, MESSAGE_LIBELLE_LONG, MESSAGE_LIBELLE_VIDE, MESSAGE_LIEN_INTROUVABLE, MESSAGE_LIEN_TYPE,
     MESSAGE_LOT_LONG, MESSAGE_TITRE_VIDE, MESSAGE_VALEUR_INCONNUE, PERIODES, RANGS_DU_MOIS, TRIS, est_ouvre_de,
     verifier_lien,
@@ -96,6 +98,8 @@ class RegleNeuveSerializer(CorpsTaches):
     rang_dans_mois = serializers.IntegerField(required=False, allow_null=True, error_messages=_INCONNU)
     date_debut = DateBornee(required=False, allow_null=True)
     date_fin = DateBornee(required=False, allow_null=True)
+    fin_apres = EntierStrict(required=False, allow_null=True, min_value=1, max_value=FIN_APRES_MAX, error_messages={
+        'min_value': MESSAGE_VALEUR_INCONNUE, 'max_value': MESSAGE_VALEUR_INCONNUE})
 
     regles_croisees = ((valeur('jour_du_mois', None, *JOURS_DU_MOIS),),
                        (valeur('rang_dans_mois', None, *RANGS_DU_MOIS),))
@@ -300,6 +304,7 @@ CHAMPS_SAISIE = {
     'proprietaire_attendu': _facultatif(EntierStrict),
     'ignorer': _facultatif(serializers.ListField, child=IgnorerSerializer(), max_length=100),
     'apercu': _facultatif(BooleenStrict),
+    'liste': _facultatif(BooleenStrict),  # une ligne relue seule, mais venue d'une liste collée (dates passées)
     'il_y_a': _facultatif(EntierStrict, min_value=0, max_value=AGE_MAX),
 }
 SaisieEntreeSerializer = type('SaisieEntreeSerializer', (serializers.Serializer,), {
@@ -441,10 +446,11 @@ def apercu_saisie(user, donnees, *, assistant=False, aujourdhui=None, maintenant
     apercu = decouper_collage(
         textes, aujourdhui, maintenant, projets=connus['projets'], sections=connus['sections'],
         etiquettes=connus['etiquettes'], taches_ouvertes=_taches_ouvertes(user, assistant),
-        est_ouvre=est_ouvre, projet_impose=imposer)
+        est_ouvre=est_ouvre, projet_impose=imposer, liste=donnees.get('liste'))
     if donnees.get('ignorer'):
         base = {'aujourdhui': aujourdhui, 'maintenant': maintenant, 'projets': connus['projets'],
-                'sections': connus['sections'], 'etiquettes': connus['etiquettes'], 'est_ouvre': est_ouvre}
+                'sections': connus['sections'], 'etiquettes': connus['etiquettes'], 'est_ouvre': est_ouvre,
+                'jours_passes': jours_passes(textes, donnees.get('liste'))}
         _relire_ignorees(apercu['lignes'], donnees['ignorer'], base)
     doublons = _projets_des_doublons(user, apercu['lignes'], assistant)
     return {'projets_communs': apercu['projets_communs'],
@@ -591,6 +597,13 @@ class ProprietaireEntreeSerializer(CorpsTaches):
     proprietaire_attendu = EntierStrict(required=False)
 
 
+@extend_schema_serializer(component_name='TachesCorpsTerminer')
+class TerminerEntreeSerializer(ProprietaireEntreeSerializer):
+    """Corps facultatif de `terminer/` : `il_y_a`, l'âge en secondes d'une coche faite sans réseau (PT-21)."""
+
+    il_y_a = EntierStrict(required=False, min_value=0, max_value=AGE_MAX)
+
+
 @extend_schema_serializer(component_name='TachesCorpsPlanifier')
 class PlanifierEntreeSerializer(ProprietaireEntreeSerializer):
     """Corps de `planifier/` : le jour, l'heure, le moment ou « Plus tard » ; `lock_version` requis. Une heure
@@ -697,8 +710,14 @@ class RecurrenceEntreeSerializer(CorpsTaches):
     mode = _choix(ModeRecurrence.values, required=False)
     date_debut = DateBornee(required=False)
     date_fin = DateBornee(required=False, allow_null=True)
+    fin_apres = EntierStrict(required=False, allow_null=True, min_value=1, max_value=FIN_APRES_MAX, error_messages={
+        'min_value': MESSAGE_VALEUR_INCONNUE, 'max_value': MESSAGE_VALEUR_INCONNUE})
     actif = BooleenStrict(required=False)
     appliquer_a_l_ouverte = BooleenStrict(required=False)
+    suivre_l_ouverte = BooleenStrict(required=False)
+    heure_serie = ChaineStricte(required=False, allow_null=True, allow_blank=True, trim_whitespace=False,
+                                validators=[MotifPublie(MOTIF_HEURE_OU_RIEN, MESSAGE_VALEUR_INCONNUE)],
+                                error_messages={'invalid': MESSAGE_VALEUR_INCONNUE})
 
     regles_croisees = ((valeur('jour_du_mois', None, *JOURS_DU_MOIS),),
                        (valeur('rang_dans_mois', None, *RANGS_DU_MOIS),))
@@ -759,6 +778,7 @@ class ElementChecklistEntreeSerializer(CorpsTaches):
     libelle = ChaineStricte(required=False, max_length=255, error_messages={
         'blank': MESSAGE_LIBELLE_VIDE, 'max_length': MESSAGE_LIBELLE_LONG})
     fait = BooleenStrict(required=False)
+    proprietaire_attendu = EntierStrict(required=False)
 
 
 @extend_schema_serializer(component_name='TachesCorpsReordonnerElement')

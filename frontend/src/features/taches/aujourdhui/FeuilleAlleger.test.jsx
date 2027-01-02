@@ -128,6 +128,35 @@ describe('TCH79 — feuille « Alléger ma journée »', () => {
     expect(screen.queryByRole('dialog', { name: 'Alléger ma journée' })).toBeNull()
   })
 
+  it('le matin, trop pour le temps libre : la carte ouvre la feuille avec les proposées, l\'échéance passée déjà cochée', async () => {
+    const d = contrat('aujourdhui')
+    const [modele] = d.propose.pour_objectif
+    d.essentiel = []
+    d.journee = []
+    d.ce_soir = []
+    d.plan = { ...d.plan, planifie_le: null }
+    d.propose.charge = { ...d.propose.charge, surcharge: true, minutes_estimees: 300, disponible_minutes: 120 }
+    d.propose.pour_objectif = [
+      { ...modele, id: 7, titre: 'Payer fournisseur', echeance: '2026-11-16', estimation_minutes: 60 },
+      { ...modele, id: 8, titre: 'Ranger le dépôt', echeance: null, estimation_minutes: 60 },
+      { ...modele, id: 9, titre: 'Trier les photos', echeance: null, estimation_minutes: 180 },
+    ]
+    d.carte_du_moment = { type: 'garder', proposition: null, donnees: { n: 3, objectif: 5, trop: { minutes: 300, disponible_minutes: 120 } } }
+    servir(d)
+    monter()
+    await userEvent.click(await screen.findByRole('button', { name: 'Alléger ma journée' }))
+    const feuille = await screen.findByRole('dialog', { name: 'Alléger ma journée' })
+    expect(within(feuille).getAllByRole('checkbox').map((c) => c.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
+    expect(feuille).toHaveTextContent('Coché : 1 h pour 2 h de libre')
+    await userEvent.click(within(feuille).getByRole('checkbox', { name: /Ranger le dépôt/ }))
+    expect(feuille).toHaveTextContent('Coché : 2 h pour 2 h de libre')
+    await userEvent.click(within(feuille).getByRole('button', { name: 'Garder ces 2' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(
+      '/taches/journee/alleger/', { jour: '2026-11-17', garder: [7, 8], proposees: [7, 8, 9] }, expect.anything(),
+    ))
+    expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent("2 prévues aujourd'hui")
+  })
+
   it('les activités ERP et les tâches à échéance aujourd\'hui ne sont pas proposées (elles restent)', async () => {
     const d = unJour()
     d.journee[0].echeance = '2026-11-17'

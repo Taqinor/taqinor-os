@@ -1,13 +1,15 @@
 /* DT-14 — gestes d'une ligne de document : deux boutons visibles au plus, le
    reste sous « … », chacun avec un libellé qui dit ce qu'il fait. */
 import {
-  AppWindow, Download, Eye, FileUp, FolderInput, Info, Link2, Lock, LockOpen, MoreVertical,
+  AppWindow, Download, Eye, FileSignature, FileUp, FolderInput, Info, Link2, Lock, LockOpen, MoreVertical,
   Pencil, ScanText, Share2, ShieldAlert, ShieldOff, Trash2, Workflow,
 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import gedApi from '../../api/gedApi'
 import { Button, DropdownMenuItem, DropdownMenuSeparator } from '../../ui'
 import MenuActionsLigne from '../../ui/MenuActionsLigne'
 import { downloadBlobInGesture, filenameFromResponse } from '../../utils/downloadBlob'
+import { adresseFaireSigner } from './advanced/useArriveeSignature'
 import { usePeutEnvoyerUnLien } from './droits'
 import { toastSiMuet, toutesLesPages } from './listesGed'
 
@@ -48,6 +50,7 @@ function GestesDeVerrou({ doc, gestes, peutGerer }) {
 
 export default function DocumentActions({ doc, gestes, peutGerer }) {
   const peutPartager = usePeutEnvoyerUnLien()
+  const aller = useNavigate()
   return (
     <div className="flex flex-wrap items-center gap-0.5 md:flex-nowrap md:justify-end">
       {peutPartager ? (
@@ -68,6 +71,7 @@ export default function DocumentActions({ doc, gestes, peutGerer }) {
         </Button>
       }>
         {peutPartager && <Geste icone={Eye} libelle="Aperçu" onSelect={() => gestes.apercu(doc)} />}
+        {peutPartager && <Geste icone={FileSignature} libelle="Faire signer…" onSelect={() => aller(adresseFaireSigner(doc))} />}
         {peutGerer && <>
           <Geste icone={Link2} libelle="Lier à une fiche…" onSelect={() => gestes.lier(doc)} />
           <Geste icone={FolderInput} libelle="Déplacer vers…" onSelect={() => gestes.deplacer(doc)} />
@@ -77,8 +81,8 @@ export default function DocumentActions({ doc, gestes, peutGerer }) {
           <DropdownMenuSeparator />
           <Geste icone={Pencil} libelle="Modifier…" onSelect={() => gestes.modifier(doc)} />
           <Geste icone={FileUp} libelle="Nouvelle version…" onSelect={() => gestes.nouvelleVersion(doc)} />
-          <Geste icone={AppWindow} libelle="Ouvrir dans l'éditeur (Office)" onSelect={() => gestes.office(doc)} />
-          <Geste icone={ScanText} libelle="Lire le texte du scan (OCR)" onSelect={() => gestes.ocr(doc)} />
+          {gestes.office && <Geste icone={AppWindow} libelle="Ouvrir dans l'éditeur (Office)" onSelect={() => gestes.office(doc)} />}
+          {gestes.ocr && <Geste icone={ScanText} libelle="Lire le texte du scan (OCR)" onSelect={() => gestes.ocr(doc)} />}
           <Geste icone={Workflow} libelle="Cycle de vie…" onSelect={() => gestes.cycleVie(doc)} />
           <DropdownMenuSeparator />
         </>}

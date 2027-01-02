@@ -78,7 +78,7 @@ from .models import (
     SignataireDemande, TamponSociete, TypeChampSignature,
     ValidationOcrDocument, VueGedEnregistree,
 )
-from .infos_publiques import de_qui, infos_depot
+from .infos_publiques import de_qui, deja_recu_par_le_lien, infos_depot, recu_par_le_lien, reponse_lien_ferme
 from .partage_plusieurs import partages_d_un_document, servir_partage
 from .reponses import INLINE_MIMES as _INLINE_MIMES, reponse_fichier
 from .serializers import (
@@ -185,11 +185,11 @@ def _permissions_effectives_csv(lignes, filename_suffix):
 
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(['type', 'principal', 'niveau', 'source'])
+    writer.writerow(['type', 'principal', 'niveau', 'source', 'voit'])
     for ligne in lignes:
         writer.writerow([
             ligne['type'], ligne['label'],
-            ligne['niveau'] or '', ligne['source'],
+            ligne['niveau'] or '', ligne['source'], 'oui' if ligne['voit'] else 'non',
         ])
     response = HttpResponse(buf.getvalue(), content_type='text/csv; charset=utf-8')
     response['Content-Disposition'] = (
@@ -4724,9 +4724,8 @@ def public_depot(request, token):
             {'detail': "Ce lien de dépôt est introuvable ou a été révoqué."},
             status=status.HTTP_404_NOT_FOUND))
     if statut == services.DEPOT_EXPIRE:
-        return _ged_noindex(Response(
-            {'detail': "Ce lien de dépôt a expiré ou n'accepte plus de fichiers."},
-            status=status.HTTP_410_GONE))
+        corps, code = reponse_lien_ferme(token, request.FILES.get('file'))
+        return _ged_noindex(Response(corps, status=code))
 
     if request.method == 'GET':
         return _ged_noindex(Response(infos_depot(depot)))
@@ -4735,8 +4734,10 @@ def public_depot(request, token):
     if not file:
         return _ged_noindex(Response(
             {'file': 'Aucun fichier fourni.'}, status=status.HTTP_400_BAD_REQUEST))
-    # ADOC23 — quota du LIEN puis quota de la SOCIÉTÉ, AVANT tout stockage
-    # (un refus n'écrit jamais rien dans le stockage objet).
+    deja, empreinte = deja_recu_par_le_lien(depot, file)
+    if deja:  # « Réessayer » après une réponse perdue.
+        return _ged_noindex(Response(recu_par_le_lien(depot, deja)))
+    # ADOC23 — quota du LIEN puis de la SOCIÉTÉ, AVANT tout stockage.
     taille = int(getattr(file, 'size', 0) or 0)
     if depot.quota_octets is not None and \
             depot.octets_deposes + taille > depot.quota_octets:
@@ -4757,7 +4758,7 @@ def public_depot(request, token):
     try:
         document = services.deposer_via_lien_public(
             depot, file_key=meta['file_key'], filename=meta['filename'],
-            size=meta['size'], mime=meta['mime'],
+            size=meta['size'], mime=meta['mime'], checksum=empreinte,
             uploader_nom=_txt(request.data.get('nom'), 'nom'),
             uploader_email=_txt(request.data.get('email'), 'email'))
     except QuotaDepasseError:  # ADOC23 — course entre deux dépôts.
@@ -4767,9 +4768,7 @@ def public_depot(request, token):
     except ValueError as exc:
         return _ged_noindex(Response(
             {'detail': str(exc)}, status=status.HTTP_410_GONE))
-    return _ged_noindex(Response(
-        {'detail': 'Fichier déposé avec succès.', 'document': document.pk},
-        status=status.HTTP_201_CREATED))
+    return _ged_noindex(Response(recu_par_le_lien(depot, document), status=status.HTTP_201_CREATED))
 
 
 class PublicSignatureRateThrottle(SimpleRateThrottle):

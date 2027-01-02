@@ -60,6 +60,12 @@ REFUS_OCTROI = 'Seul le Directeur octroie le passe-outre.'
 #: Refus dit à qui donne un rôle portant ce droit sans être Directeur.
 REFUS_ATTRIBUTION = 'Seul un Directeur peut donner le rôle « Directeur ».'
 CODE_ATTRIBUTION = 'role_directeur'
+#: Nom du rôle livré avec l'application, réservé même sans le droit ci-dessus.
+NOM_ROLE = 'Directeur'
+#: Refus dit à qui modifie ou supprime un rôle réservé sans être Directeur.
+REFUS_ROLE_RESERVE = (
+    'Ce rôle porte les pouvoirs du Directeur : seul un Directeur le modifie ou '
+    'le supprime. Vous pouvez le lire.')
 #: Champ du corps où l'écran peut écrire le motif du passe-outre. Le motif est
 #: TRACÉ quand il est écrit, JAMAIS exigé ici (décision de l'orchestrateur du
 #: 24/12/2026 : aucune décision du fondateur ne l'impose à ces gels).
@@ -87,10 +93,28 @@ def est_directeur(user):
 
 
 def octroi_refuse(user, avant, apres):
-    """Ce compte ajoute-t-il ou retire-t-il le droit de passe-outre d'un rôle
-    sans être Directeur ? ``user`` absent = appel interne, permis."""
-    change = (CODE_DROIT in (avant or [])) != (CODE_DROIT in (apres or []))
-    return change and user is not None and not est_directeur(user)
+    """Ce compte touche-t-il, sans être Directeur, aux droits d'un rôle qui porte
+    le passe-outre (ou va le porter) ? Des droits renvoyés tels quels passent.
+    ``user`` absent = appel interne, permis."""
+    avant, apres = set(avant or []), set(apres or [])
+    return (CODE_DROIT in avant | apres and avant != apres
+            and user is not None and not est_directeur(user))
+
+
+def role_reserve(user, role):
+    """Décision du 02/01/2027 — le rôle « Directeur » et tout rôle qui porte le
+    passe-outre (copies comprises) ne se modifient ni ne se suppriment que par
+    un Directeur ; les autres le lisent."""
+    return (role.nom == NOM_ROLE or CODE_DROIT in (role.permissions or [])) \
+        and not est_directeur(user)
+
+
+def exiger_ecriture_role(user, role):
+    """403 ``role_directeur`` quand ``role_reserve``."""
+    if role_reserve(user, role):
+        from rest_framework.exceptions import PermissionDenied
+        raise PermissionDenied(
+            {'detail': REFUS_ROLE_RESERVE, 'code': CODE_ATTRIBUTION})
 
 
 def attribution_refusee(user, role, role_id_avant=None):

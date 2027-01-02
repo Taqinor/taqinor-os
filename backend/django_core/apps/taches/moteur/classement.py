@@ -187,13 +187,13 @@ def _dans(d, debut, fin):
 
 
 def raison_presse(item, J, travailles):
-    """`retard`, `echeance_passee`, `echeance_proche` (dans cet ordre) ou None ; None le jour où elle a été reportée."""
+    """`echeance_passee`, `retard`, `echeance_proche` (dans cet ordre) ou None ; None le jour où elle a été reportée."""
     if item.reportee_ce_jour:
         return None
-    if _dans(item.jour_prevu, J - timedelta(days=7), J - timedelta(days=1)):
-        return RaisonPropose.RETARD
     if _dans(item.echeance, J - timedelta(days=7), J - timedelta(days=1)):
         return RaisonPropose.ECHEANCE_PASSEE
+    if _dans(item.jour_prevu, J - timedelta(days=7), J - timedelta(days=1)):
+        return RaisonPropose.RETARD
     limite = nieme_travaille(J, 2, travailles)
     ech = item.echeance
     if ech is not None and J < ech <= limite:

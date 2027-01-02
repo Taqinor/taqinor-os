@@ -84,6 +84,22 @@ class ComplianceReportTests(TestCase):
         self.assertEqual(len(report['manquants']), 1)
         self.assertEqual(report['manquants'][0]['user_id'], u2.pk)
 
+    def test_le_rapport_nomme_les_personnes(self):
+        """D2 — des noms, pas des identifiants."""
+        from .services import acknowledge_annonce, annonce_compliance_report
+        lu = _make_user(self.company, 'nom_lu')
+        lu.first_name, lu.last_name = 'Salma', 'Idrissi'
+        lu.save()
+        _make_user(self.company, 'nom_manquant')
+        annonce = Annonce.objects.create(
+            company=self.company, titre='Consignes', lecture_obligatoire=True,
+            publiee=True, date_publication_effective=timezone.now())
+        acknowledge_annonce(annonce, lu)
+        report = annonce_compliance_report(annonce)
+        self.assertEqual([x['nom'] for x in report['lus']], ['Salma Idrissi'])
+        self.assertEqual(
+            [x['nom'] for x in report['manquants']], ['nom_manquant'])
+
     def test_report_empty_when_not_lecture_obligatoire(self):
         from .services import annonce_compliance_report
         _make_user(self.company, 'c3')

@@ -16,7 +16,7 @@ export default function MotDePasseOublie() {
   const [demande, setDemande] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [occupe, setOccupe] = useState(false)
-  const [manques, toutEstRempli] = useManques({ 'oubli-identifiant': 'Tapez votre identifiant.' })
+  const [manques, toutEstRempli] = useManques({ 'oubli-identifiant': 'Tapez votre identifiant ou votre adresse e-mail.' })
 
   const envoyer = async (e) => {
     setErreur(null)
@@ -36,7 +36,10 @@ export default function MotDePasseOublie() {
   if (demande) {
     return (
       <LienEnvoye demande={demande} marque={marque}
-                  onRevenir={() => navigate('/login', { state: { identifiant: demande.identifiant } })} />
+                  onRevenir={() => navigate('/login', {
+                    // Une adresse ne connecte pas : le courriel donne l'identifiant.
+                    state: demande.identifiant.includes('@') ? null : { identifiant: demande.identifiant },
+                  })} />
     )
   }
   return (
@@ -47,9 +50,9 @@ export default function MotDePasseOublie() {
         Nous envoyons à l’adresse de votre compte un lien pour choisir un nouveau mot de passe.
       </p>
       <form className="cnx-form" noValidate onSubmit={envoyer}>
-        <Champ id="oubli-identifiant" label="Identifiant" aide="Celui que vous tapez pour vous connecter."
+        <Champ id="oubli-identifiant" label="Identifiant ou adresse e-mail" aide="L’identifiant que vous tapez pour vous connecter, ou l’adresse de votre compte."
                manque={manques['oubli-identifiant']} decritPar="oubli-erreur" value={identifiant} autoFocus
-               maxLength={150} autoComplete="username" onChange={(e) => setIdentifiant(e.target.value)} />
+               maxLength={254} autoComplete="username" onChange={(e) => setIdentifiant(e.target.value)} />
         <MessageSousLeChamp id="oubli-erreur" message={erreur} courte />
         <BoutonPrincipal marque={marque} occupe={occupe}>
           {occupe ? 'Envoi en cours…' : 'Envoyer le lien'}

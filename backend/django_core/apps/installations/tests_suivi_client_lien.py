@@ -72,6 +72,22 @@ class LienEtDateDepasseeTests(TestCase):
             Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=vieux)
             self.assertEqual(self._public(vieux).status_code, code, jours)
 
+    def test_pt18_lien_coupe_par_le_bureau_la_demande_arrive_et_la_reponse_ne_dit_rien(self):
+        from apps.crm.models import Client
+        from apps.installations.liens_envoyes import a_remettre, couper, liens_de_suivi
+        clients = Client.objects.filter(company=self.inst.company)
+        couper(self.inst.company, clients, self.interv.pk, self.directeur)
+        self.assertEqual(self._public().status_code, 404)
+        coupe, inconnu = self._demander_lien(), self._demander_lien('x' * 43)
+        self.assertEqual((coupe.status_code, coupe.json()), (inconnu.status_code, inconnu.json()))
+        self.assertIn('coupé', self._demandes().get().note)
+        ligne = next(x for x in liens_de_suivi(self.inst.company, clients) if x['id'] == self.interv.pk)
+        self.assertTrue(ligne['demande_le'] and ligne['coupe'])
+        # Un lien neuf est parti : l'ancien, resté chez quelqu'un, ne réclame plus rien.
+        a_remettre(self.inst.company, clients, self.interv.pk, self.directeur, remis=True, coupure=ligne['coupe']['id'])
+        self._demander_lien()
+        self.assertFalse(self._demandes().filter(done=False).exists())
+
     def test_pt15_chantier_annule_aucun_lien_a_envoyer(self):
         Installation.objects.filter(pk=self.inst.pk).update(annule=True)
         r = self._lien_du_bureau()

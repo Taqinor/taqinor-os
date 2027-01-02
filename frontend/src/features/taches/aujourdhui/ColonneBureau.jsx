@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { frenchError } from '../../../lib/frenchError'
 import { classerErreur, lireAgenda, listerTousLesProjets, planifierTache } from '../../../api/tachesApi'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
+import { demanderSerie } from '../lib/serie'
 import { annulerEtRecaler, versionDe } from '../lib/versions'
 import { jourNomme } from '../lib/textes'
 import GrilleAgenda from '../ui/GrilleAgenda'
@@ -135,7 +136,7 @@ export default function ColonneBureau({ jour, maintenant = '', items = null, gli
     if (!suitLaPage) setAgenda((a) => reconcilie(avecPose(a ?? JOUR_VIDE(jour), item, heure), data?.tache))
     finVol(item.id)
     onPlacee?.(item, data, heure)
-    proposerAnnuler({
+    const toast = {
       message: `Placée à ${heure}`,
       onAnnuler: async () => {
         // « Annuler » change la version de la tâche côté serveur : la ligne rendue garde celle que le serveur rend
@@ -143,7 +144,8 @@ export default function ColonneBureau({ jour, maintenant = '', items = null, gli
         if (!suitLaPage) setAgenda(avant)
         onRetiree?.({ ...item, lock_version: versionDe(retour, item.id, item.lock_version) })
       },
-    })
+    }
+    if (!demanderSerie({ tache: data?.tache, avant: item, toast })) proposerAnnuler(toast)
   }
 
   const placement = glisse ? { onPoser: (_jour, heure) => placer(glisse, heure) } : null

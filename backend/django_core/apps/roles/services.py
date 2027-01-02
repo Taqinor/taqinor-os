@@ -57,9 +57,15 @@ def apply_role_to_user(user, role_id) -> bool:
             return False
     except Exception:
         logger.warning("services.apply_role_to_user : erreur ignorée (mode dégradé)", exc_info=True)
-    user.role = role
-    user.save(update_fields=['role'])
+    _poser_role(user, role)
     return True
+
+
+def _poser_role(user, role):
+    """Le rôle ET son palier hérité : un ancien administrateur n'en garde rien."""
+    user.role = role
+    user.role_legacy = user.tier_for_role(role) or user.ROLE_NORMAL
+    user.save(update_fields=['role', 'role_legacy'])
 
 
 def role_utilisateur(company):
@@ -118,8 +124,7 @@ def remove_role_from_user(user, role_id, acteur=None) -> bool:
     if refus:
         logger.warning('Rôle non retiré au compte %s : %s', user.pk, refus)
         return False
-    user.role = role
-    user.save(update_fields=['role'])
+    _poser_role(user, role)
     return True
 
 

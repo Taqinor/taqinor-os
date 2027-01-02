@@ -25,6 +25,7 @@ const TENANT_SIGNUP_ENABLED = import.meta.env.VITE_TENANT_SIGNUP_ENABLED === '1'
 // La séance gardée par cet appareil s'est arrêtée pour une raison qu'un mot de passe ne lève pas.
 const ARRETS = {
   compte_ferme: "Le compte ouvert sur cet appareil est fermé. Si c'est une erreur, prévenez la personne qui gère votre accès.",
+  compte_sans_role: "Votre compte n'a pas encore de rôle. Demandez-en un à un administrateur.",
   societe_suspendue: "L'accès de votre société est suspendu. Prévenez la personne qui gère votre accès.",
 }
 

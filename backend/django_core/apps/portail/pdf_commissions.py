@@ -12,6 +12,7 @@ sous-totaux, même total — la source unique est
 recopié dans le gabarit, qui divergerait le jour où la règle change).
 """
 import html as _html
+from decimal import Decimal
 
 
 def _esc(valeur):
@@ -22,6 +23,13 @@ def _esc(valeur):
 def _mad(valeur):
     """Montant MAD tel qu'il sort du sélecteur (aucun recalcul ici)."""
     return f'{_esc(valeur)} MAD'
+
+
+def _taux(valeur):
+    """« 5 % », « 7,5 % » : sans zéros inutiles."""
+    if valeur in (None, ''):
+        return '—'
+    return f"{Decimal(str(valeur)).normalize():f}".replace('.', ',') + '\u00a0%'
 
 
 def _periode(releve):
@@ -49,9 +57,9 @@ def render_releve_commissions_pdf(releve, societe=''):
     corps = ''.join(f'''
           <tr>
             <td>{_esc((ligne.get('date_creation') or '')[:10])}</td>
-            <td>{_esc(ligne.get('devis_id') or '—')}</td>
+            <td>{_esc(ligne.get('devis_reference') or '—')}</td>
             <td class="n">{_mad(ligne.get('base_ht'))}</td>
-            <td class="n">{_esc(ligne.get('taux'))} %</td>
+            <td class="n">{_taux(ligne.get('taux'))}</td>
             <td class="n">{_mad(ligne.get('montant'))}</td>
             <td>{_esc(ligne.get('statut_display'))}</td>
           </tr>''' for ligne in lignes)
@@ -102,7 +110,7 @@ def render_releve_commissions_pdf(releve, societe=''):
         <td class="n">{_mad(totaux.get('annulee'))}</td><td></td>
       </tr>
       <tr>
-        <td colspan="4">Total du relevé</td>
+        <td colspan="4">Total du relevé (hors annulées)</td>
         <td class="n">{_mad(totaux.get('total'))}</td><td></td>
       </tr>
     </tfoot>

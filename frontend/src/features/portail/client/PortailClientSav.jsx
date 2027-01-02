@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { LifeBuoy } from 'lucide-react'
 import portailApi from '../../../api/portailApi'
 import {
@@ -36,9 +37,14 @@ function messageErreur(err) {
     || "La demande n'a pas abouti."
 }
 
+// Un ticket clôturé ne reçoit plus de réponse (`peut_repondre`, apps/sav/signalement_client.py).
+const lienDuSuivi = (p) => (p.statut === 'cloture' ? 'Lire le suivi' : 'Lire le suivi et répondre')
+
 export default function PortailClientSav() {
   const [rows, setRows] = useState([])
+  const [pannes, setPannes] = useState([]) // question J — signalées depuis le lien de suivi
   const [chantiers, setChantiers] = useState([])
+  const [peutEcrire, setPeutEcrire] = useState(true)
   const [loading, setLoading] = useState(true)
   useElementCherche(!loading)
   const [erreur, setErreur] = useState(false)
@@ -51,7 +57,10 @@ export default function PortailClientSav() {
 
   const charger = () => {
     portailApi.demandesSav.liste()
-      .then((r) => { setRows(r.data?.results ?? []); setErreur(false) })
+      .then((r) => {
+        setRows(r.data?.results ?? []); setPannes(r.data?.pannes ?? [])
+        setPeutEcrire(r.data?.peut_ecrire !== false); setErreur(false)
+      })
       .catch(() => setErreur(true))
       .finally(() => setLoading(false))
   }
@@ -102,7 +111,7 @@ export default function PortailClientSav() {
   }
 
   // AERR128 — une relecture ratée après un geste garde la page et son message.
-  if (erreur && rows.length === 0 && !messageCreation) {
+  if (erreur && rows.length + pannes.length === 0 && !messageCreation) {
     return (
       <EchecChargement title="Demandes indisponibles" quoi="Vos demandes n’ont pas pu être chargées." />
     )
@@ -117,50 +126,79 @@ export default function PortailClientSav() {
         </h1>
       </div>
 
-      <Card className="p-4">
-        <form onSubmit={creer} className="flex flex-col gap-3">
-          <h2 className="font-medium">Nouvelle demande</h2>
-          <label className="flex flex-col gap-1.5 text-sm">
-            Sujet
-            <Input value={sujet} maxLength={200}
-                   onChange={(e) => changer({ sujet: e.target.value })} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm">
-            Description
-            <Textarea aria-label="Description" value={description} maxLength={4000}
-                      onChange={(e) => changer({ description: e.target.value })} />
-          </label>
-          {chantiers.length > 0 && (
+      {peutEcrire ? (
+        <Card className="p-4">
+          <form onSubmit={creer} className="flex flex-col gap-3">
+            <h2 className="font-medium">Nouvelle demande</h2>
             <label className="flex flex-col gap-1.5 text-sm">
-              Chantier concerné
-              <select value={chantierId}
-                      onChange={(e) => changer({ chantierId: e.target.value })}
-                      className="h-9 rounded-md border border-border bg-background px-2">
-                <option value="">Aucun chantier précis</option>
-                {chantiers.map((c) => (
-                  <option key={c.id} value={c.id}>{c.reference}</option>
-                ))}
-              </select>
+              Sujet
+              <Input value={sujet} maxLength={200}
+                     onChange={(e) => changer({ sujet: e.target.value })} />
             </label>
-          )}
-          <RetourGeste ok={messageCreation} erreur={erreurCreation} />
-          <Button type="submit" disabled={envoi || !sujet.trim()}>
-            {envoi ? 'Envoi…' : 'Envoyer la demande'}
-          </Button>
-        </form>
-      </Card>
+            <label className="flex flex-col gap-1.5 text-sm">
+              Description
+              <Textarea aria-label="Description" value={description} maxLength={4000}
+                        onChange={(e) => changer({ description: e.target.value })} />
+            </label>
+            {chantiers.length > 0 && (
+              <label className="flex flex-col gap-1.5 text-sm">
+                Chantier concerné
+                <select value={chantierId}
+                        onChange={(e) => changer({ chantierId: e.target.value })}
+                        className="h-9 rounded-md border border-border bg-background px-2">
+                  <option value="">Aucun chantier précis</option>
+                  {chantiers.map((c) => (
+                    <option key={c.id} value={c.id}>{c.reference}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <RetourGeste ok={messageCreation} erreur={erreurCreation} />
+            <Button type="submit" disabled={envoi || !sujet.trim()}>
+              {envoi ? 'Envoi…' : 'Envoyer la demande'}
+            </Button>
+          </form>
+        </Card>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Vous pouvez seulement consulter. Pour faire une demande, adressez-vous à la personne qui vous
+          a invité.
+        </p>
+      )}
 
       {erreur ? (
         <p className="text-sm text-muted-foreground" role="status">
           Liste pas à jour — <Button variant="link" size="sm" onClick={charger}>Réessayer</Button>
         </p>
       ) : null}
-      {rows.length === 0 ? (
+      {pannes.length > 0 && (
+        <section aria-labelledby="pannes-du-lien" className="flex flex-col gap-3">
+          <h2 id="pannes-du-lien" className="font-medium">Signalées depuis votre lien de suivi</h2>
+          <ul className="flex flex-col gap-3">
+            {pannes.map((p) => (
+              <Card as="li" key={p.ticket_id} className="flex flex-col gap-2 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="whitespace-pre-line break-words font-medium">{p.description || 'Panne signalée'}</p>
+                    <p className="text-xs text-muted-foreground">{`${p.reference} · ${formatDate(p.date_creation)}`}</p>
+                  </div>
+                  <Badge tone={p.ouverte ? 'info' : 'success'}>{p.statut_display}</Badge>
+                </div>
+                {p.jeton ? (
+                  <Link to={`/suivi/${p.jeton}`} className="self-start text-sm font-medium underline"
+                        aria-label={`${lienDuSuivi(p)} : ${p.reference}`}>{lienDuSuivi(p)}</Link>
+                ) : null}
+              </Card>
+            ))}
+          </ul>
+        </section>
+      )}
+      {rows.length + pannes.length === 0 ? (
         <EmptyState
           title="Aucune demande"
           description="Vous n’avez encore ouvert aucune demande SAV."
         />
-      ) : (
+      ) : rows.length === 0 ? null : (
         <ul className="flex flex-col gap-3">
           {rows.map((d) => {
             const fil = fils[d.id]

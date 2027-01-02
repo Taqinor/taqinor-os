@@ -312,6 +312,17 @@ class IdentityProviderViewSet(CompanyScopedModelViewSet):
         serializer.save(company=company)
 
 
+def _exiger_double_verification(acteur):
+    """Exige une MFA active côté Directeur agissant (proxy NTSEC9)."""
+    from rest_framework.exceptions import PermissionDenied
+
+    from .breakglass import acting_user_has_mfa
+    if not acting_user_has_mfa(acteur):
+        raise PermissionDenied({
+            'detail': "Activez d'abord votre double vérification, dans « Mon compte » : elle "
+                      "est demandée pour donner ou arrêter un accès d'urgence."})
+
+
 class BreakGlassView(APIView):
     """NTSEC22 — octroi/liste des accès break-glass (Directeur only).
 
@@ -357,19 +368,14 @@ class BreakGlassView(APIView):
     def post(self, request):
         from authentication.models import CustomUser
 
-        from .breakglass import acting_user_has_mfa, grant_break_glass
+        from .breakglass import grant_break_glass
 
         entree = BreakGlassSerializer(data=request.data)
         entree.is_valid(raise_exception=True)
         motif = entree.validated_data['motif'].strip()
         if not motif:
             raise DRFValidationError({'motif': 'Le motif est obligatoire.'})
-        # Exige une MFA active côté Directeur agissant (proxy NTSEC9).
-        if not acting_user_has_mfa(request.user):
-            return Response(
-                {'detail': "Activez d'abord votre double vérification, dans « Mon compte » : elle "
-                           "est demandée pour donner un accès d'urgence."},
-                status=403)
+        _exiger_double_verification(request.user)
         duree = entree.validated_data['duree_minutes']
         # Cible STRICTEMENT dans la société de l'appelant (jamais cross-tenant).
         target = CustomUser.objects.filter(
@@ -382,6 +388,22 @@ class BreakGlassView(APIView):
             accorde_par=request.user)
         return Response({'id': grant.id, 'active_jusqu_a': grant.active_jusqu_a},
                         status=201)
+
+
+class ArreterBreakGlassView(APIView):
+    """Arrête un accès d'urgence tout de suite : mêmes personnes que pour le
+    donner (rôle administrateur, double vérification active)."""
+
+    permission_classes = [IsAdminRole]
+
+    @extend_schema(request=None, responses={200: inline_serializer('BreakGlassArrete', {
+        'id': serializers.IntegerField(),
+        'revoque_le': serializers.DateTimeField()})})
+    def post(self, request, pk):
+        from .breakglass import arreter
+        _exiger_double_verification(request.user)
+        grant = arreter(request.user.company, pk, request.user)
+        return Response({'id': grant.id, 'revoque_le': grant.revoque_le})
 
 
 _VIEWS_SECURITY_POSTURE_VIEW_GET_REPONSE = inline_serializer('ViewsSecurityPostureViewGetReponse', {

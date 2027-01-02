@@ -105,7 +105,7 @@ def security_posture(company):
     # MFA (30 pts, proportionnel).
     score += round(30 * mfa_pct / 100.0)
     if mfa_pct < 80:
-        faibles.append('Double vérification : %s %% des comptes' % mfa_pct)
+        faibles.append('Double vérification : %s %% des comptes' % str(mfa_pct).replace('.', ','))
     # SSO configuré (20 pts).
     if sso:
         score += 20

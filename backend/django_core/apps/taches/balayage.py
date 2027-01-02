@@ -22,7 +22,8 @@ qui n'opère plus dans cette société est sauté (ATCH70).
 
 Rejouer le balayage n'envoie rien de plus. Le corps d'une notification ne porte un titre que si
 `titres_notifications` ET l'objet n'est pas confidentiel (`confidentialite.nom_pour`, usage
-`notification`) ; par défaut, aucun titre (textes.md §3). Un compte (ou un groupe de rappels) en échec
+`notification`) ; par défaut, aucun titre (textes.md §3).
+La cloche, elle, nomme la tâche (`phrase`, PT-10). Un compte (ou un groupe de rappels) en échec
 est journalisé — id du compte et classe de l'erreur, jamais un titre — et n'arrête ni les comptes
 suivants ni les sociétés suivantes (`comptes_en_echec` du bilan) ; une société en échec non plus.
 """
@@ -230,18 +231,28 @@ def _envoyer_rappels(ids, maintenant):
         heure, variante = _phrase_du_rappel(pris)
         variables = {'heure': format_heure_dite(heure), 'n': n, 'titre': premier.tache,
                      'avec_titres': bool(reglages and reglages.titres_notifications)}
-        corps = texte('notification', 'rappel', variables,
-                      _variante(maintenant) if variante is None else variante, _nommer(reglages))
+        rotation = _variante(maintenant) if variante is None else variante
+        corps = texte('notification', 'rappel', variables, rotation, _nommer(reglages))
         lien = f'{LIEN_AUJOURDHUI}?tache={premier.tache_id}' if n == 1 else LIEN_AUJOURDHUI
         notify(user, EventType.TACHES_RAPPEL, texte('notification', 'titre.rappel', {}), body=corps,
                link=lien, company=premier.company, skip_email=True,
-               badge=sel.compter_journee(user, maintenant.date()))
+               badge=sel.compter_journee(user, maintenant.date()),
+               phrase=_pour_la_cloche('rappel', variables, rotation, corps))
     return 1
 
 
 def _nommer(reglages):
     """`nom_pour` de la confidentialité, avec la `ReglagesRythme` déjà lue (titres_notifications)."""
     return lambda objet, usage: confidentialite.nom_pour(objet, usage, reglages)
+
+
+def _pour_la_cloche(cle, variables, variante, corps):
+    """PT-10 : la même phrase AVEC le nom de la tâche, pour la cloche seule (`phrase` : lue dans l'ERP par son
+    destinataire, jamais mise dans un push ni un e-mail). Une tâche confidentielle n'y est pas nommée ; `''` quand le
+    nom n'ajoute rien."""
+    phrase = texte('notification', cle, {**variables, 'avec_titres': True}, variante,
+                   _nommer(ReglagesRythme(titres_notifications=True)))
+    return '' if phrase == corps else phrase
 
 
 def _variante(maintenant):
@@ -456,6 +467,12 @@ def _message(type_, lecture, prefs):
     return replace(message, heure=format_heure_dite(prefs.relance_jour)) if type_ == regles.RELANCE else message
 
 
+def _lien(type_, message):
+    """La relance « projet négligé » ouvre CE projet (demande TCH-L1 de Notifications) ; les autres, leur écran."""
+    projet_id = message.nombres.get('projet_id')
+    return f'/taches/projets/{projet_id}' if projet_id else LIENS[type_]
+
+
 def _envoyer(reglages, type_, message, maintenant, lecture):
     """Marqueur `IncitationCoach` (`get_or_create`) + `notify` dans la même transaction → 1, ou 0 si un
     autre passage l'a déjà pris. La fenêtre est déjà contrôlée : `respect_quiet_hours=False`."""
@@ -471,8 +488,9 @@ def _envoyer(reglages, type_, message, maintenant, lecture):
             defaults={'canal': CanalIncitation.PUSH, 'donnees': dict(message.nombres), 'montre_le': maintenant})
         if not cree:
             return 0
-        notify(user, EVENEMENTS[type_], titre, body=corps, link=LIENS[type_], company=user.company,
-               respect_quiet_hours=False, skip_email=True, badge=badge)
+        notify(user, EVENEMENTS[type_], titre, body=corps, link=_lien(type_, message), company=user.company,
+               respect_quiet_hours=False, skip_email=True, badge=badge,
+               phrase=_pour_la_cloche(message.cle, variables, _variante(maintenant), corps))
     return 1
 
 

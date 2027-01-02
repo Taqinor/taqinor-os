@@ -36,6 +36,22 @@ import ContenuFenetre from '../ContenuFenetre'
    plutôt que deviné.
    ========================================================================== */
 
+// Demande sans compte à prévenir : à la place de « Relancer », de quoi écrire soi-même.
+function RelanceManuelle({ demande }) {
+  const email = demande.destinataire_email
+  return (
+    <span className="flex flex-col">
+      <span>À relancer vous-même</span>
+      {email && (
+        <a className="text-primary underline" onClick={(e) => e.stopPropagation()}
+          href={`mailto:${email}?subject=${encodeURIComponent(`Pièce demandée : ${demande.libelle}`)}`}>
+          {email}
+        </a>
+      )}
+    </span>
+  )
+}
+
 export default function ChecklistPage() {
   const { confirmDelete } = useConfirmDialog()
   const [folders, setFolders] = useState([])
@@ -146,17 +162,26 @@ export default function ChecklistPage() {
       ),
     },
     {
-      id: 'relances', header: 'Relances', width: 100, align: 'right',
+      // Pas d'`align: 'right'` : la carte de téléphone afficherait le nombre sans son libellé.
+      id: 'relances', header: 'Relances', width: 220,
       accessor: (r) => r.nombre_relances,
+      cell: (v, r) => (r.statut === 'en_attente' && !r.relance_possible
+        ? <RelanceManuelle demande={r} /> : v),
     },
   ], [])
-  const demandeActions = (r) => (r.statut === 'en_attente' ? [
+  // Le serveur ne compte une relance que s'il a prévenu quelqu'un.
+  const relancer = async (r) => {
+    try {
+      const res = await gedApi.relancerDemandeDocument(r.id)
+      if (res?.data?.nombre_relances > r.nombre_relances) toast.success('Relance envoyée.')
+      else toast.error('Personne n’a été prévenu : relancez cette personne vous-même.')
+      load()
+    } catch (err) { toastSiMuet(err) }
+  }
+  const demandeActions = (r) => (r.statut === 'en_attente' && r.relance_possible ? [
     {
       id: 'relancer', label: 'Relancer', icon: Bell,
-      onClick: async () => {
-        try { await gedApi.relancerDemandeDocument(r.id); toast.success('Relance envoyée.'); load() }
-        catch (err) { toastSiMuet(err) }
-      },
+      onClick: () => relancer(r),
     },
   ] : [])
 
@@ -164,7 +189,7 @@ export default function ChecklistPage() {
   const ocrColumns = useMemo(() => [
     { id: 'document', header: 'Document', accessor: (r) => r.document_nom },
     {
-      id: 'score', header: 'Confiance', width: 120, align: 'right',
+      id: 'score', header: 'Confiance', width: 120,
       accessor: (r) => r.score_confiance,
       cell: (v) => `${formatNumber(Math.round((v ?? 0) * 100))} %`,
     },
@@ -265,7 +290,7 @@ export default function ChecklistPage() {
         <TabsContent value="demandes">
           <ListShell
             title="Demandes de pièces"
-            subtitle="Placeholder visible dans le dossier jusqu'au dépôt correspondant (relance manuelle possible)."
+            subtitle="La pièce reste signalée comme manquante dans le dossier jusqu'à son dépôt."
             actions={<Button onClick={() => setShowDemande(true)}><Plus /> Nouvelle demande</Button>}
             columns={demandeColumns} rows={demandes} loading={loading} error={error}
             rowActions={demandeActions} searchable exportName="demandes-document"

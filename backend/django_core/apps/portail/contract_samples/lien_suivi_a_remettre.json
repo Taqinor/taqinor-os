@@ -1,5 +1,5 @@
 {
-  "_doc": "BUR-3 — POST portail/liens-envoyes/suivi/<intervention>/ (sans corps) : l'adresse du lien de suivi, neuve si l'ancien est fermé, et le message prêt. wa_url null et motif dit quand le client n'a pas de numéro utilisable : le lien se copie quand même. 409 {detail} : chantier annulé ou client opposé au contact.",
+  "_doc": "BUR-3 — POST portail/liens-envoyes/suivi/<intervention>/ (corps facultatif {remis: bool}) : l'adresse du lien de suivi, neuve si l'ancien est fermé, et le message prêt. Ouvert aussi à la commerciale pour SES clients (question S, 02/01/2027) ; DELETE lui reste refusé. wa_url null et motif dit quand le client n'a pas de numéro utilisable : le lien se copie quand même. remis vrai : la personne copie le lien ou part l'envoyer, la demande de nouveau lien du client est close. 409 {detail} : chantier annulé ou client opposé au contact. Question V : un lien coupé rend 409 {detail} tant que le corps ne porte pas `coupure`, le numéro lu dans `coupe.id` de la liste.",
   "endpoint": "POST /api/django/portail/liens-envoyes/suivi/<intervention>/",
   "exemple": {
     "url": "https://erp.exemple.test/intervention/jeton",

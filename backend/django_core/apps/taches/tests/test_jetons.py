@@ -41,8 +41,8 @@ from apps.taches.tests.test_api_saisie import champs
 from apps.taches.throttles import ThrottleTuile
 from apps.taches.views.base import exemple_de
 from apps.taches.views.presence import FluxVue
+from authentication.lien_mot_de_passe import choisir_mot_de_passe, creer_lien
 from authentication.models import AppartenanceSociete
-from authentication.services import reinitialiser_mot_de_passe
 from core import monitoring
 from core.logging_ext import build_logging_config
 from core.models import ModuleToggle
@@ -387,11 +387,13 @@ class AuthentificationTests(_Base):
                 self.assertEqual(reponse['Cache-Control'], 'no-store')
 
     def test_jeton_emis_avant_le_changement_de_mot_de_passe_refuse(self):
-        """ATCH64 : la réinitialisation par un gérant coupe les liens déjà émis, chaque usage comme un jeton
+        """ATCH64 : un nouveau mot de passe choisi par un lien coupe les liens déjà émis, chaque usage comme un jeton
         inconnu ; l'ancien est relu révoqué même s'il a servi depuis ; un jeton émis après est admis."""
         anciens = {usage: fabriques.jeton(self.u1, usage) for usage in ('flux', 'tuile', 'capture')}
         temoin = fabriques.jeton(self.u2, 'flux')[1]
-        self.assertEqual(reinitialiser_mot_de_passe(self.u2, self.u1, 'Nouveau-Mot2Passe!'), [])
+        self.u1.email = 'u1@x.ma'
+        self.u1.save(update_fields=['email'])
+        self.assertEqual(choisir_mot_de_passe(creer_lien(self.u1), 'Nouveau-Mot2Passe!'), ('valide', []))
         # Servi après le changement : c'est l'ÉMISSION qui compte, jamais le dernier usage.
         JetonAcces.objects.update(dernier_usage_le=timezone.now() + datetime.timedelta(minutes=5))
 

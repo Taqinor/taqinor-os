@@ -8,6 +8,7 @@ from datetime import timedelta
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from .models import Ticket, TicketActivity
@@ -111,6 +112,43 @@ def pannes_du_client(installation):
             for t in _du_client(installation).exclude(share_token__isnull=True)
             .exclude(share_token='').exclude(statut=Ticket.Statut.CLOTURE)
             .order_by('-date_creation')[:3]]
+
+
+def pannes_signalees_par_lien(company, client_id):
+    """Question J (fondateur, 02/01/2027) — les pannes que le client a signalées depuis
+    son lien, pour son espace à onglets : la plus récente d'abord. Ce qui les reconnaît :
+    personne de l'équipe n'a ouvert le ticket, et le client y a écrit."""
+    if company is None or not client_id:
+        return []
+    mots = TicketActivity.objects.filter(ticket=OuterRef('pk'), field=CHAMP_CLIENT)
+    return [{
+        'ticket_id': t.pk, 'reference': t.reference, 'description': t.description or '',
+        'statut': t.statut, 'statut_display': t.get_statut_display(),
+        'ouverte': t.statut not in (Ticket.Statut.RESOLU, Ticket.Statut.CLOTURE),
+        'chantier_id': t.installation_id, 'date_creation': t.date_creation.isoformat(),
+        'jeton': t.share_token or None,
+    } for t in Ticket.objects.filter(
+        Exists(mots), company=company, client_id=client_id, annule=False,
+        type=Ticket.Type.CORRECTIF, created_by__isnull=True).order_by('-date_creation', '-pk')]
+
+
+def pannes_ouvertes_du_bureau(user):
+    """MATIN-1 — les pannes dites par le lien du client et pas réglées, pour l'écran « À traiter »
+    du portail : les mêmes que ``user`` lit dans le SAV (``TicketViewSet.get_queryset``)."""
+    from apps.installations.nom_client import nom_affiche_client
+    from authentication.scoping import scope_queryset
+    mots = TicketActivity.objects.filter(ticket=OuterRef('pk'), field=CHAMP_CLIENT)
+    lignes = []
+    for t in scope_queryset(Ticket.objects.filter(
+            Exists(mots), company=user.company, client__is_anonymized=False, annule=False, created_by__isnull=True,
+            type=Ticket.Type.CORRECTIF, statut__in=Ticket.OPEN_STATUTS,
+    ), user, ['technicien_responsable', 'created_by']).select_related('client', 'technicien_responsable'):
+        tech = t.technicien_responsable
+        lignes.append({
+            'ticket_id': t.pk, 'client_nom': nom_affiche_client(t.client.prenom, t.client.nom),
+            'objet': t.reference, 'texte': t.description or '', 'etat': t.get_statut_display(),
+            'confie_a': (tech.get_full_name() or tech.username) if tech else None, 'depuis': t.date_creation})
+    return lignes
 
 
 def ticket_du_jeton(token):

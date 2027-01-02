@@ -32,7 +32,8 @@ const adminopsApi = {
 
   // Licences & sièges (NTADM8/9) — plan, modules inclus, sièges utilisés/max,
   // historique des changements de plan.
-  licenceStatut: () => api.get('/adminops/licences/'),
+  // Un refus se tait : la page Licences dit le sien, la liste des personnes s'en passe.
+  licenceStatut: () => api.get('/adminops/licences/', { suppressErrorToast: true }),
   // NTADM29 — export PDF imprimable (instantané daté, RH/direction interne).
   licencePdf: () => api.get('/adminops/licences/pdf/', { responseType: 'blob' }),
 }

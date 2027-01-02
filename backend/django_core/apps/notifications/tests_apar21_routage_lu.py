@@ -248,3 +248,41 @@ class RoutageLuTests(TestCase):
         self.assertFalse(lignes[EventType.LEAD_ASSIGNED])
         self.assertTrue(lignes[EventType.APPROVAL_REQUESTED])
         self.assertTrue(EVENEMENTS_ROUTABLES <= set(EventType.values))
+
+    def test_regle_vers_un_role_ou_une_personne_de_la_societe(self):
+        from apps.roles.models import Role
+
+        from .services import resolve_recipients
+
+        role = Role.objects.create(company=self.company, nom='Pose')
+        self.commercial.role = role
+        self.commercial.save()
+        ailleurs = Role.objects.create(
+            company=Company.objects.create(nom='Autre', slug='apar21-autre'),
+            nom='Pose')
+        api = APIClient()
+        api.force_authenticate(self.admin)
+        url = '/api/django/notifications/routing-rules/'
+        corps = {'event_type': EventType.DIGEST}
+
+        refus = api.post(url, {**corps, 'target_company_role': ailleurs.pk},
+                         format='json')
+        self.assertEqual(refus.status_code, 404, refus.data)
+        cree = api.post(url, {**corps, 'target_company_role': role.pk},
+                        format='json')
+        self.assertEqual(cree.status_code, 201, cree.data)
+        self.assertEqual(cree.data['cible_nom'], 'Rôle Pose')
+        double = api.post(url, {**corps, 'target_company_role': role.pk},
+                          format='json')
+        self.assertEqual(double.status_code, 409, double.data)
+        self.assertEqual(
+            list(resolve_recipients(self.company, EventType.DIGEST)),
+            [self.commercial])
+
+        # Plus personne dans le rôle : le défaut reprend, jamais le silence.
+        self.commercial.role = None
+        self.commercial.save()
+        self.assertTrue(resolve_recipients(self.company, EventType.DIGEST))
+        role.delete()
+        self.assertFalse(NotificationRoutingRule.objects.filter(
+            company=self.company).exists())

@@ -18,6 +18,14 @@
         "version_numero": 2,
         "version_date": "2026-10-01T11:20:00+00:00"
       }
+    ],
+    "envoyes": [
+      {
+        "id": 9,
+        "nom": "Facture septembre",
+        "type": "Facture ONEE",
+        "date": "2026-10-03T09:00:00+00:00"
+      }
     ]
   },
   "exemple_sans_version": {
@@ -32,10 +40,12 @@
         "version_numero": null,
         "version_date": null
       }
-    ]
+    ],
+    "envoyes": []
   },
   "exemple_vide": {
-    "results": []
+    "results": [],
+    "envoyes": []
   },
   "telechargement": {
     "endpoint": "GET /api/django/portail/mes-documents/{id}/telecharger/",

@@ -52,6 +52,18 @@ def _supprimes(company_id, jour):
     return {'taches_supprimees': taches, 'projets_supprimes': projets}
 
 
+def _gestes(company_id, jour):
+    """Les gestes de plus de 7 jours, sauf un changement d'heure d'une occurrence encore ouverte d'une série : à sa
+    clôture, il dit quels rappels avaient suivi l'heure (`rappels.heriter_rappels`)."""
+    vieux = GesteAnnulable.objects.filter(company_id=company_id, created_at__lt=_instant(jour, JOURS_GESTE))
+    heures = vieux.filter(operations__contains=[{'objet': 'tache', 'champ': 'heure_debut'}])
+    de_geste = {g.pk: {op.get('id') for op in g.operations if op.get('champ') == 'heure_debut'} for g in heures}
+    ouvertes = set(Tache.objects.filter(
+        company_id=company_id, pk__in=set().union(*de_geste.values()), recurrence__isnull=False,
+        statut__in=(StatutTache.A_FAIRE, StatutTache.EN_ATTENTE)).values_list('pk', flat=True))
+    return vieux.exclude(pk__in=[pk for pk, taches in de_geste.items() if taches & ouvertes])
+
+
 def purger(company_id, jour):
     """Nuit du `jour` : rétentions de donnees.md §8 pour la société (PlanJour 400 j, LignePlanJour et
     IncitationCoach 90 j, Rappel clos 30 j, GesteAnnulable 7 j, SuggestionTache 30 j, tâche ou projet
@@ -65,8 +77,7 @@ def purger(company_id, jour):
         'rappels_clos': Rappel.objects.filter(
             company_id=company_id, jour__lt=_avant(jour, JOURS_RAPPEL_CLOS),
         ).exclude(statut=StatutRappel.EN_ATTENTE),
-        'gestes': GesteAnnulable.objects.filter(
-            company_id=company_id, created_at__lt=_instant(jour, JOURS_GESTE)),
+        'gestes': _gestes(company_id, jour),
         'suggestions': SuggestionTache.objects.filter(
             company_id=company_id, created_at__lt=_instant(jour, JOURS_SUGGESTION),
         ).exclude(tache__isnull=False, tache__is_deleted=False,  # TT-74 : elle dit de quel événement naît la tâche

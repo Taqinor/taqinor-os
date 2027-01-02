@@ -5,7 +5,7 @@ import { formatDate } from '../lib/format'
 export const estPhoto = (p) => (p.mime || '').startsWith('image/')
 const VIENT = {
   'ventes.devis': 'vient du', 'installations.installation': 'vient du', 'crm.lead': 'vient du',
-  'crm.client': 'vient du', 'facturation.facture': 'vient de la',
+  'crm.client': 'vient du', 'facturation.facture': 'vient de la', 'sav.equipement': 'vient du',
 }
 
 export const typeDe = (p) => (estPhoto(p) ? 'Photo' : (p.mime === 'application/pdf' && 'PDF'))

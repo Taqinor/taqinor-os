@@ -28,8 +28,8 @@ const VUES = [
 ]
 const COLONNES = [
   { id: 'quand', header: 'Quand', width: 160, accessor: (r) => r.quand, exportValue: (r) => formatDateTime(r.quand), cell: (_v, r) => formatDateTime(r.quand) },
-  { id: 'client', header: 'Client', width: 190, accessor: (r) => r.client_nom || '—' },
-  { id: 'geste', header: 'Ce que le client a fait', width: 260, accessor: geste },
+  { id: 'client_nom', header: 'Client', width: 190, accessor: (r) => r.client_nom || '—' },
+  { id: 'geste_dit', header: 'Ce que le client a fait', width: 260, accessor: geste },
   {
     id: 'objet', header: 'Sur quoi', width: 300, accessor: (r) => r.objet,
     cell: (_v, r) => <Link className="font-medium underline" to={r.lien}>{r.objet}</Link>,
@@ -66,7 +66,8 @@ export default function ActiviteClientsAdmin() {
                         aria-pressed={vue === i} onClick={() => setVue(i)}>{`${nom} · ${rows.filter(garde).length}`}</Button>
               ))}
             </div>
-            <DataTable data={rows.filter(VUES[vue][1])} columns={COLONNES} exportName="activite-clients"
+            {/* F4 — la recherche lit row[id de colonne] : le geste en clair est posé sur la ligne. */}
+            <DataTable data={rows.filter(VUES[vue][1]).map((r) => ({ ...r, geste_dit: geste(r) }))} columns={COLONNES} exportName="activite-clients"
                        getRowId={(r) => `${r.quand}-${r.geste}-${r.client}-${r.objet}`} emptyTitle="Aucune activité de ce type" />
           </>
         )}

@@ -5,7 +5,7 @@ import EnteteCarteStatut from '../EnteteCarteStatut'
 import {
   Button, Card, EmptyState, FormField, Input, Spinner, toast,
 } from '../../../ui'
-import { formatMAD, formatDate } from '../../../lib/format'
+import { formatMAD, formatDate, formatNumber } from '../../../lib/format'
 
 /* ============================================================================
    NTPRT30 — « Mes commissions » (portail PARTENAIRE).
@@ -147,7 +147,7 @@ export default function PortailPartenaireCommissions() {
             </Card>
             <Card className="flex flex-col gap-1 p-4">
               <span className="text-sm text-muted-foreground">
-                Total du relevé
+                Total du relevé (hors annulées)
               </span>
               <span className="font-display text-2xl font-semibold">
                 {formatMAD(totaux.total)}
@@ -168,8 +168,8 @@ export default function PortailPartenaireCommissions() {
                     <p className="font-medium">{formatMAD(l.montant)}</p>
                     <p className="text-xs text-muted-foreground">
                       {formatDate(l.date_creation)}
-                      {l.devis_id ? ` — devis n° ${l.devis_id}` : ''}
-                      {` — ${formatMAD(l.base_ht)} × ${l.taux} %`}
+                      {l.devis_reference ? ` — devis ${l.devis_reference}` : ''}
+                      {` — ${formatMAD(l.base_ht)} × ${formatNumber(l.taux, { maxDecimals: 2 })} %`}
                     </p>
                   </EnteteCarteStatut>
                   {l.paye_le && (

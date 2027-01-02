@@ -1,7 +1,7 @@
 {
   "endpoint": "GET /api/django/portail/mes-devis/",
   "forme_serveur": "complete",
-  "pourquoi": "QJR514 (M0 QJR5) — la liste « mes devis » du portail client dit quand le document a été corrigé. Aucun contrat portail-devis n'existait. La vue rend {results: [...]} ; un élément = les clés actuelles de devis_du_client_portail (ventes/selectors.py:1938-1960) + `mis_a_jour_le` (ISO|null) = date de etude_params.resync_apres_envoi, JAMAIS updated_at. Brouillons exclus ; jamais prix_achat.",
+  "pourquoi": "QJR514 (M0 QJR5) — la liste « mes devis » du portail client dit quand le document a été corrigé. Aucun contrat portail-devis n'existait. La vue rend {results: [...]} ; un élément = les clés actuelles de devis_du_client_portail (ventes/selectors.py:1938-1960) + `mis_a_jour_le` (ISO|null) = date de etude_params.resync_apres_envoi, JAMAIS updated_at. Brouillons exclus ; jamais prix_achat. `repondable` et `reponse` ({type: modifier|refuser, le}|null) : les mêmes que dans « Votre dossier » (dossier_client.json) ; POST mes-devis/{id}/reponse/ {type, motif, texte} rend {reponse}.",
   "exemple": {
     "results": [
       {
@@ -36,7 +36,9 @@
           "Acompte à la commande : 50%",
           "50% à la réception du matériel"
         ],
-        "empreinte_contenu": "6f1c0a3be29d47158c7e02d9b4a86f31d5e7c94a0b12f683ae47d90c35b1e8f2"
+        "empreinte_contenu": "6f1c0a3be29d47158c7e02d9b4a86f31d5e7c94a0b12f683ae47d90c35b1e8f2",
+        "repondable": true,
+        "reponse": null
       },
       {
         "id": 400,
@@ -55,7 +57,9 @@
         "exige_identite_entreprise": false,
         "conditions_titre": "Conditions générales du devis",
         "conditions": null,
-        "empreinte_contenu": null
+        "empreinte_contenu": null,
+        "repondable": false,
+        "reponse": null
       },
       {
         "id": 401,
@@ -74,7 +78,9 @@
         "exige_identite_entreprise": false,
         "conditions_titre": "Conditions générales du devis",
         "conditions": null,
-        "empreinte_contenu": null
+        "empreinte_contenu": null,
+        "repondable": false,
+        "reponse": null
       },
       {
         "id": 414,
@@ -93,7 +99,9 @@
         "exige_identite_entreprise": false,
         "conditions_titre": "Conditions générales du devis",
         "conditions": null,
-        "empreinte_contenu": null
+        "empreinte_contenu": null,
+        "repondable": true,
+        "reponse": null
       }
     ]
   },

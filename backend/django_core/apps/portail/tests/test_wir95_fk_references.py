@@ -24,10 +24,14 @@ Run :
     python manage.py test apps.portail.tests.test_wir95_fk_references -v2
 """
 import itertools
+import json
+import pathlib
 from decimal import Decimal
 
 from django.db.models import ProtectedError
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from authentication.models import Company
 from apps.crm.models import Client, Lead
@@ -41,6 +45,9 @@ from apps.sav.models import Ticket
 from apps.ventes.models import Devis
 
 _seq = itertools.count(1)
+
+
+CONTRATS = pathlib.Path(__file__).parents[1] / 'contract_samples'
 
 
 def make_company(slug=None, nom=None):
@@ -254,8 +261,8 @@ class NomsServisALEquipeTests(TestCase):
             company=co, client=client, chantier=chantier, ticket=ticket, sujet='Panne')
         nom, site = 'WIR95 Client', f'WIR95 Client ({chantier.reference})'
         for vue, attendu in (
-                ('acceptations-devis', {'devis_reference': devis.reference}),
-                ('paiements-facture', {'facture_reference': facture.reference}),
+                ('acceptations-devis', {'devis_reference': devis.reference, 'client_nom': nom}),
+                ('paiements-facture', {'facture_reference': facture.reference, 'client_nom': nom}),
                 ('documents-client', {'client_nom': nom, 'lead_nom': 'Lead WIR95'}),
                 ('jalons-chantier', {'chantier_nom': site}),
                 ('demandes-ticket', {'client_nom': nom, 'chantier_nom': site,
@@ -263,6 +270,35 @@ class NomsServisALEquipeTests(TestCase):
             with self.subTest(vue=vue):
                 ligne = self.lire(vue, co)[0]
                 self.assertEqual({c: ligne[c] for c in attendu}, attendu)
+
+    def test_listes_du_bureau_au_contrat_et_requetes_constantes(self):
+        co = make_company()
+        client = make_client(co)
+
+        def ajouter():
+            AcceptationDevisPortail.objects.create(
+                company=co, devis=make_devis(co, client), nom_signataire='M. Test')
+            PaiementFacturePortail.objects.create(
+                company=co, facture=make_facture(co, client), montant=Decimal('10'))
+
+        for vue, contrat in (('acceptations-devis', 'bureau_acceptations_devis'),
+                             ('paiements-facture', 'bureau_paiements_facture'),
+                             ('demandes-ticket', 'bureau_demandes_ticket')):
+            with self.subTest(vue=vue):
+                if vue == 'demandes-ticket':
+                    DemandeTicketPortail.objects.create(company=co, client=client, sujet='Panne')
+                else:
+                    ajouter()
+                with CaptureQueriesContext(connection) as une:
+                    ligne = self.lire(vue, co)[0]
+                attendu = json.loads((CONTRATS / f'{contrat}.json').read_text(encoding='utf-8'))
+                self.assertEqual(set(ligne), set(attendu['exemple']))
+                if vue != 'demandes-ticket':
+                    ajouter()
+                    ajouter()
+                    with CaptureQueriesContext(connection) as trois:
+                        self.lire(vue, co)
+                    self.assertEqual(len(trois), len(une))
 
     def test_fiche_liee_disparue_rend_null_sans_masquer_la_ligne(self):
         co = make_company()

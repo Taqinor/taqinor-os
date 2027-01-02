@@ -36,6 +36,13 @@ export function pourAnnuler(types, reglages) {
     : { event_type: t.event_type, defaut: true }))
 }
 
+/** Trois alertes aux noms voisins : chacune dit quand elle part. */
+export const QUAND = {
+  premier_contact_depasse: 'Quelques minutes après l’arrivée, sans appel ni message.',
+  lead_non_contacte: 'Plus tard, si le prospect attend toujours ou si personne ne l’a pris.',
+  hot_lead_unread: 'Un prospect venu d’une publicité Meta, sans premier contact.',
+}
+
 export function parFamille(types) {
   const familles = new Map()
   for (const t of types) {

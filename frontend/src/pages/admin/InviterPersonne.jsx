@@ -11,7 +11,7 @@ import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { frenchError } from '../../lib/frenchError'
 import { formatDate } from '../../lib/format'
 import { phraseDuRole, rolePlusLimite } from './droitsParDomaine'
-import { roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
+import { nomDe, roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
 import { nomDuRole } from '../../lib/nomDuRole'
 
 /* TR-26 — boîtes lues à plusieurs : chacun pourrait y prendre le lien. */
@@ -78,7 +78,7 @@ function LienACopier({ compte }) {
 export function FenetreLien({ compte, onFermer }) {
   return (
     <ResponsiveDialog open onOpenChange={(o) => { if (!o) onFermer() }}
-      title={`Inviter ${compte.email}`} className="max-w-lg">
+      title={`Inviter ${compte.email || nomDe(compte)}`} className="max-w-lg">
       <LienACopier compte={compte} />
     </ResponsiveDialog>
   )
@@ -90,7 +90,7 @@ export default function InviterPersonne({ roles, postes, estDirecteur, onFermer,
   const [occupe, setOccupe] = useState(false)
   const [invitee, setInvitee] = useState(null)
   const [montrerLien, setMontrerLien] = useState(false)
-  const { errors, setFromResponse, clearAll } = useServerFieldErrors()
+  const { errors, setErrors, setFromResponse, clearAll } = useServerFieldErrors()
 
   const offerts = roles.filter((r) => !roleReserve(r, estDirecteur))
   const role = roles.find((r) => String(r.id) === String(form.role)) ?? rolePlusLimite(offerts)
@@ -98,6 +98,10 @@ export default function InviterPersonne({ roles, postes, estDirecteur, onFermer,
   const envoyer = async (e) => {
     e.preventDefault()
     clearAll()
+    if (!form.email.trim()) {
+      setErrors({ email: 'Donnez une adresse e-mail.' })
+      return
+    }
     setOccupe(true)
     try {
       const { data } = await api.post('/users/inviter/', {

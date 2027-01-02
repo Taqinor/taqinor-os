@@ -195,6 +195,8 @@ class RecurrenceSerializer(serializers.Serializer):
     mode = serializers.CharField()
     date_debut = serializers.DateField()
     date_fin = serializers.DateField(allow_null=True)
+    fin_apres = serializers.IntegerField(allow_null=True)
+    heure_serie = serializers.CharField(allow_null=True)
     actif = serializers.BooleanField()
     libelle = serializers.CharField(allow_blank=True)
 
@@ -449,6 +451,7 @@ class TacheSerializer(ItemSerializer):
                 'jours_semaine': regle.jours_semaine, 'jour_du_mois': regle.jour_du_mois,
                 'rang_dans_mois': regle.rang_dans_mois, 'mode': regle.mode,
                 'date_debut': _date(regle.date_debut), 'date_fin': _date(regle.date_fin),
+                'fin_apres': regle.fin_apres, 'heure_serie': regle.heure_serie,
                 'actif': regle.actif, 'libelle': libelle_regle(regle)}
 
     @extend_schema_field(RappelSerializer(many=True))

@@ -112,6 +112,8 @@ class ApiKey(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
+    #: REP-1 — les portées que l'auteur n'a plus, posées par ``plafond.borner``.
+    portees_coupees = frozenset()
 
     class Meta:
         verbose_name = 'Clé API'
@@ -169,7 +171,15 @@ class ApiKey(models.Model):
         dormant). Une clé sans auteur connu n'est pas concernée ; la rotation
         par un collègue la remplace."""
         auteur = self.created_by
-        return auteur is not None and (not auteur.is_active or auteur.acces_termine)
+        if auteur is None:
+            return False
+        if not auteur.is_active or auteur.acces_termine:
+            return True
+        if self.company_id == auteur.company_id or self.environnement == ENV_TEST:
+            return False
+        # Clé d'une autre société : elle s'arrête quand l'auteur n'en est plus membre.
+        from authentication.active_company import role_dans_societe
+        return not role_dans_societe(auteur, self.company_id)[0]
 
     @property
     def coupee(self):
@@ -195,7 +205,9 @@ class ApiKey(models.Model):
             created_by=created_by or self.created_by,
             environnement=self.environnement,
         )
-        self.expire_le = timezone.now() + datetime.timedelta(days=max(1, grace_jours))
+        fin = timezone.now() + datetime.timedelta(days=grace_jours)
+        # Une clé déjà expirée, ou qui finit plus tôt, n'est jamais prolongée.
+        self.expire_le = min(fin, self.expire_le or fin)
         self.save(update_fields=['expire_le'])
         return new_instance, raw_key
 
@@ -253,7 +265,9 @@ class Webhook(models.Model):
         return secrets.token_urlsafe(32)
 
     def subscribes_to(self, event):
-        return event in (self.events or [])
+        """REP-1 — abonné, et son auteur a encore le droit de lire cet évènement."""
+        from .plafond import evenements_actifs
+        return event in (self.events or []) and event in evenements_actifs(self)
 
 
 class WebhookDelivery(models.Model):

@@ -35,7 +35,10 @@ test('appel 2/3 — « Compléter ma demande », payload corrigé', () => {
 test('appel 3/3 — suppression d’un type (403 FR toléré, jamais un crash)', () => {
   assert.match(PAGE, /const supprimerType = async \(type\) => \{/)
   assert.match(PAGE, /automationApi\.deleteApprovalRequestType\(type\.id\)/)
-  assert.match(PAGE, /direErreur\(err, 'Suppression impossible\.'\)/)
+  assert.match(
+    PAGE,
+    /toast\.error\(err\?\.response\?\.data\?\.detail \|\| 'Suppression impossible \(réservé admin \?\)\.'\)/,
+  )
 })
 
 test('une demande à compléter reste visible et affiche son motif', () => {

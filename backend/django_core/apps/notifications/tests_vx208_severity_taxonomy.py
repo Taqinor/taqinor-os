@@ -108,8 +108,9 @@ class AttentionCountersTests(TestCase):
             Notification.objects.create(
                 company=self.company, recipient=self.user, link=lien,
                 event_type=EventType.LEAD_ASSIGNED, title='À faire')
-        self.assertEqual(
-            self.api.get(f'{base}unread-count/').data['a_faire'], 4)
+        compte = self.api.get(f'{base}unread-count/').data
+        # La pastille compte comme la vue ; la première ligne est déjà lue.
+        self.assertEqual((compte['a_faire'], compte['non_vues']), (4, 3))
 
     def test_serializer_exposes_severity_category_is_action(self):
         Notification.objects.create(

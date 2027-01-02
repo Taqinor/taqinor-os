@@ -130,6 +130,24 @@ class PermissionsAgentTests(unittest.TestCase):
         ctx = self._ask(dict(self._PAYLOAD))
         self.assertEqual(ctx.permissions, [])
 
+    def test_compte_sans_role_refuse(self):
+        """REP-3 — sans role : 403 a la garde commune du routeur, le service n'est
+        jamais atteint ; un super-administrateur n'a pas besoin de role."""
+        from app.core.security import get_raw_token, verify_token
+        app = FastAPI()
+        app.include_router(_ep.router, prefix="/sql-agent")
+        app.dependency_overrides[verify_token] = lambda: {"user_id": 3, "company_id": 7, "role": "admin"}
+        app.dependency_overrides[get_raw_token] = lambda: "jwt"
+        for profil, attendu in (({"role": None}, 403), ({}, 403), ({"role": 7}, 200),
+                                ({"role": None, "is_superuser": True}, 200)):
+            self.contexts.clear()
+            me = {"ok": True, "status": 200, "data": {"portee": "interne", **profil}}
+            with mock.patch.object(_at, "_django_call", lambda *a, _me=me, **k: _me):
+                r = TestClient(app).post("/sql-agent/query", json={"question": "liste des clients"})
+            self.assertEqual((r.status_code, len(self.contexts)), (attendu, int(attendu == 200)), r.text)
+            if attendu == 403:
+                self.assertIn("pas encore de rôle", r.json()["detail"])
+
     def test_confirm_resout_aussi_par_auth_me(self):
         self._django_me(["prix_achat_voir"])
         seen = []

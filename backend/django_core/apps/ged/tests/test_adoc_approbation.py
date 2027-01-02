@@ -59,6 +59,17 @@ class ApprobationTests(TestCase):
         return auth(user).post(
             f'{BASE}demandes-approbation/{self.demande.pk}/approuver/')
 
+    def test_peut_decider_suit_la_regle_du_serveur(self):
+        def vu_par(user):
+            resp = auth(user).get(
+                f'{BASE}demandes-approbation/{self.demande.pk}/')
+            self.assertEqual(resp.status_code, 200, resp.content)
+            return resp.data['peut_decider']
+
+        self.assertFalse(vu_par(self.admin))   # demandeur
+        self.assertTrue(vu_par(self.appr1))    # approbateur de l'étape
+        self.assertFalse(vu_par(self.appr2))   # hors étape
+
     def test_demandeur_ne_peut_pas_approuver(self):
         for _ in range(2):
             resp = self._approuver(self.admin)

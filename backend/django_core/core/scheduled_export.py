@@ -601,6 +601,14 @@ def _cause_suspension(export):
         return ''
     if not createur.is_active:
         return "Créateur de l'extrait désactivé : extrait suspendu."
+    if createur.acces_termine:
+        return "L'accès du créateur de l'extrait est terminé : extrait suspendu."
+    # Jugé sur son rôle dans la société de l'EXTRAIT, pas sur celui d'une autre.
+    from authentication import permissions
+    from authentication.active_company import role_dans_societe
+    membre, createur.role = role_dans_societe(createur, export.company_id)
+    if not membre or (permissions.SANS_ROLE_REFUSE and permissions.est_sans_role(createur)):
+        return "Le créateur de l'extrait n'a plus de rôle dans cette société : extrait suspendu."
     try:
         data_explorer.exiger_export_dataset(export.dataset, createur)  # ADRG76
     except data_explorer.DatasetNonAutorise:
@@ -711,22 +719,31 @@ def _champ_cron(champ, borne_max, borne_min=0):
         return None
 
 
+def _champs_cron(expression):
+    """Les heures, jours du mois, mois et jours de semaine ; ``None`` si illisible."""
+    champs = (expression or '').split()
+    if len(champs) != 5:
+        return None
+    _minute, heure, jour_mois, mois, jour_semaine = champs
+    lus = (_champ_cron(heure, 23), _champ_cron(jour_mois, 31, 1),
+           _champ_cron(mois, 12, 1), _champ_cron(jour_semaine, 6))
+    return None if None in lus else lus
+
+
+def planification_lisible(expression):
+    return _champs_cron(expression) is not None
+
+
 def cron_du(expression, now) -> bool:
     """L'expression cron 5 champs est-elle DUE à ``now`` (grain = heure) ?
 
     Champs : ``minute heure jour_du_mois mois jour_de_semaine``. ``0`` =
     dimanche côté jour de semaine (convention cron ET Celery).
     """
-    champs = (expression or '').split()
-    if len(champs) != 5:
+    lus = _champs_cron(expression)
+    if lus is None:
         return False
-    _minute, heure, jour_mois, mois, jour_semaine = champs
-    heures = _champ_cron(heure, 23)
-    jours_mois = _champ_cron(jour_mois, 31, 1)
-    moiss = _champ_cron(mois, 12, 1)
-    jours_semaine = _champ_cron(jour_semaine, 6)
-    if None in (heures, jours_mois, moiss, jours_semaine):
-        return False
+    heures, jours_mois, moiss, jours_semaine = lus
     return (now.hour in heures
             and now.day in jours_mois
             and now.month in moiss
@@ -804,7 +821,7 @@ def executer_exports_dus(now=None, *, companies=None):
     """
     from .models import ScheduledExport
 
-    now = now or timezone.now()
+    now = now or timezone.localtime()  # l'heure choisie à l'écran est celle d'ici
     recap = []
     for export in exports_dus(now, companies=companies):
         # ACEL15 — RÉSERVATION avant la livraison (UPDATE conditionnel) : un

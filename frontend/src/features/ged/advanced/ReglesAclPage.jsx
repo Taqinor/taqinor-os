@@ -11,7 +11,6 @@ import {
   toutesLesPages, resumeCondition, useChargementGed, actionAvecToast, actionsActivation,
 } from './shared.js'
 import DialogueFormulaire from './DialogueFormulaire.jsx'
-import ConditionOperateurValeur from './ConditionOperateurValeur.jsx'
 import { toastSiMuet } from '../listesGed'
 import { useConfirmDialog } from '../../../ui/confirm'
 import useDroitMetier from '../../sav/useDroitMetier'
@@ -34,7 +33,7 @@ const OPERATEURS = [
   { value: 'not_in', label: 'absent de la liste (valeurs séparées par ,)' },
   { value: 'contains', label: 'contient' },
   { value: 'startswith', label: 'commence par' },
-  { value: 'exists', label: 'le champ existe' },
+  { value: 'exists', label: 'est renseigné' },
 ]
 
 const NIVEAUX = [
@@ -42,6 +41,27 @@ const NIVEAUX = [
   { value: 'ecriture', label: 'Écriture' },
   { value: 'gestion', label: 'Gestion' },
 ]
+
+// Informations d'un document que le serveur sait comparer.
+const CHAMPS = [
+  { value: 'tags', label: 'Étiquettes' },
+  { value: 'nom', label: 'Nom du document' },
+  { value: 'description', label: 'Description' },
+  { value: 'texte_ocr', label: 'Texte lu dans le document' },
+  { value: 'custom_data', label: 'Information personnalisée' },
+]
+const PREFIXE_PERSO = 'custom_data.'
+
+function champLabel(champ) {
+  if (champ?.startsWith(PREFIXE_PERSO)) return `Information « ${champ.slice(PREFIXE_PERSO.length)} »`
+  return CHAMPS.find((c) => c.value === champ)?.label || champ
+}
+
+function conditionLisible(groupe) {
+  const feuille = groupe?.conditions?.[0]
+  return resumeCondition(
+    feuille && { conditions: [{ ...feuille, field: champLabel(feuille.field) }] }, OPERATEURS)
+}
 
 function niveauLabel(niveau) {
   return NIVEAUX.find((n) => n.value === niveau)?.label || niveau
@@ -63,17 +83,17 @@ export default function ReglesAclPage() {
     ])
     setRegles(r.data)
     setRoles(ro.data)
-  }, 'Impossible de charger les règles ACL.')
+  }, 'Impossible de charger les règles d’accès.')
 
   const columns = useMemo(() => [
     { id: 'nom', header: 'Règle', accessor: (r) => r.nom },
-    { id: 'condition', header: 'Condition', accessor: (r) => resumeCondition(r.condition_group, OPERATEURS) },
+    { id: 'condition', header: 'Condition', accessor: (r) => conditionLisible(r.condition_group) },
     { id: 'role', header: 'Rôle cible', accessor: (r) => r.role_nom, width: 160 },
     {
       id: 'niveau', header: 'Niveau', width: 110,
       accessor: (r) => r.niveau, cell: (v) => niveauLabel(v),
     },
-    { id: 'priorite', header: 'Priorité', width: 90, align: 'right', accessor: (r) => r.priorite },
+    { id: 'priorite', header: 'Priorité', width: 90, accessor: (r) => r.priorite },
     {
       id: 'actif', header: 'État', width: 100,
       accessor: (r) => (r.actif ? 'actif' : 'inactif'),
@@ -93,12 +113,12 @@ export default function ReglesAclPage() {
   return (
     <>
       <ListShell
-        title="Règles d'accès par métadonnée"
-        subtitle="Accès automatique par rôle selon une condition sur les tags/type/données du document (recalculé à chaque lecture)."
+        title="Règles d'accès automatiques"
+        subtitle="Donnez un accès à un rôle selon les étiquettes, le nom ou le contenu d'un document."
         actions={peutGouverner && <Button onClick={() => setShowCreate(true)}><Plus /> Nouvelle règle</Button>}
         columns={columns} rows={regles} loading={loading} error={error}
-        rowActions={peutGouverner ? rowActions : undefined} searchable exportName="regles-acl-metadonnee"
-        emptyTitle="Aucune règle ACL par métadonnée" emptyDescription="Créez une règle pour accorder un accès automatique par rôle."
+        rowActions={peutGouverner ? rowActions : undefined} searchable exportName="regles-acces"
+        emptyTitle="Aucune règle d’accès" emptyDescription="Créez une règle pour accorder un accès automatique par rôle."
       />
 
       {showCreate && (
@@ -116,7 +136,8 @@ export default function ReglesAclPage() {
 
 function CreateRegleAclDialog({ roles, onClose, onDone }) {
   const [nom, setNom] = useState('')
-  const [champ, setChamp] = useState('')
+  const [sujet, setSujet] = useState('')
+  const [nomPerso, setNomPerso] = useState('')
   const [operateur, setOperateur] = useState('eq')
   const [valeur, setValeur] = useState('')
   const [roleId, setRoleId] = useState('')
@@ -124,9 +145,13 @@ function CreateRegleAclDialog({ roles, onClose, onDone }) {
   const [priorite, setPriorite] = useState('0')
   const [saving, setSaving] = useState(false)
 
+  const champ = sujet !== 'custom_data' ? sujet
+    : (nomPerso.trim() ? `${PREFIXE_PERSO}${nomPerso.trim()}` : '')
+  const choisirSujet = (v) => { setSujet(v); setOperateur(v === 'tags' ? 'contains' : 'eq') }
+
   const submit = async () => {
     if (!nom.trim()) { toast.error('Nom requis.'); return }
-    if (!champ.trim()) { toast.error('Le champ de la condition est requis.'); return }
+    if (!champ) { toast.error('Indiquez sur quoi porte la règle.'); return }
     if (!roleId) { toast.error('Choisissez un rôle cible.'); return }
     setSaving(true)
     try {
@@ -135,7 +160,7 @@ function CreateRegleAclDialog({ roles, onClose, onDone }) {
         : (operateur === 'exists' ? true : valeur)
       await gedApi.createRegleAclMetadonnee({
         nom: nom.trim(),
-        condition_group: { op: 'and', conditions: [{ field: champ.trim(), operator: operateur, value }] },
+        condition_group: { op: 'and', conditions: [{ field: champ, operator: operateur, value }] },
         role: roleId,
         niveau,
         priorite: Number(priorite) || 0,
@@ -146,18 +171,48 @@ function CreateRegleAclDialog({ roles, onClose, onDone }) {
   }
 
   return (
-    <DialogueFormulaire titre="Nouvelle règle d'accès par métadonnée" onClose={onClose} submit={submit} saving={saving}>
+    <DialogueFormulaire titre="Nouvelle règle d'accès" onClose={onClose} submit={submit} saving={saving}>
       <div>
         <Label>Nom de la règle</Label>
         <Input aria-label="Nom de la règle" value={nom} onChange={(e) => setNom(e.target.value)} />
       </div>
       <div className="flex flex-wrap items-end gap-2">
-        <ConditionOperateurValeur
-          champ={champ} setChamp={setChamp} placeholder="Ex. tags, type, custom_data.confidentiel" champClassName="w-56"
-          operateurs={OPERATEURS} operateur={operateur} setOperateur={setOperateur}
-          valeur={valeur} setValeur={setValeur}
-        />
+        <div>
+          <Label>Sur quoi porte la règle</Label>
+          <Select value={sujet} onValueChange={choisirSujet}>
+            <SelectTrigger className="w-56" aria-label="Champ de la condition"><SelectValue placeholder="Choisir…" /></SelectTrigger>
+            <SelectContent>
+              {CHAMPS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        {sujet === 'custom_data' && (
+          <div>
+            <Label htmlFor="regle-info">Nom de l’information</Label>
+            <Input id="regle-info" value={nomPerso} onChange={(e) => setNomPerso(e.target.value)} className="w-56" />
+          </div>
+        )}
+        <div>
+          <Label>Comparaison</Label>
+          <Select value={operateur} onValueChange={setOperateur}>
+            <SelectTrigger className="w-56" aria-label="Comparaison"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {OPERATEURS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        {operateur !== 'exists' && (
+          <div>
+            <Label>Valeur</Label>
+            <Input aria-label="Valeur de la condition" value={valeur} onChange={(e) => setValeur(e.target.value)} className="w-40" />
+          </div>
+        )}
       </div>
+      {sujet === 'tags' && (
+        <p className="text-xs text-muted-foreground">
+          Écrivez l’étiquette en minuscules, sans accents, avec des tirets à la place des espaces.
+        </p>
+      )}
       <div>
         <Label>Rôle cible</Label>
         <Select value={roleId} onValueChange={setRoleId}>

@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import {
   BellRing, Calendar, CalendarClock, Check, ChevronDown, Ellipsis, Flag, Folder, Link as LienIcone, Plus, X,
@@ -7,18 +7,23 @@ import {
 import { frenchError } from '../../../lib/frenchError'
 import {
   ajouterPoint, annulerGeste, classerErreur, creerProjet, lireTache, listerTousLesProjets, marquerEssentiel,
-  modifierPoint, modifierReglages, modifierTache, repeterRappel, retirerPoint, rouvrirTache,
+  modifierReglages, modifierTache, repeterRappel, retirerPoint, rouvrirTache,
   trancherTache,
 } from '../../../api/tachesApi'
-import { cocherTache, planifierOuEnfiler } from '../horsligne/captureQueue'
+import {
+  avecPointsEnAttente, cocherPoint, cocherTache, planifierOuEnfiler, pointsEnAttente,
+} from '../horsligne/captureQueue'
+import { cocherPointGarde, lireDetail, retenirDetail } from '../horsligne/cacheDetails'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '../../../ui/DropdownMenu'
 import {
   apercu, cleBrouillonFiche, envoyerEnPartant, garderBrouillonFiche, lireBrouillonFiche, oublierBrouillonFiche, signalerEcrite,
+  useApresCreation,
 } from '../lib/fiche'
 import { refusPerime, versionVue } from '../lib/versions'
-import { estEnLigne, useEnLigne } from '../lib/enLigne'
+import { demanderSerie } from '../lib/serie'
+import { estEnLigne, useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import {
   ETATS_LIEN, aujourdhuiIso, ecartJours, echeanceTexte, heure, heureDuConflit, jourCourt, jourNomme,
@@ -213,6 +218,7 @@ function PuceChamp({ nom, valeur, vide = false, ouvert, onBasculer, idErreur, er
 function CheckList({ tache, onChange, onErreur }) {
   const [nouveau, setNouveau] = useState('')
   const points = tache.elements_checklist ?? []
+  const connus = useRef(new Map())
   const coupure = useRef(false) // T5 : le message affiché vient d'une coupure, le retour du réseau l'efface
   const reussi = () => { coupure.current = false; signalerEcrite(); onErreur('checklist', '') }
   const refuse = (err, message) => { coupure.current = !err?.response; onErreur('checklist', message) }
@@ -236,14 +242,24 @@ function CheckList({ tache, onChange, onErreur }) {
     }
   }
   const basculer = async (point, fait) => {
-    onChange(points.map((p) => (p.id === point.id ? { ...p, fait } : p)))
+    const poser = (valeur) => onChange((liste) => liste.map((p) => (p.id === point.id ? { ...p, fait: valeur } : p)))
+    // l'état connu du serveur avant les gestes en cours sur ce point : c'est lui qu'un refus remet, jamais un geste refusé
+    const suivi = connus.current.get(point.id) ?? { fait: Boolean(point.fait), enCours: 0 }
+    suivi.enCours += 1
+    connus.current.set(point.id, suivi)
+    poser(fait)
     try {
-      await modifierPoint(point.id, { fait })
-      reussi()
+      const { data } = await cocherPoint(tache, point, fait, points)
+      suivi.fait = fait
+      if (data?.enFile) onErreur('checklist', '')
+      else reussi()
     } catch (err) {
-      onChange(points)
+      if (suivi.enCours === 1) poser(suivi.fait) // un geste plus récent attend encore : c'est lui que l'écran montre
       refuse(err, frenchError(err))
       throw err
+    } finally {
+      suivi.enCours -= 1
+      if (suivi.enCours === 0) connus.current.delete(point.id)
     }
   }
   const retirer = async (point) => {
@@ -349,6 +365,21 @@ function ChampTitre({ valeur, invalide, onTaper, onQuitter }) {
   )
 }
 
+/** PT-19 — la check-list gardée sur l'appareil, sans réseau : elle se coche (fondateur, 02/01/2027), rien ne s'y ajoute. */
+function PointsGardes({ points, onBasculer }) {
+  if (points.length === 0) return <p className="aide-champ">Aucun point.</p>
+  return (
+    <ul className="fiche-checklist" aria-label="Check-list">
+      {points.map((p) => (
+        <li key={p.id} className={p.fait ? 'point-liste fait' : 'point-liste'}>
+          <CaseRonde coche={p.fait} libelle={`${p.fait ? 'Rouvrir' : 'Fait'} : ${p.libelle}`} onBasculer={(suivant) => onBasculer(p, suivant)} />
+          <span className="libelle" dir="auto">{p.libelle}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), section, focus }) {
   // R3-061 — la fiche s'ouvre sur l'aperçu de la ligne (titre, Quand, projet, priorité, ★, version) : lisible et
   // modifiable à la première image ; notes, check-list et « Plus » ont leur place réservée jusqu'à la lecture
@@ -370,6 +401,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   const montee = useRef(true) // critique serveur n° 7 : la fiche peut-elle encore dire un refus sous son champ ?
   useEffect(() => { montee.current = true; return () => { montee.current = false } }, [])
   const { societe, compte } = useCompte()
+  const { userId, societe: societeTaches } = useCompteTaches()
   const cleBrouillon = useRef(cleBrouillonFiche(societe, compte, id))
   useEffect(() => { cleBrouillon.current = cleBrouillonFiche(societe, compte, id) })
   // R2-050 — au bureau, le panneau reste ouvert quand on touche une autre ligne : la fiche change de tâche sans se
@@ -382,16 +414,20 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   }
 
   // lecture (et relecture après un « Annuler ») : la réponse n'est gardée que pour la fiche encore ouverte
-  const charger = useCallback(() => lireTache(id)
-    .then((r) => {
+  const charger = useCallback(() => Promise.all([lireTache(id), pointsEnAttente()])
+    .then(([r, attente]) => {
       if (courant.current !== id) return
-      setTache(garderLaPlusRecente(r.data)); setEchec('')
+      // un point coché sans réseau et pas encore arrivé reste coché à l'écran
+      setTache(garderLaPlusRecente(estComplete(r.data)
+        ? { ...r.data, elements_checklist: avecPointsEnAttente(r.data.elements_checklist, attente) } : r.data)); setEchec('')
       setReport({ id, depart: departReport(r.data?.jour_prevu, aujourdhui), jour: r.data?.prochain_jour_ouvre ?? null })
     })
     .catch((err) => { if (courant.current === id) setEchec(classerErreur(err).code === 'introuvable' ? 'Introuvable.' : frenchError(err)) })
     .finally(() => { if (courant.current === id) setChargement(false) }), [id, aujourdhui])
 
   useEffect(() => { courant.current = id; charger() }, [id, charger])
+  // la file vient d'être rejouée : la fiche ouverte montre ce que le serveur a (un point retiré ailleurs disparaît)
+  useApresCreation(useCallback((detail) => { if (detail.rejeu) charger() }, [charger]))
   // TT-44 — le jour prévu a changé au-delà d'aujourd'hui : le jour servi ne vaut plus, on relit (jamais recalculé ici)
   const depart = departReport(tache?.jour_prevu, aujourdhui)
   const jourPerime = !!tache && report?.id === id && report.depart !== depart
@@ -487,10 +523,11 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
     return tour
   }, [erreur, appliquer, charger])
 
-  const annulable = (message, geste) => proposerAnnuler({
+  const toastDe = (message, geste) => ({
     message,
     onAnnuler: geste ? async () => { await annulerGeste(geste); setAvertissements([]); signalerEcrite(); await charger() } : undefined,
   })
+  const annulable = (message, geste) => proposerAnnuler(toastDe(message, geste))
 
   // Critique serveur n° 7 — un refus au champ (400, ou 409 d'ÉTAT : heure sans échéance, sous-tâche non déplaçable, boucle
   // de blocage) se dit SOUS son champ de la fiche, sans toast par-dessus ; une écriture partie au démontage (la fiche
@@ -510,8 +547,11 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   }
 
   const planifier = async (quand) => {
+    const avant = tache
     const r = await ecrire((lock) => planifierOuEnfiler({ ...tache, id }, quand, lock, aujourdhui), 'quand')
-    if (r && !r.data?.enFile) annulable(quand.quelque_jour ? 'Plus tard' : `Prévue ${jourCourt(quand.jour_prevu, aujourdhui) || 'sans jour'}`, r.geste)
+    if (!r || r.data?.enFile) return
+    const toast = toastDe(quand.quelque_jour ? 'Plus tard' : `Prévue ${jourCourt(quand.jour_prevu, aujourdhui) || 'sans jour'}`, r.geste)
+    if (!demanderSerie({ tache: r.data?.tache, avant, toast, apres: appliquer })) proposerAnnuler(toast)
   }
   const reporter = async (jour) => {
     const quand = { jour_prevu: jour, moment: '', quelque_jour: false }
@@ -579,8 +619,17 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   const rappelPose = phraseRappel(tache?.rappels, aujourdhui)
   const titre = saisie.titre ?? tache?.titre ?? ''
   const notes = saisie.notes ?? tache?.notes ?? ''
-  const points = tache?.elements_checklist ?? []
   const complete = estComplete(tache)
+  // PT-19 — la fiche lue garde ses notes et sa check-list sur l'appareil ; sans réseau, elle les montre
+  useEffect(() => { if (complete) retenirDetail(userId, societeTaches, tache) }, [complete, tache, userId, societeTaches])
+  const [, relireGarde] = useReducer((n) => n + 1, 0)
+  const garde = complete || (enLigne && (!echec || echec === 'Introuvable.')) ? null : lireDetail(userId, societeTaches, id)
+  const points = (complete ? tache.elements_checklist : garde?.points) ?? []
+  const basculerGarde = async (point, fait) => {
+    await cocherPoint(tache, point, fait, garde.points)
+    cocherPointGarde(userId, societeTaches, tache.id, point.id, fait)
+    relireGarde()
+  }
   // ouverte sans réseau, la fiche se lit d'elle-même à son retour
   useEffect(() => { if (enLigne && echec && !complete) charger() }, [enLigne]) // eslint-disable-line react-hooks/exhaustive-deps -- au retour du réseau seulement
 
@@ -717,7 +766,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
         ) : null}
         {echec && !complete ? (enLigne
           ? <p className="erreur-champ" role="alert">{echec}</p>
-          : <p className="apercu-note" role="status">{tache ? SUITE_HORS_LIGNE : FICHE_HORS_LIGNE}</p>) : null}
+          : <p className="apercu-note" role="status">{!tache ? FICHE_HORS_LIGNE : garde ? `Hors ligne : notes et check-list lues ${garde.jour === aujourdhui ? '' : `${jourCourt(garde.jour, aujourdhui)} `}à ${garde.heure}.` : SUITE_HORS_LIGNE}</p>) : null}
         {tache ? (
           <div className="fiche-corps">
             {conflit ? <BandeauConflit heure={heureDuConflit(conflit.actuel)} onGarder={garderLaMienne} onPrendre={prendreLautre} /> : null}
@@ -860,24 +909,25 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
                 value={notes}
                 onChange={(e) => taper('notes', e.target.value)}
                 onBlur={() => enregistrerTexte('notes')}
-              /> : <Squelette nom="notes" />}
+              /> : garde ? <p className="fiche-note-lue" dir="auto">{garde.notes || 'Aucune note.'}</p> : <Squelette nom="notes" />}
               <Erreur message={erreurs.notes} />
             </div>
 
             <div className="fiche-section">
               <p className="fiche-label">
                 <span>Check-list</span>
-                {complete && points.length > 0 ? <span className="compte chiffres">{`${points.filter((p) => p.fait).length}/${points.length}`}</span> : null}
-                {!complete && tache.checklist?.total > 0 ? <span className="compte chiffres">{`${tache.checklist.faits}/${tache.checklist.total}`}</span> : null}
+                {(complete || garde) && points.length > 0 ? <span className="compte chiffres">{`${points.filter((p) => p.fait).length}/${points.length}`}</span> : null}
+                {!complete && !garde && tache.checklist?.total > 0 ? <span className="compte chiffres">{`${tache.checklist.faits}/${tache.checklist.total}`}</span> : null}
               </p>
               {complete ? (
                 <CheckList
                   key={tache.id}
                   tache={tache}
-                  onChange={(liste) => (liste ? setTache((t) => ({ ...t, elements_checklist: liste })) : charger())}
+                  onChange={(liste) => (liste
+                    ? setTache((t) => ({ ...t, elements_checklist: typeof liste === 'function' ? liste(t.elements_checklist ?? []) : liste })) : charger())}
                   onErreur={erreur}
                 />
-              ) : <Squelette nom="checklist" lignes={(tache.checklist?.total ?? 0) + 1} />}
+              ) : garde ? <PointsGardes points={points} onBasculer={basculerGarde} /> : <Squelette nom="checklist" lignes={(tache.checklist?.total ?? 0) + 1} />}
               <Erreur message={erreurs.checklist} />
             </div>
 

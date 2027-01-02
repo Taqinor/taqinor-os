@@ -8,11 +8,28 @@ const PORTEES = [ // ordre de `core/scoping.py::record_scope_for`
   ['records_scope_equipe', 'Ses dossiers, ceux de son équipe et ceux des personnes encadrées'],
   ['records_scope_soi', 'Ses dossiers, et ceux des personnes encadrées'],
 ]
+/* Chaque donnée sensible du registre (`ELEVATED_PERMISSIONS`, coordonnées, paie) est nommée quand le rôle
+   la porte. `true` : dite aussi quand il ne la porte pas. */
 const SENSIBLES = [
-  ['prix_vente_voir', 'Les prix de vente'],
-  ['client_pii_voir', 'Les coordonnées des clients'],
-  ['prix_achat_voir', 'Les prix d\'achat et les marges'],
-  ['salaires_voir', 'Les salaires'],
+  ['prix_vente_voir', 'Les prix de vente', true],
+  ['client_pii_voir', 'Les coordonnées des clients', true],
+  ['prix_achat_voir', 'Les prix d\'achat et les marges', true],
+  ['marge_voir', 'L\'indicateur de marge'],
+  ['cpq_marge_voir', 'La marge des offres'],
+  ['ao_rentabilite_voir', 'Le coût et le bénéfice des appels d\'offres'],
+  ['cout_non_qualite_voir', 'Le coût des défauts de qualité'],
+  ['salaires_voir', 'Les salaires', true],
+  ['paie_voir', 'Les bulletins de paie'],
+  ['journal_activite_voir', 'Le journal d\'activité de chacun'],
+]
+/** REP-2 (décidé le 02/01/2027) — « Lecture seule » les laisse décochés : prix d'achat, marges,
+   salaires, paie, journal se cochent un par un, exprès (les exports aussi : ils ne sont pas une lecture). */
+const LECTURE_ORDINAIRE = ['prix_vente_voir', 'client_pii_voir']
+export const estSensible = (code) => !LECTURE_ORDINAIRE.includes(code) && SENSIBLES.some(([c]) => c === code)
+const EXPORTS = [
+  ['crm_export', 'clients'], ['ventes_export', 'devis et factures'], ['installation_export', 'chantiers'],
+  ['stock_export', 'stock'], ['sav_export', 'tickets'], ['reporting_export', 'rapports'],
+  ['adminops_config_package_exporter', 'configuration'],
 ]
 /* Les gestes qui comptent : dits s'ils sont permis, dits aussi s'ils manquent. */
 const GESTES = [
@@ -50,9 +67,9 @@ export function roleEnClair(role) {
   const jamais = []
   const dits = new Set()
   if (agit.length + lit.length > 0) voit.push(porteeDuRole(droits)?.[1] ?? 'Tous les dossiers de la société')
-  for (const [code, nom] of SENSIBLES) {
+  for (const [code, nom, ditAbsent] of SENSIBLES) {
     if (droits.has(code)) voit.push(nom)
-    else jamais.push(nomDuDroit(code))
+    else if (ditAbsent) jamais.push(nomDuDroit(code))
   }
   if (lit.length) voit.push(`Sans rien y changer : ${enListe(lit)}`)
   for (const [codes, texte] of GESTES) {
@@ -65,6 +82,11 @@ export function roleEnClair(role) {
       jamais.push(...codes.filter((c) => !droits.has(c)).map(nomDuDroit))
     }
   }
+  if (droits.has('salaires_voir')) fait.push('Modifier les salaires')
+  if (droits.has('ged_gouvernance')) fait.push(nomDuDroit('ged_gouvernance'))
+  const exports = EXPORTS.filter(([code]) => droits.has(code)).map(([, nom]) => nom)
+  if (exports.length) fait.push(`Emporter en fichier : ${enListe(exports)}`)
+  else jamais.push('Emporter des données en fichier')
   const reste = agit.filter((d) => !dits.has(d))
   if (reste.length) fait.push(`Travailler aussi dans : ${enListe(reste)}`)
   return { voit, fait, jamais }

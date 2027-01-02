@@ -65,6 +65,10 @@ def companies_for_user(user):
     home = getattr(user, 'company', None)
     if home is not None:
         ids[home.id] = home
+    attache = getattr(user, '_company_id_attache', None)
+    if attache is not None and attache not in ids:  # société active ailleurs : le retour chez soi
+        from authentication.models import Company
+        ids = {attache: Company.objects.get(pk=attache), **ids}
     try:
         for c in user.societes_autorisees.all():
             ids[c.id] = c

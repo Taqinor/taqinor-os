@@ -44,6 +44,9 @@ export function fermerToast() {
   if (etat.toast) poser({ toast: null })
 }
 
+/** Un poste partagé : le toast (un titre, « Annuler », « Réessayer ») et l'annonce partent avec le compte qui l'a fait naître. */
+if (typeof window !== 'undefined') window.addEventListener('taqinor:auth-logout', () => { fermerToast(); poser({ annonce: '' }) })
+
 /** Ferme le toast s'il dit encore `message` (« Partira dès le retour du réseau », une fois parti). */
 export function fermerToastSi(message) {
   if (etat.toast?.message === message) fermerToast()

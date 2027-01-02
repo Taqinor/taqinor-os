@@ -215,7 +215,8 @@ EFFETS.update({
     **{f'NotificationPreference.{c}': _NT + 'test_preference_par_canal_et_par_evenement'
        for c in ('event_type', 'in_app', 'email', 'push')},
     **{f'NotificationRoutingRule.{c}': _NT + 'test_regle_de_routage'
-       for c in ('event_type', 'target_role', 'target_user', 'enabled')},
+       for c in ('event_type', 'target_role', 'target_user',
+                 'target_company_role', 'enabled')},
     'WorkingHoursConfig.working_days': _NT + 'test_jours_ouvres_de_la_societe',
     'ApprovalReminderConfig.relance_days':
         NOTIF + 'tests_yevnt9_approval_reminders.'
@@ -692,6 +693,13 @@ class NotificationsTests(_Gele):
             regle.target_role = palier
             regle.save()
             self.assertEqual(destinataires(), {attendu})
+        metier = _modele('roles', 'Role').objects.create(
+            company=self.company, nom='Magasinier', permissions=[])
+        vendeur.role = metier
+        vendeur.save()
+        regle.target_role, regle.target_company_role = None, metier
+        regle.save()
+        self.assertEqual(destinataires(), {vendeur})
 
     def test_jours_ouvres_de_la_societe(self):
         calendrier = _mod(NOTIF + 'calendar_utils')
