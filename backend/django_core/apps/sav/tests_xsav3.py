@@ -247,7 +247,7 @@ class MainOeuvreAChiffrerTest(TestCase):
             self.assertEqual(ligne['designation'], "Main-d'œuvre — à chiffrer")
 
     def test_main_oeuvre_decidee_couverte_rien_a_chiffrer(self):
-        from apps.sav.couverture import ajouter_decision
+        from apps.sav.couverture_journal import ajouter_decision
         from apps.sav.pieces_ticket import main_oeuvre_couverte
 
         ajouter_decision(self.ticket, self.user, ligne='main_oeuvre',

@@ -42,7 +42,7 @@ ClotureTel, Equipement, D2, D17) et a transmis ses réponses ; elles n'ont pas �
 
 | N° | Réponse |
 |---|---|
-| D1 | (1) Brouillon WhatsApp envoyé d'un clic. **Le texte n'est pas encore validé : réglage vide, rien n'est proposé tant qu'il est vide** |
+| D1 | (1) Brouillon WhatsApp envoyé d'un clic. Texte choisi par Reda le 02/01/2027 dans la fenêtre du poste (« Short, with the number »), valeur par défaut du réglage : « Bonjour, nous avons bien reçu votre demande. Votre numéro de suivi : {numéro}. Vous pouvez suivre son avancement ici : {lien}. TAQINOR ». Aucun délai promis. Le nom de la société vient de son profil |
 | D2 | (1) Étapes, date, raison d'une attente, notre téléphone ; lien éteint 90 jours après la clôture ; page du QR : type d'appareil seulement ; rien de promis sur la garantie |
 | D3 | (1) Calculée ; un responsable lève « à confirmer », avec un motif |
 | D4 | (1) Réglage vide, rempli avec les papiers du distributeur ; rien de prérempli depuis le web |
@@ -56,4 +56,4 @@ ClotureTel, Equipement, D2, D17) et a transmis ses réponses ; elles n'ont pas �
 
 ## Ce que le fondateur seul peut fournir
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (Huawei, Deye, autres marques posées). Rien ne les remplace (D4).
-- Le texte validé du message « demande reçue » (D1), si l'option 1 est prise.
+- Le texte des quatre autres messages : demande rouverte, rendez-vous posé, déplacé, annulé (D18).

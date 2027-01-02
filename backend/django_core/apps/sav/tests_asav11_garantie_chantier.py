@@ -60,6 +60,56 @@ class GarantieChantierTests(TestCase):
         ticket.refresh_from_db()
         self.assertIsNone(ticket.facture_id_ext)
 
+    def test_decision_leve_garantie_de_chantier(self):
+        """D3 — les lignes décidées par un responsable remplacent « garantie
+        de chantier à confirmer » ; rien de décidé : même refus qu'avant."""
+        chantier = self._chantier('CHT-A11-D', 3, 24)
+        produit = Produit.objects.create(
+            company=self.company, nom='Câble', sku='CAB-A11',
+            prix_achat=0, prix_vente=Decimal('100'))
+        base = '/api/django/sav/tickets'
+        confirmer = 'Garantie de chantier à confirmer avant de facturer.'
+        tout_payant = {'materiel': 'payant', 'main_oeuvre': 'payant',
+                       'deplacement': 'payant'}
+        for i, (porte, heures, decisions, code, detail) in enumerate((
+                ('facturer', 0, {}, 409, confirmer),
+                ('creer-devis', 0, {}, 409, confirmer),
+                ('facturer', 2, tout_payant, 201, ''),
+                ('facturer', 0, {'materiel': 'payant'}, 201, ''),
+                ('facturer', 0, {'materiel': 'couvert'}, 201, ''),
+                ('creer-devis', 0, tout_payant, 201, ''),
+                ('facturer', 2, {'materiel': 'payant'}, 409,
+                 f"{confirmer} Reste à décider : Main-d'œuvre."),
+                ('creer-devis', 0, {'materiel': 'couvert',
+                                    'main_oeuvre': 'couvert'}, 409, None),
+                ('facturer', 2, {'materiel': 'couvert',
+                                 'main_oeuvre': 'payant'}, 409, None))):
+            ticket = self._ticket(f'SAV-A11-D{i}', chantier,
+                                  heures_main_oeuvre=Decimal(heures))
+            PieceConsommee.objects.create(
+                company=self.company, ticket=ticket, produit=produit,
+                quantite=Decimal('1'), created_by=self.user)
+            for ligne, verdict in decisions.items():
+                r = self.api.post(
+                    f'{base}/{ticket.pk}/couverture/decider/',
+                    {'ligne': ligne, 'verdict': verdict, 'motif': 'Accord'},
+                    format='json')
+                self.assertEqual(r.status_code, 200, r.content)
+            r = self.api.post(f'{base}/{ticket.pk}/{porte}/', {},
+                              format='json')
+            self.assertEqual(r.status_code, code, (i, r.content))
+            if code == 409:
+                if detail is None:
+                    self.assertNotIn(confirmer, r.data['detail'])
+                else:
+                    self.assertEqual(r.data['detail'], detail)
+            elif porte == 'facturer':
+                self.assertEqual(r.data['sous_garantie'],
+                                 decisions['materiel'] == 'couvert')
+            ticket.refresh_from_db()
+            self.assertEqual(ticket.couverture,
+                             Ticket.Couverture.A_DETERMINER)
+
     def test_pose_plus_longue_que_legale(self):
         # Réceptionné il y a 18 mois, garantie de pose 24 mois : encore couvert.
         ticket = self._ticket('SAV-A11-2', self._chantier('CHT-A11-2', 18, 24))
@@ -96,6 +146,12 @@ class GarantieChantierTests(TestCase):
             self.assertEqual(r.data['sous_garantie_effectif'], 'a_determiner')
             self.assertEqual(r.data['sous_garantie_effectif_display'],
                              'À confirmer (garantie de chantier)')
+        Ticket.objects.filter(pk=recent.pk).update(couverture_decisions=[
+            {'ligne': 'materiel', 'verdict': 'payant', 'motif': 'Accord'}])
+        r = self.api.get(f'/api/django/sav/tickets/{recent.pk}/')
+        self.assertEqual(r.data['sous_garantie_effectif_display'],
+                         'Décidé, voir « Qui paie ? »')
+        Ticket.objects.filter(pk=recent.pk).update(couverture_decisions=[])
         r = self.api.post(f'/api/django/sav/tickets/{recent.pk}/facturer/',
                           {}, format='json')
         self.assertEqual(r.status_code, 409, r.content)

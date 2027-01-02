@@ -45,7 +45,7 @@ interdit ; « Ma file » ouvre le bon ticket ; commentaires faux corrigés.
 
 | Réponse | À l'écran | Éteint ou vide tant que |
 |---|---|---|
-| D1, D18 | Brouillon WhatsApp proposé (demande reçue, rouverte, rendez-vous posé, déplacé, annulé) ; repris depuis « Suivi client » s'il était retenu la nuit | Reda n'a pas écrit les textes : Paramètres SAV, « Messages au client » |
+| D1, D18 | Brouillon WhatsApp proposé, ouvert d'un clic ; repris depuis « Suivi client » s'il était retenu la nuit. « Demande reçue » : texte choisi par Reda, par défaut | les quatre autres textes ne sont pas écrits : Paramètres SAV, « Messages au client » |
 | D2 | Page publique : étapes datées, raison d'une attente, prochaine date, téléphone ; lien éteint 90 jours après la clôture ; QR : type d'appareil seul | |
 | D3, D17 | « Qui paie ? » en trois lignes, décidé par un responsable avec un motif ; deux dates de garantie | |
 | D4 | Retour au fabricant : étapes, pièces attendues, échéances, relance | les papiers du distributeur ne sont pas saisis |
@@ -95,44 +95,56 @@ Base de test : tables créées depuis les modèles, sans jouer les migrations. L
 Joués sur `main` et sur le lot 2 : `ux-bulk-edit-undo`, `asav`, `asav2`, `asav5`, `apub2`, `adrg3`, `aerr5` ; et, pour les
 tickets, `acsv`, `aerr`, `aerr7`, `aerr8`, `adrg9`. Sur le lot 2 : `aerr4`, `aerr15`, `amon`. Ils ont trouvé trois vrais défauts, corrigés : comptes par statut
 absents à 1280 px, deux boutons « Plus » confondus, libellés de la décision non reliés à leur champ.
-- Rouges sur `main` aussi, donc pas de ce lot : AERR25, P114.10, P121.1, P122.1 (ses dates tombent en 2026 alors que le
-  quota se compte en 2027), ADRG34, ADRG35, ADRG36, ADRG39 ; ACSV114 et ACSV115 se bloquent au rechargement des deux côtés ;
-  AERR58, AERR59, AERR65 et AERR128 (autres modules), rejoués sur `main` : mêmes échecs.
+- Rouges sur `main` aussi, donc pas de ce lot : AERR25, P114.10, P121.1, P122.1, ADRG34, ADRG35, ADRG36, ADRG39,
+  AERR58, AERR59, AERR65, AERR128 ; ACSV114 et ACSV115 se bloquent au rechargement des deux côtés.
 - À rejouer par le poste : `apdf`, qui demande Docker et des devis de sa base (rouge ici faute de ces données).
 
-### Relecture finale du lot 2 par un critique séparé
-Un défaut sérieux, deux moyens, deux mineurs : tous corrigés et testés. Le sérieux : une clôture pouvait passer avant que
-ses pièces soient enregistrées ; elles partent maintenant d'abord, et un échec bloque la clôture.
+### Relectures par un critique séparé
+Lot 2 : 1 défaut sérieux, 2 moyens, 2 mineurs, tous corrigés. Lot 3 : 17 constats, dont 4 sérieux (clôture et facture qui
+ignoraient « qui paie ? », montants lus par un technicien, dernier message au client faux) ; 16 corrigés avec un essai
+chacun, 1 laissé à trancher (portée des contrats, plus bas). Les correctifs n'ont pas eu de deuxième critique.
 
 ### Non vérifié
 - Sélecteur de date natif d'un vrai téléphone ; vrai volume de données (la démonstration a 10 tickets).
 - Production non lue : tickets par mois et par canal, part sans chantier, part en retard.
 - Règle d'arrêt de la recherche : voir `recherche/SYNTHESE-RECHERCHE.md` (contre-vérifiée par une autre session).
 
-### Lenteurs mesurées, non corrigées
-- Chaque ticket en pause coûte 2 requêtes de plus sur la liste (`models.py`, calcul du délai) ; plus ancien que la branche.
-- Chaque fiche ouverte lit tous les chantiers, faute de filtre par client côté Chantiers.
-- La vue « en retard » prend 0,69 s avec 2 500 tickets.
-
 ### Limites connues du lot 2
-- La date de tournée posée en lot ne laisse pas de ligne dans l'historique (l'action d'un seul ticket non plus).
-- Les comptes s'affichent par leur identifiant, comme partout dans l'ERP.
-- « Qui détient l'accès » à la supervision : aucune donnée en base, donc non affiché.
-- Le serveur ne vérifie pas que l'appareil choisi appartient au chantier choisi (l'écran, si).
+- La date de tournée ne laisse pas de ligne dans l'historique ; le serveur ne vérifie pas que l'appareil est du chantier.
+- Chaque ticket en pause coûte 2 requêtes de plus ; chaque fiche lit tous les chantiers ; « en retard » : 0,69 s à 2 500 tickets.
 
 ### Limites connues du lot 3
 - Brouillon de clôture : photos et pièces ne survivent pas à un rechargement, le reste si.
 - Un ticket créé par l'API publique n'est pas affecté automatiquement.
 - Contrat sans quota : la couverture reste « à confirmer », exprès, alors que le modèle dit « illimité ».
 - La trace d'une alarme résolue à la clôture n'est que dans l'historique du ticket.
+- La facture automatique ne porte jamais le déplacement, et une facture faite à la main ne se relie pas au ticket : un
+  responsable clôt alors « sans facture » en écrivant son numéro.
 - **À trancher** : un technicien limité à son équipe lit tous les contrats et retours de la société (sans prix), alors
   que la fiche de l'appareil du même chantier lui est fermée. D8 ne dit pas la portée ; laissé ouvert.
+
+### Gestes à jouer à l'écran par le poste (1440, puis 375 pour T)
+Comptes : responsable (R), technicien sans prix (T). Chaque geste : relire après rechargement.
+1. R, nouveau ticket, en journée : le message « demande reçue » s'ouvre avec le texte, le numéro et un lien qui marche.
+   Ouvrir WhatsApp : la trace est dans l'historique, et le message n'est plus proposé. La nuit : il se reprend dans « Suivi client ».
+2. R, ticket « Nouveau » : technicien, « Demain », « Mettre à jour ».
+3. R, « On attend : Fabricant » avec une date, puis « Réponse du fabricant reçue » ; la liste annonce la relance.
+4. R, « Décider la couverture » : main-d'œuvre « payant » sous garantie ; clôturer sans facture est refusé, avec quoi faire.
+   Tout « couvert » : la clôture passe. T ne peut pas décider et ne lit aucun montant.
+5. R, « Appareil du client » : emporter, reçu de prise, rendre, reçu de retour (ouvrir les deux PDF).
+6. R, « Réglé à distance » depuis « Nouveau » ; la page publique n'annonce aucune intervention.
+7. T, clôture au téléphone : recharger au milieu, le brouillon revient ; couper le réseau, l'état de chaque envoi est dit.
+8. R, clôture d'un ticket né d'une alarme : la case est décochée ; cochée, l'alarme devient « résolue ».
+9. R, « Garanties fournisseur », « Dossier » : facture cochée, accord, pièce reçue, ancienne pièce renvoyée, relance.
+10. T, contrats, retours et équipement du chantier de son ticket : lisibles, sans prix ; il ajoute un relevé et un arrêt.
+11. Page publique d'un ticket ouvert, en attente, résolu ; page du QR : type d'appareil seul.
+Joués ici sur la base de démonstration, compte administrateur à 1440 : 3, 4 (couvert seulement), 5, 6 (sans la page publique), 8, 9.
 
 ### Ce qui attend le poste, dans l'ordre
 1. Lot 1 : rouvrir la PR à son tour, laisser la CI juger.
 2. Lot 2 : rejouer les trois gestes du tableau à 1440 et 375 sur l'ERP d'essai, regarder chaque écran à côté de sa
    maquette (`maquettes/`), appliquer les correctifs, puis PR.
-3. Lot 3 : rejouer à l'écran les gestes du tableau « Lot 3 », la migration `0078` sur une vraie base, puis PR.
+3. Lot 3 : jouer les gestes ci-dessous, la migration `0078` sur une vraie base, puis PR.
 4. Déposer ces lignes dans le plan de leur propriétaire (les claims sont refusées à une session cloud, erreur 403) :
    - CRM : la recherche de client ne cherche que par nom et ICE ; ajouter le téléphone (06…, +212…, avec espaces).
    - Records (`views.py`, `services.py`) : des lignes de « Ma file » mènent à `/sav` sans le numéro du ticket.
@@ -146,7 +158,7 @@ ses pièces soient enregistrées ; elles partent maintenant d'abord, et un éche
 5. Branche `l5-sav/a-prouver` : tout est repris dans les lots 2 et 3, elle peut être effacée par le poste.
 
 ### Ce qui attend le fondateur
-- Écrire ses cinq textes « Messages au client » (rien ne part avant).
+- Les quatre autres textes « Messages au client » : rouverte, rendez-vous posé, déplacé, annulé.
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (D4).
 - Les points de la fiche d'entretien, avec son technicien (D6).
 

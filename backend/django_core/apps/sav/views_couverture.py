@@ -18,8 +18,9 @@ from core.parseurs import PARSEURS_JSON
 from core.texte_libre import ecrire, lecture
 
 from .couverture import (
-    A_CONFIRMER, COUVERT, LIGNES, PAYANT, ajouter_decision,
+    A_CONFIRMER, COUVERT, LIGNES, PAYANT, avertissement_facture,
     couverture_equipement, couverture_ticket)
+from .couverture_journal import ajouter_decision
 from .garantie_fabricant import deux_garanties, saisir_garantie_fabricant
 from .models import Equipement, Ticket
 from .regles_vues import portee_du_parc
@@ -43,6 +44,9 @@ _REPONSE = inline_serializer('Couverture', {
     }, allow_null=True),
     'lignes': _LIGNE,
     'peut_decider': serializers.BooleanField(),
+    'avertissement': serializers.CharField(
+        allow_blank=True, help_text='Après une décision : la facture du '
+        'ticket existe déjà et dit le contraire. Vide sinon.'),
 })
 
 
@@ -119,13 +123,16 @@ def _enregistrer(request, objet, date_reference):
     saisie.is_valid(raise_exception=True)
     ajouter_decision(objet, request.user, **saisie.validated_data)
     objet.refresh_from_db()
+    return saisie.validated_data
 
 
-def _reponse(request, donnees, code, ecrivable=True):
+def _reponse(request, donnees, code, ecrivable=True, avertissement=''):
     """``peut_decider`` dit ce que la route d'écriture acceptera."""
     droit = HasPermissionOrLegacy(code)().has_permission(request, None)
-    return Response(lecture({**donnees, 'peut_decider': bool(
-        ecrivable and droit and _palier_responsable(request.user))},
+    return Response(lecture({
+        **donnees, 'avertissement': avertissement,
+        'peut_decider': bool(
+            ecrivable and droit and _palier_responsable(request.user))},
         request.user))
 
 
@@ -160,8 +167,11 @@ def couverture_de_l_equipement(request, pk):
 @permission_classes([_PalierResponsable, HasPermissionOrLegacy('sav_gerer')])
 def decider_couverture_du_ticket(request, pk):
     ticket = _ticket_ou_404(request, pk)
-    _enregistrer(request, ticket, ticket.date_reference_couverture)
-    return _reponse(request, couverture_ticket(ticket), 'sav_gerer')
+    decision = _enregistrer(request, ticket, ticket.date_reference_couverture)
+    return _reponse(
+        request, couverture_ticket(ticket), 'sav_gerer',
+        avertissement=avertissement_facture(
+            ticket, decision['ligne'], decision['verdict']))
 
 
 @extend_schema(request=_DecisionSerializer, responses=_REPONSE)

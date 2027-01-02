@@ -348,6 +348,23 @@ describe('EquipementDetail — D3 / XS-F9 « Qui paie ? »', () => {
     expect(savApi.deciderEquipementCouverture).not.toHaveBeenCalled()
   })
 
+  it('facture déjà faite : l’avertissement du serveur reste à l’écran après la décision', async () => {
+    const TEXTE = 'La facture FAC-7 existe déjà sur ce ticket et fait payer la main-d’œuvre.'
+    sert(couverture({ peut_decider: true, avertissement: '' }))
+    savApi.deciderTicketCouverture.mockResolvedValueOnce(
+      { data: couverture({ peut_decider: true, avertissement: TEXTE }) })
+    monterFiche()
+    fireEvent.click(await screen.findByRole('button', { name: 'Décider la couverture' }))
+    const boite = await screen.findByRole('dialog', { name: 'Décider la couverture' })
+    expect(screen.queryByText(TEXTE)).toBeNull()
+    fireEvent.click(within(boite).getByRole('radio', { name: /^Couvert/ }))
+    fireEvent.change(within(boite).getByLabelText('Motif (obligatoire)'), { target: { value: 'Geste' } })
+    fireEvent.click(within(boite).getByRole('button', { name: 'Enregistrer la décision' }))
+    expect(await screen.findByText(TEXTE)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(TEXTE)
+    expect(screen.queryByRole('dialog', { name: 'Décider la couverture' })).toBeNull()
+  })
+
   it('sans ticket : décision sur l’équipement, et le refus du serveur est dit', async () => {
     sert(couverture({ peut_decider: true, ticket: null }))
     savApi.deciderEquipementCouverture.mockRejectedValueOnce(
