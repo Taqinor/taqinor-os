@@ -1121,8 +1121,7 @@ describe('recherche et noms lus à voix haute', () => {
     unmount()
   }
 
-  it('la recherche lit `accessor` de la colonne quand la ligne n’a pas ce champ, sinon la ligne', async () => {
-    await chercher('ville de rabat', 1)
+  it('la recherche lit l’`accessor` fourni par l’écran, sinon la ligne', async () => {
     await chercher('kasri', 1, { columns: [{ id: 'nom', header: 'Nom', accessor: () => 'autre' }, COLONNES[1]] })
     await chercher('fourni', 3, { accessor: () => 'fourni' })
   })

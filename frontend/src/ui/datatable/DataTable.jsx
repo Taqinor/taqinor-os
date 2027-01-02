@@ -321,7 +321,7 @@ export const DataTable = forwardRef(function DataTable(
     bulkEdit,
     bulkNote,
     viewBuilder,
-    accessor: accesseurFourni, // (row, id) => valeur cherchée, filtrée et triée ; défaut : `row[id]`, sinon l'accesseur de la colonne
+    accessor: accesseurFourni, // (row, id) => valeur cherchée, filtrée et triée ; défaut : `row[id]`
     rowLabel, // (row) => nom de la ligne, ajouté au nom de son menu d'actions
     rowActions, // (row) => [{ id, label, icon, onClick, destructive }] (max 3 + overflow)
     // VX43 — swipe-to-action sur les cartes mobiles (data-dt-cards) : maison,
@@ -458,13 +458,9 @@ export const DataTable = forwardRef(function DataTable(
   // AERR58 — une relecture (en cours ou ratée) ne vide jamais une liste affichée.
   const avecLignes = Array.isArray(data) && data.length > 0
   const squelettes = loading && !avecLignes
-  const accesseurDeRepli = useMemo(() => {
-    const parId = new Map(columns.map((c) => [c.id, c]))
-    return (row, id) => (row?.[id] !== undefined ? row[id] : parId.get(id)?.accessor?.(row))
-  }, [columns])
   const table = useDataTable({
     data, columns, getRowId, globalColumns,
-    accessor: accesseurFourni ?? accesseurDeRepli,
+    accessor: accesseurFourni,
     initialPageSize, initialView: savedViews?.[0]?.id ?? null,
     manualSorting, manualFiltering, manualPagination, rowCount, summary,
     persistToUrl, urlKey,
