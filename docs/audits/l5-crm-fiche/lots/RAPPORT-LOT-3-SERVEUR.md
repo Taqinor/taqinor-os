@@ -30,6 +30,10 @@ accepté, elle garde maintenant celle du devis. Un devis envoyé garde l'ancienn
 **Restes.** Un lead signé sans aucune conception rangée répond toujours « aucune » (le haut de fiche, lui, est juste). L'éditeur de devis lit la même route : sur un
 nouveau brouillon d'un lead signé, il part des chiffres du devis accepté jusqu'à son premier aperçu (lu dans le code, pas essayé à l'écran).
 
+**Contrôles sur `d430f908fe`, bases neuves.** CRM, reporting, installations, publicapi, roles, trash : 12 103 tests, 16 rouges, tous connus. `apps.ventes` : 12 861 tests,
+36 rouges, les mêmes qu'au passage précédent. Sans la correction, 2 des nouveaux tests tombent (la route « Conception »). Gardes : les 7 rouges connus. `lint-imports` : 24 contrats
+tenus. Fuzz non rejoué.
+
 ## Liste froide, `?page=` : rien à faire tenir avec `main`
 
 Le sélecteur de `main` est `etat_liste_froide(company, user)` : il n'accepte pas `page` et ne sert ni `dossiers_total` ni `page_suivante`. La version paginée est sur `suivi/ecran-d`
@@ -408,4 +412,4 @@ Texte à recopier tel quel :
 - `lint-imports` : 24 contrats tenus. `check_forme_code` : conforme. `makemigrations --check` : aucun changement. Schéma, contrats, CODEMAP et carte de l'assistant régénérés par les scripts.
 - Pas vérifié : rien n'a été joué sur l'ERP d'essai ni dans un navigateur.
 
-prêt pour refusion : 5c3770c513
+prêt pour refusion : d430f908fe
