@@ -44,6 +44,20 @@ def _refus_accolades_config(cfg):
             or _refus_accolades_config(cfg.get('action_config')))
 
 
+def _corps_activite_non_texte(action_type, cfg):
+    """Une note d'activité (sous-actions comprises) dont le corps n'est pas un
+    texte."""
+    if not isinstance(cfg, dict):
+        return False
+    if (action_type == ActionType.CREATE_ACTIVITY
+            and not isinstance(cfg.get('body'), (str, type(None)))):
+        return True
+    sous_actions = cfg.get('sous_actions')
+    return isinstance(sous_actions, list) and any(
+        _corps_activite_non_texte(s.get('action_type'), s.get('action_config'))
+        for s in sous_actions if isinstance(s, dict))
+
+
 #: APAR9 — message unique (création et modification d'un webhook entrant).
 WEBHOOK_REGLE_INCOMPATIBLE = (
     "Un webhook entrant ne s'attache qu'à une règle au déclencheur "
@@ -178,6 +192,13 @@ class AutomationRuleSerializer(SansClesArgentMixin, ChampsStrictsSansDecimalMixi
         accolade = _refus_accolades_config(attrs.get('action_config'))
         if accolade:
             raise ConflitEtat({'action_config': [accolade], 'detail': accolade})
+        if ({'action_type', 'action_config'} & attrs.keys()
+                and _corps_activite_non_texte(
+                    attrs.get('action_type', getattr(self.instance, 'action_type', None)),
+                    attrs.get('action_config', getattr(self.instance, 'action_config', None)))):
+            refus = ("Activité : la note doit être un texte, par exemple "
+                     "« Rappeler le client ».")
+            raise ConflitEtat({'action_config': [refus], 'detail': refus})
         trigger_type = attrs.get(
             'trigger_type', getattr(self.instance, 'trigger_type', None))
         if trigger_type != TriggerType.RECORD_STATE_CHANGE:

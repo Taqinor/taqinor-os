@@ -152,14 +152,19 @@ def _decrire_assign(source, instance, company, context):
 def _decrire_activite(source, instance, company, context):
     from . import actions
 
-    cfg = source.action_config or {}
-    corps = actions._substitute_variables(cfg.get('body') or '', context)
     # APAR25 — dérivé du même prédicat que ``actions._create_activity`` (plus
     # « Une activité serait créée. » inconditionnel).
     if instance is None or getattr(instance, 'pk', None) is None:
         return _effet(source.action_type,
                       'Aucune fiche cible : aucune activité ne serait créée.',
                       statut_prevu='noop')
+    corps, manquantes = actions.corps_activite(
+        source, instance, company, context)
+    if manquantes:
+        return _effet(source.action_type,
+                      actions.motif_variables(
+                          manquantes, 'aucune activité ne serait créée'),
+                      statut_prevu='skipped')
     return _effet(source.action_type,
                   'Une activité serait créée.', corps=corps,
                   statut_prevu='success')

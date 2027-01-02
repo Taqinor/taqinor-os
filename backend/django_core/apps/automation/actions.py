@@ -531,13 +531,27 @@ def _send_sms(rule, instance, company, context, user):
 
 # ── Activité / tâche, assignation, champ, ticket SAV ───────────────────────
 
+def corps_activite(source, instance, company, context):
+    """``(texte, mots_non_remplacés)`` de la note configurée. Un ancien corps
+    qui n'est pas un texte est laissé tel quel."""
+    corps = (source.action_config or {}).get('body') or ''
+    if not isinstance(corps, str):
+        return corps, []
+    return rendre_texte(corps, instance, company, context)
+
+
 def _create_activity(rule, instance, company, context, user):
     """Crée une entrée chatter sur un lead (le seul chatter générique
     disponible). Pour les autres modèles → no-op journalisé."""
-    body = (rule.action_config or {}).get('body') or rule.nom
     label = getattr(getattr(instance, '_meta', None), 'model_name', '')
     if instance is None or getattr(instance, 'pk', None) is None:
         return Status.NOOP, 'Aucune fiche cible : activité ignorée.'
+    # Mêmes ``{mot}`` et même refus qu'à l'envoi d'un e-mail.
+    body, manquantes = corps_activite(rule, instance, company, context)
+    if manquantes:
+        return Status.SKIPPED, motif_variables(
+            manquantes, 'activité non créée')
+    body = body or rule.nom
     if label != 'lead':
         # APAR25 — produit, contrat, équipement… : note sur le chatter
         # GÉNÉRIQUE de la fiche (``records``) au lieu d'un SUCCESS/NOOP sans
