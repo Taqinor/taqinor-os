@@ -219,6 +219,8 @@ const portailApi = {
     acceptationsDevis: {
       liste: (params) => api.get('/portail/acceptations-devis-portail/', { params }),
     },
+    // ACT-1 — ce que les clients font par leurs liens.
+    activiteClients: { liste: () => api.get('/portail/activite-clients/') },
     // BUR-5 — les virements que les clients disent avoir faits.
     virementsAnnonces: { liste: () => api.get('/portail/virements-annonces/') },
     paiementsFacture: {

@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5683, operations: 8591, components: 4461}
+counts: {paths: 5685, operations: 8593, components: 4463}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2688,6 +2688,7 @@ operations:
 - post /api/django/parametres/upload-signature/ -> django_parametres_upload_signature_create
 - get /api/django/portail/acceptations-devis-portail/ -> django_portail_acceptations_devis_portail_list
 - get /api/django/portail/acceptations-devis-portail/{id}/ -> django_portail_acceptations_devis_portail_retrieve
+- get /api/django/portail/activite-clients/ -> django_portail_activite_clients_list
 - get /api/django/portail/client/ma-consommation/ -> django_portail_client_ma_consommation_retrieve
 - get /api/django/portail/client/mes-donnees/export/ -> django_portail_client_mes_donnees_export_retrieve
 - get /api/django/portail/client/recherche/ -> django_portail_client_recherche_retrieve
@@ -7035,6 +7036,7 @@ operations:
 - post /api/v1/parametres/upload-signature/ -> v1_parametres_upload_signature_create
 - get /api/v1/portail/acceptations-devis-portail/ -> v1_portail_acceptations_devis_portail_list
 - get /api/v1/portail/acceptations-devis-portail/{id}/ -> v1_portail_acceptations_devis_portail_retrieve
+- get /api/v1/portail/activite-clients/ -> v1_portail_activite_clients_list
 - get /api/v1/portail/client/ma-consommation/ -> v1_portail_client_ma_consommation_retrieve
 - get /api/v1/portail/client/mes-donnees/export/ -> v1_portail_client_mes_donnees_export_retrieve
 - get /api/v1/portail/client/recherche/ -> v1_portail_client_recherche_retrieve
@@ -12042,6 +12044,8 @@ components:
 - GeofenceAlert
 - GesteChargerCorpsRequest
 - GesteChargerLigneRequest
+- GesteClientBureau
+- GesteEnum
 - GesteLieu
 - GesteRendreCorpsRequest
 - GesteRendreLigneEtatEnum

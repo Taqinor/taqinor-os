@@ -22,7 +22,7 @@ from authentication.models import CustomUser
 CONTRATS = pathlib.Path(__file__).parents[1] / 'contract_samples'
 ROLES_LIVRES = {**dict(CANONICAL_SYSTEM_ROLES), 'Responsable': RESPONSABLE_PERMISSIONS}
 P = '/api/django/portail/'
-LISTES = ('comptes-portail', 'liens-envoyes', 'virements-annonces', 'acceptations-devis-portail',
+LISTES = ('comptes-portail', 'liens-envoyes', 'activite-clients', 'virements-annonces', 'acceptations-devis-portail',
           'paiements-facture-portail', 'documents-client-portail', 'jalons-chantier-portail',
           'demandes-ticket-portail')
 
@@ -67,12 +67,12 @@ class BureauPortailTests(TestCase):
 
     def test_bur1_ce_que_chaque_role_lit(self):
         oui, non = 200, 403
-        self.assertEqual(self._codes('Directeur'), [oui] * 8)
-        self.assertEqual(self._codes('Responsable'), [oui] * 8)
+        self.assertEqual(self._codes('Directeur'), [oui] * 9)
+        self.assertEqual(self._codes('Responsable'), [oui] * 9)
         # Le chantier n'est pas dans ses droits : l'écran ne montre pas l'onglet des jalons.
-        self.assertEqual(self._codes('Commercial responsable'), [oui] * 6 + [non, oui])
+        self.assertEqual(self._codes('Commercial responsable'), [oui] * 7 + [non, oui])
         for nom in ('Commercial', 'Technicien'):
-            self.assertEqual(self._codes(nom), [non] * 8, nom)
+            self.assertEqual(self._codes(nom), [non] * 9, nom)
 
     def test_bur1_un_commercial_n_ecrit_rien_par_l_adresse(self):
         """L'écran lui est fermé ; le serveur répondait pourtant à ces gestes."""

@@ -155,3 +155,27 @@ class VirementsAnnoncesView(APIView):
     def get(self, request):
         from .avis_virement import pour_le_bureau
         return Response(pour_le_bureau(request.user.company, _clients_visibles(request.user)))
+
+
+_GESTE_CLIENT = inline_serializer('GesteClientBureau', {
+    'quand': serializers.DateTimeField(),
+    'geste': serializers.ChoiceField(choices=(
+        'lien_ouvert', 'document_ouvert', 'document_depose', 'virement_annonce',
+        'devis_refuse', 'devis_a_modifier', 'panne_signalee', 'message_sav')),
+    'client': serializers.IntegerField(),
+    'client_nom': serializers.CharField(),
+    'objet': serializers.CharField(),
+    'lien': serializers.CharField()}, many=True)
+
+
+class ActiviteClientsView(APIView):
+    """ACT-1 — ``GET portail/activite-clients/`` : ce que les clients ont fait par leurs
+    liens depuis 90 jours (contrat ``activite_clients.json``). Lecture seule."""
+    permission_classes = LienDossierClientView.permission_classes
+    permission_module = 'ventes'
+
+    @extend_schema(responses=_GESTE_CLIENT)
+    def get(self, request):
+        from .activite import du_bureau
+        sav = HasPermissionOrLegacy('sav_voir')().has_permission(request, self)
+        return Response(du_bureau(request.user.company, _clients_visibles(request.user), sav=sav))

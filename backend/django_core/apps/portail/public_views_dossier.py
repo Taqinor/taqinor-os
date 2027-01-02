@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 
 from core.conflit_etat import ConflitEtat
 
-from . import avis_virement, demande_dossier, lien_dossier, services
+from . import activite, avis_virement, demande_dossier, lien_dossier, services
 from .public_views import ThemePortailPublicThrottle
 from .views_avis_virement import VirementEffectueReponse, VirementEffectueRequete
 
@@ -97,6 +97,12 @@ class _PageDuLien(APIView):
         response['Cache-Control'] = 'no-store'
         return response
 
+    def _note(self, reponse, nom):
+        """ACT-1 — un document remis au client paraît dans son activité ; un échec, non."""
+        if reponse.status_code == status.HTTP_200_OK:
+            activite.noter_document(self.lien, nom)
+        return reponse
+
     def _facture(self, facture_id):
         from apps.ventes.selectors import facture_du_client_portail
         facture = facture_du_client_portail(self.lien.company, self.lien.client_id, facture_id)
@@ -137,7 +143,7 @@ class DossierFacturePdfView(_PageDuLien):
         facture = self._facture(facture_id)
         if facture.statut == 'annulee':
             raise NotFound('Introuvable.')
-        return _pdf(lambda: pdf_facture_portail(facture))
+        return self._note(_pdf(lambda: pdf_facture_portail(facture)), f'Facture {facture.reference}')
 
 
 class DossierDocumentView(_PageDuLien):
@@ -149,17 +155,18 @@ class DossierDocumentView(_PageDuLien):
         from apps.ventes import selectors_portail as ventes
         company, client_id = self.lien.company, self.lien.client_id
         if type_document == 'devis-signe':
-            signes = {d['id'] for d in ventes.devis_signes_du_client(company, client_id)}
+            signes = {d['id']: d for d in ventes.devis_signes_du_client(company, client_id)}
             if document_id in signes:
-                return _pdf(lambda: ventes.pdf_devis_signe(document_id, company))
+                return self._note(_pdf(lambda: ventes.pdf_devis_signe(document_id, company)),
+                                  f"Devis signé {signes[document_id]['reference']}")
         elif type_document == 'recu':
-            return _pdf(lambda: ventes.pdf_recu_du_client(company, client_id, document_id))
+            return self._note(_pdf(lambda: ventes.pdf_recu_du_client(company, client_id, document_id)),
+                              'Reçu de paiement')
         elif type_document == 'partage':
             return self._partage(company, client_id, document_id)
         raise NotFound('Introuvable.')
 
-    @staticmethod
-    def _partage(company, client_id, document_id):
+    def _partage(self, company, client_id, document_id):
         from apps.ged.selectors import document_partage_client_portail
 
         from .views_client import contenu_diffusable
@@ -172,7 +179,8 @@ class DossierDocumentView(_PageDuLien):
         if erreur:
             return _indisponible()
         # Un fichier déposé n'est jamais rendu dans la page : il se télécharge.
-        return _fichier(octets, version.filename or doc.nom or 'document', mime, 'attachment')
+        return self._note(_fichier(octets, version.filename or doc.nom or 'document', mime, 'attachment'),
+                          doc.nom or 'Document partagé')
 
 
 class DossierVirementView(_PageDuLien):
