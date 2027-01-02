@@ -412,3 +412,12 @@ export function resumePrestationsCi(postes) {
     texte: parties.length ? parties.join(' · ') : `${forfaits.length} prestations réglées`,
   }
 }
+
+// Traductions : le nom de chaque groupe, dans les mots de l'équipe. Un groupe neuf sans nom
+// ici garde son identifiant (un test le signale).
+export const NOMS_GROUPES = {
+  nav: 'Menu', title: 'Titres des pages', common: 'Boutons et mots communs',
+  lang: 'Choix de la langue', client: 'Fiche client', chantiers: 'Chantiers',
+  compta: 'Comptabilité', crm: 'Leads', parametres: 'Paramètres',
+  rh: 'Ressources humaines', sav: 'SAV', stock: 'Stock', ventes: 'Ventes',
+}

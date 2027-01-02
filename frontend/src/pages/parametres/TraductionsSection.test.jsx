@@ -15,9 +15,10 @@ vi.mock('../../api/parametresApi', () => ({
 }))
 
 import parametresApi from '../../api/parametresApi'
-import { I18nProvider } from '../../i18n'
+import { CATALOGS, I18nProvider } from '../../i18n'
 import { ThemeProvider } from '../../design/ThemeProvider'
 import TraductionsSection from './TraductionsSection'
+import { NOMS_GROUPES } from './peConstants'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
 
 const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
@@ -43,14 +44,23 @@ const renderSection = async (auth = ADMIN) => {
 }
 
 describe('N94 TraductionsSection', () => {
+  it('chaque groupe de textes a un nom français', () => {
+    const groupes = new Set(Object.keys(CATALOGS.fr).map((cle) => cle.split('.')[0]))
+    expect([...groupes].filter((g) => !NOMS_GROUPES[g])).toEqual([])
+  })
+
   it('se monte et charge les surcharges de la société', async () => {
     await renderSection()
     await waitFor(() =>
       expect(parametresApi.getTranslationOverrides).toHaveBeenCalled())
     // Le champ recherche et un groupe d'espace de noms sont rendus.
     expect(screen.getByLabelText('Rechercher une traduction')).toBeInTheDocument()
-    // Le groupe `common.*` doit exister (le catalogue contient common.save).
-    expect(screen.getByText('common.*')).toBeInTheDocument()
+    // Le groupe de common.save doit exister (le catalogue contient common.save).
+    const groupe = screen.getByText('Boutons et mots communs').closest('details')
+    expect(groupe.open).toBe(false)
+    // Chercher ouvre les groupes où le texte se trouve.
+    fireEvent.change(screen.getByLabelText('Rechercher une traduction'), { target: { value: 'Sauvegarder !' } })
+    expect(screen.getByText('Boutons et mots communs').closest('details').open).toBe(true)
   })
 
   it('affiche la valeur surchargée par-dessus le catalogue statique', async () => {

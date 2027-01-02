@@ -13,13 +13,14 @@
 import { useSelector } from 'react-redux'
 import { useHasPermission, useHasRole } from '../../hooks/useHasPermission'
 import { useEffect, useMemo, useState } from 'react'
-import { RotateCcw, Search, X } from 'lucide-react'
+import { ChevronRight, RotateCcw, Search, X } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
 import { CATALOGS, LOCALES, useI18n } from '../../i18n'
-import { Card, CardContent, Input, IconButton, Spinner, Badge } from '../../ui'
+import { Card, Input, IconButton, Spinner, Badge } from '../../ui'
 import { useResultatEnregistrement } from './enregistrement'
 import { BoutonEnregistrer, PhraseLectureSeule } from './SectionEnregistrement'
 import { direValeur, useEcritureSure } from './ecrituresConcurrentes'
+import { NOMS_GROUPES } from './peConstants'
 import useDirtyGuard from '../../ui/useDirtyGuard'
 
 // Libellés des colonnes de langue (ordre d'affichage = ordre du cadre N93).
@@ -193,7 +194,7 @@ export default function TraductionsSection() {
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
           type="search" value={q} onChange={e => setQ(e.target.value)}
-          placeholder="Rechercher une clé ou un texte (ex. « nav », « Enregistrer »)…"
+          placeholder="Rechercher un texte"
           aria-label="Rechercher une traduction"
           className="pl-9 pr-9"
         />
@@ -214,17 +215,21 @@ export default function TraductionsSection() {
         <>
           {filteredGroups.length === 0 && (
             <p className="px-1 py-4 text-sm text-muted-foreground">
-              Aucune clé ne correspond à « {q} ».
+              Aucun texte ne correspond à « {q} ».
             </p>
           )}
+          <div className="flex flex-col gap-2">
           {filteredGroups.map(({ ns, keys }) => (
             <Card key={ns}>
-              <CardContent className="pt-4 sm:pt-5">
-                <div className="mb-3 flex items-center gap-2">
-                  <span className="font-mono text-[12px] font-semibold text-foreground">{ns}.*</span>
+              {/* Repliés : tous ouverts, plus de cinquante écrans de téléphone.
+                  Une recherche ouvre les groupes où elle trouve. */}
+              <details open={Boolean(q.trim())} className="group px-4 sm:px-5">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+                  <span className="text-sm font-medium text-foreground">{NOMS_GROUPES[ns] ?? ns}</span>
                   <Badge tone="neutral">{keys.length}</Badge>
-                </div>
-                <div className="flex flex-col gap-2.5">
+                </summary>
+                <div className="flex flex-col gap-2.5 pb-4">
                   {keys.map(key => (
                     <div key={key} className="rounded-lg border border-border p-2.5">
                       <div className="mb-1.5 flex items-center gap-2">
@@ -267,9 +272,10 @@ export default function TraductionsSection() {
                     </div>
                   ))}
                 </div>
-              </CardContent>
+              </details>
             </Card>
           ))}
+          </div>
 
           {peutModifier && (
             <BoutonEnregistrer save={save} saving={saving} resultat={resultat}

@@ -132,8 +132,21 @@ describe('C13 — mots simples et vrai nom de la société', () => {
     afficher(<MessagesSection niveaux={[]} profile={{ nom: 'Soleil Atlas' }} messages={[message('devis_unique', {
       corps_fr: 'Voici votre devis {marque}', placeholders: ['{marque}'],
     })]} />)
-    expect(screen.getByText('Voici votre devis Soleil Atlas')).toBeTruthy()
+    // Sur la ligne repliée, puis dans l'aperçu une fois le message ouvert.
+    expect(screen.getAllByText('Voici votre devis Soleil Atlas')).toHaveLength(2)
     expect(screen.queryByText(/placeholder/i)).toBeNull()
+  })
+})
+
+describe('un message par ligne', () => {
+  afterEach(cleanup)
+
+  it('les messages arrivent repliés ; celui qui attend d’être enregistré le dit', () => {
+    afficher(<MessagesSection niveaux={[]} messageModifie={(m) => m.cle === 'b'}
+      messages={[message('a', { corps_fr: 'Un' }), message('b', { corps_fr: 'Deux' })]} />)
+    const lignes = ['a', 'b'].map((cle) => screen.getByText(cle).closest('details'))
+    expect(lignes.map((l) => l.open)).toEqual([false, false])
+    expect(lignes.map((l) => l.textContent.includes('À enregistrer'))).toEqual([false, true])
   })
 })
 

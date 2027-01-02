@@ -3,7 +3,7 @@
 // champs, libellés et comportement identiques.
 import { useContext } from 'react'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
-import { AlertCircle, Check, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { AlertCircle, Check, ChevronRight, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { Card, CardContent, Input, Textarea, Button, IconButton } from '../../ui'
 import { SectionTitle, Field } from './peComponents'
 import { ErreursChamps } from './valeursAvant'
@@ -29,6 +29,8 @@ function renderPreview(corps, permises, marque) {
   return (corps || '').replace(/\{(\w+)\}/g,
     (m, k) => (k in exemples && permises?.includes(m) ? exemples[k] : m))
 }
+const apercuDe = (m, profile) => garderLeSens(renderPreview(
+  m.corps_darija || m.corps_fr, m.placeholders, profile?.nom || 'Nom de votre société'))
 function motsInconnus({ corps_fr, corps_darija, placeholders }) {
   const mots = `${corps_fr || ''} ${corps_darija || ''}`.match(/\{[^{}]*\}/g) || []
   return [...new Set(mots)].filter(mot => !placeholders?.includes(mot))
@@ -161,20 +163,32 @@ export default function MessagesSection({
           </p>
           {peutModifier && <PhrasePortee section="messages" />}
           {messages.map(m => (
-            <div key={m.cle} role="group" aria-label={m.label} className="mt-2.5 border-t border-border pt-2.5">
-              <div className="mb-1 text-xs font-semibold text-foreground">
-                {m.label}
-                {m.placeholders?.length > 0 && (
-                  <span className="ml-1.5 font-normal text-muted-foreground">
-                    ({m.placeholders.join(' ')})
+            // Un message par ligne, ouvert d'un toucher : tous ouverts, la page
+            // faisait plus de quarante écrans de téléphone.
+            <details key={m.cle} role="group" aria-label={m.label} className="group border-t border-border">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="text-sm font-medium text-foreground">{m.label}</span>
+                  {estModifie(m) && (
+                    <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                      Modifié
+                    </span>
+                  )}
+                  {peutModifier && messageModifie(m) && (
+                    <span className="ml-1.5 text-[11.5px] font-medium text-destructive">À enregistrer</span>
+                  )}
+                  <span dir="auto" className="block truncate text-[11.5px] text-muted-foreground group-open:hidden">
+                    {apercuDe(m, profile)}
                   </span>
-                )}
-                {estModifie(m) && (
-                  <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                    Modifié
-                  </span>
-                )}
-              </div>
+                </span>
+              </summary>
+              <div className="pb-3">
+              {m.placeholders?.length > 0 && (
+                <p className="mb-1 text-[11.5px] text-muted-foreground">
+                  Mots possibles : {m.placeholders.join(' ')}
+                </p>
+              )}
               <Field label="Français" htmlFor={`pe-msg-fr-${m.cle}`} champ={`message-${m.cle}-corps_fr`}>
                 <Textarea id={`pe-msg-fr-${m.cle}`} className="min-h-[54px] resize-y"
                           value={m.corps_fr}
@@ -193,7 +207,7 @@ export default function MessagesSection({
                   Aperçu (exemple)
                 </div>
                 <p dir="auto" className="whitespace-pre-wrap text-[11.5px] text-foreground">
-                  {garderLeSens(renderPreview(m.corps_darija || m.corps_fr, m.placeholders, profile?.nom || 'Nom de votre société'))}
+                  {apercuDe(m, profile)}
                 </p>
                 {motsInconnus(m).length > 0 && (
                   <p className="mt-1 text-[11.5px] text-destructive">
@@ -220,7 +234,8 @@ export default function MessagesSection({
                   </Button>
                 )}
               </div>
-            </div>
+              </div>
+            </details>
           ))}
           <EchecLecture erreur={echecs.messages} onRetry={relire.messages} />
           {!echecs.messages && messages.length === 0 && (
