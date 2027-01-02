@@ -10,7 +10,9 @@ import datetime
 
 from django.utils import timezone
 
+from .conservation import RETENTION
 from .selectors import _CASABLANCA, fenetre_notifications
+from .severity import ACTION_EVENT_TYPES
 
 PLUS_TARD, DEMAIN, SEMAINE = 'plus_tard', 'demain', 'semaine'
 CHOIX_REPORT = [PLUS_TARD, DEMAIN, SEMAINE]
@@ -63,12 +65,20 @@ def terminer(lignes, maintenant=None):
 
 
 def rouvrir(notif):
-    """Annule « Terminé » ou « Reporter » : la ligne revient tout de suite."""
+    """Annule « Terminé » ou « Reporter » : la ligne revient tout de suite.
+
+    K1 — une information de plus de 60 jours repart d'aujourd'hui, comme une
+    ligne qui revient d'un report : sinon elle ne s'afficherait nulle part et
+    la nuit suivante la supprimerait."""
+    maintenant = timezone.now()
+    if notif.event_type not in ACTION_EVENT_TYPES \
+            and notif.created_at < maintenant - RETENTION:
+        notif.created_at = maintenant
     if notif.reportee_le:
         notif.programmee_pour = notif.reportee_le = None
     notif.terminee_le = None
     notif.save(update_fields=[
-        'programmee_pour', 'reportee_le', 'terminee_le'])
+        'programmee_pour', 'reportee_le', 'terminee_le', 'created_at'])
 
 
 def reporter(notif, choix, maintenant=None):

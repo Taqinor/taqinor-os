@@ -192,12 +192,12 @@ _UNREAD_ENUM = [*_UNREAD_VALEURS, '0', 'false', 'False']
 _LIEN_D_UN_OBJET = _re.compile(r'[=/][^=/?&]*[0-9]')
 
 
-def nombre_de_lignes(notifications):
+def nombre_de_lignes(cles_et_liens):
     """SEM-13 — ce que la personne voit : deux notifications de la même
     fiche tiennent en une ligne (`regrouperParFiche`), donc comptent pour une."""
     return len({
         lien if _LIEN_D_UN_OBJET.search(lien or '') else pk
-        for pk, lien in notifications.values_list('pk', 'link')})
+        for pk, lien in cles_et_liens})
 
 
 # NT-19 — les deux vues de la cloche.
@@ -320,17 +320,20 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         # vs INFOS (point gris) — un `DIGEST` (ou tout event non-action) ne
         # doit JAMAIS gonfler le badge d'actions. Additif : `unread` reste le
         # total inchangé pour les consommateurs existants.
-        vues = [vue for et, vue in qs.values_list('event_type', 'vue_le')
-                if severity_module.is_action(et)]
-        actions = len(vues)
+        a_traiter = [reste for et, *reste in qs.values_list(
+            'event_type', 'vue_le', 'pk', 'link')
+            if severity_module.is_action(et)]
+        actions = len(a_traiter)
         return Response({
             'unread': count, 'actions': actions, 'infos': count - actions,
-            # NT-13 — la pastille : les « à faire » non lus et jamais vus.
-            'non_vues': vues.count(None),
+            # NT-13 — la pastille : les « à faire » non lus et jamais vus, en
+            # lignes : « 13 » ne s'ouvre pas sur neuf cartes.
+            'non_vues': nombre_de_lignes(
+                (pk, lien) for vue, pk, lien in a_traiter if vue is None),
             # NT-19 — toute la vue « À faire », lues comprises : une ligne lue
             # attend toujours son geste.
             'a_faire': nombre_de_lignes(ouvertes.filter(
-                event_type__in=ACTION_EVENT_TYPES)),
+                event_type__in=ACTION_EVENT_TYPES).values_list('pk', 'link')),
         })
 
     @extend_schema(request=EncoreDuesSerializer, responses=EncoreDuesSerializer)

@@ -4,7 +4,8 @@
 - terminée par quelqu'un : 60 jours après le jour où elle est terminée (K1) ;
 - jamais lue, ou classée d'office à la mise en ligne : archivée à 60 jours ;
 - archivée : supprimée au bout de 24 mois (K2) ;
-- « à faire » sans suite : gardée, quel que soit son âge (NT-50).
+- « à faire » sans suite : gardée, quel que soit son âge (NT-50) ;
+- reportée par la personne : gardée jusqu'à son retour.
 """
 from datetime import timedelta
 
@@ -42,7 +43,8 @@ def echues(company, maintenant=None):
     maintenant = maintenant or timezone.now()
     limite = maintenant - RETENTION
     siennes = Notification.objects.filter(company=company)
-    vieilles = siennes.filter(archived=False).filter(
+    vieilles = siennes.filter(archived=False).exclude(
+        programmee_pour__isnull=False, reportee_le__isnull=False).filter(
         Q(terminee_le__lt=limite)
         | Q(terminee_le__isnull=True, created_at__lt=limite)
         & ~Q(event_type__in=ACTION_EVENT_TYPES))

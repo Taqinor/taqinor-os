@@ -51,7 +51,9 @@ export function regrouperParFiche(items) {
       existing.ids.push(n.id)
       existing.read = existing.read && n.read
       // SEM-16 — « Terminé » les ferme toutes : la ligne nomme ce qu'elle réunit.
-      if (n.title !== existing.title && !existing.aussi.includes(n.title)) existing.aussi.push(n.title)
+      // Le lundi, « Chraibi attend depuis 5 min » cachait « Ghita Chraibi, Tanger ».
+      const nom = n.objet && n.objet !== existing.objet ? `${n.title} — ${n.objet}` : n.title
+      if (n.title !== existing.title && !existing.aussi.includes(nom)) existing.aussi.push(nom)
     } else {
       const entry = { ...n, count: 1, ids: [n.id], aussi: [] }
       byKey.set(key, entry)
