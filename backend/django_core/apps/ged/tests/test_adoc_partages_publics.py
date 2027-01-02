@@ -350,9 +350,13 @@ class PiecesDUneFicheTests(TestCase):
         cin = self.classer('CIN_Benzorgati.pdf', self.co)
         self.classer('Scan facture FAC-202701-0007.pdf', self.co)
         self.classer('IMG_1234.pdf', self.co)
+        self.classer('Contrat-Benzorgati-2027-12.pdf', self.co)
         liste = self.a_classer()
         # Ce qu'un module a produit (la facture du décor) n'est pas à classer.
-        self.assertEqual(set(liste), {'CIN_Benzorgati.pdf', 'Scan facture FAC-202701-0007.pdf', 'IMG_1234.pdf'})
+        self.assertEqual(set(liste), {
+            'CIN_Benzorgati.pdf', 'Scan facture FAC-202701-0007.pdf', 'IMG_1234.pdf', 'Contrat-Benzorgati-2027-12.pdf'})
+        # SEM-05 — un nom suivi d'une date n'est pas une référence.
+        self.assertEqual(liste['Contrat-Benzorgati-2027-12.pdf'], liste['CIN_Benzorgati.pdf'])
         self.assertEqual(liste['CIN_Benzorgati.pdf'], [
             ('crm.client', self.client_crm.pk), ('crm.lead', self.lead.pk),
             ('installations.installation', self.chantier.pk)])

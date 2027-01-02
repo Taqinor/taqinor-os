@@ -37,8 +37,11 @@ def _simple(texte):
 def _mots(texte):
     """Références (« FAC-202701-0007 ») et noms propres possibles d'un texte."""
     texte = (texte or '').replace('_', ' ')
+    # « Tazi-2027-12 » a la forme d'une référence, et c'est un nom suivi d'une date :
+    # au-delà de trois lettres, le mot est gardé aussi.
+    reste = REFERENCE.sub(lambda r: f" {r[0].split('-')[0]} " if r[0].index('-') > 3 else ' ', texte)
     return [trouvee.upper() for trouvee in REFERENCE.findall(texte)] + [
-        mot for mot in re.findall(r'[^\W\d]{3,}', REFERENCE.sub(' ', texte)) if _simple(mot) not in GENERIQUES]
+        mot for mot in re.findall(r'[^\W\d]{3,}', reste) if _simple(mot) not in GENERIQUES]
 
 
 def sans_fiche(user):
