@@ -25,6 +25,7 @@ Run :
 from __future__ import annotations
 
 import ast
+import contextlib
 import copy
 import csv
 import io
@@ -52,6 +53,7 @@ from apps.calepinage.services import chaine_pertes, simulation
 from apps.calepinage.services.chaine_pertes import (
     ChaineInvalide, ETAPES_PAN, appliquer_chaine,
 )
+from apps.calepinage.services.chaines import affectation, normaliser_affectation_imposee
 from apps.calepinage.services.production import avec_noms_distincts
 from apps.calepinage.services.simulation import (
     MOTIF_ECRETAGE_SANS_AFFECTATION, simuler_calepinage,
@@ -532,24 +534,30 @@ class ListeDuChaudDeLaPoseTest(BaseApiCalepinage):
         return Calepinage.objects.create(**{'company': self.company, 'client': self.client_a,
                                             'roof_layout': _layout(zone), **champs})
 
-    def _lister(self, air):
+    @contextlib.contextmanager
+    def _site(self, air, **onduleur):
         from apps.calepinage.services import electrique as E
         from .test_calx5_simulation import MATERIEL
 
         materiel = copy.deepcopy(MATERIEL)
         materiel['module'].update(vmp_v=40.40, voc_v=48.3, noct_c=45.0, pmax_wc=710.0, temp_coeff_pmax_pct_c=-0.29)
-        materiel['onduleur'].update(mppt_v_min=140.0, mppt_v_max=980.0, n_mppt=2, v_max_abs=1100.0)
-        sortie, fin = io.StringIO(), io.StringIO()
+        materiel['onduleur'].update(**{'mppt_v_min': 140.0, 'mppt_v_max': 980.0, 'n_mppt': 2, 'v_max_abs': 1100.0,
+                                       **onduleur})
         ancien = E.enregistrer_fournisseur_temperatures(lambda lat, lon: air and dict(air))
         try:
             with mock.patch('celery.app.task.Task.apply_async') as tache, \
                     mock.patch.object(E, 'resoudre_materiel', return_value=materiel), \
                     mock.patch.object(E, 'parametres_societe', return_value=self.TABLE), \
-                    mock.patch('urllib.request.urlopen', side_effect=AssertionError('aucun appel réseau')), \
-                    CaptureQueriesContext(connection) as requetes:
-                call_command('lister_calepinages_chaud_de_pose', company_id=self.company.pk, stdout=sortie, stderr=fin)
+                    mock.patch('urllib.request.urlopen', side_effect=AssertionError('aucun appel réseau')):
+                yield tache
         finally:
             E.enregistrer_fournisseur_temperatures(ancien)
+
+    def _lister(self, air, recomposition=False, commande='lister_calepinages_chaud_de_pose', **onduleur):
+        sortie, fin = io.StringIO(), io.StringIO()
+        with self._site(air, **onduleur) as tache, CaptureQueriesContext(connection) as requetes:
+            call_command(commande, company_id=self.company.pk, stdout=sortie, stderr=fin,
+                         **({'recomposition': True} if recomposition else {}))
         tache.assert_not_called()
         self.assertEqual([q['sql'] for q in requetes.captured_queries
                           if (q['sql'] or 'refusée').split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')], [])
@@ -562,13 +570,15 @@ class ListeDuChaudDeLaPoseTest(BaseApiCalepinage):
         touche = self._calepinage(4, True, devis=devis)
         self._calepinage(4, False)  # sur châssis : conforme avant comme après
         self._calepinage(8, True)  # à plat, chaîne assez longue
-        self._calepinage(4, True, devis=Devis.objects.create(  # signé : la règle neuve ne le touche pas
+        # signé avant la règle : elle ne le touche pas
+        self._calepinage(4, True, chaines_a_la_pose=None, devis=Devis.objects.create(
             company=self.company, client=self.client_a, statut='accepte', reference='DEV-202612-8998'))
         lignes, fin = self._lister(self.AIR)
         self.assertEqual(lignes, [{
             'societe': str(self.company.pk), 'calepinage': str(touche.pk), 'devis': str(devis.pk),
             'reference': 'DEV-202612-8999', 'statut_devis': 'envoye', 'pose': 'à plat sur la couverture',
-            'panneaux_par_chaine': '4', 'temperature_avant_c': '66.2', 'temperature_apres_c': '101.7',
+            'panneaux_par_chaine': '4', 'panneaux_par_chaine_recompose': '4', 'alerte_apres_recomposition': 'oui',
+            'temperature_avant_c': '66.2', 'temperature_apres_c': '101.7',
             'tension_avant_v': '142.3', 'tension_apres_v': '125.7', 'plancher_onduleur_v': '140.0',
             'demarrage_v': lignes[0]['demarrage_v'], 'seuil_franchi': lignes[0]['seuil_franchi'],
             'autre_defaut': lignes[0]['autre_defaut'], 'motif': ''}])
@@ -580,6 +590,200 @@ class ListeDuChaudDeLaPoseTest(BaseApiCalepinage):
         lignes, fin = self._lister(None)
         self.assertEqual(lignes, [])
         self.assertIn('1 calepinage(s) lu(s), 0 passe(nt) en alerte, 1 non jugé(s)', fin)
+
+    #: Un onduleur qui prend 4 à 7 panneaux par chaîne à la température du site, 5 à 7 à plat sur la couverture.
+    COURT = {'mppt_v_max': 330.0, 'v_max_abs': 380.0, 'n_mppt': 4}
+
+    @staticmethod
+    def _chaines(calepinage):
+        from apps.calepinage.services.chaud_de_pose import CODES_A_CHAUD
+        from apps.calepinage.services.electrique import conception_du_calepinage
+
+        conception = conception_du_calepinage(calepinage)[0]
+        return (sorted((c.nb_modules for c in conception.chaines), reverse=True),
+                any(v.code in CODES_A_CHAUD for v in conception.resultat.verdicts), conception)
+
+    def test_l_automatique_compose_a_la_temperature_de_la_pose(self):
+        """« Aligner l'automatique » : 16 panneaux à plat faisaient 4 × 4, que le contrôle mettait en alerte."""
+        from apps.calepinage.services.chaines import verdict_affectation
+
+        a_plat, chassis = self._calepinage(16, True), self._calepinage(16, False)
+        ancien = self._calepinage(16, True, chaines_a_la_pose=None)
+        huit = self._calepinage(8, True)
+        with self._site(self.AIR, **self.COURT):
+            chaines, alerte, conception = self._chaines(a_plat)
+            self.assertEqual((chaines, alerte), ([6, 5, 5], False))
+            self.assertEqual(self._chaines(chassis)[:2], ([4, 4, 4, 4], False))
+            # Un dossier d'avant garde ses chaînes, et son alerte.
+            anciennes, alerte, conception_ancienne = self._chaines(ancien)
+            self.assertEqual((anciennes, alerte), ([4, 4, 4, 4], True))
+            # 5 au moins laisserait trois panneaux sur huit hors chaîne : tous restent câblés, l'alerte le dit.
+            self.assertEqual(self._chaines(huit)[:2], ([4, 4], True))
+            # Le câblage à la main : quatre panneaux sont refusés là où l'automatique n'en pose plus quatre.
+            modules = [ligne['module'] for ligne in affectation(conception)][:4]
+            quatre = normaliser_affectation_imposee([{'module': m, 'chaine': 9, 'mppt': 1} for m in modules])
+            refus = [r for r in verdict_affectation(conception, quatre) if 'minimum 5' in r and '102 °C' in r]
+            self.assertEqual(len(refus), 1, verdict_affectation(conception, quatre))
+            self.assertFalse([r for r in verdict_affectation(conception_ancienne, quatre) if 'minimum' in r])
+
+    def test_un_dossier_d_avant_garde_ses_chaines_tant_qu_on_ne_le_recompose_pas(self):
+        from apps.calepinage.services.electrique import enregistrer_entree
+        from apps.calepinage.services.layout import enregistrer_layout
+
+        raccorde, redessine = (self._calepinage(16, True, chaines_a_la_pose=None) for _ in range(2))
+        sans_effet = self._calepinage(12, True, chaines_a_la_pose=None)
+        with self._site(self.AIR, **self.COURT):
+            enregistrer_entree(raccorde, {'ac_m': 12})
+            self.assertEqual(self._chaines(raccorde)[0], [4, 4, 4, 4])
+            for calepinage in (raccorde, sans_effet):
+                enregistrer_entree(calepinage, {'affectation_manuelle': []})  # « Raccorder automatiquement »
+            raccorde.refresh_from_db()
+            sans_effet.refresh_from_db()
+            self.assertEqual(self._chaines(raccorde)[:2], ([6, 5, 5], False))
+            self.assertEqual((raccorde.chaines_a_la_pose, sans_effet.chaines_a_la_pose), (True, None))
+            document = copy.deepcopy(redessine.roof_layout)
+            enregistrer_layout(redessine, dict(document, note='essai'))
+            redessine.refresh_from_db()
+            self.assertIsNone(redessine.chaines_a_la_pose)
+            zone = _zone(1, 17)
+            zone['geometry'].pop('family', None)
+            zone['geometry']['flush'] = True
+            enregistrer_layout(redessine, _layout(zone))
+            redessine.refresh_from_db()
+            self.assertTrue(redessine.chaines_a_la_pose)
+            # Signé après avoir été composé à la pose : il garde ces chaînes-là.
+            raccorde.devis = Devis.objects.create(company=self.company, client=self.client_a, statut='accepte',
+                                                  reference='DEV-202612-8997')
+            self.assertEqual(self._chaines(raccorde)[0], [6, 5, 5])
+
+    def test_la_liste_dit_ce_que_l_automatique_proposerait(self):
+        change = self._calepinage(16, True, chaines_a_la_pose=None)
+        garde = self._calepinage(8, True, chaines_a_la_pose=None)
+        lignes, _fin = self._lister(self.AIR, **self.COURT)
+        self.assertEqual([(li['calepinage'], li['panneaux_par_chaine'], li['panneaux_par_chaine_recompose'],
+                           li['alerte_apres_recomposition']) for li in lignes],
+                         [(str(change.pk), '4+4+4+4', '6+5+5', 'non'), (str(garde.pk), '4+4', '4+4', 'oui')])
+
+    def test_d_acal_421_la_liste_des_compositions_qui_changeraient_ne_cite_que_celles_la(self):
+        """D-ACAL-421 — ``--recomposition`` : le seul dossier d'avant la règle dont « Raccorder automatiquement »
+        changerait les chaînes. Ni celui qui garderait les siennes, ni un dossier déjà composé à sa pose, ni un devis
+        signé, ni un câblage fait à la main. Rien n'est écrit, aucun nom de client (``_lister``)."""
+        from apps.calepinage.services.electrique import conception_du_calepinage, enregistrer_entree
+
+        change = self._calepinage(16, True, chaines_a_la_pose=None)
+        self._calepinage(8, True, chaines_a_la_pose=None)  # 4+4 resterait 4+4
+        self._calepinage(16, True)  # né sous la règle : déjà 6+5+5
+        self._calepinage(16, True, chaines_a_la_pose=None, devis=Devis.objects.create(
+            company=self.company, client=self.client_a, statut='accepte', reference='DEV-202612-8996'))
+        a_la_main = self._calepinage(16, True, chaines_a_la_pose=None)
+        with self._site(self.AIR, **self.COURT):
+            lignes = affectation(conception_du_calepinage(a_la_main)[0])
+            enregistrer_entree(a_la_main, {'affectation_manuelle': [
+                {'module': li['module'], 'chaine': li['chaine'], 'mppt': li['mppt']} for li in lignes]})
+        lignes, fin = self._lister(self.AIR, recomposition=True, **self.COURT)
+        self.assertEqual([(li['calepinage'], li['pose'], li['panneaux_par_chaine'], li['panneaux_par_chaine_recompose'],
+                           li['alerte_apres_recomposition'], li['motif']) for li in lignes],
+                         [(str(change.pk), 'à plat sur la couverture', '4+4+4+4', '6+5+5', 'non', '')])
+        self.assertIn('5 calepinage(s) lu(s), 1 changerai(en)t de chaînes', fin)
+
+    def _cable_en_chaines_de(self, calepinage, longueur, **onduleur):
+        """Câble À LA MAIN tous les panneaux du calepinage en chaînes de ``longueur``, sur l'entrée 1."""
+        from apps.calepinage.services.electrique import conception_du_calepinage, enregistrer_entree
+
+        with self._site(self.AIR, **onduleur):
+            modules = [li['module'] for li in affectation(conception_du_calepinage(calepinage)[0])]
+            enregistrer_entree(calepinage, {'affectation_manuelle': [
+                {'module': m, 'chaine': 1 + i // longueur, 'mppt': 1} for i, m in enumerate(modules)]})
+
+    def test_d_acal_420_la_liste_des_cablages_a_la_main_que_la_lecture_du_cablage_reel_changerait(self):
+        """D-ACAL-420 — 8 panneaux câblés à la main en 2 chaînes de 4, onduleur qui démarre à 200 V : l'automatique
+        (une chaîne de 8) est « conforme », le câblage dessiné reste sous le démarrage. Listé ; ni le même câblage
+        d'un devis signé, ni un câblage à la main égal à l'automatique, ni un calepinage sans câblage à la main."""
+        demarre = {'v_demarrage_v': 200.0}
+        touche = self._calepinage(8, False)
+        signe, pareil = self._calepinage(8, False), self._calepinage(8, False)
+        self._calepinage(8, False)
+        for calepinage, longueur in ((touche, 4), (signe, 4), (pareil, 8)):
+            self._cable_en_chaines_de(calepinage, longueur, **demarre)
+        Calepinage.objects.filter(pk=signe.pk).update(devis=Devis.objects.create(
+            company=self.company, client=self.client_a, statut='accepte', reference='DEV-202612-8995'))
+        lignes, fin = self._lister(self.AIR, commande='lister_calepinages_cablage_a_la_main', **demarre)
+        self.assertEqual([{cle: li[cle] for cle in (
+            'calepinage', 'chaines_automatiques', 'chaines_cablees', 'verdict_automatique', 'verdict_cablage',
+            'verdict_change', 'production_change', 'controle_demarrage', 'demarrage_v', 'motif')} for li in lignes], [{
+                'calepinage': str(touche.pk), 'chaines_automatiques': '8', 'chaines_cablees': '4+4',
+                'verdict_automatique': 'conforme', 'verdict_cablage': 'alerte', 'verdict_change': 'oui',
+                'production_change': 'oui', 'controle_demarrage': 'alerte', 'demarrage_v': '200.0', 'motif': ''}])
+        self.assertIn('4 calepinage(s) lu(s), 1 câblé(s) à la main changerai(en)t', fin)
+
+    def _servi(self, calepinage, **onduleur):
+        """``(contrôles servis par resultat/, lignes « prêt à envoyer » des contrôles électriques)``, chacun par code ;
+        la ligne ``None`` porte ``pret`` (même calcul que la route, sans la carte de compatibilité du catalogue)."""
+        from apps.calepinage.services import pret_a_envoyer as P
+
+        with self._site(self.AIR, **onduleur):
+            servi = self.api.get('/api/django/calepinage/calepinages/%d/resultat/' % calepinage.pk)
+            envoi = P.agreger(Calepinage.objects.get(pk=calepinage.pk), (P.controles_electriques,))
+        self.assertEqual(servi.status_code, 200, servi.content[:300])
+        return ({v['code']: v for v in servi.data['electrique']['verdicts']},
+                {None: envoi['pret'], **{li['code']: li for li in envoi['controles']}})
+
+    def test_d_acal_422_resultat_sert_le_controle_de_demarrage_sur_le_cablage_dessine(self):
+        """D-ACAL-420 / 422 — 8 panneaux câblés à la main en 2 chaînes de 4, onduleur qui démarre à 200 V :
+        ``resultat/`` juge le câblage dessiné (140,8 V) et sert un sixième contrôle « tension de démarrage » en
+        alerte ; le devis n'est plus prêt à envoyer. Le même dossier en câblage automatique reste conforme ; un
+        devis signé garde ses contrôles, jugés sur l'automatique."""
+        demarre = {'v_demarrage_v': 200.0}
+        touche, automatique, signe = (self._calepinage(8, False) for _ in range(3))
+        for calepinage in (touche, signe):
+            self._cable_en_chaines_de(calepinage, 4, **demarre)
+        Calepinage.objects.filter(pk=signe.pk).update(devis=Devis.objects.create(
+            company=self.company, client=self.client_a, statut='accepte', reference='DEV-202612-8994'))
+        verdicts, lignes = self._servi(touche, **demarre)
+        self.assertEqual(list(verdicts), ['voc_cold_under_vmax', 'vmp_cold_under_mppt_max', 'vmp_hot_over_mppt_min',
+                                          'vmp_hot_over_demarrage', 'courant_par_entree_mppt', 'ratio_dc_ac'])
+        demarrage = verdicts['vmp_hot_over_demarrage']
+        self.assertEqual((demarrage['conforme'], demarrage['bloquant'], demarrage['source']), (False, False, 'fiche'))
+        self.assertIn('140,8 V', demarrage['detail'])
+        self.assertIn('tension de démarrage de l’onduleur (200,0 V)', demarrage['detail'])
+        self.assertIn('140,8 V', verdicts['vmp_hot_over_mppt_min']['detail'])  # le câblage dessiné, plus les 281,5 V
+        self.assertEqual((lignes['tension_demarrage']['etat'], lignes[None]), ('a_regler', False))
+        self.assertIn('risque de ne pas démarrer', lignes['tension_demarrage']['cause'])
+        for calepinage in (automatique, signe):
+            verdicts, lignes = self._servi(calepinage, **demarre)
+            self.assertIs(verdicts['vmp_hot_over_demarrage']['conforme'], True, calepinage.pk)
+            self.assertIn('281,5 V', verdicts['vmp_hot_over_mppt_min']['detail'])
+            self.assertEqual(lignes['tension_demarrage']['etat'], 'ok')
+        # Sans tension de démarrage sur la fiche : le contrôle le dit, jamais un vert ni une alerte inventée.
+        verdicts, lignes = self._servi(automatique)
+        self.assertIsNone(verdicts['vmp_hot_over_demarrage']['conforme'])
+        self.assertEqual(lignes['tension_demarrage']['etat'], 'info')
+
+    def test_d_acal_420_resultat_juge_les_chaines_dessinees_sur_un_second_pan(self):
+        """Deux pans de 6 panneaux : le second redessiné à la main en trois chaînes de 2. ``resultat/`` servait
+        encore « conforme » (lu sur l'automatique) ; il juge maintenant les chaînes dessinées, pan par pan."""
+        from apps.calepinage.services.electrique import conception_du_calepinage, enregistrer_entree
+        from apps.calepinage.services.tensions_chaines import conception_cablee, imposee_et_refus
+
+        zones = [_zone(1, 6), _zone(2, 6)]
+        for zone in zones:
+            zone['geometry'].pop('family', None)
+            zone['geometry']['flush'] = False
+        calepinage = Calepinage.objects.create(company=self.company, client=self.client_a, roof_layout=_layout(*zones))
+        with self._site(self.AIR):
+            table = affectation(conception_du_calepinage(calepinage)[0])
+            second = [li['module'] for li in table if li['pan'] == 'PAN-2']
+            self.assertEqual(len(second), 6)
+            cablage = [{'module': li['module'], 'chaine': 1, 'mppt': 1} for li in table if li['pan'] == 'PAN-1']
+            cablage += [{'module': m, 'chaine': 2 + i // 2, 'mppt': 2} for i, m in enumerate(second)]
+            enregistrer_entree(calepinage, {'affectation_manuelle': cablage})
+            conception, _materiel, donnees, _document = conception_du_calepinage(calepinage)
+            cablee = conception_cablee(conception, imposee_et_refus(donnees['affectation_manuelle'])[0])
+        self.assertEqual(sorted(c.nb_modules for c in cablee.resultat.chaines), [2, 2, 2, 6])
+        verdicts, lignes = self._servi(calepinage)
+        self.assertIs(verdicts['vmp_hot_over_mppt_min']['conforme'], False)
+        self.assertIn('70,4 V', verdicts['vmp_hot_over_mppt_min']['detail'])
+        self.assertIs(lignes[None], False)
 
 
 class CommandesListerSansRelanceTest(SimpleTestCase):

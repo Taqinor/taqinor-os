@@ -540,12 +540,16 @@ def simuler_sans_attendre_la_file(calepinage, *, user):
 DESIGNATIONS_IMPOSEES = ('module_produit', 'onduleur_produit')
 
 
-def relancer_sur_designation(calepinage, avant, apres):
+def relancer_sur_designation(calepinage, avant, apres, saisie=None):
     """ACAL2013 (D-ACAL-97) — un module ou un onduleur désigné (ou retiré) À LA MAIN
     relance le moteur unique de son porteur : ``pose_enregistree`` part après validation
     (même chemin qu'une pose changée, file dédupliquée ADEV139) ; le moteur relit la
     désignation comme entrée IMPOSÉE (``relancer`` → ``designations_du_calepinage``) et
-    range une nouvelle version avec sa phrase « pourquoi »."""
+    range une nouvelle version avec sa phrase « pourquoi ». ``saisie`` : ce que la personne vient de poster ; un
+    calepinage d'avant la règle de la pose réelle y est recomposé s'il le faut (``chaud_de_pose``)."""
+    from .chaud_de_pose import recomposer_a_la_pose
+
+    recomposer_a_la_pose(calepinage, avant, saisie)
     # Lot 41 — la phase saisie compte aussi : elle compose l'onduleur d'une fiche sans raccordement
     # (``ventes.conception.entrees.completer`` la porte dans l'empreinte de la conception).
     if not any((avant or {}).get(cle) != (apres or {}).get(cle) for cle in (*DESIGNATIONS_IMPOSEES, 'phases')):
