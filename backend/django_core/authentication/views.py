@@ -46,7 +46,7 @@ from .throttles import (
     RegisterRateThrottle,
 )
 from .traces_compte import refus_de_supprimer
-from authentication.permissions import IsAdminRole, IsAdminOrResponsableTier, est_operateur_plateforme  # noqa: E501
+from authentication.permissions import IsAdminRole, IsAdminOrResponsableTier, IsAuthenticatedInterne, est_operateur_plateforme  # noqa: E501
 from core.throttling import CookieRefreshThrottle
 
 # ── Stratégie CSRF des cookies d'authentification (ERR45) ────────────────────
@@ -1113,7 +1113,7 @@ class UserViewSet(viewsets.ModelViewSet):
         # il suffit d'être authentifié. Tout le RESTE de l'écran Utilisateurs
         # reste réservé à l'Administrateur/Responsable promu.
         if getattr(self, 'action', None) == 'avatar_image':
-            return [permissions.IsAuthenticated()]
+            return [IsAuthenticatedInterne()]
         if getattr(self, 'action', None) in _ACTIONS_ECRITURE_COMPTES:
             return [IsAdminOrResponsableTier(), PeutGererComptes()]
         return [IsAdminOrResponsableTier()]
@@ -1281,7 +1281,7 @@ class UserViewSet(viewsets.ModelViewSet):
         parameters=[OpenApiParameter('key', OpenApiTypes.STR, required=True)],
         responses={(200, 'image/*'): OpenApiTypes.BINARY})
     @action(detail=False, methods=['get'], url_path='avatar-image',
-            permission_classes=[permissions.IsAuthenticated])
+            permission_classes=[IsAuthenticatedInterne])
     def avatar_image(self, request):
         """T-U13 — relaie la photo de profil via Django (MÊME ORIGINE).
 

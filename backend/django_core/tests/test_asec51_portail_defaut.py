@@ -61,28 +61,27 @@ def _vues_drf_sur_le_defaut():
     return vues
 
 
-# APFS1 — vues COMMUNES ouvertes au portail par un ``IsAuthenticated`` explicite (profil, 2FA, thème, annonces…).
+# APFS1 — vues COMMUNES ouvertes au portail par un ``IsAuthenticated`` explicite (profil, 2FA, thème…).
 VUES_PORTAIL_ADMISES = {f'{m}.{c}' for m, cs in (
-    ('authentication.views', 'MeView LogoutView ChangePasswordView SwitchCompanyView MobileHomeRouteView UserViewSet '
+    ('authentication.views', 'MeView LogoutView ChangePasswordView SwitchCompanyView MobileHomeRouteView '
      'LangueInterfaceView CalendrierHegirienView SessionListView SessionRevokeView TwoFactorSetupView '
      'TwoFactorEnableView TwoFactorDisableView TwoFactorStatusView'),
-    ('core.views', 'ChangelogViewSet SystemStatusViewSet TenantThemeViewSet'),
-    ('core.maintenance_windows', 'fenetres_actives'), ('apps.adminops.views', 'tracker_usage_view'),
-    ('apps.adminops.views_annonces', 'AnnonceProduitListView AnnonceProduitMarquerLuView'),
+    ('core.views', 'TenantThemeViewSet'),
     ('apps.adminops.views_impersonation', 'ImpersonationEnAttenteView ImpersonationConsentirView '
      'ImpersonationRefuserView ImpersonationTerminerView ImpersonationSessionActiveView'),
-    ('apps.onboarding.views', 'OnboardingProgressViewSet'),
     ('apps.reporting.dashboard_config_api', 'DashboardConfigViewSet'), ('apps.identity.views', 'TrustedDeviceViewSet'),
-    ('apps.reporting.journal_problemes', 'signaler_probleme'), ('apps.reporting.vitals', 'collect_vital vitals_p75'),
-    ('drf_spectacular.views', 'SpectacularAPIView SpectacularRedocView SpectacularSwaggerView')) for c in cs.split()}
+    ('apps.reporting.journal_problemes', 'signaler_probleme'),
+    ('apps.reporting.vitals', 'collect_vital vitals_p75'),
+) for c in cs.split()}
 # Refus du compte portail fait SEULEMENT dans le corps : dette, ne fait que rétrécir.
 PROTEGEES_DANS_LE_CORPS = {f'{m}.{c}' for m, cs in (
     ('apps.adsengine.views', 'AttributionBilanView AudienceDeliveryEstimateView AudienceView CampaignFunnelView '
      'CohortReportView CostPerSignatureView CreativeLeaderboardView CreativeScatterView EngagementAudienceView '
      'ExplorationLedgerView GroundedGenerationView LeadsTimeseriesView MdeCalculatorView RegretRegistryView '
      'ReportExportView StatusView VariantFunnelView VariantReportView VeilleCouvertureView WiringHealthView'),
-    ('apps.adsengine.incrementality', 'GeoHoldoutReportView'), ('apps.audit.views', 'object_history'),
-    ('apps.adsengine.odoo_views', 'OdooCostPerSignatureView')) for c in cs.split()}
+    ('apps.adsengine.incrementality', 'GeoHoldoutReportView'),
+    ('apps.adsengine.odoo_views', 'OdooCostPerSignatureView'),
+) for c in cs.split()}
 
 
 def _vues_ouvertes_au_portail(portail):

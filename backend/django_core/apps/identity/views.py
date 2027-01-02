@@ -371,7 +371,7 @@ class BreakGlassView(APIView):
         # Cible STRICTEMENT dans la société de l'appelant (jamais cross-tenant).
         target = CustomUser.objects.filter(
             pk=entree.validated_data['user_id'],
-            company=request.user.company).first()
+            company=request.user.company, portee='interne').first()
         if target is None:
             raise DRFValidationError({'user_id': 'Compte inconnu.'})
         grant = grant_break_glass(

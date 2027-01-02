@@ -446,7 +446,7 @@ def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
     from django.utils.crypto import get_random_string
 
     from apps.crm.selectors import get_company_client
-    from authentication.selectors import revoke_user_sessions
+    from authentication.selectors import fermer_liens, revoke_user_sessions
 
     client = get_company_client(company, client_id) if company and client_id else None
     user = None if client is None else _titulaires_portail_client().filter(
@@ -467,6 +467,7 @@ def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
         envoye = _envoyer_identifiants_portail(user, mot_de_passe, company, adresse=adresse)
         if envoye:
             revoke_user_sessions(user)
+            fermer_liens(user)
         else:
             transaction.set_rollback(True)
     return user, envoye
@@ -602,7 +603,7 @@ def _basculer_acces_portail_client(company, client_id, *, actif):
     from django.db import transaction
 
     from authentication.models import CustomUser
-    from authentication.selectors import revoke_user_sessions
+    from authentication.selectors import basculer_acces_comptes
 
     from .models import ComptePortailClient, InvitationPortail
 
@@ -631,12 +632,10 @@ def _basculer_acces_portail_client(company, client_id, *, actif):
                     statut=InvitationPortail.Statut.REVOQUEE,
                     utilisateur_cree__isnull=False,
                 ).values('utilisateur_cree'))
-        a_fermer = [] if actif else list(utilisateurs.filter(is_active=True))
-        nb = utilisateurs.update(is_active=actif)
-        # TR-02 — fermer un accès ferme aussi les séances ouvertes : sans
-        # cela, une séance d'avant la fermeture se rouvrirait à la réouverture.
-        for utilisateur in a_fermer:
-            revoke_user_sessions(utilisateur)
+        # TR-02 — fermer un accès ferme aussi les séances ouvertes et les liens
+        # de mot de passe : sans cela, ils se rouvriraient à la réouverture.
+        nb = basculer_acces_comptes(
+            actif, company=company, pk__in=list(utilisateurs.values_list('pk', flat=True)))
     return compte, nb
 
 
@@ -962,8 +961,7 @@ def revoquer_invitation_portail(company, invitation_id):
     geste : une réactivation du compte n'en rouvre aucune."""
     from django.db import transaction
 
-    from authentication.models import CustomUser
-    from authentication.selectors import revoke_user_sessions
+    from authentication.selectors import basculer_acces_comptes
 
     from .models import InvitationPortail
 
@@ -979,9 +977,7 @@ def revoquer_invitation_portail(company, invitation_id):
         invitation.statut = InvitationPortail.Statut.REVOQUEE
         invitation.save(update_fields=['statut'])
         if invitation.utilisateur_cree_id:
-            CustomUser.objects.filter(
-                pk=invitation.utilisateur_cree_id).update(is_active=False)
-            revoke_user_sessions(invitation.utilisateur_cree)
+            basculer_acces_comptes(False, company=company, pk=invitation.utilisateur_cree_id)
     return invitation
 
 

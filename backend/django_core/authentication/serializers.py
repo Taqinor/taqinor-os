@@ -491,6 +491,13 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             exiger_retrait_directeur(actor, self.instance, value)
         if value is None:
             return value
+        if (self.instance is not None and self.instance.est_externe
+                and value.pk != self.instance.role_id
+                and not all(c.startswith('portail_') for c in value.permissions or [])):
+            raise serializers.ValidationError(
+                "Ce compte est celui d'un client, d'un fournisseur ou d'un "
+                "partenaire : il ne reçoit pas un rôle de l'équipe. Invitez "
+                'la personne comme collègue.')
         company = getattr(actor, 'company', None)
         # Multi-tenant : le rôle doit être de la société de l'assignateur.
         if company is not None and value.company_id != company.id:
