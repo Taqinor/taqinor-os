@@ -275,8 +275,8 @@ def _carte_bilan_hier(ctx, propose):
 
 
 def _carte_garder(ctx, propose):
-    if ctx.plan is not None and ctx.plan.planifie_le is not None:
-        return None
+    if ctx.plan is not None and (ctx.plan.planifie_le is not None or ctx.plan.cloture_le is not None):
+        return None  # déjà gardé, ou bilan fait : la journée ne se remplit plus
     if not propose.pour_objectif:
         return None
     return _carte(CarteDuMoment.GARDER, donnees={'n': len(propose.pour_objectif), 'objectif': ctx.objectif['nb']})

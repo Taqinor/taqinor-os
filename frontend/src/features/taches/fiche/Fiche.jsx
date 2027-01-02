@@ -702,7 +702,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
         {tache ? (
           <div className="fiche-corps">
             {conflit ? <BandeauConflit heure={heureDuConflit(conflit.actuel)} onGarder={garderLaMienne} onPrendre={prendreLautre} /> : null}
-            {rappelEnvoye ? <RappelOuvert rappel={rappelEnvoye} onRepeter={repeter} /> : null}
+            {rappelEnvoye && ['a_faire', 'en_attente'].includes(tache.statut) ? <RappelOuvert rappel={rappelEnvoye} onRepeter={repeter} /> : null}
             {questionTitres ? (
               <div className="fiche-question" role="group" aria-label="Question sur l'écran verrouillé">
                 <p>Montrer le titre sur l'écran verrouillé ?</p>

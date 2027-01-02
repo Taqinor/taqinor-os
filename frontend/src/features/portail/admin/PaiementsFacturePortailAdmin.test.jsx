@@ -1,19 +1,49 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 
 /* PACT98 — Paiements de facture (portail) : rapprochement, jamais de bouton
    « Rejeter » (aucun service serveur ne pose le statut echoue). */
 
 vi.mock('../../../api/portailApi', () => ({
-  default: { admin: { paiementsFacture: { liste: vi.fn(), rapprocher: vi.fn() } } },
+  default: { admin: { virementsAnnonces: { liste: vi.fn() }, paiementsFacture: { liste: vi.fn(), rapprocher: vi.fn() } } },
 }))
+
+const droit = vi.hoisted(() => ({ encaisser: true }))
+vi.mock('../../sav/useDroitMetier', () => ({ default: () => droit.encaisser }))
 
 import portailApi from '../../../api/portailApi'
 import PaiementsFacturePortailAdmin from './PaiementsFacturePortailAdmin'
+import contrat from '../../../../../backend/django_core/apps/portail/contract_samples/virements_annonces.json'
 import { enveloppe, pagine } from './paginationTest'
 import { confirmer, renderPage } from './gestes.testHelpers'
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+beforeEach(() => { portailApi.admin.virementsAnnonces.liste.mockResolvedValue({ data: [] }) })
+afterEach(() => { cleanup(); vi.clearAllMocks(); droit.encaisser = true })
+
+const initie = {
+  id: 5, facture_id: 3, facture_reference: 'FAC-3', montant: '900.00', methode: 'virement',
+  statut: 'initie', reference: '', paye_le: null, date_creation: '2026-08-01T08:00:00Z',
+}
+
+describe('BUR-4, BUR-5 — les droits et les virements annoncés', () => {
+  it("sans le droit d'encaisser : pas de bouton que le serveur refuserait, et la raison", async () => {
+    droit.encaisser = false
+    portailApi.admin.paiementsFacture.liste.mockResolvedValue({ data: enveloppe([initie]) })
+    renderPage(<PaiementsFacturePortailAdmin />)
+    await waitFor(() => expect(screen.getAllByText('FAC-3').length).toBeGreaterThan(0))
+    expect(screen.queryByRole('button', { name: /Rapprocher/ })).toBeNull()
+    expect(screen.getByText(/demande le droit « Encaisser »/)).toBeInTheDocument()
+  })
+
+  it('un virement annoncé se lit ici, et mène à sa facture', async () => {
+    portailApi.admin.paiementsFacture.liste.mockResolvedValue({ data: enveloppe([]) })
+    portailApi.admin.virementsAnnonces.liste.mockResolvedValue({ data: [contrat.exemple] })
+    renderPage(<PaiementsFacturePortailAdmin />)
+    expect((await screen.findAllByText('À vérifier en banque')).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: 'FAC-202701-0004' })[0]).toHaveAttribute('href', '/ventes/factures?facture=12')
+    expect(screen.getAllByText('02/01/2027').length).toBeGreaterThan(0)
+  })
+})
 
 describe('PaiementsFacturePortailAdmin — PACT98', () => {
   it('charge par défaut la file « à rapprocher » (statut=initie)', async () => {

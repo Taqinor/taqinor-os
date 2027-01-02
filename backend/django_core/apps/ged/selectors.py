@@ -130,6 +130,23 @@ def _sans_les_sons_reserves(qs, user):
     return qs.exclude(pk__in=versions.filter(file_key__in=cles).values('document_id'))
 
 
+def _sans_les_fiches_fermees(qs, user):
+    """``qs`` sans les documents reliés SEULEMENT à des fiches que ``user``
+    n'ouvre pas (le devis d'un collègue, un module hors de son rôle) : leurs
+    fichiers suivent la fiche, comme ses pièces jointes. Restent à lui ce qu'il
+    a déposé, son coffre, et le document qu'un droit d'accès lui ouvre par son
+    nom ou son rôle."""
+    from django.db.models import Q
+
+    from apps.records.portee_fiches import sans_fiche_lisible
+
+    liens = DocumentLien.objects.filter(company_id=user.company_id)
+    nommes = AclGed.objects.filter(Q(utilisateur=user) | Q(role_id=user.role_id, role__isnull=False),
+                                   company_id=user.company_id, document__isnull=False)
+    a_lui = Q(created_by=user) | Q(coffre__proprietaire=user) | Q(pk__in=nommes.values('document_id'))
+    return qs.filter(a_lui | ~sans_fiche_lisible(liens, user, 'document'))
+
+
 def documents_visible_to_user(user):
     """GED8 + GED19 — Documents d'une société filtrés par l'ACL coffre-fort + GED19.
 
@@ -156,6 +173,7 @@ def documents_visible_to_user(user):
         return qs
     # Couche 1 — ACL coffre-fort (GED8).
     qs = qs.filter(Q(coffre__isnull=True) | Q(coffre__proprietaire_id=user.id))
+    qs = _sans_les_fiches_fermees(qs, user)
     # ALEC18 — document produit par un AUTRE module (routage ZGED6, dépôt
     # cross-app) : `client_pii_voir`, puis la portée de son auteur (même
     # borne que les factures).
@@ -402,7 +420,7 @@ def documents_for_company(company):
 def statut_hors_corbeille(user, pk):
     """409 pour un document de la société qui n'est pas à la corbeille (il vient
     peut-être d'être créé : le 404 disait qu'il n'existait pas), 404 sinon."""
-    existe = Document.objects.filter(company_id=user.company_id, pk=pk).exists()
+    existe = documents_visible_to_user(user).filter(pk=pk).exists()
     return 409 if existe else 404
 
 
@@ -425,6 +443,7 @@ def documents_corbeille(user):
     # Couche 1 — ACL coffre-fort (GED8), comme `documents_visible_to_user`.
     qs = qs.filter(
         Q(coffre__isnull=True) | Q(coffre__proprietaire_id=user.id))
+    qs = _sans_les_fiches_fermees(qs, user)
     # ASEC38 — Couche 2 — ACL GED19, comme `documents_visible_to_user` : un
     # document de la corbeille gouverné par une ACL n'est visible (donc
     # restaurable/purgeable) que de qui y a au moins la lecture.

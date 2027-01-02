@@ -66,7 +66,7 @@ function PageDuLien() {
   }, [token])
 
   const repondre = async (corps) => {
-    const r = await api.post(`/public/sav/ticket/${token}/repondre/`, corps, ENVOI_FICHIER)
+    const r = await api.post(`/public/sav/ticket/${token}/repondre/`, corps, { suppressErrorToast: true, timeout: ENVOI_FICHIER.timeout })
     setTicket((avant) => ({ ...avant, messages: r.data.messages }))
   }
 

@@ -216,4 +216,13 @@ describe('Calendrier et annonces au téléphone', () => {
     expect((await screen.findByText('Consignes de sécurité en toiture')).closest('li'))
       .toHaveClass('flex-wrap')
   })
+
+  it('un jour férié se lit en français, et le message d’une annonce a plusieurs lignes', async () => {
+    apiMock.getHolidays.mockResolvedValueOnce({
+      data: [{ id: 3, date: '2027-01-11', nom: 'Manifeste de l’Indépendance', recurrent_annuel: true }],
+    })
+    await rendreCalendrier()
+    expect(await screen.findByText('11/01/2027, Manifeste de l’Indépendance (chaque année)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Message').tagName).toBe('TEXTAREA')
+  })
 })

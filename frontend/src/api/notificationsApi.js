@@ -5,8 +5,9 @@ import api from './axios'
 // l'utilisateur courant (portée côté serveur).
 const notificationsApi = {
   // ── Mes notifications in-app ──
-  list: (params) => api.get('/notifications/notifications/', { params }),
-  unreadCount: () => api.get('/notifications/notifications/unread-count/'),
+  // `options.suppressErrorToast` : la cloche et la page disent elles-mêmes la panne.
+  list: (params, options) => api.get('/notifications/notifications/', { params, ...options }),
+  unreadCount: () => api.get('/notifications/notifications/unread-count/', { suppressErrorToast: true }),
   markRead: (id) => api.post(`/notifications/notifications/${id}/read/`),
   markUnread: (id) => api.post(`/notifications/notifications/${id}/unread/`),
   markAllRead: () => api.post('/notifications/notifications/read-all/'),

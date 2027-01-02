@@ -41,6 +41,26 @@ def avis_en_cours(company, factures):
             if Decimal(reste[a.facture_id]) >= a.reste_du_avant}
 
 
+def pour_le_bureau(company, clients):
+    """BUR-5 — les virements annoncés par les ``clients`` (queryset), à vérifier d'abord.
+    Traité : tâche cochée, ou reste dû qui a baissé. Les traités s'effacent à 90 jours."""
+    lignes = []
+    for avis in (AvisVirementPortail.objects.filter(company=company, facture__client__in=clients)
+                 .select_related('facture__client', 'tache').order_by('-id')):
+        facture = avis.facture
+        ouvert = (avis.tache is not None and not avis.tache.done
+                  and facture.montant_du >= avis.reste_du_avant)
+        if not ouvert and avis.date_creation < timezone.now() - timedelta(days=90):
+            continue
+        lignes.append({
+            'id': avis.pk, 'facture': facture.pk, 'facture_reference': facture.reference,
+            'client_nom': f'{facture.client.prenom or ""} {facture.client.nom or ""}'.strip(),
+            'date_virement': avis.date_virement, 'montant': f'{avis.montant:.2f}',
+            'reste_du': f'{facture.montant_du:.2f}', 'recu_joint': avis.recu_id is not None,
+            'annonce_le': avis.date_creation, 'a_verifier': ouvert})
+    return sorted(lignes, key=lambda x: not x['a_verifier'])
+
+
 def servi(avis):
     """Ce que le client relit de son avis (``null`` : aucun en cours)."""
     if avis is None:

@@ -16,10 +16,18 @@ export function useBrouillon(cle, depart) {
   const changer = (partiel) => {
     const suite = { ...valeurs, ...partiel }
     setValeurs(suite)
-    try { sessionStorage.setItem(PREFIXE + cle, JSON.stringify(suite)) } catch { /* stockage refusé : la page marche sans */ }
+    try {
+      sessionStorage.setItem(PREFIXE + cle, JSON.stringify(suite))
+    } catch (err) {
+      console.warn('useBrouillon : brouillon non gardé, la page marche sans', err)
+    }
   }
   const vider = useCallback(() => {
-    try { sessionStorage.removeItem(PREFIXE + cle) } catch { /* rien à effacer */ }
+    try {
+      sessionStorage.removeItem(PREFIXE + cle)
+    } catch (err) {
+      console.warn('useBrouillon : brouillon non effacé', err)
+    }
   }, [cle])
   return [valeurs, changer, () => { vider(); setValeurs(depart) }, repris !== null]
 }

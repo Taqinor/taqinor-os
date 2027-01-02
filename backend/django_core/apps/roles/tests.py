@@ -1001,7 +1001,9 @@ class CodesGrilleAppliquesTests(TestCase):
         # (``users_voir`` le donne) : sans lui, le refus n'est pas celui du code.
         scorecard = (b + ['installation_voir', 'users_voir'], (
             'insights/technicien-scorecard/?export=xlsx',))
-        sav = (b + ['sav_voir'], (
+        # Le revenu récurrent montre des prix de contrat : il exige en plus
+        # ``prix_vente_voir`` (D-ACAL-165).
+        sav = (b + ['sav_voir', 'prix_vente_voir'], (
             'insights/sav-sla/?export=xlsx',
             'insights/recurring-revenue/?export=xlsx',
             # APFS4 — le pivot lit le jeu ``sav_tickets``.

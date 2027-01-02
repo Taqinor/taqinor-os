@@ -14,6 +14,7 @@ import installationsApi from '../../api/installationsApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import { formatDate } from '../../lib/format'
 import { compressPhotoForUpload } from '../preferences/prefs'
+import { photoAEnvoyer } from '../../lib/photoAEnvoyer'
 import BoutonsPhotoFichier from '../../components/BoutonsPhotoFichier'
 import SuiviEnvois from '../../components/SuiviEnvois'
 import useEnvois from '../../hooks/useEnvois'
@@ -65,6 +66,7 @@ const dateEtAuteur = (a) => [a.created_at && formatDate(a.created_at), a.uploade
 // Garde côté client : la limite du serveur (`records/storage.py`).
 const MAX_SIZE = 10 * 1024 * 1024
 const ACCEPTED = 'application/pdf,image/png,image/jpeg,image/webp'
+const alleger = async (file) => photoAEnvoyer(await compressPhotoForUpload(file), MAX_SIZE)
 
 /* ============================================================================
    APX27 — Vue « Comparer » : une paire avant/après (appariée par ordre
@@ -218,18 +220,17 @@ export default function ChantierPhotos({ installationId, installation, onChange 
   // brute d'un appareil moderne (4-8 Mo) fait caler/timeout la 3G rurale. Les PDF
   // passent intouchés. NTMOB12 — respecte « Qualité photo » (Mes préférences).
   const envoyerUn = useCallback(async (file, _avancement, phase) => {
-    const toSend = await compressPhotoForUpload(file)
-    await recordsApi.uploadAttachment('installations.installation', installationId, toSend, phase, { suppressErrorToast: true })
+    await recordsApi.uploadAttachment('installations.installation', installationId, file, phase, { suppressErrorToast: true })
   }, [installationId])
   const apresEnvoi = useCallback(() => { load(); onChange?.() }, [load, onChange])
-  const envois = useEnvois(envoyerUn, apresEnvoi)
+  const envois = useEnvois(envoyerUn, apresEnvoi, undefined, alleger)
   const deposer = (phase, fichiers, refus) => {
     setUploadError(null)
     envois.ajouter(fichiers, { contexte: phase, refus })
   }
   // N11 — garde taille/type avant l'envoi : chaque refus dit sa raison.
   const upload = (phase, fichiers) => {
-    const { accepted, rejected } = validateFiles(fichiers, { accept: ACCEPTED, maxSize: MAX_SIZE })
+    const { accepted, rejected } = validateFiles(fichiers, { accept: ACCEPTED, maxSize: MAX_SIZE, allegees: true })
     deposer(phase, accepted, rejected)
   }
 
@@ -395,7 +396,7 @@ export default function ChantierPhotos({ installationId, installation, onChange 
                 </div>
                 {peutJoindre && !p.lecture && telephone && (
                   <div className="mb-2">
-                    <BoutonsPhotoFichier sujet={p.label} consigne={false} accept={ACCEPTED} maxSize={MAX_SIZE}
+                    <BoutonsPhotoFichier sujet={p.label} consigne={false} accept={ACCEPTED} maxSize={MAX_SIZE} allegees
                       disabled={envois.enCours} onChoix={(fichiers, refus) => deposer(p.key, fichiers, refus)} />
                   </div>
                 )}

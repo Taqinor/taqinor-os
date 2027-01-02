@@ -192,7 +192,7 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(screen.getByText('Yassine vous confie ce prospect.')).toBeInTheDocument()
     expect(screen.getByText('YA')).toBeInTheDocument()
     expect(screen.getByText('il y a 28 min')).toBeInTheDocument()
-    expect(screen.getByText(/^Reçu pendant vos heures calmes, /)).toBeInTheDocument()
+    expect(screen.getByText(/Reçu pendant vos heures calmes$/)).toBeInTheDocument()
     expect(screen.queryByText('Nouveau lead assigné')).not.toBeInTheDocument()
   })
 
@@ -313,6 +313,27 @@ describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () 
     message.remove()
     fireEvent.mouseDown(document.body)
     expect(screen.queryByText('Ticket confié')).not.toBeInTheDocument()
+  })
+
+  it('le voile du téléphone ferme la cloche, le panneau non', () => {
+    fireEvent.mouseDown(screen.getByRole('dialog'))
+    expect(screen.getByText('Ticket confié')).toBeInTheDocument()
+    fireEvent.mouseDown(screen.getByRole('dialog').parentElement)
+    expect(screen.queryByText('Ticket confié')).not.toBeInTheDocument()
+  })
+
+  it('« Marquer comme lu » vaut pour toutes les notifications du dossier réuni', async () => {
+    notificationsApi.markRead.mockReset().mockResolvedValue({ data: {} })
+    servir(deux.map((n) => ({ ...n, read: false })))
+    cleanup()
+    renderBell()
+    await attendre()
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await attendre()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Marquer comme lu' })[1])
+    await attendre()
+    expect(notificationsApi.markRead.mock.calls.map(([id]) => id).sort()).toEqual([2, 3])
+    expect(screen.getAllByRole('button', { name: 'Marquer non lu' })).toHaveLength(1)
   })
 
   it('une arrivée attend qu’on la demande, aucune ligne ne bouge (NT-35)', async () => {
@@ -477,7 +498,7 @@ describe('La page « Toutes les notifications » (NT-34 à NT-36)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Voir les plus anciennes' }))
     expect(await screen.findByText('Il y a un mois')).toBeInTheDocument()
     expect(notificationsApi.list).toHaveBeenLastCalledWith(
-      expect.objectContaining({ vue: 'a_faire', avant: 11 }))
+      expect.objectContaining({ vue: 'a_faire', avant: 11 }), { suppressErrorToast: false })
     expect(screen.queryByRole('button', { name: 'Voir les plus anciennes' })).toBeNull()
   })
 

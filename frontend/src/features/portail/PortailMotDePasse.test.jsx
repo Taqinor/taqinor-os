@@ -66,6 +66,12 @@ describe('PortailMotDePasse — ADOC119', () => {
     },
   )
 
+  it('F4 — ne prétend pas que le mot de passe est venu par e-mail', () => {
+    renderPour('portail_client')
+    expect(screen.getByText(/Le mot de passe que vous avez reçu est temporaire/)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/e-?mail/i)
+  })
+
   it('PT-08 — hors première connexion, demande le mot de passe ACTUEL', () => {
     renderPour('portail_client', false)
     expect(screen.getByLabelText('Mot de passe actuel')).toBeTruthy()

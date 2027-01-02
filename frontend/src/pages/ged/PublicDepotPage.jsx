@@ -14,7 +14,9 @@ import gedApi from '../../api/gedApi'
 import SuiviEnvois from '../../components/SuiviEnvois'
 import { useLanguePublique } from '../../features/ged/public/langue'
 import useEnvois from '../../hooks/useEnvois'
+import { photoAEnvoyer } from '../../lib/photoAEnvoyer'
 import { Button, Input } from '../../ui'
+import { estHeic, estPhoto } from '../../ui/file-utils'
 import { errMessage } from '../../features/ged/advanced/shared.js'
 import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
 import { estPanne } from './panneReseau'
@@ -27,14 +29,17 @@ const nomsDesFormats = (formats) => (formats ?? []).map((f) => NOMS[f]?.[0] ?? f
 const tailleLisible = (octets, t) => (octets >= 1048576
   ? t('{n} Mo', { n: Math.floor(octets / 1048576) }) : t('{n} Ko', { n: Math.max(1, Math.floor(octets / 1024)) }))
 
+// Une photo part allégée, en JPEG : son poids et le format HEIC ne l'écartent que si le lien refuse le JPEG.
+const allegeable = (file, formats) => estPhoto(file) && (!formats?.length || formats.includes('image/jpeg'))
+
 /** Raison du refus (phrase et champs, lus dans la langue de la page), ou null. Un téléphone ne dit pas toujours le type : on lit
     alors l'extension. */
 function raisonDuRefus(file, { formats, taille_max_octets: max } = {}) {
   if (formats?.length) {
     const connu = file.type ? formats.includes(file.type) : formats.some((f) => NOMS[f]?.[1].test(file.name))
-    if (!connu) return (t) => t("« {nom} » n'est pas accepté. Envoyez un fichier {formats}.", { nom: file.name, formats: nomsDesFormats(formats) })
+    if (!connu && !(estHeic(file) && allegeable(file, formats))) return (t) => t("« {nom} » n'est pas accepté. Envoyez un fichier {formats}.", { nom: file.name, formats: nomsDesFormats(formats) })
   }
-  if (typeof max === 'number' && file.size > max) {
+  if (typeof max === 'number' && file.size > max && !allegeable(file, formats)) {
     return (t) => t('« {nom} » est trop lourd ({taille}). La limite est de {max}.', {
       nom: file.name, taille: tailleLisible(file.size, t), max: tailleLisible(max, t) })
   }
@@ -62,7 +67,9 @@ function Formulaire({ token, info, langue }) {
   const [nom, setNom] = useState('')
   const [email, setEmail] = useState('')
   const envoyerUn = useCallback((file, _avancement, qui) => gedApi.deposerPublique(token, { file, ...qui }), [token])
-  const envois = useEnvois(envoyerUn)
+  const max = info.taille_max_octets
+  const alleger = useCallback((file) => photoAEnvoyer(file, max ?? Infinity), [max])
+  const envois = useEnvois(envoyerUn, undefined, undefined, alleger)
   const arrives = envois.lignes.filter((l) => l.etat === 'fait').length
 
   const choisir = (e) => {

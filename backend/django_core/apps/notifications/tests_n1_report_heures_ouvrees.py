@@ -20,11 +20,14 @@ nouveau contrat :
 Horloge gelée partout : ces tests parlent d'heures précises.
 """
 import datetime
+from collections import Counter
 from unittest import mock
 from zoneinfo import ZoneInfo
 
+from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -414,3 +417,134 @@ class DemandeDeLienLeSamediTests(TestCase):
         ligne.refresh_from_db()
         self.assertIsNone(ligne.programmee_pour)
         self.assertFalse(ligne.read)
+
+
+@override_settings(NOTIFICATIONS_QUIET_HOURS_ENABLED=True)
+class ChaqueTypeChaqueCanalTests(_Base):
+    """Tous les types × cloche, push, e-mail, WhatsApp × le moment : une fois
+    par canal, ni plus tôt, ni deux fois, ni jamais."""
+    slug = 'n1-tous'
+    CANAUX = ('push', 'email', 'whatsapp')
+
+    def setUp(self):
+        super().setUp()
+        self.partis = Counter()
+        double = mock.patch.object(
+            services, 'envoyer_par', side_effect=self._compter)
+        double.start()
+        self.addCleanup(double.stop)
+        User.objects.filter(pk=self.meryem.pk).update(is_superuser=True)
+        self.meryem.refresh_from_db()
+
+    def _compter(self, canal, user, event_type, *args, **kwargs):
+        self.partis[event_type, canal] += 1
+        return canal != 'whatsapp'
+
+    def _choisir(self, **canaux):
+        NotificationPreference.objects.bulk_create([
+            NotificationPreference(
+                user=self.meryem, company=self.company, event_type=t,
+                **{c: canaux.get(c, True) for c in ('in_app', *self.CANAUX)})
+            for t in EventType.values])
+
+    def _tout_emettre(self, moment):
+        with frozen(moment), self.captureOnCommitCallbacks(execute=True):
+            for event_type in EventType.values:
+                services.notify(
+                    self.meryem, event_type, f'Message {event_type}',
+                    link=f'/notifications?type={event_type}',
+                    company=self.company)
+
+    def _balayer(self, moment):
+        from apps.notifications.sweeps import livrer_differees
+        with frozen(moment):
+            livrer_differees()
+
+    def _visibles(self):
+        return set(Notification.objects.filter(
+            programmee_pour__isnull=True).values_list('event_type', flat=True))
+
+    def _attendus(self, types, canaux=CANAUX):
+        return Counter({(t, c): 1 for t in types for c in canaux})
+
+    def _jouer(self, moment, ouverture):
+        """Ce qui part tout de suite, puis tout le reste à ``ouverture``."""
+        tous = set(EventType.values)
+        immediats = tous if ouverture is None else tous & set(
+            settings.NOTIFICATIONS_TOUJOURS_IMMEDIATES)
+        self._tout_emettre(moment)
+        self.assertEqual(self._visibles(), immediats)
+        self.assertEqual(self.partis, self._attendus(immediats))
+        for passage in range(3):
+            self._balayer((ouverture or moment) + datetime.timedelta(
+                minutes=5 + 20 * passage))
+        self.assertEqual(self._visibles(), tous)
+        self.assertEqual(self.partis, self._attendus(tous))
+
+    def test_aux_heures_de_travail_tout_part_une_fois(self):
+        self._choisir()
+        self._jouer(MARDI_10H, None)
+
+    def test_la_nuit_tout_attend_l_ouverture(self):
+        self._choisir()
+        self._jouer(MARDI_23H10, MERCREDI_08H30)
+
+    def test_un_jour_non_travaille_tout_attend_le_suivant(self):
+        self._choisir()
+        self._jouer(DIMANCHE_11H, LUNDI_08H30)
+
+    def test_canaux_coupes_rien_ne_sort_sauf_ce_qui_ne_se_coupe_pas(self):
+        from apps.notifications.reglages import OBLIGATOIRES
+        self._choisir(in_app=False, push=False, email=False, whatsapp=False)
+        self._tout_emettre(MARDI_10H)
+        self._balayer(MARDI_16H)
+        self.assertEqual(self._visibles(), set(OBLIGATOIRES))
+        self.assertEqual(
+            self.partis, self._attendus(OBLIGATOIRES, ('push',)))
+
+    def test_chez_le_directeur_le_reste_tient_dans_un_resume(self):
+        from apps.notifications.digests import daily_digest
+        from apps.notifications.resume_directeur import (
+            SONNE_CHEZ_LE_DIRECTEUR)
+        from apps.roles.models import Role
+        User.objects.filter(pk=self.meryem.pk).update(
+            role=Role.objects.create(
+                nom='Directeur', company=self.company,
+                permissions=['crm_voir']))
+        self.meryem = User.objects.get(pk=self.meryem.pk)
+        self._choisir()
+        self._tout_emettre(MARDI_16H)
+        sonnent = self._attendus(SONNE_CHEZ_LE_DIRECTEUR)
+        self.assertEqual(self._visibles(), set(SONNE_CHEZ_LE_DIRECTEUR))
+        self.assertEqual(self.partis, sonnent)
+        self._balayer(MERCREDI_08H35)
+        self.assertEqual(self.partis, sonnent)
+        for _ in range(2):
+            with frozen(MERCREDI_09H), \
+                    self.captureOnCommitCallbacks(execute=True):
+                daily_digest()
+        self.assertEqual(
+            self.partis, sonnent + self._attendus([EventType.DIGEST]))
+        self.assertEqual(self._visibles(), set(EventType.values))
+
+    def test_le_code_de_signature_part_a_toute_heure_tout_coupe(self):
+        """D-PP-39 — le client attend ce code devant son écran : ni les heures
+        calmes, ni un jour chômé, ni les envois coupés ne le retiennent."""
+        from apps.parametres.envois_clients import TITRES_COUPABLES
+        from apps.ventes.services import request_esign_otp
+        CompanyProfile.objects.filter(pk=self.profil.pk).update(
+            envois_client_coupes=sorted(TITRES_COUPABLES))
+        client = apps.get_model('crm', 'Client').objects.create(
+            company=self.company, nom='Cliente', email='cliente@example.com')
+        devis = apps.get_model('ventes', 'Devis').objects.create(
+            company=self.company, client=client, reference='DEV-CODE-1',
+            taux_tva=20, statut='envoye', etude_params={'devis_final': True})
+        lien = apps.get_model('ventes', 'ShareLink').objects.create(
+            company=self.company, devis=devis)
+        with mock.patch.dict('os.environ', {'ESIGN_OTP_ENABLED': '1'}):
+            for envois, moment in enumerate(
+                    (MARDI_10H, MARDI_23H10, DIMANCHE_11H), start=1):
+                with frozen(moment):
+                    self.assertIsNone(request_esign_otp(lien))
+                self.assertEqual(len(mail.outbox), envois)
+        self.assertEqual(mail.outbox[-1].to, ['cliente@example.com'])

@@ -3,16 +3,16 @@ import { useEffect, useState } from 'react'
 import { Plus, Trash2, Send, CheckCircle2, XCircle } from 'lucide-react'
 import notificationsApi from '../../api/notificationsApi'
 import {
-  Badge, Button, Card, CardContent, IconButton, Input, Label, Spinner, Switch,
+  Badge, Button, Card, CardContent, IconButton, Input, Label, Spinner, Switch, Textarea,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem, toast,
 } from '../../ui'
 import { estFerieFixeMa } from '../../lib/feriesMaroc'
-import { SectionTitle } from './peComponents'
 import toutesLesPages from './toutesLesPages'
 import Chiffres from '../../features/notifications/admin/Chiffres'
 import CiblesAnnonce from '../../features/notifications/admin/CiblesAnnonce'
 import { AUCUNE_CIBLE, cibleEnvoyee, cibleIncomplete } from '../../features/notifications/admin/cibles'
 import DefautsRole from '../../features/notifications/admin/DefautsRole'
+import { formatDate } from '../../lib/format'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirmDialog } from '../../ui/confirm'
 import useBrouillonGarde from './useBrouillonGarde'
@@ -44,7 +44,8 @@ function masqueVersJours(v) {
 function joursVersMasque(jours) {
   return (jours || []).reduce((m, i) => m | (1 << i), 0)
 }
-const versEcran = (data) => ({ ...data, working_days: masqueVersJours(data?.working_days) })
+// « 8.00 » en base se lit « 8 ».
+const versEcran = (data) => ({ ...data, hours_per_day: data?.hours_per_day && Number(data.hours_per_day), working_days: masqueVersJours(data?.working_days) })
 
 const ROLES = [
   { value: 'admin', label: 'Direction (accès complet)' },
@@ -81,7 +82,7 @@ function RoutingRulesPanel() {
   useEffect(() => { load() }, [])
 
   const creer = async () => {
-    if (!form.event_type.trim()) { toast.error('Événement requis.'); return }
+    if (!form.event_type.trim()) { toast.error('Choisissez une notification.'); return }
     try {
       await notificationsApi.saveRoutingRule(null, {
         event_type: form.event_type.trim(), target_role: form.target_role, enabled: true,
@@ -89,7 +90,7 @@ function RoutingRulesPanel() {
       toast.success('Règle ajoutée.')
       setForm({ event_type: '', target_role: 'responsable' })
       load()
-    } catch (e) { toastErreurNonAffichee(e, 'Création impossible (événement invalide ?).') }
+    } catch (e) { toastErreurNonAffichee(e, 'La règle n’a pas été ajoutée.') }
   }
   const supprimer = async (r) => {
     // AERR147 — la boîte nomme l'événement et le rôle avant toute suppression.
@@ -99,17 +100,17 @@ function RoutingRulesPanel() {
   }
 
   return (
-    <Card className="mb-4"><CardContent className="pt-4">
-      <SectionTitle label="Règles de routage" />
-      <p className="mb-3 text-[11.5px] text-muted-foreground">
-        Dirige chaque type d'événement vers un rôle destinataire.
+    <Card className="mb-4"><CardContent className="pt-4 sm:pt-5">
+      <h3 className="mb-3 text-lg font-semibold">Qui reçoit quoi</h3>
+      <p className="mb-3 text-sm text-muted-foreground">
+        Le groupe prévenu quand une notification n’a pas de destinataire désigné.
       </p>
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
-          <Label>Événement</Label>
+          <Label>Notification</Label>
           <Select value={form.event_type || undefined}
                   onValueChange={(v) => setForm((f) => ({ ...f, event_type: v }))}>
-            <SelectTrigger className="w-64" aria-label="Événement"><SelectValue placeholder="Choisir un événement" /></SelectTrigger>
+            <SelectTrigger className="w-64 max-sm:w-full" aria-label="Notification"><SelectValue placeholder="Choisir une notification" /></SelectTrigger>
             <SelectContent>
               {routables.map((p) => (
                 <SelectItem key={p.event_type} value={p.event_type}>{p.event_label}</SelectItem>
@@ -118,10 +119,10 @@ function RoutingRulesPanel() {
           </Select>
         </div>
         <div>
-          <Label>Rôle cible</Label>
+          <Label>Destinataires</Label>
           <Select value={form.target_role}
                   onValueChange={(v) => setForm((f) => ({ ...f, target_role: v }))}>
-            <SelectTrigger className="w-44" aria-label="Rôle cible"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-64 max-sm:w-full" aria-label="Destinataires de la règle"><SelectValue /></SelectTrigger>
             <SelectContent>
               {ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
             </SelectContent>
@@ -134,8 +135,8 @@ function RoutingRulesPanel() {
       ) : (
         <ul className="flex flex-col gap-1.5">
           {rules.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span className="flex flex-wrap items-center gap-2">
+            <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <Badge tone="info">{r.event_label || r.event_type}</Badge>
                 <span className="text-muted-foreground">→ {nomDuNiveau(r)}</span>
                 {!r.enabled && <Badge tone="neutral">désactivée</Badge>}
@@ -205,16 +206,16 @@ function CalendrierPanel() {
     } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
   }
   const supprimerFerie = async (h) => {
-    if (!await confirmDelete({ title: `Supprimer le jour férié « ${h.date}${h.nom ? ` — ${h.nom}` : ''} » ?` })) return
+    if (!await confirmDelete({ title: `Supprimer le jour férié « ${formatDate(h.date)}${h.nom ? `, ${h.nom}` : ''} » ?` })) return
     try { await notificationsApi.deleteHoliday(h.id); load() }
     catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
   }
 
-  if (loading || !wh) return <Card className="mb-4"><CardContent className="pt-4"><Spinner /></CardContent></Card>
+  if (loading || !wh) return <Card className="mb-4"><CardContent className="pt-4 sm:pt-5"><Spinner /></CardContent></Card>
 
   return (
-    <Card className="mb-4"><CardContent className="pt-4">
-      <SectionTitle label="Calendrier ouvré & jours fériés" />
+    <Card className="mb-4"><CardContent className="pt-4 sm:pt-5">
+      <h3 className="mb-3 text-lg font-semibold">Calendrier ouvré &amp; jours fériés</h3>
       <div className="mb-3 flex flex-wrap gap-2">
         {JOURS.map((j, idx) => (
           <label key={j} className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-sm">
@@ -272,8 +273,8 @@ function CalendrierPanel() {
       {holidays.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {holidays.map((h) => (
-            <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span>{h.date} — {h.nom}{h.recurrent_annuel ? ' (récurrent)' : ''}</span>
+            <li key={h.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <span>{formatDate(h.date)}{h.nom && `, ${h.nom}`}{h.recurrent_annuel ? ' (chaque année)' : ''}</span>
               <IconButton size="md" variant="ghost" label="Supprimer"
                           className="text-destructive hover:text-destructive"
                           onClick={() => supprimerFerie(h)}>
@@ -313,7 +314,7 @@ function AnnoncesPanel() {
         titre: form.titre.trim(), corps: form.corps,
         ...cibleEnvoyee(cible), lecture_obligatoire: form.lecture_obligatoire,
       })
-      toast.success('Annonce créée (brouillon).')
+      toast.success('Annonce créée, en brouillon.')
       setForm({ titre: '', corps: '', lecture_obligatoire: false })
       setCible(AUCUNE_CIBLE)
       load()
@@ -330,25 +331,25 @@ function AnnoncesPanel() {
   }
 
   return (
-    <Card className="mb-4"><CardContent className="pt-4">
-      <SectionTitle label="Annonces internes" />
-      <div className="mb-3 flex flex-wrap items-end gap-2">
-        <div>
+    <Card className="mb-4"><CardContent className="pt-4 sm:pt-5">
+      <h3 className="mb-3 text-lg font-semibold">Annonces internes</h3>
+      <div className="mb-4 grid justify-items-start gap-3">
+        <div className="w-full">
           <Label htmlFor="annonce-titre">Titre</Label>
           <Input id="annonce-titre" value={form.titre}
                  onChange={(e) => setForm((f) => ({ ...f, titre: e.target.value }))} />
         </div>
-        <div className="min-w-[10rem] flex-1">
+        <div className="w-full">
           <Label htmlFor="annonce-message">Message</Label>
-          <Input id="annonce-message" value={form.corps}
+          <Textarea id="annonce-message" autoResize rows={2} value={form.corps}
                  onChange={(e) => setForm((f) => ({ ...f, corps: e.target.value }))} />
         </div>
-        <label className="flex items-center gap-1.5 text-sm">
+        {estAdmin && <CiblesAnnonce valeur={cible} onChange={setCible} />}
+        <label className="flex items-center gap-1.5 min-h-11 text-sm">
           <Switch checked={form.lecture_obligatoire}
                   onCheckedChange={(v) => setForm((f) => ({ ...f, lecture_obligatoire: !!v }))} />
           Lecture obligatoire
         </label>
-        {estAdmin && <CiblesAnnonce valeur={cible} onChange={setCible} />}
         {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
       </div>
       {loading ? <Spinner /> : annonces.length === 0 ? (
@@ -357,13 +358,13 @@ function AnnoncesPanel() {
         <ul className="flex flex-col gap-1.5">
           {annonces.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span className="flex flex-wrap items-center gap-2">
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="font-medium">{a.titre}</span>
                 <span className="text-muted-foreground">{a.cible_type_label}</span>
                 <Badge tone={a.publiee ? 'success' : 'neutral'}>{a.publiee ? 'Publiée' : 'Brouillon'}</Badge>
                 {a.lecture_obligatoire && <Badge tone="warning">Lecture obligatoire</Badge>}
               </span>
-              <span className="flex items-center gap-1.5">
+              <span className="flex shrink-0 items-center gap-1.5">
                 {!a.publiee && (
                   <Button type="button" variant="outline" size="sm" onClick={() => publier(a.id)}>
                     <Send className="size-3.5" /> Publier
@@ -394,7 +395,7 @@ function WhatsAppTemplatesPanel() {
     setLoading(true)
     toutesLesPages((params) => notificationsApi.getWhatsAppTemplates(params))
       .then((rows) => setTemplates(rows))
-      .catch((err) => toastErreurNonAffichee(err, 'Chargement des gabarits impossible.'))
+      .catch((err) => toastErreurNonAffichee(err, 'Chargement des modèles impossible.'))
       .finally(() => setLoading(false))
   }
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount: reuses the shared `load` refresh helper (D-ENF22)
@@ -406,13 +407,13 @@ function WhatsAppTemplatesPanel() {
       await notificationsApi.createWhatsAppTemplate({
         name: form.name.trim(), body_fr: form.body_fr, language: form.language,
       })
-      toast.success('Gabarit créé (brouillon).')
+      toast.success('Modèle créé, en brouillon.')
       setForm({ name: '', body_fr: '', language: 'fr' })
       load()
     } catch (e) { toastErreurNonAffichee(e, 'Création impossible.') }
   }
   const soumettre = async (id) => {
-    try { await notificationsApi.submitWhatsAppTemplate(id); toast.success('Gabarit soumis.'); load() }
+    try { await notificationsApi.submitWhatsAppTemplate(id); toast.success('Modèle envoyé pour approbation.'); load() }
     catch (e) { toastErreurNonAffichee(e, 'Soumission impossible.') }
   }
   const decider = async (id, statut) => {
@@ -424,38 +425,38 @@ function WhatsAppTemplatesPanel() {
     } catch (e) { toastErreurNonAffichee(e, 'Décision impossible.') }
   }
   const supprimer = async (t) => {
-    if (!await confirmDelete({ title: `Supprimer le gabarit « ${t.name} » ?` })) return
+    if (!await confirmDelete({ title: `Supprimer le modèle « ${t.name} » ?` })) return
     try { await notificationsApi.deleteWhatsAppTemplate(t.id); load() }
     catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
   }
 
   return (
-    <Card className="mb-4"><CardContent className="pt-4">
-      <SectionTitle label="Gabarits WhatsApp" />
+    <Card className="mb-4"><CardContent className="pt-4 sm:pt-5">
+      <h3 className="mb-3 text-lg font-semibold">Modèles de messages WhatsApp</h3>
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
           <Label>Nom</Label>
-          <Input aria-label="Nom du gabarit" value={form.name}
+          <Input aria-label="Nom du modèle" value={form.name}
                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
         </div>
         <div className="min-w-[10rem] flex-1">
-          <Label>Corps (FR)</Label>
-          <Input aria-label="Corps (FR)" value={form.body_fr}
+          <Label>Message en français</Label>
+          <Input aria-label="Message en français" value={form.body_fr}
                  onChange={(e) => setForm((f) => ({ ...f, body_fr: e.target.value }))} />
         </div>
         {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
       </div>
       {loading ? <Spinner /> : templates.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Aucun gabarit.</p>
+        <p className="text-sm text-muted-foreground">Aucun modèle.</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {templates.map((t) => (
             <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span className="flex flex-wrap items-center gap-2">
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="font-medium">{t.name}</span>
                 <Badge tone="info">{t.statut_approbation_label || t.statut_approbation}</Badge>
               </span>
-              <span className="flex items-center gap-1.5">
+              <span className="flex shrink-0 items-center gap-1.5">
                 {t.statut_approbation === 'brouillon' && (
                   <Button type="button" variant="outline" size="sm" onClick={() => soumettre(t.id)}>
                     <Send className="size-3.5" /> Soumettre

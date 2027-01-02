@@ -16,8 +16,9 @@ vi.mock('../ui/Toaster', () => ({
 vi.mock('../hooks/useHasPermission', () => ({ useIsAdmin: () => true }))
 const telephone = vi.hoisted(() => ({ oui: false }))
 vi.mock('../hooks/useEstTelephone', () => ({ default: () => telephone.oui }))
+const decoder = vi.hoisted(() => vi.fn(async (f) => f))
 // jsdom ne décode aucune image : la compression rend le fichier tel quel.
-vi.mock('../ui/file-utils', async (original) => ({ ...(await original()), compressImage: async (f) => f }))
+vi.mock('../ui/file-utils', async (original) => ({ ...(await original()), compressImage: decoder }))
 vi.mock('../api/axios', () => ({ default: { post: vi.fn(() => Promise.resolve({ data: {} })) } }))
 
 vi.mock('../api/gedApi', () => ({ default: {
@@ -183,6 +184,40 @@ describe('AttachmentsPanel — plusieurs fichiers et réseau coupé', () => {
     expect(screen.getByText('Type de fichier non reconnu.')).toBeInTheDocument()
     expect(screen.getByText(/non autorisé \(c\.docx\)/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
+  })
+
+  const photo = (nom, megas, type = 'image/jpeg') => Object.defineProperty(
+    new File(['x'], nom, { type }), 'size', { value: megas * 1048576 })
+
+  it('photo de 25 Mo : allégée puis envoyée sous son nom arabe ; trop lourde même allégée, elle le dit', async () => {
+    recordsApi.getAttachments.mockResolvedValue({ data: [] })
+    render(<AttachmentsPanel model="crm.lead" id={1} />)
+    await screen.findByText('Aucune pièce jointe.')
+    decoder.mockResolvedValueOnce(photo('صورة السطح.jpg', 1))
+    choisir([photo('صورة السطح.jpg', 25), photo('IMG_2.jpg', 25), photo('IMG_3.HEIC', 2, '')])
+    expect(await screen.findByText('Envoi terminé : 1 sur 3')).toBeInTheDocument()
+    expect(api.post.mock.calls.map(([, corps]) => corps.get('file').name)).toEqual(['صورة السطح.jpg'])
+    expect(screen.getByText(/^Photo trop lourde, même allégée/)).toBeInTheDocument()
+    expect(screen.getByText(/^Photo au format HEIC/)).toBeInTheDocument()
+  })
+
+  it('envoi coupé : fermer la page prévient, quitter la fiche n’efface pas l’échec, un réseau lent se dit', async () => {
+    recordsApi.getAttachments.mockResolvedValue({ data: [] })
+    const { unmount } = render(<AttachmentsPanel model="crm.lead" id={1} />)
+    await screen.findByText('Aucune pièce jointe.')
+    const fermer = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented }
+    expect(fermer()).toBe(false)
+    api.post.mockRejectedValueOnce({ code: 'ECONNABORTED' })
+    choisir([pdf('lent.pdf')])
+    expect(await screen.findByText('Pas parti : le réseau est trop lent.')).toBeInTheDocument()
+    let couper
+    api.post.mockImplementationOnce(() => new Promise((_, refuser) => { couper = refuser }))
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer lent.pdf' }))
+    await waitFor(() => expect(couper).toBeDefined())
+    expect(fermer()).toBe(true)
+    unmount()
+    couper(new Error('Network Error'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Pas envoyé : lent.pdf. Ajoutez-le de nouveau sur sa fiche.'))
   })
 })
 

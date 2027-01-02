@@ -3,17 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
 import contrat from '../../../../../backend/django_core/apps/portail/contract_samples/liens_envoyes.json'
+import remise from '../../../../../backend/django_core/apps/portail/contract_samples/lien_suivi_a_remettre.json'
 
 vi.mock('../../../api/portailApi', () => ({ default: {
   dossier: { lien: vi.fn(), fermerLien: vi.fn() },
-  admin: { liensEnvoyes: { liste: vi.fn(), couperSuivi: vi.fn() } },
-} }))
-vi.mock('../../../api/installationsApi', () => ({ default: {
-  getLienClientIntervention: vi.fn(), getLienWhatsappChantier: vi.fn(),
+  admin: { liensEnvoyes: { liste: vi.fn(), remettreSuivi: vi.fn(), couperSuivi: vi.fn() } },
 } }))
 import portailApi from '../../../api/portailApi'
-import installationsApi from '../../../api/installationsApi'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
+import { toast } from '../../../ui'
 import LiensEnvoyesAdmin from './LiensEnvoyesAdmin'
 
 const { exemple: suivi, exemple_dossier: dossier } = contrat
@@ -24,8 +22,7 @@ const ouvrir = (lignes) => {
 const bouton = async (nom) => (await screen.findAllByRole('button', { name: nom }))[0]
 
 beforeEach(() => {
-  installationsApi.getLienClientIntervention.mockResolvedValue({ data: { url: 'https://x.test/intervention/neuf' } })
-  installationsApi.getLienWhatsappChantier.mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000' } })
+  portailApi.admin.liensEnvoyes.remettreSuivi.mockResolvedValue({ data: remise.exemple })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -43,11 +40,21 @@ describe('PT-44 — les liens envoyés', () => {
     ouvrir([suivi])
     fireEvent.click(await bouton(/Envoyer à Nadia Alaoui/))
     const dialogue = await screen.findByRole('dialog')
-    expect(dialogue).toHaveTextContent('https://x.test/intervention/neuf')
-    expect(installationsApi.getLienWhatsappChantier).toHaveBeenCalledWith(12, expect.stringContaining('/neuf'))
+    expect(dialogue).toHaveTextContent(remise.exemple.message)
+    expect(portailApi.admin.liensEnvoyes.remettreSuivi).toHaveBeenCalledWith(31)
     expect(fenetre).not.toHaveBeenCalled()
     fireEvent.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
-    expect(fenetre).toHaveBeenCalledWith('https://wa.me/212600000000', '_blank', 'noopener')
+    expect(fenetre).toHaveBeenCalledWith(remise.exemple.wa_url, '_blank', 'noopener')
+  })
+
+  it('BUR-3 — client sans numéro : aucun WhatsApp vide, la raison est dite', async () => {
+    portailApi.admin.liensEnvoyes.remettreSuivi.mockResolvedValue({
+      data: { ...remise.exemple, wa_url: null, motif: "Ce client n'a pas de numéro." } })
+    const dit = vi.spyOn(toast, 'error')
+    ouvrir([suivi])
+    fireEvent.click(await bouton(/Envoyer à Nadia Alaoui/))
+    await waitFor(() => expect(dit).toHaveBeenCalledWith(expect.stringMatching(/pas de numéro.*Copiez le lien/)))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('« Votre dossier » montre des montants : jamais proposé au numéro du chantier', async () => {

@@ -49,7 +49,7 @@ from apps.taches.services.planification import (
     CODE_DEJA_CLOSE, avertissements_du_jour, phrase_close, planifier, refus_close, verifier_version,
 )
 from apps.taches.services.rappels import est_hors_fenetre
-from apps.taches.services.rappels import annuler_rappels, recalculer_ancres, reposer_rappels
+from apps.taches.services.rappels import annuler_rappels, heriter_rappels, recalculer_ancres, reposer_rappels
 
 OUVERTES = (StatutTache.A_FAIRE, StatutTache.EN_ATTENTE)
 PAS_RANG = 1024
@@ -630,6 +630,7 @@ def _fin_de_serie(user, t, maintenant, aujourdhui, ops, *, apres_fait):
     suivante = _occurrence_suivante(user, t, maintenant, aujourdhui, apres_fait=apres_fait)
     if suivante is not None:
         ops.append(op_creation('tache', suivante))
+        heriter_rappels(user, t, suivante.pk, suivante.jour_prevu, ops)
     return suivante
 
 
@@ -724,10 +725,10 @@ def _jour_de_relance(t, relancer_le):
     aujourdhui = timezone.localdate()
     if relancer_le is not None:
         if relancer_le < aujourdhui:
-            raise serializers.ValidationError({'relancer_le': [MESSAGE_RELANCE_PASSEE]})
+            raise refus_etat({'relancer_le': [MESSAGE_RELANCE_PASSEE]})
         return relancer_le
     if t.jour_prevu is None or t.jour_prevu <= aujourdhui:
-        raise serializers.ValidationError({'relancer_le': [MESSAGE_RELANCE_REQUISE]})
+        raise refus_etat({'relancer_le': [MESSAGE_RELANCE_REQUISE]})
     return t.jour_prevu
 
 

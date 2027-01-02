@@ -32,7 +32,12 @@ def exiger_ecriture(document, user, visible=False):
 
 
 class LienEcritureMixin:
-    """Délier modifie le document : écriture ACL exigée."""
+    """Un lien vers une fiche que la personne n'ouvre pas n'existe pas pour
+    elle. Délier modifie le document : écriture ACL exigée."""
+
+    def get_queryset(self):
+        from apps.records.portee_fiches import fiches_hors_portee
+        return super().get_queryset().exclude(fiches_hors_portee(self.request.user))
 
     def perform_destroy(self, instance):
         exiger_ecriture(instance.document, self.request.user)
@@ -60,7 +65,16 @@ def gardes_d_un_lien_client(action):
     return [HasPermissionOrLegacy('ged_gerer')(), AuteurOuResponsable()]
 
 
-class PartageEcritureMixin:
+class FinDeLienMixin:
+    """Vider la date d'un lien (partage ou dépôt) le rend à trente jours,
+    jamais éternel : même règle qu'à la création (D-PP-12)."""
+
+    def perform_update(self, serializer):
+        recu = serializer.validated_data
+        serializer.save(**({'expires_at': fin_de_lien(recu['expires_at'])} if 'expires_at' in recu else {}))
+
+
+class PartageEcritureMixin(FinDeLienMixin):
     """Partage public : document visible (404) puis écriture (403).
     company + created_by posés côté serveur (jamais du corps) ; le document
     est validé company-scopé dans le serializer (`validate_document`)."""
@@ -77,7 +91,7 @@ class PartageEcritureMixin:
         exiger_ecriture(serializer.validated_data.get(
             'document', serializer.instance.document),
             self.request.user, visible=True)
-        serializer.save()
+        super().perform_update(serializer)
 
 
 class PlanificationEcritureMixin:

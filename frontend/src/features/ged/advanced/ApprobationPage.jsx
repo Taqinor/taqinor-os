@@ -40,7 +40,7 @@ export default function ApprobationPage() {
   const [demandes, setDemandes] = useState([])
   const [signatures, setSignatures] = useState([])
   const [modeles, setModeles] = useState([])
-  const [documents, setDocuments] = useState([])
+  const [documents, setDocuments] = useState(null) // null : pas encore lus
   const [lots, setLots] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -573,7 +573,7 @@ function DemanderSignatureDialog({ documents, preselect, onClose, onDone }) {
     setSaving(true)
     try {
       const res = await gedApi.createDemandeSignature({
-        document: documentId, signataire_nom: nom.trim(), signataire_email: email.trim(),
+        document: Number(documentId), signataire_nom: nom.trim(), signataire_email: email.trim(),
       })
       toast.success('Demande de signature créée.')
       if (res?.data?.lien_signature) setLien(res.data.lien_signature)
@@ -737,7 +737,7 @@ function MultiSignataireDialog({ documents, roles, onClose, onDone }) {
     setSaving(true)
     try {
       const res = await gedApi.creerDemandeMultiSignataires({
-        document: documentId,
+        document: Number(documentId),
         routage,
         destinataires: valides.map((d, i) => ({
           nom: d.nom.trim(),

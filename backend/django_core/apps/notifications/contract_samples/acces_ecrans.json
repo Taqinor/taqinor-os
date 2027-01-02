@@ -2,7 +2,7 @@
   "endpoint": "GET /api/django/notifications/notifications/",
   "pourquoi": "Qui ouvre quel écran : la règle qui décide du `link` servi avec chaque notification (`apps/notifications/acces.py`). `exemple` : une ligne dont le lien reste, une ligne servie sans lien. Le serveur et le routeur de l'application sont comparés à `regles` par un test chacun.",
   "exemple": {"results": [{"id": 2, "link": "/crm/leads?lead=162"}, {"id": 1, "link": ""}]},
-  "ouverts": ["/activites", "/annonces", "/approbations", "/calendrier", "/dashboard", "/mes-appareils", "/notifications", "/prise-en-main"],
+  "ouverts": ["/activites", "/annonces", "/approbations", "/calendrier", "/dashboard", "/mes-appareils", "/mon-compte", "/notifications", "/prise-en-main"],
   "regles": [
     {"chemin": "/admin", "paliers": ["admin"], "essai": "/admin/impersonation", "api": "adminops/impersonation/en-attente/"},
     {"chemin": "/admin/roles", "paliers": ["responsable", "admin"], "api": "roles/"},
@@ -21,7 +21,7 @@
     {"chemin": "/ged", "module": "ged", "api": "ged/documents/"},
     {"chemin": "/interventions", "droits": ["installation_voir"], "api": "installations/interventions/"},
     {"chemin": "/ma-journee", "droits": ["installation_voir"], "api": "installations/interventions/"},
-    {"chemin": "/outillage", "module": "installations", "api": "outillage/outils/"},
+    {"chemin": "/outillage", "droits": ["installation_voir"], "api": "outillage/outils/"},
     {"chemin": "/parametres", "paliers": ["responsable", "admin"]},
     {"chemin": "/parametres?onglet=api", "paliers": ["admin"], "api": "publicapi/webhooks/"},
     {"chemin": "/parametres/export-reversibilite", "paliers": ["admin"], "api": "core/export-reversibilite/historique/"},

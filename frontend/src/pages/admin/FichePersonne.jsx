@@ -126,7 +126,7 @@ export default function FichePersonne({
           return
         }
       }
-      await onEnregistre({ coupe, rouvert: !compte.is_active && form.is_active })
+      await onEnregistre({ coupe, rouvert: !compte.is_active && form.is_active, motDePasse: Boolean(password) })
     } catch (err) {
       setErreur(frenchError(err, "Échec de l'enregistrement. Vérifiez les champs."))
     } finally {

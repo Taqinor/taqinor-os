@@ -184,9 +184,9 @@ def _sweep_maintenance_due(company):
                 )
                 title = 'Visite de maintenance due'
                 body = (
-                    f"Le contrat de maintenance pour « {client_nom} » "
-                    f"(périodicité : {contrat.get_periodicite_display()}) "
-                    f"a une visite due aujourd'hui."
+                    f"Une visite de maintenance est à faire aujourd'hui chez "
+                    f"« {client_nom} » "
+                    f"(contrat : {contrat.get_periodicite_display()})."
                 )
                 # WIR176 — `/sav/maintenances/<pk>` n'existe pas côté front
                 # (route réelle : `/sav/contrats`, sans deep-link par id
@@ -239,7 +239,7 @@ def _sweep_sav_breaching(company):
                 title = 'Ticket SAV en retard'
                 body = (
                     f"Le ticket SAV « {ticket.reference} » "
-                    f"({client_nom}) a dépassé son délai SLA "
+                    f"({client_nom}) a dépassé son délai "
                     f"(ouvert depuis {jours(anciennete)}, "
                     f"priorité : {ticket.get_priorite_display()})."
                 )
@@ -480,7 +480,8 @@ def _sweep_sav_activite_due(company):
                 title = 'Activité SAV à échéance'
                 body = (
                     f"{taf.get_type_display()} « {taf.titre} » sur le ticket "
-                    f"« {ticket_ref} » était due le {taf.echeance:%d/%m/%Y}."
+                    f"« {ticket_ref} » : à faire pour le "
+                    f"{taf.echeance:%d/%m/%Y}."
                 )
                 # WIR176 — `/sav/tickets/<pk>` n'existe pas côté front ;
                 # TicketsPage (`/sav`) consomme `?id=<pk>`.
@@ -838,13 +839,14 @@ def _sweep_hot_leads(company, now=None):
             if owner is not None and owner.pk not in {
                     u.pk for u in destinataires}:
                 destinataires.append(owner)
-            body = (f'Un lead à fort potentiel (score {lead.score}) attend un '
-                    f'premier contact depuis {ecoulees} minute(s) ouvrée(s) '
-                    f'(seuil : {minutes}). Contactez-le vite.')
+            body = (f'Ce prospect très intéressé attend un premier contact '
+                    f'depuis {ecoulees} minutes de travail (objectif : '
+                    f'{minutes}). Appelez-le maintenant.')
             lien = f'/crm/leads?lead={lead.pk}'
             for utilisateur in destinataires:
                 notify(utilisateur, EventType.HOT_LEAD_UNREAD, HOT_LEAD_TITRE,
-                       body, link=lien, company=company)
+                       body, link=lien, company=company,
+                       objet=objet_de(lead, 'Prospect sans nom'), phrase=body)
                 posted += 1
     return posted
 
@@ -884,7 +886,7 @@ def _sweep_reveiller_snoozes_approbations(company):
             try:
                 notify(
                     item.user, EventType.SNOOZE_REVEIL,
-                    '⏰ De retour : approbation en attente',
+                    "De retour : une approbation attend votre décision",
                     link='/approbations', company=company)
             except Exception:  # pragma: no cover - défensif
                 logger.warning(

@@ -9,15 +9,17 @@ from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.ged import selectors, services
+from apps.ged import views as vues
 from apps.ged.models import (
     DepotPublic,
-    Cabinet, Coffre, Document, DocumentVersion, Folder, PartageGed,
+    Cabinet, Coffre, Document, DocumentVersion, Folder, JournalAcces, PartageGed,
 )
 from authentication.models import Company
 
@@ -221,6 +223,132 @@ class PartagesPublicsTests(TestCase):
         self.assertEqual(apres.content, inconnu.content)
         statut, _ = services.resolve_partage_public(self.partage_public.token)
         self.assertEqual(statut, services.PARTAGE_INTROUVABLE)
+
+
+class VieDUnLienTests(TestCase):
+    """Un lien envoyé à un client, de sa création à sa fin : durée, mot de
+    passe, ce que la page dit avant, coupure page ouverte, ligne au journal."""
+
+    def setUp(self):
+        self.co = Company.objects.create(nom='lien', slug='lien')
+        self.chef = User.objects.create_user(
+            username='chef-lien', password='x', company=self.co, role_legacy='admin')
+        cabinet = Cabinet.objects.create(company=self.co, nom='C')
+        self.doc = Document.objects.create(
+            company=self.co, nom='CIN Alaoui.pdf',
+            folder=Folder.objects.create(company=self.co, cabinet=cabinet, nom='Identité'))
+        DocumentVersion.objects.create(
+            company=self.co, document=self.doc, version=1, file_key='k/cin',
+            filename='CIN Alaoui.pdf', mime='application/pdf', size=5)
+        self.stockage = mock.patch('apps.ged.views.fetch_attachment', return_value=(b'%PDF-', None)).start()
+        self.addCleanup(mock.patch.stopall)
+        cache.clear()
+
+    def lien(self, **champs):
+        cree = auth(self.chef).post(f'{BASE}partages/', {'document': self.doc.pk, **champs}, format='json')
+        self.assertEqual(cree.status_code, 201, cree.data)
+        return PartageGed.objects.get(pk=cree.data['id'])
+
+    def ouvrir(self, lien, mot=None):
+        entete = {'HTTP_X_PARTAGE_PASSWORD': mot} if mot else {}
+        return APIClient().get(f'{BASE}public/{lien.token}/', **entete)
+
+    def page(self, lien):
+        return APIClient().get(f'{BASE}public/{lien.token}/infos/')
+
+    def journal(self):
+        return list(JournalAcces.objects.filter(document=self.doc, type_acces='public').order_by('pk'))
+
+    def test_duree_la_page_et_le_fichier_finissent_a_la_meme_minute(self):
+        fin = timezone.now() + timedelta(days=3)
+        lien = self.lien(expires_at=fin.isoformat())
+        for instant, attendu in ((fin - timedelta(minutes=1), 200), (fin + timedelta(minutes=1), 410)):
+            with mock.patch('django.utils.timezone.now', return_value=instant):
+                self.assertEqual([r.status_code for r in (self.page(lien), self.ouvrir(lien))], [attendu] * 2)
+
+    def test_duree_vider_la_date_ne_rend_pas_le_lien_eternel(self):
+        """D-PP-12 — sans date, trente jours ; à la modification comme à la création."""
+        lien = self.lien()
+        instant = timezone.now()
+        with mock.patch('django.utils.timezone.now', return_value=instant):
+            change = auth(self.chef).patch(f'{BASE}partages/{lien.pk}/', {'expires_at': None}, format='json')
+        self.assertEqual(change.status_code, 200, change.data)
+        lien.refresh_from_db()
+        self.assertEqual(lien.expires_at, instant + timedelta(days=30))
+        depot = services.create_depot_public(folder=self.doc.folder, company=self.co, created_by=self.chef)
+        change = auth(self.chef).patch(f'{BASE}depots-publics/{depot.pk}/', {'expires_at': None}, format='json')
+        self.assertEqual(change.status_code, 200, change.data)
+        self.assertIsNotNone(change.data['expires_at'])
+
+    def test_duree_changer_le_mot_de_passe_garde_la_date(self):
+        lien = self.lien(expires_at=(timezone.now() + timedelta(days=3)).isoformat())
+        avant = lien.expires_at
+        auth(self.chef).patch(f'{BASE}partages/{lien.pk}/', {'password': 'neuf'}, format='json')
+        lien.refresh_from_db()
+        self.assertEqual(lien.expires_at, avant)
+        self.assertEqual([self.ouvrir(lien, mot).status_code for mot in (None, 'neuf')], [403, 200])
+
+    def test_mot_de_passe_ni_dans_l_adresse_ni_dans_une_reponse(self):
+        lien = self.lien(password='s3cret')
+        self.assertEqual([self.ouvrir(lien, mot).status_code for mot in (None, 'faux', 's3cret')], [403, 403, 200])
+        self.assertEqual(
+            APIClient().get(f'{BASE}public/{lien.token}/', {'password': 's3cret'}).status_code, 400)
+        self.assertNotIn('s3cret', auth(self.chef).get(f'{BASE}partages/{lien.pk}/').content.decode())
+        self.assertNotEqual(lien.password_hash, 's3cret')
+
+    def test_mot_de_passe_trop_d_essais_gele_le_lien(self):
+        lien = self.lien(password='s3cret')
+        for _ in range(vues.PARTAGE_ECHECS_MAX):
+            cache.clear()  # le frein par adresse a son propre test : ici, toutes adresses
+            self.ouvrir(lien, 'faux')
+        cache.clear()
+        gele = self.ouvrir(lien, 's3cret')
+        self.assertEqual(gele.status_code, 403)
+        self.assertEqual(self.journal(), [])
+
+    def test_avant_le_mot_de_passe_ni_nom_ni_type(self):
+        """D-PP-34 — la société, l'expéditeur, la fin, le nombre de fichiers :
+        rien d'autre, ni sur la page ni dans un refus."""
+        lien = self.lien(password='s3cret')
+        lu = self.page(lien)
+        self.assertEqual({cle for cle, valeur in lu.data.items() if valeur} - {'telephone', 'envoye_par'},
+                         {'societe', 'expires_at', 'mot_de_passe_requis', 'nombre'})
+        for reponse in (lu, self.ouvrir(lien), self.ouvrir(lien, 'faux')):
+            dit = reponse.content.decode() + str(dict(reponse.items()))
+            for secret in ('CIN', 'Alaoui', 'pdf', 'Identité'):
+                self.assertNotIn(secret, dit)
+
+    def test_coupe_page_ouverte_le_fichier_ne_part_plus(self):
+        lien = self.lien(password='s3cret')
+        self.assertEqual(self.page(lien).status_code, 200)  # la page est à l'écran
+        self.assertEqual(auth(self.chef).post(f'{BASE}partages/{lien.pk}/revoquer/').status_code, 200)
+        refus = self.ouvrir(lien, 's3cret')
+        self.assertEqual(refus.status_code, 404)
+        self.assertIn('révoqué', refus.data['detail'])
+        inconnu = APIClient().get(f'{BASE}public/{"x" * 43}/')
+        self.assertEqual(refus.data, inconnu.data)  # rien ne dit qu'il a existé
+        self.assertEqual(self.journal(), [])
+
+    def test_journal_une_ligne_par_ouverture_servie(self):
+        lien = self.lien(password='s3cret')
+        self.page(lien)
+        self.ouvrir(lien, 'faux')
+        self.assertEqual(self.journal(), [])  # lire la page ou se tromper n'ouvre rien
+        for _ in '12':
+            self.ouvrir(lien, 's3cret')
+        lignes_du_journal = self.journal()
+        self.assertEqual(len(lignes_du_journal), 2)
+        for ligne in lignes_du_journal:
+            self.assertIsNone(ligne.utilisateur)
+            self.assertEqual((ligne.source_ref, ligne.adresse_ip), (f'ged.partage:{lien.pk}', '127.0.0.1'))
+
+    def test_un_fichier_illisible_ne_mange_pas_le_telechargement_du_client(self):
+        lien = self.lien(quota_max=1)
+        self.stockage.return_value = (None, 'stockage injoignable')
+        self.assertEqual(self.ouvrir(lien).status_code, 503)  # une panne, pas un lien mort
+        self.assertEqual(self.journal(), [])
+        self.stockage.return_value = (b'%PDF-', None)
+        self.assertEqual([self.ouvrir(lien).status_code for _ in '12'], [200, 410])
 
 
 class PiecesDUneFicheTests(TestCase):
@@ -429,7 +557,10 @@ class PiecesDUneFicheTests(TestCase):
         # Ni l'autre société, ni un compte sans le droit de voir le document.
         self.assertIsNone(deja(self.voisin).data['document'])
         tech = self.compte('Technicien')
+        self.assertIsNone(deja(tech).data['document'])  # une fiche qu'il n'ouvre pas
+        Document.objects.filter(pk=doc.pk).update(created_by=tech)
         self.assertEqual(deja(tech).data['document']['endroit'], 'dossier Factures')  # la fiche, non
+        Document.objects.filter(pk=doc.pk).update(created_by=None)
         doc.coffre = Coffre.objects.create(company=self.co, nom='Direction', proprietaire=self.chef)
         doc.save(update_fields=['coffre'])
         self.assertIsNone(deja(tech).data['document'])
@@ -516,7 +647,11 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual(self.deposer(tech, self.chantier, 'installations.installation'), 201)
         self.assertIn('terrain.jpg', [p['nom'] for p in self.pieces(
             self.chantier, 'installations.installation', tech)])
-        self.assertEqual(self.deposer(self.compte('Viewer'), self.chantier, 'installations.installation'), 201)
+        lecteur = self.compte('Viewer')
+        self.assertEqual(self.deposer(lecteur, self.chantier, 'installations.installation'), 404)  # pas son chantier
+        self.chantier.created_by = lecteur
+        self.chantier.save(update_fields=['created_by'])
+        self.assertEqual(self.deposer(lecteur, self.chantier, 'installations.installation'), 201)
         # Sans la fiche, rien : ni l'autre société, ni un module hors du rôle.
         self.assertEqual(self.deposer(self.voisin, self.chantier, 'installations.installation'), 404)
         self.assertEqual(self.deposer(self.compte('Magasinier'), self.lead, 'crm.lead'), 404)
@@ -650,7 +785,9 @@ class PiecesDUneFicheTests(TestCase):
         directeur = auth(self.compte('Directeur'))
         self.assertEqual(self.demander(auth(self.compte('Commercial'))).status_code, 403)
         self.assertEqual(self.demander(auth(self.voisin)).status_code, 404)
-        self.assertEqual(self.demander(directeur, echeance='2020-01-01').status_code, 400)
+        passee = self.demander(directeur, echeance='2020-01-01')
+        self.assertEqual((passee.status_code, passee.data['detail']),
+                         (409, "Choisissez aujourd'hui ou un jour à venir."))
         ligne = self.demander(directeur).data
         chemin = f"{BASE}pieces/demandes/{ligne['id']}/annuler/"
         # Un autre responsable annule sans lire l'adresse ; un commercial, non.

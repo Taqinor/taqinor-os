@@ -1247,6 +1247,20 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     expect(within(fiche).getByText(/reste de la fiche est enregistré/)).toBeInTheDocument()
   })
 
+  it('F4 : un mot de passe posé à la main, l’écran dit qu’il n’a pas été envoyé et ne le montre plus', async () => {
+    const dit = vi.spyOn(toast, 'success').mockImplementation(() => {})
+    const { user, fiche } = await ouvrirFiche()
+    saisir(fiche, { password: 'Solide-2027-xyz', password2: 'Solide-2027-xyz' })
+    apiMock.patch.mockResolvedValueOnce({ data: {} })
+    apiMock.post.mockResolvedValueOnce({ data: { detail: 'Mot de passe réinitialisé.' } })
+    await enregistrer(user, fiche)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(dit).toHaveBeenCalledWith(expect.stringMatching(/Il n'a pas été envoyé : donnez-le vous-même/), expect.anything())
+    dit.mockRestore()
+    expect(document.body.textContent).not.toContain('Solide-2027-xyz')
+    expect(document.querySelector('input[type="password"]')).toBeNull()
+  })
+
   it('TR-32 : l’adresse ouvre la fiche ; la fonction remplace le poste écrit à la main', async () => {
     rolesApiMock.getPostes.mockResolvedValue({ data: [{ id: 5, intitule: 'Technicien terrain', role: 2 }] })
     apiMock.get.mockResolvedValue({ data: [USERS[0], { ...NOUR, poste: 'Technicien' }] })

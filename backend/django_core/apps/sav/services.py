@@ -2543,23 +2543,10 @@ def demander_action_portail_maintenance(contrat, *, type_demande, message='',
     if message:
         texte = f'{texte} — {message[:2000]}'
 
-    from django.contrib.contenttypes.models import ContentType
-
-    from apps.records.models import Activity
-
-    champs = {
-        'company': contrat.company, 'content_type': ContentType.objects.get_for_model(type(contrat)),
-        'object_id': contrat.id, 'kind': Activity.Kind.NOTE, 'summary': libelle[:255],
-        'body': f'[Portail client] {texte}', 'created_by': demandeur,
-    }
-    with transaction.atomic():
-        # RES-6 — la même demande renvoyée dans l'heure (réponse perdue) ne compte qu'une fois.
-        type(contrat).objects.select_for_update().filter(pk=contrat.pk).values('pk').first()
-        deja = Activity.objects.filter(**champs, created_at__gte=timezone.now() - timedelta(hours=1)).first()
-        if deja is not None:
-            return deja
-        activite = Activity.objects.create(**champs)
-    _notifier_demande_contrat_maintenance(contrat, libelle)
+    from .signalement_client import noter_demande_contrat
+    activite, nouvelle = noter_demande_contrat(contrat, libelle, texte, demandeur)
+    if nouvelle:
+        _notifier_demande_contrat_maintenance(contrat, libelle)
     return activite
 
 

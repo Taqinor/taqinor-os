@@ -26,7 +26,7 @@ export default function RecuSemaine({ types, regler }) {
                 {t.obligatoire ? (
                   <ShieldCheck className="my-3.5 size-4" role="img" aria-label="Toujours envoyée" />
                 ) : t.push || t.email ? (
-                  <Button variant="ghost" className="-mr-4 min-h-11" aria-label={`Couper : ${t.event_label}`}
+                  <Button variant="ghost" className="-mr-4 min-h-11 text-info" aria-label={`Couper : ${t.event_label}`}
                           onClick={() => regler([{ event_type: t.event_type, push: false, email: false }],
                             `${t.event_label} coupé`)}>
                     Couper

@@ -7,7 +7,9 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from authentication.permissions import HasPermissionOrLegacy, IsResponsableOrAdmin
+from authentication.permissions import (
+    HasPermissionOrLegacy, IsAdminOrResponsableTier, IsResponsableOrAdmin,
+)
 
 from . import lien_dossier
 
@@ -39,7 +41,7 @@ def _clients_visibles(user):
 
 
 class LienDossierClientView(APIView):
-    permission_classes = [IsResponsableOrAdmin, HasPermissionOrLegacy('ventes_voir')]
+    permission_classes = [IsAdminOrResponsableTier, IsResponsableOrAdmin, HasPermissionOrLegacy('ventes_voir')]
     permission_module = 'ventes'
 
     @staticmethod
@@ -97,10 +99,28 @@ class LiensEnvoyesView(APIView):
             x['demande_le'] is None, x['client_nom'].casefold(), x['client'], x['type'])))
 
 
+_LIEN_A_REMETTRE = inline_serializer('LienSuiviARemettre', {
+    'url': serializers.CharField(),
+    'message': serializers.CharField(),
+    'wa_url': serializers.CharField(allow_null=True),
+    'motif': serializers.CharField(allow_null=True)})
+_REFUS_LIEN = inline_serializer('LienSuiviRefuse', {'detail': serializers.CharField()})
+
+
 class CouperLienSuiviView(APIView):
-    """PT-44 — ``DELETE portail/liens-envoyes/suivi/<intervention>/``."""
+    """PT-44, BUR-3 — ``POST|DELETE portail/liens-envoyes/suivi/<intervention>/`` : le lien
+    et son message prêt (contrat ``lien_suivi_a_remettre.json``), ou sa coupure."""
     permission_classes = LienDossierClientView.permission_classes
     permission_module = 'ventes'
+
+    @extend_schema(request=None, responses={200: _LIEN_A_REMETTRE, 409: _REFUS_LIEN})
+    def post(self, request, intervention_id):
+        from apps.installations.liens_envoyes import a_remettre
+        lien = a_remettre(request.user.company, _clients_visibles(request.user),
+                          intervention_id, request.user, request)
+        if lien is None:
+            raise NotFound('Lien de suivi introuvable.')
+        return Response(lien)
 
     @extend_schema(request=None, responses={204: None})
     def delete(self, request, intervention_id):
@@ -109,3 +129,29 @@ class CouperLienSuiviView(APIView):
                   intervention_id, request.user) is None:
             raise NotFound('Aucun lien de suivi à couper.')
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+_VIREMENT_ANNONCE = inline_serializer('VirementAnnonceBureau', {
+    'id': serializers.IntegerField(),
+    'facture': serializers.IntegerField(),
+    'facture_reference': serializers.CharField(),
+    'client_nom': serializers.CharField(),
+    'date_virement': serializers.DateField(),
+    'montant': serializers.DecimalField(max_digits=14, decimal_places=2),
+    'reste_du': serializers.DecimalField(max_digits=14, decimal_places=2),
+    'recu_joint': serializers.BooleanField(),
+    'annonce_le': serializers.DateTimeField(),
+    'a_verifier': serializers.BooleanField()}, many=True)
+
+
+class VirementsAnnoncesView(APIView):
+    """BUR-5 — ``GET portail/virements-annonces/`` : ce que les clients disent avoir viré
+    (contrat ``virements_annonces.json``). Lecture seule : le règlement s'enregistre
+    sur la facture."""
+    permission_classes = LienDossierClientView.permission_classes
+    permission_module = 'ventes'
+
+    @extend_schema(responses=_VIREMENT_ANNONCE)
+    def get(self, request):
+        from .avis_virement import pour_le_bureau
+        return Response(pour_le_bureau(request.user.company, _clients_visibles(request.user)))

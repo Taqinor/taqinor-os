@@ -271,7 +271,7 @@ def _conflit_verrou(request, profile):
     name='ResteARegler', fields={'manques': serializers.ListField(
         child=serializers.DictField(child=serializers.CharField()))}))
 @api_view(['GET'])
-@permission_classes([IsAnyRole])
+@permission_classes([IsAdminOrResponsableTier])
 def get_reste_a_regler(request):
     """TP-28 — les réglages vides qui servent aux documents (ma société)."""
     return Response({'manques': reste_a_regler(_audit_company(request))})

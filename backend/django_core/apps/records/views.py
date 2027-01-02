@@ -12,6 +12,7 @@ from django.db import models, transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_view, inline_serializer,
@@ -48,7 +49,7 @@ from .selectors import document_reserve_au_bureau, nom_lu
 from .serializers import (
     ActivitySerializer, ActivityTypeSerializer, AttachmentSerializer,
     ChatterActivitySerializer, CommentSerializer, FollowerSerializer,
-    TaggedItemSerializer, TagSerializer, CibleIntrouvable, module_refuse,
+    TaggedItemSerializer, TagSerializer, CibleIntrouvable,
     resolve_target,
 )
 from .services import (
@@ -278,19 +279,11 @@ def pieces_visibles(qs, user, garder=None):
     (ni, pour un rôle fin sans ``crm_voir``, celles d'aucun lead). ACVI105 —
     aussi les commentaires et activités ; ``garder`` (Q) : ce dont ``user`` est
     auteur ou assigné reste visible. APFS20 — ni celles d'une cible dont le
-    module n'est pas dans le rôle (``module_refuse``, règle de ``resolve_target``)."""
-    from django.contrib.contenttypes.models import ContentType
+    module n'est pas dans le rôle, ni celles d'une fiche qu'il n'ouvre pas
+    (``portee_fiches``, règle de ``resolve_target``)."""
+    from .portee_fiches import fiches_hors_portee
 
-    from apps.crm.selectors import portee_leads  # ACVI106 — + périmètre d'entités
-    from core.permissions import _user_has_or_legacy
-
-    ct = ContentType.objects.get(app_label='crm', model='lead')
-    visibles = portee_leads(ct.model_class().objects.all(), user)
-    if getattr(user, 'role', None) is not None and not _user_has_or_legacy(user, 'crm_voir'):
-        visibles = visibles.none()
-    hors = models.Q(content_type=ct) & ~models.Q(object_id__in=visibles.values('pk'))
-    for app_label in {a for a, _m in ALLOWED_TARGETS if module_refuse(user, a)}:
-        hors |= models.Q(content_type__app_label=app_label)
+    hors = fiches_hors_portee(user)
     if not getattr(user, 'is_admin_role', False):  # ALEC4 — cible non déclarée : comme ``resolve_target``
         declarees = models.Q()
         for app_label, model in ALLOWED_TARGETS:
@@ -1372,7 +1365,7 @@ class AttachmentViewSet(RestaurationPieceMixin, RenommerPieceMixin, ParsersParAc
             data, content_type=att.mime or 'application/octet-stream')
         nom = nom_lu(att, request.user)
         safe_name = (nom or 'fichier').replace('"', '')
-        resp['Content-Disposition'] = f'inline; filename="{safe_name}"'
+        resp['Content-Disposition'] = content_disposition_header(False, safe_name)
         resp['X-Content-Type-Options'] = 'nosniff'
         return resp
 

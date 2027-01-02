@@ -98,6 +98,18 @@ Vu, hors de mes fichiers, non corrigé :
 
 Pas joué : l'aperçu d'un PDF dans la page (ce navigateur d'essai ne le dessine pas). Aucun rôle « comptable » n'est livré ; « Responsable » a servi.
 
+## Droits, liens, gros fichiers (02/01/2027)
+
+- **DROITS-1** — un fichier suit sa fiche, pour chaque rôle. Avant, seuls les leads suivaient la portée de chacun : le
+  devis, la facture, le chantier ou le ticket d'un collègue rendait ses pièces à tout rôle qui lit ce module. Tableau et
+  nom du test de chaque case : `droits-sur-les-documents.md`.
+- **LIENS-1** — vider la date d'un lien ne le rend plus éternel ; une panne du stockage ne décompte plus le
+  téléchargement du client. Un test par point : `liens-de-partage-et-gros-fichiers.md`.
+- **GROS-1** — photo de 25 Mo et HEIC allégées avant l'envoi, nom arabe rendu au téléchargement, réseau lent et fiche
+  quittée annoncés. Même rapport.
+- **DROITS-1 change ce que l'équipe voit** : un Commercial, un Technicien, un Viewer ou un « responsable » de métier ne
+  trouve plus les fichiers des fiches d'un collègue qu'il n'ouvre pas à l'écran.
+
 ## À savoir
 - DT-35 : un document de la bibliothèque s'ouvrait depuis la fiche à une adresse qui n'existe pas (ma faute) ; corrigé dans 8d1723e2a8, test `test_dt35_chaque_piece_s_ouvre_a_son_adresse`.
 - DT-42 : la case « Sémantique » et la liste des tags ont quitté la recherche ; les vues enregistrées qui s'en servent marchent encore.

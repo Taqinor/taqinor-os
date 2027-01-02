@@ -43,6 +43,11 @@ class InterrupteurEnvoiSerializer(serializers.Serializer):
             'invalid_choice': 'Ce message ne se coupe pas ici.'})
     actif = serializers.BooleanField()
 
+    # Ce PATCH bascule UN envoi : il n'a pas de forme partielle. drf-spectacular
+    # pose ``partial=True`` sur tout corps de PATCH et publiait les deux champs
+    # facultatifs alors que la vue les exige.
+    partial = property(lambda self: False, lambda self, valeur: None)
+
 
 class _ModifierPourEcrire(HasPermissionOrLegacy('parametres_modifier')):
     """Lire suit le palier ; couper un message demande le droit de modifier

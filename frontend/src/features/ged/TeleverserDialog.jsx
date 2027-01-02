@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import useEnvois from '../../hooks/useEnvois'
+import { photoAEnvoyer } from '../../lib/photoAEnvoyer'
 import { nomPropose } from '../../lib/nomParlant'
 import { documentDejaLa } from './dejaLa'
 import SuiviEnvois from '../../components/SuiviEnvois'
@@ -11,6 +12,9 @@ import {
   Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
   DialogFooter, DialogClose, Input, Textarea, FileUpload, toast,
 } from '../../ui'
+
+const MAX_SIZE = 10 * 1024 * 1024
+const alleger = (file) => photoAEnvoyer(file, MAX_SIZE)
 
 function Formulaire({ folder, onUploaded, fermer, onRelier }) {
   const [choix, setChoix] = useState([])
@@ -26,7 +30,7 @@ function Formulaire({ folder, onUploaded, fermer, onRelier }) {
     toast.success(arrives > 1 ? `${arrives} documents téléversés.` : 'Document téléversé.')
     fermer()
   }, [onUploaded, fermer])
-  const envois = useEnvois(envoyerUn, apres, documentDejaLa)
+  const envois = useEnvois(envoyerUn, apres, documentDejaLa, alleger)
 
   const choisir = (fichiers, refuses) => {
     setChoix(fichiers)
@@ -47,7 +51,7 @@ function Formulaire({ folder, onUploaded, fermer, onRelier }) {
   return (
     <form onSubmit={submit} className="grid gap-3">
       <FileUpload accept="application/pdf,image/png,image/jpeg,image/webp" multiple
-        maxSize={10 * 1024 * 1024} disabled={envois.enCours} onChoix={choisir} />
+        maxSize={MAX_SIZE} allegees disabled={envois.enCours} onChoix={choisir} />
       {refus.map(({ file, error }) => <p key={file.name} role="alert" className="text-sm text-destructive">{error}</p>)}
       {choix.length > 0 && (
         <p className="text-sm text-muted-foreground">

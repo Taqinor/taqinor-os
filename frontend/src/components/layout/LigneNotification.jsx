@@ -14,6 +14,9 @@ const ICONES = {
   stock: Package, communication: MessageSquare, approbations: ShieldCheck,
 }
 
+/** Un guillemet ou un « ? » ne part jamais seul à la ligne. */
+const insecable = (texte) => texte.replace(/ ([»?!:;])/g, '\u00a0$1').replace(/« /g, '«\u00a0')
+
 /** Première ligne utile du texte, quand le serveur n'a pas posé de phrase. */
 function phraseDe(n) {
   if (n.phrase) return n.phrase
@@ -23,7 +26,7 @@ function phraseDe(n) {
 
 export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu, children }) {
   const Icone = ICONES[n.category] || (n.auteur_nom ? UserRound : Bell)
-  const phrase = phraseDe(n)
+  const phrase = insecable(phraseDe(n))
   const fois = Math.max(n.count || 1, n.occurrences || 1)
   return (
     <div className={`nb-ligne${n.read ? '' : ' nb-ligne-non-lue'}${n.severity === 'critique' ? ' nb-ligne-critique' : ''}`}>
@@ -62,7 +65,7 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
           {n.retenue_le && (
             <span className="nb-ligne-calme">
               <MoonStar size={13} aria-hidden="true" />
-              Reçu pendant vos heures calmes, {quandCourt(n.retenue_le)}
+              Reçu pendant vos heures calmes
             </span>
           )}
         </span>

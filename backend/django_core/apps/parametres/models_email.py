@@ -321,6 +321,11 @@ class EmailTemplate(models.Model):
                 nom = (getattr(company, 'nom', '') or '').strip()
             context['entreprise'] = nom or _ENTREPRISE_FALLBACKS.get(
                 cle, _ENTREPRISE_FALLBACK_DEFAULT)
+        # TXT-3 — une civilité ou un nom vide emporte son espace :
+        # « Bonjour Nadia Alaoui, », jamais « Bonjour  Nadia Alaoui, ».
+        for cle_vide in ('civilite', 'nom'):
+            if cle_vide in context and not str(context[cle_vide] or '').strip():
+                tpl = {k: (v or '').replace(f' {{{cle_vide}}}', '') for k, v in tpl.items()}
         return {
             'sujet': garder_le_sens(_safe_format(tpl['sujet'], context)),
             'corps': garder_le_sens(_safe_format(tpl['corps'], context)),

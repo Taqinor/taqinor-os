@@ -20,6 +20,7 @@ from .models import (
     Notification,
     NotificationPreference,
     NotificationRoutingRule,
+    PushSubscription,
 )
 from .serializers import NotificationRoutingRuleSerializer
 from .types_evenements import EventType
@@ -154,7 +155,9 @@ class NotifyServiceTests(TestCase):
             set(FAMILLE_DE) - set(FAMILLES[ADMINISTRATION])
             # Des files qu'un compte sans rôle ne peut pas ouvrir.
             - {EventType.PORTAIL_DEMANDE_CLIENT,
-               EventType.VISITE_TERRAIN_A_VALIDER})
+               EventType.VISITE_TERRAIN_A_VALIDER,
+               # L'outillage exige « installation_voir », comme le routeur.
+               EventType.OUTILLAGE_CALIBRATION_PROCHE})
         # Un type envoyé a sa famille ; ajouter un type sans la choisir échoue.
         self.assertEqual(
             set(EventType.values) - SANS_EMETTEUR - POUR_LE_PORTAIL,
@@ -1512,7 +1515,7 @@ class BadgePushTests(TestCase):
         import json as json_module
         capture = {}
 
-        def faux_webpush(subscription_info, data, vapid_private_key, vapid_claims):
+        def faux_webpush(subscription_info, data, vapid_private_key, vapid_claims, **_):
             capture['data'] = json_module.loads(data)
 
         with mock.patch('pywebpush.webpush', side_effect=faux_webpush):
@@ -1529,3 +1532,119 @@ class BadgePushTests(TestCase):
 
     def test_sans_badge_aucun_champ(self):
         self.assertNotIn('badge', self._charge())
+
+
+@override_settings(VAPID_PUBLIC_KEY='pub', VAPID_PRIVATE_KEY='priv')
+class VolumeEtDeuxSocietesTests(TestCase):
+    """La cloche reste rapide et vraie : beaucoup de lignes, une rafale, une
+    personne de deux sociétés."""
+    URL = '/api/django/notifications/notifications/'
+
+    def setUp(self):
+        from apps.roles.models import Role
+        self.company = _make_company('Volume')
+        self.role = Role.objects.create(
+            nom='Vente', company=self.company, permissions=['crm_voir'])
+        self.user = User.objects.create_user(
+            username='volume', password='x', company=self.company,
+            role=self.role)
+        PushSubscription.objects.create(
+            company=self.company, user=self.user, p256dh='p', auth='a',
+            endpoint='https://push.example/volume')
+        envoi = mock.patch('pywebpush.webpush')
+        self.push = envoi.start()
+        self.addCleanup(envoi.stop)
+
+    def lire(self, suite='', user=None, requetes=None):
+        """``requetes`` : le nombre attendu, droits de la personne compris."""
+        api = APIClient()
+        api.force_authenticate(
+            user or User.objects.get(pk=self.user.pk))
+        if requetes is None:
+            return api.get(self.URL + suite).data
+        with self.assertNumQueries(requetes):
+            return api.get(self.URL + suite).data
+
+    def _lignes(self, nombre):
+        types = [
+            (EventType.LEAD_ASSIGNED, '/crm/leads?lead={}'),
+            (EventType.SAV_TICKET_OPENED, '/sav?ticket={}'),
+            (EventType.DEVIS_OPENED, '/ventes/devis?devis={}'),
+            (EventType.STOCK_LOW, '/stock?produit={}'),
+            (EventType.CHAT_MENTION, '')]
+        Notification.objects.all().delete()
+        Notification.objects.bulk_create([
+            Notification(
+                company=self.company, recipient=self.user, auteur=self.user,
+                event_type=types[i % 5][0], title=f'Ligne {i}',
+                link=types[i % 5][1].format(i)) for i in range(nombre)])
+
+    def test_le_nombre_de_requetes_ne_depend_pas_du_nombre_de_lignes(self):
+        for nombre in (5, 500):
+            self._lignes(nombre)
+            page = self.lire(requetes=4)
+            lignes = page['results'] if isinstance(page, dict) else page
+            self.assertEqual(len(lignes), min(nombre, 50))
+            compte = self.lire('unread-count/', requetes=4)
+            self.assertEqual(compte['unread'], nombre)
+            self.assertEqual(
+                compte['actions'] + compte['infos'], nombre)
+
+    def _rafale(self, event_type, dossier, lien):
+        with self.captureOnCommitCallbacks(execute=True):
+            for i in range(50):
+                notify(self.user, event_type, f'Message {i}',
+                       dossier=dossier.format(i), link=lien.format(i),
+                       company=self.company)
+
+    def test_cinquante_fois_le_meme_dossier_une_ligne_un_push(self):
+        self.role.permissions = ['crm_voir', 'ventes_voir']
+        self.role.save()
+        self.user.refresh_from_db()
+        NotificationPreference.objects.create(
+            user=self.user, company=self.company, push=True,
+            event_type=EventType.DEVIS_OPENED)
+        self._rafale(
+            EventType.DEVIS_OPENED, 'devis:3', '/ventes/devis?devis=3')
+        ligne = Notification.objects.get()
+        self.assertEqual((ligne.occurrences, ligne.title),
+                         (50, 'Message 49'))
+        self.assertEqual(self.lire('unread-count/')['unread'], 1)
+        self.assertEqual(self.push.call_count, 1)
+
+    def test_cinquante_dossiers_differents_restent_cinquante(self):
+        self._rafale(EventType.PREMIER_CONTACT_DEPASSE, 'lead:{}',
+                     '/crm/leads?lead={}')
+        self.assertEqual(self.lire('unread-count/')['unread'], 50)
+        self.assertEqual(self.push.call_count, 50)
+
+    def test_une_personne_de_deux_societes(self):
+        """Chaque cloche ne compte que la sienne, et le rôle qui décide est
+        celui que la personne tient dans la société du message."""
+        from apps.roles.models import Role
+        from authentication.active_company import resolve_active_company
+        from authentication.models import AppartenanceSociete
+        autre = _make_company('Volume bis')
+        AppartenanceSociete.objects.create(
+            user=self.user, company=autre, role=Role.objects.create(
+                nom='SAV', company=autre, permissions=['sav_voir']))
+        for company in (self.company, autre):
+            with self.captureOnCommitCallbacks(execute=True):
+                notify(self.user, EventType.PREMIER_CONTACT_DEPASSE,
+                       'Prospect', link='/crm/leads?lead=1', company=company)
+                notify(self.user, EventType.SAV_ACTIVITE_DUE, 'Ticket',
+                       link='/sav?ticket=1', company=company)
+        self.assertEqual(
+            sorted(Notification.objects.values_list('company', 'title')),
+            sorted([(self.company.pk, 'Prospect'), (autre.pk, 'Ticket')]))
+        self.assertEqual(self.push.call_count, 2)
+        ici = User.objects.get(pk=self.user.pk)
+        la = User.objects.get(pk=self.user.pk)
+        la.company = resolve_active_company(la, autre.pk)
+        for user, titre in ((ici, 'Prospect'), (la, 'Ticket')):
+            self.assertEqual(
+                self.lire('unread-count/', user)['unread'], 1)
+            page = self.lire(user=user)
+            lignes = page['results'] if isinstance(page, dict) else page
+            self.assertEqual([x['title'] for x in lignes], [titre])
+            self.assertTrue(lignes[0]['link'])

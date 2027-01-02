@@ -1,4 +1,6 @@
 """Nul n'est prévenu d'un objet qu'il n'a pas le droit de voir (NT-07)."""
+import copy
+
 from .module_gating import EVENT_MODULE
 from .types_evenements import EventType
 
@@ -33,6 +35,21 @@ def a_le_droit(user, code):
             or user.is_admin_role):
         return True
     return user.has_erp_permission(code)
+
+
+def compte_dans(user, company):
+    """``user`` tel que cette société le connaît. Une personne de deux sociétés
+    a un rôle dans chacune : celui de sa société d'attache ne dit rien de ce
+    qu'elle peut voir dans l'autre."""
+    if company is None or user.company_id == company.pk:
+        return user
+    from authentication.active_company import role_dans_societe
+    autorise, role = role_dans_societe(user, company.pk)
+    if not autorise:
+        return user
+    ici = copy.copy(user)
+    ici.company, ici.role = company, role
+    return ici
 
 
 def _droit_du_lien(link):

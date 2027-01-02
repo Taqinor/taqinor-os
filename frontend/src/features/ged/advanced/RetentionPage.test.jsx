@@ -23,6 +23,7 @@ vi.mock('../../../api/gedApi', () => ({
     ] })),
     getArchivagesLegaux: vi.fn(() => Promise.resolve({ data: [] })),
     getLegalHolds: vi.fn(() => Promise.resolve({ data: [] })),
+    createLegalHold: vi.fn(() => Promise.resolve({ data: { id: 8 } })),
     leverLegalHold: vi.fn(() => Promise.resolve({ data: { leves: 1 } })),
     revoquerPartage: vi.fn(() => Promise.resolve({ data: {} })),
     getPartages: vi.fn(() => Promise.resolve({ data: [] })),
@@ -97,7 +98,7 @@ describe('PACT134 RetentionPage — Dispositions', () => {
 
     await waitFor(() => {
       expect(gedApi.createDemandeDisposition).toHaveBeenCalledWith({
-        libelle: 'Purge devis 2022', action: 'detruire', documents: ['12'],
+        libelle: 'Purge devis 2022', action: 'detruire', documents: [12],
       })
       expect(toast.success).toHaveBeenCalledWith('Demande de disposition créée.')
     })
@@ -184,6 +185,18 @@ describe('PACT134 RetentionPage — Dispositions', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Legal holds' }))
     expect((await screen.findAllByRole('button', { name: 'Lever le hold' })).length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: /Poser un hold/ })).toBeInTheDocument()
+  })
+
+  it('F6 — poser un hold envoie le document en nombre (le serveur refuse le texte)', async () => {
+    gedApi.getDocumentsList.mockResolvedValueOnce({ data: [{ id: 3, nom: 'Contrat.pdf' }] })
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Legal holds' }))
+    await userEvent.click(screen.getByRole('button', { name: /Poser un hold/ }))
+    const dialogue = await screen.findByRole('dialog')
+    await userEvent.click(within(dialogue).getByText('Choisir un document…').closest('button'))
+    await userEvent.click(within(await screen.findByRole('listbox')).getByText('Contrat.pdf'))
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Poser le hold' }))
+    await waitFor(() => expect(gedApi.createLegalHold).toHaveBeenCalledWith({ document: 3, motif: '' }))
   })
 
   it('AERR173 — Lever le hold demande, Annuler n’envoie rien', async () => {

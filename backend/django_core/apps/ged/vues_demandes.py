@@ -1,9 +1,10 @@
 """DT-50 — les pièces qu'une fiche attend : lire, demander, annuler."""
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -50,14 +51,17 @@ class DemandesDePieces(APIView):
         _model, cible = fiche_demandee(request)
         return Response([_ligne(request, d) for d in demandes_de_la_fiche(request.user.company, *cible)])
 
-    @extend_schema(request=oa.DemandeDePieceCorps, responses={201: oa.DemandeDePiece})
+    @extend_schema(request=oa.DemandeDePieceCorps, responses={
+        201: oa.DemandeDePiece,
+        409: inline_serializer('DemandeDePieceRefusee', {'detail': serializers.CharField()})})
     def post(self, request):
         corps = oa.DemandeDePieceCorps(data=request.data)
         corps.is_valid(raise_exception=True)
         voulu = corps.validated_data
         cible = fiche_lisible(request.user, voulu['model'], voulu['id'])
         if voulu.get('echeance') and voulu['echeance'] < timezone.localdate():
-            raise ValidationError({'echeance': ["Choisissez aujourd'hui ou un jour à venir."]})
+            # Bien formé mais refusé par le calendrier : 409, que le schéma déclare.
+            raise ConflitEtat({'detail': "Choisissez aujourd'hui ou un jour à venir."})
         demande = demander_une_piece(
             user=request.user, cible=cible, libelle=voulu['libelle'], echeance=voulu.get('echeance'))
         return Response(_ligne(request, demande), status=201)

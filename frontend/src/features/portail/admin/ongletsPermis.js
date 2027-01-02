@@ -1,0 +1,22 @@
+// BUR-2 — la règle de lecture du serveur, onglet par onglet (`apps/portail/views.py`,
+// `permission_module` ; codes : `PERMISSION_MODULE`, apps/roles/permissions_registre.py) :
+// un onglet que le serveur refuse n'est pas montré, au lieu d'un « Réessayez » sans issue.
+const MODULE = {
+  crm: (c) => c.startsWith('crm_'),
+  ventes: (c) => c.startsWith('ventes_') || c === 'encaisser',
+  sav: (c) => c.startsWith('sav_') || c.startsWith('equipement_'),
+  installations: (c) => c.startsWith('installation_')
+    || ['intervention_gerer', 'technicien_assign', 'approuver_demande_achat'].includes(c),
+}
+const ONGLETS = {
+  comptes: 'crm', 'liens-envoyes': 'ventes', 'acceptations-devis': 'ventes', 'paiements-facture': 'ventes',
+  'documents-client': 'crm', 'jalons-chantier': 'installations', 'demandes-ticket': 'sav',
+}
+
+// `LiensEnvoyesView` demande en plus `ventes_voir`.
+export function ongletsPermis(auth) {
+  const permissions = auth?.permissions ?? []
+  const tout = auth?.role === 'admin' || (!auth?.role_nom && permissions.length === 0)
+  return Object.keys(ONGLETS).filter((o) => tout
+    || (permissions.some(MODULE[ONGLETS[o]]) && (o !== 'liens-envoyes' || permissions.includes('ventes_voir'))))
+}

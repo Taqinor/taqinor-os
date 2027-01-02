@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, act, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { mockMatchMedia } from '../../test/matchMedia'
@@ -64,7 +65,9 @@ const renderWith = async (ui) => {
     render(
       <Provider store={store}>
         <ThemeProvider>
-          <ConfirmProvider>{ui}</ConfirmProvider>
+          <MemoryRouter>
+            <ConfirmProvider>{ui}</ConfirmProvider>
+          </MemoryRouter>
         </ThemeProvider>
       </Provider>,
     )

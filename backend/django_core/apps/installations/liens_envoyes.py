@@ -94,3 +94,28 @@ def couper(company, clients, intervention_id, user):
         interv.save(update_fields=['lien_client_token'])
         log_note(interv.installation, user, "Lien de suivi du client coupé : l'ancien lien ne s'ouvre plus.")
     return interv
+
+
+def a_remettre(company, clients, intervention_id, user, request=None):
+    """BUR-3 — l'adresse du lien de suivi et son message prêt, pour qui tient cet écran
+    (la route de l'intervention demande un droit de chantier que le Commercial
+    responsable n'a pas). Un lien fermé en rend un neuf. ``None`` : introuvable.
+    ``ConflitEtat`` : annulé, ou client opposé au contact."""
+    from core.conflit_etat import ConflitEtat
+
+    from . import field_services
+    from .whatsapp_client import DETAILS_REFUS, _bonjour, _lien_ou_motif, refuser_envoi
+    interv = (Intervention.objects.select_related('installation__client', 'installation__lead').filter(
+        company=company, pk=intervention_id, installation__client__in=clients).first())
+    if interv is None:
+        return None
+    chantier = interv.installation
+    if interv.annulee or chantier.annule:
+        raise ConflitEtat('Ce chantier est annulé : aucun lien de suivi à envoyer.')
+    refus = refuser_envoi(chantier, user, 'Lien de suivi')
+    if refus:
+        raise ConflitEtat(DETAILS_REFUS[refus])
+    url = field_services.url_page_client(f'/intervention/{interv.ensure_lien_client_token()}', request)
+    message = f'{_bonjour(chantier)} voici votre page de suivi pour votre installation solaire : {url}'
+    wa_url, motif = _lien_ou_motif(chantier, message)
+    return {'url': url, 'message': message, 'wa_url': wa_url, 'motif': motif}

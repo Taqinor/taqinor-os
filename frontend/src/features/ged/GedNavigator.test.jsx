@@ -1141,7 +1141,7 @@ describe('GedNavigator — écriture (U14)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /^Appliquer$/i }))
 
     await waitFor(() => expect(gedApi.operationsLot).toHaveBeenCalledWith({
-      documents: [8, 9], operation: 'tagger', params: { tag: '3' },
+      documents: [8, 9], operation: 'tagger', params: { tag: 3 },
     }))
     expect(await within(dialog).findByText(/Document archivé légalement\./)).toBeInTheDocument()
   })

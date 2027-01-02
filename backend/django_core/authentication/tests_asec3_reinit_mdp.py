@@ -397,8 +397,9 @@ class MotDePasseOublieTests(TestCase):
         l'ancienne version écrit un lien sans les connaître."""
         from django.db import connection
         with connection.cursor() as cur:
+            table = LienMotDePasse._meta.db_table  # nom de table du modèle, jamais une saisie
             cur.execute(
-                f'INSERT INTO {LienMotDePasse._meta.db_table} (company_id, user_id, token_hash, cree_le, expire_le) '
+                f'INSERT INTO {table} (company_id, user_id, token_hash, cree_le, expire_le) '  # nosec B608
                 'VALUES (%s, %s, %s, now(), now())', [self.salma.company_id, self.salma.pk, 'x' * 64])
         lien = LienMotDePasse.objects.get(token_hash='x' * 64)
         self.assertEqual((lien.nature, lien.adresse, lien.role_id), (LienMotDePasse.OUBLI, '', None))

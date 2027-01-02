@@ -683,6 +683,7 @@ def annuler_geste(user, geste_id):
         geste_id = int(geste_id)
     except (TypeError, ValueError):
         raise Http404('Introuvable.')
+    from apps.taches.services.rappels import faire_taire_les_closes  # local : `rappels` importe `gestes`
     limite = timezone.now() - DUREE_ANNULABLE
     with transaction.atomic():
         geste = (gestes_de(user).select_for_update()
@@ -697,6 +698,7 @@ def annuler_geste(user, geste_id):
             if defaire is not None:
                 defaire(user, etape, bilan)
         _detacher_les_restaurees(user, bilan)
+        faire_taire_les_closes(user)
         if geste.type == 'conversion':
             _rouvrir_sources_converties(user, geste.operations, bilan)
         geste.annule_le = timezone.now()

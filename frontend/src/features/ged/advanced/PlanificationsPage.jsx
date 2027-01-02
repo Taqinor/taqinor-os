@@ -40,7 +40,7 @@ function statutDe(r) {
 export default function PlanificationsPage() {
   const { confirmDelete } = useConfirmDialog()
   const [planifications, setPlanifications] = useState([])
-  const [documents, setDocuments] = useState([])
+  const [documents, setDocuments] = useState(null) // null : pas encore lus
   const [users, setUsers] = useState([])
   const [showCreate, setShowCreate] = useState(false)
 

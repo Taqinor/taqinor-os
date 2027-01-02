@@ -105,6 +105,16 @@ describe('TCH85 — fiche → Plus', () => {
     expect(screen.queryByRole('group', { name: "Question sur l'écran verrouillé" })).toBeNull()
   })
 
+  it('sans échéance, « Le jour même » et « La veille » s\'ancrent au jour prévu : reportée, la tâche garde son rappel', async () => {
+    const user = userEvent.setup()
+    api.lireTache.mockResolvedValue({ data: { ...tache, echeance: null, echeance_heure: null, jour_prevu: '2026-11-20' } })
+    monter()
+    await ouvrirPlus(user)
+    await user.click(screen.getByRole('radio', { name: 'La veille' }))
+    await user.click(screen.getByRole('button', { name: 'Poser le rappel' }))
+    await waitFor(() => expect(api.poserRappel).toHaveBeenCalledWith(20, { ancre: 'jour_prevu', decalage_jours: -1, heure: '09:00' }, SOUS_LE_CHAMP))
+  })
+
   it('« Non » à la question écrit aussi le réglage', async () => {
     const user = userEvent.setup()
     api.poserRappel.mockResolvedValue({ data: { ...ecrite, question_titres: true } })
@@ -152,7 +162,7 @@ describe('TCH85 — fiche → Plus', () => {
       expect(champHeure).toHaveValue('09:00')
       await user.click(screen.getByRole('radio', { name: 'Le jour même' }))
       await user.click(screen.getByRole('button', { name: 'Poser le rappel' }))
-      await waitFor(() => expect(api.poserRappel).toHaveBeenCalledWith(20, { jour: AUJOURDHUI, heure: '18:00' }, { erreurSousLeChamp: true }))
+      await waitFor(() => expect(api.poserRappel).toHaveBeenCalledWith(20, { ancre: 'jour_prevu', decalage_jours: 0, heure: '18:00' }, { erreurSousLeChamp: true }))
     })
 
     it('une heure tapée n\'est jamais remplacée', async () => {
@@ -209,7 +219,7 @@ describe('TCH85 — fiche → Plus', () => {
       expect(within(bloc).getByRole('radio', { name: 'Le jour même' })).toHaveAttribute('aria-checked', 'true')
       expect(bloc).not.toHaveTextContent("Cette tâche n'a pas de jour")
       await user.click(screen.getByRole('button', { name: 'Poser le rappel' }))
-      await waitFor(() => expect(api.poserRappel).toHaveBeenCalledWith(20, { jour: '2026-11-19', heure: '09:00' }, { erreurSousLeChamp: true }))
+      await waitFor(() => expect(api.poserRappel).toHaveBeenCalledWith(20, { ancre: 'jour_prevu', decalage_jours: 0, heure: '09:00' }, { erreurSousLeChamp: true }))
     })
   })
 

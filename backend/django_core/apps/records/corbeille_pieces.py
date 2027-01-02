@@ -94,9 +94,11 @@ class RestaurationPieceMixin:
     @action(detail=True, methods=['post'], url_path='restaurer',
             permission_classes=[IsAnyRole])
     def restaurer(self, request, pk=None):
-        """Remet sur sa fiche une pièce retirée (même droit que la retirer)."""
-        piece = get_object_or_404(Attachment.all_objects.filter(
-            company_id=request.user.company_id, company__isnull=False), pk=pk)
+        """Remet sur sa fiche une pièce retirée (même droit que la retirer) ;
+        404 si la fiche ne s'ouvre pas pour ce compte."""
+        from .views import pieces_visibles
+        piece = get_object_or_404(pieces_visibles(Attachment.all_objects.filter(
+            company_id=request.user.company_id, company__isnull=False), request.user), pk=pk)
         exiger_retrait(piece, request.user)
         return Response(AttachmentSerializer(
             remettre(piece, request.user), context={'request': request}).data)

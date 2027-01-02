@@ -108,6 +108,11 @@ def resolve_target(model_label, object_id, company, user=None, ecriture=False):
     # du module ; écriture : un code d'écriture), comme les écrans du module.
     if module_refuse(user, app_label, ecriture):
         raise CibleIntrouvable('Cible introuvable.')
+    # Et la portée de la fiche elle-même : ce qui répond 404 à l'écran répond
+    # 404 ici (devis d'un collègue, chantier d'une autre équipe…).
+    from .portee_fiches import fiche_hors_portee
+    if fiche_hors_portee(user, (app_label, model), obj.pk):
+        raise CibleIntrouvable('Cible introuvable.')
     return ct, obj
 
 

@@ -38,7 +38,7 @@ function dateFr(value) {
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return ''
   return d.toLocaleDateString('fr-FR', {
-    day: '2-digit', month: 'long', year: 'numeric',
+    day: 'numeric', month: 'long', year: 'numeric',
   })
 }
 
@@ -165,7 +165,7 @@ export default function AnnoncesPage() {
                       {a.corps}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {a.auteur_username && <>Par {a.auteur_username} · </>}
+                      {a.auteur_nom && <>Par {a.auteur_nom} · </>}
                       {dateFr(a.date_publication_effective || a.created_at)}
                     </p>
 
