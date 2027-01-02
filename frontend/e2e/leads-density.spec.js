@@ -837,6 +837,7 @@ for (const cas of [
         if (modele) {
           corps.results = Array.from({ length: 30 }, (_, i) => ({
             ...modele, id: 900000 + i, nom: `Place ${i}`, prenom: 'Essai', ville: 'Agadir', stage: 'CONTACTED',
+            telephone: '+212600010100', whatsapp: '+212600010100',
             is_archived: false, perdu: false, relance_date: null,
             next_activity: cas.vue === 'liste' || i % 2 ? { state: 'planned', summary: 'Relance commerciale', due_date: '2099-12-01' } : null, prochaine_touche_at: null,
           }))
