@@ -81,7 +81,7 @@ def documents_a_classer(request):
 @permission_classes([IsResponsableOrAdmin])
 def aucune_fiche(request, pk):
     """« Ne concerne aucune fiche » : POST le dit, DELETE l'annule."""
-    document = Document.objects.filter(pk=pk).first()
+    document = Document.objects.filter(pk=pk, company=request.user.company).first()
     if document is None:
         raise NotFound('Document inconnu.')
     exiger_ecriture(document, request.user, visible=True)
