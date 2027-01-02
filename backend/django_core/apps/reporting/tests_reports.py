@@ -235,9 +235,41 @@ class TestServiceReport(ReportsBase):
                     'garanties_expirantes_90j'):
             self.assertIn(key, resp.data)
 
+    def test_export_xlsx_statuts_en_francais(self):
+        """Excel « lire » et « données » : le libellé du modèle, jamais le code."""
+        import io
+
+        from openpyxl import load_workbook
+
+        from apps.crm.models import Client
+        from apps.installations.models import Installation
+
+        client = Client.objects.create(company=self.company, nom='CliService')
+        chantier = Installation.objects.create(
+            company=self.company, reference='CH-SRV-1', client=client,
+            statut='materiel_commande')
+        libelle = chantier.get_statut_display()
+        self.assertNotEqual(libelle, chantier.statut)
+        for sortie in ('lire', 'donnees'):
+            resp = self.api.get(
+                '/api/django/reporting/reports/service/'
+                f'?export=xlsx&sortie={sortie}')
+            feuille = load_workbook(io.BytesIO(resp.content)).active
+            cellules = [c.value for ligne in feuille.iter_rows() for c in ligne]
+            self.assertIn(libelle, cellules, sortie)
+            self.assertNotIn(chantier.statut, cellules, sortie)
+        # Le JSON garde le code (liens de forage).
+        resp = self.api.get('/api/django/reporting/reports/service/')
+        self.assertEqual(resp.data['chantiers_par_statut'][0]['statut'],
+                         'materiel_commande')
+
 
 class TestPeriodComparison(ReportsBase):
     """FG92 — comparaison MoM/YoY sur sales_report et dashboard."""
+
+    def _debut_mois(self):
+        from datetime import date
+        return date.today().replace(day=1).isoformat()
 
     def _create_old_lead(self, nom='OldLead'):
         from datetime import date, timedelta
@@ -251,7 +283,8 @@ class TestPeriodComparison(ReportsBase):
         """?compare=prev retourne un bloc comparison avec current/previous/delta_pct."""
         Lead.objects.create(company=self.company, nom='CurrLead', stage='NEW')
         self._create_old_lead()
-        resp = self.api.get('/api/django/reporting/reports/sales/?compare=prev')
+        resp = self.api.get(
+            f'/api/django/reporting/reports/sales/?compare=prev&from={self._debut_mois()}')
         self.assertEqual(resp.status_code, 200)
         c = resp.data.get('comparison')
         self.assertIsNotNone(c, 'comparison manquante')
@@ -264,7 +297,8 @@ class TestPeriodComparison(ReportsBase):
     def test_compare_yoy_sales_report(self):
         """?compare=yoy compare avec le même mois il y a un an."""
         Lead.objects.create(company=self.company, nom='ThisYear', stage='NEW')
-        resp = self.api.get('/api/django/reporting/reports/sales/?compare=yoy')
+        resp = self.api.get(
+            f'/api/django/reporting/reports/sales/?compare=yoy&from={self._debut_mois()}')
         self.assertEqual(resp.status_code, 200)
         c = resp.data.get('comparison')
         self.assertIsNotNone(c)
@@ -276,9 +310,29 @@ class TestPeriodComparison(ReportsBase):
         self.assertEqual(resp.status_code, 200)
         self.assertIsNone(resp.data.get('comparison'))
 
+    def test_compare_sans_from_pas_de_comparaison(self):
+        """Sans période demandée, la valeur courante porte sur tout l'historique :
+        aucune fenêtre précédente ne lui est comparable, donc ``comparison`` est None."""
+        Lead.objects.create(company=self.company, nom='CurrLead', stage='NEW')
+        for url in ('dashboard/', 'reports/sales/'):
+            for query in ('compare=prev', 'compare=yoy', 'compare=prev&to=2026-03-10'):
+                resp = self.api.get(f'/api/django/reporting/{url}?{query}')
+                self.assertEqual(resp.status_code, 200)
+                self.assertIsNone(resp.data['comparison'], f'{url}?{query}')
+
+    def test_compare_dashboard_from_seul_fenetre_de_meme_longueur(self):
+        """``from`` sans ``to`` : la fenêtre précédente a la longueur de from→aujourd'hui."""
+        from datetime import date, timedelta
+        debut = date.today() - timedelta(days=44)
+        c = self.api.get(
+            f'/api/django/reporting/dashboard/?compare=prev&from={debut}').data['comparison']
+        self.assertEqual(c['prev_start'], (debut - timedelta(days=45)).isoformat())
+        self.assertEqual(c['prev_end'], (debut - timedelta(days=1)).isoformat())
+
     def test_compare_prev_dashboard(self):
         """?compare=prev sur le dashboard retourne un bloc comparison."""
-        resp = self.api.get('/api/django/reporting/dashboard/?compare=prev')
+        resp = self.api.get(
+            f'/api/django/reporting/dashboard/?compare=prev&from={self._debut_mois()}')
         self.assertEqual(resp.status_code, 200)
         c = resp.data.get('comparison')
         self.assertIsNotNone(c)
@@ -371,3 +425,49 @@ class TestPDFExport(ReportsBase):
         # prix_achat (3000) ne doit jamais apparaître dans la sortie PDF
         self.assertNotIn('3000', html,
                          'Le prix d\'achat est apparu dans le HTML du PDF stock')
+
+
+class TestExportsFideles(ReportsBase):
+    """F8 — montants en nombres, période dans le nom et en tête du fichier."""
+
+    def _feuille(self, url):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return resp, load_workbook(BytesIO(resp.content)).active
+
+    def test_periode_dans_le_nom_et_en_tete(self):
+        resp, ws = self._feuille(
+            '/api/django/reporting/reports/sales/'
+            '?export=xlsx&from=2026-01-01&to=2026-01-31')
+        self.assertIn('rapport-ventes_2026-01-01_2026-01-31.xlsx',
+                      resp['Content-Disposition'])
+        self.assertEqual(ws['A1'].value, 'Période : du 01/01/2026 au 31/01/2026')
+        self.assertEqual(ws['A2'].value, 'Étape')
+
+    def test_valeur_du_stock_en_nombre(self):
+        Produit.objects.create(
+            company=self.company, nom='Panneau', sku='F8-P',
+            prix_vente=Decimal('1500'), quantite_stock=2)
+        resp, ws = self._feuille(
+            '/api/django/reporting/reports/stock/?export=xlsx')
+        self.assertIn('"rapport-stock.xlsx"', resp['Content-Disposition'])
+        self.assertEqual(ws['C2'].value, 3000)
+        self.assertEqual(ws['C2'].data_type, 'n')
+
+    def test_periode_recue_en_texte_et_entete_neutralise(self):
+        # Les rapports terrain et SLA passent la période en texte ISO
+        # (``date_param``) : le nom et l'en-tête se construisent sans erreur.
+        from io import BytesIO
+        from openpyxl import load_workbook
+        from .export_fichier import entete_filtres, nom_periode, octets_xlsx
+        self.assertEqual(nom_periode('r', '2026-12-01', '2026-12-31'),
+                         'r_2026-12-01_2026-12-31.xlsx')
+        self.assertEqual(entete_filtres('2026-12-01', None),
+                         ['Période : depuis le 01/12/2026'])
+        self.assertEqual(nom_periode('r', 'illisible', None), 'r.xlsx')
+        # Un titre de colonne venu d'une donnée ne devient jamais une formule.
+        ws = load_workbook(BytesIO(octets_xlsx(['=1+1'], [[1]]))).active
+        self.assertEqual(ws['A1'].value, "'=1+1")
+        self.assertEqual(ws['A1'].data_type, 's')

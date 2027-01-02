@@ -24,6 +24,8 @@ champs (heure, jour du mois, mois, jour de semaine) sont respectés à la lettre
 import csv
 import io
 import logging
+from datetime import timedelta
+from types import SimpleNamespace
 
 from celery import shared_task
 from django.utils import timezone
@@ -124,12 +126,21 @@ def _deja_execute_cette_heure(abonnement, now):
         now.year, now.month, now.day, now.hour)
 
 
+def _envoi_en_cours(abonnement):
+    """Envoi commencé depuis moins d'un jour et jamais terminé, ou ``{}``."""
+    en_cours = (abonnement.dernier_detail or {}).get('en_cours') or {}
+    age = timezone.now() - abonnement.updated_at
+    return en_cours if age < timedelta(days=1) else {}
+
+
 def est_du(abonnement, now):
     """L'abonnement doit-il partir maintenant ? (actif + cron dû + pas déjà fait)"""
     if not abonnement.actif:
         return False
     if not cron_du(abonnement.cron, now):
-        return False
+        # Arrêté en route (dernier progrès vieux de 15 min) : il reprend.
+        return bool(_envoi_en_cours(abonnement)) and (
+            timezone.now() - abonnement.updated_at > timedelta(minutes=15))
     return not _deja_execute_cette_heure(abonnement, now)
 
 
@@ -176,23 +187,27 @@ def destinataires_emails(abonnement):
 
 # ── Rendu : rejoue la RapportDefinition puis sérialise ──────────────────────
 
-def executer_definition(rapport_def, lecteur=None):
+def executer_definition(rapport_def, lecteur=None, lecteurs=()):
     """Rejoue la définition (NTEXT10) et renvoie ``(lignes, pivot|None)``.
 
     AANA25 — ``lecteur`` : l'utilisateur qui EXPORTE (sa portée et ses
     permissions s'appliquent) ; absent (envoi planifié, sans acteur) : le
     propriétaire. Dans les deux cas la spec est purgée des champs sous
     permission du dataset : un fichier de rapport ne porte JAMAIS de prix
-    d'achat, même rejoué par un admin."""
+    d'achat, même rejoué par un admin.
+
+    F25 — ``lecteurs`` (comptes internes destinataires de l'envoi) : rendu
+    borné par leurs droits ET ceux du propriétaire, ou ``DestinataireRefuse``."""
     from core import data_explorer
     from core.pivot import PivotSpec, build_pivot
 
-    from .rapport_builder import spec_sans_champs_gated
+    from .scheduled_reports import lecture_commune
 
+    acteur, spec = lecture_commune(
+        rapport_def.dataset, rapport_def.spec, rapport_def.company,
+        lecteur if lecteur is not None else rapport_def.owner, lecteurs)
     lignes = data_explorer.run_query(
-        rapport_def.dataset, rapport_def.company,
-        lecteur if lecteur is not None else rapport_def.owner,
-        spec_sans_champs_gated(rapport_def.dataset, rapport_def.spec))
+        rapport_def.dataset, rapport_def.company, acteur, spec)
     pivot_spec = rapport_def.pivot_spec or {}
     if not pivot_spec:
         return lignes, None
@@ -219,19 +234,26 @@ def _lignes_plates(rows):
     return entetes, [[r.get(c, '') for c in entetes] for r in rows]
 
 
-def rendre_abonnement(abonnement):
+def rendre_abonnement(abonnement, lecteurs=()):
     """Rend le rapport de l'abonnement : ``(filename, bytes, content_type)``.
 
     ``xlsx`` best-effort : si le constructeur partagé n'est pas disponible, on
     dégrade proprement en CSV (jamais d'exception ni de dépendance dure) —
     même politique que ``core.scheduled_export.rendre_extrait`` pour parquet.
+
+    F25 — ``lecteurs`` : voir :func:`executer_definition`.
     """
     from .models import RapportAbonnement
 
+    from .export_fichier import ligne_coupure, octets_xlsx, plafond_atteint
     from .rapport_builder import _sans_colonnes_interdites
 
     rapport_def = abonnement.rapport_def
-    rows, pivot = executer_definition(rapport_def)
+    rows, pivot = executer_definition(
+        rapport_def, getattr(abonnement, 'lecteur', None), lecteurs)
+    if not rows and getattr(abonnement, 'refuser_vide', False):
+        from .scheduled_reports import RapportVide
+        raise RapportVide()
     entetes, lignes = (_lignes_pivot(pivot) if pivot
                        else _lignes_plates(rows))
     # AUD801 — le chemin E-MAIL n'appelait même pas le filtre de colonnes
@@ -242,14 +264,16 @@ def rendre_abonnement(abonnement):
     # est la défense en profondeur du RENDU, alignée sur l'export manuel.
     entetes, lignes = _sans_colonnes_interdites(
         entetes, lignes, rapport_def.dataset)
+    limite = plafond_atteint(rapport_def.spec, len(rows))
+    if limite:
+        lignes = lignes + [ligne_coupure(limite)]
 
     base = rapport_def.titre or rapport_def.dataset or 'rapport'
     sur = ''.join(c for c in base if c.isalnum() or c in ('-', '_')) or 'rapport'
 
     if abonnement.format == RapportAbonnement.Format.XLSX:
         try:
-            from apps.records.xlsx import workbook_bytes
-            contenu = workbook_bytes(entetes, lignes, sheet_title=base[:31])
+            contenu = octets_xlsx(entetes, lignes, sheet_title=base[:31])
             return (f'{sur}.xlsx', contenu,
                     'application/vnd.openxmlformats-officedocument'
                     '.spreadsheetml.sheet')
@@ -278,21 +302,99 @@ def _email_configure():
         return False
 
 
-def _envoyer(abonnement, adresses, filename, contenu, content_type):
+def _envoyer(abonnement, adresses, filename, contenu, content_type, now):
+    """Même texte que les envois programmés (D16) : la date de la situation et
+    l'heure du calcul. Un ancien envoi n'est filtré sur aucune période."""
     from django.conf import settings
     from django.core.mail import EmailMessage, get_connection
 
+    from .envois_periodes import Periode, textes_du_message
+
     titre = abonnement.rapport_def.titre
-    from_email = (getattr(settings, 'DEFAULT_FROM_EMAIL', '')
-                  or 'noreply@erp.local')
+    objet, corps = textes_du_message(
+        titre, 'rapport croisé', Periode(None, now.date()), now)
     message = EmailMessage(
-        subject=f'Rapport : {titre}'[:300],
-        body=(f'Bonjour,\n\nVeuillez trouver ci-joint le rapport '
-              f'« {titre} ».\n\nCordialement.'),
-        from_email=from_email, to=adresses,
-        connection=get_connection(fail_silently=False))
+        subject=objet, body=corps,
+        from_email=(getattr(settings, 'DEFAULT_FROM_EMAIL', '')
+                    or 'noreply@erp.local'),
+        to=adresses, connection=get_connection(fail_silently=False))
     message.attach(filename, contenu, content_type)
     message.send(fail_silently=False)  # AMSG80 — l'échec lève : statut ``erreur``
+
+
+def _prevenir(abonnement, motif):
+    """D16 — même avis d'échec, au propriétaire, que les envois programmés."""
+    from .envois_periodes import prevenir_proprietaire
+
+    definition = abonnement.rapport_def
+    prevenir_proprietaire(SimpleNamespace(
+        pk=abonnement.pk, owner=definition.owner, name=definition.titre,
+        company=abonnement.company), [motif])
+
+
+def _envoyer_a_chacun(abonnement, adresses, now):
+    """F25 — chaque compte interne à part avec SES droits, jamais une adresse
+    sans compte actif de la société. Renvoie ``(statut, detail)`` ; les
+    destinataires écartés sont nommés avec leur motif. Les adresses servies
+    sont enregistrées après CHAQUE envoi : un envoi interrompu reprend aux
+    suivantes, sans double message."""
+    from .models import RapportAbonnement
+    from .scheduled_reports import (
+        MOTIF_DESACTIVE, MOTIF_INCONNUE, MOTIF_SANS_EXPORT, DestinataireRefuse,
+        partager_destinataires,
+    )
+    from .envois_periodes import peut_exporter_fichier
+
+    inconnues, internes, desactives = partager_destinataires(
+        abonnement.company, adresses)
+    creneau = now.strftime('%Y-%m-%dT%H')
+    en_cours = _envoi_en_cours(abonnement)
+    servies = []
+    # Une nouvelle échéance du cron est un nouvel envoi, à tout le monde.
+    if en_cours.get('creneau') == creneau or not cron_du(abonnement.cron, now):
+        servies = list(en_cours.get('servies') or [])
+        creneau = en_cours.get('creneau') or creneau
+
+    def _noter():
+        abonnement.dernier_detail = {
+            'detail': 'Envoi en cours.',
+            'en_cours': {'creneau': creneau, 'servies': servies}}
+        abonnement.save(update_fields=['dernier_detail', 'updated_at'])
+
+    _noter()
+    fichier, ecarts = '', []
+    for adresse, lecteurs in internes:
+        if adresse in servies:
+            continue
+        try:
+            filename, contenu, content_type = (
+                rendre_abonnement(abonnement, lecteurs))
+            if not all(peut_exporter_fichier(c) for c in lecteurs):  # D23
+                raise DestinataireRefuse(MOTIF_SANS_EXPORT)
+            _envoyer(abonnement, [adresse], filename, contenu, content_type,
+                     now)
+        except DestinataireRefuse as exc:
+            ecarts.append((adresse, str(exc)))
+        except Exception as exc:  # n'arrête pas les destinataires suivants
+            logger.warning(
+                "envoyer_rapports_planifies: échec sur l'abonnement %s",
+                abonnement.pk, exc_info=True)
+            ecarts.append((adresse, str(exc)))
+        else:
+            fichier = fichier or filename
+            servies.append(adresse)
+            _noter()
+    remis = len(servies)
+    ecarts += [(adresse, MOTIF_DESACTIVE) for adresse in desactives]
+    ecarts += [(adresse, MOTIF_INCONNUE) for adresse in inconnues]
+    motifs = ' ; '.join(f'{adresse} : {motif}' for adresse, motif in ecarts)
+    if not remis:
+        return RapportAbonnement.Statut.ERREUR, {
+            'detail': (motifs or 'Aucun message envoyé.')[:2000]}
+    detail = 'Rapport envoyé.' + (f' Non envoyé à {motifs}' if motifs else '')
+    return RapportAbonnement.Statut.OK, {
+        'detail': detail[:2000], 'fichier': fichier, 'destinataires': remis,
+        **({'non_envoyes': motifs[:2000]} if motifs else {})}
 
 
 def executer_abonnement(abonnement, now=None):
@@ -301,13 +403,26 @@ def executer_abonnement(abonnement, now=None):
     Ne lève jamais : toute erreur devient un statut ``erreur`` journalisé.
     """
     from .models import RapportAbonnement
+    from .scheduled_reports import (
+        CAUSE_PROPRIETAIRE_INACTIF, MOTIF_PROPRIETAIRE_SANS_EXPORT,
+        _proprietaire_inactif,
+    )
+    from .envois_periodes import peut_exporter_fichier
 
     now = now or _now_casablanca()
     statut = RapportAbonnement.Statut.OK
     detail = {}
     try:
         adresses = destinataires_emails(abonnement)
-        if not adresses:
+        if _proprietaire_inactif(abonnement.rapport_def):
+            # ADRG156 — même règle que les rapports sauvegardés.
+            statut = RapportAbonnement.Statut.ERREUR
+            detail = {'detail': CAUSE_PROPRIETAIRE_INACTIF}
+        elif (proprietaire := abonnement.rapport_def.owner) and not (
+                peut_exporter_fichier(proprietaire)):  # D23
+            statut = RapportAbonnement.Statut.ERREUR
+            detail = {'detail': MOTIF_PROPRIETAIRE_SANS_EXPORT}
+        elif not adresses:
             statut = RapportAbonnement.Statut.SANS_DESTINATAIRE
             detail = {'detail': 'Aucun destinataire résolu : envoi ignoré.'}
         elif not _email_configure():
@@ -315,10 +430,7 @@ def executer_abonnement(abonnement, now=None):
             detail = {'detail': 'Canal email non configuré : envoi ignoré.',
                       'destinataires': len(adresses)}
         else:
-            filename, contenu, content_type = rendre_abonnement(abonnement)
-            _envoyer(abonnement, adresses, filename, contenu, content_type)
-            detail = {'detail': 'Rapport envoyé.', 'fichier': filename,
-                      'destinataires': len(adresses)}
+            statut, detail = _envoyer_a_chacun(abonnement, adresses, now)
     except Exception as exc:  # défensif : jamais de propagation
         logger.warning(
             'envoyer_rapports_planifies: échec sur l\'abonnement %s',
@@ -332,6 +444,10 @@ def executer_abonnement(abonnement, now=None):
     abonnement.save(update_fields=[
         'dernier_statut', 'dernier_detail', 'derniere_execution_le',
         'updated_at'])
+    motif = detail.get('non_envoyes') or (
+        detail.get('detail') if statut == RapportAbonnement.Statut.ERREUR else '')
+    if motif:
+        _prevenir(abonnement, motif)
     return statut
 
 

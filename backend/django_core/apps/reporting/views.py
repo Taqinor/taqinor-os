@@ -9,16 +9,13 @@ from apps.ventes.models import Facture, LigneFacture, Devis
 from apps.stock.models import Produit
 from apps.crm.models import Client
 from authentication.permissions import IsResponsableOrAdmin
+from .export_fichier import (
+    PARAM_SORTIE, export_xlsx, ligne_coupure, sortie_demandee, valider_sortie,
+)
 from .gardes_lecture import lecture_source  # ADRG70
 from apps.roles.permissions import DroitDeLaGrille  # ADRG73
 from core.analytics_db import analytics_queryset
-from .metriques_ca import _part_ht  # ASOC73 — déplacé (1 définition)
-# RPT1 — le calcul du CA encaissé vit dans ``metriques_ca`` (l'assistant lit le
-# MÊME) ; les noms d'origine restent ceux de ce module.
-from .metriques_ca import STATUTS_CA as _STATUTS_CA
-from .metriques_ca import avec_du as _avec_du
-from .metriques_ca import ca_encaisse_ht as _ca_encaisse_ht
-from .metriques_ca import ht_encaisse as _ht_encaisse
+from .metriques_ca import encaissements
 from .services import borner_portee, lit_la_valeur_du_stock, portee_du_role  # ALEC22 / ALEC55 — portée du rôle
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -85,11 +82,13 @@ def _compare_kpi(current, previous):
 
 
 def _qdate(value):
-    """Parse une date au format ISO, ou None."""
+    """Parse une date au format ISO, ou None. Avant 1900 : illisible (la
+    période de comparaison sortirait du calendrier)."""
     try:
-        return date.fromisoformat((value or '').strip())
+        lue = date.fromisoformat((value or '').strip())
     except (ValueError, TypeError):
         return None
+    return lue if lue.year >= 1900 else None
 
 
 _VIEWS_DASHBOARD_REPONSE = inline_serializer('ViewsDashboardReponse', {
@@ -106,6 +105,7 @@ _VIEWS_DASHBOARD_REPONSE = inline_serializer('ViewsDashboardReponse', {
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('compare', OpenApiTypes.STR, required=False),
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
@@ -116,6 +116,7 @@ _VIEWS_DASHBOARD_REPONSE = inline_serializer('ViewsDashboardReponse', {
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('ventes'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def dashboard(request):
     """
     Retourne tous les agregats pour la page Reporting en un seul appel.
@@ -128,12 +129,12 @@ def dashboard(request):
     # ── KPIs ──────────────────────────────────────────────────────────────────
     factures_qs = borner_portee(Facture.objects.filter(**co), request.user, 'factures')  # ALEC22
 
-    # AANA20 / D-AANA-6 / AANA55 — encaissé = part HT des paiements reçus, attente = part HT de
-    # ``montant_du`` (avoirs déduits), sur émises, en retard et payées.
-    # APRF13 — lues UNE fois, préchargées (``factures_avec_montant_du``).
-    factures_ca = _avec_du(factures_qs.filter(statut__in=_STATUTS_CA))
-    ca_paye = _ca_encaisse_ht(factures_ca)
-    ca_attente = _ca_attente_ht(factures_ca)
+    # F5 / D1 — encaissé = argent reçu à la date du paiement, TTC (sans
+    # ``from``/``to`` : le mois en cours). D3 — créances = la balance âgée.
+    du_p, au_p = _periode_encaisse(request)
+    ca_paye = _encaisse(request.user, du_p, au_p)
+    factures_dues = _factures_de_la_balance(request.user)
+    ca_attente = sum((f.montant_du for f in factures_dues), Decimal('0'))
 
     nb_clients = Client.objects.filter(**co).count()
 
@@ -145,13 +146,8 @@ def dashboard(request):
             (p.quantite_stock or 0) * p.prix_vente
             for p in Produit.objects.filter(**co, is_archived=False)))
 
-    # ── CA mensuel (12 derniers mois) ─────────────────────────────────────────
-    debut = date.today().replace(day=1) - timedelta(days=365)
-    # CA HT encaissé par mois (même règle — AANA55)
-    ca_mensuel = _ca_mensuel([
-        (f, du) for f, du in factures_ca
-        if f.date_emission is not None and f.date_emission >= debut
-    ])
+    # ── Encaissé mensuel (12 derniers mois, au mois du paiement) ─────────────
+    ca_mensuel = _ca_mensuel(request.user.company, request.user)
 
     # ── Top 5 produits vendus ─────────────────────────────────────────────────
     # YHARD9 — agrégats BI (lecture seule) : route vers le réplica analytique si
@@ -214,56 +210,23 @@ def dashboard(request):
         .values('nom', 'quantite_stock', 'seuil_alerte')[:15]
     )
 
-    # ── Créances clients ──────────────────────────────────────────────────────
-    # AANA20 / D-AANA-6 — la créance est ``Facture.montant_du`` (TTC restant
-    # dû : paiements, retenues, avoirs et abandons déduits, notes de débit
-    # ajoutées), jamais une somme HT de lignes.
-    today = date.today()
-    factures_impayees = _avec_du(
-        factures_qs
-        .filter(statut__in=[Facture.Statut.EMISE, Facture.Statut.EN_RETARD])
-        .select_related('client')
-    )
-    creances = {}
-    for f, montant in factures_impayees:
-        if montant <= 0:
-            continue
-        cid = f.client_id
-        if cid not in creances:
-            creances[cid] = {
-                'client': str(f.client),
-                'nb_factures': 0,
-                'montant_total': Decimal('0'),
-                'jours_retard_max': 0,
-            }
-        creances[cid]['nb_factures'] += 1
-        creances[cid]['montant_total'] += montant
-        if f.date_echeance:
-            retard = (today - f.date_echeance).days
-            if retard > creances[cid]['jours_retard_max']:
-                creances[cid]['jours_retard_max'] = retard
-
-    creances_list = sorted(
-        [
-            {**v, 'montant_total': float(v['montant_total'])}
-            for v in creances.values()
-        ],
-        key=lambda x: x['montant_total'],
-        reverse=True,
-    )[:10]
+    # ── Créances clients (les factures de la balance âgée) ────────────────
+    creances_list, nb_clients_debiteurs = _creances(factures_dues)
 
     # ── Export .xlsx (KPIs + créances clients) — scopé société ────────────
     if request.query_params.get('export') == 'xlsx':
         from apps.crm.exports import build_xlsx_response
         headers = ['Section', 'Libellé', 'Valeur', 'Détail']
         rows = [
-            ['KPI', 'CA encaissé HT (DH)', float(ca_paye), 'Factures payées'],
-            ['KPI', 'En attente de paiement HT (DH)', float(ca_attente),
-             'Émises + en retard (+ reliquats)'],
+            ['KPI', 'Encaissé TTC (MAD), du %s au %s' % (
+                du_p.strftime('%d/%m/%Y'), au_p.strftime('%d/%m/%Y')),
+             float(ca_paye), 'Paiements reçus, à la date du paiement'],
+            ['KPI', 'En attente de paiement TTC (MAD)', float(ca_attente),
+             'Total dû de la balance âgée'],
             ['KPI', 'Clients actifs', nb_clients, 'Total base clients'],
         ]
         if valeur_stock is not None:
-            rows.append(['KPI', 'Valeur du stock (DH)', valeur_stock,
+            rows.append(['KPI', 'Valeur du stock (MAD)', valeur_stock,
                          'Prix vente × quantité'])
         for c in creances_list:
             rows.append([
@@ -271,23 +234,32 @@ def dashboard(request):
                 f"{c['nb_factures']} facture(s) · retard max "
                 f"{c['jours_retard_max']} j",
             ])
+        coupe = nb_clients_debiteurs > len(creances_list)
+        if sortie_demandee(request) == 'donnees':
+            return export_xlsx(
+                'reporting-dashboard.xlsx', headers, rows, 'Reporting',
+                request=request,
+                coupure=(len(creances_list), nb_clients_debiteurs)
+                if coupe else None)
+        if coupe:
+            rows.append(ligne_coupure(len(creances_list), nb_clients_debiteurs)
+                        + ['Créances clients', '', ''])
         return build_xlsx_response(
             'reporting-dashboard.xlsx', headers, rows, sheet_title='Reporting')
 
     # ── FG92 — comparaison période (?compare=prev|yoy) ───────────────────────
+    # Sans ``from``, aucune période n'est demandée : pas de comparaison.
+    # ``to`` absent = aujourd'hui.
     compare = request.query_params.get('compare')
     comparison = None
-    if compare in ('prev', 'yoy'):
-        from_param = _qdate(request.query_params.get('from'))
-        to_param = _qdate(request.query_params.get('to'))
+    from_param = _qdate(request.query_params.get('from'))
+    if compare in ('prev', 'yoy') and from_param:
+        to_param = _qdate(request.query_params.get('to')) or date.today()
         if compare == 'prev':
             p_start, p_end = _prior_period(from_param, to_param)
         else:
             p_start, p_end = _yoy_period(from_param, to_param)
-        prev_fqs = factures_qs.filter(
-            date_emission__gte=p_start,
-            date_emission__lte=p_end)
-        prev_ca = _ca_encaisse_ht(prev_fqs.filter(statut__in=_STATUTS_CA))
+        prev_ca = _encaisse(request.user, p_start, p_end)
         prev_leads = 0
         try:
             from apps.crm.models import Lead
@@ -299,12 +271,6 @@ def dashboard(request):
         from apps.crm.models import Lead
         curr_from = _qdate(request.query_params.get('from'))
         curr_to = _qdate(request.query_params.get('to'))
-        curr_fqs_f = factures_qs
-        if curr_from:
-            curr_fqs_f = curr_fqs_f.filter(date_emission__gte=curr_from)
-        if curr_to:
-            curr_fqs_f = curr_fqs_f.filter(date_emission__lte=curr_to)
-        curr_ca = _ca_encaisse_ht(curr_fqs_f.filter(statut__in=_STATUTS_CA))
         curr_leads = borner_portee(Lead.objects.filter(**co, is_archived=False), request.user, 'leads')  # ASUP50
         if curr_from:
             curr_leads = curr_leads.filter(date_creation__date__gte=curr_from)
@@ -315,14 +281,18 @@ def dashboard(request):
             'period': compare,
             'prev_start': p_start.isoformat(),
             'prev_end': p_end.isoformat(),
-            'ca_paye': _compare_kpi(curr_ca, prev_ca),
+            'ca_paye': _compare_kpi(ca_paye, prev_ca),
             'nb_leads': _compare_kpi(curr_leads_count, prev_leads),
         }
 
     return Response({
         'kpis': {
             'ca_paye': float(ca_paye),
+            'ca_paye_base': 'TTC',
+            'ca_paye_du': du_p.isoformat(),
+            'ca_paye_au': au_p.isoformat(),
             'ca_attente': float(ca_attente),
+            'ca_attente_base': 'TTC',
             'nb_clients': nb_clients,
             'valeur_stock': valeur_stock,
         },
@@ -353,47 +323,55 @@ def dashboard(request):
     })
 
 
-def _ca_attente_ht(factures):
-    """AANA55 — CA HT en attente : part HT de ``montant_du`` (paiements et
-    avoirs déduits) de chaque facture (queryset ou paires ``_avec_du``)."""
-    return sum((_part_ht(f, du) for f, du in _avec_du(factures)),
-               Decimal('0'))
+def _periode_encaisse(request):
+    """``(du, au)`` de la tuile : ``from``/``to``, sinon le mois en cours."""
+    au = _qdate(request.query_params.get('to')) or date.today()
+    du = _qdate(request.query_params.get('from')) or au.replace(day=1)
+    return du, au
 
 
-def _ca_mensuel(factures_qs):
-    """
-    Retourne le CA HT ENCAISSÉ par mois pour les 12 derniers mois.
-    Format : [{'mois': 'Jan 2025', 'ca': 12345.67}, ...]
+def _encaisse(user, du, au):
+    """Argent reçu de ``[du, au]`` (TTC, date du paiement), portée du rôle."""
+    return encaissements(user.company, du, au, user=user).montant
 
-    AANA55 — part HT des paiements reçus (``_ht_encaisse``), jamais une
-    somme de lignes ni le ``total_ht`` d'une facture soldée par un avoir.
-    """
-    from collections import defaultdict
 
-    par_mois = defaultdict(Decimal)
-    for f, _du in _avec_du(factures_qs):  # APRF13 — queryset ou paires
-        cle = f.date_emission.strftime('%Y-%m')
-        par_mois[cle] += _ht_encaisse(f)
+def _factures_de_la_balance(user):
+    """Les factures de la balance âgée : le même prédicat, la même portée."""
+    from apps.facturation.recouvrement import (
+        facture_relancable, factures_dues_qs)
+    return [f for f in factures_dues_qs(user) if facture_relancable(f)[0]]
 
-    mois_labels = {
-        '01': 'Jan', '02': 'Fév', '03': 'Mar', '04': 'Avr',
-        '05': 'Mai', '06': 'Jun', '07': 'Jul', '08': 'Aoû',
-        '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Déc',
-    }
 
-    result = []
-    # Recule de mois CALENDAIRES (12 mois distincts finissant ce mois) — un
-    # recul en jours (i*30) dérive et peut sauter ou dupliquer un mois.
-    cur = date.today().replace(day=1)
-    months = []
-    for _ in range(12):
-        months.append(cur)
-        # Mois précédent : le 1er du mois courant moins un jour, ramené au 1er.
-        cur = (cur - timedelta(days=1)).replace(day=1)
-    for d in reversed(months):
-        cle = d.strftime('%Y-%m')
-        mois_num = d.strftime('%m')
-        label = f"{mois_labels[mois_num]} {d.year}"
-        result.append({'mois': label, 'ca': float(par_mois.get(cle, 0))})
+def _creances(factures):
+    """``(10 plus gros débiteurs, nombre de débiteurs)`` — TTC restant dû et
+    retard de ``Facture.jours_retard`` (repli 30 jours compris)."""
+    creances = {}
+    for f in factures:
+        ligne = creances.setdefault(f.client_id, {
+            'client': str(f.client), 'nb_factures': 0,
+            'montant_total': Decimal('0'), 'jours_retard_max': 0})
+        ligne['nb_factures'] += 1
+        ligne['montant_total'] += f.montant_du
+        ligne['jours_retard_max'] = max(
+            ligne['jours_retard_max'], f.jours_retard)
+    triees = sorted(creances.values(), key=lambda c: c['montant_total'],
+                    reverse=True)
+    return ([{**c, 'montant_total': float(c['montant_total'])}
+             for c in triees[:10]], len(creances))
 
-    return result
+
+def _ca_mensuel(company, user):
+    """Argent reçu (TTC) par mois CALENDAIRE de paiement, 12 mois finissant ce
+    mois : ``[{'mois': 'Jan 2025', 'ca': 12345.67}, ...]``."""
+    mois_labels = ('Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû',
+                   'Sep', 'Oct', 'Nov', 'Déc')
+    aujourdhui = date.today()
+    rang = aujourdhui.year * 12 + aujourdhui.month - 1
+    mois = [(r // 12, r % 12 + 1) for r in range(rang - 11, rang + 1)]
+    # UNE lecture de toute la fenêtre, puis les lignes au mois du paiement.
+    recu = dict.fromkeys(mois, Decimal('0'))
+    for ligne in encaissements(company, date(*mois[0], 1), aujourdhui,
+                               user=user).lignes:
+        recu[(ligne.date.year, ligne.date.month)] += ligne.montant
+    return [{'mois': f'{mois_labels[m - 1]} {annee}',
+             'ca': float(recu[(annee, m)])} for annee, m in mois]

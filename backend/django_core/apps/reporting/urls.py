@@ -42,7 +42,10 @@ from .vitals import collect_vital, vitals_p75
 from .demo_views import demo_resume_view, kpi_onboarding_interne  # NTDMO21/41
 from .assistant_diagnostic import DiagnosticAssistantView
 from .views_assistant import ca_trois_chiffres  # RPT3
+from .regard_matin import regard_du_matin, regard_du_matin_detail  # L5 D8
+from .mes_chiffres import mes_chiffres, mes_chiffres_detail  # L5 D9
 from .journal_problemes import resume_problemes_service, signaler_probleme
+from .paquet_comptable import paquet_comptable, paquet_comptable_fichier  # L5 F7
 
 # N79 — CRUD des rapports sauvegardés (router DRF, ajouté en additif).
 # FG96 — CRUD + effective/ pour la config tableau de bord.
@@ -196,4 +199,17 @@ urlpatterns = [
     # (carte « chiffres_ca » de l'assistant).
     path('assistant/ca/', ca_trois_chiffres,
          name='reporting-assistant-ca'),
+    # L5 F7/D15 — paquet du mois pour le comptable (aperçu et ZIP).
+    path('paquet-comptable/', paquet_comptable,
+         name='reporting-paquet-comptable'),
+    path('paquet-comptable/fichier/', paquet_comptable_fichier,
+         name='reporting-paquet-comptable-fichier'),
+    # L5 D8 — « Le regard du matin » et la liste derrière chacun de ses chiffres.
+    path('regard-du-matin/', regard_du_matin, name='reporting-regard-matin'),
+    path('regard-du-matin/detail/', regard_du_matin_detail,
+         name='reporting-regard-matin-detail'),
+    # L5 D9 — « Mes chiffres » : une personne, sans commission ni rang.
+    path('mes-chiffres/', mes_chiffres, name='reporting-mes-chiffres'),
+    path('mes-chiffres/detail/', mes_chiffres_detail,
+         name='reporting-mes-chiffres-detail'),
 ]

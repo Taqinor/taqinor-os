@@ -5,6 +5,18 @@ import { CHAMP_MOTIF_PASSE_OUTRE, avecPasseOutre } from '../lib/passeOutre'
 // Reporting + recherche globale + notifications in-app (lecture seule).
 const reportingApi = {
   getDashboard: () => api.get('/reporting/dashboard/'),
+  // L5 lot 7 — « Regard du matin » et « Mes chiffres » : la page et la liste
+  // DERRIÈRE un chiffre (`detail/?chiffre=`), même période et même portée.
+  regardMatin: (params) => api.get('/reporting/regard-du-matin/', { params }),
+  regardMatinDetail: (params) => api.get('/reporting/regard-du-matin/detail/', { params }),
+  mesChiffres: (params) => api.get('/reporting/mes-chiffres/', { params }),
+  mesChiffresDetail: (params) => api.get('/reporting/mes-chiffres/detail/', { params }),
+  // L5 F7 — paquet du mois pour le comptable : aperçu, puis le ZIP.
+  paquetComptable: (params) =>
+    api.get('/reporting/paquet-comptable/', { params, suppressErrorToast: true }),
+  paquetComptableFichier: (params) =>
+    api.get('/reporting/paquet-comptable/fichier/',
+      { params, responseType: 'blob', suppressErrorToast: true }),
   // Recherche transverse : ?q=<terme> → résultats groupés par type.
   search: (q) => api.get('/reporting/search/', { params: { q } }),
   // Cloche de notifications (activités en retard, garanties, impayés).
@@ -22,13 +34,16 @@ const reportingApi = {
   commissions: (params) =>
     api.get('/reporting/insights/commissions/', { params }),
   // Export xlsx d'un insight donné (recurring-revenue, audit-log, analytics).
-  insightXlsx: (slug, params) =>
+  insightXlsx: (slug, params, sortie) =>
     api.get(`/reporting/insights/${slug}/`,
-      { params: { ...(params || {}), export: 'xlsx' }, responseType: 'blob' }),
+      { params: { ...(params || {}), export: 'xlsx', sortie }, responseType: 'blob' }),
   // Export .xlsx de la balance âgée (créances par client + tranches d'âge),
-  // borné à la société côté serveur.
-  balanceAgeeXlsx: () =>
-    api.get('/reporting/balance-agee/export/', { responseType: 'blob' }),
+  // borné à la société côté serveur. `bucket` : la tranche choisie à l'écran.
+  balanceAgeeXlsx: (bucket, sortie) =>
+    api.get('/reporting/balance-agee/export/', {
+      params: { ...(bucket && bucket !== 'all' ? { bucket } : {}), sortie },
+      responseType: 'blob', suppressErrorToast: true,
+    }),
   // N32 — Archive documentaire (lecture seule) par client / par chantier.
   getArchiveClient: (id) => api.get(`/reporting/archive/client/${id}/`),
   getArchiveChantier: (id) => api.get(`/reporting/archive/chantier/${id}/`),
@@ -52,6 +67,14 @@ const reportingApi = {
   deleteSavedReport: (id) => api.delete(`/reporting/saved-reports/${id}/`),
   // APUB41 — coupe le lien public du rapport (idempotent, sans retour).
   couperPartageSavedReport: (id) => api.post(`/reporting/saved-reports/${id}/couper-partage/`),
+  // D16 — envoi à la demande, aperçu avant enregistrement, collègues
+  // destinataires, anciens abonnements (lecture seule) et cibles par leur nom.
+  envoyerMaintenant: (id) => api.post(`/reporting/saved-reports/${id}/envoyer-maintenant/`),
+  apercuEnvoi: (params) => api.get('/reporting/saved-reports/apercu/', { params }),
+  listDestinataires: () => api.get('/reporting/saved-reports/destinataires/'),
+  listAnciensEnvois: () => api.get('/reporting/saved-reports/anciens/'),
+  listCiblesTableaux: () => api.get('/core/dashboards/'),
+  listCiblesRequetes: () => api.get('/core/saved-queries/'),
   // AANA45 / D-AANA-036-BRANCHER — historique de diffusion des rapports
   // programmés (lecture seule ; ?saved_report=, ?statut=) et KPI achats →
   // paiement (?debut=&fin=, contrats kpi_p2p.json / rapports_programmes.json, envois_rapports.json).
@@ -182,7 +205,7 @@ const reportingApi = {
   // builder) : CRUD + rejeu. `executer` renvoie `{rows}` — et `{rows, pivot}`
   // quand la définition porte un `pivot_spec` (croisement fait par le serveur,
   // `core.pivot.build_pivot`, jamais recalculé à l'écran).
-  listRapportDefinitions: () => api.get('/reporting/rapport-definitions/'),
+  listRapportDefinitions: (params) => api.get('/reporting/rapport-definitions/', { params }),
   createRapportDefinition: (data) =>
     api.post('/reporting/rapport-definitions/', data),
   updateRapportDefinition: (id, data) =>
@@ -194,9 +217,9 @@ const reportingApi = {
   // WIR253/NTEXT11 — export fichier (csv|xlsx) de la définition rejouée.
   // xlsx peut renvoyer 503 si openpyxl est indisponible sur le serveur —
   // l'appelant lit le detail via un blob d'erreur (`messageErreurBlob`).
-  exportRapportDefinition: (id, format) =>
+  exportRapportDefinition: (id, format, sortie) =>
     api.get(`/reporting/rapport-definitions/${id}/export/`, {
-      params: { format }, responseType: 'blob',
+      params: { format, sortie }, responseType: 'blob',
     }),
 
   // WIR22 — contrôle d'intégrité inter-documents (YSERV13) : anomalies
