@@ -1,3 +1,4 @@
+import './ged.css'
 import { lazy } from 'react'
 import { FolderOpen, Tags, Trash2, Files, Link2, ScanLine } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
@@ -83,7 +84,7 @@ export default {
     ['/ged/numeriser', 'Numériser'],
     ['/ged/a-classer', 'À classer'],
     ['/ged/checklist', 'Checklist & tampons'],
-    ['/ged/approbation', 'Approbation & signature'],
+    ['/ged/approbation', 'Signatures'],
     ['/ged/retention', 'Rétention & archivage'],
     ['/ged/tags', 'Tags & liens'],
     ['/ged/corbeille', 'Corbeille'],
