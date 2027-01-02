@@ -1203,7 +1203,7 @@ class ExceptionsTests(_Base):
         controle = self._controle()
         self.assertEqual(
             controle['exceptions']['premier_contact_hors_delai'],
-            {'total': 0, 'lignes': []})
+            {'total': 0, 'lignes': [], 'regle': None})
         self.assertEqual(controle['seuils']['premier_contact_heures'], 0)
         self.assertEqual(controle['premier_contact']['delai_heures'], 0)
 
@@ -1606,8 +1606,8 @@ class DelaiDePremierContactTests(_Base):
     def test_le_lead_du_vendredi_soir_attend_jusqu_au_lundi_soir(self):
         vendredi, dimanche, lundi = _jour(-5), _jour(-3), _jour(-2)
         lead = self._lead(stage=stages.NEW, cree_le=_a(vendredi, 18))
-        self.assertEqual(self._hors_delai(maintenant=_lu_le(dimanche, 12)),
-                         {'total': 0, 'lignes': []})     # 6 h
+        self.assertEqual(
+            self._hors_delai(maintenant=_lu_le(dimanche, 12))['total'], 0)  # 6 h
         self.assertEqual(
             self._hors_delai(maintenant=_a(lundi, 17, 59))['total'], 0)
         [ligne] = self._hors_delai(maintenant=_lu_le(lundi, 18))['lignes']
