@@ -77,7 +77,7 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 - [x] S-8 — deux personnes sur « Messages & relances », et M-8 — quitter la page avec une saisie. Nouveau fichier car : module neuf `ecrituresConcurrentes.js`, aucun test ne montait deux écritures croisées : `frontend/src/pages/parametres/ecrituresConcurrentes.test.jsx`.
 - [x] TP-D41 — D-PP-41, qui voit et change quoi, rôle par rôle. Nouveau fichier car : aucun module ne jouait toutes les sections avec les cinq rôles, au serveur et à l'écran : `backend/django_core/apps/parametres/tests_acces_par_role.py`, `frontend/src/pages/parametres/accesParRole.test.jsx`.
 - [x] TP-41 — chaque réglage change ce qu'il annonce, ou est déclaré sans effet. Nouveau fichier car : les lecteurs sont dans dix modules, le réglage est ici, un fichier par famille : `backend/django_core/apps/parametres/tests_effets_devis.py`, `backend/django_core/apps/parametres/tests_effets_tarifs_documents.py`, `backend/django_core/apps/parametres/tests_effets_suivi.py`, `backend/django_core/apps/parametres/tests_effets_operations.py`, `backend/django_core/apps/parametres/tests_effets_societe.py`, `backend/django_core/apps/parametres/tests_effets_couverture.py`.
-- [x] TP-07 — chaque réglage sensible se lit au journal, et l'export rend tout ce qu'il prend. Nouveau fichier car : un test par réglage, à travers six modules, par l'écran et par l'import : `backend/django_core/apps/parametres/tests_journal_sensible.py`.
+- [x] TP-D44 — D-PP-44, chaque réglage sensible se lit au journal, et l'export rend tout ce qu'il prend. Nouveau fichier car : un test par réglage, à travers six modules, par l'écran et par l'import : `backend/django_core/apps/parametres/tests_journal_sensible.py`.
 
 ## Tâches et agenda
 

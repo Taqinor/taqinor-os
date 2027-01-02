@@ -139,7 +139,7 @@ Tableaux complets, tirés des tests : `l5-pp-parametres-roles-et-effets.md`.
 **Import, export et journal (02/01/2027, partie c)**
 
 - **Un test par réglage** (`tests_journal_sensible.py`, 47) : changé à l'écran, puis lu par un autre Directeur au journal avec le nom de l'auteur, l'heure, l'avant et l'après. Couverts : RIB, banque, instructions de paiement, raison sociale, adresse, ICE, RC, IF, patente, CNSS, conditions générales, remise, commission, TVA, validité, rappel, séance, durée du journal, rôle d'une personne, droits d'un rôle, chacun des messages au client à interrupteur, messages, e-mails, textes de documents, niveaux de relance, automatisations, routage, jours fériés, gabarits WhatsApp. RIB, banque, rôle et droits préviennent aussi les Directeurs ; les autres non (D-PP-43). Les réglages que le fichier peut porter sont rejoués par import.
-- **Corrigé** : réécrire le texte ou le destinataire d'une automatisation laissait un avant et un après identiques ; jours fériés et gabarits WhatsApp ne laissaient rien ; « Taux de TVA : modification » ne disait pas lequel.
+- **Corrigé** : réécrire le texte ou le destinataire d'une automatisation laissait un avant et un après identiques ; jours fériés et gabarits WhatsApp ne laissaient rien ; « Taux de TVA : modification » ne disait pas lequel. Vu en rejouant l'écran (1440 et 390 px) : « Body », « Subject » en anglais, et une seconde ligne par automatisation à l'avant et l'après identiques ; corrigés, rejoués.
 - **Export** : il oubliait une cinquantaine de réglages simples et les messages coupés, sans le dire. Il les emporte et l'import les rend, comparés un par un. Les 43 champs laissés de côté ont chacun leur raison (`PROFIL_NON_EXPORTE`) ; un champ neuf non classé échoue. Un RIB mis dans le fichier est ignoré, et l'aperçu le dit. L'écran dit ce que le fichier ne contient pas.
 - **Registre des effets** : 15 réglages manquaient, dont le taux d'intérêt et les frais fixes des relances, imprimés sur la lettre au client. Prouvés. Un modèle cité l'est maintenant en entier. Ces deux-là n'ont aucun écran : seule l'API les change.
 
@@ -169,6 +169,8 @@ Tableaux complets, tirés des tests : `l5-pp-parametres-roles-et-effets.md`.
 | Sécurité (`customfields`) | `custom-fields/definitions/` en modification (la création est tracée) | champs de toutes les fiches |
 
    Correction proposée : `SettingsAuditedMixin` (`apps/parametres/views_common.py`) devant la vue, avec `audit_section` et `audit_libelle`. Pour `core`, qui ne peut pas importer une application : ajouter le modèle à `apps/audit/modeles_suivis.py`.
+
+**Gardes rouges reçues de la branche assemblée** (pas à nous) : `features/lien/useBrouillon.js` avale une erreur et `api/portailApi.js:102, 114`, `TicketSuiviPage.jsx:69` illisibles par la garde des paramètres (Portail) ; `taches/services/planification.py:117` `etat_minimal` sans appelant et une entrée gelée de trop (Tâches) ; `sav/services.py` grossit de 5 lignes (SAV). `/mon-compte` absent de `acces_ecrans.json` : déjà corrigé sur `l5-pp/notifications-lot1`.
 
 **À décider** : le registre CNDP refuse deux lignes au même code ; une ligne ne peut donc être ni corrigée ni désactivée.
 

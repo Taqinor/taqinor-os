@@ -9,7 +9,6 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.db import models
 from django.test import TestCase
-from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.parametres.envois_clients import TITRES_COUPABLES
@@ -22,6 +21,7 @@ from apps.parametres.views_config import (
 from apps.roles.models import Role
 from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
 from authentication.models import Company
+from testkit.time import frozen
 
 User = get_user_model()
 BASE = '/api/django/'
@@ -50,8 +50,14 @@ PROFIL_SENSIBLE = {
 }
 
 
+GESTE = datetime.datetime(2027, 1, 2, 9, 30, tzinfo=datetime.timezone.utc)
+
+
 class _Journal(TestCase):
     def setUp(self):
+        gel = frozen(GESTE)
+        gel.start()
+        self.addCleanup(gel.stop)
         self.co = Company.objects.create(nom='Sensible', slug='sensible')
         self.role = Role.objects.create(
             company=self.co, nom='Directeur', est_systeme=True,
@@ -87,7 +93,7 @@ class _Journal(TestCase):
             self.fail(f'{reglage!r} absent de {self._journal(lignes)}')
         self.assertEqual(ligne['qui'], 'Amal')
         quand = datetime.datetime.fromisoformat(str(ligne['timestamp']))
-        self.assertLess(abs(timezone.now() - quand), datetime.timedelta(minutes=5))
+        self.assertEqual(quand, GESTE)
         self.assertIn(str(avant), ligne['avant'])
         self.assertIn(str(apres), ligne['apres'])
         self.assertNotEqual(ligne['avant'], ligne['apres'])
@@ -184,14 +190,14 @@ class JournalParReglageTests(_Journal):
             action_type='send_email', action_config={})
         url = f'automation/rules/{regle.pk}/'
         self._lu(self._jouer('patch', url, {'enabled': True}), 'Règle modifiée',
-                 'Relance (désactivée)', 'Relance (activée)', lignes=2)
+                 'Relance (désactivée)', 'Relance (activée)')
         # Réécrire ce que la règle envoie, et à qui, se lit aussi.
         for texte, avant in (('Bonjour', ''), ('Bonsoir', 'Bonjour')):
             self._lu(self._jouer('patch', url, {'action_config': {
                 'subject': 'Suivi', 'body': texte}}),
-                "Règle « Relance » : réglage de l'action", avant, texte, lignes=2)
+                "Règle « Relance » : réglage de l'action", avant, f'Texte : {texte}')
         self._lu(self._jouer('patch', url, {'requires_approval': True}),
-                 'Règle « Relance » : accord demandé', 'non', 'oui', lignes=2)
+                 'Règle « Relance » : accord demandé', 'non', 'oui')
 
     def test_regle_de_notification(self):
         from apps.notifications.models import NotificationRoutingRule

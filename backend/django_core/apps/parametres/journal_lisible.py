@@ -93,6 +93,12 @@ _NOMS = {
     'name': 'Nom', 'body_fr': 'Texte français', 'language': 'Langue',
     'active': 'En service', 'categorie': 'Catégorie', 'groupe': 'Groupe',
     'statut_approbation': 'Accord de Meta', 'motif_rejet': 'Motif du refus',
+    # Automatisations : déclencheur et action.
+    'body': 'Texte', 'subject': 'Objet', 'message': 'Texte',
+    'template': 'Modèle', 'user_id': 'Personne n°', 'field': 'Champ',
+    'champ': 'Champ', 'value': 'Valeur', 'stage': 'Étape', 'model': 'Fiche',
+    'object_code': 'Fiche', 'type': 'Type', 'priorite': 'Priorité',
+    'offset_jours': 'Décalage (jours)', 'sous_actions': 'Étapes suivantes',
     # Référentiels, réalisations, supervision, e-mails.
     'fin_de_mois': 'Fin de mois', 'escompte_pct': 'Escompte (%)',
     'cadence': 'Cadence', 'template_cle': 'Message',
