@@ -5,15 +5,20 @@
 import { buildAffectationColoring, type AffectationMode, type AffectationRow } from './scene3d';
 import { type Ctx } from './context';
 import { type InfoBulleOmbrage } from './infoBulleOmbrage';
+import { pansCablesDesModules } from './numerotation';
 import { causeGlisseAffichee } from './silhouetteGlisse'; // E110-13
 
 /** ACAL286 — la table d'affectation SERVIE teinte les modules (et nomme leur chaîne au survol) ; vide ou non servie ⇒ rien. */
-export function poserAffectationChaines(ctx: Pick<Ctx, 'affectationColoration' | 'affectationServie'>, rows: readonly AffectationRow[] | null | undefined, mode: AffectationMode = 'chaine'): void {
+export function poserAffectationChaines(ctx: Pick<Ctx, 'affectationColoration' | 'affectationServie' | 'pansCablesMain'>, rows: readonly AffectationRow[] | null | undefined, mode: AffectationMode = 'chaine', obsoletes?: readonly { module: string }[]): void {
   const coloring = buildAffectationColoring(rows, mode);
   // ACAL1641 (rejeu 8) — une table SERVIE vide (`electrique.affectation: []`) dit qu'aucun module n'est raccordé ; `null`
   // (résultat absent ou illisible) ne dit rien. La teinte, elle, reste éteinte dans les deux cas.
   ctx.affectationServie = Array.isArray(rows);
   ctx.affectationColoration = coloring.colorByModule.size > 0 ? coloring : null;
+  // D-ACAL-426 — câblé = à la main : les lignes `affectation manuelle` servies, plus celles devenues périmées
+  // (`affectation_obsolete`, toujours manuelles) — une pose refaite peut les avoir toutes orphelinées.
+  const aLaMain = (rows ?? []).filter((r) => r.source === 'affectation manuelle');
+  ctx.pansCablesMain = pansCablesDesModules([...aLaMain, ...(obsoletes ?? [])].map((r) => r.module));
 }
 
 interface CarteSurvol {

@@ -26,6 +26,24 @@ describe('SelecteurRattachement (ACAL181)', () => {
     expect(onChange.mock.calls[0][0]).toBe('1489')
   })
 
+  // Lot 97 (fiche L96H-ACAL1286) — l'écran parent passe une fonction de recherche neuve à chaque rendu : la liste ouverte
+  // ne relance pas sa recherche pour autant (elle retombait sur « Chargement… » et le serveur recevait la même demande).
+  it('un nouveau rendu du parent ne relance pas la recherche de la liste ouverte', async () => {
+    const recherche = vi.fn(async () => [{ value: '7', label: 'Lead Sept' }])
+    const Parent = ({ tour }) => <SelecteurRattachement genre="lead" onChange={() => {}} onSearch={(q) => recherche(q, tour)} />
+    const { rerender } = render(<Parent tour={1} />)
+    await userEvent.click(screen.getByRole('combobox'))
+    expect(await screen.findByText('Lead Sept')).toBeInTheDocument()
+    expect(recherche).toHaveBeenCalledTimes(1)
+    for (const tour of [2, 3, 4]) rerender(<Parent tour={tour} />)
+    await new Promise((fin) => setTimeout(fin, 350)) // plus que l'anti-rebond de la liste (200 ms)
+    expect(recherche).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Lead Sept')).toBeInTheDocument()
+    // La recherche suivante passe bien par la DERNIÈRE fonction reçue.
+    await userEvent.type(screen.getByRole('searchbox'), 'x')
+    await waitFor(() => expect(recherche).toHaveBeenLastCalledWith('x', 4))
+  })
+
   it('cherche les clients par searchClients et affiche le libellé courant', async () => {
     crmApi.searchClients.mockResolvedValue({ data: { results: [
       { id: 9, nom: 'Atlas', adresse: 'Casablanca' },

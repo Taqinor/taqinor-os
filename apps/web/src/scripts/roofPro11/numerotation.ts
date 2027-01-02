@@ -21,8 +21,9 @@
  * enregistrement engage ; un document ne peut jamais engager un numéro que la mémoire engagée donne à une autre
  * place, ni un numéro au plus égal au plafond engagé pour une place inconnue (`assainirNumerosPortes`).
  * EXCEPTION (lot 69, calepinage interne 744 : 12 modules numérotés 13 à 24) : un pan REPAVÉ dont AUCUNE place ne
- * porte un numéro engagé (pose refaite entièrement) et dont AUCUN module n'est référencé par une chaîne servie
- * repart du premier numéro (`repartirSiReposeSansChaine`). Un pan câblé garde la règle ci-dessus.
+ * porte un numéro engagé (pose refaite entièrement) et qui n'est pas câblé À LA MAIN (D-ACAL-426 : des chaînes
+ * automatiques ne protègent rien) repart du premier numéro (`repartirSiReposeSansChaine`). Un pan câblé à la main
+ * garde la règle ci-dessus, et ses places quittées voyagent avec le document (`memoireNumerotation`, D-ACAL-427).
  * Rien n'est attribué tant que la bascule « Numéroter » est éteinte (défaut) : le document
  * et le rendu restent alors ceux d'aujourd'hui, octet pour octet.
  *
@@ -126,6 +127,10 @@ const AUCUN_PROVISOIRE: ReadonlyMap<string, number> = new Map();
  *  haut numéro JAMAIS attribué, écrite SEULEMENT quand il dépasse le plus haut `n` encore posé (modules du haut
  *  retirés, pan supprimé). Sans elle, rouvrir le document redonnait ces numéros à d'autres modules. */
 export const CLE_PLAFONDS = 'plafondsNumerotation';
+
+/** D-ACAL-427 — clé RACINE : par pan, emplacement (`cleEmplacement`) → numéro engagé qu'aucun module posé ne porte.
+ *  Rouvert, le document rend son numéro à la place qui retrouve sa pose. Écrite sauf sur un pan CONNU non câblé. */
+export const CLE_MEMOIRE = 'memoireNumerotation';
 
 // ════════════════════════════ Conventions de DESSIN ════════════════════════════
 // Aucune de ces valeurs ne décrit un module : elles disent seulement à partir de quand un
@@ -390,11 +395,13 @@ interface PanDocument {
 interface DocumentNumerotable {
   zones?: PanDocument[];
   [CLE_PLAFONDS]?: unknown;
+  [CLE_MEMOIRE]?: unknown;
 }
 
 export interface RegistreNumerotation {
   /** Sème la mémoire ENGAGÉE depuis un document qui porte déjà des `n` (idempotent) — et, suite ACAL1720,
-   *  depuis sa clé racine `plafondsNumerotation` (plafond d'un pan dont les modules du haut sont retirés). */
+   *  depuis ses clés racine `plafondsNumerotation` (plafond d'un pan dont les modules du haut sont retirés) et
+   *  `memoireNumerotation` (numéros des places quittées). */
   absorberDocument(document: unknown): void;
   /** La mémoire ENGAGÉE du pan (document rouvert + enregistrements) — jamais un numéro provisoire. */
   historique(panId: string): HistoriqueNumerotation;
@@ -477,6 +484,20 @@ export function creerRegistre(depuis?: EtatRegistre): RegistreNumerotation {
       if (plafondsLus && typeof plafondsLus === 'object' && !Array.isArray(plafondsLus)) {
         for (const [panId, valeur] of Object.entries(plafondsLus as Record<string, unknown>)) {
           if (typeof valeur === 'number' && Number.isInteger(valeur) && valeur >= 1) memoriser(panId, [], valeur);
+        }
+      }
+      const memoireLue = doc?.[CLE_MEMOIRE];
+      if (memoireLue && typeof memoireLue === 'object') {
+        for (const [panId, places] of Object.entries(memoireLue as Record<string, Record<string, unknown>>)) {
+          const courant = historiques.get(panId) ?? HISTORIQUE_VIDE;
+          const numeros = new Map(courant.numeros);
+          let plafond = courant.plafond;
+          for (const [cle, n] of Object.entries(places ?? {})) {
+            if (typeof n !== 'number' || !Number.isInteger(n) || n < 1) continue;
+            numeros.set(cle, n);
+            if (n > plafond) plafond = n;
+          }
+          historiques.set(panId, { numeros, plafond });
         }
       }
       const zones = doc?.zones;
@@ -674,34 +695,44 @@ export function numeroterDocument(
 ): RefusNumerotation | null {
   const travail = options.engager === true ? registre : registre.cloner();
   const refus = numeroterSur(document, etat, travail, options.pansPaves, options.pansCables);
-  ecrirePlafonds(document, travail);
+  ecrireTenueDeCompte(document, travail, options.pansCables);
   if (travail !== registre) registre.retenirLecture(travail);
   return refus;
 }
 
-/** Suite ACAL1720 — la clé racine `plafondsNumerotation` : par pan, le plafond ENGAGÉ quand il dépasse le plus
- *  haut `n` encore posé (modules du haut retirés, ou pan supprimé) ; aucun pan dans ce cas ⇒ aucune clé. Les
- *  numéros provisoires sont tous posés : ils ne la font jamais apparaître (lecture et enregistrement concordent). */
-function ecrirePlafonds(document: unknown, registre: RegistreNumerotation): void {
+/** Suite ACAL1720 — les deux clés racine de tenue de compte, retirées quand elles sont vides :
+ *  `plafondsNumerotation`, par pan, le plafond ENGAGÉ quand il dépasse le plus haut `n` encore posé (modules du haut
+ *  retirés, ou pan supprimé) ; `memoireNumerotation` (D-ACAL-427), les numéros engagés des places quittées d'un pan
+ *  encore là, sauf s'il est CONNU non câblé à la main (`pansCables` indéfini = inconnu : on garde). Les numéros
+ *  provisoires sont tous posés : ils ne les font jamais apparaître (lecture et enregistrement concordent). */
+function ecrireTenueDeCompte(document: unknown, registre: RegistreNumerotation, pansCables?: ReadonlySet<string>): void {
   if (!document || typeof document !== 'object') return;
   const doc = document as DocumentNumerotable & Record<string, unknown>;
-  const plusHaut = new Map<string, number>();
+  const posees = new Map<string, { haut: number; places: Set<string> }>();
   for (const zone of Array.isArray(doc.zones) ? doc.zones : []) {
     if (!zone?.id) continue;
-    let haut = plusHaut.get(zone.id) ?? 0;
+    const pan = posees.get(zone.id) ?? { haut: 0, places: new Set<string>() };
     const panneaux = zone.geometry?.panels;
     for (const module of Array.isArray(panneaux) ? panneaux : []) {
-      if (typeof module?.n === 'number' && Number.isInteger(module.n) && module.n > haut) haut = module.n;
+      pan.places.add(cleEmplacement(module.cx, module.cy));
+      if (typeof module?.n === 'number' && Number.isInteger(module.n) && module.n > pan.haut) pan.haut = module.n;
     }
-    plusHaut.set(zone.id, haut);
+    posees.set(zone.id, pan);
   }
   const plafonds: Record<string, number> = {};
+  const memoire: Record<string, Record<string, number>> = {};
   for (const panId of registre.pans().sort()) {
-    const plafond = registre.historique(panId).plafond;
-    if (plafond > (plusHaut.get(panId) ?? 0)) plafonds[panId] = plafond;
+    const { numeros, plafond } = registre.historique(panId);
+    const pan = posees.get(panId);
+    if (plafond > (pan?.haut ?? 0)) plafonds[panId] = plafond;
+    if (!pan || (pansCables && !pansCables.has(panId))) continue;
+    const quittees = [...numeros].filter(([cle]) => !pan.places.has(cle)).sort((a, b) => a[1] - b[1]);
+    if (quittees.length) memoire[panId] = Object.fromEntries(quittees);
   }
   if (Object.keys(plafonds).length) doc[CLE_PLAFONDS] = plafonds;
   else delete doc[CLE_PLAFONDS];
+  if (Object.keys(memoire).length) doc[CLE_MEMOIRE] = memoire;
+  else delete doc[CLE_MEMOIRE];
 }
 
 /**
@@ -752,7 +783,8 @@ function assainirNumerosPortes(
   return paves;
 }
 
-/** Lot 69 — les pans dont au moins un module est référencé par une chaîne servie (clés `<pan>#<n>`, ACAL265).
+/** Lot 69 — les pans dont au moins un module est désigné par ces clés `<pan>#<n>` (ACAL265) ; D-ACAL-426 : l'appelant
+ *  ne passe que les lignes de câblage À LA MAIN.
  *  N'appeler que sur une table SERVIE : une table inconnue se passe `undefined` (aucun pan ne repart). */
 export function pansCablesDesModules(ids: Iterable<string> | null | undefined): Set<string> {
   const pans = new Set<string>();
@@ -765,9 +797,9 @@ export function pansCablesDesModules(ids: Iterable<string> | null | undefined): 
 
 /**
  * Lot 69 (calepinage interne 744) — une pose refaite ENTIÈREMENT (remplissage, « Couvrir la facture », changement
- * de module, vidage puis re-pose) sur un pan qu'aucune chaîne ne référence repart du premier numéro : ses anciens
- * numéros ne désignent plus rien. Il faut les trois : pan repavé, aucune place gardée de la mémoire engagée, aucun
- * module câblé. Un pan câblé, ou une pose qui garde une place numérotée, suit la règle CALX111 (au-delà du plafond).
+ * de module, vidage puis re-pose) sur un pan non câblé à la main repart du premier numéro : ses anciens
+ * numéros ne désignent plus rien. Il faut les trois : pan repavé, aucune place gardée de la mémoire engagée, aucune
+ * ligne de câblage à la main. Un pan câblé à la main, ou une pose qui garde une place numérotée, suit la règle CALX111 (au-delà du plafond).
  */
 function repartirSiReposeSansChaine(
   registre: RegistreNumerotation,

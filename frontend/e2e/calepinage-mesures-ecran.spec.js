@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execSync } from 'node:child_process'
-import { testSessionFraiche as test, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, poserToitParApi, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, poserToitParApi, repondreEnModifiant, allerSansInterruption } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const BASE = join(here, 'calepinage-mesures-ecran.baseline.json')
@@ -125,6 +125,15 @@ function lireBase() {
 function fusionnerBase(part) {
   writeFileSync(BASE, `${JSON.stringify({ ...lireBase(), ...part }, null, 2)}
 `)
+}
+
+// ACAL1286 — le premier écran de l'étape Toit contre la base (`noms` : les contrôles LUS sur l'écran par `lirePremierEcran`). Au-dessus :
+// une ligne qui nomme l'étape, la grandeur et les deux nombres ; avec les pendants de la maquette v2, elle nomme aussi les contrôles en trop.
+function ecartsPremierEcran(noms, baseControles, pendants = null) {
+  if (noms.length <= baseControles) return []
+  const enTrop = pendants ? controlesSansPendant(noms, pendants) : []
+  return [`étape « toit » : contrôles du premier écran ${noms.length} dépasse la base ${baseControles}`
+    + (enTrop.length ? ` ; sans pendant dans la maquette v2 : ${enTrop.map((n) => `« ${n} »`).join(', ')}` : '')]
 }
 
 // ── ACAL1189 : mesure par étape du mode guidé, partagée par le test et sa garde ──
@@ -321,7 +330,7 @@ async function amorcerSession(page) {
 
 async function ouvrirAtelier(page, id, appareil) {
   await page.setViewportSize({ width: appareil.largeur, height: appareil.hauteur })
-  await page.goto(`/calepinage/${id}`)
+  await allerSansInterruption(page, `/calepinage/${id}`) // lot 97 : l'application se recharge parfois pendant ce `goto`
   await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
   await expect(page.getByTestId('cal-rail-etapes')).toBeVisible() // Coque (22/11) : le rail des étapes
   await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
@@ -698,7 +707,8 @@ test('ACAL478: budget du mode guidé', async ({ page }) => {
   await attendreAtelierPret(page)
   await attendreToitFerme(page)
   await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
-  const controles = await mesurerPremierEcran(page, { sansAlertes: true })
+  const nomsPremierEcran = await lirePremierEcran(page, { sansAlertes: true })
+  const controles = nomsPremierEcran.length
   console.log(`ACAL478 mesuré : ${JSON.stringify({ etapes, controles_premier_ecran: controles, par_etape: parEtape })}`)
 
   if (ECRIRE) {
@@ -719,11 +729,67 @@ test('ACAL478: budget du mode guidé', async ({ page }) => {
   expect(etapes, `le mode guidé compte ${etapes} étapes (budget : 5)`).toBeLessThanOrEqual(5)
   const base = lireBase().mode_guide
   expect(base, 'section mode_guide absente : lancer une fois avec CAL_MESURES_ECRIRE=1 puis committer le JSON').toBeTruthy()
-  expect(controles, `contrôles du premier écran : ${controles} dépasse la base ${base.controles_premier_ecran}`)
-    .toBeLessThanOrEqual(base.controles_premier_ecran)
+  expect(ecartsPremierEcran(nomsPremierEcran, base.controles_premier_ecran), 'premier écran de l’étape Toit au-dessus de sa base').toEqual([])
   expect(base.par_etape, 'mode_guide.par_etape absente : lancer une fois avec CAL_MESURES_ECRIRE=1 puis committer le JSON').toBeTruthy()
   expect(ecartsParEtape(parEtape, base.par_etape), 'étape(s) du mode guidé au-dessus de leur base').toEqual([])
   direBaisses({ controles_premier_ecran: controles, par_etape: parEtape }, base)
+})
+
+// ACAL1286 — le mutant de la ligne, joué sur l'ÉCRAN (le cas hors série ne compare que des nombres) : un bouton visible de plus dans
+// le panneau de l'étape Toit est LU par la mesure, et la comparaison échoue en le nommant. Même état que la base (toit de la maquette
+// v2 créé à la main, enregistré, atelier rouvert, 1280 × 720, sans bandeau d'alerte). Rien n'est écrit dans la base.
+test('ACAL1286: un bouton visible en plus à l’étape Toit est lu sur l’écran et fait échouer la comparaison, nommé', async ({ page, browser }) => {
+  test.setTimeout(600_000) // deux démarrages de l'atelier + l'enregistrement du toit de la maquette
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'ACAL1286 Mutant')
+  await ouvrirAtelier(page, id, { largeur: 1280, hauteur: 720 })
+  await attendreAtelierPret(page)
+  await poserToitDeLaMaquette(page)
+  await ouvrirAtelier(page, id, { largeur: 1280, hauteur: 720 })
+  await attendreAtelierPret(page)
+  await attendreToitFerme(page)
+  await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
+  await page.waitForLoadState('networkidle').catch(() => {})
+  const avant = await lireStable(() => lirePremierEcran(page, { sansAlertes: true }))
+  const base = lireBase().mode_guide.controles_premier_ecran
+  console.log(`ACAL1286 écran de l’étape Toit : ${avant.length} contrôles (base ${base}) : ${JSON.stringify(avant)}`)
+  // L'écran d'avant le mutant tient sous la base : sinon le rouge ci-dessous ne prouverait rien de plus que ACAL478.
+  expect(ecartsPremierEcran(avant, base), 'écran sans mutant').toEqual([])
+
+  // Le mutant : un bouton de 44 px posé SUR l'écran de l'étape, hors du flux (fixe, coin bas gauche de la carte) : glissé dans le
+  // panneau il poussait deux commandes du pied sous le pli, et le compte baissait au lieu de monter (35 attendu, 33 lu).
+  const MUTANT = 'bouton en trop acal1286'
+  await page.getByTestId('cal-coque').evaluate((coque, nom) => {
+    const bouton = document.createElement('button')
+    bouton.type = 'button'
+    bouton.textContent = nom
+    bouton.style.cssText = 'position:fixed;left:120px;bottom:24px;z-index:2147483647;min-width:44px;min-height:44px'
+    coque.appendChild(bouton)
+  }, MUTANT)
+  const apres = await lirePremierEcran(page, { sansAlertes: true })
+  expect(apres, 'le bouton ajouté est lu sur l’écran').toContain(MUTANT)
+  expect(apres.length, 'un contrôle de plus, et un seul').toBe(avant.length + 1)
+
+  // Contre l'écran d'avant (la base au plus serré) : rouge, l'étape, la grandeur et les deux nombres nommés.
+  expect(ecartsPremierEcran(apres, avant.length))
+    .toEqual([`étape « toit » : contrôles du premier écran ${avant.length + 1} dépasse la base ${avant.length}`])
+  // Avec les pendants de la maquette v2 : le bouton en trop est nommé, et lui seul.
+  const maquette = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  await maquette.goto(pathToFileURL(MAQUETTE_V2).href)
+  const pendants = new Set(await lirePremierEcran(maquette))
+  await maquette.close()
+  expect(controlesSansPendant(apres, pendants), 'seul le mutant est sans pendant').toEqual([MUTANT])
+  expect(ecartsPremierEcran(apres, avant.length, pendants)).toEqual([
+    `étape « toit » : contrôles du premier écran ${avant.length + 1} dépasse la base ${avant.length} ; sans pendant dans la maquette v2 : « ${MUTANT} »`])
+  // Contre la base committée : rouge dès que l'écran d'avant est AU niveau de la base ; en dessous, la marge est dite (la base peut baisser).
+  if (avant.length === base) {
+    expect(ecartsPremierEcran(apres, base)).toEqual([`étape « toit » : contrôles du premier écran ${base + 1} dépasse la base ${base}`])
+  } else {
+    const marge = `écran à ${avant.length} contrôles, base à ${base} : un bouton de plus passe encore sous la base committée, qui peut baisser (CAL_MESURES_ECRIRE=1)`
+    console.log(`ACAL1286 ${marge}`)
+    test.info().annotations.push({ type: 'base_peut_baisser', description: marge })
+  }
 })
 
 // ACAL1442 — panneau Expert de l'étape Toit : étiquettes au-dessus des champs, boutons d'environnement DANS le

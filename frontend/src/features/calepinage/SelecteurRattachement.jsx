@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import crmApi from '../../api/crmApi'
 import { unwrapList } from '../../api/resource'
 import { Combobox } from '../../ui'
@@ -42,7 +42,12 @@ export default function SelecteurRattachement({
   const surLead = genre === 'lead'
   const lignes = useRef([])
 
-  const chercher = useMemo(() => rechercheExterne || (async (q) => {
+  // Lot 97 — la recherche du parent est lue par une référence : une fonction neuve à chaque rendu du parent ne change
+  // pas `chercher`, et la liste ouverte ne relance pas sa recherche (elle retombait sur « Chargement… »).
+  const externe = useRef(rechercheExterne)
+  useEffect(() => { externe.current = rechercheExterne })
+  const aExterne = Boolean(rechercheExterne)
+  const chercher = useMemo(() => (aExterne ? (q) => externe.current(q) : async (q) => {
     // D-ACAL-228 — jamais « status code 403 » à l'écran : le Combobox affiche `error.message`, donc on le remplace
     // par une phrase qui dit ce qui ne va pas et quoi faire.
     let res
@@ -67,7 +72,7 @@ export default function SelecteurRattachement({
       label: nomComplet(l, `${surLead ? 'Lead' : 'Client'} ${l.id}`),
       description: (surLead ? l.ville : l.adresse) || undefined,
     }))
-  }), [rechercheExterne, surLead])
+  }), [aExterne, surLead])
 
   const options = useMemo(() => (
     valeur && libelle ? [{ value: String(valeur), label: libelle }] : []

@@ -482,6 +482,49 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
       expect(ventesApi.getOffresTaillesDevis).toHaveBeenCalledWith('336')
     }, 20000)
 
+    it('à l’ouverture, l’aperçu attend la fiche du lead : aucune demande sans sa facture, qu’il faudrait annuler puis relancer', async () => {
+      ventesApi.getDevisById.mockResolvedValue(devisRouvert(RANGEE.lead))
+      ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+      ventesApi.apercuConception.mockResolvedValue({ data: APERCU })
+      // La fiche du lead arrive 900 ms après le devis : plus que l'anti-rebond de l'aperçu (500 ms).
+      crmApi.getLead.mockImplementation((id) => new Promise((r) => { setTimeout(() => r({ data: { id, nom: 'Test', type_installation: 'residentiel',
+        facture_hiver: '800', ete_differente: false, ville: 'Casablanca', raccordement: 'monophase' } }), 900) }))
+      try {
+        renderEdition()
+        await waitFor(() => expect(ventesApi.apercuConception.mock.calls.some(([c]) => c?.entrees?.facture_hiver)).toBe(true), { timeout: 6000 })
+        expect(ventesApi.apercuConception.mock.calls.map(([c]) => c?.entrees?.facture_hiver ?? null)).not.toContain(null)
+      } finally {
+        crmApi.getLead.mockImplementation(() => Promise.reject(new Error('sans lead')))
+      }
+    }, 20000)
+
+    // L96F-1 — l'ordre inverse : l'option batterie échoue AVANT que « sans batterie » ne réponde.
+    it('l’option batterie échoue AVANT la réponse « sans » : la colonne batterie dit l’échec et offre « Réessayer », jamais « calcul en cours… » sans fin', async () => {
+      let repondreSans = null
+      let essais = 0
+      const ecran = await ouvrir(() => {
+        essais += 1
+        return essais > 1 ? Promise.resolve(reponse({ avec: chiffree(5, 7736) }))
+          : Promise.reject(Object.assign(new Error('Request failed with status code 502'), { response: { status: 502, data: '' } }))
+      })
+      const servi = ventesApi.apercuConception.getMockImplementation()
+      ventesApi.apercuConception.mockImplementation((corps) => (corps?.imposes?.nb_panneaux === 8
+        ? new Promise((resoudre) => { repondreSans = () => resoudre(reponse({ sans: chiffree(8, 5538) })) })
+        : servi(corps)))
+      await waitFor(() => expect(repondreSans).toBeTruthy(), { timeout: 5000 })
+      await waitFor(() => expect(essais).toBe(1), { timeout: 5000 })
+      await act(async () => { await new Promise((r) => { setTimeout(r, 50) }) }) // le 502 de l'option batterie est arrivé
+      await act(async () => { repondreSans() })
+      await waitFor(() => expect(ecran.economie('sans')).toBe('5538'), { timeout: 5000 })
+      await waitFor(() => expect(ecran.avec()).toHaveTextContent(/Option avec batterie pas disponible pour l’instant\./), { timeout: 5000 })
+      expect(ecran.avec()).not.toHaveTextContent(/calcul en cours/)
+      expect(ecran.carte().querySelector('[data-testid="apercu-pas-a-jour"]')).toBeNull()
+      await act(async () => { fireEvent.click(within(ecran.avec()).getByRole('button', { name: 'Réessayer', hidden: true })) })
+      await waitFor(() => expect(ecran.economie('avec')).toBe('7736'), { timeout: 5000 })
+      expect(ecran.economie('sans')).toBe('5538')
+      expect(ecran.avec()).toBeNull()
+    }, 20000)
+
     it('502 sans phrase, ou refus chiffré du serveur (409) : la colonne reçue reste, la raison servie est dite', async () => {
       const ecran = await ouvrir(() => Promise.reject(Object.assign(new Error('Request failed'), { response: { status: 502, data: '' } })))
       await waitFor(() => expect(ecran.avec()).toHaveTextContent(/Option avec batterie pas disponible pour l’instant\./), { timeout: 5000 })

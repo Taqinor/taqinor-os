@@ -1269,6 +1269,28 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     fireEvent.click(cotes[rang].disabled ? cotes[1] : cotes[rang])
   })
 
+  // L96F-6 — un seul état : pendant que Documents demande quel matériel garder, le haut de l'atelier ne dit pas « Devis à jour ».
+  it('L96F-6 — la carte lue fait connaître au haut de l’atelier le devis en attente d’un choix : plus de « Devis à jour », puis de nouveau une fois le choix fait', async () => {
+    const { devisAJourDuContexte } = await import('./atelier/coque/projet')
+    const { useDevisEnEcart } = await import('./commun/ecartsDevis')
+    const lus = []
+    const Haut = () => { lus.push(useDevisEnEcart(2178)); return null }
+    const servi = { calepinage: { devis_lie: { id: ECARTS.devis.id, reference: 'DEV-1', statut: 'brouillon', a_jour: true } } }
+    expect(devisAJourDuContexte(servi, false, null)).toEqual({ id: ECARTS.devis.id, reference: 'DEV-1' })
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
+    render(<Haut />)
+    monter(brouillon(2178))
+    await screen.findByTestId('cal-ecarts-devis')
+    await waitFor(() => expect(lus.at(-1)).toBe(ECARTS.devis.id))
+    expect(devisAJourDuContexte(servi, false, lus.at(-1))).toBeNull()
+    expect(devisAJourDuContexte(servi, true, lus.at(-1))).toBeNull() // même quand la liste ne demande rien
+    expect(devisAJourDuContexte(servi, false, ECARTS.devis.id + 1)).not.toBeNull() // l'écart d'un AUTRE devis ne compte pas
+    // Le choix fait, la relecture ne rend plus d'écart : l'état « à jour » peut revenir.
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: SANS_ECART })
+    act(() => { publierMateriel(2178) })
+    await waitFor(() => expect(lus.at(-1)).toBeNull())
+  })
+
   it('un choix par article : bouton inactif tant qu’un article n’a pas son côté ; les côtés mêlés partent avec le jeton lu', async () => {
     calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
     calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: SANS_ECART })

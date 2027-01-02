@@ -590,6 +590,18 @@ export async function lireJson(res, quoi) {
   return res.json()
 }
 
+/** ACAL1346 — un `goto` est parfois interrompu par une navigation de l'application elle-même (redirection, adresse
+ *  réécrite, rechargement) : la page d'arrivée est la bonne, le geste d'y aller a seulement été coupé. UN seul nouvel
+ *  essai, et seulement pour ces messages : toute autre erreur de navigation reste un échec. */
+export async function allerSansInterruption(page, url) {
+  try {
+    await page.goto(url)
+  } catch (e) {
+    if (!/interrupted by another navigation|NS_BINDING_ABORTED|ERR_ABORTED|frame was detached/i.test(String(e?.message))) throw e
+    await page.goto(url)
+  }
+}
+
 /** Lot 69 (toit-vide) — pose PAR L'API un toit tracé sur un calepinage neuf : le document d'exemple du contrat
  *  roof_layout_v2, ses sommets en mètres ramenés en lon/lat sur un toit de Casablanca (même procédé qu'ACAL987, la
  *  limite de 10 hectares d'ACAL2167 tenue). Sans toit, la garde « aucun toit tracé » (CoqueAtelier.jsx) ferme en Guidé

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { ecouterMateriel } from '../../../api/calepinageMateriel'
 
@@ -20,6 +20,26 @@ export const ecartsSansChoix = (ecarts) => ecarts.filter((e) => !e.choisi)
 
 /** Un matériel en écart attend un choix : la mise à jour du devis ne passe pas avant lui. */
 export const choixAttendu = (ecarts) => ecartsSansChoix(ecarts).some((e) => e.element !== 'panneau')
+
+/* L96F-6 — le devis sur lequel « Quel matériel garder ? » attend un choix, par calepinage : le haut de l'atelier ne dit
+   plus « Devis à jour » pendant que Documents demande quelle batterie garder. Publié par la carte à chaque lecture de
+   `ecarts-devis/` ; il reste connu quand on quitte l'étape Documents, jusqu'à la lecture suivante. */
+const devisEnEcart = new Map()
+const abonnesEcart = new Set()
+export function publierDevisEnEcart(calepinageId, devisId) {
+  if (calepinageId == null) return
+  const cle = String(calepinageId)
+  if ((devisEnEcart.get(cle) ?? null) === (devisId ?? null)) return
+  if (devisId == null) devisEnEcart.delete(cle)
+  else devisEnEcart.set(cle, devisId)
+  abonnesEcart.forEach((f) => f())
+}
+const abonnerEcart = (f) => { abonnesEcart.add(f); return () => abonnesEcart.delete(f) }
+/** L'identifiant du devis en attente d'un choix de matériel pour ce calepinage, ou `null`. */
+export function useDevisEnEcart(calepinageId) {
+  const cle = calepinageId == null ? null : String(calepinageId)
+  return useSyncExternalStore(abonnerEcart, () => (cle ? devisEnEcart.get(cle) ?? null : null), () => null)
+}
 
 /* Lot 90 (B69) — le nombre de panneaux du devis lié, à côté de celui de la pose. Rien n'est compté ici : un brouillon le
    sert par `ecarts-devis/` (l'écart « panneau »), un devis envoyé par `conception.devis_envoye.ecart_devis`. Sans valeur

@@ -435,4 +435,6 @@ export interface Ctx {
   affectationColoration?: import('./scene3d').AffectationColoring | null;
   /** ACAL1641 (rejeu 8) — la table d'affectation a été SERVIE (un tableau, même vide) : vide, aucun module n'est raccordé. */
   affectationServie?: boolean;
+  /** D-ACAL-426 — les pans câblés À LA MAIN d'après la dernière table servie (lignes périmées comprises). */
+  pansCablesMain?: ReadonlySet<string>;
 }
