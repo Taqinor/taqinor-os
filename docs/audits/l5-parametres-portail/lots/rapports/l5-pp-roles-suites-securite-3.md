@@ -1,16 +1,14 @@
 # Rôles et connexion : suites de la troisième critique (point D1)
 
-Branche `l5-pp/roles-lot2`, aucune pull request, aucune migration, aucun droit élargi. `revues/pr4/securite-3.md` n'est pas sur `l5-pp/notes` : travail fait d'après le message du bureau.
+Branche `l5-pp/roles-lot2`, aucune pull request, aucune migration, aucun droit élargi. `origin/l5-pp/pr4-lots`, qui contient `main`, y est fusionnée.
 
 ## 1. La règle à appeler
 - Une personne : **`authentication.selectors.peut_se_connecter(compte)`**. Une liste : **`authentication.selectors.peuvent_se_connecter(comptes)`**, ou `filter(responsable__in=peuvent_se_connecter())`. À l'écran : `peutSeConnecter` de `pages/admin/etatCompte.js`.
 - Vrai : compte actif et dernier jour d'accès pas passé. « Bloqué pour de bon » n'existe pas dans le produit : un blocage après des mots de passe faux dure 15 minutes et ne retire personne. Une personne invitée qui n'a pas encore choisi son mot de passe compte aussi.
 - Mon code l'appelle partout. **Trou fermé** : un super-administrateur dont l'accès était terminé entrait encore dans `/admin/`. Un essai par état.
 
-## 2. « Actif » lu comme « peut agir » : 16 demandes
-Dossier `demandes-peut-se-connecter/`, une par module, avec fichier et ligne. **Deux à faire en premier, joués le lendemain du dernier jour d'accès :**
-- **Reporting** : le lien d'agenda s'ouvre encore, et « Approuver » depuis une notification déjà reçue est accepté (200), sans connexion.
-- **Tâches** : les liens d'accès personnels marchent encore.
+## 2. « Actif » lu comme « peut agir » : 15 demandes
+Dossier `demandes-peut-se-connecter/`, une par module, avec fichier et ligne. **À faire en premier, joué le lendemain du dernier jour d'accès :** Reporting. Le lien d'agenda s'ouvre encore, et « Approuver » depuis une notification déjà reçue est accepté (200), sans connexion. La critique dit le lien d'agenda fermé : c'est vrai de celui des Tâches, pas de celui de Reporting (`calendar.py:541`). Tâches a déjà fermé les siens.
 
 Aussi : SAV, Documents, Reporting, Ventes et Approbations proposent des listes où même les comptes désactivés paraissent (lu dans le code).
 
