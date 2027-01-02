@@ -1,8 +1,62 @@
 # Rapport du lot 3, serveur (branche `l5-crm-fiche/lot-3-serveur`)
 
-État au 02/01/2027. Aucune PR, rien écrit dans `frontend/`. Dedans : `main` e119d09cf1 et l'assemblage de la fiche (`l5-crm-fiche/fiche`).
+État au 02/01/2027. Aucune PR, rien écrit dans `frontend/`. Dedans : `main` 3ce938e915 et l'assemblage de la fiche (`l5-crm-fiche/fiche`).
 
-## Contrôles de la tête poussée
+## Message à l'orchestrateur, suite du 02/01/2027
+
+Rien de ceci n'est dans la PR « liste + serveur » : cela part avec la fiche. Temps mesurés ici, sur 2 059 leads inventés ; ceux de l'ERP d'essai restent à prendre.
+
+| Demande | État | Preuve |
+|---|---|---|
+| 1. Doublons, lenteur | cause : trois comptes par fiche (devis, activités, relances). Ils sont faits en lot : **4 802 requêtes et 2 598 ms avant, 5 requêtes et 201 ms après**, pour 1 200 fiches en groupes de trois ; réponse identique à l'octet près (399 430) | `tests_perf_n1_leads.py::TestDoublonsBudget` |
+| 1. « 1 doublon trouvé sur 3 » | l'essai n° 3 dit autre chose : « sur 3 passes à l'écran, une réussie », les deux autres ayant échoué (erreur de chargement, 502). Téléphone, e-mail et nom étaient déjà bien rapprochés ; un test fige les trois. **Un vrai manque trouvé en cherchant** : l'atelier ignorait le numéro WhatsApp, que le contrôle avant création lit déjà. Corrigé, motif « même téléphone » | `tests_doublons.py::test_les_trois_cas_sont_trouves_ensemble`, `::test_whatsapp_clusters` |
+| 2. L5F-047 | déjà fait dans 983c43471b : les deux reports appellent `reporter_depuis_la_fiche`. `reporter_prochaine_touche` n'est plus appelé par `fiche_ecritures.py` | `fiche_ecritures.py:656` et `:774` |
+| 3. L5F-034 | les deux noms sont dans `serializers_communs.py` ; `serializers.py` ne contient que des ré-exports (une exception de forme, écrite sur sa ligne plus bas) | `check_forme_code` OK, empreintes inchangées |
+| 3. L5F-044 | la clause « locataire sort aussi » est **périmée** : sorti par 8d736d3bba, il est revenu dans `views.py` par 7d39963d25, car la garde des droits exige l'action et son `get_permissions` au même endroit | en-tête de `geo_views.py`, `views.py::_droits_locataire` |
+| 3. L5F-035 | **périmée** : elle comparait avant et après la PR 1752, fusionnée depuis ; les captures HTTP portent `exemple` et sont vertes | `tests_scission_golden.py` |
+| 3. L5F-036 | **périmée** dans son texte (« prochaine = 0168 ») : `ls migrations` finit à `0169_libelles_raisons_de_parcage.py`, la prochaine est 0170 | `makemigrations --check` : aucun changement |
+| 3. L5F-072 | **faite** : par lecture du code, aucun nom venu d'un module du suivi n'est sans lecteur, sur 120 noms de `services.py` et 219 de `selectors.py` | `test_facades` vert |
+| 4. L5F-064 | commande prête, ci-dessous | `tests_perf_n1_leads.py::TestMesurerLecturesLeads` |
+| 5. Liste lente | page 1 au serveur : **145 ms, 18 requêtes**, nombre qui ne dépend pas des leads ; aucun N+1. Page 30 : 206 puis 152 ms. Les 5,6 à 7,8 s ne viennent donc pas de cette requête seule : l'essai compte **22 appels avant la première ligne** et mesure lui-même la page 1 entre 562 et 1 151 ms. Le reste est l'ordre des appels de l'écran | `tests_yopsb13_lead_query_budget.py` |
+| 6. Fiche client | « Signé » y était l'étape d'un chantier **annulé** : l'annulation est un drapeau à part, que `clients/<id>/documents/` ne lisait pas. Il dit maintenant « Annulé ». Signé → Froid en masse est refusé et laisse devis et chantier en place | `tests_sortie_signe_desaccepte.py::TestSortieSigneMasse`, `tests_refine.py::test_un_chantier_annule_le_dit` |
+| 7. « [QUOTE_SENT] » | cause : le nom des fiches écartées était `str(lead)`, qui finit par la clé d'étape. Corrigé dans l'action en masse, la file WhatsApp et la notification de retour de visite ; `str(lead)`, lu par la corbeille, écrit le libellé. Gardés : les deux messages d'erreur de l'API publique, qui s'adressent à un développeur | même test que 6 |
+
+**Commande pour l'ERP d'essai** (lecture seule : des GET dans une transaction PostgreSQL en lecture seule, annulée ; aucun nom affiché) :
+
+```bash
+python manage.py mesurer_lectures_leads --utilisateur <compte>
+```
+
+Elle sort en erreur si une recherche dépasse 300 ms (« fini quand » de L5F-064). Les seuils de la page 1 (500 ms), de `compteurs/` (300) et des doublons (2 000)
+sont les nôtres. Ici, tous tenus : recherches 24 à 77 ms, `compteurs/` 12 ms. Avant de la jouer, faire `ANALYZE` : sans statistiques, la page 1 passe de 145 à 186 ms.
+
+**Aussi dans ce lot** : la garde `check_raisons_froid` accepte que l'écran ne propose plus les trois motifs internes (`archive_odoo`, `liste_froide_sans_reponse`, `test`).
+L'écran peut donc les retirer de `raisonsFroid.js`, où la liste est écrite.
+
+**Recalcul après une facture (28 à 66 s à l'essai)** : le calcul seul prend 2,9 à 3,3 s ici ; la tâche attend d'abord 5 s (regroupement voulu), puis passe par la file `bulk`,
+que deux processus partagent avec les autres tâches de fond. Le reste serait de l'attente en file ou un serveur chargé : **hypothèse, non vérifiée**.
+
+**Pas fait** : le refus « injoignable exige 5 appels tracés » garde son texte ; des tests et un écran du suivi le citent.
+
+**Empreintes déplacées** : `LeadViewSet.list`, `relances_ouvertes_de`, `cluster_match_keys`, `find_duplicate_clusters`, `apply_bulk_action`, `Lead`. Aucune capture HTTP touchée.
+
+### Contrôles, 02/01/2027
+
+| Commande | Tête de ce lot, 24ad2069a5 (`main` 3ce938e915 compris) | Assemblage de la liste, 749ab398bb |
+|---|---|---|
+| `manage.py test` : crm, reporting, installations, publicapi, roles (et trash pour la tête), base neuve | **12 100 tests, 18 rouges, 2 sautés** : les 16 connus et 2 essais de concurrence des chantiers, verts rejoués seuls (10 sur 10) | **12 049 tests, 16 rouges, 2 sautés**, tous connus |
+| `manage.py test apps.ventes` | non rejoué sur cette tête | non rejoué ; 36 rouges du poste sur 12 813 à 25305752e4, les mêmes sur `main` |
+| fuzz des 10 adresses | 11 328 cas, 0 constat | 11 301 cas, 0 constat |
+| `lint-imports`, `makemigrations --check`, `check_forme_code` | 24 contrats tenus ; aucun changement ; OK | les mêmes, et `flake8`, `ruff` F,E9 propres |
+| gardes | `ci_guards.py stage-names` : 7 rouges, les mêmes que plus bas | les trois gardes d'écran rouges ici sont **vertes** (leurs deux tests non rejoués) ; `check_raisons_froid`, `check_palier_seul`, `check_routes_appelees` vertes ; la liste entière n'y a pas été rejouée |
+
+« Connus » : 15 rouges de ce poste (pas de stockage de fichiers) et `tests_ntadm42_licence_statut`, rouge aussi sur `main`.
+
+**À trancher par la session fiche avant refusion** : `main` a reçu ensuite la PR 1832 (fc02e14ae5), non fusionnée ici. Elle entre en conflit avec l'assemblage de la fiche dans
+`BarrePouce.jsx`, `ContextRail.jsx` (supprimé d'un côté, modifié de l'autre), `CorpsFiche.test.jsx`, `LeadWorkspace.jsx`, `NoteComposer.jsx` et `ClientList.test.jsx`. Côté
+serveur, seuls `docs/CODEMAP.md` et `docs/openapi-schema.yml` sont en conflit, à régénérer.
+
+## Contrôles de la tête partie avec la liste (983c43471b)
 
 Commandes jouées sur `571b704cdd`, `main` e119d09cf1 fusionné ; le fuzz et `apps.ventes` sur `25305752e4`, dont le code serveur est le même à un
 fichier de test du stock près. **Assemblage avec la liste** : `git merge-tree` de cette tête avec `claude/focused-ramanujan-syzdet`
@@ -12,7 +66,7 @@ la session liste n'y ajoute pas de code serveur. À rejouer sur sa vraie tête.
 | Commande | Résultat |
 |---|---|
 | `manage.py test apps.crm apps.reporting apps.installations apps.publicapi apps.roles --parallel 4`, base neuve (joué deux fois, avant et après la fusion de `main` : même résultat) | **12 049 tests, 16 rouges, 2 sautés** : les 15 de ce poste (pas de stockage de fichiers) et `tests_ntadm42_licence_statut`, rouge aussi sur `main` |
-| `manage.py test apps.ventes` | en cours au moment de la poussée ; résultat ajouté ici dès la fin |
+| `manage.py test apps.ventes` | **12 813 tests, 36 rouges**, tous rouges aussi sur `main` seul (3ce938e915), rejoués sur ce poste : pièces jointes, courriels, PDF et empreintes de rendu |
 | fuzz de 10 adresses (`leads/`, `<id>/`, `deleguer`, `bulk`, `compteurs`, `doublons`, `appliquer-plan`, `resume-associe`, `log-interaction`, `kpi-premier-contact`) | **11 325 cas, 0 constat**. `deleguer` : 1 constat avant la correction du schéma, 0 après |
 | `lint-imports` | 24 contrats tenus, 0 rompu |
 | `flake8` (120 colonnes, comme la CI) ; `ruff check --isolated --select F,E9` sur les fichiers changés | propres. Le dépôt n'a pas de configuration `ruff` |
@@ -290,4 +344,4 @@ Texte à recopier tel quel :
 - `lint-imports` : 24 contrats tenus. `check_forme_code` : conforme. `makemigrations --check` : aucun changement. Schéma, contrats, CODEMAP et carte de l'assistant régénérés par les scripts.
 - Pas vérifié : rien n'a été joué sur l'ERP d'essai ni dans un navigateur.
 
-prêt pour refusion : 571b704cdd
+prêt pour refusion : 24ad2069a5
