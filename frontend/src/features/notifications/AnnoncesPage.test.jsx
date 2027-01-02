@@ -119,6 +119,19 @@ describe('AnnoncesPage (WIR177)', () => {
     expect(screen.queryByText('J’ai lu et compris')).toBeNull()
   })
 
+  it('NT-52 — « J’ai lu » tient après rechargement ; un échec se dit et se réessaie', async () => {
+    getAnnonces.mockRejectedValueOnce(new Error('réseau'))
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent('n’ont pas pu être chargées')
+    expect(screen.queryByText('Aucune annonce')).toBeNull()
+    getAnnonces.mockResolvedValue({
+      data: { ...exempleContrat(APP, CONTRAT), count: 1, results: [{ ...OBLIGATOIRE, lu_par_moi: true }] },
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Lecture confirmée')).toBeInTheDocument()
+    expect(screen.queryByText('J’ai lu et compris')).toBeNull()
+  })
+
   it('état vide quand aucune annonce active', async () => {
     // L'AUTRE ÉTAT du serveur, committé lui aussi — jamais un `{}` inventé.
     getAnnonces.mockResolvedValue(reponseContrat(APP, CONTRAT, 'exemple_vide'))
