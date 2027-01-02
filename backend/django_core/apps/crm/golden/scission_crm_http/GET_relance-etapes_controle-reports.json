@@ -55,6 +55,7 @@
     "total": 0
    },
    "premier_contact_hors_delai": {
+    "delai_calendaire_seul": 0,
     "lignes": [],
     "total": 0
    },

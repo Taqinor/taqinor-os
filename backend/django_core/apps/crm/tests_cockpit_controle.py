@@ -817,7 +817,7 @@ class ExceptionsTests(_Base):
         controle = self._controle()
         self.assertEqual(
             controle['exceptions']['premier_contact_hors_delai'],
-            {'total': 0, 'lignes': []})
+            {'total': 0, 'delai_calendaire_seul': 0, 'lignes': []})
         self.assertEqual(controle['seuils']['premier_contact_heures'], 0)
         self.assertEqual(controle['premier_contact']['delai_heures'], 0)
 
@@ -1273,13 +1273,18 @@ class DelaiDePremierContactTests(_Base):
     def test_le_lead_du_vendredi_soir_attend_jusqu_au_lundi_soir(self):
         vendredi, dimanche, lundi = _jour(-5), _jour(-3), _jour(-2)
         lead = self._lead(stage=stages.NEW, cree_le=_a(vendredi, 18))
+        # L5S-226 — dimanche midi : 42 h calendaires, la carte « SLA premier
+        # contact » le compte déjà ; le contrôle dit lequel des deux délais.
         self.assertEqual(self._hors_delai(maintenant=_lu_le(dimanche, 12)),
-                         {'total': 0, 'lignes': []})     # 6 h
+                         {'total': 0, 'delai_calendaire_seul': 1,
+                          'lignes': []})                  # 6 h
         self.assertEqual(
             self._hors_delai(maintenant=_a(lundi, 17, 59))['total'], 0)
-        [ligne] = self._hors_delai(maintenant=_lu_le(lundi, 18))['lignes']
+        lundi_soir = self._hors_delai(maintenant=_lu_le(lundi, 18))
+        [ligne] = lundi_soir['lignes']
         self.assertEqual((ligne['lead'], ligne['attend_depuis_heures']),
                          (lead.pk, 24.0))
+        self.assertEqual(lundi_soir['delai_calendaire_seul'], 0)
 
     def test_un_ferie_est_retire_du_delai(self):
         lundi, mardi = _jour(-2), _jour(-1)
