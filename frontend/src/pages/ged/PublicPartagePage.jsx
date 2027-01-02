@@ -16,7 +16,7 @@ import { Button, Input } from '../../ui'
 import { errMessage } from '../../features/ged/advanced/shared.js'
 import { useLanguePublique, useTextes } from '../../features/ged/public/langue'
 import { downloadBlobInGesture, filenameFromResponse } from '../../utils/downloadBlob'
-import PagePublique, { Carte, PanneReseau } from './PagePublique'
+import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
 import { estPanne } from './panneReseau'
 
 const PERDU = "Ce lien de partage est introuvable ou n'est plus disponible."
@@ -119,7 +119,7 @@ export default function PublicPartagePage() {
     <PagePublique langue={langue} titre={titre} societe={infos?.societe} telephone={infos?.telephone}>
       {status === 'loading' && <p role="status">{t('Chargement…')}</p>}
       {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); lire() }} />}
-      {status === 'invalid' && <p role="alert" className="page-error">{t(error)}</p>}
+      {status === 'invalid' && <LienMort raison={error} />}
 
       {status === 'pret' && (
         <Carte>

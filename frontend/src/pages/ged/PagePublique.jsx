@@ -21,6 +21,17 @@ export function PanneReseau({ onReessayer, occupe = false, children }) {
   )
 }
 
+/** Le lien ne sert plus : dire pourquoi, et quoi faire. */
+export function LienMort({ raison }) {
+  const t = useTextes()
+  return (
+    <div className="grid gap-2">
+      <p role="alert" className="page-error">{t(raison)}</p>
+      <p className="text-sm">{t("Demandez un nouveau lien à la personne qui vous l'a envoyé.")}</p>
+    </div>
+  )
+}
+
 export function Carte({ children }) {
   return <section className="grid gap-3 rounded-xl border border-border bg-card p-4 shadow-ui-xs">{children}</section>
 }
