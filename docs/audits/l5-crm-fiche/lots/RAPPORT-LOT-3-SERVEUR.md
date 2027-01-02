@@ -1,5 +1,11 @@
 # Rapport du lot 3, serveur (branche `l5-crm-fiche/lot-3-serveur`)
 
+## Pour la session liste : « Sans responsable », nom exact (02/01/2027)
+
+Paramètre **`owner`**, valeur **`__sans__`** (le texte que l'écran envoie déjà, `SANS_RESPONSABLE` de `features/crm/stages.js`),
+sur `GET crm/leads/` et `GET crm/leads/compteurs/`. Un identifiant entier marche comme avant, tout autre texte reste un 400.
+En cours de construction : tant que la ligne « Sans responsable serveur : <sha> » n'est pas écrite ici, le serveur répond encore 400.
+
 **correction devis accepté poussée : fbf86f1d29**
 
 **correction option poussée : 4a1cb3744b**
