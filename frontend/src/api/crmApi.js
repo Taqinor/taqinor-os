@@ -37,7 +37,7 @@ const crmApi = {
   // VX55 — même `config` optionnel (signal d'annulation) que getClients.
   getLeads: (params, config) => api.get('/crm/leads/', { params, ...config }),
   // L5F-299 — les nombres de la liste, comptés par le serveur.
-  leadCompteurs: (params) => api.get('/crm/leads/compteurs/', { params }),
+  leadCompteurs: (params, config) => api.get('/crm/leads/compteurs/', { params, ...config }),
   getLead: (id, config) => api.get(`/crm/leads/${id}/`, config),
   createLead: (data) => api.post('/crm/leads/', data),
   updateLead: (id, data, config) => (config

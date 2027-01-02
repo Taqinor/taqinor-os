@@ -4,10 +4,11 @@
 // panne) : l'écran compte alors lui-même. `vues` et `parEtape` (L5F-126) : les
 // nombres de la barre et des colonnes, lus tant que la liste arrive. Sur « À traiter », le nombre est
 // `fiches_masquees` (fiches DISTINCTES) ; clé absente = pas de nombre.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import crmApi from '../../../api/crmApi'
 import { COLD_STAGE, SIGNED_STAGE } from '../../../features/crm/stages'
+import { errorMessageFrom, toastError } from '../../../lib/toast'
 import { filtresDeVue } from './vuesLeads'
 
 // La route ne connaît pas ces filtres. `ville` : elle ignore la casse mais pas
@@ -15,7 +16,7 @@ import { filtresDeVue } from './vuesLeads'
 const IGNORES = ['q', 'ville', 'priorite', 'tag', 'relance', 'contact_preference', 'score', 'touche', 'tentatives']
 
 /** Les paramètres de la route pour ces filtres, ou null s'ils la dépassent. */
-export function paramsCompteurs(filters, { leads, myUsername, lienOwner, lienEquipe } = {}) {
+export function paramsCompteurs(filters, { leads, myUsername, lienEquipe } = {}) {
   if (IGNORES.some((cle) => (filters[cle] ?? '').trim())) return null
   if (!['', 'a_traiter'].includes(filters.vue) || lienEquipe) return null
   if (filters.perdus === 'seuls' || filters.archived === 'seuls') return null
@@ -26,13 +27,14 @@ export function paramsCompteurs(filters, { leads, myUsername, lienOwner, lienEqu
   for (const cle of ['canal', 'type_installation', 'stage']) {
     if (filters[cle]) params[cle] = filters[cle]
   }
-  // La route attend un identifiant : celui que portent les fiches de ce nom.
+  // La route attend un identifiant : celui que portent les fiches de ce nom, ou celui d'un lien.
+  // « Sans responsable » n'en a pas : l'écran compte lui-même.
   const noms = [filters.owner, filters.mesLeads && myUsername].filter(Boolean)
-  const ids = new Set(lienOwner ? [String(lienOwner)] : [])
+  const ids = new Set()
   for (const nom of noms) {
     const fiche = (leads ?? []).find((l) => l.owner_nom === nom && l.owner)
-    if (!fiche) return null
-    ids.add(String(fiche.owner))
+    if (!fiche && !/^\d+$/.test(nom)) return null
+    ids.add(String(fiche?.owner ?? nom))
   }
   if (ids.size > 1) return null
   const [owner] = ids
@@ -42,7 +44,7 @@ export function paramsCompteurs(filters, { leads, myUsername, lienOwner, lienEqu
 }
 
 const lire = async (params) => {
-  const { data } = await crmApi.leadCompteurs(params)
+  const { data } = await crmApi.leadCompteurs(params, { suppressErrorToast: true })
   if (typeof data?.total !== 'number' || !data.par_etape) throw new Error('compteurs illisibles')
   return data
 }
@@ -87,7 +89,21 @@ export function filtresComptes(view, filters) {
   return filters.vue ? filtresDeVue(filters, 'a_traiter') : filters
 }
 
-export default function useCompteursLeads({ view, filters: choisis, ...options }) {
+/** Un 400 dit le filtre refusé : rendu pour être retiré. Une autre panne garde son message, sauf
+    sans réponse (la lecture de la liste le dit déjà) et 401 ou 404 (règle de `api/axios.js`). */
+function filtresRefuses(err, demande) {
+  const refuses = err.response?.status === 400
+    ? Object.keys(demande).filter((cle) => err.response.data?.[cle]) : []
+  if (!refuses.length && err.response && ![401, 404].includes(err.response.status)) {
+    toastError(errorMessageFrom(err))
+  }
+  return refuses
+}
+
+// `onRefus(cles)` : les filtres que le serveur a refusés.
+export default function useCompteursLeads({ view, filters: choisis, onRefus, ...options }) {
+  const refus = useRef(onRefus)
+  useEffect(() => { refus.current = onRefus })
   const actif = VUES_TRIEES.includes(view)
   const filters = filtresComptes(view, choisis)
   // Relu après chaque écriture (étape, archivage…) et chaque relecture de liste.
@@ -105,7 +121,11 @@ export default function useCompteursLeads({ view, filters: choisis, ...options }
     const attente = setTimeout(() => {
       // parametres-requete: canal, type_installation, stage, owner, archived
       compter({ vue, perdus }, demande)
-        .catch(() => null)
+        .catch((err) => {
+          const refuses = filtresRefuses(err, demande)
+          if (refuses.length && !perime) refus.current?.(refuses)
+          return null
+        })
         .then((valeur) => { if (!perime) setServi({ cle, valeur }) })
     })
     return () => { perime = true; clearTimeout(attente) }
