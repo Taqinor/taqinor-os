@@ -46,6 +46,8 @@ import { iconNodeForApp, accentForApp } from '../../lib/apps/appIcon'
 import { normalise } from '../../lib/apps/appSearch'
 import { aQuoiSert } from './descriptionsApplications'
 import { SectionTitle } from './peComponents'
+import Pli from './Pli'
+import useEstTelephone from '../../hooks/useEstTelephone'
 import { ChargementTexte, ErreurChargementListe } from './EtatsSection'
 import { toastErreurNonAffichee } from '../../lib/toast'
 
@@ -135,6 +137,14 @@ function dateCourte(iso) {
   return `${jj}/${mm}`
 }
 
+// « 8 installées, 1 disponible » : la ligne grise d'une catégorie repliée.
+function compteCategorie(items) {
+  const installees = items.filter((m) => m.actif).length
+  const dire = (n, mot) => (n ? `${n} ${mot}${n > 1 ? 's' : ''}` : '')
+  return [dire(installees, 'installée'), dire(items.length - installees, 'disponible')]
+    .filter(Boolean).join(', ')
+}
+
 /* ODY25 — La ligne d'état d'une carte, construite à partir du JOURNAL
    D'INSTALLATION (`GET /core/modules/journal/`) quand il existe :
    « Installée le 12/07 par Meryem » / « Désactivée le 03/08 par Reda ».
@@ -154,6 +164,7 @@ export default function ApplicationsSection() {
   // Admin-gated (Directeur) : plus strict que le défaut admin/responsable
   // des autres sections — bascule de module est une action sensible.
   const canManage = useIsAdmin()
+  const telephone = useEstTelephone()
 
   const [modules, setModules] = useState([])
   // clé module -> ligne ModuleToggle ({raison, updated_at}) quand elle existe.
@@ -324,14 +335,113 @@ export default function ApplicationsSection() {
   }
 
   const installer = cascadeConfirm?.mode === 'installer'
+  const filtrage = normalise(recherche) !== '' || categorieFiltre !== TOUTES
+
+  const etatDe = (mod) => {
+    const ligne = toggles[mod.key]
+    const entree = journal[mod.key]
+    const raison = !mod.actif ? (ligne?.raison || entree?.raison) : null
+    // UNE seule phrase (un seul nœud de texte) : « Désactivée le
+    // 03/08 par Reda — raison : hors offre ».
+    return [
+      ligneEtat(mod, entree, ligne),
+      raison ? `raison : ${raison}` : '',
+    ].filter(Boolean).join(' — ')
+  }
+
+  const icone = (mod) => (
+    <AppIcon icon={glypheModule(mod)} accent={accentForApp(mod.key)}
+      appKey={mod.key} size="sm" className="shrink-0" />
+  )
+
+  // Badge seulement quand l'application n'est PAS installée.
+  const nom = (mod) => (
+    <>
+      <span className={[
+        'block break-words font-medium text-sm',
+        mod.actif ? '' : 'opacity-70',
+      ].join(' ')}>
+        {mod.label}
+      </span>
+      {!mod.actif && <Badge tone="neutral" className="mt-1">Disponible</Badge>}
+    </>
+  )
+
+  const interrupteur = (mod, className) => (
+    <Switch
+      checked={mod.actif}
+      disabled={busyKey === mod.key}
+      onCheckedChange={(v) => onToggle(mod, v)}
+      aria-label={`${mod.actif ? 'Désactiver' : 'Activer'} le module ${mod.label}`}
+      className={className}
+    />
+  )
+
+  const suite = (mod) => {
+    const requis = mod.depends ?? []
+    const etat = etatDe(mod)
+    return (
+      <>
+        {requis.length > 0 && (
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Nécessite : {nomsLisibles(requis)}
+          </p>
+        )}
+        {etat && <p className="mt-1.5 text-xs text-muted-foreground">{etat}</p>}
+      </>
+    )
+  }
+
+  // Téléphone : une ligne par application, un seul pli qui dit tout.
+  // L'interrupteur reste hors du <summary> ; sa zone tactile fait 44 px.
+  const ligneApplication = (mod) => (
+    <div key={mod.key} className="relative border-t border-border"
+      data-testid={`module-row-${mod.key}`}>
+      <details className="group/app">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 py-1.5 pr-14 [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open/app:rotate-90" aria-hidden="true" />
+          {icone(mod)}
+          <span className="min-w-0 flex-1">{nom(mod)}</span>
+        </summary>
+        <div className="pb-2 pl-[1.375rem]">
+          {aQuoiSert(mod) && <p className="text-xs text-muted-foreground">{aQuoiSert(mod)}</p>}
+          {suite(mod)}
+        </div>
+      </details>
+      <span className="absolute right-1 top-[1.125rem] flex">
+        {interrupteur(mod, "relative after:absolute after:-inset-x-[5px] after:-inset-y-[13px] after:content-['']")}
+      </span>
+    </div>
+  )
+
+  const carteApplication = (mod) => (
+    <div key={mod.key} className="module-store-card"
+      data-testid={`module-row-${mod.key}`}>
+      <div className="flex items-start gap-3">
+        {icone(mod)}
+        <div className="min-w-0 flex-1">{nom(mod)}</div>
+        {interrupteur(mod)}
+      </div>
+      {/* Repliée : toutes les descriptions ouvertes allongeaient la liste. */}
+      {aQuoiSert(mod) && (
+        <details className="group text-xs text-muted-foreground">
+          <summary aria-label={`À quoi sert ${mod.label}`}
+            className="flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />
+            À quoi ça sert
+          </summary>
+          <p>{aQuoiSert(mod)}</p>
+        </details>
+      )}
+      {suite(mod)}
+    </div>
+  )
 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-[11.5px] text-muted-foreground">
-        Modules installés pour votre société. Désactiver un module masque sa
-        navigation et ses écrans (aucune donnée n'est supprimée) ; le
-        réactiver le restaure aussitôt. Activer un module active aussi les
-        modules dont il dépend — l'effet exact vous est annoncé avant.
+        Activez les applications dont votre société a besoin. En désactiver une
+        la masque, sans effacer vos données.
       </p>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -367,73 +477,24 @@ export default function ApplicationsSection() {
           className="py-6" />
       )}
 
-      {groups.map((group) => (
+      {/* Au téléphone : catégories repliées, sauf pendant une recherche ou un
+          filtre (la clé les referme quand on l'efface). */}
+      {telephone ? (
+        <div className="flex flex-col gap-2">
+          {groups.map((group) => (
+            <Pli key={`${group.categorie}-${filtrage}`} titre={group.categorie}
+              valeurs={compteCategorie(group.items)} ouvre={filtrage}
+              className="rounded-lg border border-border bg-card px-3">
+              {group.items.map(ligneApplication)}
+            </Pli>
+          ))}
+        </div>
+      ) : groups.map((group) => (
         <Card key={group.categorie}>
           <CardContent className="pt-4 sm:pt-5">
             <SectionTitle label={group.categorie} />
             <div className="module-store-grid">
-              {group.items.map((mod) => {
-                const ligne = toggles[mod.key]
-                const entree = journal[mod.key]
-                const raison = !mod.actif ? (ligne?.raison || entree?.raison) : null
-                // UNE seule phrase (un seul nœud de texte) : « Désactivée le
-                // 03/08 par Reda — raison : hors offre ».
-                const etatComplet = [
-                  ligneEtat(mod, entree, ligne),
-                  raison ? `raison : ${raison}` : '',
-                ].filter(Boolean).join(' — ')
-                const requis = mod.depends ?? []
-                return (
-                  <div key={mod.key} className="module-store-card"
-                    data-testid={`module-row-${mod.key}`}>
-                    <div className="flex items-start gap-3">
-                      <AppIcon
-                        icon={glypheModule(mod)}
-                        accent={accentForApp(mod.key)}
-                        appKey={mod.key}
-                        size="sm"
-                        className="shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <span className={[
-                          'block break-words font-medium text-sm',
-                          mod.actif ? '' : 'opacity-70',
-                        ].join(' ')}>
-                          {mod.label}
-                        </span>
-                        <Badge tone={mod.actif ? 'success' : 'neutral'} className="mt-1">
-                          {mod.actif ? 'Installée' : 'Disponible'}
-                        </Badge>
-                      </div>
-                      <Switch
-                        checked={mod.actif}
-                        disabled={busyKey === mod.key}
-                        onCheckedChange={(v) => onToggle(mod, v)}
-                        aria-label={`${mod.actif ? 'Désactiver' : 'Activer'} le module ${mod.label}`}
-                      />
-                    </div>
-                    {/* Repliée : toutes les descriptions ouvertes allongeaient la liste. */}
-                    {aQuoiSert(mod) && (
-                      <details className="group text-xs text-muted-foreground">
-                        <summary aria-label={`À quoi sert ${mod.label}`}
-                          className="flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
-                          <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />
-                          À quoi ça sert
-                        </summary>
-                        <p>{aQuoiSert(mod)}</p>
-                      </details>
-                    )}
-                    {requis.length > 0 && (
-                      <p className="mt-1.5 text-xs text-muted-foreground">
-                        Nécessite : {nomsLisibles(requis)}
-                      </p>
-                    )}
-                    {etatComplet && (
-                      <p className="mt-1.5 text-xs text-muted-foreground">{etatComplet}</p>
-                    )}
-                  </div>
-                )
-              })}
+              {group.items.map(carteApplication)}
             </div>
           </CardContent>
         </Card>
