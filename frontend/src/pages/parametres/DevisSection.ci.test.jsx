@@ -41,7 +41,7 @@ const store = configureStore({
 const baseForm = formDevisBase({ forfaits_ci: {}, bande_prix_kwc_ci: null })
 
 // Harnais à état : `setForm` réel, et chaque nouvel état est journalisé.
-function rendre(formInitial = baseForm) {
+function rendre(formInitial = baseForm, props = {}) {
   const journal = []
   function Harnais() {
     const [form, setFormEtat] = useState(formInitial)
@@ -53,7 +53,7 @@ function rendre(formInitial = baseForm) {
     return (
       <DevisSection form={form} set={vi.fn()} setForm={setForm} setPT={vi.fn()}
                     setPrefix={vi.fn()} setNumbering={vi.fn()}
-                    numberingPreview={() => 'DEV-1'} canManageSensitive />
+                    numberingPreview={() => 'DEV-1'} canManageSensitive {...props} />
     )
   }
   render(<MemoryRouter><Provider store={store}><ThemeProvider><ConfirmProvider><Harnais /></ConfirmProvider></ThemeProvider></Provider></MemoryRouter>)
@@ -139,16 +139,43 @@ describe('CIQ106 — prestations C&I et bande prix/kWc', () => {
     expect(ancre).toHaveTextContent('Prestations commerce et industrie')
   })
 
-  // CCAT103 — tableau compact : en-têtes une fois, intro de calcul, effet de la bande.
-  it('CCAT103 — tableau : en-têtes une seule fois, une ligne par prestation', () => {
-    rendre()
+  // CCAT103 — un bloc replié par prestation, dont la ligne dit les montants.
+  it('une prestation par bloc fermé, qui dit ses montants ou « prix à renseigner »', () => {
+    rendre({
+      ...baseForm,
+      forfaits_ci: { pose_modules: { fixe_ht: '5000', par_kwc_ht: '120.5', source: 'Offre' } },
+    })
     const bloc = screen.getByTestId('prestations-ci')
-    const entetes = within(bloc).getAllByRole('columnheader').map((th) => th.textContent)
-    expect(entetes).toEqual(['Prestation', 'Fixe HT', 'Par kWc HT', 'Par panneau HT', 'Source', 'Date'])
     expect(within(bloc).getAllByTestId(/^prestation-ci-/)).toHaveLength(8)
+    for (const ligne of within(bloc).getAllByTestId(/^prestation-ci-/)) {
+      expect(ligne.querySelector('details').open).toBe(false)
+    }
+    expect(screen.getByTestId('prestation-ci-pose_modules').querySelector('summary'))
+      .toHaveTextContent('Pose des modulesFixe 5000 DH, 120.5 DH par kWc')
+    expect(screen.getByTestId('prestation-ci-transport_ci').querySelector('summary'))
+      .toHaveTextContent('prix à renseigner')
     // Les ids historiques sont conservés.
     expect(document.getElementById('pe-ci-transport_ci-par_panneau_ht')).not.toBeNull()
     expect(document.getElementById('pe-ci-etudes_ingenierie-date')).not.toBeNull()
+  })
+
+  it('« À enregistrer » sur la ligne de la seule prestation changée', () => {
+    rendre(baseForm, { formLu: baseForm })
+    expect(screen.queryByText('À enregistrer')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Transport commerce et industrie — Fixe HT'), { target: { value: '900' } })
+    const ligne = screen.getByTestId('prestation-ci-transport_ci')
+    expect(within(ligne.querySelector('summary')).getByText('À enregistrer')).toBeInTheDocument()
+    expect(screen.getAllByText('À enregistrer')).toHaveLength(1)
+  })
+
+  it('un refus du serveur ouvre le bloc de la prestation nommée et le dit', () => {
+    rendre(baseForm, {
+      profileError: { forfaits_ci: ['forfaits_ci.levage_acces : la source est obligatoire.'] },
+    })
+    const ligne = screen.getByTestId('prestation-ci-levage_acces')
+    expect(ligne.querySelector('details').open).toBe(true)
+    expect(within(ligne).getByTestId('erreur-forfaits_ci')).toHaveTextContent('source est obligatoire')
+    expect(screen.getByTestId('prestation-ci-transport_ci').querySelector('details').open).toBe(false)
   })
 
   it('CCAT103 — intro du calcul du prix et effet de la bande prix/kWc', () => {

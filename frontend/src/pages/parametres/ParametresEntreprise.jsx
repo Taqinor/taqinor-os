@@ -1029,6 +1029,8 @@ export default function ParametresEntreprise() {
   // tout, aucune prop ne peut être oubliée silencieusement.
   const ctx = {
     profile, form, set, setForm, accent, uploading, dispatch,
+    // Ce qui est enregistré : un bloc replié sait dire « À enregistrer ».
+    formLu: initialSnapshot,
     canManageSensitive,
     // AGR607 — refus 400 du profil (`{champ: [msg]}`), affiché sous le champ.
     profileError: error,

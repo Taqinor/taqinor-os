@@ -54,6 +54,7 @@ export default function DevisSection({
   echecs = {}, relire = {},
   form, set, setForm, setPrefix, setNumbering, numberingPreview,
   canManageSensitive = false, profileError = null,
+  formLu = null,
 }) {
   const peutReglerVariante = useCanModifierParametres()
 
@@ -352,7 +353,9 @@ export default function DevisSection({
             prestation sans montant reste « prix à renseigner » sur le devis commerce et industrie
             (jamais le barème résidentiel) ; tout montant exige sa source.
           </p>
-          <PrestationsCiTable forfaits={forfaitsCi} onChange={setForfaitCi} />
+          <PrestationsCiTable forfaits={forfaitsCi} onChange={setForfaitCi}
+                              lus={formLu ? formLu.forfaits_ci ?? {} : undefined}
+                              profileError={profileError} />
           {/* CIQ106 — contrôle INTERNE du prix au kWc (QXG6(b)) : jamais
               imprimé au client, servi au vendeur seulement. */}
           <div className="mb-1 mt-4 text-xs font-semibold text-foreground">
