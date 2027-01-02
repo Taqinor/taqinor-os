@@ -157,6 +157,28 @@ class TestCalendarIcs(TestCase):
         self.assertIn('BEGIN:VEVENT', body)
         self.assertIn('UID:intervention-', body)
 
+    def test_visites_de_maintenance_reservees_a_qui_lit_le_sav(self):
+        """L5 A3 — le flux d'un rôle sans lecture du SAV ne porte aucune visite
+        ni nom de client ; avec ``sav_voir`` : inchangé."""
+        from apps.roles.models import Role
+        from apps.sav.models import ContratMaintenance
+        ContratMaintenance.objects.create(
+            company=self.company, client=self.client_obj, periodicite='mensuel',
+            date_debut=date.today() - timedelta(days=20),
+            derniere_visite=date.today() - timedelta(days=20), actif=True)
+        for nom, permissions, present in (
+                ('sans-sav', ['installation_voir'], False),
+                ('avec-sav', ['installation_voir', 'sav_voir'], True)):
+            role = Role.objects.create(
+                company=self.company, nom=nom, permissions=permissions)
+            user = User.objects.create_user(
+                username=f'a3-ics-{nom}', password='x', company=self.company, role=role)
+            with self.subTest(role=nom):
+                resp = self.api.get(
+                    f'/api/django/reporting/calendar.ics?token={make_ics_token(user)}')
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual('UID:visite-' in resp.content.decode('utf-8'), present)
+
     def test_subscription_endpoint_returns_url(self):
         self.api.credentials(
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')

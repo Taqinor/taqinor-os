@@ -1,0 +1,24 @@
+{
+  "endpoint": "GET /api/django/reporting/mes-chiffres/",
+  "forme_serveur": "complete",
+  "pourquoi": "L5 Reporting (D9, 01/01/2027) — les chiffres d'UNE personne : devis envoyés, signés, signé HT à la date de signature, taux de signature, objectif. JAMAIS la commission, jamais un rang, jamais un montant d'un collègue hors portée. Mêmes paramètres que `regard_matin.json`, plus `commercial` (id, défaut : soi ; hors de la portée du rôle → 403). Un devis compte pour UNE personne : le responsable de son lead, sinon son auteur (règle de `services.build_leaderboard`). L'objectif vient du CRM (`ObjectifCommercial`, métrique CA signé). Décision du 02/01/2027 : tout se lit en HT ; `realise` = le signé HT de la carte « Devis signés » sur la période de la cible. Une cible déjà saisie l'a été en TTC et n'est jamais convertie en silence : `cible_base` « TTC », `reste` et `pct` null, tant qu'elle n'est pas ressaisie en HT (`cible_base` « HT ») ; `objectif` null = aucune cible saisie ; sinon celle du mois, à défaut du trimestre, à défaut de l'année qui contient `au`. Sans lecture des ventes : `chiffres` et `commerciaux` vides, `absents` nomme les chiffres retirés ; sans lecture du CRM : `objectif` et `relances` null. `pct` null sans devis envoyé (ou cible à zéro).",
+  "exemple": {
+    "personne": {"id": 7, "nom": "Salma", "moi": true},
+    "commerciaux": [{"id": 7, "nom": "Salma"}],
+    "periode": {"du": "2027-01-01", "au": "2027-01-10"},
+    "comparaison": {"du": "2026-12-01", "au": "2026-12-10"},
+    "calcule_le": "2027-01-10T08:12:00+01:00",
+    "chiffres": [
+      {"cle": "devis_envoyes", "nombre": 6, "montant": "503000.00", "base": "HT", "avant": {"nombre": 4, "montant": "300000.00"}},
+      {"cle": "devis_signes", "nombre": 2, "montant": "89000.00", "base": "HT", "avant": {"nombre": 2, "montant": "134000.00"}},
+      {"cle": "taux_signature", "pct": 33.3, "signes": 2, "envoyes": 6, "avant": {"pct": 50.0, "signes": 2, "envoyes": 4}}
+    ],
+    "absents": [],
+    "objectif": {"du": "2027-01-01", "au": "2027-01-31", "cible": "300000.00", "cible_base": "TTC", "realise": "89000.00", "base": "HT", "reste": null, "pct": null},
+    "relances": {"en_retard": 1, "aujourdhui": 3}
+  },
+  "detail": {
+    "endpoint": "GET /api/django/reporting/mes-chiffres/detail/?chiffre=devis_signes&du=2027-01-01&au=2027-01-10",
+    "pourquoi": "Même forme que `regard_matin.json` § detail ; `chiffre` = devis_envoyes | devis_signes | envoyes_signes (les envoyés de la période qui sont signés : le numérateur du taux)."
+  }
+}

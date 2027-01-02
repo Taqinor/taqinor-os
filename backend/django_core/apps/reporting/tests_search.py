@@ -382,6 +382,19 @@ class TestNotifications(TestCase):
         self.assertEqual(len(fac), 1)
         self.assertTrue(fac[0]['overdue'])
 
+    def test_total_compte_toutes_les_impayees_au_dela_de_vingt(self):
+        """R9 — la liste est coupée à 20, le compte ne l'est pas."""
+        client = Client.objects.create(company=self.company, nom='C')
+        for i in range(23):
+            Facture.objects.create(
+                company=self.company, reference=f'FAC-NOTIF-{i}', client=client,
+                statut=Facture.Statut.EN_RETARD,
+                date_echeance=date.today() - timedelta(days=10),
+                taux_tva=Decimal('20'), remise_globale=Decimal('0'))
+        resp = self.api.get('/api/django/reporting/notifications/')
+        self.assertEqual(len(resp.data['factures_impayees']), 20)
+        self.assertEqual(resp.data['total'], 23)
+
     def test_structure_keys_present(self):
         resp = self.api.get('/api/django/reporting/notifications/')
         self.assertEqual(resp.status_code, 200)
@@ -411,6 +424,55 @@ class TestNotifications(TestCase):
         self.assertGreaterEqual(len(resp.data['visites_dues']), 1)
         # Le compteur total inclut bien ces nouveaux signaux.
         self.assertGreaterEqual(resp.data['total'], 2)
+
+    def test_signaux_sav_bornes_au_droit_et_a_la_portee(self):
+        """L5 A4 — garanties, renouvellements et visites suivent les listes du
+        SAV : rien (ni nom de client, ni compte) sans droit ; un rôle « soi »
+        ne reçoit que les garanties de ses équipements ; compte hérité
+        responsable inchangé."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import SCOPE_SELF
+        from apps.sav.models import ContratMaintenance, Equipement
+        from apps.stock.models import Produit
+
+        def compte(nom, permissions):
+            role = Role.objects.create(company=self.company, nom=nom, permissions=permissions)
+            user = User.objects.create_user(
+                username=nom, password='x', company=self.company, role=role)
+            api = APIClient()
+            api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+            return user, api
+        _, api_rh = compte('a4-rh', ['rh_voir'])
+        soi, api_soi = compte('a4-soi', ['equipement_voir', 'sav_voir', SCOPE_SELF])
+        client = Client.objects.create(company=self.company, nom='ClientDeLaCloche')
+        ContratMaintenance.objects.create(
+            company=self.company, client=client, periodicite='mensuel',
+            date_debut=date.today() - timedelta(days=200),
+            derniere_visite=date.today() - timedelta(days=200), actif=True,
+            date_renouvellement=date.today() + timedelta(days=30))
+        produit = Produit.objects.create(
+            company=self.company, nom='Onduleur A4', sku='A4-1', prix_vente=Decimal('1000'))
+        sien, _ = [Equipement.objects.create(
+            company=self.company, produit=produit, created_by=auteur)
+            for auteur in (soi, self.user)]
+        Equipement.objects.filter(company=self.company).update(
+            date_fin_garantie=date.today() + timedelta(days=30))
+
+        def cloche(api):
+            resp = api.get('/api/django/reporting/notifications/')
+            self.assertEqual(resp.status_code, 200)
+            return resp.data
+
+        def nombres(data):
+            return [len(data[c]) for c in (
+                'garanties_expirantes', 'contrats_a_renouveler', 'visites_dues')]
+        rh = cloche(api_rh)
+        self.assertEqual((nombres(rh), rh['total']), ([0, 0, 0], 0))
+        self.assertNotIn('ClientDeLaCloche', str(rh))
+        vue_soi = cloche(api_soi)
+        self.assertEqual(nombres(vue_soi), [1, 1, 1])
+        self.assertEqual([g['id'] for g in vue_soi['garanties_expirantes']], [sien.pk])
+        self.assertEqual(nombres(cloche(self.api)), [2, 1, 1])
 
     def test_overdue_activity_scoped_to_assigned_user(self):
         # VX84 — la cloche ne doit PAS compter les activités en retard d'un

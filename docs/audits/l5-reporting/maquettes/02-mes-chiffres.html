@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes chiffres · Maquette Reporting</title>
+<style>
+/* ===== SOCLE COMMUN (à recopier tel quel dans les maquettes 02 à 05) ===== */
+/* Jetons : valeurs de frontend/src/design/tokens.css, clair puis sombre. */
+:root{
+  --background:#f6f8fc; --foreground:#0c1335; --card:#ffffff; --muted:#eef1f8; --muted-foreground:#5a6488;
+  --border:#dde3f0; --input:#d2d9ea; --ring:#2342b5;
+  --accent-text:#8f6a0e;            /* --primary-text : or laiton lisible */
+  --success-text:#256b34; --destructive:#b3402a; --warning-text:#855a0a;
+  --shadow-md:0 4px 12px -2px rgb(12 19 53 / .12),0 2px 6px -2px rgb(12 19 53 / .08);
+  --voile:rgb(12 19 53 / .32);
+  --t1:24px; --t2:14px; --t3:12px;  /* les trois seules tailles de texte */
+  --radius:10px; color-scheme:light;
+}
+:root[data-theme=dark]{
+  --background:oklch(15.7% .028 270); --foreground:#e7ecf6; --card:oklch(19.3% .028 270); --muted:oklch(24% .03 269);
+  --muted-foreground:#adb5cd; --border:oklch(33% .03 270); --input:oklch(37% .03 270); --ring:oklch(85.9% .0961 89);
+  --accent-text:oklch(85.9% .0961 89);
+  --success-text:#4caf6a; --destructive:#e06a52; --warning-text:oklch(85.9% .0961 89);
+  --shadow-md:0 4px 12px -2px rgb(3 5 12 / .6),0 2px 6px -2px rgb(3 5 12 / .5);
+  --voile:rgb(3 5 12 / .6); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--background);color:var(--foreground);
+  font:400 var(--t2)/1.45 'Hanken Grotesk',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0} ul{list-style:none}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:4px}
+.rg-num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rg-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.rg-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 24px;min-height:32px;
+  background:var(--muted);border-bottom:1px solid var(--border);color:var(--muted-foreground);font-size:var(--t3)}
+
+.rg-app{display:grid;grid-template-columns:208px minmax(0,1fr)}
+.rg-nav{border-right:1px solid var(--border);padding:20px 12px;font-size:var(--t2)}
+.rg-nav p{padding:0 12px 8px;color:var(--muted-foreground);font-size:var(--t3)}
+.rg-nav a{display:block;padding:7px 12px;color:var(--muted-foreground);text-decoration:none;border-radius:6px}
+.rg-nav a:hover{background:var(--muted);color:var(--foreground)}
+.rg-nav a[aria-current]{color:var(--foreground);font-weight:600;box-shadow:inset 2px 0 var(--accent-text);border-radius:0}
+.rg-page{max-width:1280px;padding:20px 24px 40px;min-width:0}
+
+/* En-tête de page : titre, période unique, dates écrites, fraîcheur */
+.rg-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:16px}
+.rg-head h1{font-size:var(--t1);font-weight:600;line-height:1.2;letter-spacing:-.01em;margin-right:auto}
+.rg-dates{flex-basis:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 24px;align-items:center;color:var(--muted-foreground)}
+.rg-dates strong{color:var(--foreground);font-weight:600}
+.rg-dates .rg-meta{display:flex;gap:16px;align-items:center;font-size:var(--t3)}
+.rg-seg{display:inline-flex;padding:2px;background:var(--muted);border:1px solid var(--border);border-radius:8px}
+.rg-seg button{border:0;background:none;padding:0 12px;height:30px;border-radius:6px;color:var(--muted-foreground);cursor:pointer}
+.rg-seg button:hover{color:var(--foreground)}
+.rg-seg button[aria-pressed=true]{background:var(--card);color:var(--foreground);font-weight:600;box-shadow:0 0 0 1px var(--border)}
+.rg-field{height:36px;padding:0 10px;background:var(--card);border:1px solid var(--input);border-radius:8px}
+.rg-free{display:none;align-items:center;gap:8px;color:var(--muted-foreground)} .rg-free.on{display:flex}
+.rg-free input{color:var(--foreground)}
+.rg-period-sel{display:none}
+
+/* Liens et boutons */
+.rg-link{display:inline-flex;align-items:center;min-height:24px;padding:0;border:0;background:none;color:var(--foreground);cursor:pointer;
+  text-decoration:underline;text-decoration-color:var(--muted-foreground);text-decoration-thickness:1px;text-underline-offset:3px;text-align:left}
+.rg-link:hover{text-decoration-color:var(--accent-text);text-decoration-thickness:2px}
+.rg-btn{height:32px;padding:0 12px;border:1px solid var(--input);border-radius:8px;background:var(--card);cursor:pointer}
+.rg-btn:hover{background:var(--muted)}
+.rg-info{flex:none;width:24px;height:24px;margin:-3px -5px -3px 0;padding:0;border:0;background:none;color:var(--muted-foreground);cursor:help;display:grid;place-items:center}
+.rg-info:hover{color:var(--foreground)}
+
+/* Carte de chiffre */
+.rg-stats{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.rg-stats>*{grid-column:span 3} .rg-stats>.rg-w4{grid-column:span 4}
+.rg-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius)}
+.rg-stat{padding:12px 16px 8px;display:flex;flex-direction:column;min-width:0}
+.rg-stat-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.rg-stat-label{font-weight:500}
+.rg-stat-value{font-size:var(--t1);font-weight:600;line-height:1.25;letter-spacing:-.01em;margin-top:2px}
+.rg-stat-unit{color:var(--muted-foreground);font-size:var(--t3);min-height:18px} .rg-stat-unit .rg-link{margin:-3px 0}
+.rg-stat-delta{margin-top:4px;font-size:var(--t3);display:flex;flex-wrap:wrap;gap:0 6px;align-items:center;min-height:18px}
+.rg-stat-links{display:flex;flex-wrap:wrap;gap:0 16px;font-size:var(--t3);margin-top:2px}
+
+/* Couleurs de sens : la flèche et le mot les portent, le nombre reste à l'encre */
+.rg-stat-delta{color:var(--muted-foreground)} .rg-stat-delta .rg-delta-num{color:var(--foreground)}
+.rg-bon{color:var(--success-text)} .rg-mauvais{color:var(--destructive)} .rg-neutre{color:var(--muted-foreground)} .rg-attention{color:var(--warning-text)}
+.rg-delta-num{display:inline-flex;align-items:center;gap:3px;font-weight:600}
+
+/* Blocs */
+.rg-cols{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:12px;align-items:start}
+.rg-stack{display:grid;gap:12px}
+.rg-block{padding:14px 16px}
+.rg-block-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+.rg-block-head>.rg-link{flex:none}
+.rg-block-head h2,.rg-h2{font-size:var(--t2);font-weight:600}
+.rg-sub{color:var(--muted-foreground);font-size:var(--t3)}
+
+/* Tableau */
+.rg-table{width:100%;border-collapse:collapse}
+.rg-table th{font-size:var(--t3);font-weight:500;color:var(--muted-foreground);text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--border)}
+.rg-table td{padding:5px 12px 5px 0;border-bottom:1px solid var(--border);vertical-align:baseline}
+.rg-table .rg-link{min-height:24px}
+.rg-table .rg-r{text-align:right;padding-right:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rg-table tbody tr:hover td{background:var(--muted)}
+.rg-table tbody:last-of-type tr:last-child td{border-bottom:0}
+.rg-table tfoot td{font-weight:600;border-top:1px solid var(--muted-foreground);border-bottom:0}
+.rg-table .rg-group th{padding:12px 12px 5px 0;vertical-align:baseline;color:var(--foreground);font-size:var(--t2);font-weight:600}
+.rg-table .rg-group .rg-r{padding-top:12px;padding-right:0;font-weight:600}
+.rg-table .rg-group:hover td{background:none}
+.rg-ref{display:block;color:var(--muted-foreground);font-size:var(--t3)}
+
+/* Pastille de statut : point + mot */
+.rg-pill{display:inline-flex;align-items:center;gap:6px;font-size:var(--t3);white-space:nowrap}
+.rg-pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* Graphiques */
+.rg-legend{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:var(--t3);color:var(--muted-foreground);margin:6px 0 2px}
+.rg-key{display:inline-block;width:14px;height:2px;margin-right:6px;vertical-align:middle;border-radius:1px}
+.rg-plot{position:relative} .rg-plot svg{display:block;width:100%;overflow:visible}
+.rg-plot text{font-size:var(--t3);fill:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.rg-plot .rg-strong{fill:var(--foreground);font-weight:600}
+.rg-bars{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px;align-items:center;font-size:var(--t3)}
+.rg-bars .l,.rg-bars .v{line-height:26px;text-align:left} .rg-bars .v{text-align:right;font-weight:600}
+.rg-track{height:26px;display:flex;align-items:center;border-left:1px solid var(--muted-foreground)}
+.rg-track i{display:block;height:12px;background:var(--accent-text);border-radius:0 4px 4px 0}
+.rg-tip{position:fixed;z-index:1400;max-width:300px;padding:8px 12px;background:var(--card);border:1px solid var(--border);border-radius:8px;
+  box-shadow:var(--shadow-md);font-size:var(--t3);pointer-events:none;visibility:hidden}
+.rg-tip b{display:block;font-weight:600}
+
+/* Volet « les dossiers derrière le chiffre » */
+.rg-sheet{margin:0 0 0 auto;height:100dvh;max-height:none;width:min(560px,100vw);max-width:none;border:0;border-left:1px solid var(--border);
+  padding:0;background:var(--card);color:var(--foreground)}
+.rg-sheet::backdrop{background:var(--voile)}
+.rg-sheet-head{position:sticky;top:0;background:var(--card);padding:16px 20px 12px;display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--border)}
+.rg-sheet-body{padding:4px 20px 24px}
+
+/* États d'un bloc */
+.rg-skel{display:block;background:var(--muted);border-radius:4px;animation:rg-p 1.4s ease-in-out infinite alternate}
+@keyframes rg-p{to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.rg-skel{animation:none}}
+.rg-state-msg{margin:4px 0 8px;color:var(--muted-foreground)}
+
+@media (max-width:1100px){
+  .rg-app{grid-template-columns:minmax(0,1fr);align-content:start}
+  .rg-nav{display:flex;flex-wrap:wrap;gap:0 4px;padding:4px 10px;border-right:0;border-bottom:1px solid var(--border)} .rg-nav p{display:none}
+  .rg-nav a{display:flex;align-items:center;min-height:32px;padding:0 8px;white-space:nowrap}
+  .rg-nav a[aria-current]{box-shadow:inset 0 -2px var(--accent-text)}
+  .rg-stats>*,.rg-stats>.rg-w4{grid-column:span 6} .rg-cols{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:640px){
+  .rg-banner{padding:4px 16px} .rg-page{padding:16px 16px 32px}
+  .rg-head h1{flex-basis:100%} .rg-seg{display:none} .rg-period-sel{display:block;flex:1}
+  .rg-free.on{flex-basis:100%} .rg-free input{flex:1;min-width:0}
+  .rg-stats>*,.rg-stats>.rg-w4{grid-column:1/-1} .rg-stats{gap:8px}
+  .rg-field{height:40px;min-width:0}
+  .rg-todo thead{display:none} .rg-todo,.rg-todo tbody{display:block}
+  .rg-todo tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;border-bottom:1px solid var(--border);padding:8px 0}
+  .rg-todo tr td,.rg-todo tr.rg-group th{padding:0;border:0}
+  .rg-todo tr.rg-group{padding-top:14px} .rg-todo td:nth-child(2){grid-row:2} .rg-todo td:nth-child(3){grid-column:2;grid-row:1}
+  .rg-todo tr.rg-more td{grid-column:1/-1;grid-row:auto}
+  .rg-todo tr.rg-group td:nth-child(2){grid-column:2;grid-row:1;padding:0} .rg-todo tbody:last-of-type tr:last-child{border-bottom:0}
+  .rg-block-head{flex-wrap:wrap;gap:0 12px}
+  .rg-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding-bottom:10px} .rg-stat>*{grid-column:1/-1}
+  .rg-stat>.rg-stat-value{grid-column:1;grid-row:2} .rg-stat-value~.rg-stat-links{grid-column:2;grid-row:2;align-self:center;margin:0}
+}
+/* ===== FIN DU SOCLE COMMUN ===== */
+/* ===== Propre à « Mes chiffres » ===== */
+.rg-states{margin-top:32px;padding-top:20px;border-top:1px solid var(--border)}
+.rg-states .rg-stats{margin-top:12px}
+.rg-goal-nums{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:flex-end;margin:12px 0}
+.rg-goal-nums dt{color:var(--muted-foreground);font-size:var(--t3)}
+.rg-goal-nums dd{font-size:var(--t1);font-weight:600;line-height:1.25}
+.rg-goal-bar{height:20px;border:1px solid var(--muted-foreground);border-radius:0 4px 4px 0;background:var(--card)}
+.rg-goal-bar i{display:block;height:100%;background:var(--accent-text);border-radius:0 3px 3px 0}
+.rg-goal-scale{display:flex;justify-content:space-between;color:var(--muted-foreground);font-size:var(--t3);margin-top:4px}
+.rg-pace{margin-top:12px}
+.rg-prev{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.rg-resume{flex-basis:100%}
+.rg-resume b{font-weight:600}
+.rg-why{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
+.rg-why .rg-link{font-size:var(--t3)}
+#todo td:first-child .rg-link{white-space:nowrap}
+@media (max-width:1399px){.rg-cols{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+  .rg-goal-nums{display:grid;gap:4px} .rg-goal-nums>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+}
+</style>
+</head>
+<body>
+<div class="rg-banner"><span>Maquette — chiffres d'exemple</span><button class="rg-link" id="theme" type="button">Thème sombre</button></div>
+<div class="rg-app">
+  <nav class="rg-nav" aria-label="Analyse">
+    <p>Analyse</p>
+    <a href="01-regard-du-matin.html">Le regard du matin</a>
+    <a href="02-mes-chiffres.html" aria-current="page">Mes chiffres</a>
+    <a href="03-rapports-paquet-comptable.html">Rapports</a>
+    <a href="04-balance-agee.html">Balance âgée</a>
+    <a href="05-envois-programmes.html">Envois programmés</a>
+  </nav>
+  <main class="rg-page">
+    <header class="rg-head">
+      <h1>Mes chiffres</h1>
+      <div class="rg-seg" role="group" aria-label="Période" id="seg"></div>
+      <select class="rg-field rg-period-sel" id="perSel" aria-label="Période"></select>
+      <div class="rg-free" id="free"><input class="rg-field" type="date" id="d1" aria-label="Du"><span>au</span><input class="rg-field" type="date" id="d2" aria-label="Au"></div>
+      <select class="rg-field" id="cmp" aria-label="Comparer à">
+        <option value="prev">Comparer : période d'avant</option><option value="an">Comparer : an dernier</option>
+      </select>
+      <div class="rg-dates"><p id="dates" aria-live="polite"></p>
+        <div class="rg-meta"><span class="rg-num">À jour au 10/01 à 08:12</span><a class="rg-link" href="#" data-noop>Ancien écran</a></div></div>
+      <p class="rg-resume" id="resume"></p>
+    </header>
+    <section class="rg-stats" id="stats" aria-label="Mes chiffres de la période"></section>
+    <!-- EMPLACEMENT COMMISSION (non affiché) : décision du fondateur en attente (RPT-F10, « commission affichée ou non »).
+         Si la réponse est oui : un bloc ici, après les quatre chiffres, pour la seule personne connectée. Ne rien afficher avant. -->
+    <div class="rg-cols">
+      <figure class="rg-card rg-block" id="goal" aria-labelledby="t-goal"></figure>
+      <section class="rg-card rg-block" aria-labelledby="t-todo">
+        <div class="rg-block-head"><h2 id="t-todo">Mes relances du jour</h2><span class="rg-sub">au 10 janvier, quelle que soit la période choisie</span></div>
+        <table class="rg-table rg-todo" id="todo"></table>
+      </section>
+    </div>
+    <section class="rg-states" aria-labelledby="t-et">
+      <h2 class="rg-h2" id="t-et">États</h2>
+      <p class="rg-sub">Pour la relecture seulement : les états que peut prendre un bloc, dont le 1er du mois. Un échec n'affiche jamais 0.</p>
+      <div class="rg-stats" id="etats"></div>
+    </section>
+  </main>
+</div>
+<div class="rg-tip" id="tip" role="tooltip"></div>
+<dialog class="rg-sheet" id="sheet" aria-labelledby="sh-t"></dialog>
+
+<script>
+(()=>{'use strict';
+/* ---------- Dates en jours entiers ---------- */
+const J=(y,m,d)=>Math.round(Date.UTC(y,m-1,d)/864e5), D=n=>new Date(n*864e5), iso=n=>D(n).toISOString().slice(0,10);
+const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const pa=n=>{const d=D(n);return{y:d.getUTCFullYear(),m:d.getUTCMonth()+1,d:d.getUTCDate()}};
+const fin=(y,m)=>J(y,m+1,1)-1, jj=d=>d===1?'1er':''+d, court=n=>{const p=pa(n);return String(p.d).padStart(2,'0')+'/'+String(p.m).padStart(2,'0')+'/'+p.y};
+const jourMois=n=>{const p=pa(n);return jj(p.d)+' '+MOIS[p.m-1]};
+function plage(a,b,an){const x=pa(a),y=pa(b),s=an?' '+y.y:'';
+  if(a===b)return'le '+jourMois(a)+s; if(x.y!==y.y)return`du ${jourMois(a)} ${x.y} au ${jourMois(b)} ${y.y}`;
+  return x.m===y.m?`du ${jj(x.d)} au ${jourMois(b)}${s}`:`du ${jourMois(a)} au ${jourMois(b)}${s}`}
+const nb=n=>Math.abs(n).toLocaleString('fr-FR',{maximumFractionDigits:0}).replace(/[\u202f ]/g,'\u00a0');
+const mad=n=>(n<0?'−':'')+nb(n)+'\u00a0MAD', sg=n=>n>0?'+':n<0?'−':'', pl=(n,s,p)=>n+'\u00a0'+(n>1?p:s);
+const AUJ=J(2027,1,10), DEBUT=J(2025,9,1);
+
+/* ---------- Devis INVENTÉS de Salma (identiques en 01 et 02), en HT ; TTC = HT + 20 % ---------- */
+let g=13383; function r(){g=(g*1664525+1013904223)%4294967296;return g/4294967296} const ri=(a,b)=>a+Math.floor(r()*(b-a+1)), un=a=>a[ri(0,a.length-1)];
+const V=['Bouskoura','Mohammédia','Berrechid','El Jadida','Settat','Salé','Kénitra','Benslimane','Témara','Khouribga'];
+const TY=[['Maison',32,75],['Villa',55,140],['Ferme',65,170],['Atelier',80,190]];
+const devis=[]; let nd=0;
+const ouvre=n=>{const w=D(n).getUTCDay();return w===0?n+1:w===6?n+2:n};
+function registre(nMois,nJan){for(let m=0;m<17;m++){const y=2025+Math.floor((8+m)/12),mo=(8+m)%12+1,jan=y===2027,n=jan?nJan:ri(...nMois);const js=[];for(let i=0;i<n;i++)js.push(ouvre(J(y,mo,1)+ri(jan?3:0,jan?7:27)));js.sort((a,b)=>a-b);
+  for(const s of js){const t=un(TY),o=r(),d={ref:`DEV-${iso(s).slice(0,7).replace('-','')}-${String(++nd).padStart(4,'0')}`,nom:`${t[0]}, ${un(V)}`,ht:ri(t[1],t[2])*1000,s,exp:s+30,sig:null,non:null};
+    if(o<.32){const x=ouvre(s+ri(3,24));if(x<=AUJ)d.sig=x}else if(o<.5)d.non=s+ri(6,26);devis.push(d)}}}
+registre([7,11],6);
+const dans=(x,a,b)=>x>=a&&x<=b, som=l=>l.reduce((s,x)=>s+x.mt,0);
+const ligne=(d,dt)=>({nom:d.nom,ref:d.ref,dt,mt:d.ht});
+const L={
+  envoyes:(a,b)=>devis.filter(d=>dans(d.s,a,b)).map(d=>ligne(d,d.s)),
+  signes:(a,b)=>devis.filter(d=>d.sig&&dans(d.sig,a,b)).sort((x,y)=>x.sig-y.sig).map(d=>ligne(d,d.sig)),
+  attente:()=>devis.filter(d=>d.s<=AUJ&&d.exp>=AUJ&&!(d.sig&&d.sig<=AUJ)&&!(d.non&&d.non<=AUJ)).map(d=>ligne(d,d.exp)).sort((x,y)=>x.dt-y.dt)
+};
+const CIBLE=300000, CIBLE_DEC=260000;
+
+const LIST={envoyes:{lib:'Devis envoyés',col:'Envoyé le'},signes:{lib:'Devis signés',col:'Signé le'},attente:{lib:'Devis en attente de réponse',col:'Expire le'}};
+const C=[
+ {k:'envoyes',lib:'Devis envoyés',def:"Vos devis partis chez un client sur la période, un seul par dossier."},
+ {k:'signes',lib:'Devis signés',def:"Vos devis acceptés sur la période, à la date de signature."},
+ {k:'ca',lib:'CA signé',def:"Montant HT de vos devis signés sur la période, à la date de signature, dans leur version en vigueur."},
+ {k:'taux',lib:'Taux de signature',def:"Devis signés sur la période divisés par les devis envoyés sur la même période. Un devis signé peut avoir été envoyé avant."}];
+
+/* ---------- Période ---------- */
+const PER=[['mois','Ce mois'],['dernier','Mois dernier'],['trim','Trimestre dernier'],['libre','Libre']];
+const st={p:'mois',c:'prev',a:AUJ-13,b:AUJ}; const $=i=>document.getElementById(i);
+const moinsAn=n=>{const p=pa(n);return Math.min(J(p.y-1,p.m,p.d),fin(p.y-1,p.m))};
+function bornes(){let a,b,ca,cb;
+  if(st.p==='mois'){a=J(2027,1,1);b=AUJ;ca=J(2026,12,1);cb=J(2026,12,10)}
+  else if(st.p==='dernier'){a=J(2026,12,1);b=J(2026,12,31);ca=J(2026,11,1);cb=J(2026,11,30)}
+  else if(st.p==='trim'){a=J(2026,10,1);b=J(2026,12,31);ca=J(2026,7,1);cb=J(2026,9,30)}
+  else{a=Math.min(st.a,st.b);b=Math.max(st.a,st.b);cb=a-1;ca=cb-(b-a)}
+  if(st.c==='an'){ca=moinsAn(a);cb=moinsAn(b)}
+  return{a,b,ca,cb,ok:ca>=DEBUT}}
+
+/* ---------- Petits outils DOM ---------- */
+const h=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a)){if(x==='on')for(const[n,f]of Object.entries(v))e.addEventListener(n,f);else if(v!==null&&v!==false)e.setAttribute(x,v===true?'':v)}
+  k.flat(Infinity).forEach(c=>c!=null&&e.append(c));return e};
+const S=(t,a={},...k)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const x in a)e.setAttribute(x,a[x]);k.forEach(c=>e.append(c));return e};
+const fleche=s=>{const v=S('svg',{width:9,height:9,viewBox:'0 0 10 10','aria-hidden':'true'});v.append(S('path',{d:s>0?'M5 1 9.5 9H.5Z':'M5 9 .5 1h9Z',fill:'currentColor'}));return v};
+const tip=$('tip');
+function montre(x,y,...k){tip.replaceChildren(...k);const w=tip.offsetWidth,z=tip.offsetHeight;
+  tip.style.left=Math.max(8,Math.min(x-w/2,innerWidth-w-8))+'px';tip.style.top=(y+z+12>innerHeight?y-z-32:y+8)+'px';tip.style.visibility='visible'}
+const cache=()=>{tip.style.visibility='hidden'}; addEventListener('scroll',cache,{passive:true}); addEventListener('keydown',e=>e.key==='Escape'&&cache());
+document.addEventListener('click',e=>{if(!e.target.closest('.rg-info,.rg-plot'))cache();if(e.target.closest('[data-noop]'))e.preventDefault()});
+function info(nom,txt,plus){const b=h('button',{class:'rg-info',type:'button','aria-label':nom+' : '+txt+(plus?' '+plus:'')});
+  const i=S('svg',{width:14,height:14,viewBox:'0 0 14 14','aria-hidden':'true'});i.append(S('circle',{cx:7,cy:7,r:6,fill:'none',stroke:'currentColor','stroke-width':1.2}),S('path',{d:'M7 6.4v3.4M7 4.1v.2',stroke:'currentColor','stroke-width':1.5,'stroke-linecap':'round'}));b.append(i);
+  const v=()=>{const q=b.getBoundingClientRect();montre(q.left+12,q.bottom,h('span',{},txt),plus?h('span',{class:'rg-sub'},' '+plus):null)};
+  b.addEventListener('mouseenter',v);b.addEventListener('mouseleave',()=>document.activeElement!==b&&cache());b.addEventListener('focus',v);b.addEventListener('blur',cache);b.addEventListener('click',v);return b}
+
+/* ---------- Les quatre chiffres ---------- */
+const mesures=(a,b)=>{const e=L.envoyes(a,b),s=L.signes(a,b);return{e,s,envoyes:e.length,signes:s.length,ca:som(s),taux:e.length?Math.round(s.length/e.length*100):null}};
+const txt=(k,v)=>k==='ca'?mad(v):k==='taux'?(v==null?'—':v+'\u00a0%'):nb(v);
+function ecart(k,v,p){const z=t=>h('div',{class:'rg-stat-delta rg-neutre'},t);
+  if(!p||v==null||p[k]==null)return z('pas de données pour comparer');
+  const av=p[k],d=v-av,ref=k==='taux'?`contre ${p.signes} sur ${p.envoyes}`:null;
+  if(!d)return z(ref?'sans changement, '+ref:'sans changement');
+  const cl=d>0?'rg-bon':'rg-mauvais',petit=k==='ca'?p.signes<5:k==='taux'?p.envoyes<5:av<5;
+  const u=k==='ca'?mad(Math.abs(d)):k==='taux'?pl(Math.abs(d),'point','points'):nb(d);
+  const pc=k!=='taux'&&!petit?` (${sg(d)}${(Math.abs(d)/av*100).toFixed(1).replace('.',',')}\u00a0%)`:'';
+  return h('div',{class:'rg-stat-delta'},h('span',{class:'rg-delta-num rg-num'},h('span',{class:cl,style:'display:inline-flex'},fleche(d)),sg(d)+u+pc),
+    ref||petit?h('span',{class:'rg-num'},ref||'contre '+txt(k,av)):null,h('span',{class:cl},d>0?'favorable':'défavorable'))}
+const voir=(k,l,quand,mot)=>h('button',{class:'rg-link',type:'button','data-list':k,on:{click:()=>volet(k,l,quand)}},mot||(l.length>1?`Voir les ${l.length} devis`:'Voir le devis'));
+function carte(c,B){const m=mesures(B.a,B.b),p=B.ok?mesures(B.ca,B.cb):null,v=m[c.k],quand=plage(B.a,B.b);
+  const unite={envoyes:`${mad(som(m.e))} HT (${mad(som(m.e)*1.2)} TTC), ${quand}`,signes:quand,ca:'HT, '+quand,taux:`${pl(m.signes,'signé','signés')} sur ${pl(m.envoyes,'envoyé','envoyés')}, ${quand}`}[c.k];
+  const avant=p?`Avant : ${txt(c.k,p[c.k])} ${plage(B.ca,B.cb)}.`:'';
+  let liens;
+  if(c.k==='taux')liens=[m.signes?voir('signes',m.s,quand,'Voir les signés ('+m.signes+')'):null,m.envoyes?voir('envoyes',m.e,quand,'Voir les envoyés ('+m.envoyes+')'):null];
+  else{const k=c.k==='envoyes'?'envoyes':'signes',l=k==='envoyes'?m.e:m.s;liens=l.length?voir(k,l,quand):'Aucun devis'}
+  return h('article',{class:'rg-card rg-stat','data-k':c.k,'data-v':v},h('div',{class:'rg-stat-top'},h('h3',{class:'rg-h2 rg-stat-label'},c.lib),info(c.lib,c.def,avant)),
+    h('p',{class:'rg-stat-value rg-num'},txt(c.k,v)),h('p',{class:'rg-stat-unit'},unite),ecart(c.k,v,p),h('div',{class:'rg-stat-links'},liens))}
+
+/* ---------- Volet des dossiers ---------- */
+const sheet=$('sheet'); sheet.addEventListener('click',e=>e.target===sheet&&sheet.close());
+function volet(k,l,quand){const c=LIST[k],tot=som(l);
+  const t=h('table',{class:'rg-table'},h('thead',{},h('tr',{},h('th',{},'Dossier'),h('th',{},c.col),h('th',{class:'rg-r'},'Montant HT'),h('th',{class:'rg-r'},'Montant TTC'))),
+    h('tbody',{},l.map(x=>h('tr',{},h('td',{},x.nom,h('span',{class:'rg-ref rg-num'},x.ref)),h('td',{class:'rg-num'},court(x.dt)),h('td',{class:'rg-r','data-mt':x.mt},mad(x.mt)),h('td',{class:'rg-r'},mad(x.mt*1.2))))),
+    h('tfoot',{},h('tr',{},h('td',{colspan:2},'Total, '+l.length+'\u00a0devis'),h('td',{class:'rg-r','data-total':tot},mad(tot)),h('td',{class:'rg-r'},mad(tot*1.2)))));
+  sheet.replaceChildren(h('div',{class:'rg-sheet-head'},h('div',{},h('h2',{class:'rg-h2',id:'sh-t'},`${c.lib} : ${l.length}\u00a0devis`),h('p',{class:'rg-sub'},`${quand[0].toUpperCase()+quand.slice(1)}. Seulement vos dossiers.`)),
+    h('button',{class:'rg-btn',type:'button',on:{click:()=>sheet.close()}},'Fermer')),h('div',{class:'rg-sheet-body'},t));cache();sheet.showModal();sheet.scrollTop=0}
+
+/* ---------- Objectif du mois (toujours le mois en cours) ---------- */
+let enTableau=0;
+function objectif(){const clos=st.p==='dernier',a=clos?J(2026,12,1):J(2027,1,1),b=clos?J(2026,12,31):AUJ,cible=clos?CIBLE_DEC:CIBLE,mois=clos?'décembre':'janvier';
+  const l=L.signes(a,b),fait=som(l),reste=Math.max(0,cible-fait),q=plage(a,b);
+  const dec=L.signes(J(2026,12,1),J(2026,12,31)),vd=som(dec);
+  const bascule=h('button',{class:'rg-link rg-sub',type:'button',on:{click:()=>{enTableau^=1;objectif();$('goal').querySelector('.rg-link').focus()}}},enTableau?'Voir en graphique':'Voir en tableau');
+  const corps=enTableau?h('table',{class:'rg-table',style:'margin:8px 0'},h('tbody',{},[['Cible',cible],['Réalisé',fait],['Reste',reste]].map(([n,v])=>h('tr',{},h('td',{},n),h('td',{class:'rg-r'},mad(v)+' HT')))))
+    :[h('dl',{class:'rg-goal-nums'},[['Réalisé, HT',fait],['Cible, HT',cible],['Reste, HT',reste]].map(([n,v])=>h('div',{},h('dt',{},n),h('dd',{class:'rg-num'},mad(v))))),
+      h('div',{class:'rg-goal-bar',role:'img','aria-label':`Réalisé ${mad(fait)} HT sur une cible de ${mad(cible)} HT`},h('i',{style:`width:${Math.min(100,fait/cible*100)}%`})),
+      h('div',{class:'rg-goal-scale rg-num'},h('span',{},'0'),h('span',{},fait?Math.round(fait/cible*100)+'\u00a0% de la cible':'mois commencé, rien encore'),h('span',{},nb(cible/1000)+'\u00a0k'))];
+  $('goal').dataset.v=fait;$('goal').dataset.reste=reste;
+  $('goal').replaceChildren(h('div',{class:'rg-block-head',style:'margin-bottom:0'},h('h2',{id:'t-goal'},`Où en est mon objectif de ${mois}\u00a0?`),info('Objectif',"Réalisé : montant HT de vos devis signés dans le mois. Reste : la cible moins le réalisé."),bascule),
+    h('p',{class:'rg-sub'},`CA signé HT, à la date de signature, ${q}. ${clos?'Mois clos.':'Le mois en cours, sauf avec « Mois dernier ».'}`),...[corps].flat(),
+    h('div',{class:'rg-stat-links',style:'margin-top:6px'},l.length?voir('signes',l,q,l.length>1?`Voir les ${l.length} devis signés`:'Voir le devis signé'):'Aucun devis signé'),
+    clos?'':h('p',{class:'rg-prev rg-sub'},`En décembre : ${mad(vd)} HT signés pour une cible de ${mad(CIBLE_DEC)} HT. `,voir('signes',dec,plage(J(2026,12,1),J(2026,12,31),1),'Voir les '+dec.length+' devis')))}
+
+/* ---------- Relances du jour ---------- */
+function relances(){const p=L.attente(),motifs=[['rg-mauvais','Relance en retard de 2 jours','Appeler'],['rg-attention','Rappel promis aujourd\u2019hui','Appeler'],['rg-attention',null,'WhatsApp'],['rg-neutre','Question sur la batterie','WhatsApp']];
+  const l=p.slice(0,4),t=$('todo');
+  t.replaceChildren(h('thead',{},h('tr',{},h('th',{},'Dossier'),h('th',{},'Pourquoi'),h('th',{class:'rg-r'},'Devis HT'))),h('tbody',{},l.map((x,i)=>{const[k,w,a]=motifs[i],n=x.dt-AUJ;
+    return h('tr',{},h('td',{},h('button',{class:'rg-link',type:'button',on:{click:()=>volet('attente',[x],'au '+jourMois(AUJ))}},x.nom)),
+      h('td',{},h('div',{class:'rg-why'},h('span',{class:'rg-pill '+k},w||`Devis valable encore ${pl(n,'jour','jours')}`),h('a',{class:'rg-link',href:'#','data-noop':true,'aria-label':a+' : '+x.nom},a))),h('td',{class:'rg-r'},mad(x.mt)))})))}
+
+/* ---------- Les quatre états ---------- */
+function etats(){const e=$('etats'),B={a:J(2027,1,1),b:AUJ,ca:J(2026,12,1),cb:J(2026,12,10),ok:1};
+  const coq=(lib,...k)=>h('article',{class:'rg-card rg-stat'},h('div',{class:'rg-stat-top'},h('h3',{class:'rg-h2 rg-stat-label'},lib)),k);
+  const sk=(w,z,m)=>h('span',{class:'rg-skel',style:`width:${w};height:${z}px;margin-top:${m}px`});
+  const charge=()=>{const c=coq('Chargement : CA signé',h('span',{class:'rg-sr',role:'status'},'Chargement en cours'),sk('70%',22,6),sk('50%',12,8),sk('85%',12,8),sk('40%',12,10));c.setAttribute('aria-busy','true');return c};
+  const rempli=()=>{const c=carte(C[2],B);c.querySelector('h3').textContent='Rempli : CA signé';return c};
+  const att=L.attente();
+  const vide=coq('Vide : devis signés',h('p',{class:'rg-state-msg'},`Aucun devis signé sur la période choisie. ${att.length} devis attendent une réponse.`),h('div',{class:'rg-stat-links'},voir('attente',att,'au '+jourMois(AUJ),'Voir les devis en attente')));
+  const err=coq('Erreur : CA signé',h('p',{class:'rg-state-msg',role:'alert'},"Ce chiffre n'a pas pu être lu. Les autres chiffres de la page restent justes."),h('div',{},h('button',{class:'rg-btn',type:'button',on:{click:()=>{const c=charge();err.replaceWith(c);setTimeout(()=>c.replaceWith(rempli()),900)}}},'Réessayer')));
+  const debut=coq('1er du mois : CA signé',h('p',{class:'rg-state-msg'},'Mois commencé, rien encore.'),h('div',{},h('button',{class:'rg-btn',type:'button',on:{click:()=>{st.p='dernier';rendre();scrollTo(0,0)}}},'Voir décembre')));
+  e.replaceChildren(charge(),vide,err,rempli(),debut)}
+
+/* ---------- Rendu, adresse, thème ---------- */
+function rendre(){const B=bornes();cache();
+  $('dates').replaceChildren(h('strong',{},(s=>s[0].toUpperCase()+s.slice(1))(plage(B.a,B.b,1))),B.ok?`, comparé ${plage(B.ca,B.cb,1)}`:', sans comparaison : la maquette commence en septembre 2025');$('dates').append('. Les chiffres de Salma (vous), et seulement les siens.');
+  document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.value===st.p));$('perSel').value=st.p;$('cmp').value=st.c;
+  $('free').classList.toggle('on',st.p==='libre');$('d1').value=iso(st.a);$('d2').value=iso(st.b);
+  $('stats').replaceChildren(...C.map(c=>carte(c,B)));
+  const m=mesures(B.a,B.b),per=(t=>t[0].toUpperCase()+t.slice(1))(plage(B.a,B.b));
+  $('resume').replaceChildren(per+' : ',...(m.signes?[h('b',{class:'rg-num'},mad(m.ca)),` signé (HT), ${m.signes}\u00a0devis`]:['rien encore signé']));objectif();
+  history.replaceState(null,'','#periode='+st.p+(st.c==='an'?'&comparer=an':'')+(st.p==='libre'?`&du=${iso(st.a)}&au=${iso(st.b)}`:''))}
+const q=new URLSearchParams(location.hash.slice(1)),versJ=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')?Math.min(AUJ,Math.max(DEBUT,Math.round(Date.parse(s)/864e5))):null;
+if(PER.some(p=>p[0]===q.get('periode')))st.p=q.get('periode');if(q.get('comparer')==='an')st.c='an';st.a=versJ(q.get('du'))??st.a;st.b=versJ(q.get('au'))??st.b;
+PER.forEach(([v,n])=>{$('seg').append(h('button',{type:'button',value:v,on:{click:()=>{st.p=v;rendre()}}},n));$('perSel').append(h('option',{value:v},n))});
+$('perSel').onchange=e=>{st.p=e.target.value;rendre()};$('cmp').onchange=e=>{st.c=e.target.value;rendre()};
+['d1','d2'].forEach((i,k)=>{$(i).min=iso(DEBUT);$(i).max=iso(AUJ);$(i).onchange=e=>{const v=versJ(e.target.value);if(v!=null){st[k?'b':'a']=v;rendre()}}});
+const mq=matchMedia('(prefers-color-scheme:dark)');let th=null;try{th=localStorage.getItem('rg-theme')}catch{}
+const theme=()=>{const s=th?th==='dark':mq.matches;document.documentElement.dataset.theme=s?'dark':'light';$('theme').textContent=s?'Thème clair':'Thème sombre'};
+$('theme').onclick=()=>{th=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('rg-theme',th)}catch{}theme()};mq.addEventListener('change',theme);
+theme();relances();etats();rendre();let w0=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w0){w0=innerWidth;rendre()}});
+})();
+</script>
+</body>
+</html>

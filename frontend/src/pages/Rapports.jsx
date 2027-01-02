@@ -1,21 +1,20 @@
 // T13/T14/T15 — Hub « Rapports » : ventes/pipeline, stock, service (chantier +
 // SAV). Lecture seule ; chaque rapport est exportable en .xlsx. Données
 // agrégées côté serveur, bornées à la société.
-// FG91 — onglet « Mes rapports » : CRUD des rapports sauvegardés (SavedReport),
-// avec planification email et épinglage tableau de bord.
-import { useCallback, useEffect, useState } from 'react'
+// D12 — « Mes rapports » (rapports sauvegardés) est un lien : la liste vit à
+// `/reporting/rapport-builder` (features/reporting/MesRapportsEnregistres.jsx).
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Download, BarChart3, BookmarkPlus, Trash2, Pin, PinOff, Mail } from 'lucide-react'
+import { BarChart3, BookmarkPlus, Trash2, Pin, PinOff, Mail } from 'lucide-react'
 import api from '../api/axios'
 import reportingApi from '../api/reportingApi'
-import fetchAllPages from '../utils/fetchAllPages'
 import crmApi from '../api/crmApi'
-import { downloadXlsx } from '../api/importApi'
+import { downloadXlsx, filenameFromResponse } from '../api/importApi'
 import { downloadBlobInGesture } from '../utils/downloadBlob'
 import { formatNumber } from '../lib/format'
 import {
   Button, Card, CardHeader, CardTitle, CardDescription, CardContent,
-  Tabs, TabsList, TabsTrigger, TabsContent, Skeleton, EmptyState, Input, Spinner,
+  Tabs, TabsList, TabsTrigger, TabsContent, Skeleton, EmptyState, Input,
   Badge,
 } from '../ui'
 // VX28/VX148 — un seul langage de graphique (kit ui/charts), un seul
@@ -26,8 +25,13 @@ import { BarArrondie, ChartEmpty } from '../ui/charts'
 import { PageHeader } from '../ui/PageHeader'
 import { Table as SharedTable } from './reporting/Table'
 import { StateBlock } from '../components/StateBlock'
+import BoutonExport from '../features/reporting/socle/BoutonExport'
 import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanLireVentes } from '../hooks/useHasPermission'
 import useDroitMetier from '../features/sav/useDroitMetier'
+import { SCHEDULES, TARGET_KINDS } from '../features/reporting/envoisProgrammesChoix'
+import { libellePeriode } from '../features/reporting/socle/periodes'
+import { jours, pct } from '../features/reporting/socle/formats'
+import { STATUS_LABELS as STATUTS_CHANTIER } from '../features/installations/statuses'
 
 // L9 — types filtrables du Journal d'activité (clés acceptées par ?type=).
 const AUDIT_TYPES = [
@@ -102,6 +106,13 @@ function Table({ headers, rows, footer }) {
 // formatées) — base du pied « Total » L882.
 const sumBy = (arr, key) => (arr || []).reduce((s, o) => s + Number(o[key] || 0), 0)
 
+// D5 — un coût non saisi s'écrit en toutes lettres : ni 0, ni marge de 100 %.
+const COUT_MANQUANT = 'coût manquant'
+const montantOuManquant = (v) => (v === null || v === undefined ? COUT_MANQUANT : fmt(v))
+const noteCoutManquant = (n) => (n > 0
+  ? `${fmt(n)} chantier${n > 1 ? 's' : ''} au coût manquant, écarté${n > 1 ? 's' : ''} des montants.`
+  : null)
+
 // FG101 — Lien de forage (drill-down) : affiche la valeur + un lien vers la
 // liste filtrée.  Peut être utilisé comme cellule de tableau (Row[0]).
 function DrillLink({ to, children }) {
@@ -124,20 +135,15 @@ function Subhead({ children }) {
 // Carte de rapport T13/T14/T15 (export Excel via le chemin /reports/<kind>/).
 // `params` (période) est transmis à l'export pour qu'il honore le filtre.
 function ReportCard({ title, kind, params, exportable = true, children }) {
-  const onExport = () => api
+  const onExport = (sortie) => api
     .get(`/reporting/reports/${kind}/`,
-      { params: { ...(params || {}), export: 'xlsx' }, responseType: 'blob' })
-    .then(r => downloadXlsx(r.data, `rapport-${kind}.xlsx`))
-    .catch(() => {})
+      { params: { ...(params || {}), export: 'xlsx', sortie }, responseType: 'blob', suppressErrorToast: true })
+    .then(r => downloadXlsx(r.data, filenameFromResponse(r, `rapport-${kind}.xlsx`)))
   return (
     <Card>
       <CardHeader className="flex-row items-start justify-between gap-3">
         <CardTitle>{title}</CardTitle>
-        {exportable && (
-          <Button variant="outline" size="sm" onClick={onExport}>
-            <Download /> Exporter Excel
-          </Button>
-        )}
+        {exportable && <BoutonExport onExporter={onExport} />}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -146,23 +152,18 @@ function ReportCard({ title, kind, params, exportable = true, children }) {
 
 // Carte « insight » avec un bouton d'export personnalisé (chemin différent des
 // rapports T13/T14/T15). onExport optionnel : pas de bouton si absent.
-// VX172 — `busy` : pending visible pendant l'export (VX49 pose déjà le toast
-// d'erreur ; ceci ajoute juste l'état chargement manquant).
 // VX189(c) — `className` passthrough (ex. `cv-auto` — content-visibility sur
 // une carte liste/texte sous le pli, jamais sur une carte à graphique).
-function InsightCard({ title, note, onExport, busy, className, children }) {
+function InsightCard({ title, note, portee, onExport, className, children }) {
   return (
     <Card className={className}>
       <CardHeader className="flex-row items-start justify-between gap-3">
         <div className="space-y-1">
           <CardTitle>{title}</CardTitle>
           {note && <CardDescription>{note}</CardDescription>}
+          {portee && <CardDescription>{portee}</CardDescription>}
         </div>
-        {onExport && (
-          <Button variant="outline" size="sm" onClick={onExport} disabled={!!busy}>
-            {busy ? <Spinner /> : <Download />} Exporter Excel
-          </Button>
-        )}
+        {onExport && <BoutonExport onExporter={onExport} />}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -171,238 +172,10 @@ function InsightCard({ title, note, onExport, busy, className, children }) {
 
 const fmt = (n) => formatNumber(n)
 
-// ── FG91 — Mes rapports sauvegardés ─────────────────────────────────────────
-// Labels FR pour les choix server.
-const KIND_LABELS = { sales: 'Ventes', stock: 'Stock', service: 'Service' }
-const SCHEDULE_LABELS = { none: 'Aucune', daily: 'Quotidien', weekly: 'Hebdomadaire' }
-
-// Formulaire de création/édition d'un rapport sauvegardé.
-function SavedReportForm({ initial, onSave, onCancel }) {
-  const [name, setName] = useState(initial?.name || '')
-  const [kind, setKind] = useState(initial?.target_kind || 'sales')
-  const sansExportStock = !useDroitMetier('stock_export') // ADRG158 / D-ADRG-15
-  const [schedule, setSchedule] = useState(initial?.schedule || 'none')
-  const [recipients, setRecipients] = useState(initial?.recipients || '')
-  const [pinned, setPinned] = useState(initial?.pinned || false)
-  const [saving, setSaving] = useState(false)
-  const [err, setErr] = useState('')
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (!name.trim()) { setErr('Le nom est requis.'); return }
-    setSaving(true)
-    setErr('')
-    try {
-      await onSave({ name: name.trim(), target_kind: kind, schedule, recipients, pinned })
-    } catch {
-      setErr("Erreur lors de l'enregistrement.")
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      {err && <p className="text-sm text-destructive">{err}</p>}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">Nom *</label>
-        <Input value={name} onChange={e => setName(e.target.value)}
-               placeholder="Ex : Ventes mensuelles" maxLength={255} />
-      </div>
-      <div className="flex flex-wrap gap-3">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">Type</label>
-          <select value={kind} onChange={e => setKind(e.target.value)}
-                  className="h-9 rounded-md border border-input bg-card px-2 text-sm">
-            {Object.entries(KIND_LABELS).map(([v, l]) => (v === 'stock' && sansExportStock
-              ? <option key={v} value={v} disabled>{`${l} (droit d'export du stock requis)`}</option> : <option key={v} value={v}>{l}</option>))}
-          </select>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">Envoi automatique</label>
-          <select value={schedule} onChange={e => setSchedule(e.target.value)}
-                  className="h-9 rounded-md border border-input bg-card px-2 text-sm">
-            {Object.entries(SCHEDULE_LABELS).map(([v, l]) =>
-              <option key={v} value={v}>{l}</option>)}
-          </select>
-        </div>
-      </div>
-      {schedule !== 'none' && (
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
-            Destinataires (séparés par virgule)
-          </label>
-          <Input value={recipients} onChange={e => setRecipients(e.target.value)}
-                 placeholder="ex: boss@exemple.com, equipe@exemple.com" />
-        </div>
-      )}
-      <div className="flex items-center gap-2">
-        <input id="pinned" type="checkbox" checked={pinned}
-               onChange={e => setPinned(e.target.checked)} className="accent-primary" />
-        <label htmlFor="pinned" className="text-sm">Épingler sur le tableau de bord</label>
-      </div>
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={saving}>
-          {saving ? 'Enregistrement…' : 'Enregistrer'}
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
-          Annuler
-        </Button>
-      </div>
-    </form>
-  )
-}
-
-// Onglet « Mes rapports » — liste + CRUD des SavedReport.
-function MesRapports() {
-  const [reports, setReports] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [showForm, setShowForm] = useState(false)
-  const [editing, setEditing] = useState(null)  // null = nouveau
-  const [deletingId, setDeletingId] = useState(null)
-
-  const load = useCallback(() => {
-    setLoading(true)
-    // Toutes les pages (fetchAllPages), jamais la seule page 1.
-    fetchAllPages((page, extra) => reportingApi.listSavedReports({ page, ...extra }).then(r => r.data))
-      .then(rows => setReports(Array.isArray(rows) ? rows : (rows?.results || [])))
-      .catch(() => setReports([]))
-      .finally(() => setLoading(false))
-  }, [])
-
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-mount (D-ENF22)
-  useEffect(() => { load() }, [load])
-
-  const handleCreate = async (payload) => {
-    await reportingApi.createSavedReport(payload)
-    setShowForm(false)
-    load()
-  }
-
-  const handleUpdate = async (id, payload) => {
-    await reportingApi.updateSavedReport(id, payload)
-    setEditing(null)
-    load()
-  }
-
-  const handleDelete = async (id) => {
-    if (!window.confirm('Supprimer ce rapport sauvegardé ?')) return
-    setDeletingId(id)
-    try {
-      await reportingApi.deleteSavedReport(id)
-      load()
-    } finally {
-      setDeletingId(null)
-    }
-  }
-
-  const togglePin = async (r) => {
-    await reportingApi.updateSavedReport(r.id, { pinned: !r.pinned })
-    load()
-  }
-
-  if (loading) {
-    return (
-      <div className="space-y-3">
-        {[1, 2].map(i => <Skeleton key={i} className="h-20 w-full" />)}
-      </div>
-    )
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          Sauvegardez et planifiez l'envoi automatique de vos rapports par email.
-        </p>
-        {!showForm && !editing && (
-          <Button size="sm" onClick={() => setShowForm(true)}>
-            <BookmarkPlus className="mr-1 h-4 w-4" /> Nouveau rapport
-          </Button>
-        )}
-      </div>
-
-      {showForm && !editing && (
-        <Card>
-          <CardHeader><CardTitle>Nouveau rapport sauvegardé</CardTitle></CardHeader>
-          <CardContent>
-            <SavedReportForm
-              onSave={handleCreate}
-              onCancel={() => setShowForm(false)}
-            />
-          </CardContent>
-        </Card>
-      )}
-
-      {reports.length === 0 && !showForm && (
-        <EmptyState icon={BarChart3} title="Aucun rapport sauvegardé"
-                    description="Créez votre premier rapport pour le consulter rapidement." />
-      )}
-
-      {reports.map(r => (
-        <Card key={r.id}>
-          {editing?.id === r.id ? (
-            <>
-              <CardHeader><CardTitle>Modifier : {r.name}</CardTitle></CardHeader>
-              <CardContent>
-                <SavedReportForm
-                  initial={r}
-                  onSave={(payload) => handleUpdate(r.id, payload)}
-                  onCancel={() => setEditing(null)}
-                />
-              </CardContent>
-            </>
-          ) : (
-            <>
-              <CardHeader className="flex-row items-start justify-between gap-2">
-                <div className="space-y-0.5">
-                  <CardTitle className="flex items-center gap-2">
-                    {r.pinned && <Pin className="h-4 w-4 text-warning" aria-label="Épinglé" />}
-                    {r.name}
-                  </CardTitle>
-                  <CardDescription>
-                    {KIND_LABELS[r.target_kind] || r.target_kind}
-                    {' · '}
-                    Envoi : {SCHEDULE_LABELS[r.schedule] || r.schedule}
-                    {r.schedule !== 'none' && r.recipients && (
-                      <span className="ml-1 inline-flex items-center gap-1">
-                        <Mail className="h-3 w-3" />
-                        {r.recipients.split(/[,;\n]/).filter(Boolean).length} destinataire(s)
-                      </span>
-                    )}
-                    {r.last_sent_at && (
-                      <span className="ml-2 text-xs text-muted-foreground">
-                        Dernier envoi : {r.last_sent_at.slice(0, 10)}
-                      </span>
-                    )}
-                  </CardDescription>
-                </div>
-                <div className="flex shrink-0 gap-1">
-                  <Button variant="ghost" size="icon" title={r.pinned ? 'Désépingler' : 'Épingler'}
-                          onClick={() => togglePin(r)}>
-                    {r.pinned
-                      ? <PinOff className="h-4 w-4 text-warning" />
-                      : <Pin className="h-4 w-4" />}
-                  </Button>
-                  <Button variant="ghost" size="sm"
-                          onClick={() => { setShowForm(false); setEditing(r) }}>
-                    Modifier
-                  </Button>
-                  <Button variant="ghost" size="icon"
-                          disabled={deletingId === r.id}
-                          onClick={() => handleDelete(r.id)}
-                          title="Supprimer">
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
-              </CardHeader>
-            </>
-          )}
-        </Card>
-      ))}
-    </div>
-  )
-}
+// S2 — ce que chaque carte Insights écrit sur la période.
+const TOUT_HISTORIQUE = 'La période ne s’applique pas : tout l’historique.'
+const ETAT_ACTUEL = 'La période ne s’applique pas : situation actuelle.'
+const FILTRE_PROPRE = 'La période ne s’applique pas : voir le filtre « Depuis » ci-dessous.'
 
 // VX67 — Carte d'erreur FR quand un rapport échoue (réseau / serveur),
 // StateBlock apporte un bouton « Réessayer » câblé sur le reload de CETTE
@@ -432,6 +205,15 @@ function LoadingCard({ title }) {
   )
 }
 
+// R12 — un rapport que le rôle ne lit pas se dit ; jamais un onglet vide.
+function SansAcces() {
+  return (
+    <p className="rounded-md border border-border p-4 text-sm text-muted-foreground">
+      Votre rôle n’a pas accès à ce rapport. Demandez-le au directeur.
+    </p>
+  )
+}
+
 export function Component() {
   const [sales, setSales] = useState(null)
   const [stock, setStock] = useState(null)
@@ -449,9 +231,11 @@ export function Component() {
   const [profitability, setProfitability] = useState(null)
   // État par carte : 'loading' | 'ok' | 'error'.
   const [status, setStatus] = useState({})
-  // Période optionnelle (?from=&to=) appliquée à ventes/stock/service.
+  // Période optionnelle (?from=&to=) : ventes, service, commissions, rentabilité.
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [onglet, setOnglet] = useState('ventes')
+  const voitMesRapports = useIsAdminOrResponsable()
   // L9 — filtres du Journal d'activité (l'endpoint accepte ?user, ?type,
   // ?since) : pilotent l'affichage ET l'export .xlsx de la carte Journal.
   const [auditUser, setAuditUser] = useState('')
@@ -470,7 +254,8 @@ export function Component() {
   // ADRG138 — attribution (crm), revenu récurrent (sav), analytics (ventes) : IsResponsableOrAdmin + lecture du module.
   const droitCrm = useDroitMetier('crm_voir'), droitSav = useDroitMetier('sav_voir')
   const peutAttribution = estAdmin || (palierResp && droitCrm)
-  const peutRecurrent = estAdmin || (palierResp && droitSav)
+  const voitPrixVente = useDroitMetier('prix_vente_voir') // D-ACAL-165 — le revenu récurrent montre les prix des contrats
+  const peutRecurrent = voitPrixVente && (estAdmin || (palierResp && droitSav))
   const peutAnalytics = estAdmin || (palierResp && peutVentes)
 
   const setCardStatus = useCallback((key, value) => {
@@ -486,8 +271,13 @@ export function Component() {
       delete next.stock
       delete next.service
       delete next.attribution
+      delete next.commissions
+      delete next.profitability
       return next
     })
+    // Jamais les montants de l'ancienne période sous les nouvelles dates.
+    setCommissions(null)
+    setProfitability(null)
   }
   const onFrom = (e) => { resetPeriodCards(); setFrom(e.target.value) }
   const onTo = (e) => { resetPeriodCards(); setTo(e.target.value) }
@@ -496,11 +286,16 @@ export function Component() {
   // Charge un rapport et trace son état (ok/error) à la résolution. L'état
   // « loading » est implicite : status[key] indéfini → carte « Chargement… »
   // (on ne met pas setState de façon synchrone dans l'effet).
-  const load = useCallback((key, promise, setter) => (
-    promise
-      .then((r) => { setter(r.data); setCardStatus(key, 'ok') })
-      .catch(() => { setter(null); setCardStatus(key, 'error') })
-  ), [setCardStatus])
+  // Une réponse dépassée (période changée, « Réessayer ») est jetée : jamais les
+  // chiffres de l'ancienne période sous les nouvelles dates.
+  const dernieres = useRef({})
+  const load = useCallback((key, promise, setter) => {
+    dernieres.current[key] = promise
+    const actuelle = () => dernieres.current[key] === promise
+    return promise
+      .then((r) => { if (actuelle()) { setter(r.data); setCardStatus(key, 'ok') } })
+      .catch(() => { if (actuelle()) { setter(null); setCardStatus(key, 'error') } })
+  }, [setCardStatus])
 
   // Les rapports period-aware (ventes/stock/service) se rechargent au filtre.
   useEffect(() => {
@@ -517,18 +312,22 @@ export function Component() {
     if (peutAttribution) load('attribution', crmApi.getAttributionLeads(attrParams), setAttribution)
   }, [from, to, load, peutLireChantiers, peutVentes, peutStock, peutAttribution])
 
-  // Les insights (all-time) ne sont chargés qu'une fois.
+  // Commissions (admin) et rentabilité (admin, WIR100c) suivent la période.
+  useEffect(() => {
+    if (!estAdmin) return
+    const params = { ...(from && { from }), ...(to && { to }) }
+    load('commissions', reportingApi.commissions(params), setCommissions)
+    load('profitability', reportingApi.profitability(params), setProfitability)
+  }, [from, to, estAdmin, load])
+
+  // Les autres insights (tout l'historique) ne sont chargés qu'une fois.
   useEffect(() => {
     if (peutRecurrent) load('recurring', reportingApi.recurringRevenue(), setRecurring)
     // Réservé owner/responsable — un refus (403) est traité comme « erreur ».
     if (estAdmin) load('jobCosting', reportingApi.jobCosting(), setJobCosting)
     if (peutAnalytics) load('analytics', reportingApi.analytics(), setAnalytics)
-    // N99 — réservé admin.
-    if (estAdmin) load('commissions', reportingApi.commissions(), setCommissions)
     // WIR22 — réservé responsable/admin (backend IsResponsableOrAdmin).
     load('integrite', reportingApi.integriteInsight(), setIntegrite)
-    // WIR100(c) — réservé admin (un 403 est traité comme « erreur »).
-    if (estAdmin) load('profitability', reportingApi.profitability(), setProfitability)
   }, [load, estAdmin, peutRecurrent, peutAnalytics])
 
   // Paramètres de filtre du Journal (envoyés à l'endpoint et à l'export).
@@ -557,16 +356,13 @@ export function Component() {
     resetAuditCard(); setAuditUser(''); setAuditType(''); setAuditSince('')
   }
 
-  // VX172 — geste ouvert AVANT le premier `await` + pending visible par carte
-  // (clé = slug) sur les boutons « Exporter Excel » des Insights.
-  const [insightExportBusy, setInsightExportBusy] = useState({})
-  const exportInsight = (slug, params) => () => {
+  // VX172 — geste ouvert AVANT le premier `await` (iOS).
+  const exportInsight = (slug, params) => (sortie) => {
     const pending = downloadBlobInGesture()
-    setInsightExportBusy((b) => ({ ...b, [slug]: true }))
-    reportingApi.insightXlsx(slug, params)
-      .then(r => pending.deliver(r.data, `${slug}.xlsx`))
-      .catch(() => {})
-      .finally(() => setInsightExportBusy((b) => ({ ...b, [slug]: false })))
+    return reportingApi.insightXlsx(slug, params, sortie)
+      .then(r => pending.deliver(r.data, filenameFromResponse(r, `${slug}.xlsx`)))
+      // Ferme l'onglet vide ouvert dans le geste avant de dire l'échec.
+      .catch((e) => { pending.win?.close(); throw e })
   }
 
   const periodParams = {}
@@ -605,7 +401,7 @@ export function Component() {
     } else if (key === 'analytics') {
       load('analytics', reportingApi.analytics(), setAnalytics)
     } else if (key === 'commissions') {
-      load('commissions', reportingApi.commissions(), setCommissions)
+      load('commissions', reportingApi.commissions(periodParams), setCommissions)
     } else if (key === 'integrite') {
       load('integrite', reportingApi.integriteInsight(), setIntegrite)
     } else if (key === 'audit') {
@@ -629,34 +425,52 @@ export function Component() {
       {/* VX28 — PageHeader unifié (remplace le `.page-header` + `<h2>` nu). */}
       <PageHeader title="Rapports" icon={BarChart3} />
 
-      <Tabs defaultValue="ventes">
+      <Tabs value={onglet} onValueChange={setOnglet}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="ventes">Ventes &amp; pipeline</TabsTrigger>
           <TabsTrigger value="stock">Stock</TabsTrigger>
           <TabsTrigger value="service">Service</TabsTrigger>
           <TabsTrigger value="insights">Insights</TabsTrigger>
-          <TabsTrigger value="mes-rapports">Mes rapports</TabsTrigger>
         </TabsList>
+        {/* D12 — les rapports enregistrés vivent à UNE adresse. */}
+        {voitMesRapports && (
+          <Link to="/reporting/rapport-builder?onglet=enregistres"
+            className="inline-flex min-h-6 items-center text-sm font-medium text-primary underline">
+            Mes rapports
+          </Link>
+        )}
 
-        {/* ── Filtre de période (ventes / stock / service) ── */}
-        <div className="my-3 flex flex-wrap items-end gap-3">
-          <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Du</span>
-            <Input type="date" value={from} onChange={onFrom} />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Au</span>
-            <Input type="date" value={to} onChange={onTo} />
-          </label>
-          {(from || to) && (
-            <Button variant="outline" size="sm" onClick={onClearPeriod}>
-              Effacer la période
-            </Button>
-          )}
-        </div>
+        {/* ── Filtre de période (ventes / service). S2 — là où le rapport
+            l'ignore, le filtre est retiré et l'écran le dit. ── */}
+        {(onglet === 'ventes' || onglet === 'service' || onglet === 'insights') && (
+          <>
+            <div className="mt-3 flex flex-wrap items-end gap-3">
+              <label className="text-sm">
+                <span className="mb-1 block text-xs text-muted-foreground">Du</span>
+                <Input type="date" value={from} onChange={onFrom} />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block text-xs text-muted-foreground">Au</span>
+                <Input type="date" value={to} onChange={onTo} />
+              </label>
+              {(from || to) && (
+                <Button variant="outline" size="sm" onClick={onClearPeriod}>
+                  Effacer la période
+                </Button>
+              )}
+            </div>
+            <p className="mb-3 mt-1 text-sm text-muted-foreground">{libellePeriode({ from, to })}</p>
+          </>
+        )}
+        {onglet === 'stock' && (
+          <p className="my-3 text-sm text-muted-foreground">
+            La période ne change pas ce rapport : il montre le stock actuel.
+          </p>
+        )}
 
         {/* ── Ventes & pipeline ── */}
         <TabsContent value="ventes">
+          {!peutVentes && !peutAttribution && <SansAcces />}
           {peutVentes && renderReportCard('sales', 'Ventes & pipeline', () => (
             <ReportCard title="Ventes & pipeline" kind="sales" params={periodParams}>
               {/* VX148 — entonnoir en graphe AU-DESSUS de la table (qui garde
@@ -721,48 +535,49 @@ export function Component() {
             <InsightCard title="Attribution des leads"
                          note="Répartition des leads par commercial et par canal, croisée avec la conversion et le CA signé.">
               <Subhead>Par commercial</Subhead>
-              <Table headers={['Commercial', 'Leads', 'Signés', 'Taux', 'CA signé']}
+              <Table headers={['Commercial', 'Leads', 'Signés', 'Taux', 'CA signé TTC']}
                      rows={(attribution?.par_commercial ?? []).map((r) => [
                        r.commercial
                          ? <DrillLink to={`/crm/leads?owner=${encodeURIComponent(r.commercial)}`}>{r.commercial}</DrillLink>
                          : 'Non assigné',
                        fmt(r.nb_leads), fmt(r.nb_signes),
-                       `${r.taux_conversion_pct ?? 0}%`,
-                       `${fmt(r.ca_signe)} DH`,
+                       pct(r.taux_conversion_pct ?? 0),
+                       `${fmt(r.ca_signe)} MAD`,
                      ])}
                      footer={['Total',
                        fmt(sumBy(attribution?.par_commercial ?? [], 'nb_leads')),
                        fmt(sumBy(attribution?.par_commercial ?? [], 'nb_signes')),
-                       '', `${fmt(sumBy(attribution?.par_commercial ?? [], 'ca_signe'))} DH`]} />
+                       '', `${fmt(sumBy(attribution?.par_commercial ?? [], 'ca_signe'))} MAD`]} />
               <Subhead>Par source</Subhead>
               {/* Pas de lien de drill-down ici : la liste des leads n'a pas
                   de filtre par canal aujourd'hui (contrairement à owner/stage
                   ci-dessus) — on n'invente pas une route qui n'existe pas. */}
-              <Table headers={['Canal', 'Leads', 'Signés', 'Taux', 'CA signé']}
+              <Table headers={['Canal', 'Leads', 'Signés', 'Taux', 'CA signé TTC']}
                      rows={(attribution?.par_source ?? []).map((r) => [
                        r.canal_label || r.canal,
                        fmt(r.nb_leads), fmt(r.nb_signes),
-                       `${r.taux_conversion_pct ?? 0}%`,
-                       `${fmt(r.ca_signe)} DH`,
+                       pct(r.taux_conversion_pct ?? 0),
+                       `${fmt(r.ca_signe)} MAD`,
                      ])}
                      footer={['Total',
                        fmt(sumBy(attribution?.par_source ?? [], 'nb_leads')),
                        fmt(sumBy(attribution?.par_source ?? [], 'nb_signes')),
-                       '', `${fmt(sumBy(attribution?.par_source ?? [], 'ca_signe'))} DH`]} />
+                       '', `${fmt(sumBy(attribution?.par_source ?? [], 'ca_signe'))} MAD`]} />
             </InsightCard>
           ))}
         </TabsContent>
 
         {/* ── Stock ── */}
         <TabsContent value="stock">
+          {!peutStock && <SansAcces />}
           {peutStock && renderReportCard('stock', 'Stock', () => (
             <ReportCard title="Stock" kind="stock" params={periodParams} exportable={peutExporterStock}>
               {/* D-ACAL-165 — sans « voir les prix de vente », le serveur ne sert aucune valorisation de vente. */}
               {stock.valorisation_vente != null && <p className="text-sm">
-                Valorisation (vente) : <strong className="tabular-nums">{fmt(stock.valorisation_vente)} DH</strong>
+                Valorisation (vente) : <strong className="tabular-nums">{fmt(stock.valorisation_vente)} MAD</strong>
                 {/* AANA26 — clé servie seulement à can_view_buy_prices. */}
                 {stock.valorisation_achat != null && (
-                  <>{' · '}achat (interne) : <span className="tabular-nums">{fmt(stock.valorisation_achat)} DH</span></>
+                  <>{' · '}achat (interne) : <span className="tabular-nums">{fmt(stock.valorisation_achat)} MAD</span></>
                 )}
               </p>}
               <Subhead>Par catégorie</Subhead>
@@ -776,7 +591,7 @@ export function Component() {
                   name="Valeur vente HT"
                   height={Math.max(140, stock.par_categorie.length * 34)}
                   categoryWidth={110}
-                  tooltipFormat={(v) => `${fmt(v)} DH`}
+                  tooltipFormat={(v) => `${fmt(v)} MAD`}
                 />
               ) : (
                 <ChartEmpty title="Aucune catégorie" />
@@ -805,19 +620,21 @@ export function Component() {
 
         {/* ── Service ── */}
         <TabsContent value="service">
+          {!peutLireChantiers && <SansAcces />}
           {peutLireChantiers && renderReportCard('service', 'Service (chantiers + SAV)', () => (
             <ReportCard title="Service (chantiers + SAV)" kind="service" params={periodParams}>
               <p className="text-sm">
                 Tickets ouverts : <strong className="tabular-nums">{fmt(service.tickets_ouverts)}</strong>
                 {' · '}résolus : <span className="tabular-nums">{fmt(service.tickets_resolus)}</span>
                 {' · '}garanties expirant ≤90 j : <span className="tabular-nums">{fmt(service.garanties_expirantes_90j)}</span>
+                {(from || to) && ' (à partir d’aujourd’hui, hors période)'}
               </p>
               <Subhead>Chantiers par statut</Subhead>
               {/* VX148 — répartition en graphe AU-DESSUS de la table (qui
                   garde le lien de drill-down par statut). */}
               {service.chantiers_par_statut.length > 0 ? (
                 <BarArrondie
-                  data={service.chantiers_par_statut.map((c) => ({ label: c.statut, value: c.count }))}
+                  data={service.chantiers_par_statut.map((c) => ({ label: STATUTS_CHANTIER[c.statut] || c.statut, value: c.count }))}
                   layout="vertical"
                   tone="info"
                   name="Chantiers"
@@ -831,7 +648,7 @@ export function Component() {
               {/* FG101 — clic sur statut → liste chantiers filtrée */}
               <Table headers={['Statut', 'Nombre']}
                      rows={service.chantiers_par_statut.map(c => [
-                       <DrillLink to={`/chantiers?statut=${encodeURIComponent(c.statut)}`}>{c.statut}</DrillLink>,
+                       <DrillLink to={`/chantiers?statut=${encodeURIComponent(c.statut)}`}>{STATUTS_CHANTIER[c.statut] || c.statut}</DrillLink>,
                        fmt(c.count),
                      ])}
                      footer={['Total', fmt(sumBy(service.chantiers_par_statut, 'count'))]} />
@@ -847,20 +664,20 @@ export function Component() {
         <TabsContent value="insights">
           <div className="space-y-6">
             {peutRecurrent && <InsightCard title="Revenu récurrent (contrats de maintenance)"
-                         onExport={exportInsight('recurring-revenue')}
-                         busy={insightExportBusy['recurring-revenue']}>
+                         portee={ETAT_ACTUEL}
+                         onExport={exportInsight('recurring-revenue')}>
               {status.recurring === 'error' ? (
                 <StateBlock error="Rapport indisponible" onRetry={() => reloadCard('recurring')} />
               ) : recurring ? (
                 <>
                   <p className="text-sm">
-                    Mensuel équivalent : <strong className="tabular-nums">{fmt(recurring.monthly_total)} DH</strong>
-                    {' · '}annuel équivalent : <strong className="tabular-nums">{fmt(recurring.annual_total)} DH</strong>
+                    Mensuel équivalent : <strong className="tabular-nums">{fmt(recurring.monthly_total)} MAD</strong>
+                    {' · '}annuel équivalent : <strong className="tabular-nums">{fmt(recurring.annual_total)} MAD</strong>
                     {' · '}contrats actifs : <span className="tabular-nums">{fmt(recurring.active_count)}</span>
                     {' · '}inactifs : <span className="tabular-nums">{fmt(recurring.lapsed_count)}</span>
                   </p>
                   <Subhead>Renouvellements / visites sous 90 jours</Subhead>
-                  <Table headers={['Client', 'Périodicité', 'Prochaine visite', 'Mensuel équiv. (DH)']}
+                  <Table headers={['Client', 'Périodicité', 'Prochaine visite', 'Mensuel équiv. (MAD)']}
                          rows={recurring.upcoming.map(c => [c.client, c.periodicite_label, c.prochaine_visite || '—', fmt(c.monthly_equivalent)])}
                          footer={[`Total (${recurring.upcoming.length})`, '', '', fmt(sumBy(recurring.upcoming, 'monthly_equivalent'))]} />
                 </>
@@ -868,8 +685,8 @@ export function Component() {
             </InsightCard>}
 
             {peutJournal && <InsightCard title="Journal d'activité (qui a fait quoi)"
-                         onExport={exportInsight('audit-log', auditParams)}
-                         busy={insightExportBusy['audit-log']}>
+                         portee={FILTRE_PROPRE}
+                         onExport={exportInsight('audit-log', auditParams)}>
               {/* L9 — filtres user / type / depuis pilotant l'endpoint et l'export. */}
               <div className="mb-3 flex flex-wrap items-end gap-2">
                 <Input value={auditUser} onChange={onAuditUser}
@@ -904,42 +721,55 @@ export function Component() {
 
             {estAdmin && <InsightCard title="Coût de revient par chantier"
                          note="(interne — visible owner/responsable)"
-                         onExport={jobCosting ? exportInsight('job-costing') : undefined}
-                         busy={insightExportBusy['job-costing']}>
+                         portee={TOUT_HISTORIQUE}
+                         onExport={jobCosting ? exportInsight('job-costing') : undefined}>
               {status.jobCosting === 'error' ? (
                 <p className="text-sm text-muted-foreground">Réservé admin / responsable.</p>
               ) : jobCosting ? (
                 <>
                   <p className="text-sm">
-                    Facturé HT : <strong className="tabular-nums">{fmt(jobCosting.total_invoiced_ht)} DH</strong>
-                    {' · '}coût estimé : <span className="tabular-nums">{fmt(jobCosting.total_cost_estimate)} DH</span>
-                    {' · '}marge : <strong className="tabular-nums">{fmt(jobCosting.total_margin)} DH</strong>
+                    Facturé HT : <strong className="tabular-nums">{fmt(jobCosting.total_invoiced_ht)} MAD</strong>
+                    {' · '}coût estimé : <span className="tabular-nums">{fmt(jobCosting.total_cost_estimate)} MAD</span>
+                    {' · '}marge : <strong className="tabular-nums">{fmt(jobCosting.total_margin)} MAD</strong>
                   </p>
                   <Table headers={['Chantier', 'Client', 'Facturé HT', 'Coût estimé', 'Marge', 'Marge %']}
                          rows={jobCosting.chantiers.map(c => [
-                           c.ref, c.client, fmt(c.invoiced_ht), fmt(c.cost_estimate),
-                           fmt(c.margin), `${c.margin_pct} %`,
+                           c.ref, c.client, fmt(c.invoiced_ht), montantOuManquant(c.cost_estimate),
+                           montantOuManquant(c.margin),
+                           c.cout_manquant ? COUT_MANQUANT : pct(c.margin_pct),
                          ])}
-                         footer={[`Total (${jobCosting.chantiers.length})`, '',
-                                  fmt(sumBy(jobCosting.chantiers, 'invoiced_ht')),
-                                  fmt(sumBy(jobCosting.chantiers, 'cost_estimate')),
-                                  fmt(sumBy(jobCosting.chantiers, 'margin')), '']} />
+                         footer={[`Total (${jobCosting.chantiers.length - (jobCosting.nb_cout_manquant || 0)})`, '',
+                                  fmt(jobCosting.total_invoiced_ht),
+                                  fmt(jobCosting.total_cost_estimate),
+                                  fmt(jobCosting.total_margin), '']} />
+                  {noteCoutManquant(jobCosting.nb_cout_manquant) && (
+                    <p className="text-sm text-muted-foreground">
+                      {noteCoutManquant(jobCosting.nb_cout_manquant)}
+                    </p>
+                  )}
                 </>
               ) : <p className="text-sm text-muted-foreground">Chargement…</p>}
             </InsightCard>}
 
             {peutAnalytics && <InsightCard title="Analytics (délais & kWc installés)"
-                         onExport={exportInsight('analytics')}
-                         busy={insightExportBusy['analytics']}>
+                         portee={TOUT_HISTORIQUE}
+                         onExport={exportInsight('analytics')}>
               {status.analytics === 'error' ? (
                 <StateBlock error="Rapport indisponible" onRetry={() => reloadCard('analytics')} />
               ) : analytics ? (
                 <>
                   <p className="text-sm">
-                    Délai moyen lead → signature : <strong className="tabular-nums">{analytics.avg_days_lead_to_signature ?? '—'} j</strong>
-                    {' · '}signature → mise en service : <strong className="tabular-nums">{analytics.avg_days_signature_to_commissioning ?? '—'} j</strong>
+                    Délai moyen premier contact → signature : <strong className="tabular-nums">{jours(analytics.avg_days_lead_to_signature)}</strong>
+                    {analytics.lead_to_signature_non_mesures > 0
+                      && ` (${analytics.lead_to_signature_non_mesures} devis sans premier contact noté, non mesurés)`}
+                    {' · '}signature → mise en service : <strong className="tabular-nums">{jours(analytics.avg_days_signature_to_commissioning)}</strong>
                   </p>
-                  <Subhead>kWc installés par mois</Subhead>
+                  <Subhead>kWc installés par mois de fin de chantier</Subhead>
+                  {analytics.kwc_en_cours?.nombre > 0 && (
+                    <p className="mb-2 text-sm text-muted-foreground">
+                      {`À part, chantiers pas finis : ${fmt(analytics.kwc_en_cours.kwc)} kWc (${analytics.kwc_en_cours.nombre}).`}
+                    </p>
+                  )}
                   {analytics.kwc_by_month.length > 0 ? (
                     <BarArrondie
                       data={analytics.kwc_by_month.map(m => ({ mois: m.mois, kwc: Number(m.kwc) }))}
@@ -959,11 +789,14 @@ export function Component() {
 
             {estAdmin && <InsightCard title="Commissions commerciales"
                          note="(interne — visible admin ; configuré dans Paramètres)"
+                         portee={`Période sur la date d’acceptation du devis : ${libellePeriode({ from, to })}.`}
                          onExport={commissions?.enabled
-                           ? exportInsight('commissions') : undefined}
-                         busy={insightExportBusy.commissions}>
+                           ? exportInsight('commissions', periodParams) : undefined}>
               {status.commissions === 'error' && (
                 <p className="text-sm text-muted-foreground">Réservé admin.</p>
+              )}
+              {!commissions && status.commissions !== 'error' && (
+                <p className="text-sm text-muted-foreground">Chargement…</p>
               )}
               {commissions && !commissions.enabled && (
                 <p className="text-sm text-muted-foreground">
@@ -974,10 +807,10 @@ export function Component() {
               {commissions && commissions.enabled && (
                 <>
                   <p className="text-sm">
-                    Total commissions : <strong className="tabular-nums">{fmt(commissions.total)} DH</strong>
+                    Total commissions : <strong className="tabular-nums">{fmt(commissions.total)} MAD</strong>
                   </p>
                   <Table headers={['Commercial', 'Devis signés',
-                                   commissions.base_label, 'Commission (DH)']}
+                                   commissions.base_label, 'Commission (MAD)']}
                          rows={commissions.rows.map(r => [
                            r.commercial, fmt(r.count), fmt(r.base), fmt(r.commission),
                          ])}
@@ -993,21 +826,36 @@ export function Component() {
                 jamais client-facing), export xlsx. */}
             {estAdmin && <InsightCard title="Rentabilité par segment"
                          note="(interne — visible admin)"
+                         portee={`Période sur la date de création du chantier : ${libellePeriode({ from, to })}.`}
                          onExport={profitability?.rows?.length
-                           ? exportInsight('profitability') : undefined}
-                         busy={insightExportBusy.profitability}>
+                           ? exportInsight('profitability', periodParams) : undefined}>
               {status.profitability === 'error' && (
                 <p className="text-sm text-muted-foreground">Réservé admin.</p>
+              )}
+              {!profitability && status.profitability !== 'error' && (
+                <p className="text-sm text-muted-foreground">Chargement…</p>
               )}
               {profitability && (profitability.rows || []).length === 0 && (
                 <p className="text-sm text-muted-foreground">Aucune donnée.</p>
               )}
               {profitability && (profitability.rows || []).length > 0 && (
-                <Table headers={['Segment', 'Chantiers', 'CA HT', 'Marge', 'Marge %']}
-                       rows={profitability.rows.map(r => [
-                         r.segment_value, fmt(r.count), `${fmt(r.revenue_ht)} DH`,
-                         `${fmt(r.margin)} DH`, `${r.margin_pct} %`,
-                       ])} />
+                <>
+                  <Table headers={['Segment', 'Chantiers', 'CA HT', 'Marge', 'Marge %']}
+                         rows={profitability.rows.map(r => {
+                           const manquant = r.margin === null
+                           return [
+                             r.segment_value, fmt(r.count),
+                             manquant ? COUT_MANQUANT : `${fmt(r.revenue_ht)} MAD`,
+                             manquant ? COUT_MANQUANT : `${fmt(r.margin)} MAD`,
+                             manquant ? COUT_MANQUANT : pct(r.margin_pct),
+                           ]
+                         })} />
+                  {noteCoutManquant(profitability.nb_cout_manquant) && (
+                    <p className="text-sm text-muted-foreground">
+                      {noteCoutManquant(profitability.nb_cout_manquant)}
+                    </p>
+                  )}
+                </>
               )}
             </InsightCard>}
 
@@ -1018,6 +866,7 @@ export function Component() {
                 texte (badge + liste), jamais un graphique recharts. */}
             <InsightCard title="Contrôle d'intégrité"
                          note="Anomalies inter-documents (YSERV13)"
+                         portee={ETAT_ACTUEL}
                          className="cv-auto">
               {status.integrite === 'error' ? (
                 <StateBlock error="Rapport indisponible" onRetry={() => reloadCard('integrite')} />
@@ -1041,11 +890,6 @@ export function Component() {
               ) : <p className="text-sm text-muted-foreground">Chargement…</p>}
             </InsightCard>
           </div>
-        </TabsContent>
-
-        {/* ── FG91 — Mes rapports sauvegardés ── */}
-        <TabsContent value="mes-rapports">
-          <MesRapports />
         </TabsContent>
       </Tabs>
     </div>

@@ -14,6 +14,7 @@ import re
 
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from authentication.permissions import IsAuthenticatedInterne
 from rest_framework.response import Response
 
@@ -23,7 +24,7 @@ from core.mixins import TenantMixin
 from core.parseurs import ObjetJSON
 
 from .models import Classeur, ClasseurPartageInterne
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.utils import extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers as drf_serializers
 from rest_framework.parsers import JSONParser
 
@@ -186,14 +187,65 @@ class ClasseurSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
     # CI #993 — vrai booléen JSON seul (``0``/``"true"`` étaient convertis en
     # silence : « accepted schema-violating request » sur POST/PATCH).
     partage = BooleenStrict(required=False)
+    # L5 A1 — ce que PATCH et DELETE accepteront de ce lecteur.
+    modifiable = serializers.SerializerMethodField()
+    supprimable = serializers.SerializerMethodField()
 
     class Meta:
         model = Classeur
         fields = [
             'id', 'titre', 'cellules', 'liens', 'partage',
-            'created_at', 'updated_at',
+            'modifiable', 'supprimable', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def _lecteur(self):
+        return getattr(self.context.get('request'), 'user', None)
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_supprimable(self, classeur):
+        user = self._lecteur()
+        return user is not None and _est_maitre(user, classeur)
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_modifiable(self, classeur):
+        user = self._lecteur()
+        if user is None:
+            return False
+        if _est_maitre(user, classeur):
+            return True
+        # Lu une fois par réponse, jamais une requête par ligne.
+        if '_ids_en_edition' not in self.context:
+            self.context['_ids_en_edition'] = set(
+                _partages_en_edition(user).values_list('classeur_id', flat=True))
+        return classeur.pk in self.context['_ids_en_edition']
+
+
+def _est_maitre(user, classeur):
+    """Règle des tableaux de bord (APUB14, ``core.proprietaire_seul``) : le
+    propriétaire ; un classeur société (sans propriétaire) = palier
+    administrateur."""
+    if classeur.proprietaire_id:
+        return classeur.proprietaire_id == user.id
+    return bool(user.is_admin_role)
+
+
+def _partages_visant(user):
+    """Partages internes de la société visant ``user``, par nom ou par rôle."""
+    from django.db.models import Q
+    vise = Q(utilisateur=user)
+    role = getattr(user, 'role_legacy', '') or ''
+    if role:  # un partage nominatif porte role='' : il ne vise pas les autres
+        vise |= Q(role=role)
+    return ClasseurPartageInterne.objects.filter(
+        vise, classeur__company=getattr(user, 'company', None))
+
+
+def _partages_en_edition(user):
+    """Le partage interne « Édition » (nominatif ou par rôle) permet de
+    modifier, jamais de supprimer ; « Lecture » ne permet que de lire."""
+    return _partages_visant(user).filter(
+        niveau=ClasseurPartageInterne.Niveau.EDITION)
 
 
 class ClasseurViewSet(TenantMixin, viewsets.ModelViewSet):
@@ -212,11 +264,7 @@ class ClasseurViewSet(TenantMixin, viewsets.ModelViewSet):
         from django.db.models import Q
         qs = super().get_queryset()
         user = self.request.user
-        role = getattr(user, 'role_legacy', '') or ''
-        partages_ids = ClasseurPartageInterne.objects.filter(
-            classeur__company=getattr(user, 'company', None),
-        ).filter(Q(utilisateur=user) | Q(role=role)).values_list(
-            'classeur_id', flat=True)
+        partages_ids = _partages_visant(user).values_list('classeur_id', flat=True)
         return qs.filter(
             Q(proprietaire=user) | Q(partage=True) | Q(proprietaire__isnull=True)
             | Q(id__in=list(partages_ids))
@@ -226,8 +274,20 @@ class ClasseurViewSet(TenantMixin, viewsets.ModelViewSet):
         serializer.save(
             company=self.request.user.company, proprietaire=self.request.user)
 
+    def _exiger(self, autorise):
+        if not autorise:
+            raise PermissionDenied('Vous ne pouvez modifier que vos propres classeurs.')
+
     def perform_update(self, serializer):
-        serializer.save(company=self.request.user.company)
+        classeur, user = serializer.instance, self.request.user
+        self._exiger(
+            _est_maitre(user, classeur)
+            or _partages_en_edition(user).filter(classeur=classeur).exists())
+        serializer.save(company=user.company)
+
+    def perform_destroy(self, instance):
+        self._exiger(_est_maitre(self.request.user, instance))
+        super().perform_destroy(instance)
 
     @extend_schema(responses=inline_serializer('ClasseurRafraichi', {
         'cellules': drf_serializers.DictField()}))
