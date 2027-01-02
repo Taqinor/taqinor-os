@@ -16,11 +16,11 @@ A_FAIRE, REMPLIE, CONFIRMEE, A_SAVOIR = (
 
 #: (clé, titre, où c'est imprimé, [(champ du profil, libellé, champ à l'écran)]).
 _ETAPES_A_REMPLIR = (
-    ('identite', 'Identité', 'En tête de vos devis et factures.', (
+    ('identite', 'Identité', 'Sur vos devis et factures.', (
         ('nom', 'nom', 'pe-nom'), ('adresse', 'adresse', 'pe-adresse'),
         ('telephone', 'téléphone', 'pe-telephone'),
         ('email', 'e-mail', 'pe-email'))),
-    ('mentions', 'Mentions légales', 'En bas de vos devis et factures.', (
+    ('mentions', 'Mentions légales', 'Sur vos devis et factures.', (
         ('ice', 'ICE', 'pe-ice'), ('identifiant_fiscal', 'IF', 'pe-if'),
         ('rc', 'RC', 'pe-rc'), ('patente', 'patente', 'pe-patente'),
         ('forme_juridique', 'forme juridique', 'pe-forme_juridique'),
@@ -46,7 +46,7 @@ def _etape_a_remplir(profil, cle, titre, ou, champs):
         'cle': cle, 'titre': titre, 'detail': detail,
         'imprime': ou if vides else '',
         'statut': A_FAIRE if vides else REMPLIE,
-        'confirmer': "Nous n'en avons pas" if vides else '',
+        'confirmer': 'Continuer sans' if vides else '',
         'onglet': 'societe', 'champ': (vides or [('', champs[0][2])])[0][1],
     }
 

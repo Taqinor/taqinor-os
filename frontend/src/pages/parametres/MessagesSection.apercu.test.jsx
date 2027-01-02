@@ -45,6 +45,18 @@ describe('TP-13 — aperçu des messages', () => {
   })
 })
 
+// Le serveur nomme le même mot (tests_accolade_messages.py).
+describe('accolade seule ou doublée', () => {
+  afterEach(cleanup)
+  it.each([
+    ['Bonjour {nom du client', '{nom'], ['Salam nom}, merci', 'nom}'],
+    ['Devis {{reference}}', '{{reference}}'], ['Reste 5 }', '}'],
+  ])('%s : le mot fautif est nommé', (corps_fr, fautif) => {
+    afficher(<MessagesSection niveaux={[]} messages={[message('facture', { corps_fr })]} />)
+    expect(screen.getByText(/Accolade seule/).textContent).toContain(`« ${fautif} »`)
+  })
+})
+
 // TP-42 — rôle lecture : aucun bouton d’enregistrement (la phrase est dite par la page).
 describe('TP-42 MessagesSection en lecture seule', () => {
   it('ne propose aucun bouton d’enregistrement', () => {

@@ -16,8 +16,8 @@ const FAITES = ['remplie', 'confirmee']
 
 function Etape({ etape, occupe, onOuvrir, onConfirmer }) {
   return (
-    <li className="flex flex-col items-start gap-1">
-      <Button type="button" variant="outline"
+    <li className="flex flex-col items-start rounded-lg border border-border">
+      <Button type="button" variant="ghost"
               onClick={() => onOuvrir(etape.onglet, etape.champ ? `#${etape.champ}` : undefined)}
               className="h-auto min-h-11 w-full flex-col items-start gap-0.5 whitespace-normal py-2 text-left">
         <span className="text-[13px] font-medium">{etape.numero}. {etape.titre}</span>
@@ -27,7 +27,7 @@ function Etape({ etape, occupe, onOuvrir, onConfirmer }) {
       {etape.confirmer && (
         <Button type="button" variant="link" size="sm" disabled={occupe}
                 aria-label={`${etape.confirmer} : ${etape.titre}`}
-                className="h-auto min-h-11 p-0 md:min-h-0" onClick={() => onConfirmer(etape.cle)}>
+                className="h-auto min-h-11 px-4 py-1" onClick={() => onConfirmer(etape.cle)}>
           {etape.confirmer}
         </Button>
       )}

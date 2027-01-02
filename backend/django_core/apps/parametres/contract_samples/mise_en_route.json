@@ -9,9 +9,9 @@
         "cle": "identite",
         "titre": "Identité",
         "detail": "Il manque : adresse, téléphone, e-mail.",
-        "imprime": "En tête de vos devis et factures.",
+        "imprime": "Sur vos devis et factures.",
         "statut": "a_faire",
-        "confirmer": "Nous n'en avons pas",
+        "confirmer": "Continuer sans",
         "onglet": "societe",
         "champ": "pe-adresse",
         "numero": 1
@@ -20,9 +20,9 @@
         "cle": "mentions",
         "titre": "Mentions légales",
         "detail": "Il manque : ICE, IF, RC, patente, forme juridique, capital.",
-        "imprime": "En bas de vos devis et factures.",
+        "imprime": "Sur vos devis et factures.",
         "statut": "a_faire",
-        "confirmer": "Nous n'en avons pas",
+        "confirmer": "Continuer sans",
         "onglet": "societe",
         "champ": "pe-ice",
         "numero": 2
@@ -33,7 +33,7 @@
         "detail": "Il manque : logo.",
         "imprime": "Sur vos devis et factures.",
         "statut": "a_faire",
-        "confirmer": "Nous n'en avons pas",
+        "confirmer": "Continuer sans",
         "onglet": "societe",
         "champ": "pe-logo",
         "numero": 3
@@ -55,7 +55,7 @@
         "detail": "Il manque : RIB, banque.",
         "imprime": "Sur vos factures, jamais sur le devis.",
         "statut": "a_faire",
-        "confirmer": "Nous n'en avons pas",
+        "confirmer": "Continuer sans",
         "onglet": "societe",
         "champ": "pe-rib",
         "numero": 5

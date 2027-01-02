@@ -1,10 +1,12 @@
 // Onglet « Messages & relances » de la page Paramètres (niveaux de relance,
 // modèles WhatsApp FR/Darija). Restylé sur le système de design (@/ui) ;
 // champs, libellés et comportement identiques.
+import { useContext } from 'react'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { AlertCircle, Check, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { Card, CardContent, Input, Textarea, Button, IconButton } from '../../ui'
 import { SectionTitle, Field } from './peComponents'
+import { ErreursChamps } from './valeursAvant'
 import EchecLecture from './EchecLecture'
 import { garderLeSens } from './sensLecture'
 import { PhrasePortee } from './SectionEnregistrement'
@@ -40,9 +42,11 @@ function accoladeFautive(texte) {
   const reste = (texte || '').replace(/\{[^{}]*\}/g, ' ')
   return reste.match(/\{[^\s{}.,;:!?]*|[^\s{}.,;:!?]*\}/)?.[0] ?? null
 }
-function AlerteAccolade({ texte }) {
+function AlerteAccolade({ texte, champ }) {
   const fautif = accoladeFautive(texte)
-  return fautif && (
+  // Après un refus, la phrase du serveur est déjà sous le champ.
+  const refuse = useContext(ErreursChamps)?.[champ]
+  return fautif && !refuse && (
     <p className="mb-1 text-[11.5px] text-destructive">
       Accolade seule ou mal fermée : « {fautif} ». Ce message ne pourra pas être enregistré.
     </p>
@@ -176,13 +180,13 @@ export default function MessagesSection({
                           value={m.corps_fr}
                           onChange={e => setMsgField(m.cle, 'corps_fr', e.target.value)} />
               </Field>
-              <AlerteAccolade texte={m.corps_fr} />
+              <AlerteAccolade texte={m.corps_fr} champ={`message-${m.cle}-corps_fr`} />
               <Field label="Darija (laisser vide = utiliser le Français)" htmlFor={`pe-msg-dr-${m.cle}`} champ={`message-${m.cle}-corps_darija`}>
                 <Textarea id={`pe-msg-dr-${m.cle}`} className="min-h-[54px] resize-y"
                           value={m.corps_darija}
                           onChange={e => setMsgField(m.cle, 'corps_darija', e.target.value)} />
               </Field>
-              <AlerteAccolade texte={m.corps_darija} />
+              <AlerteAccolade texte={m.corps_darija} champ={`message-${m.cle}-corps_darija`} />
               {/* L774 — aperçu rendu avec valeurs d'exemple substituées. */}
               <div className="mt-1 rounded-md border border-dashed border-border bg-muted/40 p-2">
                 <div className="mb-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
