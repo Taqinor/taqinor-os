@@ -7,7 +7,7 @@ from apps.parametres.selectors import company_identity, nom_intervenant
 from apps.records.storage import regles_de_fichier
 
 from .langue_client import langue_du_lien
-from .models import DepotPublic
+from .models import DepotPublic, QuotaDepasseError
 from .partage_plusieurs import documents_du_partage, liste_du_partage
 
 
@@ -71,6 +71,19 @@ def reponse_lien_ferme(token, file=None):
         return recu_par_le_lien(depot, deja), 200
     corps = {'detail': "Ce lien de dépôt a expiré ou n'accepte plus de fichiers."}
     return {**corps, **({'code': 'rempli', 'deja_recus': depot.depots_effectues} if depot else {})}, 410
+
+
+def refus_quota(depot, file):
+    """ADOC23 — quota du LIEN puis de la SOCIÉTÉ, AVANT tout stockage : le refus ``(corps, code)``, sinon ``None``."""
+    from .services import assert_quota_disponible
+    taille = int(getattr(file, 'size', 0) or 0)
+    if depot.quota_octets is not None and depot.octets_deposes + taille > depot.quota_octets:
+        return {'detail': "Ce lien de dépôt a atteint son quota d'octets."}, 410
+    try:
+        assert_quota_disponible(depot.company, octets_supplementaires=taille)
+    except QuotaDepasseError:
+        return {'detail': 'Quota de stockage atteint : dépôt impossible.'}, 403
+    return None
 
 
 def _fichiers_restants(depot):
