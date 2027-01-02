@@ -880,3 +880,9 @@ Le nombre de fichiers encore acceptés ne baisse pas après un dépôt ; deux ga
 
 ### Pas vérifié
 nginx dans son image Docker ; partage et dépôt sur un vrai téléphone ; l'arabe lui-même, que personne n'a relu.
+
+### Sortie réelle
+- Serveur : portail et suivi de chantier, 0 échec ; Documents, 1 493 essais avec un stockage de fichiers, 1 échec dû à mon poste (le lecteur
+  de codes-barres, absent des dépendances, y était installé et le test attend son absence).
+- Écrans : 1 431 verts, puis 308 après la seconde fusion (liens et Documents). `check_bundle_budget` et l'essai nginx verts.
+- `ci_guards backend-lint-fast` : 57 gardes vertes sur 59 ; les deux rouges sont la route de Documents ci-dessus.
