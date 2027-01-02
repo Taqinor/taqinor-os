@@ -117,6 +117,147 @@ La question de la fusion des envois programmés (migration `0030`) attend encore
 - Autres sorties des mêmes prix, sondées avec les deux rôles : métrique `mrr`, explorateur `sav_contrats`, recherche, calendrier — aucun prix servi. Aucun envoi programmé
   n'a ce rapport pour cible ; un tableau ou une requête bâtis sur `sav_contrats` passent par le masque du moteur (lu dans le code, pas rejoué).
 
+### TÂCHE POUR LE BUREAU — adresse e-mail du client dans le journal d'activité (02/01/2027)
+**Après le merge du lot 7 de Ventes, appeler `apps.ventes.serializers_apercu.note_sans_adresse` dans le journal d'activité et son export.** Rien n'est
+corrigé ici : la fonction n'est pas sur cette branche, et Reporting n'a aucune règle équivalente (son journal ne masque que les montants).
+- **Décision de Reda, rapportée par le bureau** : « Hide it, keep a yes/no » — un rôle qui ne lit pas les fiches clients ne reçoit jamais l'adresse. Rien n'est réécrit en base.
+- **Constat reproduit** : `GET /reporting/insights/audit-log/?type=devis` sert « Email du devis … — envoyé (à client.secret@exemple.ma). » à un rôle qui a `journal_activite_voir`
+  sans `client_pii_voir`, et à un rôle sans `crm_voir`, `sav_voir` ni `installation_voir`. Même texte pour « Réponse email reçue de … », pour une adresse tapée dans une note, et dans `?export=xlsx` (exécuté).
+- **Où appeler, tout dans `backend/django_core/apps/reporting/insights.py`** : `_activity_summary` (corps d'une note, AVANT `sans_montant`) ; `_avant_apres` (ancienne et nouvelle valeur) ;
+  `audit_log`, source « devis » : `select_related('user', 'devis__client')`, sinon une requête par ligne. L'écran et le classeur lisent le même `summary` : rien à faire dans l'export.
+  La condition de lecture est `adresse_client_lisible(user)`, même fichier que `note_sans_adresse`.
+- **Essayé** avec les trois fichiers du lot 7 (`05f43dba78`) posés le temps de l'essai puis retirés : le test ci-dessous, rouge sans le correctif (4 échecs), est vert avec ; les 57 tests de `tests_insights` aussi.
+
+Correctif essayé :
+```diff
+diff --git a/backend/django_core/apps/reporting/insights.py b/backend/django_core/apps/reporting/insights.py
+index 61799255cc..4e53c06b51 100644
+--- a/backend/django_core/apps/reporting/insights.py
++++ b/backend/django_core/apps/reporting/insights.py
+@@ -214,13 +214,28 @@ def _field_change(label, old_value, new_value):
+     return f'{label} : {old} → {new}'
+
+
++def _sans_adresse(act, texte, user):
++    """Décision du 02/01/2027 — la ligne d'un devis sans l'adresse du client
++    pour qui ne lit pas sa fiche. Lecture seule."""
++    devis = getattr(act, 'devis', None)
++    if not texte or devis is None:
++        return texte
++    from apps.ventes.serializers_apercu import (
++        adresse_client_lisible, note_sans_adresse,
++    )
++    if user is None or adresse_client_lisible(user):
++        return texte
++    return note_sans_adresse(texte, devis.client)
++
++
+ def _avant_apres(ligne, user):
+     """Avant / après d'une ligne de journal, montants réservés au bureau ; une
+     ligne de COÛT est retirée sans le droit (c'est un prix, pas un texte)."""
+     if getattr(ligne, 'field', None) == 'cout' and masque(user):
+         return '', ''
+-    return (sans_montant(ligne.old_value, user, ligne, 'old_value'),
+-            sans_montant(ligne.new_value, user, ligne, 'new_value'))
++    return (
++        sans_montant(_sans_adresse(ligne, ligne.old_value, user), user, ligne, 'old_value'),
++        sans_montant(_sans_adresse(ligne, ligne.new_value, user), user, ligne, 'new_value'))
+
+
+ def _activity_summary(act, user=None):
+@@ -229,7 +244,8 @@ def _activity_summary(act, user=None):
+     kind = getattr(act, 'kind', '')
+     if kind == 'note':
+         from apps.installations.activity import corps_lu
+-        return (sans_montant(corps_lu(act, user), user, act, 'body') or 'Note').strip()
++        corps = _sans_adresse(act, corps_lu(act, user), user)
++        return (sans_montant(corps, user, act, 'body') or 'Note').strip()
+     if kind == 'creation':
+         return 'Création'
+     return _field_change(
+@@ -361,7 +377,7 @@ def audit_log(request):
+     _collect('devis',
+              DevisActivity.objects.filter(**co)
+              .exclude(devis__reference__startswith=PREFIXE_EXEMPLE)
+-             .select_related('user', 'devis'),
++             .select_related('user', 'devis__client'),
+              lambda a: a.devis.reference if a.devis_id else '—',
+              lambda a: a.devis_id)
+     _collect('chantier',
+```
+Test prêt, à poser dans `apps/reporting/tests_insights.py`, classe `TestAuditLog` :
+```python
+    def test_adresse_du_client_absente_sans_lecture_des_fiches(self):
+        """Décision du 02/01/2027 — la note écrite après l'envoi d'un devis par
+        e-mail perd l'adresse du client, à l'écran et au classeur, pour un rôle
+        qui ne lit pas les fiches clients ; rien n'est réécrit en base."""
+        from io import BytesIO
+        from unittest.mock import patch
+
+        from openpyxl import load_workbook
+
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        from apps.ventes.inbound_email import _notify_devis_reply
+        from apps.ventes.models import DevisActivity
+
+        adresse = 'client.secret@exemple.ma'
+        client = Client.objects.create(
+            company=self.company, nom='Adresse', email=adresse)
+        devis = Devis.objects.create(
+            company=self.company, client=client, reference='DEV-ADR-1',
+            created_by=self.user)
+        with patch('apps.ventes.views.devis_envoi._envoi_atomique',
+                   return_value='devis.pdf'):
+            envoi = self.api.post(
+                f'/api/django/ventes/devis/{devis.pk}/envoyer-email/', {},
+                format='json')
+        self.assertEqual(envoi.status_code, 200, envoi.content)
+        _notify_devis_reply(devis, adresse, 'Votre offre')
+        DevisActivity.objects.create(
+            company=self.company, devis=devis, kind=DevisActivity.Kind.NOTE,
+            body=f'Rappeler, il écrit depuis {adresse.upper()}.')
+        en_base = list(devis.activites.order_by('pk').values_list('body', flat=True))
+        self.assertEqual(
+            sum(adresse in (b or '').lower() for b in en_base), 3, en_base)
+
+        fiches = {'crm_voir', 'sav_voir', 'installation_voir'}
+        for nom, retires, lisible in (
+                ('Tout voir', set(), True),
+                ('Sans coordonnées', {'client_pii_voir'}, False),
+                ('Sans fiches', fiches, False)):
+            role = Role.objects.create(
+                company=self.company, nom=nom,
+                permissions=[c for c in DIRECTEUR_PERMISSIONS if c not in retires])
+            lecteur = User.objects.create_user(
+                username=f'adr-{role.pk}', password='x', company=self.company,
+                role=role)
+            api = APIClient()
+            api.force_authenticate(lecteur)
+            with self.subTest(role=nom, sortie='écran'):
+                resp = api.get(f'{BASE}/audit-log/?type=devis')
+                self.assertEqual(resp.status_code, 200, resp.content)
+                resumes = ' | '.join(i['summary'] for i in resp.data['items'])
+                self.assertEqual(adresse in resumes.lower(), lisible, resumes)
+                self.assertIn('Email du devis DEV-ADR-1 — envoyé', resumes)
+                self.assertIn('Votre offre', resumes)
+            with self.subTest(role=nom, sortie='classeur'):
+                x = api.get(f'{BASE}/audit-log/?type=devis&export=xlsx')
+                self.assertEqual(x.status_code, 200)
+                brut = b''.join(x.streaming_content) if x.streaming else x.content
+                texte = ' | '.join(
+                    str(c) for f in load_workbook(BytesIO(brut))
+                    for ligne in f.iter_rows(values_only=True) for c in ligne)
+                self.assertEqual(adresse in texte.lower(), lisible, texte)
+        self.assertEqual(
+            list(devis.activites.order_by('pk').values_list('body', flat=True)),
+            en_base)
+```
+
+**Constat voisin, NON corrigé, à décider** : pour un rôle sans `client_pii_voir`, le même journal sert aussi en clair les changements de téléphone et d'e-mail d'un LEAD
+(« Téléphone : 0612345678 → 0698765432 »), alors que l'historique de la fiche les rend « ••• ». Exécuté avec le même compte sur les deux routes. La règle existe déjà :
+`apps.crm.serializers_communs.pii_masquee_pour` et `LEAD_PII_FIELDS` ; l'endroit est `_avant_apres`.
+
 ### Le dossier (tout sous `docs/audits/l5-reporting/`)
 | Fichier | Contenu |
 |---|---|
@@ -233,3 +374,4 @@ Voir la dernière ligne du journal ci-dessous.
 - 02/01/2027 — critique indépendante : 11 points relus dans le code, tous justes ; corrigés avec tests, trois questions écrites pour Reda.
 - 02/01/2027 — test `semantic test_ca_net_d_avoirs` aligné sur D3 (encours TTC).
 - 02/01/2027 — revenu récurrent : refus 403 sans `prix_vente_voir`, constat SAV reproduit puis corrigé.
+- 02/01/2027 — journal d'activité : adresse e-mail du client reproduite à l'écran et au classeur ; tâche, correctif essayé et test écrits pour le bureau, aucun code changé.
