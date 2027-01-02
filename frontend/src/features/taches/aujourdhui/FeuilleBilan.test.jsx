@@ -330,6 +330,22 @@ describe('R3-020 / R3-021 / L4 — le bilan ne redit pas « gardées », dit une
     expect(reste).toHaveTextContent("échéance aujourd'hui")
   })
 
+  it('C23 — au bilan d\'hier, une échéance d\'hier se lit par rapport au vrai jour : « échéance dépassée le … »', async () => {
+    const cloture = contrat('journee_cloture')
+    cloture.jour = '2026-11-16'
+    cloture.restes = cloture.restes.map((it) => (it.id === 42 ? { ...it, echeance: '2026-11-16' } : it))
+    const aujourdhui = journee()
+    aujourdhui.carte_du_moment = { type: 'bilan_hier', proposition: null, donnees: { jour: '2026-11-16' } }
+    servir({ aujourdhui, cloture })
+    monter('/taches/aujourdhui')
+    await userEvent.click(await screen.findByRole('button', { name: "Faire le bilan d'hier" }))
+    const f = await screen.findByRole('dialog', { name: "Bilan d'hier" })
+    await within(f).findByText('Timbres')
+    const reste = f.querySelector('[data-ligne="tache:42"]')
+    expect(reste).toHaveTextContent('échéance dépassée le 16/11')
+    expect(reste).not.toHaveTextContent("échéance aujourd'hui")
+  })
+
   it('« Un mot » tapé, feuille fermée sans valider, rouverte : le mot est là ; Valider l\'envoie puis l\'oublie', async () => {
     servir()
     const premier = monterConnecte()

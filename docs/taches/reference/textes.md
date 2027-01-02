@@ -123,7 +123,7 @@ référence données/API.
 | Ligne proposée | puce « Aujourd'hui » à droite de chaque ligne (la garde seule ; le mot seul, sans icône ni « + » ; nom lu « Mettre « {titre} » aujourd'hui », R3-151) ; sous l'en-tête : « En tête : {raison de la 1re ligne}. » (prochaine action d'un projet de priorité haute : « En tête : priorité haute. ») |
 | Bureau (≥ 1024 px) | ligne « Ajouter une tâche · n » sous la progression ; elle reste là dans tous les états, journée vide et chargement compris (c'est le « + » du bureau) ; colonnes « Mes projets » · la liste · « Agenda » du jour |
 | Proposé | bouton à contour « Garder ces {n} » (n = 1 : « Garder celle-ci ») ; « Voir tout ({reste}) » / « Masquer » ; « Voir toutes les tâches de mes projets ({reste}) » / « Masquer », déplié par projet : « ● {projet} », « Sans projet », une tâche prévue plus tard dit « prévue {jour} » ; objectif déjà couvert et rien qui presse : « Objectif couvert par ce que tu as gardé. » |
-| Raison de chaque ligne de Proposé (`RaisonPropose`) | `retard` « prévue hier » (sinon « prévue {jour passé} ») · `echeance_passee` « échéance dépassée le {jj/mm} » · `echeance_proche` « échéance {jour} » · `prochaine_action` « prochaine action de {projet} » (sans projet : « sans projet ») · `action_suivante` « suite de {projet} » |
+| Raison de chaque ligne de Proposé (`RaisonPropose`) | `retard` « prévue hier » (sinon « prévue {jour passé} » ; échéance elle aussi passée : « échéance dépassée le {jj/mm} ») · `echeance_passee` « échéance dépassée le {jj/mm} » · `echeance_proche` « échéance {jour} » · `prochaine_action` « prochaine action de {projet} » (sans projet : « sans projet ») · `action_suivante` « suite de {projet} » |
 | Proposé après Alléger | en-tête replié « Proposé pour aujourd'hui · revient demain » |
 | Après « Garder ces N » | invite « Touche ★ pour ton essentiel » (focus sur Prévu) |
 | À revoir | lot « Tout pour plus tard » ; motifs : `reportee_3_fois` « reportée 3 fois » · `retard_ancien` « prévue le {jj/mm} » ou « échéance dépassée le {jj/mm} » · `activite_passee` « activité ERP du {jj/mm} » |
@@ -340,7 +340,7 @@ l'échéance sans qu'elle y soit déjà posée), le reste « +{n} » (toucher : 
 | Titre | Bilan du soir ; le lendemain matin : « Bilan d'hier » |
 | Première ligne | « {faites} faite(s) · objectif {objectif} » (§4.3) |
 | Seconde ligne | — (R3-001 : « {pt} des {pl} gardées » n'est plus rendu) ; détail « {c} micro-tâches comptées sur {t} » · « {n} sous-tâches faites (non comptées) » · « {n} routines faites (à part) » |
-| Par reste | Reporter à {jour} · Choisir un jour · Plus tard · Abandonner ; une tâche dont l'échéance est le jour du bilan porte la mention « échéance aujourd'hui » (reportée, son échéance ne change pas, R3-021) |
+| Par reste | Reporter à {jour} · Choisir un jour · Plus tard · Abandonner ; une tâche à échéance porte « échéance aujourd'hui » ou « échéance dépassée le {jj/mm} », lue contre le vrai jour, pas celui du bilan (reportée, son échéance ne change pas, R3-021) |
 | Reportée 3 fois (`a_trancher`) | puce « À revoir : reportée 3 fois » ; « Sans choix, elle reste à sa place. » |
 | Bouton de lot | **Tout reporter à {jour}** (prochain jour travaillé : « Tout reporter à mer. 25 ») ; après le toucher, tant que chaque reste est sur « Reporter » : « {n} à reporter à {jour} : « Valider » l'applique. » |
 | Constat | UN au plus (§4.4) |

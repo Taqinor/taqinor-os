@@ -6,7 +6,7 @@ import { frenchError } from '../../../lib/frenchError'
 import AnneauProgression from '../ui/AnneauProgression'
 import CaseRonde from '../ui/CaseRonde'
 import { annoncer } from '../lib/gestes'
-import { accord, jourLong, jourNomme } from '../lib/textes'
+import { accord, echeanceTexte, jourLong, jourNomme } from '../lib/textes'
 import { useCompteTaches } from '../lib/enLigne'
 import { cocherTache } from '../horsligne/captureQueue'
 import { ecrireTexte, lireTexte, viderALaDeconnexion } from '../lib/stockage'
@@ -125,7 +125,9 @@ function ChoixReste({ titre, choix, jourReport, onChoisir, minimum }) {
  * R2-030 — une tâche du Reste a son ROND à gauche, comme partout (maquette ecran-bilan.html) : cocher la marque faite
  * (`terminer/`, défaite en décochant) ; faite, ses choix disparaissent et le bilan ne la renvoie plus.
  */
-function Reste({ item, choix, onChoisir, jourReport, minimum, aTrancher, faite, onTerminer, enLigne, jourBilan }) {
+function Reste({ item, choix, onChoisir, jourReport, minimum, aTrancher, faite, onTerminer, enLigne, aujourdhui }) {
+  // C23 — l'échéance se lit contre le VRAI jour, pas contre le jour du bilan ; une échéance à venir ne dit rien ici
+  const echeance = !faite && item.echeance ? echeanceTexte(item.echeance, aujourdhui) : null
   return (
     <div className={faite ? 'reste faite' : 'reste'} role="listitem" data-ligne={`${item.type}:${item.id}`}>
       <CaseRonde coche={faite} titre={item.titre} desactivee={!enLigne} onBasculer={(suivant) => onTerminer(item, suivant)} />
@@ -133,8 +135,8 @@ function Reste({ item, choix, onChoisir, jourReport, minimum, aTrancher, faite, 
         <div className="titre">{item.titre}</div>
         <div className="meta">
           {aTrancher && !faite ? <span>À revoir : reportée 3 fois</span> : null}
-          {/* R3-021 (C-13) — son échéance est ce jour-là : reportée, elle n'en change pas (le dire, jamais la déplacer en silence) */}
-          {!faite && item.echeance && item.echeance === jourBilan ? <span className="alerte">échéance aujourd'hui</span> : null}
+          {/* R3-021 (C-13) — reportée, son échéance ne change pas (le dire, jamais la déplacer en silence) */}
+          {echeance?.ton === 'alerte' ? <span className="alerte">{echeance.texte}</span> : null}
           {item.moment === 'soir' ? <span>Ce soir</span> : null}
           {item.projet ? <span data-p={item.projet.couleur}><i className="point" /><span className="projet-nom">{item.projet.nom}</span></span> : null}
         </div>
@@ -224,12 +226,12 @@ function Corps({ donnees, choix, enLigne, aujourdhui, fixer, constat, repondreCo
           <div role="list">
             {restes.map((item) => (
               <Reste key={`${item.type}:${item.id}`} item={item} jourReport={jourReport} minimum={aujourdhui}
-                choix={choix[item.id] ?? { choix: REPORTER }} onChoisir={(c) => fixer(item.id, c)} jourBilan={donnees.jour}
+                choix={choix[item.id] ?? { choix: REPORTER }} onChoisir={(c) => fixer(item.id, c)} aujourdhui={aujourdhui}
                 faite={faites.has(item.id)} onTerminer={terminer} enLigne={enLigne && !lecture} />
             ))}
             {aTrancher.map((item) => (
               <Reste key={`${item.type}:${item.id}`} item={item} aTrancher jourReport={jourReport} minimum={aujourdhui}
-                choix={choix[item.id] ?? { choix: null }} onChoisir={(c) => fixer(item.id, c)} jourBilan={donnees.jour}
+                choix={choix[item.id] ?? { choix: null }} onChoisir={(c) => fixer(item.id, c)} aujourdhui={aujourdhui}
                 faite={faites.has(item.id)} onTerminer={terminer} enLigne={enLigne && !lecture} />
             ))}
           </div>

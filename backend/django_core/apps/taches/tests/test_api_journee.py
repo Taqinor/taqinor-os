@@ -465,6 +465,12 @@ class AujourdhuiTests(_Base):
         groupe = rendu['propose']['suite_par_projet'][0]
         self.assertEqual(set(groupe), set(modele['propose']['suite_par_projet'][0]))
 
+    def test_proposee_en_retard_dit_son_echeance_depassee(self):
+        """C23 : prévue avant, échéance passée : la raison est l'échéance, pas « prévue … »."""
+        self.tache(jour_prevu=jours(-3), echeance=jours(-1))
+        self.assertEqual([item['raison']['texte'] for item in self.get()['propose']['pour_objectif']],
+                         [f'échéance dépassée le {jours(-1):%d/%m}'])
+
     def test_sections_et_mots(self):
         self.scenario()
         rendu = self.get()

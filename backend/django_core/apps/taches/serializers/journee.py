@@ -48,10 +48,11 @@ def nom_du_projet(objet, usage, reglages):
 
 def texte_raison(code, item, nom_projet, J):
     """Raison d'une ligne de Proposé (`RaisonPropose`, textes.md §2.2)."""
-    if code == RaisonPropose.RETARD:
+    if code == RaisonPropose.RETARD and not (item.echeance and item.echeance < J):
         hier = J - timedelta(days=1)
         return 'prévue hier' if item.jour_prevu == hier else f'prévue {format_jour(item.jour_prevu, J)}'
-    if code == RaisonPropose.ECHEANCE_PASSEE:
+    # C23 : une échéance dépassée se dit, même quand la ligne est classée en retard de jour
+    if code in (RaisonPropose.RETARD, RaisonPropose.ECHEANCE_PASSEE):
         return f'échéance dépassée le {_jj_mm(item.echeance)}'
     if code == RaisonPropose.ECHEANCE_PROCHE:
         return f'échéance {format_jour(item.echeance, J)}'
