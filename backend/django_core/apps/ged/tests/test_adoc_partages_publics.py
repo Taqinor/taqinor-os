@@ -650,7 +650,9 @@ class PiecesDUneFicheTests(TestCase):
         directeur = auth(self.compte('Directeur'))
         self.assertEqual(self.demander(auth(self.compte('Commercial'))).status_code, 403)
         self.assertEqual(self.demander(auth(self.voisin)).status_code, 404)
-        self.assertEqual(self.demander(directeur, echeance='2020-01-01').status_code, 400)
+        passee = self.demander(directeur, echeance='2020-01-01')
+        self.assertEqual((passee.status_code, passee.data['detail']),
+                         (409, "Choisissez aujourd'hui ou un jour à venir."))
         ligne = self.demander(directeur).data
         chemin = f"{BASE}pieces/demandes/{ligne['id']}/annuler/"
         # Un autre responsable annule sans lire l'adresse ; un commercial, non.
