@@ -8,7 +8,7 @@
 // l'obtient sur ses seules valeurs tapées. « Calcul en cours » pendant l'appel.
 // Forme : `apps/ventes/contract_samples/conception_lead.json`. Les nombres
 // partent TELS QUE TAPÉS (jamais arrondis, jamais corrigés ici).
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ventesApi from '../../../../api/ventesApi'
 import { estDelaiDepasse } from '../../../../features/calepinage/delaiReseau'
 import { MESSAGE_DELAI_DEPASSE } from '../../../../lib/apiError'
@@ -22,6 +22,14 @@ import { batteryKwhFromLines, classeParRole } from '../../../../features/ventes/
 export const DELAI_APERCU_MS = 500
 //: E7d (M2) — l'échec sans phrase du serveur (5xx, réseau) ; l'écran offre « Réessayer ».
 export const APERCU_INDISPONIBLE = 'Aperçu indisponible — Réessayer'
+/* L93K-1 — deux tailles, deux calculs : « sans batterie » a répondu, celui de l'option batterie tarde ou a échoué. */
+export const AVEC_EN_CALCUL = 'Option avec batterie : calcul en cours…'
+export const AVEC_INDISPONIBLE = 'Option avec batterie pas disponible pour l’instant'
+const phraseAvecIndisponible = (err) => {
+  const detail = err?.response?.data?.detail
+  const raison = estDelaiDepasse(err) ? MESSAGE_DELAI_DEPASSE.split('.')[0] : typeof detail === 'string' ? detail.replace(/\.$/, '') : ''
+  return raison ? `${AVEC_INDISPONIBLE} : ${raison.charAt(0).toLowerCase()}${raison.slice(1)}.` : `${AVEC_INDISPONIBLE}.`
+}
 
 const tape = (v) => (v === null || v === undefined ? '' : String(v).trim())
 
@@ -213,6 +221,8 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
   const [rangee, setRangee] = useState({ lead: null, donnees: null })
   const [apercu, setApercu] = useState({ donnees: null, chargement: false, erreur: null, cle: '' })
   const [essai, setEssai] = useState(0)  // E7d (M2) — « Réessayer » relance le même corps
+  // L93K-1 — les réponses complètes des aperçus imposés de LA clé courante : « Réessayer » ne recalcule que ce qui manque.
+  const recues = useRef({ cle: '', parCorps: new Map() })
 
   useEffect(() => {
     let vivant = true
@@ -251,10 +261,27 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
     const ctrl = new AbortController()
     let minuterie = null
     const demander = async () => {
+      let sansSeule = null // L93K-1 — la réponse « sans batterie » arrivée avant celle de l'option batterie
       try {
         const lu = JSON.parse(cle)
-        const demandes = (Array.isArray(lu) ? lu : [lu])
-          .map((corpsLu) => ventesApi.apercuConception(corpsLu, { signal: ctrl.signal }))
+        if (recues.current.cle !== cle) recues.current = { cle, parCorps: new Map() }
+        const { parCorps } = recues.current
+        const demandes = (Array.isArray(lu) ? lu : [lu]).map((corpsLu) => {
+          const corpsCle = JSON.stringify(corpsLu)
+          if (parCorps.has(corpsCle)) return Promise.resolve({ data: parCorps.get(corpsCle) })
+          const demande = ventesApi.apercuConception(corpsLu, { signal: ctrl.signal })
+          Promise.resolve(demande).then((r) => { if (Array.isArray(lu) && r?.data?.etat === 'complet') parCorps.set(corpsCle, r.data) }, () => {})
+          return demande
+        })
+        if (demandes.length === 2) {
+          // La colonne reçue se montre tout de suite ; l'autre dit qu'elle se calcule (jamais un écran sans chiffre).
+          Promise.resolve(demandes[0]).then((r) => {
+            if (ctrl.signal.aborted || r?.data?.etat !== 'complet') return
+            sansSeule = r.data
+            setApercu((a) => ({ ...a, donnees: sansSeule, cle, porteur: leadId, luA: new Date(), erreur: null, delai: false,
+              avecAbsente: { cle, enCours: true, message: AVEC_EN_CALCUL } }))
+          }, () => {})
+        }
         // L93F-21 — le refus d'une option est dit dès qu'il arrive : attendre l'autre le remplaçait par son délai dépassé.
         const refus = new Promise((resoudre) => {
           demandes.forEach((d) => Promise.resolve(d).then((r) => { if (r?.data?.etat === 'refus') resoudre([r]) }, () => {}))
@@ -268,6 +295,12 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
         }
       } catch (err) {
         if (ctrl.signal.aborted) return
+        if (sansSeule) {
+          // L93K-1 — seul le calcul de l'option batterie a échoué : la colonne reçue reste, l'autre dit pourquoi.
+          setApercu((a) => ({ ...a, donnees: sansSeule, cle, porteur: leadId, chargement: false, erreur: null, delai: false,
+            avecAbsente: { cle, enCours: false, message: phraseAvecIndisponible(err) } }))
+          return
+        }
         if (estDelaiDepasse(err)) {
           // La dernière réponse réussie (et sa clé) reste ; celle d'un autre lead n'est jamais reprise.
           setApercu((a) => ({ ...a, donnees: a.porteur === leadId ? a.donnees : null, chargement: false, champ: null,
@@ -295,6 +328,7 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
   const retard = echec && Boolean(apercu.delai)
   const refuse = echec && !retard
   const conception = refuse ? null : (apercu.donnees ?? servie)
+  const avecAbsente = !echec && Boolean(cle) && apercu.cle === cle && apercu.avecAbsente?.cle === cle ? apercu.avecAbsente : null
   return {
     conception, servie, chargement: apercu.chargement,
     // L93F-18 — la réponse affichée porte d'autres panneaux que les lignes, celle des lignes n'est pas encore là :
@@ -307,6 +341,11 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
     delai: retard,
     erreur: apercu.erreur, champErreur: refuse ? (apercu.champ || null) : null, compteImpose: Boolean(impose),
     reessayer: echec ? () => setEssai((n) => n + 1) : null,
+    // L93K-1 — `{ enCours, message }` : l'option batterie n'est pas (encore) servie, la conception ne porte que « sans ».
+    // `reessayer` à part de celui d'un échec complet : ses lecteurs (composition, dimensionnement) y lisent un moteur en panne.
+    avecAbsente: avecAbsente
+      ? { enCours: avecAbsente.enCours, message: avecAbsente.message, reessayer: avecAbsente.enCours ? null : () => setEssai((n) => n + 1) }
+      : null,
     cleCourante: cle || (surRangee ? 'rangee' : null),
     cleServie: apercu.donnees ? apercu.cle : (surRangee ? 'rangee' : null),
     cleErreur: apercu.erreur ? apercu.cleErreur : null,
