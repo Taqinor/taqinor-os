@@ -493,7 +493,7 @@ describe('TCH76 — gestes optimistes', () => {
     const { jour } = donnees()
     fireEvent.change(within(feuille).getByLabelText('Quand relancer ?'), { target: { value: jour } })
     await userEvent.click(within(feuille).getByRole('button', { name: 'En attente' }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/attendre/', { en_attente_de: 'Lydec', relancer_le: jour, lock_version: 1 }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/attendre/', { en_attente_de: 'Lydec', relancer_le: jour, lock_version: 1 }, { erreurSousLeChamp: true }))
     const prevu = () => [...document.querySelectorAll('.section')].find((s) => s.textContent.startsWith('Prévu'))
     expect(prevu().querySelector('[data-ligne="tache:42"]')).toBeNull()
     expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('En attente de : Lydec')
