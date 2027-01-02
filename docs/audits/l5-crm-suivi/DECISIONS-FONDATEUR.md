@@ -77,3 +77,6 @@ Une ligne de la file porte 54 clés dont 53 lues par l'écran : rien à retirer.
 ### D-SUIVI-34, précisions du 02/01 (réversibles)
 - La règle vaut aussi pour un report à plus de sept jours (mise en veille par le bouton « Reporter ») : pas de date convenue (commit 04ad0f6fd0). La réponse « Plus tard » donnée par le client reste une promesse.
 - Effet accepté : une étape seulement reportée peut passer derrière un signal (la règle ACVI42 ne protège qu'un rappel convenu avec le client). Figé par un test.
+
+### D-SUIVI-35 (02/01, prise sans question, réversible) — « À rappeler le… » au milieu du plan
+Le défaut existait déjà sur main : la date choisie n'était pas écrite comme promesse. Corrigé (584fb148ee) : la promesse est écrite sur l'étape qui porte le rappel et la ligne passe dans « Le client nous attend » à l'heure dite. Règle gardée telle quelle : au milieu du plan, la date va sur l'étape SUIVANTE du suivi quel que soit son canal (elle peut être un message WhatsApp, pas un appel) ; un appel « Rappeler le client — rappel convenu » n'est posé que si l'étape était la dernière du plan. Poser un appel partout changerait la table du parcours, ses phrases et le guide imprimé : à décider par le fondateur, lot à part.
