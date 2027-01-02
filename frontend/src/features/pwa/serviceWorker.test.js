@@ -1,4 +1,6 @@
-import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from 'vitest'
+import notificationsApi from '../../api/notificationsApi'
+import { retirerTraitees } from './retirerTraitees'
 
 /* AERR123 — une décision d'approbation prise depuis la notification push
    (`decider-push`) qui échoue (401 jeton expiré, réseau) n'était JAMAIS dite :
@@ -6,6 +8,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vites
    la notification était déjà fermée. Le vrai `src/sw.js` est chargé avec les
    modules workbox bouchonnés et un `self` simulé. */
 
+vi.mock('../../api/notificationsApi', () => ({ default: { encoreDues: vi.fn() } }))
 vi.mock('workbox-precaching', () => ({
   precacheAndRoute: vi.fn(), cleanupOutdatedCaches: vi.fn(), matchPrecache: vi.fn(),
 }))
@@ -41,6 +44,24 @@ async function approuver() {
   await Promise.all(attentes)
 }
 
+describe('sw.js — essai depuis les réglages (NT-43)', () => {
+  const recevoir = async (corps) => {
+    const attentes = []
+    ecouteurs.push({ data: { json: () => corps }, waitUntil: (p) => attentes.push(p) })
+    await Promise.all(attentes)
+  }
+  it('dit à la page qu’il est arrivé, une fois affiché ; une vraie notification ne dit rien', async () => {
+    const page = { postMessage: vi.fn() }
+    self.clients.matchAll.mockResolvedValue([page])
+    await recevoir({ title: 'Ticket confié' })
+    expect(page.postMessage).not.toHaveBeenCalled()
+    await recevoir({ title: 'Essai de notification', essai: true })
+    expect(showNotification).toHaveBeenCalledTimes(2)
+    expect(page.postMessage).toHaveBeenCalledWith({ type: 'ESSAI_ARRIVE' })
+    self.clients.matchAll.mockResolvedValue([])
+  })
+})
+
 describe('sw.js — decider-push (AERR123)', () => {
   it('decider-push 401 : notification d’échec vers /approbations', async () => {
     fetchMock.mockResolvedValueOnce({ ok: false, status: 401 })
@@ -63,5 +84,33 @@ describe('sw.js — decider-push (AERR123)', () => {
     await approuver()
     expect(showNotification).toHaveBeenCalledTimes(1)
     expect(showNotification.mock.calls[0][0]).toBe('Décision non enregistrée')
+  })
+})
+
+describe('retirer du téléphone ce qui est traité', () => {
+  const affiche = (id) => ({ data: { id }, close: vi.fn() })
+  const poser = (liste) => vi.stubGlobal('navigator', {
+    serviceWorker: { getRegistration: () => Promise.resolve({ getNotifications: () => Promise.resolve(liste) }) },
+  })
+  afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks() })
+
+  it('retire de l’appareil ce qui est traité, garde ce qui attend', async () => {
+    const [traitee, due] = [affiche(1), affiche(2)]
+    poser([traitee, due])
+    notificationsApi.encoreDues.mockResolvedValue({ data: { ids: [2] } })
+    await retirerTraitees()
+    expect(traitee.close).toHaveBeenCalled()
+    expect(due.close).not.toHaveBeenCalled()
+  })
+
+  it('sans notification affichée, aucune requête ; sur une panne, rien ne part', async () => {
+    poser([])
+    await retirerTraitees()
+    expect(notificationsApi.encoreDues).not.toHaveBeenCalled()
+    const reste = affiche(3)
+    poser([reste])
+    notificationsApi.encoreDues.mockRejectedValue(new Error('réseau'))
+    await retirerTraitees()
+    expect(reste.close).not.toHaveBeenCalled()
   })
 })

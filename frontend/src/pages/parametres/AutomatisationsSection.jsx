@@ -19,6 +19,8 @@ import {
   Card, CardContent, Input, Textarea, Button, IconButton, Badge, Spinner,
   EmptyState, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
+import useDroitsReglages from './useDroitsReglages'
+import { PhraseLectureSeule } from './SectionEnregistrement'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { SectionTitle, CarteSection } from './peComponents'
 import { BoutonSupprimerLigne } from './EtatsSection'
@@ -199,6 +201,9 @@ export default function AutomatisationsSection() {
   const [runs, setRuns] = useState([])
   const [approvals, setApprovals] = useState([])
   const accesSeuil = useAccesMontant()
+  // TP-42 — règles, modèles, IA et webhooks : administrateur ; approuver ou
+  // rejeter : palier responsable.
+  const { admin, decideur, reglages } = useDroitsReglages()
   const [loading, setLoading] = useState(true)
   // FG3 — modèles prédéfinis.
   const [templates, setTemplates] = useState([])
@@ -365,6 +370,7 @@ export default function AutomatisationsSection() {
             {' '}<code>{'{"stage": "SIGNED"}'}</code> ou{' '}
             <code>{'{"field": "priorite", "value": "haute"}'}</code>.
           </p>
+          {!admin && reglages && <PhraseLectureSeule />}
 
           <div className="flex flex-col gap-3">
             {rules.length === 0 && (
@@ -383,190 +389,204 @@ export default function AutomatisationsSection() {
                     <Badge tone="warning">Approbation requise</Badge>
                   )}
                   <div className="ml-auto flex items-center gap-1">
-                    <Button type="button" size="sm"
-                      variant={r.enabled ? 'success' : 'secondary'}
-                      title={r.enabled ? 'Désactiver' : 'Activer'}
-                      onClick={() => toggle(r)}>
-                      {r.enabled ? 'Activée' : 'Désactivée'}
-                    </Button>
-                    <BoutonSupprimerLigne label="Supprimer la règle"
-                      onClick={() => delRule(r)} />
+                    {admin ? (
+                      <>
+                        <Button type="button" size="sm"
+                          variant={r.enabled ? 'success' : 'secondary'}
+                          title={r.enabled ? 'Désactiver' : 'Activer'}
+                          onClick={() => toggle(r)}>
+                          {r.enabled ? 'Activée' : 'Désactivée'}
+                        </Button>
+                        <BoutonSupprimerLigne label="Supprimer la règle"
+                          onClick={() => delRule(r)} />
+                      </>
+                    ) : (
+                      <Badge tone={r.enabled ? 'success' : 'neutral'}>
+                        {r.enabled ? 'Activée' : 'Désactivée'}
+                      </Badge>
+                    )}
                   </div>
                 </div>
               </div>
             ))}
           </div>
 
-          {/* ── XPLT18 : Générer une règle (IA) — propose→confirme ── */}
-          <div className="mt-2">
-            <Button type="button" size="sm" variant="outline"
-              onClick={() => setShowAiDraft((v) => !v)}>
-              <Sparkles className="size-4" aria-hidden="true" />
-              Générer une règle (IA)
-            </Button>
-            {showAiDraft && (
-              <div className="mt-2 rounded-lg border border-border bg-muted/30 p-3">
-                <p className="mb-2 text-xs text-muted-foreground">
-                  Décrivez la règle souhaitée et choisissez son déclencheur/action
-                  dans le catalogue existant. La règle proposée est TOUJOURS créée
-                  <strong> désactivée</strong> : confirmez-la en l'activant dans la
-                  liste ci-dessus, après relecture.
-                </p>
-                <Input className="w-full" placeholder="Décrivez la règle (ex. « Relancer 2 jours après un devis accepté »)"
-                  value={aiDraft.nom}
-                  onChange={(e) => setAiDraft((d) => ({ ...d, nom: e.target.value }))} />
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <div className="min-w-[180px] flex-1">
-                    <Select value={aiDraft.trigger_type}
-                      onValueChange={(v) => setAiDraft((d) => ({ ...d, trigger_type: v }))}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {TRIGGERS_PROPOSES.map((t) => (
-                          <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="min-w-[180px] flex-1">
-                    <Select value={aiDraft.action_type}
-                      onValueChange={(v) => setAiDraft((d) => ({ ...d, action_type: v }))}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {ACTIONS.map((a) => (
-                          <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <Textarea className="min-w-[160px] flex-1 font-mono text-xs" rows={2}
-                    placeholder='Config déclencheur (JSON, optionnel)'
-                    value={aiDraft.trigger_config}
-                    onChange={(e) => setAiDraft((d) => ({ ...d, trigger_config: e.target.value }))} />
-                  <Textarea className="min-w-[160px] flex-1 font-mono text-xs" rows={2}
-                    placeholder='Config action (JSON, optionnel)'
-                    value={aiDraft.action_config}
-                    onChange={(e) => setAiDraft((d) => ({ ...d, action_config: e.target.value }))} />
-                </div>
-                {aiDraftError && (
-                  <p className="mt-1.5 text-xs text-destructive">{aiDraftError}</p>
-                )}
-                {aiDraftResult && (
-                  <p className="mt-1.5 text-xs text-success">
-                    Brouillon « {aiDraftResult.nom} » créé, désactivé — activez-le
-                    dans la liste ci-dessus pour le confirmer.
-                  </p>
-                )}
-                <div className="mt-1.5 flex items-center gap-2">
-                  <Button type="button" onClick={proposeAiDraft} disabled={aiDraftBusy}>
-                    {aiDraftBusy ? 'Génération…' : 'Proposer le brouillon'}
-                  </Button>
-                  <Button type="button" variant="outline" onClick={resetAiDraft} disabled={aiDraftBusy}>
-                    Réinitialiser
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* ── FG3 : Créer depuis un modèle ── */}
-          {templates.length > 0 && (
+          {admin && (
+            <>
+            {/* ── XPLT18 : Générer une règle (IA) — propose→confirme ── */}
             <div className="mt-2">
               <Button type="button" size="sm" variant="outline"
-                onClick={() => setShowTemplates((v) => !v)}>
-                <Wand2 className="size-4" aria-hidden="true" />
-                Créer depuis un modèle
+                onClick={() => setShowAiDraft((v) => !v)}>
+                <Sparkles className="size-4" aria-hidden="true" />
+                Générer une règle (IA)
               </Button>
-              {showTemplates && (
-                <div className="mt-2 rounded-lg border border-border bg-muted/30 p-2">
-                  <p className="mb-1.5 text-xs text-muted-foreground">
-                    Sélectionnez un modèle pour préremplir le formulaire :
+              {showAiDraft && (
+                <div className="mt-2 rounded-lg border border-border bg-muted/30 p-3">
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Décrivez la règle souhaitée et choisissez son déclencheur/action
+                    dans le catalogue existant. La règle proposée est TOUJOURS créée
+                    <strong> désactivée</strong> : confirmez-la en l'activant dans la
+                    liste ci-dessus, après relecture.
                   </p>
-                  <div className="flex flex-col gap-1.5">
-                    {templates.map((tpl) => (
-                      <button key={tpl.id} type="button"
-                        className="group flex flex-col items-start rounded-md border border-border bg-background px-3 py-2 text-left hover:border-primary hover:bg-primary/5 transition-colors"
-                        onClick={() => applyTemplate(tpl)}>
-                        <span className="text-sm font-medium group-hover:text-primary">{tpl.nom}</span>
-                        <span className="text-xs text-muted-foreground">{tpl.description}</span>
-                      </button>
-                    ))}
+                  <Input className="w-full" placeholder="Décrivez la règle (ex. « Relancer 2 jours après un devis accepté »)"
+                    value={aiDraft.nom}
+                    onChange={(e) => setAiDraft((d) => ({ ...d, nom: e.target.value }))} />
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    <div className="min-w-[180px] flex-1">
+                      <Select value={aiDraft.trigger_type}
+                        onValueChange={(v) => setAiDraft((d) => ({ ...d, trigger_type: v }))}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {TRIGGERS_PROPOSES.map((t) => (
+                            <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="min-w-[180px] flex-1">
+                      <Select value={aiDraft.action_type}
+                        onValueChange={(v) => setAiDraft((d) => ({ ...d, action_type: v }))}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {ACTIONS.map((a) => (
+                            <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    <Textarea className="min-w-[160px] flex-1 font-mono text-xs" rows={2}
+                      placeholder='Config déclencheur (JSON, optionnel)'
+                      value={aiDraft.trigger_config}
+                      onChange={(e) => setAiDraft((d) => ({ ...d, trigger_config: e.target.value }))} />
+                    <Textarea className="min-w-[160px] flex-1 font-mono text-xs" rows={2}
+                      placeholder='Config action (JSON, optionnel)'
+                      value={aiDraft.action_config}
+                      onChange={(e) => setAiDraft((d) => ({ ...d, action_config: e.target.value }))} />
+                  </div>
+                  {aiDraftError && (
+                    <p className="mt-1.5 text-xs text-destructive">{aiDraftError}</p>
+                  )}
+                  {aiDraftResult && (
+                    <p className="mt-1.5 text-xs text-success">
+                      Brouillon « {aiDraftResult.nom} » créé, désactivé — activez-le
+                      dans la liste ci-dessus pour le confirmer.
+                    </p>
+                  )}
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <Button type="button" onClick={proposeAiDraft} disabled={aiDraftBusy}>
+                      {aiDraftBusy ? 'Génération…' : 'Proposer le brouillon'}
+                    </Button>
+                    <Button type="button" variant="outline" onClick={resetAiDraft} disabled={aiDraftBusy}>
+                      Réinitialiser
+                    </Button>
                   </div>
                 </div>
               )}
             </div>
-          )}
 
-          {/* ── Ajout d'une règle ── */}
-          <div className="mt-3 rounded-lg border border-dashed border-border p-3">
-            <div className="flex flex-wrap gap-1.5">
-              <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Nom de la règle"
-                value={draft.nom} onChange={(e) => setDraft((d) => ({ ...d, nom: e.target.value }))} />
-            </div>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              <div className="min-w-[180px] flex-1">
-                <Select value={draft.trigger_type}
-                  onValueChange={(v) => setDraft((d) => ({ ...d, trigger_type: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {TRIGGERS_PROPOSES.map((t) => (
-                      <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="min-w-[180px] flex-1">
-                <Select value={draft.action_type}
-                  onValueChange={(v) => setDraft((d) => ({ ...d, action_type: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {ACTIONS.map((a) => (
-                      <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              <Textarea className="min-w-[160px] flex-1 font-mono text-xs" rows={2}
-                placeholder='Config déclencheur (JSON, ex. {"stage": "SIGNED"})'
-                value={draft.trigger_config}
-                onChange={(e) => setDraft((d) => ({ ...d, trigger_config: e.target.value }))} />
-              <div className="min-w-[160px] flex-1">
-                <Textarea className="w-full font-mono text-xs" rows={2}
-                  placeholder='Config action (JSON, ex. {"body": "..."} )'
-                  aria-invalid={erreursAjout.action_config ? true : undefined}
-                  value={draft.action_config}
-                  onChange={(e) => {
-                    setDraft((d) => ({ ...d, action_config: e.target.value }))
-                    clearField('action_config')
-                  }} />
-                {erreursAjout.action_config && (
-                  <p role="alert" className="mt-1 text-xs text-destructive">{erreursAjout.action_config}</p>
+            {/* ── FG3 : Créer depuis un modèle ── */}
+            {templates.length > 0 && (
+              <div className="mt-2">
+                <Button type="button" size="sm" variant="outline"
+                  onClick={() => setShowTemplates((v) => !v)}>
+                  <Wand2 className="size-4" aria-hidden="true" />
+                  Créer depuis un modèle
+                </Button>
+                {showTemplates && (
+                  <div className="mt-2 rounded-lg border border-border bg-muted/30 p-2">
+                    <p className="mb-1.5 text-xs text-muted-foreground">
+                      Sélectionnez un modèle pour préremplir le formulaire :
+                    </p>
+                    <div className="flex flex-col gap-1.5">
+                      {templates.map((tpl) => (
+                        <button key={tpl.id} type="button"
+                          className="group flex flex-col items-start rounded-md border border-border bg-background px-3 py-2 text-left hover:border-primary hover:bg-primary/5 transition-colors"
+                          onClick={() => applyTemplate(tpl)}>
+                          <span className="text-sm font-medium group-hover:text-primary">{tpl.nom}</span>
+                          <span className="text-xs text-muted-foreground">{tpl.description}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
+            )}
+            </>
+          )}
+
+          {/* Sans `parametres_modifier`, la page fige déjà ce formulaire. */}
+          {(admin || !reglages) && (
+            <div className="mt-3 rounded-lg border border-dashed border-border p-3">
+              <div className="flex flex-wrap gap-1.5">
+                <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Nom de la règle"
+                  value={draft.nom} onChange={(e) => setDraft((d) => ({ ...d, nom: e.target.value }))} />
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <div className="min-w-[180px] flex-1">
+                  <Select value={draft.trigger_type}
+                    onValueChange={(v) => setDraft((d) => ({ ...d, trigger_type: v }))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {TRIGGERS_PROPOSES.map((t) => (
+                        <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="min-w-[180px] flex-1">
+                  <Select value={draft.action_type}
+                    onValueChange={(v) => setDraft((d) => ({ ...d, action_type: v }))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {ACTIONS.map((a) => (
+                        <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <Textarea className="min-w-[160px] flex-1 font-mono text-xs" rows={2}
+                  placeholder='Config déclencheur (JSON, ex. {"stage": "SIGNED"})'
+                  value={draft.trigger_config}
+                  onChange={(e) => setDraft((d) => ({ ...d, trigger_config: e.target.value }))} />
+                <div className="min-w-[160px] flex-1">
+                  <Textarea className="w-full font-mono text-xs" rows={2}
+                    placeholder='Config action (JSON, ex. {"body": "..."} )'
+                    aria-invalid={erreursAjout.action_config ? true : undefined}
+                    value={draft.action_config}
+                    onChange={(e) => {
+                      setDraft((d) => ({ ...d, action_config: e.target.value }))
+                      clearField('action_config')
+                    }} />
+                  {erreursAjout.action_config && (
+                    <p role="alert" className="mt-1 text-xs text-destructive">{erreursAjout.action_config}</p>
+                  )}
+                </div>
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-1.5 text-sm">
+                  <input type="checkbox" checked={draft.requires_approval}
+                    onChange={(e) => setDraft((d) => ({ ...d, requires_approval: e.target.checked }))} />
+                  Exiger une approbation
+                </label>
+                {draft.requires_approval && accesSeuil === 'reserve' && (
+                  <span className="text-sm text-muted-foreground">Seuil : réservé</span>
+                )}
+                {draft.requires_approval && accesSeuil === 'visible' && (
+                  <Input className="w-[170px]" type="number" step="any"
+                    placeholder="Seuil (ex. remise %)"
+                    value={draft.approval_threshold}
+                    onChange={(e) => setDraft((d) => ({ ...d, approval_threshold: e.target.value }))} />
+                )}
+                <Button type="button" className="ml-auto" onClick={addRule}>
+                  <Plus className="size-4" aria-hidden="true" /> Ajouter la règle
+                </Button>
+              </div>
             </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-1.5 text-sm">
-                <input type="checkbox" checked={draft.requires_approval}
-                  onChange={(e) => setDraft((d) => ({ ...d, requires_approval: e.target.checked }))} />
-                Exiger une approbation
-              </label>
-              {draft.requires_approval && accesSeuil === 'reserve' && (
-                <span className="text-sm text-muted-foreground">Seuil : réservé</span>
-              )}
-              {draft.requires_approval && accesSeuil === 'visible' && (
-                <Input className="w-[170px]" type="number" step="any"
-                  placeholder="Seuil (ex. remise %)"
-                  value={draft.approval_threshold}
-                  onChange={(e) => setDraft((d) => ({ ...d, approval_threshold: e.target.value }))} />
-              )}
-              <Button type="button" className="ml-auto" onClick={addRule}>
-                <Plus className="size-4" aria-hidden="true" /> Ajouter la règle
-              </Button>
-            </div>
-          </div>
+          )}
       </CarteSection>
 
       {/* ── Approbations en attente (N73) ── */}
@@ -586,12 +606,14 @@ export default function AutomatisationsSection() {
                   {a.target_model && (
                     <Badge tone="info">{a.target_model} #{a.target_id}</Badge>
                   )}
-                  <div className="ml-auto flex items-center gap-1">
-                    <Button type="button" size="sm" variant="success"
-                      onClick={() => decide(a, true)}>Approuver</Button>
-                    <Button type="button" size="sm" variant="secondary"
-                      onClick={() => decide(a, false)}>Rejeter</Button>
-                  </div>
+                  {decideur && (
+                    <div className="ml-auto flex items-center gap-1">
+                      <Button type="button" size="sm" variant="success"
+                        onClick={() => decide(a, true)}>Approuver</Button>
+                      <Button type="button" size="sm" variant="secondary"
+                        onClick={() => decide(a, false)}>Rejeter</Button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -628,7 +650,7 @@ export default function AutomatisationsSection() {
       </CarteSection>
 
       {/* WIR61 / XPLT4 — Webhooks entrants tokenisés (par règle webhook_inbound). */}
-      <IncomingWebhookPanel rules={rules} />
+      {admin && <IncomingWebhookPanel rules={rules} />}
     </div>
   )
 }

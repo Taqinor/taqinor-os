@@ -44,30 +44,21 @@ def _deja_notifie_aujourdhui(event_type, link, company):
         return False
 
 
-def _recipients_reappro(company, event_type):
-    """Destinataires de l'alerte ``event_type`` : APAR72 — une règle de routage
-    ACTIVE (Paramètres › Notifications) fait foi ; sinon les managers INTERNES
-    actifs (palier du rôle, APAR21). ASOC30 : plus de repli « tous les
-    actifs » — un compte portail n'est jamais destinataire."""
-    from apps.notifications.services import resolve_recipients
-    return list(resolve_recipients(company, event_type))
-
-
 @shared_task(name='stock.recompute_reordering')
 def recompute_reordering_task():
     """ZSTK1 — pour CHAQUE société, calcule les produits sous seuil effectif
     (réutilise `apps.stock.selectors.a_reapprovisionner`/
     `apps.stock.services.produits_a_reapprovisionner` — jamais de logique
     dupliquée) et notifie best-effort (« N références à réapprovisionner »).
-    Idempotent : une seule notification par jour par société. Renvoie un dict
-    {company_id: nb_produits_notifies} (0 = aucun produit sous seuil, ou déjà
-    notifié aujourd'hui)."""
+    NT-26 : une alerte quand une référence passe sous son seuil, puis plus rien
+    tant qu'elle y reste. Renvoie un dict {company_id: nb_produits_notifies}
+    (0 = aucun produit sous seuil, ou aucun nouveau)."""
     from authentication.selectors import active_companies
     from apps.stock.services import produits_a_reapprovisionner
-    from apps.notifications.services import notify_many
+    from apps.notifications.etats import alerter_etat
+    from apps.notifications.gabarit import sous_le_seuil
     from apps.notifications.types_evenements import EventType
 
-    today = timezone.localdate()
     result = {}
     for company in active_companies():  # AUD415/SCA19 — pas les suspendus
         try:
@@ -77,23 +68,17 @@ def recompute_reordering_task():
                 'stock.recompute_reordering: échec calcul société %s',
                 company.id, exc_info=True)
             continue
-        if not besoins:
-            result[company.id] = 0
-            continue
-        link = f'stock-reappro-{company.id}-{today.isoformat()}'
-        if _deja_notifie_aujourdhui(EventType.STOCK_LOW, link, company):
-            result[company.id] = 0
-            continue
-        recipients = _recipients_reappro(company, EventType.STOCK_LOW)
+        objet, phrase = sous_le_seuil(besoins) if besoins else ('', '')
         noms = ', '.join(b['nom'] for b in besoins[:10])
         suffixe = '…' if len(besoins) > 10 else ''
         try:
-            notify_many(
-                recipients, EventType.STOCK_LOW,
+            parti = alerter_etat(
+                company, EventType.STOCK_LOW, 'reappro',
+                [b['produit_id'] for b in besoins],
                 title=f'{len(besoins)} référence(s) à réapprovisionner',
                 body=f'Sous le seuil effectif : {noms}{suffixe}.',
-                link=link, company=company)
-            result[company.id] = len(besoins)
+                link=f'stock-reappro-{company.id}', objet=objet, phrase=phrase)
+            result[company.id] = len(besoins) if parti else 0
         except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
             logger.warning(
                 'stock.recompute_reordering: notification échouée société %s',
@@ -304,7 +289,6 @@ def alerter_surcapacite_zones_task(seuil_pct=None):
     from authentication.selectors import active_companies
     from .selectors_entrepot import zones_en_surcapacite
 
-    today = timezone.localdate()
     result = {}
     for company in active_companies():  # AUD415/SCA19 — pas les suspendus
         try:
@@ -314,16 +298,9 @@ def alerter_surcapacite_zones_task(seuil_pct=None):
                 'stock.alerter_surcapacite_zones: échec calcul société %s',
                 company.id, exc_info=True)
             continue
-        if not zones:
-            result[company.id] = 0
-            continue
-        link = f'stock-surcapacite-{company.id}-{today.isoformat()}'
-        if _deja_notifie_aujourdhui('stock_low', link, company):
-            result[company.id] = 0
-            continue
         try:
+            from apps.notifications.etats import alerter_etat
             from apps.notifications.types_evenements import EventType
-            from apps.notifications.services import notify_many
             noms = ', '.join(
                 f"{z['zone']} ({z['taux_pct']} %)" for z in zones[:10])
             suffixe = '…' if len(zones) > 10 else ''
@@ -331,13 +308,13 @@ def alerter_surcapacite_zones_task(seuil_pct=None):
             # cette lane : on EMPRUNTE la famille d'alerte stock existante
             # plutôt que d'écrire une valeur non déclarée dans le TextChoices
             # (le libellé de la notification, lui, est sans ambiguïté).
-            notify_many(
-                _recipients_reappro(company, EventType.STOCK_LOW),
-                EventType.STOCK_LOW,
+            parti = alerter_etat(
+                company, EventType.STOCK_LOW, 'surcapacite',
+                [z['zone'] for z in zones],
                 title=f'{len(zones)} zone(s) entrepôt en sur-capacité',
                 body=f'Seuil de remplissage franchi : {noms}{suffixe}.',
-                link=link, company=company)
-            result[company.id] = len(zones)
+                link=f'stock-surcapacite-{company.id}')
+            result[company.id] = len(zones) if parti else 0
         except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
             logger.warning(
                 'stock.alerter_surcapacite_zones: notification échouée '
@@ -357,7 +334,6 @@ def expiration_alerts_task():
     from apps.parametres.models import CompanyProfile
     from .services import produits_expirant_bientot
 
-    today = timezone.localdate()
     result = {}
     for company in active_companies():  # AUD415/SCA19 — pas les suspendus
         try:
@@ -369,27 +345,20 @@ def expiration_alerts_task():
                 'stock.expiration_alerts: échec calcul société %s',
                 company.id, exc_info=True)
             continue
-        if not expirants:
-            result[company.id] = 0
-            continue
-        link = f'stock-expiration-{company.id}-{today.isoformat()}'
-        if _deja_notifie_aujourdhui('stock_expiration_soon', link, company):
-            result[company.id] = 0
-            continue
         try:
-            from apps.notifications.services import notify_many
+            from apps.notifications.etats import alerter_etat
             from apps.notifications.types_evenements import EventType
-            recipients = _recipients_reappro(
-                company, EventType.STOCK_EXPIRATION_SOON)
             noms = ', '.join(
                 e['produit_nom'] for e in expirants[:10])
             suffixe = '…' if len(expirants) > 10 else ''
-            notify_many(
-                recipients, EventType.STOCK_EXPIRATION_SOON,
+            parti = alerter_etat(
+                company, EventType.STOCK_EXPIRATION_SOON, 'peremption',
+                [f"{e['produit_id']}-{e['date_peremption']}"
+                 for e in expirants],
                 title=f'{len(expirants)} lot(s) bientôt périmé(s)',
                 body=f'Péremption proche : {noms}{suffixe}.',
-                link=link, company=company)
-            result[company.id] = len(expirants)
+                link=f'stock-expiration-{company.id}')
+            result[company.id] = len(expirants) if parti else 0
         except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
             logger.warning(
                 'stock.expiration_alerts: notification échouée société %s',

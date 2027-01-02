@@ -76,9 +76,9 @@ export default function ClientList() {
   const [detailClient, setDetailClient] = useState(null)
   // VX220 — lien profond ?id=<pk> (patron VX79 déjà lu par InstallationsPage.jsx/
   // TicketsPage.jsx) : la palette de commandes (⌘K) ouvre désormais le CLIENT
-  // exact plutôt que la liste. État DÉRIVÉ (aucun effet) — un id absent des
-  // clients chargés reste simplement sans panneau (jamais une page blanche).
-  const { deepItem: deepClient, clearDeepLink } = useDeepLinkId(searchParams, setSearchParams, clients)
+  // exact plutôt que la liste. NT-08 — un client absent des clients chargés
+  // (notification, autre page) est lu par son id.
+  const { deepItem: deepClient, clearDeepLink } = useDeepLinkId(searchParams, setSearchParams, clients, { fetchById: (id) => crmApi.getClient(id), chargement: loading })
   // Panneau ouvert : sélection manuelle OU client ciblé par le lien profond.
   const detailItem = detailClient ?? deepClient
 

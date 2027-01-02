@@ -99,7 +99,7 @@ function ChangelogFeed() {
               const meta = _CHANGELOG_TYPE[e.type] ?? _CHANGELOG_TYPE.feature
               return (
                 <li key={e.id} className="border-b border-border/60 pb-2 last:border-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={meta.tone}>{meta.label}</Badge>
                     <span className="font-medium">{e.titre}</span>
                     {e.version && (
@@ -696,7 +696,7 @@ export default function ApiWebhooksSection() {
               <div key={k.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{k.label}</span>
                     {!k.enabled && <Badge variant="secondary">Révoquée</Badge>}
                     {k.enabled && k.auteur_desactive && <Badge variant="secondary">Coupée : le compte de {k.created_by_nom || 'son auteur'} est désactivé</Badge>}
@@ -784,7 +784,7 @@ export default function ApiWebhooksSection() {
                       {h.target_url} · {(h.events || []).join(', ') || 'aucun évènement'}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Switch checked={h.enabled} onCheckedChange={() => toggleWebhook(h)} />
                     <Button type="button" size="sm" variant="ghost" onClick={() => sendTestPing(h.id)}>
                       <Send className="size-4" /> Ping de test

@@ -42,7 +42,7 @@ def demander_nouveau_lien(token):
         tache = _creer_tache(chantier, _note(interv))
     if tache is not None:
         from apps.notifications.types_evenements import EventType
-        prevenir(tache, chantier, EventType.CLIENT_CONTACT_REQUEST)
+        prevenir(tache, chantier, EventType.CHANTIER_LIEN_DEMANDE)
     return tache
 
 

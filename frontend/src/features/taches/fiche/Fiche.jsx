@@ -7,9 +7,10 @@ import {
 import { frenchError } from '../../../lib/frenchError'
 import {
   ajouterPoint, annulerGeste, classerErreur, creerProjet, lireTache, listerTousLesProjets, marquerEssentiel,
-  modifierPoint, modifierReglages, modifierTache, planifierTache, repeterRappel, retirerPoint, rouvrirTache, terminerTache,
+  modifierPoint, modifierReglages, modifierTache, planifierTache, repeterRappel, retirerPoint, rouvrirTache,
   trancherTache,
 } from '../../../api/tachesApi'
+import { cocherTache } from '../horsligne/captureQueue'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '../../../ui/DropdownMenu'
@@ -292,6 +293,9 @@ const garderLaPlusRecente = (lue) => (avant) => (
   estComplete(avant) && String(avant.id) === String(lue?.id) && (avant.lock_version ?? -1) > (lue?.lock_version ?? -1) ? avant : lue
 )
 
+/** TT-44 — le jour servi vaut tant que le départ du compte (aujourd'hui, ou le jour prévu s'il est après) ne change pas. */
+const departReport = (jourPrevu, aujourdhui) => (jourPrevu && jourPrevu > aujourdhui ? jourPrevu : aujourdhui)
+
 export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), section, focus }) {
   // R3-061 — la fiche s'ouvre sur l'aperçu de la ligne (titre, Quand, projet, priorité, ★, version) : lisible et
   // modifiable à la première image ; notes, check-list et « Plus » ont leur place réservée jusqu'à la lecture
@@ -302,6 +306,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   const [saisie, setSaisie] = useState({})
   const [conflit, setConflit] = useState(null)
   const [avertissements, setAvertissements] = useState([])
+  const [report, setReport] = useState(null) // { id, depart, jour } : « Reporter », tel que le serveur l'a servi
   const [ouvert, setOuvert] = useState('')
   const [projets, setProjets] = useState(null)
   const [questionTitres, setQuestionTitres] = useState(false)
@@ -324,11 +329,20 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
 
   // lecture (et relecture après un « Annuler ») : la réponse n'est gardée que pour la fiche encore ouverte
   const charger = useCallback(() => lireTache(id)
-    .then((r) => { if (courant.current === id) { setTache(garderLaPlusRecente(r.data)); setEchec('') } })
+    .then((r) => {
+      if (courant.current !== id) return
+      setTache(garderLaPlusRecente(r.data)); setEchec('')
+      setReport({ id, depart: departReport(r.data?.jour_prevu, aujourdhui), jour: r.data?.prochain_jour_ouvre ?? null })
+    })
     .catch((err) => { if (courant.current === id) setEchec(classerErreur(err).code === 'introuvable' ? 'Introuvable.' : frenchError(err)) })
-    .finally(() => { if (courant.current === id) setChargement(false) }), [id])
+    .finally(() => { if (courant.current === id) setChargement(false) }), [id, aujourdhui])
 
   useEffect(() => { courant.current = id; charger() }, [id, charger])
+  // TT-44 — le jour prévu a changé au-delà d'aujourd'hui : le jour servi ne vaut plus, on relit (jamais recalculé ici)
+  const depart = departReport(tache?.jour_prevu, aujourdhui)
+  const jourPerime = !!tache && report?.id === id && report.depart !== depart
+  useEffect(() => { if (jourPerime) charger() }, [jourPerime, depart, charger])
+  const jourReport = report?.id === id && !jourPerime ? report.jour : null
   // R2-040 — la fiche fermée (croix, Échap, retour arrière), l'écran se relit une dernière fois
   useEffect(() => () => signalerEcrite(), [])
 
@@ -391,7 +405,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
         erreur(champ, '')
         setConflit(null)
         // R2-040 — l'écran sous la fiche (Aujourd'hui, Agenda, Projet…) se relit : la ligne suit ce qu'on vient de faire
-        signalerEcrite(ecrite)
+        if (!data?.enFile) signalerEcrite(ecrite) // TT-58 : rien à relire sans réseau
         if (relire) { await charger(); return { data, geste: data?.geste_id ?? null } }
         return { data, geste: appliquer(data) }
       } catch (err) {
@@ -417,7 +431,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
 
   const annulable = (message, geste) => proposerAnnuler({
     message,
-    onAnnuler: geste ? async () => { await annulerGeste(geste); signalerEcrite(); await charger() } : undefined,
+    onAnnuler: geste ? async () => { await annulerGeste(geste); setAvertissements([]); signalerEcrite(); await charger() } : undefined,
   })
 
   // Critique serveur n° 7 — un refus au champ (400, ou 409 d'ÉTAT : heure sans échéance, sous-tâche non déplaçable, boucle
@@ -446,8 +460,8 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
     if (r) annulable(`Reportée à ${jourNomme(jour, aujourdhui)}`, r.geste)
   }
   const terminer = async () => {
-    const r = await ecrire(() => terminerTache(id, {}), 'general')
-    if (!r) return
+    const r = await ecrire(() => cocherTache({ ...tache, id }), 'general')
+    if (!r || r.data?.enFile) return
     const suivante = r.data?.suivante?.jour_prevu
     annulable(suivante ? `Faite · prochaine ${jourCourt(suivante, aujourdhui)}` : 'Faite', r.geste)
   }
@@ -499,7 +513,6 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
 
   const fait = tache?.statut === 'fait'
   const rappelEnvoye = (tache?.rappels ?? []).find((r) => r.statut === 'envoye')
-  const lendemain = ajouterJours(tache?.jour_prevu && tache.jour_prevu >= aujourdhui ? tache.jour_prevu : aujourdhui, 1)
   const titre = saisie.titre ?? tache?.titre ?? ''
   const notes = saisie.notes ?? tache?.notes ?? ''
   const points = tache?.elements_checklist ?? []
@@ -720,7 +733,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
                 <SelecteurQuand
                   valeur={{ jour_prevu: tache.jour_prevu, moment: tache.moment, heure_debut: tache.heure_debut, quelque_jour: tache.quelque_jour }}
                   aujourdhui={aujourdhui}
-                  reporterA={lendemain}
+                  reporterA={jourReport}
                   onChoisir={planifier}
                 />
               </div>
@@ -846,9 +859,11 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
         ) : null}
         {tache ? (
           <div className="feuille-pied">
-            <button type="button" className="bouton second accent" onClick={() => reporter(lendemain)}>
-              {`Reporter à ${jourNomme(lendemain, aujourdhui)}`}
-            </button>
+            {jourReport ? (
+              <button type="button" className="bouton second accent" onClick={() => reporter(jourReport)}>
+                {`Reporter à ${jourNomme(jourReport, aujourdhui)}`}
+              </button>
+            ) : null}
             <button type="button" className={fait ? 'bouton second large' : 'bouton fait large'} onClick={fait ? rouvrir : terminer}>
               {fait ? null : <Check className="i i-16" aria-hidden="true" />}
               {fait ? 'Rouvrir' : 'Fait'}

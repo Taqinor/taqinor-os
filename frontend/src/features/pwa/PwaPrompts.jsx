@@ -57,7 +57,8 @@ const abonnerAtelier = (notifier) => {
   obs.observe(document.body, { childList: true, subtree: true })
   return () => obs.disconnect()
 }
-const atelierOuvert = () => !!document.querySelector('.cal-coque, .cal-tel')
+// Et la cloche ouverte, dont il masquerait la dernière ligne (NT-34).
+const atelierOuvert = () => !!document.querySelector('.cal-coque, .cal-tel, .nb-panel')
 
 function eligible() {
   return !isStandalone() && localStorage.getItem(DISMISS_KEY) !== '1'

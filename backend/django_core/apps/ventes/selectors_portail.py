@@ -604,3 +604,10 @@ def pdf_recu_du_client(company, client_id, paiement_id):
         return None
     octets = generate_recu_pdf(paiement)
     return octets, f"Recu_{paiement.numero_recu or 'paiement'}.pdf"
+
+
+def code_signature_actif():
+    """TP-47 — vrai quand signer un devis en ligne demande un code (réglage du
+    serveur, lu par son propriétaire ``domain.cycle_vie``)."""
+    from .domain.cycle_vie import _esign_otp_enabled
+    return _esign_otp_enabled()
