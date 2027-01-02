@@ -940,7 +940,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-appel__coche { display: inline-block; margin-right: 6px; color: var(--ok-texte); vertical-align: -3px; }
 .cs-appel__forme { justify-self: start; }
 /* Étroite : le numéro en haut, les issues en bas, le script défile entre les deux ; rien à faire défiler pour appeler ou noter. */
-.cs-suivi[data-disposition='etroite'] .cs-appel { grid-template-rows: auto minmax(96px, 1fr) auto; max-height: calc(100dvh - var(--appel-hors)); scroll-margin-top: var(--appel-haut); }
+.cs-suivi[data-disposition='etroite'] .cs-appel { margin-top: 8px; grid-template-rows: auto minmax(96px, 1fr) auto; max-height: calc(100dvh - var(--appel-hors)); scroll-margin-top: var(--appel-haut); }
 .cs-suivi[data-disposition='etroite'] { --appel-haut: 8px; --appel-hors: 128px; }
 .cs-suivi[data-disposition='etroite'] .cs-appel > .cs-issues { display: contents; }
 .cs-suivi[data-disposition='etroite'] .cs-appel .cs-issue--composer { order: -1; }

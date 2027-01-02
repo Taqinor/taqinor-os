@@ -395,6 +395,42 @@ const ETATS = [
   ['contrôle', '/crm/cockpit?vue=controle', (page) => expect(page.getByTestId('controle-page')).toBeVisible()],
   ['équipe', '/crm/cockpit-equipe', (page) => expect(page.getByTestId('equipe-jour-total')).toBeVisible()],
 ]
+base.describe('suivi : les cibles au téléphone', () => {
+  base.use(telephone)
+  base.describe.configure({ timeout: 150_000 })
+  base('L5S-177 dans chaque état : 44 px au moins, et 8 px entre deux cibles voisines', async ({ page }) => {
+    const fautes = {}
+    const ouvrir = (page) => premiere(page).locator('.cs-ligne__phrase').click()
+    const deplier = (nom) => (page) => page.locator('.cs-etages').getByRole('button', { name: nom }).click()
+    const AU_TELEPHONE = [
+      ['menu « ⋯ »', '/crm/relances', (page) => premiere(page).locator('.cs-plus__bouton').click(), '.cs-plus__feuille'],
+      ['pendant l’appel', '/crm/relances', async (page) => {
+        await ouvrir(page)
+        await premiere(page).getByRole('button', { name: /Script d/ }).click()
+        await expect(page.getByTestId('issues-appel')).toBeVisible()
+      }],
+      ['« Fait », toutes les réponses', '/crm/relances', async (page) => {
+        await premiere(page).locator('.cs-geste[data-code="repondu"]').click()
+        await page.getByRole('button', { name: 'Autre réponse' }).click()
+      }],
+      ['pas ouvert', '/crm/relances', (page) => page.locator('.cs-file .cs-geste[data-code="sansreponse"]').first().click()],
+      ['contrôle déplié', '/crm/cockpit', deplier(/Contrôle/)],
+      ['équipe dépliée', '/crm/cockpit', deplier(/Équipe/)],
+    ]
+    for (const [etat, chemin, geste, zone = '.cs-coque'] of [...ETATS, ...AU_TELEPHONE]) {
+      await simulerSuivi(page)
+      await page.goto(chemin)
+      await expect(page.locator('.cs-coque')).toBeVisible()
+      await geste?.(page)
+      await posee(page)
+      const vu = await ciblesFautives(page, zone)
+      expect(vu.nombre, `${etat} : cibles jugées`).toBeGreaterThan(2)
+      if (vu.fautes.length) fautes[etat] = vu.fautes
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+    }
+    expect(fautes).toEqual({})
+  })
+})
 const choisirTheme = (page, theme) => page.addInitScript((t) => localStorage.setItem('taqinor-theme', t), theme)
 async function posee(page) {
   await page.waitForLoadState('networkidle')
