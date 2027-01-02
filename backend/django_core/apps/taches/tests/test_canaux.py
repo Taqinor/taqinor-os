@@ -144,7 +144,7 @@ class CanauxTests(_Canaux):
         ReglagesRythme.objects.filter(proprietaire=self.karim).update(titres_notifications=False)
         self.sonner()
         self.assertEqual(self.de_karim().count(), 1)
-        self.assertFalse(porte([(n.title, n.body, n.phrase, n.objet) for n in self.de_karim()]))
+        self.assertFalse(porte([(n.title, n.body, n.objet) for n in self.de_karim()]))
 
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
     def test_les_recapitulatifs_du_matin_et_de_la_semaine(self):

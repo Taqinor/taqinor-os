@@ -174,6 +174,28 @@ class BalayageTests(TestCase):
         self.assertNotIn('Canari', notification.title + notification.body)
         self.assertEqual(notification.body, "C'est l'heure : 1 tâche à 15 h.")
 
+    def test_pt10_la_cloche_nomme_la_tache_le_push_jamais(self):
+        """Décision du fondateur (02/01/2027) : `phrase` (cloche) nomme la tâche ; `title`/`body` (push, e-mail) non."""
+        self.rappel(15, 0, tache=fabriques.tache(self.u1, titre=CANARI, jour_prevu=J))
+        self.rappel(15, 5, tache=fabriques.tache(self.u1, titre='Canari-Secret', jour_prevu=J, confidentiel=True))
+        with mock.patch('apps.notifications.services._dispatch_webpush', return_value=1) as push, \
+                self.captureOnCommitCallbacks(execute=True):
+            balayage.executer(a(15, 0))
+            balayage.executer(a(15, 5))
+        ordinaire, secrete = self.notifications(EventType.TACHES_RAPPEL).order_by('pk')
+        self.assertEqual(ordinaire.phrase, f'« {CANARI} » · 15 h')
+        self.assertEqual(secrete.phrase, '')
+        self.assertNotIn('Canari', ordinaire.title + ordinaire.body + secrete.title + secrete.body)
+        self.assertGreaterEqual(push.call_count, 2)
+        self.assertNotIn('Canari', repr(push.call_args_list))
+
+    def test_pt10_le_message_du_matin_aussi(self):
+        fabriques.tache(self.u1, titre=CANARI, jour_prevu=J)
+        balayage.executer(a(8, 30))
+        matin = self.notifications(EventType.TACHES_PLAN_DU_JOUR).get()
+        self.assertIn(f'En tête : « {CANARI} ».', matin.phrase)
+        self.assertNotIn('Canari', matin.title + matin.body)
+
     def test_titre_seulement_si_demande_et_jamais_pour_une_confidentielle(self):
         self.reglages.titres_notifications = True
         self.reglages.save(update_fields=['titres_notifications'])

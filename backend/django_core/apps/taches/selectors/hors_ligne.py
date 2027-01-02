@@ -24,7 +24,9 @@ def details_hors_ligne(user, jour, *, assistant=False):
         Q(jour_prevu__lte=demain) | Q(echeance__lte=demain) | Exists(gardee), statut__in=OUVERTES,
     ).filter(~Q(notes='') | Exists(points))
     if assistant:
-        taches = taches.exclude(confidentiel=True)
+        # l'héritage de `confidentialite.est_confidentielle`, en base
+        taches = (taches.exclude(confidentiel=True).exclude(projet__confidentiel=True)
+                  .exclude(parent__confidentiel=True).exclude(parent__projet__confidentiel=True))
     taches = taches.order_by('-jour_prevu', 'pk').values_list('pk', 'notes')[:MAX_TACHES]
     rendu = {pk: {'id': pk, 'notes': notes, 'elements_checklist': []} for pk, notes in taches}
     for tache_id, pk, libelle, fait in (ElementChecklist.objects.filter(tache_id__in=rendu).order_by('rang', 'pk')

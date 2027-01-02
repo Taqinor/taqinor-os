@@ -621,7 +621,7 @@ Bandeau de l'Agenda en cas d'échec : « « {libellé} » : {texte de l'état} �
 
 Titre du push : `plan_matin` « Aujourd'hui » · `relance` « Message de {heure} » · `bilan_soir` « Bilan du soir » ·
 `revue_semaine` « Revue de la semaine » · rappel « Rappel » · test « Test des notifications ». Rotation :
-`variante(J.toordinal())`. **Par défaut, aucun titre de tâche** ; « avec titres » seulement si `titres_notifications`
+`variante(J.toordinal())`. **Par défaut, aucun titre de tâche dans le push** (la cloche, elle, lit la phrase « avec titres » : champ `phrase`, PT-10) ; « avec titres » seulement si `titres_notifications`
 ET tâche (et projet) non confidentiels. Liens : matin et Message de 15 h → Aujourd'hui (la carte du moment porte
 Garder ou Alléger) ; bilan → Aujourd'hui avec le bilan ouvert (`?ouvrir=bilan`) ; revue → `/taches/revue` ; rappel → sa
 fiche ; test → Mon iPhone. Coupe-circuit allumé : aucune notification de Tâches. Un rendez-vous externe n'est jamais
@@ -872,7 +872,8 @@ Sans objectif} · objectif {nb} ({source}) · {faites} sur {objectif} » ; « Pr
 >
 > **Qui peut quand même tout lire.** Les personnes qui ont accès au serveur, à la base de données ou aux sauvegardes ;
 > un export complet des données de la société ; un compte super-administrateur ; le support quand il agit en ton
-> nom. Si tes collègues utilisent aussi Tâches, « les personnes qui ont accès au serveur » comprennent le dirigeant de
+> nom ; un Administrateur, qui peut réinitialiser ton mot de passe et se connecter à ta place (c'est noté au journal et
+> tu en es prévenu). Si tes collègues utilisent aussi Tâches, « les personnes qui ont accès au serveur » comprennent le dirigeant de
 > la société et les outils de maintenance qu'il emploie. « Confidentielle » cache une tâche, elle ne la chiffre pas.
 >
 > **Le Copilote.** À chaque échange, le service d'intelligence artificielle qui fait parler le Copilote (Anthropic
@@ -884,7 +885,8 @@ Sans objectif} · objectif {nb} ({source}) · {faites} sur {objectif} » ; « Pr
 > d'un 👎 reste lisible par eux. Les quatre demandes prêtes, elles, ne passent pas par ce service.
 >
 > **Les notifications.** Chaque message et chaque rappel de Tâches laisse aussi une ligne dans la cloche des
-> notifications de l'ERP : des nombres, les titres seulement si tu les as activés.
+> notifications de l'ERP : elle nomme la tâche, sauf si elle est confidentielle. L'écran verrouillé de ton téléphone ne
+> montre que des nombres, sauf si tu as activé les titres ; jamais d'e-mail.
 >
 > **Ton iPhone.** L'adresse du calendrier vaut une clé : elle se retrouve dans les journaux du serveur, l'historique
 > de Safari et iCloud si tu t'abonnes par iCloud ; les titres y sont visibles, comme sur la tuile. Le raccourci Siri
@@ -898,7 +900,8 @@ Sans objectif} · objectif {nb} ({source}) · {faites} sur {objectif} » ; « Pr
 > et lit tes rendez-vous sans les enregistrer.
 >
 > **Ce qui ne s'efface pas.** « Tout effacer » ne touche ni les journaux du serveur, ni les sauvegardes, ni tes autres
-> appareils ; sur cet appareil, les gestes en attente et la journée gardée sont effacés aussi.
+> appareils ; sur cet appareil, les gestes en attente et la journée gardée, avec ses notes et ses check-lists, sont
+> effacés aussi.
 >
 > **Plusieurs sociétés.** Changer de société change d'espace de tâches ; ta conversation avec le Copilote, elle, te
 > suit d'une société à l'autre. Les jours suivent l'heure du Maroc, même en voyage.

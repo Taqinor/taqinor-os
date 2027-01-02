@@ -1151,7 +1151,8 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
 - **Idempotence** : sollicitation = `get_or_create` du marqueur `IncitationCoach` (unicité `taches_incit_uniq`) +
   `notify` dans la même transaction ; rappel = `UPDATE … WHERE statut='en_attente'` (1 ligne = à moi) puis `notify`
   dans la même transaction. Rejouer le balayage n'envoie rien de plus.
-- **Corps** : des comptes (`textes.md` §3) ; titres seulement si `titres_notifications` ET non confidentielle ; le
+- **Corps** : des comptes (`textes.md` §3) ; titres seulement si `titres_notifications` ET non confidentielle. La cloche
+  nomme toujours une tâche non confidentielle (`notify(phrase=…)`, PT-10), jamais le push ni l'e-mail. Le
   matin ne compte que les tâches du jour (A14-B1) ; `badge` = `compter_journee()` à l'envoi.
 
 ## 8. La confidentialité — `apps/taches/confidentialite.py`
