@@ -30,6 +30,17 @@ def _ouverture(company, jour):
         company, debut).prochaine_ouverture.astimezone(_CASABLANCA)
 
 
+def a_l_heure_demandee(ligne, maintenant):
+    """Une ligne reportée sonne à l'heure que la personne a demandée, sauf si
+    ce jour est devenu férié depuis ou si le balayage a plus d'une heure de
+    retard : elle attend alors l'ouverture, comme les autres."""
+    if ligne.reportee_le is None or maintenant - ligne.programmee_pour \
+            > datetime.timedelta(hours=1):
+        return False
+    jour = maintenant.astimezone(_CASABLANCA).date()
+    return _ouverture(ligne.company, jour).date() == jour
+
+
 def choix_de_report(company, maintenant=None):
     """Les reports offerts maintenant : ``[(clé, libellé, instant)]``.
 
@@ -67,12 +78,13 @@ def terminer(lignes, maintenant=None):
 def rouvrir(notif):
     """Annule « Terminé » ou « Reporter » : la ligne revient tout de suite.
 
-    K1 — une information de plus de 60 jours repart d'aujourd'hui, comme une
-    ligne qui revient d'un report : sinon elle ne s'afficherait nulle part et
-    la nuit suivante la supprimerait."""
+    K1 — une information qui atteint ses 60 jours repart d'aujourd'hui, comme
+    une ligne qui revient d'un report : sinon elle ne s'afficherait nulle part
+    et la nuit suivante la supprimerait."""
     maintenant = timezone.now()
     if notif.event_type not in ACTION_EVENT_TYPES \
-            and notif.created_at < maintenant - RETENTION:
+            and notif.created_at < maintenant - RETENTION \
+            + datetime.timedelta(days=1):
         notif.created_at = maintenant
     if notif.reportee_le:
         notif.programmee_pour = notif.reportee_le = None
@@ -84,6 +96,7 @@ def rouvrir(notif):
 def reporter(notif, choix, maintenant=None):
     """Reporte ``notif`` ; rend l'instant du retour, ou ``None`` si ce choix
     n'est pas offert maintenant."""
+    from .envois import PARTI
     quand = {c: q for c, _l, q in choix_de_report(
         notif.company, maintenant)}.get(choix)
     if quand is None:
@@ -92,8 +105,10 @@ def reporter(notif, choix, maintenant=None):
     notif.read, notif.read_at, notif.vue_le = False, None, None
     notif.terminee_le = notif.retenue_le = None
     notif.reportee_le = maintenant or timezone.now()
-    # Le retour sonne en cloche et en push ; l'e-mail est déjà parti.
-    notif.sans_email = True
+    # Le retour sonne en cloche et en push. L'e-mail ne part pas deux fois ;
+    # celui d'un prospect du soir, encore dû (F8), partira au retour.
+    notif.sans_email = notif.sans_email or (notif.envois or {}).get(
+        'email', {}).get('etat') == PARTI
     notif.au_resume = False  # sinon le résumé la reprendrait, lue
     notif.save(update_fields=[
         'programmee_pour', 'read', 'read_at', 'vue_le', 'terminee_le',

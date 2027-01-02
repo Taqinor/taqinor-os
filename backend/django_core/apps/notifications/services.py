@@ -724,11 +724,12 @@ def ecrire_sans_sonner(ligne, motif=None):
 
 def _diffuser_sans_cloche(user, prefs, essais=0, **ligne):
     """La personne a coupé la cloche pour ce type : rien ne s'affiche, et un
-    envoi raté est repris plus tard depuis une ligne masquée."""
+    envoi raté est repris plus tard depuis une ligne masquée. Rend ce que
+    chaque canal a donné."""
     from . import envois
     from .regroupement import rien_a_relancer
     if rien_a_relancer(ligne):
-        return
+        return {}
     resultats = _diffuser_hors_app(
         user, ligne['company'], ligne['event_type'], ligne['title'],
         ligne['body'], ligne['link'] or None, prefs,
@@ -736,6 +737,7 @@ def _diffuser_sans_cloche(user, prefs, essais=0, **ligne):
     reprise = envois.reprise_masquee(resultats, essais)
     if reprise:
         Notification.objects.create(recipient=user, **ligne, **reprise)
+    return resultats
 
 
 def canaux_de(user, event_type):
@@ -871,6 +873,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
             dossier or cle_d_approbation(approval_action), link))
 
     from .regroupement import attendre, emise, en_masse, regrouper
+    from .silence import passe_par_la_file
     if prefs.get('in_app'):
         lot = en_masse(ligne_cloche)
         if lot is not None:  # NT-49 — son envoi est déjà prévu
@@ -929,6 +932,13 @@ def notify(user, event_type, title, body='', link=None, company=None,
     # Hors transaction (autocommit), ``on_commit`` exécute immédiatement :
     # comportement inchangé.
     if not prefs.get('in_app') and not approval_action:
+        if respect_quiet_hours and passe_par_la_file():
+            # Un geste qui prévient beaucoup de monde n'attend pas cet envoi :
+            # le balayage de 5 min le prend depuis une ligne masquée.
+            Notification.objects.create(
+                **ligne_cloche, sans_email=bool(skip_email),
+                programmee_pour=timezone.now())
+            return None
         transaction.on_commit(lambda: _diffuser_sans_cloche(
             user, prefs, company=company, event_type=event_type,
             title=ligne_cloche['title'], body=ligne_cloche['body'],
@@ -998,8 +1008,11 @@ def _livrer_differee(pk, maintenant):
         prefs = {'in_app': prefs.get('in_app')}
     en_attente = Notification.objects.filter(
         pk=pk, programmee_pour__isnull=False)
-    plus_tard = ligne.reportee_le is None and _report_hors_fenetre(
-        event_type, company, event_type not in A_TOUTE_HEURE, user, maintenant)
+    from .gestes import a_l_heure_demandee
+    plus_tard = not a_l_heure_demandee(ligne, maintenant) \
+        and _report_hors_fenetre(
+            event_type, company, event_type not in A_TOUTE_HEURE, user,
+            maintenant)
     if plus_tard:
         # Un férié annoncé la veille (l'Aïd), des heures changées dans la nuit
         # ou un balayage en retard : l'heure notée le soir ne vaut plus.
@@ -1010,11 +1023,13 @@ def _livrer_differee(pk, maintenant):
         # second passage ne trouve plus rien à envoyer.
         if not en_attente.delete()[0]:
             return False
-        _diffuser_sans_cloche(
+        resultats = _diffuser_sans_cloche(
             user, prefs,
             essais=(ligne.envois or {}).get('relais', {}).get('essais', 0),
             company=company, event_type=event_type, title=ligne.title,
             body=ligne.body, link=ligne.link, sans_email=ligne.sans_email)
+        from .regroupement import alerte_deja_sonnee
+        alerte_deja_sonnee(ligne, resultats, maintenant)
         return True
     if not en_attente.update(
             programmee_pour=None, created_at=maintenant, envois={}):

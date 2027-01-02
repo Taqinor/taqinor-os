@@ -864,6 +864,19 @@ class DeuxCentsPersonnesTests(TestCase):
         self.vider_la_file()
         self.assertEqual(self.courrier.call_count, 200)
 
+    def test_publier_n_attend_pas_non_plus_qui_a_coupe_la_cloche(self):
+        from .services import livrer_notifications_differees
+        NotificationPreference.objects.filter(
+            user__in=self.equipe[:3],
+            event_type=EventType.ANNONCE_PUBLISHED).update(in_app=False)
+        annonce = Annonce.objects.create(company=self.company, titre='Pont')
+        with frozen(_MERCREDI_14H), \
+                self.captureOnCommitCallbacks(execute=True):
+            publish_annonce(annonce)
+            self.assertEqual(self.courrier.call_count, 0)
+            livrer_notifications_differees(_MERCREDI_14H)
+        self.assertEqual(self.courrier.call_count, 3)
+
     def test_une_annonce_se_publie_une_seule_fois(self):
         annonce = Annonce.objects.create(company=self.company, titre='Fermeture')
         double_clic = Annonce.objects.get(pk=annonce.pk)

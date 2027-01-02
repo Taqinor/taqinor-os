@@ -138,17 +138,21 @@ def _coupes(ligne):
     return {c for c in ('push', 'email') if choix and not getattr(choix, c)}
 
 
-def _canaux_a_reprendre(ligne):
-    """Par quoi retenter ``ligne``, dans l'ordre ; rien si un canal l'a portée."""
+def _canaux_a_reprendre(ligne, sans_email=None):
+    """Par quoi retenter ``ligne``, dans l'ordre ; rien si un canal l'a portée.
+    L'e-mail parti avant un report ne porte pas le retour de la ligne."""
+    sans_email = ligne.sans_email if sans_email is None else sans_email
     etats = {c: v for c, v in ligne.envois.items() if c in ('push', 'email')}
-    if any(v['etat'] == PARTI for v in etats.values()):
+    if any(v['etat'] == PARTI and not (
+            ligne.reportee_le and v['motif'] == PAR_L_EMETTEUR)
+           for v in etats.values()):
         return []
     user = ligne.recipient
     if (ligne.event_type in ACTION_EVENT_TYPES
             and user.portee == user.PORTEE_INTERNE
             and any(v['motif'] not in (COUPE, EN_GROUPE)
                     for v in etats.values())):
-        coupes = _coupes(ligne) | ({'email'} if ligne.sans_email else set())
+        coupes = _coupes(ligne) | ({'email'} if sans_email else set())
         voulus = [c for c in ('push', 'email') if c not in coupes]
     else:
         voulus = [c for c, v in etats.items() if v['etat'] == ECHEC]
@@ -203,13 +207,16 @@ def _reprendre(ligne, maintenant):
     from . import groupe
     user = compte_dans(ligne.recipient, ligne.company)
     essais = _essais(ligne, maintenant)
-    canaux = [] if essais is None else _canaux_a_reprendre(ligne)
+    if essais is None:
+        return False
+    ensemble = groupe.ratees_ensemble(ligne)
+    canaux = _canaux_a_reprendre(
+        ligne, all(une.sans_email for une in ensemble or [ligne]))
     if not canaux:
         return False
     relais = {'etat': ECHEC, 'motif': INTERROMPU,
               'le': maintenant.isoformat(), 'essais': essais + 1}
     pris = {**ligne.envois, 'relais': relais}
-    ensemble = groupe.ratees_ensemble(ligne)
     lignes = Notification.objects.filter(
         pk__in=[une.pk for une in ensemble] or [ligne.pk])
     if not lignes.filter(envois=ligne.envois, read=False,
