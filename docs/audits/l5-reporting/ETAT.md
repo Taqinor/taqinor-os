@@ -131,10 +131,10 @@ corrigé ici : la fonction n'est pas sur cette branche, et Reporting n'a aucune 
 Correctif essayé :
 ```diff
 diff --git a/backend/django_core/apps/reporting/insights.py b/backend/django_core/apps/reporting/insights.py
-index 61799255cc..4e53c06b51 100644
+index daac79f50e..6e79456241 100644
 --- a/backend/django_core/apps/reporting/insights.py
 +++ b/backend/django_core/apps/reporting/insights.py
-@@ -214,13 +214,28 @@ def _field_change(label, old_value, new_value):
+@@ -214,12 +214,27 @@ def _field_change(label, old_value, new_value):
      return f'{label} : {old} → {new}'
 
 
@@ -157,15 +157,13 @@ index 61799255cc..4e53c06b51 100644
      ligne de COÛT est retirée sans le droit (c'est un prix, pas un texte)."""
      if getattr(ligne, 'field', None) == 'cout' and masque(user):
          return '', ''
--    return (sans_montant(ligne.old_value, user, ligne, 'old_value'),
--            sans_montant(ligne.new_value, user, ligne, 'new_value'))
-+    return (
-+        sans_montant(_sans_adresse(ligne, ligne.old_value, user), user, ligne, 'old_value'),
-+        sans_montant(_sans_adresse(ligne, ligne.new_value, user), user, ligne, 'new_value'))
-
-
- def _activity_summary(act, user=None):
-@@ -229,7 +244,8 @@ def _activity_summary(act, user=None):
+-    avant, apres = ligne.old_value, ligne.new_value
++    avant = _sans_adresse(ligne, ligne.old_value, user)
++    apres = _sans_adresse(ligne, ligne.new_value, user)
+     if hasattr(ligne, 'lead_id'):  # CRX19 — coordonnées : règle de la fiche lead
+         from apps.crm.serializers_journal import masquer_valeurs_chatter
+         avant, apres = masquer_valeurs_chatter(ligne.field, avant, apres, user)
+@@ -233,7 +248,8 @@ def _activity_summary(act, user=None):
      kind = getattr(act, 'kind', '')
      if kind == 'note':
          from apps.installations.activity import corps_lu
@@ -175,7 +173,7 @@ index 61799255cc..4e53c06b51 100644
      if kind == 'creation':
          return 'Création'
      return _field_change(
-@@ -361,7 +377,7 @@ def audit_log(request):
+@@ -365,7 +381,7 @@ def audit_log(request):
      _collect('devis',
               DevisActivity.objects.filter(**co)
               .exclude(devis__reference__startswith=PREFIXE_EXEMPLE)
@@ -254,9 +252,12 @@ Test prêt, à poser dans `apps/reporting/tests_insights.py`, classe `TestAuditL
             en_base)
 ```
 
-**Constat voisin, NON corrigé, à décider** : pour un rôle sans `client_pii_voir`, le même journal sert aussi en clair les changements de téléphone et d'e-mail d'un LEAD
-(« Téléphone : 0612345678 → 0698765432 »), alors que l'historique de la fiche les rend « ••• ». Exécuté avec le même compte sur les deux routes. La règle existe déjà :
-`apps.crm.serializers_communs.pii_masquee_pour` et `LEAD_PII_FIELDS` ; l'endroit est `_avant_apres`.
+**Coordonnées d'un LEAD dans le même journal (02/01/2027, à la demande du bureau) : CORRIGÉ.**
+- Avant : « Téléphone : 0612345678 → 0698765432 » (et e-mail, WhatsApp, adresse) servi en clair, écran et classeur, à un rôle sans `client_pii_voir`, alors que l'historique de la fiche rend « ••• ».
+- Après : `_avant_apres` appelle la fonction de cet historique, `apps.crm.serializers_journal.masquer_valeurs_chatter`, pour les lignes de lead seulement (l'e-mail de la société, dans les réglages, reste lu).
+  Rien n'est réécrit en base. Le texte libre d'une note de lead n'est pas filtré : l'historique de la fiche ne le filtre pas non plus.
+- Test : `tests_insights.TestAuditLog.test_coordonnees_du_lead_masquees_comme_dans_sa_fiche`, quatre rôles, écran et classeur ; 4 échecs sur l'ancien code.
+- Le correctif de la tâche ci-dessus a été refait et rejoué par-dessus ce code.
 
 ### Le dossier (tout sous `docs/audits/l5-reporting/`)
 | Fichier | Contenu |
@@ -375,3 +376,4 @@ Voir la dernière ligne du journal ci-dessous.
 - 02/01/2027 — test `semantic test_ca_net_d_avoirs` aligné sur D3 (encours TTC).
 - 02/01/2027 — revenu récurrent : refus 403 sans `prix_vente_voir`, constat SAV reproduit puis corrigé.
 - 02/01/2027 — journal d'activité : adresse e-mail du client reproduite à l'écran et au classeur ; tâche, correctif essayé et test écrits pour le bureau, aucun code changé.
+- 02/01/2027 — journal d'activité : coordonnées d'un lead masquées par la règle de sa fiche ; correctif du lot 7 refait par-dessus.
