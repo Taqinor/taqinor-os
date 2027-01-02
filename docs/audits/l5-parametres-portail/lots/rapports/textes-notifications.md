@@ -78,43 +78,7 @@ Facture réglée, bon de commande créé, ticket résolu, devis expiré et prosp
 
 ## Demandes aux autres modules
 
-Ces phrases sont écrites dans les fichiers d'autres modules : rien n'y a été touché. Les dates, montants et « None » qu'elles contiennent sont déjà corrigés à l'envoi, les pluriels « (s) » à la lecture ; ce qui suit ne peut se corriger qu'à la source.
-
-| N° | Module, endroit | Ce que la personne lit | Proposition |
-|---|---|---|---|
-| T1 | CRM `webhooks.py:2717` | « ⚠ Lead site web non mappé… Un payload du site web (#9) n'a pas pu être converti en lead (ValueError) » | « Une demande du site n'a pas pu être lue. Ouvrez-la pour créer le prospect. » |
-| T2 | CRM `crm/leads_score.py:203` | « Lead MQL : X… a franchi le seuil MQL (score 90) » | « X est prêt à être appelé : son intérêt est élevé. » |
-| T3 | CRM `recycler_leads_non_travailles.py:141` | « dépasse le SLA de première prise de contact » | « attend un premier contact depuis plus longtemps que prévu » |
-| T4 | CRM `cadence_filet.py:1156, 1185` | « Acompte non reçu à J+14 », sous le type « Devis accepté » | « Acompte attendu depuis 14 jours » ; un type à part, pour pouvoir le régler sans toucher aux devis acceptés |
-| T5 | CRM `cadence_signaux.py:831`, `escalader_rappels_demandes.py:108` | « ☎ … a demandé un RAPPEL téléphonique (pas une réponse WhatsApp) », « Rappel non actionné » | Sans signe ni majuscules : « X demande qu'on l'appelle », « X attend toujours votre appel » |
-| T6 | CRM `visites.py:848, 985` | « 🔴 », « (fiche #416) », « Signal FAIBLE : au Maroc une IP… » | Le nom du prospect sans numéro de fiche ; « même connexion Internet » à la place d'« adresse IP » |
-| T7 | CRM `visites_rdv.py:605` | « via le lien de réservation (RDV #1) » | Retirer « (RDV #1) » |
-| T8 | CRM `cadence_reponses.py:226, 1688`, `bilan_hebdo_relances.py:117` | « relances héritées » ; des tirets seuls quand une valeur manque | « relances reprises » ; « pas encore mesuré » |
-| T9 | Visites `services.py:88, 164`, CRM `receivers_cadence.py:635` | « Visite technique assignee », « Idrissi Salma [CONTACTED] », « Reserve  [NEW] », « feu vert » | Accents ; nom et prénom du prospect, jamais `str(lead)`, qui écrit la clé de l'étape |
-| T10 | Publicité `alerts.py:153, 451`, `tasks.py:1031`, `digest.py:255` | « Stop-loss… insuffisantes pour c-active… jamais un skip muet », « Le pull de rattrapage… webhook… voir docs/crm/… », « SLA configuré dépassé », une adresse de page dans le titre | Le nom de la campagne, ce qui se passe, ce qu'il y a à décider ; le lien est déjà celui de la ligne |
-| T11 | Stock `tasks.py:78-81, 314, 358` | « Sous le seuil effectif », « zones entrepôt en sur-capacité » | « Sous leur seuil : … », « Zones presque pleines : … » |
-| T12 | Stock `services.py:6417, 8108`, `tasks.py:143` | « BCF annulé (BCF-…) », « a confirmé le BCF » ; le brouillon contient une adresse `/api/django/…` incomplète | « Bon de commande fournisseur annulé » ; une adresse complète |
-| T13 | Chantiers `services.py:4910` | « Intervention replanifiée — #44 », date absente | Le client et le chantier à la place du numéro ; ne rien envoyer sans nouvelle date |
-| T14 | Chantiers `services.py:6534, 6447` | « Pose atteint », « tranche non encore facturée » | « Pose terminée », « La tranche Solde est à facturer. » |
-| T15 | Chantiers `services.py:7445` | « réquisition » (l'écran dit « demande d'achat ») | « demande d'achat » |
-| T16 | SAV `tasks.py:301, 377, 460, 490` | « Escalade SLA (J+0 responsable) », « échéance SLA », « requiert une attention immédiate » | « Ticket en retard », « délai dépassé depuis le 01/01/2027 » |
-| T17 | SAV `receivers.py:227`, `tasks.py:140` | « Le chantier #321 » ; « 1 ticket SAV préventif ont été créés (avance 10 j) » | Le client et la référence du chantier ; « 1 visite créée » |
-| T18 | Ventes `recouvrement.py:867` | « (niveau 1) », deux adresses complètes dans le texte | « Aucune réponse depuis 2 jours. » ; le lien et le message WhatsApp restent sur la fiche |
-| T19 | Ventes `coherence/notification.py:63` | « DOC_ACCEPTE_SANS_DATE… python manage.py audit_coherence --json » | La phrase française seule et le numéro du devis |
-| T20 | Ventes `demande_visite.py:149`, `devis_envoi.py:783` | « (client : Tazi ) » ; l'identifiant de connexion du collègue | Le nom sans espace de trop ; son prénom |
-| T21 | Supervision `report.py:289`, `services.py:670` | « Rapport O&M mensuel envoyé — système R-1 » | « Rapport d'entretien du mois envoyé à … » |
-| T22 | GED `services.py:4041` | « expire dans 0 jour », « 0/0 signataire ont signé » | « expire aujourd'hui », « Personne n'a encore signé » |
-| T23 | Identité `breakglass.py:143` | « Accès break-glass accordé à t3 par director » | « Accès d'urgence accordé à X par Y » |
-| T24 | Activités `records/services.py:346, 244`, `views.py:899, 1144` | « ⏰ De retour : … » ; l'identifiant de connexion à la place du prénom | « De retour : … » ; `gabarit.prenom_de` |
-| T25 | Écrans `uxviews/views.py:272`, Paramètres `scheduled.py:272` | « (écran crm.leads) », « statuts.devis.tres_chaud [ar] » | Le nom de l'écran ; le texte français à traduire |
-| T26 | Sociétés `adminops/receivers.py:74` | « votre quota de 1 sièges » | « votre limite de 1 compte » |
-| T27 | CRM `tests_crx27_notifications_dediees.py:52` | Le test fige le libellé « Lead non contacté (SLA) » : c'est le seul libellé laissé avec « SLA » | Accepter « Lead pas encore contacté », que ce module posera alors |
-| T28 | Tous les envois sans `objet` ni `phrase` | La ligne de la cloche montre le titre et le début du texte de l'e-mail | Passer `objet=objet_de(fiche)` et une `phrase` courte à `notify` |
-| T29 | Ventes, relances d'après-devis (type `devis_nudge_due`) | « Déclencheur d'engagement : not_opened_24h. » | Retirer cette phrase : le titre dit déjà « Proposition non ouverte depuis 24 h » |
-| T30 | CRM `receivers.py:890` | « Intérêt signalé — salle de vente « … » (#6) » | Retirer le numéro |
-| T31 | CRM `escalader_premier_contact.py:278` | « attend depuis 120 min ouvrées » | « attend depuis 2 h de travail » |
-| T32 | Chantiers, outillage `tests_acht75_notification_calibration.py:97` | Ce test donne la calibration à un compte sans rôle. Depuis que l'outillage exige « installation_voir » (ce207fc65f6), ce compte ne reçoit plus rien et le test échoue | Donner au compte d'essai un rôle avec « installation_voir » |
-
+Les 32 demandes T1 à T32 sont rangées par propriétaire, une page chacun, prêtes à transmettre : `demandes-notifications-{crm,ventes,chantiers,sav,stock,visites,publicite,ged,commentaires,reporting,administration}.md`.
 
 ## Tous les textes
 

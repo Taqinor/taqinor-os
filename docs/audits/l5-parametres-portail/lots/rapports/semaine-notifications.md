@@ -52,22 +52,8 @@ Les envois sont comptés au départ du serveur : sur le téléphone, SEM-09 en r
 - Chaque lien ouvre un écran qui répond, sauf ceux listés ci-dessous. Aucun défilement horizontal.
 
 ## Pour les autres modules (rien n'y a été touché)
-| N° | Gravité | À qui | Vu |
-|---|---|---|---|
-| A-01 | grave | Ventes | « Ouverte mais non signée depuis 48 h » affiche au commercial « Déclencheur d'engagement : opened_not_signed_48h » et l'adresse publique de la proposition en clair (`avant-com-tel.png`) |
-| A-02 | moyenne | CRM | « attend depuis 6180 min ouvrées », « dépasse le SLA », « 6 relance(s) », « 5 minute(s) ouvrée(s) » : ni un langage de commercial, ni une durée lisible |
-| A-03 | moyenne | CRM | « Aucune relance due aujourd'hui » part comme une alerte, et attend dans « À faire » |
-| A-04 | moyenne | CRM | le Directeur reçoit la ligne groupée « 4 prospects attendent » et une ligne par prospect |
-| A-05 | moyenne | CRM | un prospect retiré affiche « introuvable : il a peut-être été supprimé » (`avant-com-tel-prospect-retire.png`) |
-| A-06 | moyenne | Chantiers | pose déplacée du mercredi au jeudi : le technicien n'en est pas averti |
-| A-07 | faible | Chantiers | « Intervention assignée — #2 … Prévue le 2027-01-06 » : numéro interne et date brute |
-| A-08 | moyenne | Chantiers | le chantier né d'un devis accepté prend le commercial comme technicien responsable |
-| A-09 | faible | Chantiers | la décision d'achat est annoncée par la vue et non par `decider_demande_achat` : une autre porte d'entrée l'oublierait |
-| A-10 | moyenne | Commentaires (`records`) | « vue_dir vous a mentionné » : le nom de connexion au lieu du nom ; sur un chantier le lien ouvre la liste (`autre-tec-tel-mention-chantier.png`) ; sur un document GED, seul écran qui s'en sert aujourd'hui, `_deep_link` ne rend aucun lien |
-| A-11 | moyenne | Reporting | « Activités en retard » : cinq fois « Relance commerciale », sans le client |
-| A-12 | faible | Stock | « BCF en retard » ouvre la liste et non la commande ; « 3 articles sous leur seuil » ouvre le stock sans filtre |
-| A-13 | faible | Cohérence | la ligne d'audit montre un code interne (`SEC_COMPTE_DEMO_ACTIF`) et n'a pas de lien |
-| A-14 | à vérifier | Chantiers | le Magasinier reçoit un refus (403) en créant une demande d'achat : voulu ? |
+
+Les 14 constats A-01 à A-14 sont dans les pages `demandes-notifications-<propriétaire>.md`, avec ce qui est demandé.
 
 ## Question au fondateur
 Le lundi à 7 h 30, le Directeur reçoit le récapitulatif du jour et celui de la semaine, avec les mêmes chiffres. N'en garder qu'un le lundi ? (recommandé : celui de la semaine)
