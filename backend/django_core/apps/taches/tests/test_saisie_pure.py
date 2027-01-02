@@ -922,6 +922,12 @@ class PlanCollePlanTests(unittest.TestCase):
         self.assertEqual([t['jalon'] for t in taches], [True, False, False])
         self.assertEqual(taches[1]['sous_taches'], ['test 1', 'test 2'])
 
+    def test_tirets_sous_une_tache_a_tiret_sont_des_taches_soeurs(self):
+        """TT-39 : « Achats: / - Panneaux / - Onduleur » = 2 tâches ; sous une tâche sans tiret, une sous-tâche."""
+        plan = decouper_plan('Achats:\n- Panneaux\n- Onduleur\nÉtudes :\n- Plan\nVisite\n- photos')
+        self.assertEqual([[(t['titre'], t['sous_taches']) for t in s['taches']] for s in plan['sections']],
+                         [[('Panneaux', []), ('Onduleur', [])], [('Plan', []), ('Visite', ['photos'])]])
+
     def test_plusieurs_etapes_et_taches_avant_la_premiere(self):
         plan = decouper_plan('Réserver le stand\nÉtudes:\nVisite\nMontage :\nPoser')
         self.assertEqual([s['nom'] for s in plan['sections']], [None, 'Études', 'Montage'])

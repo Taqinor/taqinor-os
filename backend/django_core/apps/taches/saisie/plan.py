@@ -2,7 +2,7 @@
 
 Autre grammaire que la saisie rapide, même paquet : une ligne finissant par
 « : » ouvre une étape ; les lignes suivantes sont des tâches ; « - » ou « * »
-sous une tâche en fait une sous-tâche ; « ◆ » ou « jalon: » en tête marque un
+sous une tâche écrite SANS tiret en fait une sous-tâche ; « ◆ » ou « jalon: » en tête marque un
 jalon ; les lignes vides sont ignorées. Rien n'est analysé en dates.
 """
 import re
@@ -30,20 +30,23 @@ def _etape(ligne):
     return nom or None
 
 
-def _ajouter_ligne(sections, ligne):
-    """Classe une ligne dans `sections` (tâche, sous-tâche ou jalon de la dernière étape)."""
+def _ajouter_ligne(sections, ligne, apres_tiret):
+    """Classe une ligne dans `sections` (tâche, sous-tâche ou jalon de la dernière étape) ; rend vrai si la dernière
+    tâche de l'étape est née d'un tiret (`apres_tiret` de la ligne suivante) : un tiret y est alors une SŒUR."""
     sous = _SOUS_TACHE.match(ligne)
     taches = sections[-1]['taches']
-    if sous and taches:
+    if sous and taches and not apres_tiret:
         titre = ligne[sous.end():].strip()
         if titre:
             taches[-1]['sous_taches'].append(titre)
-        return
+        return False
     titre, jalon = _est_jalon(ligne)
     if sous:
         titre = ligne[sous.end():].strip()
-    if titre:
-        taches.append({'titre': titre, 'jalon': jalon, 'sous_taches': []})
+    if not titre:
+        return apres_tiret
+    taches.append({'titre': titre, 'jalon': jalon, 'sous_taches': []})
+    return bool(sous)
 
 
 def _retrait(brute):
@@ -93,7 +96,7 @@ def decouper_plan(texte, mode='plan'):
     """
     if mode == 'etapes':
         return decouper_etapes(texte)
-    sections = [{'nom': None, 'taches': []}]
+    sections, apres_tiret = [{'nom': None, 'taches': []}], False
     for brute in texte.splitlines():
         ligne = brute.strip()
         if not ligne:
@@ -101,8 +104,9 @@ def decouper_plan(texte, mode='plan'):
         nom = _etape(ligne)
         if nom is not None and not _SOUS_TACHE.match(ligne):
             sections.append({'nom': nom, 'taches': []})
+            apres_tiret = False
         else:
-            _ajouter_ligne(sections, ligne)
+            apres_tiret = _ajouter_ligne(sections, ligne, apres_tiret)
     if not sections[0]['taches']:
         sections = sections[1:]
     return {'sections': sections}
