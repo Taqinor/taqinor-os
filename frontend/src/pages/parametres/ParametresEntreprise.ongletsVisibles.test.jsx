@@ -42,3 +42,34 @@ describe('TP-68 — un onglet refusé au rôle est caché', () => {
     expect(await onglet('Société & identité')).toHaveAttribute('aria-current', 'page')
   })
 })
+
+const ADMIN = { role: 'admin', permissions: [] }
+const DE_MODULES = [
+  'Stock', 'Supervision', 'Checklists', 'Étapes chantier', 'Documentation terrain',
+  'Kits d\'outillage', 'Automatisations', 'Notifications',
+]
+const TOUS_COUPES = ['stock', 'monitoring', 'installations', 'outillage', 'automation', 'notifications']
+
+describe('TP-67 — un onglet d’un module désactivé est caché', () => {
+  beforeEach(() => definirProfil({ id: 1, nom: 'Démo', updated_at: '2026-10-08T10:00:00Z' }))
+  afterEach(cleanup)
+
+  it('cache les onglets des modules désactivés, sans titre de famille vide', async () => {
+    rendreParametresEntreprise({ ...ADMIN, modulesDesactives: TOUS_COUPES }, '/?onglet=stock')
+    for (const nom of DE_MODULES) expect(await onglet(nom)).toBeNull()
+    expect((await menu()).querySelector('[data-famille="terrain"]')).toBeNull()
+    expect(await famillesVides()).toEqual([])
+    expect(await onglet('Société & identité')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('un seul module coupé ne cache que le sien', async () => {
+    rendreParametresEntreprise({ ...ADMIN, modulesDesactives: ['monitoring'] })
+    expect(await onglet('Supervision')).toBeNull()
+    expect(await onglet('Stock')).toBeInTheDocument()
+  })
+
+  it('état des modules non lu : tout est montré', async () => {
+    rendreParametresEntreprise(ADMIN)
+    for (const nom of DE_MODULES) expect(await onglet(nom)).toBeInTheDocument()
+  })
+})
