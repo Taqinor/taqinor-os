@@ -10,6 +10,8 @@ import {
   EVENEMENT_CREEES, EVENEMENT_ECRITE, apercu, oublierApercus, retenirApercu, useApresCreation, useOuvrirFiche,
 } from '../lib/fiche'
 import { reinitialiserGestes } from '../lib/gestes'
+import { ReactReduxContext } from 'react-redux'
+import { retenirDetail } from '../horsligne/cacheDetails'
 import Fiche from './Fiche'
 import * as toast from '../../../lib/toast'
 import { memoryStore } from '../../../lib/offlineOutbox'
@@ -884,6 +886,19 @@ describe('la fiche ouverte ou touchée sans réseau', () => {
     reseau(true)
     expect(await screen.findByRole('textbox', { name: 'Notes' })).toHaveValue('Appeler avant 11 h.')
     expect(screen.queryByText(/s'afficheront au retour/)).toBeNull()
+  })
+
+  it('PT-19 — notes et check-list gardées sur l\'appareil : elles se lisent sans réseau, sans champ ni case', async () => {
+    const store = { getState: () => ({ auth: { user: { id: 42, company_id: 7 } } }), subscribe: () => () => {}, dispatch: () => {} }
+    retenirDetail(42, 7, { id: 20, notes: 'Code du portail 4512', elements_checklist: [{ id: 1, libelle: 'Harnais', fait: true }, { id: 2, libelle: 'Échelle', fait: false }] }, new Date('2026-11-17T09:12:00Z'))
+    api.lireTache.mockRejectedValue(coupe())
+    render(<ReactReduxContext.Provider value={{ store }}><div className="tch"><Fiche id={20} aujourdhui={AUJOURDHUI} onFermer={() => {}} /></div></ReactReduxContext.Provider>)
+    expect(await screen.findByText('Hors ligne : notes et check-list lues à 09:12.')).toBeInTheDocument()
+    expect(screen.getByText('Code du portail 4512')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Notes' })).toBeNull()
+    const points = within(screen.getByRole('list', { name: 'Check-list, à lire seulement' })).getAllByRole('listitem')
+    expect(points.map((p) => p.textContent)).toEqual(['Harnaisfait', 'Échelleà faire'])
+    expect(screen.queryByRole('textbox', { name: 'Ajouter un point' })).toBeNull()
   })
 
   it('« Quand je la fais » : le report part dans la file, comme depuis la liste ; un seul message', async () => {

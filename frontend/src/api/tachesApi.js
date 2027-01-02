@@ -196,6 +196,7 @@ export const estAutreCompte = (err) => classerErreur(err).code === 'autre_compte
 
 // ── 3.1 Journée, rituels, agenda ──────────────────────────────────────────────
 
+export const lireDetailsHorsLigne = () => api.get('/taches/journee/hors-ligne/', MUET)
 export const lireAujourdhui = (params, options) => api.get('/taches/aujourdhui/', { params, ...silencieux(options) })
 export const lireAilleurs = () => api.get('/taches/aujourdhui/ailleurs/')
 export const lireBadge = () => api.get('/taches/badge/', MUET)

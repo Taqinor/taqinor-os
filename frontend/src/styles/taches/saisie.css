@@ -320,6 +320,9 @@
 .tch .fiche-notes { min-height: 84px; }
 .tch .fiche-checklist { display: flex; flex-direction: column; }
 .tch .fiche-point { display: flex; align-items: center; gap: 4px; min-height: 48px; }
+/* PT-19 — lues sans réseau : même place que les champs, sans case à toucher */
+.tch .fiche-note-lue { margin: 0; padding: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; color: var(--tch-texte); }
+.tch .fiche-point-vide { width: 16px; height: 16px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--tch-point); }
 .tch .fiche-point .titre { flex: 1; font-size: 1rem; }
 .tch .fiche-point .titre.faite { color: var(--tch-texte-doux); text-decoration: line-through; }
 .tch .fiche-ajout { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--tch-texte-doux); }

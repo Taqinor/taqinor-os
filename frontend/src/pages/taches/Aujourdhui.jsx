@@ -22,6 +22,7 @@ import { annoncer, annulerToast, fermerToast, proposerAnnuler, useEtatGestes } f
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
 import { useCompteTaches, useEnLigne, useRetourReseau } from '../../features/taches/lib/enLigne'
 import { ecrireJournee, lireJournee } from '../../features/taches/horsligne/cacheJournee'
+import { rafraichirDetails } from '../../features/taches/horsligne/cacheDetails'
 import { MESSAGE_EN_FILE as TOAST_EN_FILE, abandonner, cocherTache, compteFile, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
 import { corpsQuand, quandAffiche, accord, aujourdhuiIso, heureDuConflit, jourChome, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
 import * as client from '../../api/tachesApi'
@@ -139,6 +140,7 @@ function useAujourdhui(tout, userId, societe) {
       poserDonnees(data)
       setErreur(false)
       setDerniere(heureDe(data.maintenant))
+      rafraichirDetails(userId, societe) // PT-19 — notes et check-lists du jour, pour les lire sans réseau
     } catch {
       if (!vivant.current) return
       setErreur(true)

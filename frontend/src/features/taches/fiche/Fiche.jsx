@@ -11,6 +11,7 @@ import {
   trancherTache,
 } from '../../../api/tachesApi'
 import { cocherTache, planifierOuEnfiler } from '../horsligne/captureQueue'
+import { lireDetail, retenirDetail } from '../horsligne/cacheDetails'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '../../../ui/DropdownMenu'
@@ -18,7 +19,7 @@ import {
   apercu, cleBrouillonFiche, envoyerEnPartant, garderBrouillonFiche, lireBrouillonFiche, oublierBrouillonFiche, signalerEcrite,
 } from '../lib/fiche'
 import { refusPerime, versionVue } from '../lib/versions'
-import { estEnLigne, useEnLigne } from '../lib/enLigne'
+import { estEnLigne, useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import {
   ETATS_LIEN, aujourdhuiIso, ecartJours, echeanceTexte, heure, heureDuConflit, jourCourt, jourNomme,
@@ -349,6 +350,22 @@ function ChampTitre({ valeur, invalide, onTaper, onQuitter }) {
   )
 }
 
+/** PT-19 — la check-list gardée sur l'appareil, sans réseau : elle se lit, elle se coche une fois connecté. */
+function PointsLus({ points }) {
+  if (points.length === 0) return <p className="aide-champ">Aucun point.</p>
+  return (
+    <ul className="fiche-checklist" aria-label="Check-list, à lire seulement">
+      {points.map((p) => (
+        <li key={p.id} className="fiche-point">
+          {p.fait ? <Check className="i i-16" aria-hidden="true" /> : <span className="fiche-point-vide" aria-hidden="true" />}
+          <span className={p.fait ? 'titre faite' : 'titre'} dir="auto">{p.libelle}</span>
+          <span className="sr">{p.fait ? 'fait' : 'à faire'}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), section, focus }) {
   // R3-061 — la fiche s'ouvre sur l'aperçu de la ligne (titre, Quand, projet, priorité, ★, version) : lisible et
   // modifiable à la première image ; notes, check-list et « Plus » ont leur place réservée jusqu'à la lecture
@@ -370,6 +387,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   const montee = useRef(true) // critique serveur n° 7 : la fiche peut-elle encore dire un refus sous son champ ?
   useEffect(() => { montee.current = true; return () => { montee.current = false } }, [])
   const { societe, compte } = useCompte()
+  const { userId, societe: societeTaches } = useCompteTaches()
   const cleBrouillon = useRef(cleBrouillonFiche(societe, compte, id))
   useEffect(() => { cleBrouillon.current = cleBrouillonFiche(societe, compte, id) })
   // R2-050 — au bureau, le panneau reste ouvert quand on touche une autre ligne : la fiche change de tâche sans se
@@ -581,6 +599,9 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   const notes = saisie.notes ?? tache?.notes ?? ''
   const points = tache?.elements_checklist ?? []
   const complete = estComplete(tache)
+  // PT-19 — la fiche lue garde ses notes et sa check-list sur l'appareil ; sans réseau, elle les montre (à lire seulement)
+  useEffect(() => { if (complete) retenirDetail(userId, societeTaches, tache) }, [complete, tache, userId, societeTaches])
+  const garde = complete || (enLigne && (!echec || echec === 'Introuvable.')) ? null : lireDetail(userId, societeTaches, id)
   // ouverte sans réseau, la fiche se lit d'elle-même à son retour
   useEffect(() => { if (enLigne && echec && !complete) charger() }, [enLigne]) // eslint-disable-line react-hooks/exhaustive-deps -- au retour du réseau seulement
 
@@ -717,7 +738,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
         ) : null}
         {echec && !complete ? (enLigne
           ? <p className="erreur-champ" role="alert">{echec}</p>
-          : <p className="apercu-note" role="status">{tache ? SUITE_HORS_LIGNE : FICHE_HORS_LIGNE}</p>) : null}
+          : <p className="apercu-note" role="status">{!tache ? FICHE_HORS_LIGNE : garde ? `Hors ligne : notes et check-list lues ${garde.jour === aujourdhui ? '' : `${jourCourt(garde.jour, aujourdhui)} `}à ${garde.heure}.` : SUITE_HORS_LIGNE}</p>) : null}
         {tache ? (
           <div className="fiche-corps">
             {conflit ? <BandeauConflit heure={heureDuConflit(conflit.actuel)} onGarder={garderLaMienne} onPrendre={prendreLautre} /> : null}
@@ -860,7 +881,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
                 value={notes}
                 onChange={(e) => taper('notes', e.target.value)}
                 onBlur={() => enregistrerTexte('notes')}
-              /> : <Squelette nom="notes" />}
+              /> : garde ? <p className="fiche-note-lue" dir="auto">{garde.notes || 'Aucune note.'}</p> : <Squelette nom="notes" />}
               <Erreur message={erreurs.notes} />
             </div>
 
@@ -877,7 +898,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
                   onChange={(liste) => (liste ? setTache((t) => ({ ...t, elements_checklist: liste })) : charger())}
                   onErreur={erreur}
                 />
-              ) : <Squelette nom="checklist" lignes={(tache.checklist?.total ?? 0) + 1} />}
+              ) : garde ? <PointsLus points={garde.points} /> : <Squelette nom="checklist" lignes={(tache.checklist?.total ?? 0) + 1} />}
               <Erreur message={erreurs.checklist} />
             </div>
 
