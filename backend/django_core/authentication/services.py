@@ -188,10 +188,12 @@ REFUS_DECONNEXION_DIRECTEUR = (
 
 def est_compte_de_directeur(cible):
     """D-CHL5-73 — ``cible`` est-il le compte d'un Directeur ? Celui dont le rôle
-    est suspendu par un accès d'urgence le reste : la révocation le lui rendra."""
+    est suspendu par un accès d'urgence le reste : la révocation le lui rendra. Et
+    celui qui l'est dans une autre de ses sociétés : même mot de passe partout."""
     from apps.identity.selectors import retrouvera_role_directeur
-    from .role_tiers import est_directeur_en_fonction
-    return est_directeur_en_fonction(cible) or retrouvera_role_directeur(cible)
+    from .role_tiers import dirige_une_autre_societe, est_directeur_en_fonction
+    return (est_directeur_en_fonction(cible) or retrouvera_role_directeur(cible)
+            or dirige_une_autre_societe(cible))
 
 
 def _exiger_directeur_ou_soi(acteur, cible, refus):
@@ -326,8 +328,11 @@ def exiger_fin_acces(acteur, cible, jusquau):
 
 
 def prevenir_changement_de_role(cible, ancien, nouveau):
-    """TR-49 — la personne dont le rôle change est prévenue (best-effort)."""
+    """TR-49 — la personne dont le rôle change est prévenue (best-effort), et ses
+    demandes d'accès se ferment (TR-60)."""
     try:
+        from .demandes_acces import fermer_demandes
+        fermer_demandes(cible)
         from apps.notifications.services import notify_security_change
         notify_security_change(
             cible, 'Votre rôle a changé',

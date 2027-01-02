@@ -1202,12 +1202,11 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         # FG18 — journaliser les changements de rôle / activation / superviseur.
+        from .role_tiers import enregistrer_en_gardant_un_directeur
         target = serializer.instance
-        old_role_id = target.role_id
-        old_active = target.is_active
-        old_sup = target.supervisor
+        old_role_id, old_active, old_sup = target.role_id, target.is_active, target.supervisor
         self._garde_role_plus_large(serializer)
-        instance = serializer.save()
+        instance = enregistrer_en_gardant_un_directeur(serializer)
         uname = instance.username
         if instance.role_id != old_role_id:
             roles = self._role_label(old_role_id), self._role_label(instance.role_id)
