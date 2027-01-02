@@ -504,6 +504,7 @@ MOTIFS = (
        r'|this\s+afternoon|this\s+evening|tonight)(?!\w)', 'moment_ce'),
     _m('moment', r'(?<!\w)(?:in\s+the\s+)?(?P<m>matin|apres[- ]midi|aprem|soir|morning|afternoon|evening)(?!\w)',
        'moment_nu'),
+    _m('moment', r"(?<!\w)(?:du\s+|de\s+|d')(?P<m>matin|apres[- ]midi|aprem|soir)(?!\w)", 'moment_nu'),
     # durée
     _m('duree', _PREFIXE_DUREE + rf'(?<![\w:.,])(?P<hm>{_HM})(?![\w:])', 'duree_prefixee'),
     _m('duree', r'(?:' + _PREFIXE_DUREE + r')?(?<![\w.,~])(?P<n>\d+)\s*(?:minutes?|mins?|mn)(?!\w)',
@@ -563,8 +564,10 @@ def _suit_un_jour(c, masque, jours):
 _AVANT_MOMENT_NON_LU = re.compile(r"(?:(?<!\w)(?:du|de|le|la|au|the|of)\s+|(?<!\w)d')$")
 
 
-def _moment_nu_lu(c, masque, jours):
+def _moment_nu_lu(c, masque, jours, heures):
     """§1.4 : un moment nu suit un jour, ou finit la ligne sans article devant."""
+    if masque.startswith(('du ', 'de ', "d'"), c.debut):
+        return _suit_un_jour(c, masque, heures)  # « du soir » : seulement collé à une heure
     if _suit_un_jour(c, masque, jours):
         return True
     if masque[c.fin:].strip(' .!?,;') != '':
@@ -576,9 +579,10 @@ def filtrer_contexte(cands, masque):
     """Règles de contexte §1.4 : moments nus, midi/noon, étape après un projet."""
     jours = [c for c in cands if c.type == 'jour']
     projets = [c for c in cands if c.type == 'projet']
+    heures = [c for c in cands if c.type == 'heure']
     gardes = []
     for c in cands:
-        if c.type == 'moment' and not c.valeur[1] and not _moment_nu_lu(c, masque, jours):
+        if c.type == 'moment' and not c.valeur[1] and not _moment_nu_lu(c, masque, jours, heures):
             continue
         if c.type == 'heure' and c.valeur.midi and _est_midi_nu(c, masque, jours):
             continue

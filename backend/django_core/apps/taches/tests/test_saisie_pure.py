@@ -207,6 +207,11 @@ LIGNES = [
      {'jour_prevu': j(10, 12), 'recurrence': rec('mensuel', 1, jour_du_mois=10)}),
     ('D4', 'Pay rent on the 1st of every month', 'Pay rent',
      {'jour_prevu': j(1, 12), 'recurrence': rec('mensuel', 1, jour_du_mois=1)}),
+    # ATCH34 — « du soir / du matin » juste après une heure
+    ('D5', 'Rappeler Karim à 8h du soir', 'Rappeler Karim',
+     {'jour_prevu': j(17), 'heure_debut': '20:00', 'moment': 'soir'}),
+    ('D6', 'Dîner 9h du soir', 'Dîner',
+     {'jour_prevu': j(17), 'heure_debut': '21:00', 'moment': 'soir'}),
 ]
 
 

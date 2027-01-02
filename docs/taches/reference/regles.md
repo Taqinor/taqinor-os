@@ -101,6 +101,8 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
 - **Moment nu** (matin, après-midi, soir, morning, afternoon, evening) : lu seulement s'il suit immédiatement un
   jeton `jour` (« demain matin », « lundi soir », « tomorrow morning »), OU s'il finit la ligne et n'est précédé ni
   de « du, de, d', le, la, au, the, of ». « Préparer le soir de gala », « Réunion du matin » : rien lu.
+  Exception : « du / de / d' » + moment (français) juste après un jeton `heure` (espaces seulement) est lu, et
+  « du » quitte le titre avec lui (« à 8h du soir » → 20:00).
 - **midi / noon** : lus seulement après « à / at » ou juste après un jeton `jour`.
 - **Heure et moment** : un moment `apres_midi` ou `soir` (posé par la phrase) ajoute 12 h à une heure 1-11
   (« ce soir 9h » → 21:00). L'heure prime ensuite : `moment` = dérivé de l'heure (< 12 h `matin`, < 18 h
@@ -307,6 +309,8 @@ Prio · Autre. Repère §0. Les lignes **en gras** sont corrigées par rapport �
 | D3 | Payer loyer le 1er de chaque mois | Payer loyer | 01/12 | | | | 0 | mensuel J=1 |
 | D3a | Payer loyer le 10 de chaque mois | Payer loyer | 10/12 | | | | 0 | mensuel J=10 |
 | D4 | Pay rent on the 1st of every month | Pay rent | 01/12 | | | | 0 | mensuel J=1 |
+| D5 | Rappeler Karim à 8h du soir | Rappeler Karim | 17/11 | 20:00 · soir | | | 0 | « du soir » collé à l'heure |
+| D6 | Dîner 9h du soir | Dîner | 17/11 | 21:00 · soir | | | 0 | |
 
 Total : 39 (annexe A, dont 5 corrigées) + 16 anglaises et mixtes + 25 pièges + 6 captures = **86 phrases**, puis les phrases ajoutées depuis (R6, D).
 
