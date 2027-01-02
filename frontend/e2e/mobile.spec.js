@@ -215,10 +215,11 @@ test('E16+: an edit modal fits the iPhone viewport (no off-screen crop)', async 
     'le bas du modal tient dans le viewport iPhone',
   ).toBeLessThanOrEqual(vp.height + 2)
 
-  // L'action critique (réinitialiser le mot de passe) reste atteignable.
-  const pwd = modal.getByText('Nouveau mot de passe', { exact: true })
-  await pwd.scrollIntoViewIfNeeded()
-  await expect(pwd).toBeVisible()
+  // L'action au bas de la fiche (l'enregistrer) reste atteignable. DEC-7 : plus de
+  // mot de passe tapé ici, la fiche d'une invitation n'a pas d'action de compte.
+  const enregistrer = modal.getByRole('button', { name: 'Enregistrer', exact: true })
+  await enregistrer.scrollIntoViewIfNeeded()
+  await expect(enregistrer).toBeVisible()
 })
 
 // ── MB6 — Mobile visual/e2e regression gate ─────────────────────────────────
@@ -416,6 +417,7 @@ test('MB6: key flows have no horizontal overflow and no content hidden behind th
   // TP-38 — « Enregistrer » n'apparaît qu'après un changement.
   const nom = page.locator('input[name="nom"]')
   await expect(nom).toBeVisible({ timeout: 20_000 })
+  await expect(nom).not.toHaveValue('') // la société est chargée avant la saisie
   await nom.fill(`${await nom.inputValue()} `)
   await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeVisible()
   await assertNoHorizontalOverflow(page, '/parametres')
