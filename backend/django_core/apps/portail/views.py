@@ -29,6 +29,7 @@ from rest_framework.response import Response
 
 from authentication.mixins import TenantMixin
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL, non_blanc
+from core.texte_libre import EcritureSansMentionMixin
 from authentication.permissions import (
     HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAdminRole, IsResponsableOrAdmin,
 )
@@ -531,7 +532,7 @@ class JalonChantierPortailViewSet(_PortailBaseViewSet):
         return Response(self.get_serializer(jalon).data)
 
 
-class DemandeTicketPortailViewSet(_PortailBaseViewSet):
+class DemandeTicketPortailViewSet(EcritureSansMentionMixin, _PortailBaseViewSet):
     """Demandes de ticket SAV ouvertes par le client depuis le portail (FG233).
     La société est posée côté serveur ; ``prendre_en_charge`` avance la demande
     et référence le ticket SAV créé (par id — le vrai ticket vit dans l'app sav,
