@@ -1038,7 +1038,7 @@ Dépend de : SE07, SE09, SE10, SE30, SE31, SS01, SS22, SS26. Premier lot visible
   Fichiers : `relances/useFileSuivi.js` (neuf), `relances/FileSuivi.jsx` (neuf), `relances/suiviApi.js` (neuf), `relances/FileSuivi.test.jsx` (neuf).
   À faire : « Voir les 50 suivantes » en bas. Les comptes restent ceux de la file entière. Les appels neufs vivent dans `suiviApi.js`, car `src/api/crmApi.js` n'est pas à nous.
   Fini quand : 393 étapes : 50 lignes dans la page, puis 100 ; première ligne en moins de 1,5 s sur l'ERP d'essai, médiane de trois mesures collée dans la PR. Preuve : test écran, puis ERP d'essai.
-- [ ] **L5S-137** Annoncer sans rien déplacer. (SE12 · ÉCRAN · EX-41 · EX-76)
+- [x] **L5S-137** Annoncer sans rien déplacer. (SE12 · ÉCRAN · EX-41 · EX-76)
   Fichiers : `relances/BandeauNouveautes.jsx` (neuf), `relances/useFileSuivi.js` (neuf), `relances/FileSuivi.test.jsx` (neuf).
   À faire : Au retour sur l'onglet : « 2 nouvelles demandes ». À l'heure promise : « 1 rappel promis est dû ». Un clic fait entrer les lignes à leur place. Le message prend la place de la phrase d'ordre, à la même hauteur : rien ne descend.
   Fini quand : événement de retour déclenché dans l'essai : message présent, position des lignes identique au pixel ; clic : elles entrent. Preuve : test écran, ce fichier de test.
@@ -1057,7 +1057,7 @@ Dépend de : SE12, SS23. La ligne neuve ne sert que la file. La frise de la fich
   À faire : Quatre gestes (D-SUIVI-7). Appel : Appeler, Pas joint, Il a répondu, Reporter. Message : WhatsApp (fond vert pâle), Envoyé sans réponse (écrit « Sans réponse »), Il a répondu, Reporter. Tâche : son propre premier geste. Sous « ⋯ » : Passer, Noter, Confier, puis un filet, Classer et Arrêter. Dessin : le premier geste sur un fond papier de 40 px, les autres en texte seul, chacun dans sa colonne. À 5 jours ouvrés de retard (`SEUIL_RETARD_FORT`), Confier et Classer passent sur la ligne ; Appeler ou WhatsApp et Reporter restent visibles ; les deux gestes remplacés passent en tête du menu, et après Appeler ou WhatsApp l'annonce dit « sous Plus ». Les codes et les libellés viennent de `parcours.js` ; `gestesLigne.js` choisit seulement lesquels montrer, et dans quel ordre.
   Fini quand : un test « canal × ancienneté » donne la liste exacte des gestes ; aucune étiquette écrite dans `gestesLigne.js` ; le libellé entier reste le nom lu quand un mot court est affiché ; aucun geste visible au survol seulement ; colonnes alignées d'une ligne à l'autre. Preuve : test écran, puis ERP d'essai.
   Attention : « Classer » demande toujours sa raison et « Confier » à qui. Confier, Classer, Noter et Arrêter manquent dans `gestes` de la table unique : les y ajouter avec leur effet, puis refaire le guide par `python scripts/generer_guide_suivi.py` sur le poste (Edge) ; `apps.crm.tests_parcours_suivi` et `apps.ged.tests_guide_suivi_a_jour` verts. Ne pas toucher aux `etapes` de la table : c'est SS25.
-- [ ] **L5S-212** Marquer une ligne : fond papier, ou carte bleu nuit. (SE13 · ÉCRAN · EX-36 · EX-56 · EX-58)
+- [x] **L5S-212** Marquer une ligne : fond papier, ou carte bleu nuit. (SE13 · ÉCRAN · EX-36 · EX-56 · EX-58)
   Fichiers : `relances/LigneSuivi.jsx` (neuf), `relances/FileSuivi.jsx` (neuf), `src/styles/lead/suivi.css` (neuf), `relances/LigneSuivi.test.jsx` (neuf).
   À faire : Disposition large : la ligne marquée a un fond papier, son premier geste est blanc, et le seul bouton doré est dans « Prochaine action ». Disposition étroite : la ligne marquée devient la carte bleu nuit, à sa place dans la file, et porte le bouton doré. Le doré s'éteint quand un panneau ouvert a le sien.
   Fini quand : essai aux deux dispositions, avec et sans panneau ouvert : jamais deux boutons dorés, aucun pendant un appel ; la ligne marquée ne change ni de place ni de hauteur ; `aria-current` posé. Preuve : test écran, puis ERP d'essai (contrôle E).
@@ -1079,7 +1079,7 @@ Dépend de : SE05, SE13, SS21. Décidé par le fondateur (D-SUIVI-4) : « Sans r
   Fichiers : `relances/LigneSuivi.jsx` (neuf), `relances/envoiFait.js` (neuf), `relances/LigneSuivi.test.jsx` (neuf).
   À faire : Un clic note l'issue ; la ligne propose « Écrire sur WhatsApp ». Le texte de la suite est lisible sur le bouton ou juste dessous, avant le clic.
   Fini quand : deux gestes jusqu'au message ouvert ; rien ne part tout seul ; corps d'API identique à celui d'aujourd'hui. Preuve : test écran, puis ERP d'essai.
-- [ ] **L5S-143** « Sans réponse » en un toucher. (SE14 · ÉCRAN · EX-32)
+- [x] **L5S-143** « Sans réponse » en un toucher. (SE14 · ÉCRAN · EX-32)
   Fichiers : `relances/LigneSuivi.jsx` (neuf), `relances/LigneSuivi.test.jsx` (neuf).
   À faire : Sans « Confirmer » si `message_ouvert_le` est rempli. Sinon, « Pas ouvert » (nom lu : « Pas encore ouvert ») ouvre la case « parti de mon téléphone ».
   Fini quand : un clic, un appel d'API ; sans ouverture, la case est exigée comme aujourd'hui. Preuve : test écran, ce fichier de test.
@@ -1097,19 +1097,19 @@ Dépend de : SE05, SE13, SS21. Décidé par le fondateur (D-SUIVI-4) : « Sans r
 
 Dépend de : SE14.
 
-- [ ] **L5S-146** Un bandeau « Annuler » qui reste. (SE15 · ÉCRAN · EX-39)
+- [x] **L5S-146** Un bandeau « Annuler » qui reste. (SE15 · ÉCRAN · EX-39)
   Fichiers : `relances/BandeauAnnuler.jsx` (neuf), `relances/useFileSuivi.js` (neuf), `relances/FileSuivi.test.jsx` (neuf).
   À faire : Message flottant bleu nuit, au bas de la file, au centre, 16 px au-dessus du pied. Il ne prend jamais le clavier et ne part pas seul. Après un « Annuler », il propose le geste d'avant. La fermeture est un bouton séparé, à 8 px au moins d'« Annuler ».
   Fini quand : cinq gestes puis cinq annulations dans l'ordre inverse ; la ligne annulée reprend sa place ; le bandeau ne couvre pas la ligne marquée. Preuve : test écran, puis ERP d'essai.
-- [ ] **L5S-147** « Fait aujourd'hui », avec « Annuler » par ligne. (SE15 · ÉCRAN · EX-39)
+- [x] **L5S-147** « Fait aujourd'hui », avec « Annuler » par ligne. (SE15 · ÉCRAN · EX-39)
   Fichiers : `relances/FaitAujourdhui.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf).
   À faire : La liste survit à un rechargement : elle vient du serveur (étapes traitées du jour). Le champ `annulation` dit si le geste se défait, sinon pourquoi.
   Fini quand : recharger la page puis annuler marche ; un geste non annulable montre sa raison, sans bouton. Preuve : test écran, puis ERP d'essai.
-- [ ] **L5S-148** Écrire l'échec sur la ligne. (SE15 · ÉCRAN · EX-40)
+- [x] **L5S-148** Écrire l'échec sur la ligne. (SE15 · ÉCRAN · EX-40)
   Fichiers : `relances/useFileSuivi.js` (neuf), `relances/LigneSuivi.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf).
   À faire : Réseau coupé : « non enregistré » et « Réessayer ». Après 20 s sans réponse : « peut-être enregistré », puis relire la fiche avant de renvoyer. Pas de « Réessayer » pendant cette vérification.
   Fini quand : trois lignes en échec disent chacune leur état ; un geste reçu par le serveur mais sans réponse n'est pas renvoyé. Preuve : test écran, ce fichier de test.
-- [ ] **L5S-149** « Passer » et « Noter » sans rien fermer. (SE15 · ÉCRAN · EX-37 · EX-12)
+- [x] **L5S-149** « Passer » et « Noter » sans rien fermer. (SE15 · ÉCRAN · EX-37 · EX-12)
   Fichiers : `relances/MenuPlus.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf).
   À faire : « Passer » va à la ligne suivante sans appel d'API ; un appel déjà composé reste dû. « Noter » écrit une note libre par la route existante du journal, et ne compte pas comme une étape faite.
   Fini quand : « Passer » : 0 appel d'API ; « Noter » : la ligne reste, le compte « faites » ne bouge pas. Preuve : test écran, ce fichier de test.
@@ -1118,11 +1118,11 @@ Dépend de : SE14.
 
 Dépend de : SE05, SE13, SE14, SS17.
 
-- [ ] **L5S-150** Des boutons datés. (SE16 · ÉCRAN · EX-35)
+- [x] **L5S-150** Des boutons datés. (SE16 · ÉCRAN · EX-35)
   Fichiers : `relances/ReporterRapide.jsx` (neuf), `relances/datesSuivi.js` (neuf), `relances/ReporterRapide.test.jsx` (neuf).
   À faire : Dans l'ordre : le jour, l'heure, la note, la suite ; une seule phrase d'aide, au pied. Jours : « demain », « lundi 4 », « dans une semaine », « date précise ». Jamais un jour non travaillé : lire `file.jours_ouvres` (SS22), jamais `src/lib/feriesMaroc.js`, qui ne connaît ni les heures réglées ni les congés de la société, jamais deux boutons pour la même date. Heure prise dans les heures d'appel. Nouveau fichier car : composant neuf.
   Fini quand : deux gestes ; un vendredi, une veille de férié et un lundi donnent les bonnes dates, une seule fois chacune. Preuve : test écran, `npx vitest run src/features/crm/relances/ReporterRapide.test.jsx`.
-- [ ] **L5S-151** Le même choix par les deux chemins. (SE16 · ÉCRAN · EX-35)
+- [x] **L5S-151** Le même choix par les deux chemins. (SE16 · ÉCRAN · EX-35)
   Fichiers : `relances/PanneauReporter.jsx` (neuf), `relances/PanneauReponse.jsx` (neuf), `relances/ReporterRapide.test.jsx` (neuf).
   À faire : « Reporter » et « veut être rappelé » montrent le même composant. « Mettre en veille » reste offert, avec sa différence dite en clair.
   Fini quand : les deux chemins envoient la même date et la même heure ; le geste « veille » existe toujours. Preuve : test écran, ce fichier de test.
@@ -1136,7 +1136,7 @@ Dépend de : SE05, SE13, SE14, SS17.
 
 Dépend de : SE06, SE13, SE31. Décidé par le fondateur (D-SUIVI-6) : deux formes. L'habituée voit la raison et trois questions sous la ligne ; une recrue voit le script entier ouvert ; cinq questions au plus ; on mesure quatre semaines. Qui compte comme recrue n'est pas confirmé : par défaut, qui n'a jamais choisi sa forme.
 
-- [ ] **L5S-153** La forme courte : raison et trois questions. (SE17 · ÉCRAN · EX-50 · EX-63)
+- [x] **L5S-153** La forme courte : raison et trois questions. (SE17 · ÉCRAN · EX-50 · EX-63)
   Fichiers : `relances/AppelSousLigne.jsx` (neuf), `relances/QuestionsAppel.jsx` (neuf), `relances/PanneauScriptAppel.test.jsx`.
   À faire : Sous la ligne en cours : la phrase à dire en 16 px au moins, puis trois questions au plus. Les consignes sont hors du bloc à dire.
   Fini quand : trois questions au plus ; une réponse en un toucher ; aucun mot de consigne dans la phrase. Preuve : test écran, puis ERP d'essai.
@@ -1148,12 +1148,12 @@ Dépend de : SE06, SE13, SE31. Décidé par le fondateur (D-SUIVI-6) : deux form
   Fichiers : `relances/IssuesAppel.jsx` (neuf), `relances/ProchaineAction.jsx` (neuf), `src/styles/lead/suivi.css` (neuf).
   À faire : Disposition large : « Prochaine action » devient « L'appel », avec le numéro et les issues à la place des gestes ; aucune issue n'est dorée. Disposition étroite et téléphone : le numéro en haut, les issues en bas, le script défile entre les deux.
   Fini quand : 0 bouton doré pendant l'appel ; 0 défilement pour composer ou noter, script entier ouvert, aux deux tailles. Preuve : ERP d'essai (contrôle E).
-- [ ] **L5S-156** Des coches sans bruit, rien de perdu. (SE17 · ÉCRAN · EX-51)
+- [x] **L5S-156** Des coches sans bruit, rien de perdu. (SE17 · ÉCRAN · EX-51)
   Fichiers : `relances/QuestionsAppel.jsx` (neuf), `relances/brouillonTouche.js` (neuf), `relances/PanneauScriptAppel.test.jsx`.
   À faire : Chaque réponse enregistrée montre une coche à sa place, sans message empilé. Elle se corrige. Fermer puis rouvrir rend texte, réponses, note et date.
   Fini quand : cinq réponses : cinq coches, 0 message ; une réponse en échec montre son état et sa saisie. Preuve : test écran, ce fichier de test.
   Dépend : lot SE05 pour `brouillonTouche.js`.
-- [ ] **L5S-157** Une étape ouverte tant qu'elle n'a pas d'issue. (SE17 · ÉCRAN · EX-12 · EX-47)
+- [x] **L5S-157** Une étape ouverte tant qu'elle n'a pas d'issue. (SE17 · ÉCRAN · EX-12 · EX-47)
   Fichiers : `relances/RetourAppel.jsx` (neuf), `relances/useFileSuivi.js` (neuf), `relances/FileSuivi.test.jsx` (neuf).
   À faire : Après « Appeler », la question « Alors, cet appel ? » paraît au retour, et encore après un rechargement, tant que l'étape n'a pas d'issue. « Pas de réponse » en premier. Fermer n'écrit rien.
   Fini quand : événement de retour déclenché : question ouverte ; page rechargée : elle est là ; fermer : 0 appel d'API, étape toujours due. Preuve : test écran, ce fichier de test.
@@ -1162,11 +1162,11 @@ Dépend de : SE06, SE13, SE31. Décidé par le fondateur (D-SUIVI-6) : deux form
 
 Dépend de : SE12. Le contenu de la fiche attend la demande D14, acceptée par la session fiche (ses tâches L5F-268 et L5F-269). Le cadre se construit avant, avec la vraie page en attendant. Fiche ouverte : la colonne de droite s'efface, la file passe en disposition étroite.
 
-- [ ] **L5S-158** Ouvrir à côté, garder la file. (SE18 · ÉCRAN · EX-38)
+- [x] **L5S-158** Ouvrir à côté, garder la file. (SE18 · ÉCRAN · EX-38)
   Fichiers : `relances/FicheACote.jsx` (neuf), `relances/FileSuivi.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf).
   À faire : Clic sur le nom : une pièce blanche à droite de la file, à la place des trois blocs. Au téléphone : plein écran avec retour. L'adresse porte `?lead=<id>&file=suivi&etape=<id>` pour que Retour ferme d'abord le panneau.
   Fini quand : fermer rend la même ligne, le même défilement au pixel et les mêmes filtres ; Retour ferme le panneau. Preuve : test écran, puis ERP d'essai.
-- [ ] **L5S-159** Relier la file et la fiche. (SE18 · ÉCRAN · EX-38 · EX-43)
+- [x] **L5S-159** Relier la file et la fiche. (SE18 · ÉCRAN · EX-38 · EX-43)
   Fichiers : `relances/FicheACote.jsx` (neuf), `relances/useFileSuivi.js` (neuf), `relances/FileSuivi.test.jsx` (neuf).
   À faire : Un geste fait dans la fiche met à jour la seule ligne concernée.
   Fini quand : modifier l'étape de la fiche change la ligne sans relire la file. Preuve : test écran, ce fichier de test.
@@ -1184,7 +1184,7 @@ Dépend de : SE06, SE12, SE13, SS26, SS27. Titres et grands chiffres en Archivo.
   Fichiers : `relances/controle/PanneauControle.jsx` (neuf), `pages/ControleSuiviPanel.jsx`, `pages/ControleSuiviPanel.test.jsx`, `src/styles/lead/suivi.css` (neuf).
   À faire : Panneau à droite sur ordinateur, plein écran au téléphone ; aussi en page entière par une adresse, que le rail ouvre. Page entière : un bloc bleu nuit avec le nombre de retards et une barre par personne, trois cartes de chiffres, puis les listes, en pièces blanches sur une grille de 12. La file ne bouge pas dessous.
   Fini quand : ouvrir et fermer garde la ligne marquée et le défilement ; l'adresse ouvre le même contenu ; la longueur d'une barre est le nombre divisé par le plus grand (9 retards : neuf fois 1 ; 0 : piste vide), vérifié dans l'essai ; une valeur identique à la même hauteur dans les quatre cartes. Preuve : test écran, puis ERP d'essai (contrôle E).
-- [ ] **L5S-162** Six nombres qui font le total, chacun ouvre sa liste. (SE19 · ÉCRAN · EX-24 · EX-62)
+- [x] **L5S-162** Six nombres qui font le total, chacun ouvre sa liste. (SE19 · ÉCRAN · EX-24 · EX-62)
   Fichiers : `relances/controle/DetailControle.jsx` (neuf), `relances/suiviApi.js` (neuf), `pages/ControleSuiviPanel.test.jsx`.
   À faire : Faites, tentées sans joindre, reportées, sautées, retirées, encore ouvertes. Un clic ouvre la liste (`?liste=`).
   Fini quand : somme égale au total ; chaque liste a autant de lignes que son nombre ; aucun nombre sans son nom. Preuve : test écran, ce fichier de test.
@@ -1225,20 +1225,20 @@ Dépend de : SE19, SS27. Décidé par le fondateur (D-SUIVI-5) : une seule vue d
   À faire : Le bloc du suivi devient la pièce Équipe à droite (une rangée par personne : rond, nom, « 9 retards » ou « à l'heure », et « Ouvrir »), et une seule ligne en disposition étroite. La page est en pièces blanches : le tableau à gauche, compte arrêté, permanence et absence à droite. La page garde tout ce que le bloc savait faire. Aucun classement de personnes.
   Fini quand : chaque geste et chaque nombre de l'ancien bloc est retrouvé sur la page (liste dans la PR) ; un vieux lien y conduit. Preuve : test écran, puis ERP d'essai.
   Attention : l'entrée du menu et son droit se règlent dans `src/features/crm/module.config.jsx`, fichier commun : nos lignes seulement, un commit à part. La session fiche avait prévu de les poser (L5F-270) : la prévenir, une seule des deux le fait.
-- [ ] **L5S-169** Dire quoi faire quand elle est vide. (SE21 · ÉCRAN · EX-54 · EX-42)
+- [x] **L5S-169** Dire quoi faire quand elle est vide. (SE21 · ÉCRAN · EX-54 · EX-42)
   Fichiers : `pages/CockpitEquipePage.jsx`, `pages/CockpitEquipePage.test.jsx`.
   À faire : « Aucune équipe réglée » avec un bouton vers le réglage pour qui en a le droit ; une phrase seule pour les autres.
   Fini quand : un test par rôle ; le bouton absent sans le droit. Preuve : test écran, ce fichier de test.
-- [ ] **L5S-170** Confier des fiches choisies. (SE21 · ÉCRAN · EX-11 · EX-82)
+- [x] **L5S-170** Confier des fiches choisies. (SE21 · ÉCRAN · EX-11 · EX-82)
   Fichiers : `relances/DelegationDialog.jsx`, `pages/CockpitEquipePage.jsx`, `pages/CockpitEquipePage.test.jsx`.
   À faire : La liste d'une personne s'ouvre en un geste ; cocher puis « Confier à » en deux. « Prévenir le client » reste décoché par défaut et ne part jamais pendant un essai.
   Fini quand : 3 cochées sur 10 : le corps d'API porte ces 3 numéros ; un refus s'écrit sous « Confier à ». Preuve : test écran, puis ERP d'essai.
   Dépend : lot SS34 (S09 de la session fiche, demande D13).
-- [ ] **L5S-171** Signaler un compte fermé qui porte des fiches. (SE21 · ÉCRAN · EX-73)
+- [x] **L5S-171** Signaler un compte fermé qui porte des fiches. (SE21 · ÉCRAN · EX-73)
   Fichiers : `pages/CockpitEquipePage.jsx`, `pages/CockpitEquipePage.test.jsx`.
   À faire : « Compte fermé : 12 fiches », avec « Confier » qui ouvre la même boîte.
   Fini quand : la boîte s'ouvre avec la bonne personne déjà choisie. Preuve : test écran, ce fichier de test.
-- [ ] **L5S-172** Déclarer une absence. (SE21 · ÉCRAN · EX-10 · EX-82)
+- [x] **L5S-172** Déclarer une absence. (SE21 · ÉCRAN · EX-10 · EX-82)
   Fichiers : `relances/AbsenceDialog.jsx` (neuf), `relances/suiviApi.js` (neuf), `pages/CockpitEquipePage.test.jsx`.
   À faire : Dates, puis « 3 rappels promis et 12 étapes tombent pendant ces dates ». Les rappels promis sont listés à part avec le remplaçant. « Reporter au retour » pour les autres.
   Fini quand : quatre gestes au plus ; aucun rappel promis dans le report ; dates fausses : le champ est nommé. Preuve : test écran, puis ERP d'essai.
@@ -1256,7 +1256,7 @@ Dépend de : SE15, SS26.
   Fichiers : `relances/EtatsFile.jsx` (neuf), `src/styles/lead/suivi.css` (neuf).
   À faire : Lignes grises de la hauteur exacte des vraies (`src/ui/Skeleton.jsx`), dans la même pièce blanche ; la colonne de droite garde sa largeur.
   Fini quand : décalage de la première ligne entre chargement et contenu : 0 px, mesuré aux deux tailles. Preuve : ERP d'essai (contrôle E).
-- [ ] **L5S-175** « Version darija à écrire ». (SE22 · ÉCRAN · EX-80)
+- [x] **L5S-175** « Version darija à écrire ». (SE22 · ÉCRAN · EX-80)
   Fichiers : `relances/ToucheMessageDialog.jsx`, `relances/ToucheMessageDialog.test.jsx`.
   À faire : Quand le serveur dit que la version manque, l'écrire à côté du texte français.
   Fini quand : le texte paraît seulement avec ce champ ; aucun texte darija fabriqué. Preuve : test écran, ce fichier de test.
@@ -1282,11 +1282,11 @@ Dépend de : SE15, SE16, SE17. Jugé en mode tactile du navigateur, 390 × 844. 
 
 Dépend de : SE15.
 
-- [ ] **L5S-179** Parcourir la file sans souris. (SE24 · ÉCRAN · EX-44 · EX-36 · SS-13)
+- [x] **L5S-179** Parcourir la file sans souris. (SE24 · ÉCRAN · EX-44 · EX-36 · SS-13)
   Fichiers : `relances/clavierFile.js` (neuf), `relances/FileSuivi.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf).
   À faire : Flèches ou J et K, Entrée ouvre, P passe, Échap ferme, « ? » aide. Partir de `src/features/taches/lib/clavierListe.js`. Désactivable dans l'aide, choix gardé. Le cadre du clavier fait 2 px, visible sur le papier, sur le bleu nuit et sur le doré.
   Fini quand : la file entière se parcourt ; dans un champ de saisie, aucune lettre n'agit ; aucune touche seule ne ferme, n'archive ni n'arrête. Preuve : test écran, ce fichier de test.
-- [ ] **L5S-180** Un nom sur chaque champ, une annonce par geste. (SE24 · ÉCRAN · EX-55)
+- [x] **L5S-180** Un nom sur chaque champ, une annonce par geste. (SE24 · ÉCRAN · EX-55)
   Fichiers : `relances/FileSuivi.jsx` (neuf), `relances/LigneSuivi.jsx` (neuf), `src/test/a11y.test.jsx`.
   À faire : Une zone d'annonce unique : « noté pas joint, étape suivante jeudi ». Le bandeau « Annuler » est annoncé et atteignable au clavier.
   Fini quand : 0 erreur axe sur file, ligne dépliée, report, appel et contrôle ; un geste donne une annonce, une seule. Preuve : test écran, `npx vitest run src/test/a11y.test.jsx`.
@@ -2104,24 +2104,24 @@ PR inverse 066 et 067 et annonce « 26/27 requêtes » alors que les tests disen
 
 Aucun défaut bloquant. Défauts non bloquants, pour la PR écran suivante (groupe 5) :
 
-- [ ] **L5S-279** (COMPORTEMENT, écran) `/crm/cockpit-equipe` ouvert par un compte que le serveur refuse (403) affiche
+- [x] **L5S-279** (COMPORTEMENT, écran) `/crm/cockpit-equipe` ouvert par un compte que le serveur refuse (403) affiche
   « Vous ne dirigez aucune équipe commerciale. » au lieu du refus. Le serveur (`crm/dispatch_views.py:261-268`,
   `IsAnyRole`, décision dans `crm/cockpit_equipe.py::cockpit`) sert un responsable d'équipe même sans droit de lecture
   du CRM : on NE pose donc PAS la garde de route (la fiche a retiré sa L5F-303). **Fini quand** : l'écran distingue
   « refusé » (403, phrase qui dit qui peut voir la page) de « aucune équipe dirigée » (`equipe: null`), test pour
   chacun ; essayé sur l'ERP d'essai avec un compte sans droit.
-- [ ] **L5S-280** (écran) Ligne d'une relance faite : « Annuler » flotte sous un grand vide, la rangée des gestes
+- [x] **L5S-280** (écran) Ligne d'une relance faite : « Annuler » flotte sous un grand vide, la rangée des gestes
   restant réservée (vu à 390 px). **Fini quand** : la ligne faite n'a plus de rangée vide, capture à 390 et 1440.
-- [ ] **L5S-281** (écran) Bande vide d'environ 477 px sous le contenu de `/crm/relances` à 1440 et 1920.
+- [x] **L5S-281** (écran) Bande vide d'environ 477 px sous le contenu de `/crm/relances` à 1440 et 1920.
   **Fini quand** : mesure au navigateur, plus de vide sous la dernière section, captures.
-- [ ] **L5S-282** (accessibilité) Après « Reporter » puis « Annuler » du panneau, le focus est perdu.
+- [x] **L5S-282** (accessibilité) Après « Reporter » puis « Annuler » du panneau, le focus est perdu.
   **Fini quand** : le focus revient au bouton « Reporter », test.
-- [ ] **L5S-283** (contraste) Trois textes sous 4,5 : « Voir le suivi » (1,89), pourcentages du cockpit d'équipe
+- [x] **L5S-283** (contraste) Trois textes sous 4,5 : « Voir le suivi » (1,89), pourcentages du cockpit d'équipe
   (3,03), « Segment non renseigné… » du script d'appel (2,75). **Fini quand** : au moins 4,5 mesuré, et le test de
   contraste de la coque les couvre. (Les deux premiers partent dans la poussée de correction de la PR 1810.)
-- [ ] **L5S-284** (libellé) Le même geste s'appelle « Passer » dans le menu et « Sauter » dans la ligne.
+- [x] **L5S-284** (libellé) Le même geste s'appelle « Passer » dans le menu et « Sauter » dans la ligne.
   **Fini quand** : un seul mot, celui de la maquette, partout ; test du lexique.
-- [ ] **L5S-285** (écran, téléphone) Bande de filtres : « Tâches » tranché, « E-mails » hors écran, aucun indice de
+- [x] **L5S-285** (écran, téléphone) Bande de filtres : « Tâches » tranché, « E-mails » hors écran, aucun indice de
   défilement. **Fini quand** : un indice visible de défilement ou une bande qui tient, capture à 390.
 - [ ] **L5S-286** (MAQUETTE, restes de la refonte) Section « Fait aujourd'hui » ; Contrôle et Équipe au-dessus de la
   file en disposition étroite ; les trois gestes de « Prochaine action » ; ligne ouverte en bleu nuit ; rail à quatre
@@ -2157,7 +2157,7 @@ Aucun défaut bloquant. Défauts non bloquants, pour la PR écran suivante (grou
 
 ## 31/12 : défauts trouvés par la relecture après fusion de la PR 1810 (relecteur neuf, opus)
 
-- [ ] **L5S-291** (COMPORTEMENT, écran, L5S-139) `LigneSuivi.jsx::catalogue` : un appel ou un WhatsApp à 7 jours ouvrés de
+- [x] **L5S-291** (COMPORTEMENT, écran, L5S-139) `LigneSuivi.jsx::catalogue` : un appel ou un WhatsApp à 7 jours ouvrés de
   retard affiche la même ligne qu'à l'heure ; « Noter » et « Confier » ne sont offerts nulle part ;
   `gestesLigne.test.jsx:133` fige le contraire du cahier. Fini quand : le test nommé joue la ligne à l'heure et en vieux
   retard (5 jours ouvrés, D-SUIVI-8) et rougit si les gestes du cahier manquent.
@@ -2166,7 +2166,7 @@ Aucun défaut bloquant. Défauts non bloquants, pour la PR écran suivante (grou
   disent le même retard, prouvé par un test sur une réponse du contrat.
 - [ ] **L5S-293** (écran, L5S-140) `LigneDepliee.jsx` : le montant du devis et l'étape de la fiche ne sont jamais lus,
   même servis. Fini quand : un test rougit si l'un des deux n'est pas affiché quand il est servi (montant : attend L5S-072).
-- [ ] **L5S-294** (écran, téléphone, L5S-134) Première ligne à 442 px pour 420 permis à 390 px : corriger, ou écrire
+- [x] **L5S-294** (écran, téléphone, L5S-134) Première ligne à 442 px pour 420 permis à 390 px : corriger, ou écrire
   l'exception dans L5S-134 avec l'accord de Reda. Fini quand : mesuré sur l'ERP d'essai à 390.
 - L5S-283 s'étend : 7 autres textes à 1,89 ou 3,03 de contraste, dont `CrmCockpit.jsx:64` et
   `RelancesDuJourWidget.jsx:202` (liste dans le rapport de relecture).

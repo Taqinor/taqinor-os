@@ -320,3 +320,11 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - Sessions : serveur A refuse l'écran (limite posée par Reda) → reste au serveur (D18, promesse agricole) ; écran A, C (`suivi/ecran-c`), D (`suivi/ecran-d`) sur les écrans restants.
 - Décision par défaut, réversible : touches A / I / R de la maquette ajoutées, elles ouvrent seulement le panneau du geste.
 - Non déployé : 1818, 1821, 1829.
+
+## 02/01/2027 ~01:55 UTC — PR 1826 fusionnée (écrans du suivi)
+
+- **PR 1826 FUSIONNÉE** 01:49 UTC (non déployée ; 1829 non déployée non plus ; 1818 et 1821 en ligne depuis le déploiement de Reda du 01/01 22:18 UTC). Jugée PRÊTE sur l'ERP d'essai à f4c4b5561b ; audit de preuve strict `AUDIT-PREUVE-ECRAN-1826.md` : 31 tâches cochées, 38 EN PARTIE (part code envoyée à la session écran A, mesures à faire par e2e), 232 NON PROUVÉ.
+- Rouges rencontrés et leur cause : (1) 3 tests `gestesLigne` « pièces reçues » (rencontre table 2.0 / branche écran) ; (2) test stock XSTK16 à date de péremption fixe 2027-01-01, rouge pour TOUTES les PR depuis minuit UTC — corrigé dans la 1826 (date relative), aiguilleur prévenu ; (3) test PEM26 instable (chez fiche, PR 1830).
+- Production : conteneur `django_core` redémarré le 01/01 à 23:44 UTC (2,95 Go → 0,39 Go) pour permettre les livraisons sur l'ERP d'essai ; accord de Reda (« le vrai ERP n'est pas utilisé avant lundi »). Rien d'autre touché.
+- Lectures de production 192 à 195 faites (lecture seule) ; D-SUIVI-28 à 31 par défaut.
+- Prochaine PR : `suivi/groupe7-ecran` (assemblage écran A + C + D + serveur-suite), à juger sur l'ERP d'essai quand calepinage le rend.
