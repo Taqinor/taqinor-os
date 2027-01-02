@@ -26,6 +26,7 @@ from apps.taches.services.gestes import (
     titres_des_gestes,
 )
 from apps.taches.selectors.base import taches_de
+from apps.taches.services.taches import modifier_tache
 from apps.taches.tests import fabriques
 from core.models import DeletionRecord
 
@@ -241,6 +242,33 @@ class GesteTests(TestCase):
         tache.refresh_from_db()
         self.assertEqual((tache.content_type, tache.object_id, tache.lien_etat),
                          (ContentType.objects.get_by_natural_key('crm', 'lead'), 4242, 'ok'))
+
+    def test_annuler_le_retrait_d_un_lien_efface_le_garde_efface(self):
+        lead = ContentType.objects.get_by_natural_key('crm', 'lead')
+        tache = fabriques.tache(self.u1, content_type=lead, object_id=4242, lien_etat='efface')
+        api = APIClient()
+        api.force_authenticate(self.u1)
+        url = f'/api/django/taches/taches/{tache.pk}/'
+        retrait = api.patch(url, {'lien': None, 'lock_version': tache.lock_version}, format='json')
+        self.assertEqual(retrait.status_code, 200, retrait.content)
+        # Le lead anonymisé reste lisible par la porte : il ne doit pas redevenir un lien vivant.
+        present = (lead, mock.Mock(is_archived=False, is_deleted=False))
+        with mock.patch('apps.records.serializers.resolve_target', return_value=present), \
+                mock.patch('apps.taches.selectors.liens._par_la_porte', return_value={'lead': 'Anonymisé'}):
+            annuler_geste(self.u1, retrait.json()['geste_id'])
+            lien = api.get(url).json()['lien']
+        self.assertEqual((lien['etat'], lien['libelle']), ('efface', 'Lead effacé'))
+        tache.refresh_from_db()
+        self.assertEqual((tache.content_type, tache.object_id, tache.lien_etat, tache.lien_libelle),
+                         (lead, 4242, 'efface', ''))
+
+    def test_reposer_le_meme_lien_efface_ne_fabrique_pas_de_geste(self):
+        lead = ContentType.objects.get_by_natural_key('crm', 'lead')
+        tache = fabriques.tache(self.u1, content_type=lead, object_id=4242, lien_etat='efface')
+        with mock.patch('apps.taches.selectors.liens._par_la_porte', return_value={'lead': 'Anonymisé'}):
+            rendu = modifier_tache(self.u1, tache.pk, {'lien': {'cible': 'crm.lead', 'id': 4242}},
+                                   version=tache.lock_version)
+        self.assertIsNone(rendu.geste)
 
     # --- Propriétaire du geste, ancienneté ------------------------------------------------
 

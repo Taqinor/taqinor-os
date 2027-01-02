@@ -27,6 +27,7 @@ vi.mock('../../api/installationsApi', () => ({
 
 import ReglesApprobationAchatSection from './ReglesApprobationAchatSection'
 import { polyfillResizeObserver } from '../../test/selectNatif'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
 
 const REGLE_EXISTANTE = {
   id: 1, libelle: 'Règle générique', montant_min: null, montant_max: null,
@@ -101,5 +102,28 @@ describe('ReglesApprobationAchatSection (NTP2P32)', () => {
     await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
 
     await waitFor(() => expect(deleteRegleApprobationAchat).toHaveBeenCalledWith(1))
+  })
+})
+
+// TP-42 — le serveur réserve l'écriture de ces règles à l'administrateur.
+describe('TP-42 règles d’approbation en lecture seule', () => {
+  const monter = async (auth) => {
+    getReglesApprobationAchat.mockResolvedValue({ data: [REGLE_EXISTANTE] })
+    renderAvecAuth(<ReglesApprobationAchatSection />, auth)
+    return within(await screen.findByTestId('regle-achat-1'))
+  }
+
+  it('responsable : phrase, la règle se lit sans aucun bouton', async () => {
+    const ligne = await monter({ role: 'responsable', role_nom: 'Chef', permissions: ['parametres_modifier'] })
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+    expect(ligne.getByText('Active')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+
+  it('administrateur : rien ne change', async () => {
+    await monter({ role: 'admin', role_nom: null, permissions: [] })
+    expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
+    expect(screen.getByRole('button', { name: /Nouvelle règle/ })).toBeInTheDocument()
   })
 })

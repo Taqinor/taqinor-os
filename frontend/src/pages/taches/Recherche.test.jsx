@@ -78,7 +78,7 @@ describe('TCH87 — Recherche', () => {
     monter()
     expect(await screen.findByRole('region', { name: 'Ouvertes (2)' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Faites (1)' })).toBeInTheDocument()
-    expect(api.rechercher).toHaveBeenCalledWith({ q: 'devis', limite: 25 })
+    expect(api.rechercher).toHaveBeenCalledWith({ q: 'devis', limite: 25 }, { suppressErrorToast: true })
     expect(screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' })).toHaveValue('devis')
     const projets = screen.getByRole('list', { name: 'Projets trouvés' })
     expect(within(projets).getByText('Ventes')).toBeInTheDocument()
@@ -127,7 +127,7 @@ describe('TCH87 — Recherche', () => {
     monter('/taches/recherche')
     await user.type(screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' }), 'Karim  é')
     expect(screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' })).toHaveValue('Karim  é')
-    await waitFor(() => expect(api.rechercher).toHaveBeenLastCalledWith({ q: 'Karim  é', limite: 25 }))
+    await waitFor(() => expect(api.rechercher).toHaveBeenLastCalledWith({ q: 'Karim  é', limite: 25 }, { suppressErrorToast: true }))
   })
 
   it('Faites aussi et Priorité haute passent par la liste paginée avec les filtres de l\'API', async () => {
@@ -136,7 +136,7 @@ describe('TCH87 — Recherche', () => {
     await screen.findByRole('region', { name: 'Ouvertes (2)' })
     await user.click(screen.getByRole('checkbox', { name: 'Faites aussi' }))
     await user.click(screen.getByRole('checkbox', { name: 'Priorité haute' }))
-    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'devis', inclure_faites: true, priorite_min: 3 })))
+    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'devis', inclure_faites: true, priorite_min: 3 }), { suppressErrorToast: true }))
     expect(await screen.findByRole('region', { name: 'Faites (1)' })).toBeInTheDocument()
   })
 
@@ -146,7 +146,7 @@ describe('TCH87 — Recherche', () => {
     await screen.findByRole('region', { name: 'Ouvertes (2)' })
     await user.click(screen.getByRole('button', { name: 'Projet' }))
     await user.click(await screen.findByRole('option', { name: 'Ventes' }))
-    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ projet: 3 })))
+    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ projet: 3 }), { suppressErrorToast: true }))
     expect(await screen.findByRole('button', { name: 'Projet : Ventes ×' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Projet : Ventes ×' }))
     expect(await screen.findByRole('button', { name: 'Projet' })).toBeInTheDocument()
@@ -165,7 +165,7 @@ describe('TCH87 — Recherche', () => {
     // visible sans déplier « Plus de filtres » : Aujourd'hui → loupe → cette puce
     const puce = within(screen.getByLabelText('Filtres')).getByRole('checkbox', { name: 'Faites cette semaine' })
     await user.click(puce)
-    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ periode: 'faites_semaine' })))
+    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ periode: 'faites_semaine' }), { suppressErrorToast: true }))
     expect(puce).toHaveAttribute('aria-checked', 'true')
     const regions = await screen.findAllByRole('region')
     expect(regions.map((r) => r.getAttribute('aria-label'))).toEqual(["Aujourd'hui (2)", 'Hier (1)', 'mar. 17 (1)'])
@@ -207,7 +207,7 @@ describe('TCH87 — Recherche', () => {
     api.listerTaches.mockResolvedValue({ data: { results: [], count: 0, next: null } })
     monter('/taches/recherche?periode=faites_semaine')
     expect(await screen.findByText('Rien de fait depuis lundi')).toBeInTheDocument()
-    expect(api.listerTaches).toHaveBeenCalledWith(expect.objectContaining({ periode: 'faites_semaine' }))
+    expect(api.listerTaches).toHaveBeenCalledWith(expect.objectContaining({ periode: 'faites_semaine' }), { suppressErrorToast: true })
     expect(screen.getByRole('checkbox', { name: 'Faites cette semaine' })).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -365,7 +365,7 @@ describe('TCH87 — Recherche', () => {
     expect(screen.getByRole('combobox', { name: 'Tri' })).toHaveValue('manuel')
     // « Plus tard » est une vue du serveur
     await user.click(screen.getByRole('checkbox', { name: 'Plus tard' }))
-    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ vue: 'quelque_jour' })))
+    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ vue: 'quelque_jour' }), { suppressErrorToast: true }))
   })
 
   it('Raccord F2 — « Aujourd\'hui » et « 7 prochains jours » passent par `periode` du serveur, le tri servi suit', async () => {
@@ -374,11 +374,11 @@ describe('TCH87 — Recherche', () => {
     await screen.findByRole('region', { name: 'Ouvertes (2)' })
     await user.click(screen.getByRole('button', { name: 'Plus de filtres' }))
     await user.click(screen.getByRole('checkbox', { name: '7 prochains jours' }))
-    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'devis', periode: 'semaine' })))
+    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'devis', periode: 'semaine' }), { suppressErrorToast: true }))
     await user.click(screen.getByRole('checkbox', { name: "Aujourd'hui" }))
-    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ periode: 'aujourdhui' })))
+    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ periode: 'aujourdhui' }), { suppressErrorToast: true }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Tri' }), 'echeance')
-    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ periode: 'aujourdhui', tri: 'echeance' })))
+    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ periode: 'aujourdhui', tri: 'echeance' }), { suppressErrorToast: true }))
   })
 
   it('Raccord F2 — étiquettes pas encore servies (501) : ni erreur ni filtre Étiquette', async () => {
@@ -428,8 +428,33 @@ describe('TCH87 — Recherche', () => {
     await screen.findByRole('region', { name: 'Ouvertes (2)' })
     api.rechercher.mockRejectedValue(erreurHttp({ detail: 'Erreur du serveur.' }, 500))
     await user.type(screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' }), 's')
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Ouvertes (2)' })).toBeInTheDocument()
+  })
+
+  it('TT-59 — API en 500 : un seul bandeau « Pas à jour · Réessayer », qui relance la recherche et part', async () => {
+    const user = userEvent.setup()
+    api.rechercher.mockRejectedValue(erreurHttp({ detail: 'Erreur du serveur.' }, 500))
+    monter('/taches/recherche?q=essai')
+    await screen.findByRole('button', { name: 'Réessayer' })
+    expect(api.rechercher).toHaveBeenCalledWith({ q: 'essai', limite: 25 }, { suppressErrorToast: true })
+    expect(screen.getAllByRole('button', { name: 'Réessayer' })).toHaveLength(1)
+    expect(screen.getByText('Pas à jour')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    api.rechercher.mockResolvedValue({ data: MIXTE })
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('region', { name: 'Ouvertes (2)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('TT-59 — hors ligne : pas de bandeau, la phrase d\'avant', async () => {
+    const enLigne = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      api.rechercher.mockRejectedValue(new Error('Network Error'))
+      monter('/taches/recherche?q=essai')
+      expect(await screen.findByText(/Connexion perdue/)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+    } finally { enLigne.mockRestore() }
   })
 
   it('cocher une ligne la termine (toast « Faite · Annuler »)', async () => {

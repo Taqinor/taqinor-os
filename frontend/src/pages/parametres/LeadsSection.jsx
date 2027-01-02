@@ -13,6 +13,9 @@ import EquipesCommercialesSection from './EquipesCommercialesSection'
 import MessageTemplatesCrmSection from './MessageTemplatesCrmSection'
 import parametresApi from '../../api/parametresApi'
 import { majVerrouProfil } from '../../features/parametres/store/parametresSlice'
+import EchecLecture from './EchecLecture'
+import useDroitsReglages from './useDroitsReglages'
+import { PhraseLectureSeule } from './SectionEnregistrement'
 
 // Sentinel pour l'option « aucun » : Radix Select n'autorise pas la valeur ''.
 const NONE = '__none__'
@@ -43,8 +46,12 @@ export default function LeadsSection({
   tags, newTag, setNewTag, addTag, renameTag, delTag, archiveTag, setTagColor,
   motifs, newMotif, setNewMotif, addMotif, renameMotif, delMotif, archiveMotif,
   canaux, newCanal, setNewCanal, addCanal, renameCanal, delCanal, archiveCanal,
-  refLoading = {},
+  refLoading = {}, echecs = {}, relire = {},
 }) {
+  // TP-42 — étiquettes, motifs et canaux s'écrivent par l'administrateur seul.
+  // Sans `parametres_modifier`, la page dit déjà la lecture seule.
+  const { admin, reglages } = useDroitsReglages()
+
   // ── CIQ417 ── responsable des leads commerciaux et industriels ───────────
   // Enregistré à part (PATCH de CE champ seul) : il ne voyage jamais avec le
   // reste du profil, donc ne peut ni être écrasé ni écraser un autre réglage.
@@ -113,7 +120,9 @@ export default function LeadsSection({
             Responsable assigné automatiquement aux nouveaux leads (site web et
             création manuelle) quand aucun responsable n'est choisi.
           </p>
-          <Field label="Responsable par défaut des nouveaux leads" htmlFor="pe-resp-leads">
+          <EchecLecture erreur={echecs.assignables} onRetry={relire.assignables} />
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Attribution</h4>
+          <Field label="Responsable des nouveaux leads" htmlFor="pe-resp-leads">
             <Select value={form.responsable_defaut_leads ? String(form.responsable_defaut_leads) : NONE}
                     onValueChange={setFk('responsable_defaut_leads')}>
               <SelectTrigger id="pe-resp-leads"><SelectValue /></SelectTrigger>
@@ -160,7 +169,7 @@ export default function LeadsSection({
             chantiers quand aucun n'est choisi. Laisser vide = le créateur
             du chantier (comportement actuel).
           </p>
-          <Field label="Installateur par défaut des nouveaux chantiers" htmlFor="pe-default-installer">
+          <Field label="Installateur des nouveaux chantiers" htmlFor="pe-default-installer">
             <Select value={form.default_installer ? String(form.default_installer) : NONE}
                     onValueChange={setFk('default_installer')}>
               <SelectTrigger id="pe-default-installer"><SelectValue /></SelectTrigger>
@@ -174,6 +183,7 @@ export default function LeadsSection({
               </SelectContent>
             </Select>
           </Field>
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Parrainage</h4>
           <p className="mb-2 mt-3.5 text-[12.5px] text-muted-foreground">
             Programme de parrainage : récompense par défaut pré-remplie sur
             chaque nouveau parrainage (écran CRM → Parrainage).
@@ -184,11 +194,12 @@ export default function LeadsSection({
                     onCheckedChange={v => setForm(f => ({ ...f, referral_enabled: v }))} />
             Activer le programme de parrainage
           </label>
-          <ChampMontant administrateur label="Récompense de parrainage par défaut (DH)" htmlFor="pe-referral-reward">
+          <ChampMontant administrateur label="Récompense de parrainage (DH)" htmlFor="pe-referral-reward">
             <Input id="pe-referral-reward" type="number" step="any"
                    name="referral_reward" value={form.referral_reward}
                    onChange={set} />
           </ChampMontant>
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Premier contact</h4>
           {/* WR12/FG28 — délai SLA de première prise de contact (heures). */}
           <p className="mb-1 mt-3.5 text-[12.5px] text-muted-foreground">
             Délai maximum avant la première prise de contact sur un nouveau
@@ -200,6 +211,7 @@ export default function LeadsSection({
                    name="lead_sla_hours" value={form.lead_sla_hours}
                    onChange={set} />
           </Field>
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Heures de contact</h4>
           {/* MRY28/MRY8 — fenêtres d'appel : décident quand une touche du
               moteur de relances tombe (`crm.horaires.prochain_creneau_appel`)
               et servent de base au KPI « premier contact » en minutes
@@ -302,6 +314,7 @@ export default function LeadsSection({
                    value={form.premier_contact_objectif_min}
                    onChange={set} />
           </Field>
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Répartition automatique</h4>
           {/* XSAL11 — round-robin équilibré, OFF par défaut (comportement
               actuel inchangé). ON : rotation entre commerciaux actifs en
               sautant qui dépasse le plafond de leads ouverts ci-dessous. */}
@@ -338,85 +351,103 @@ export default function LeadsSection({
             Étiquettes et motifs de perte proposés sur les leads. Le texte
             libre reste possible ; les leads existants ne changent pas.
           </p>
+          {!admin && reglages && <PhraseLectureSeule />}
           <Label className="mb-1 block">Étiquettes</Label>
-          <ListState loading={refLoading.tags} empty={tags.length === 0}>
+          <EchecLecture erreur={echecs.tags} onRetry={relire.tags} />
+          <ListState loading={refLoading.tags} empty={!echecs.tags && tags.length === 0}>
             {tags.map(t => (
               <div key={t.id}
-                   className={['mb-1.5 flex items-center gap-1.5',
+                   className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      t.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* L781 — couleur de l'étiquette (color-picker persistant). */}
                 <input type="color" aria-label={`Couleur de l'étiquette ${t.nom}`}
+                       disabled={!admin}
                        value={t.couleur || '#6b7280'}
                        onChange={e => setTagColor(t, e.target.value)}
                        className="size-8 shrink-0 cursor-pointer rounded-md border border-input bg-card p-[3px]" />
                 {/* ERR102 — re-monte le champ si le serveur normalise le nom. */}
-                <Input key={t.nom} className="flex-1" defaultValue={t.nom}
+                <Input key={t.nom} className="min-w-[10rem] flex-1" defaultValue={t.nom}
+                       disabled={!admin}
                        onBlur={e => renameTag(t, e.target.value)} />
                 {/* L780 — compteur d'usage (suppression bloquée si > 0). */}
                 {t.en_usage > 0 && <Badge tone="neutral">{t.en_usage} lead(s)</Badge>}
                 {/* L778 — archiver/réactiver. */}
-                <IconButton size="md" variant="outline"
-                            label={t.archived ? "Réactiver l'étiquette" : "Archiver l'étiquette"}
-                            onClick={() => archiveTag(t)}>
-                  {t.archived
-                    ? <ArchiveRestore className="size-4" aria-hidden="true" />
-                    : <Archive className="size-4" aria-hidden="true" />}
-                </IconButton>
-                <IconButton size="md" variant="outline" label="Supprimer l'étiquette"
-                            className="text-destructive hover:text-destructive disabled:text-muted-foreground"
-                            disabled={t.en_usage > 0}
-                            title={t.en_usage > 0
-                              ? `${t.en_usage} lead(s) utilisent cette étiquette — archivez-la`
-                              : 'Supprimer'}
-                            onClick={() => delTag(t)}>
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </IconButton>
+                {admin && (
+                  <>
+                    <IconButton size="md" variant="outline"
+                                label={t.archived ? "Réactiver l'étiquette" : "Archiver l'étiquette"}
+                                onClick={() => archiveTag(t)}>
+                      {t.archived
+                        ? <ArchiveRestore className="size-4" aria-hidden="true" />
+                        : <Archive className="size-4" aria-hidden="true" />}
+                    </IconButton>
+                    <IconButton size="md" variant="outline" label="Supprimer l'étiquette"
+                                className="text-destructive hover:text-destructive disabled:text-muted-foreground"
+                                disabled={t.en_usage > 0}
+                                title={t.en_usage > 0
+                                  ? `${t.en_usage} lead(s) utilisent cette étiquette — archivez-la`
+                                  : 'Supprimer'}
+                                onClick={() => delTag(t)}>
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </IconButton>
+                  </>
+                )}
               </div>
             ))}
           </ListState>
-          <div className="mb-3.5 mt-1.5 flex gap-1.5">
-            <Input className="flex-1" placeholder="Nouvelle étiquette" value={newTag}
-                   onChange={e => setNewTag(e.target.value)}
-                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }} />
-            <Button type="button" onClick={addTag}><Plus className="size-4" aria-hidden="true" /></Button>
-          </div>
+          {admin && (
+            <div className="mb-3.5 mt-1.5 flex gap-1.5">
+              <Input className="flex-1" placeholder="Nouvelle étiquette" value={newTag}
+                     onChange={e => setNewTag(e.target.value)}
+                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }} />
+              <Button type="button" onClick={addTag}><Plus className="size-4" aria-hidden="true" /></Button>
+            </div>
+          )}
           <Label className="mb-1 block">Motifs de perte</Label>
-          <ListState loading={refLoading.motifs} empty={motifs.length === 0}>
+          <EchecLecture erreur={echecs.motifs} onRetry={relire.motifs} />
+          <ListState loading={refLoading.motifs} empty={!echecs.motifs && motifs.length === 0}>
             {motifs.map(m => (
               <div key={m.id}
-                   className={['mb-1.5 flex items-center gap-1.5',
+                   className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      m.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* ERR102 — re-monte le champ si le serveur normalise le nom. */}
-                <Input key={m.nom} className="flex-1" defaultValue={m.nom}
+                <Input key={m.nom} className="min-w-[10rem] flex-1" defaultValue={m.nom}
+                       disabled={!admin}
                        onBlur={e => renameMotif(m, e.target.value)} />
                 {/* L779 — compteur d'usage (suppression bloquée si > 0). */}
                 {m.en_usage > 0 && <Badge tone="neutral">{m.en_usage} lead(s)</Badge>}
                 {/* L778 — archiver/réactiver. */}
-                <IconButton size="md" variant="outline"
-                            label={m.archived ? 'Réactiver le motif' : 'Archiver le motif'}
-                            onClick={() => archiveMotif(m)}>
-                  {m.archived
-                    ? <ArchiveRestore className="size-4" aria-hidden="true" />
-                    : <Archive className="size-4" aria-hidden="true" />}
-                </IconButton>
-                <IconButton size="md" variant="outline" label="Supprimer le motif"
-                            className="text-destructive hover:text-destructive disabled:text-muted-foreground"
-                            disabled={m.en_usage > 0}
-                            title={m.en_usage > 0
-                              ? `${m.en_usage} lead(s) utilisent ce motif — archivez-le`
-                              : 'Supprimer'}
-                            onClick={() => delMotif(m)}>
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </IconButton>
+                {admin && (
+                  <>
+                    <IconButton size="md" variant="outline"
+                                label={m.archived ? 'Réactiver le motif' : 'Archiver le motif'}
+                                onClick={() => archiveMotif(m)}>
+                      {m.archived
+                        ? <ArchiveRestore className="size-4" aria-hidden="true" />
+                        : <Archive className="size-4" aria-hidden="true" />}
+                    </IconButton>
+                    <IconButton size="md" variant="outline" label="Supprimer le motif"
+                                className="text-destructive hover:text-destructive disabled:text-muted-foreground"
+                                disabled={m.en_usage > 0}
+                                title={m.en_usage > 0
+                                  ? `${m.en_usage} lead(s) utilisent ce motif — archivez-le`
+                                  : 'Supprimer'}
+                                onClick={() => delMotif(m)}>
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </IconButton>
+                  </>
+                )}
               </div>
             ))}
           </ListState>
-          <div className="mt-1.5 flex gap-1.5">
-            <Input className="flex-1" placeholder="Nouveau motif" value={newMotif}
-                   onChange={e => setNewMotif(e.target.value)}
-                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addMotif() } }} />
-            <Button type="button" onClick={addMotif}><Plus className="size-4" aria-hidden="true" /></Button>
-          </div>
+          {admin && (
+            <div className="mt-1.5 flex gap-1.5">
+              <Input className="flex-1" placeholder="Nouveau motif" value={newMotif}
+                     onChange={e => setNewMotif(e.target.value)}
+                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addMotif() } }} />
+              <Button type="button" onClick={addMotif}><Plus className="size-4" aria-hidden="true" /></Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -429,16 +460,19 @@ export default function LeadsSection({
             par le formulaire du site) et ne peut être ni renommé ni supprimé.
             Un canal déjà utilisé par des leads ne peut pas être supprimé.
           </p>
-          <ListState loading={refLoading.canaux} empty={canaux.length === 0}>
+          {!admin && reglages && <PhraseLectureSeule />}
+          <EchecLecture erreur={echecs.canaux} onRetry={relire.canaux} />
+          <ListState loading={refLoading.canaux} empty={!echecs.canaux && canaux.length === 0}>
             {canaux.map(c => (
               <div key={c.id}
-                   className={['mb-1.5 flex items-center gap-1.5',
+                   className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      c.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* L783 — un canal protégé est en lecture seule avec indice. */}
-                <div className="relative flex-1">
+                <div className="relative min-w-[10rem] flex-1">
                   {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
                   <Input key={c.libelle} className="w-full" defaultValue={c.libelle}
                          readOnly={c.protege}
+                         disabled={!admin}
                          title={c.protege ? 'protégé (webhook site)' : undefined}
                          onBlur={c.protege ? undefined : e => renameCanal(c, e.target.value)} />
                 </div>
@@ -450,7 +484,7 @@ export default function LeadsSection({
                       <Lock className="mr-0.5 size-3" aria-hidden="true" /> protégé
                     </Badge>
                   )
-                  : (
+                  : admin && (
                     <>
                       {/* L778 — archiver/réactiver. */}
                       <IconButton size="md" variant="outline"
@@ -472,12 +506,14 @@ export default function LeadsSection({
               </div>
             ))}
           </ListState>
-          <div className="mt-1.5 flex gap-1.5">
-            <Input className="flex-1" placeholder="Nouveau canal" value={newCanal}
-                   onChange={e => setNewCanal(e.target.value)}
-                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCanal() } }} />
-            <Button type="button" onClick={addCanal}><Plus className="size-4" aria-hidden="true" /></Button>
-          </div>
+          {admin && (
+            <div className="mt-1.5 flex gap-1.5">
+              <Input className="flex-1" placeholder="Nouveau canal" value={newCanal}
+                     onChange={e => setNewCanal(e.target.value)}
+                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCanal() } }} />
+              <Button type="button" onClick={addCanal}><Plus className="size-4" aria-hidden="true" /></Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 

@@ -10,10 +10,15 @@ rapport).
 
 GATED fondateur : sans le canal WhatsApp BSP réellement armé
 (``WHATSAPP_BSP_ENABLED=1`` + les trois credentials Meta —
-``notifications.services.whatsapp_bsp_actif``), ``diffuser_whatsapp`` est un
+``notifications.services.whatsapp_bsp_actif``), l'envoi programmé est un
 NO-OP TOTAL : aucun message, aucun appel réseau, aucune ligne de log de
-message. Armé, un message contenant le lien part vers chaque numéro configuré.
+message. Armé, un message part vers le numéro de chaque compte interne actif.
+
+Le lien est PERSONNEL : le jeton nomme le rapport ET les comptes du numéro. À
+l'ouverture, ces comptes sont relus et le rendu est borné par LEURS droits du
+moment ; un jeton sans compte (ancien lien, droits du propriétaire) ne sert plus.
 """
+from django.contrib.auth import get_user_model
 from django.core import signing
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
@@ -44,9 +49,10 @@ DUREE_LIEN_SECONDES = 7 * 24 * 3600
 CHEMIN_PARTAGE = '/api/django/reporting/rapports-partages/{token}/'
 
 
-def make_report_token(report):
-    """Jeton signé, expirant, désignant UN rapport sauvegardé."""
-    return signing.dumps(report.pk, salt=_SALT)
+def make_report_token(report, comptes=()):
+    """Jeton signé, expirant : UN rapport, pour CES comptes."""
+    return signing.dumps(
+        {'rapport': report.pk, 'comptes': [c.pk for c in comptes]}, salt=_SALT)
 
 
 def resolve_report_token(token, max_age=DUREE_LIEN_SECONDES, ip=None):
@@ -63,16 +69,25 @@ def resolve_report_token(token, max_age=DUREE_LIEN_SECONDES, ip=None):
     ``AllowAny``). Chaque résolution RÉUSSIE écrit désormais une ligne
     ``AccesRapportPartage`` (IP + horodatage) — sans elle, personne ne peut
     savoir qu'un lien fuité est consulté, ni décider de le révoquer.
+
+    ``report.lecteurs_du_lien`` : les comptes du jeton encore actifs dans la
+    société du rapport ; sans aucun, le lien ne sert plus.
     """
     if not token:
         return None
     try:
-        report_id = signing.loads(token, salt=_SALT, max_age=max_age)
+        vise = signing.loads(token, salt=_SALT, max_age=max_age)
     except signing.BadSignature:
         return None
+    if not isinstance(vise, dict):  # lien d'avant les liens personnels
+        return None
     from .models import SavedReport
-    report = SavedReport.objects.filter(pk=report_id).first()
+    report = SavedReport.objects.filter(pk=vise['rapport']).first()
     if report is None or not report.partage_actif:
+        return None
+    report.lecteurs_du_lien = list(get_user_model().objects.filter(
+        pk__in=vise['comptes'], company_id=report.company_id, is_active=True))
+    if not report.lecteurs_du_lien:
         return None
     _tracer_acces(report, ip)
     return report
@@ -92,12 +107,12 @@ def _tracer_acces(report, ip):
             exc_info=True)
 
 
-def lien_rapport(report, base_url=''):
+def lien_rapport(report, comptes=(), base_url=''):
     """Lien profond tokenisé vers le rendu du rapport."""
     from django.conf import settings
 
     from apps.ventes.services import public_url
-    chemin = CHEMIN_PARTAGE.format(token=make_report_token(report))
+    chemin = CHEMIN_PARTAGE.format(token=make_report_token(report, comptes))
     if base_url and not getattr(settings, 'PUBLIC_BASE_URL', ''):
         return f"{base_url.rstrip('/')}{chemin}"
     return public_url(chemin)  # AMSG69 — base publique d'abord (beat inclus)
@@ -109,38 +124,16 @@ def corps_message(report, lien):
             f'(lien valable 7 jours) : {lien}')
 
 
-def diffuser_whatsapp(report, base_url=''):
-    """Envoie le LIEN du rapport à ses numéros WhatsApp. GATED.
+def envoyer_lien(report, numero, comptes, base_url=''):
+    """Envoie à ``numero`` le lien PERSONNEL de ses comptes. Vrai si le
+    fournisseur a pris le message. L'appelant a vérifié que le canal est armé
+    et que ces comptes ont droit au rapport."""
+    from apps.notifications.services import send_whatsapp_campaign_message
 
-    Renvoie ``(envoyes, detail)`` : ``envoyes`` = nombre de messages réellement
-    partis (0 si le canal n'est pas armé ou sans numéro), ``detail`` = motif
-    lisible pour le journal de diffusion (NTDATA40). Ne lève jamais.
-    """
-    numeros = report.whatsapp_list()
-    if not numeros:
-        return 0, 'Aucun numéro WhatsApp configuré.'
-    from apps.notifications.services import (
-        send_whatsapp_campaign_message,
-        whatsapp_bsp_actif,
-    )
-    if not whatsapp_bsp_actif():
-        return 0, ('Canal WhatsApp non configuré (WHATSAPP_BSP_ENABLED + '
-                   'credentials) — aucun envoi.')
-    lien = lien_rapport(report, base_url=base_url)
-    corps = corps_message(report, lien)
-    envoyes = 0
-    for numero in numeros:
-        try:
-            resultat = send_whatsapp_campaign_message(
-                report.company, recipient=numero, body=corps)
-        except Exception:  # noqa: BLE001 — un numéro KO n'arrête pas les autres (D-ENF22-BLE001)
-            logger.warning("diffuser whatsapp : échec ignoré, comportement dégradé", exc_info=True)
-            continue
-        if (resultat or {}).get('provider') == 'bsp':
-            envoyes += 1
-    if not envoyes:
-        return 0, 'Aucun message accepté par le fournisseur WhatsApp.'
-    return envoyes, f'{envoyes} message(s) WhatsApp envoyé(s) avec le lien.'
+    corps = corps_message(report, lien_rapport(report, comptes, base_url=base_url))
+    resultat = send_whatsapp_campaign_message(
+        report.company, recipient=numero, body=corps)
+    return (resultat or {}).get('provider') == 'bsp'
 
 
 class RapportPartageThrottle(SimpleRateThrottle):
@@ -169,7 +162,8 @@ class RapportPartageThrottle(SimpleRateThrottle):
 def rapport_partage_public(request, token):
     """Rendu PUBLIC d'un rapport, résolu depuis le SEUL jeton signé.
 
-    Aucune identité de confiance : le jeton porte le rapport et son expiration.
+    Le jeton porte le rapport, ses lecteurs et son expiration ; le rendu suit
+    les droits de ces lecteurs, relus ici, jamais ceux du seul propriétaire.
     Un jeton invalide/expiré — ou dont le partage a été RÉVOQUÉ (AUD803) —
     renvoie le MÊME 404 générique : jamais d'indice sur l'existence du rapport
     ni sur le motif du refus. Chaque résolution réussie laisse une trace
@@ -182,8 +176,22 @@ def rapport_partage_public(request, token):
     # NTDATA37 — la cible peut être un tableau de bord (PDF) ou une requête
     # sauvegardée (XLSX) : c'est le RENDU qui dit son nom de fichier et son
     # type MIME. Servir un PDF sous un nom .xlsx ne s'ouvrirait nulle part.
-    from .scheduled_reports import MIME_XLSX, rendre_rapport
-    contenu, titre, nom_fichier, type_mime = rendre_rapport(report)
+    from .scheduled_reports import (
+        MIME_XLSX, DestinataireRefuse, RapportVide, rendre_rapport,
+    )
+    from .envois_periodes import peut_exporter_fichier, periode_du_dernier_lien
+    report.periode_envoi = periode_du_dernier_lien(report)
+    lecteurs = report.lecteurs_du_lien
+    try:
+        if not all(peut_exporter_fichier(c) for c in lecteurs):  # D23
+            raise DestinataireRefuse
+        contenu, titre, nom_fichier, type_mime = rendre_rapport(report, lecteurs)
+    except DestinataireRefuse:
+        return Response({'detail': 'Lien invalide ou expiré.'},
+                        status=status.HTTP_404_NOT_FOUND)
+    except RapportVide:
+        return Response({'detail': 'Aucune donnée sur la période de ce rapport.'},
+                        status=status.HTTP_404_NOT_FOUND)
     if contenu is None:
         return Response({'detail': 'Rapport indisponible.'},
                         status=status.HTTP_404_NOT_FOUND)

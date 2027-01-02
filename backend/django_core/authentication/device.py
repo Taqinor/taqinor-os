@@ -65,10 +65,16 @@ def _alert_new_device(user, session):
     except Exception:
         pass
     try:
+        from .appareils import nom_appareil
         from apps.notifications.types_evenements import EventType
         from apps.notifications.services import notify
         notify(user, EventType.SECURITY_ALERT,
                'Nouvelle connexion depuis un appareil inconnu',
-               body=detail, company=company, respect_quiet_hours=False)
+               # NT-09, D-PP-18 — dire quoi faire, et ouvrir ses appareils.
+               body=(f'{nom_appareil(session.user_agent)}. Si ce n\'était '
+                     'pas vous, déconnectez cet appareil et prévenez tout de '
+                     'suite votre Directeur.'),
+               link='/mes-appareils',
+               company=company, respect_quiet_hours=False)
     except Exception:
         pass

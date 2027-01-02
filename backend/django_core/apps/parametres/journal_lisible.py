@@ -1,0 +1,244 @@
+"""Le journal des réglages en mots de l'équipe (présentation, lecture seule).
+
+Le journal garde ses lignes brutes ; ce module les traduit à la lecture :
+section et famille en français, réglage, avant puis après. Un secret ne montre
+jamais de valeur. ``onglet`` désigne l'écran des Paramètres où corriger ; il
+vaut ``''`` quand il n'est pas sûr (jamais un mauvais écran)."""
+import json
+import re
+
+from django.db.models import Q
+
+from .models_email import EmailTemplate
+from .models_messages import MessageTemplate
+
+#: Familles : les mêmes que le menu des Paramètres.
+FAMILLES = {
+    'general': 'Général', 'ventes': 'Ventes & Devis',
+    'terrain': 'Terrain & Stock', 'equipe': 'Équipe & Sécurité',
+    'automatisation': 'Automatisation', 'avance': 'Avancé',
+}
+
+#: section écrite au journal → (nom français, famille, onglet).
+SECTIONS = {
+    'profil': ('Profil de la société', 'general', 'societe'),
+    'localisation': ('Pays et jours fériés', 'general', ''),
+    'fetes_mobiles': ('Fêtes mobiles', 'general', ''),
+    'messages': ('Modèles de message', 'ventes', 'messages'),
+    'tarification': ('Tarification et rentabilité', 'ventes', 'tarification'),
+    'documents': ('Modèles de documents', 'ventes', 'documents'),
+    'relances': ('Niveaux de relance', 'ventes', ''),
+    'credit_hold': ('Blocage pour impayé', 'ventes', ''),
+    'referentiels': ('Listes de référence', 'ventes', 'referentiels'),
+    'realisations': ('Réalisations', 'terrain', 'realisations'),
+    'monitoring': ('Supervision', 'terrain', 'monitoring'),
+    'calepinage': ('Calepinage des panneaux', 'terrain', ''),
+    'sav': ('Délais du service après-vente', 'terrain', ''),
+    'roles': ('Rôles et droits', 'equipe', 'equipe'),
+    'utilisateurs': ('Utilisateurs', 'equipe', 'equipe'),
+    'statuts': ('Statuts', 'automatisation', 'statuts'),
+    'automatisations': ('Automatisations', 'automatisation',
+                        'automatisations'),
+    'notifications': ('Notifications', 'automatisation', 'notifications'),
+    'emails': ("Modèles d'e-mail", 'automatisation', 'email'),
+    'traductions': ('Traductions', 'avance', 'traductions'),
+    'champs': ('Champs personnalisés', 'avance', ''),
+    'plateforme': ('Objets personnalisés', 'avance', ''),
+    'config_import': ('Import de la configuration', 'avance', ''),
+    'licence': ('Licence', 'avance', ''),
+    'audit': ('Journal des changements', 'avance', ''),
+    'parametres': ('Autres réglages', 'avance', ''),
+}
+
+#: Champs du profil réglés sur un autre écran que « Société ».
+CHAMPS_ONGLET = {
+    'societe': (
+        'nom adresse email telephone banque rib rc identifiant_fiscal ice '
+        'patente cnss capital_social forme_juridique siret tva_intra '
+        'couleur_principale instructions_paiement conditions_generales'),
+    'devis': (
+        'quote_validity_days payment_terms tva_standard tva_panneaux '
+        'doc_numbering doc_prefixes delai_installation delai_visite_technique '
+        'dgi_export_actif commission_mode commission_valeur'),
+    'leads': (
+        'responsable_defaut_leads round_robin_leads_actif lead_sla_hours '
+        'round_robin_plafond_leads_ouverts premier_contact_objectif_min '
+        'referral_enabled referral_reward appel_heure_debut appel_heure_fin '
+        'message_heure_debut'),
+    'envois': 'rappel_pre_echeance_jours',
+    'stock': 'stock_colisage_actif stock_lots_series_actif stock_scan_actif',
+}
+_ONGLET_DU_CHAMP = {champ: onglet for onglet, champs in CHAMPS_ONGLET.items()
+                    for champ in champs.split()}
+
+#: Noms français des champs écrits sous la forme ``champ=valeur``.
+_NOMS = {
+    'libelle': 'Libellé', 'nom': 'Nom', 'ordre': 'Ordre', 'code': 'Code',
+    'delai_jours': 'Délai (jours)', 'delai_minutes': 'Délai (minutes)',
+    'taux': 'Taux', 'actif': 'Actif', 'canal': 'Canal', 'cle': 'Référence',
+    'corps': 'Texte', 'corps_fr': 'Texte français',
+    'corps_darija': 'Texte darija', 'corps_en': 'Texte anglais',
+    'corps_ar': 'Texte arabe', 'sujet': 'Objet', 'titre': 'Titre',
+    'ville': 'Ville', 'couleur': 'Couleur', 'domaine': 'Domaine',
+    'is_default': 'Par défaut', 'defaut': 'Par défaut',
+    'heure_cible': 'Heure visée', 'url_page': 'Adresse de la page',
+}
+_SECTIONS_CHAMP_VALEUR = frozenset({
+    'parametres', 'emails', 'realisations', 'referentiels', 'statuts',
+    'monitoring', 'notifications', 'sav'})
+_SECRET = re.compile(
+    r'(^|_)(password|mot_de_passe|secret|token|jeton|api_key|cle_api)($|_key$)',
+    re.I)
+_PAIRE = re.compile(r'([a-z_][a-z0-9_]*)=(.*)', re.S)
+_SEPARATEUR = re.compile(r'; (?=[a-z_][a-z0-9_]*=)')
+_GESTE = re.compile(r' (créé|modifié|supprimé)$')
+_NOM_DU_GESTE = {'créé': 'ajout', 'modifié': 'modification',
+                 'supprimé': 'suppression'}
+_LARGEUR = 150
+NOTE_MOT_DE_PASSE = "Le mot de passe n'est jamais affiché."
+NOTE_SECRET = "La valeur secrète n'est jamais affichée."
+
+
+def sections_de_famille(famille):
+    return [code for code, (_n, f, _o) in SECTIONS.items() if f == famille]
+
+
+def nom_section(code):
+    return SECTIONS.get(code, (code.replace('_', ' ').capitalize(),))[0]
+
+
+def onglet_de(section, champ):
+    """L'écran des Paramètres d'une ligne de journal, ``''`` s'il est
+    incertain."""
+    if section == 'profil':
+        return _ONGLET_DU_CHAMP.get(champ, '')
+    return SECTIONS.get(section, ('', '', ''))[2]
+
+
+def filtre_onglet(onglet):
+    """Les lignes de journal d'un écran (même règle que :func:`onglet_de`)."""
+    sections = [code for code, (_n, _f, o) in SECTIONS.items()
+                if o == onglet and code != 'profil']
+    champs = [c for c, o in _ONGLET_DU_CHAMP.items() if o == onglet]
+    return (Q(section__in=sections)
+            | Q(section='profil', field__in=champs))
+
+
+def _valeur(brut, champ=''):
+    texte = '' if brut is None else str(brut)
+    if texte in ('True', 'False'):
+        oui = texte == 'True'
+        if champ.endswith(('_actif', '_enabled')):
+            return 'En marche' if oui else 'Arrêté'
+        return 'oui' if oui else 'non'
+    if texte in ('', 'None', '[]', '{}'):
+        return 'vide'
+    return 'Bloqué' if texte == 'bloque' else texte
+
+
+def _paires(texte):
+    """``{champ: valeur}`` d'un texte ``a=1; b=2``, sinon ``None``."""
+    trouvees = [_PAIRE.fullmatch(p) for p in _SEPARATEUR.split(texte)]
+    if not texte or not all(trouvees):
+        return None
+    return {m.group(1): m.group(2) for m in trouvees}
+
+
+def _en_mots(paires):
+    return ', '.join(
+        f"{_NOMS.get(c, c.replace('_', ' ').capitalize())} : {_valeur(v, c)}"
+        for c, v in paires.items())
+
+
+def _extraits(avant, apres):
+    """Deux textes longs sont coupés au même endroit, juste avant leur
+    première différence : elle reste toujours visible."""
+    if max(len(avant), len(apres)) <= _LARGEUR:
+        return avant, apres
+    ecart = next((i for i, (a, b) in enumerate(zip(avant, apres)) if a != b),
+                 min(len(avant), len(apres)))
+    debut = max(0, ecart - 40)
+
+    def couper(texte):
+        morceau = texte[debut:debut + _LARGEUR]
+        return (('…' if debut else '') + morceau
+                + ('…' if len(texte) > debut + _LARGEUR else ''))
+    return couper(avant), couper(apres)
+
+
+def _nom_du_message(cle):
+    noms = {**dict(EmailTemplate.Cle.choices),
+            **dict(MessageTemplate.Cle.choices)}
+    return noms.get(cle, cle.replace('_', ' ')).replace(' — ', ', ')
+
+
+def _reglage(section, champ, libelle):
+    if section == 'messages' and libelle.startswith('Message '):
+        langue = libelle.rpartition('(')[2].rstrip(')')
+        langue = {'FR': 'français', 'Darija': 'darija'}.get(langue, langue)
+        return f'Message « {_nom_du_message(champ)} » ({langue.lower()})'
+    if section in _SECTIONS_CHAMP_VALEUR:
+        libelle = _GESTE.sub(
+            lambda m: f' : {_NOM_DU_GESTE[m.group(1)]}', libelle)
+    trouve = re.search(r"Modèle d'e-mail « (\w+) »(?: : (\w+))?", libelle)
+    if trouve:
+        cle, texte = trouve.groups()
+        suite = f' : {_NOMS.get(texte, texte)}' if texte else ''
+        return f"Modèle d'e-mail « {_nom_du_message(cle)} »{suite}"
+    return libelle.replace('_', ' ') or champ
+
+
+def _droits(texte):
+    """Écart de droits d'un rôle (JSON ``ajoutees``/``retirees``) en clair."""
+    try:
+        ecart = json.loads(texte)
+        parties = [
+            f"{titre} : {', '.join(c.replace('_', ' ') for c in ecart[cle])}"
+            for cle, titre in (('ajoutees', 'Droits ajoutés'),
+                               ('retirees', 'Droits retirés'))
+            if ecart.get(cle)]
+    except (ValueError, TypeError, AttributeError, KeyError):
+        return None
+    return ' ; '.join(parties) or 'Aucun droit changé'
+
+
+def nom_de(auteur):
+    """Le nom d'une personne tel que l'équipe le dit, ``None`` sans auteur."""
+    return (auteur.get_full_name() or auteur.get_username()) if auteur else None
+
+
+def presenter(section, champ, libelle, ancien, nouveau):
+    """Les champs lisibles d'une ligne de journal."""
+    nom, famille, _ = SECTIONS.get(
+        section, (nom_section(section), 'avance', ''))
+    onglet = onglet_de(section, champ)
+    ligne = {
+        'section_label': nom, 'famille': famille,
+        'famille_label': FAMILLES[famille], 'onglet': onglet, 'note': '',
+        'reglage': _reglage(section, champ, libelle), 'secret': False,
+    }
+    morceaux = champ.split(':')
+    paires_avant, paires_apres = None, None
+    if section in _SECTIONS_CHAMP_VALEUR and champ.startswith(f'{section}:'):
+        paires_avant, paires_apres = _paires(ancien), _paires(nouveau)
+    champs = [champ, *(paires_avant or {}), *(paires_apres or {})]
+    if morceaux[-1] == 'mot_de_passe' and len(morceaux) == 3:
+        ligne.update(reglage=f'Mot de passe de {morceaux[1]} réinitialisé',
+                     note=NOTE_MOT_DE_PASSE, avant='', apres='')
+        return ligne
+    if any(_SECRET.search(c) for c in champs):
+        ligne.update(note=NOTE_SECRET, avant='', apres='', secret=True)
+        return ligne
+    if nouveau in ('(image téléversée)', '(supprimé)'):
+        avant = 'Image' if ancien else 'Aucune image'
+        apres = ('Nouvelle image' if nouveau == '(image téléversée)'
+                 else 'Image retirée')
+    elif paires_avant or paires_apres:
+        avant = _en_mots(paires_avant) if paires_avant else 'vide'
+        apres = _en_mots(paires_apres) if paires_apres else 'vide'
+    elif section == 'roles' and _droits(nouveau):
+        avant, apres = '', _droits(nouveau)
+    else:
+        avant, apres = _valeur(ancien, champ), _valeur(nouveau, champ)
+    ligne['avant'], ligne['apres'] = _extraits(avant, apres)
+    return ligne

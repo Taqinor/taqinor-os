@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useResultatEnregistrement } from './enregistrement'
 
 /* État commun des pages de réglages « un formulaire / un singleton » (Achats,
    Gammes & marques, Réglages UX) : id du singleton, valeurs du formulaire,
@@ -9,5 +10,10 @@ export default function useFormulaireReglages(emptyForm) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const setField = (k, v) => setForm((f) => ({ ...f, [k]: v }))
-  return { id, setId, form, setForm, loading, setLoading, saving, setSaving, setField }
+  // TP-39 — « Enregistré » ou la phrase d'échec, près du bouton.
+  const { resultat, reussir, refuser } = useResultatEnregistrement(form)
+  return {
+    id, setId, form, setForm, loading, setLoading, saving, setSaving, setField,
+    resultat, reussir, refuser,
+  }
 }

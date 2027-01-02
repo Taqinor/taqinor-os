@@ -25,6 +25,8 @@ from django.utils.timezone import localdate
 
 from .calendar_utils import is_jour_ouvre
 from .types_evenements import EventType
+from .droits import a_le_droit
+from .resume_directeur import destinataires_en_attente
 from .services import notify
 
 logger = logging.getLogger(__name__)
@@ -41,36 +43,16 @@ def _companies():
 
 
 def _recipients(company):
-    """Gérants/staff destinataires du digest pour une société.
-
-    Priorité aux comptes d'administration/responsables (ceux qui pilotent) ; à
-    défaut, tous les utilisateurs actifs de la société. Toujours borné à la
-    société (multi-tenant), jamais d'utilisateur d'une autre société.
-
-    APAR21 — une règle de routage ACTIVE sur ``digest`` (Paramètres ›
-    Notifications) remplace cette liste par ses destinataires."""
+    """Destinataires du digest : la règle de routage ACTIVE sur ``digest``
+    (Paramètres › Notifications), sinon le Directeur (NT-06 — plus jamais
+    « tous les responsables »), sinon les responsables, sinon les comptes
+    internes actifs. Toujours borné à la société (multi-tenant)."""
+    from .selectors import utilisateurs_internes_actifs
     from .services import regle_de_routage_active, resolve_recipients
-    if regle_de_routage_active(company, EventType.DIGEST):
-        return list(resolve_recipients(company, EventType.DIGEST))
-    try:
-        from .selectors import utilisateurs_internes_actifs
-        # APAR20 — internes seulement (jamais un compte portail).
-        base = utilisateurs_internes_actifs(company)
-        managers = [u for u in base if _is_manager(u)]
-        if managers:
-            return managers
-        return list(base)
-    except Exception:  # pragma: no cover - défensif
-        logger.warning('digest: chargement des destinataires impossible',
-                       exc_info=True)
-        return []
-
-
-def _is_manager(user):
-    """True pour un compte d'administration/responsable (best-effort).
-    APAR21 — palier faisant autorité (``menu_tier``)."""
-    from .services import est_manager
-    return est_manager(user)
+    choisis = list(resolve_recipients(company, EventType.DIGEST))
+    if choisis or regle_de_routage_active(company, EventType.DIGEST):
+        return choisis
+    return list(utilisateurs_internes_actifs(company))
 
 
 # ── Sections du résumé (chacune défensive et bornée à la société) ────────────
@@ -139,6 +121,15 @@ _SECTIONS = [
     ('SAV ouverts', _count_sav_ouverts),
 ]
 
+# NT-07 — le droit de lecture qui ouvre chaque section.
+_DROIT_SECTION = {
+    'Chantiers à planifier': 'installation_voir',
+    'Devis en attente d’acceptation': 'ventes_voir',
+    'Paiements en retard': 'ventes_voir',
+    'Maintenances dues': 'sav_voir',
+    'SAV ouverts': 'sav_voir',
+}
+
 
 def build_summary(company):
     """Construit le résumé d'une société : liste de (libellé, compte).
@@ -158,6 +149,40 @@ def build_summary(company):
     return summary
 
 
+def _resume_personnel(user, company, summary, periode, quotidien):
+    """Corps du récapitulatif de ``user`` et les lignes masquées qu'il annonce
+    (D-PP-7 : le quotidien du Directeur reprend ce qui n'a pas sonné)."""
+    from .resume_directeur import en_attente, lignes_du_resume
+    lignes = [(label, compte) for label, compte in summary
+              if a_le_droit(user, _DROIT_SECTION[label])]
+    attente = en_attente(user, company)
+    pks = list(attente.values_list('pk', flat=True)) if quotidien else []
+    if not lignes and not pks:
+        return '', '', []
+    corps = format_body(lignes, periode)
+    if pks:
+        corps += '\n\nDepuis le dernier récapitulatif :\n' + '\n'.join(
+            lignes_du_resume(attente.filter(pk__in=pks)))
+    phrase = ', '.join(f'{label.lower()} : {compte}'
+                       for label, compte in lignes if compte)
+    return corps, phrase[:1].upper() + phrase[1:] or 'Rien en attente.', pks
+
+
+def _envoyer(user, company, title, summary, periode, quotidien):
+    """Émet le récapitulatif de ``user`` ; rend 1 s'il est parti. Celui du
+    Directeur part à l'heure dite, sans attendre l'ouverture des bureaux."""
+    from .resume_directeur import a_un_resume, ranger
+    body, phrase, pks = _resume_personnel(user, company, summary, periode, quotidien)
+    if not body or notify(
+            user, EventType.DIGEST, title, body=body, link='/',
+            company=company,
+            objet=f'{title} du {localdate():%d/%m}', phrase=phrase,
+            respect_quiet_hours=not a_un_resume(user)) is None:
+        return 0
+    ranger(company, pks)
+    return 1
+
+
 def format_body(summary, periode):
     """Corps FR lisible du digest à partir du résumé (libellé : compte)."""
     lignes = [f'Récapitulatif {periode} de votre activité :', '']
@@ -166,7 +191,7 @@ def format_body(summary, periode):
     return '\n'.join(lignes)
 
 
-def _run_digest(periode_label, title):
+def _run_digest(periode_label, title, quotidien=False):
     """Cœur commun : pour chaque société, construit le résumé et notifie ses
     gérants/staff. Renvoie le nombre de notifications émises. Best-effort par
     société : une société en erreur n'arrête pas les suivantes."""
@@ -174,14 +199,16 @@ def _run_digest(periode_label, title):
     for company in _companies():
         try:
             recipients = _recipients(company)
+            if quotidien:
+                deja = {u.pk for u in recipients}
+                recipients += [u for u in destinataires_en_attente(company)
+                               if u.pk not in deja]
             if not recipients or not is_jour_ouvre(localdate(), company):  # ASOC22
                 continue
             summary = build_summary(company)
-            body = format_body(summary, periode_label)
             for user in recipients:
-                if notify(user, EventType.DIGEST, title, body=body,
-                          link='/', company=company) is not None:
-                    emitted += 1
+                emitted += _envoyer(
+                    user, company, title, summary, periode_label, quotidien)
         except Exception:  # pragma: no cover - défensif par société
             logger.warning('digest: échec pour la société %s',
                            getattr(company, 'pk', None), exc_info=True)
@@ -192,7 +219,7 @@ def _run_digest(periode_label, title):
 @shared_task(name='notifications.daily_digest')
 def daily_digest():
     """Récapitulatif QUOTIDIEN par société (planifié ~07:30 Casablanca)."""
-    emitted = _run_digest('quotidien', 'Récapitulatif quotidien')
+    emitted = _run_digest('quotidien', 'Récapitulatif quotidien', quotidien=True)
     logger.info('daily_digest: %s notification(s) émise(s)', emitted)
     return emitted
 

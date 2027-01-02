@@ -15,13 +15,16 @@ import { toast } from '../../ui/confirm'
 vi.mock('../../api/crmApi', async () => (await import('../../test/mocksApiDevis.js')).crmApiAvecLead())
 vi.mock('../../api/stockApi', async () => (await import('../../test/mocksApiDevis.js')).stockApiMock())
 vi.mock('../../api/parametresApi', async () => (await import('../../test/mocksApiDevis.js')).parametresApiMock())
-vi.mock('../../api/ventesApi', async () => (await import('../../test/mocksApiDevis.js')).ventesApiEdition())
+vi.mock('../../api/ventesApi', async () => (await import('../../test/mocksApiDevis.js')).ventesApiEdition({
+    getHistoriqueConfigurationDevis: vi.fn(() => Promise.resolve({ data: { snapshots: [] } })),
+}))
 
 import crmApi from '../../api/crmApi'
 import stockApi from '../../api/stockApi'
 import ventesApi from '../../api/ventesApi'
 import DevisGenerator from './DevisGenerator'
 import { bancEdition } from './devisGenerator.testHelpers.jsx'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 
 const { renderEdition, devisRouvert } = bancEdition({ DevisGenerator, stockApi, crmApi, ventesApi })
@@ -89,6 +92,17 @@ describe('D1 — un accepté enregistré sans rien changer', () => {
     expect(ventesApi.replaceLignesDevis).not.toHaveBeenCalled()
     expect(ventesApi.patchEtudeParams).not.toHaveBeenCalled()
     expect(ventesApi.patchDevis).not.toHaveBeenCalled()
+  })
+
+  // ADNV40 — « Revenir à cette version » offert au Directeur, comme le BOQ et les lots.
+  it('ADNV40 — l’historique offre « Revenir à cette version » au Directeur', async () => {
+    const snap = exempleContrat('ventes', 'devis_historique_configuration').snapshots[0]
+    ventesApi.getHistoriqueConfigurationDevis.mockResolvedValue({ data: { snapshots: [
+      { ...snap, id: 90, date: '2026-09-29T08:00:00+00:00' }, { ...snap, id: 91 },
+    ] } })
+    await ouvrirAccepte()
+    await screen.findByTestId('historique-configuration')
+    expect(screen.getByRole('button', { name: /Revenir à cette version/ })).toBeTruthy()
   })
 
   it('une quantité changée : l’enregistrement part', async () => {

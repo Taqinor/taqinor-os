@@ -176,6 +176,8 @@ def _batterie(produit, specs):
     rendement = _num(specs.get('rendement_ar_pct'))
     return {
         'produit': produit.id, 'nom': produit.nom, 'kwh_utile': _capacite_utile(specs),
+        # ADNV32 — affichage client seul : lu de la fiche, jamais utile ÷ DoD.
+        'kwh_nominal': _num(specs.get('kwh_nominal')) or None,
         'v_nominal': _num(specs.get('v_nominal')),
         'prix': produit.prix_vente if produit.prix_vente and produit.prix_vente > 0 else None,
         'max_modules': specs.get('max_modules_par_banc'),
@@ -842,8 +844,12 @@ def option_imposee_des_lignes(lignes, catalogue, kwc, nb_panneaux=None, devis=No
         return None
     total = sum(q_b.values())
     capacite = sum(batteries[p]['kwh_utile'] * q for p, q in q_b.items())
+    nominaux = [(batteries[p].get('kwh_nominal'), q) for p, q in q_b.items()]
     banque = dict(batteries[max(sorted(q_b), key=q_b.get)], quantite=total,
-                  kwh_utile=capacite / total)
+                  kwh_utile=capacite / total,
+                  # ADNV32 — ``None`` dès qu'une fiche de la banque ne publie pas son nominal.
+                  kwh_nominal=(sum(n * q for n, q in nominaux) / total
+                               if all(n for n, _q in nominaux) else None))
     if famille:  # HT24 — grappes et accessoires de la banque haute tension des lignes
         banque = banque_des_lignes(banque, bat)
     return {'kwc': kwc, 'nb_panneaux': nb_panneaux, 'banque': banque,

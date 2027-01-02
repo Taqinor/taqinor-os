@@ -5,6 +5,7 @@ import {
   Button, Card, EmptyState, Input, Spinner,
 } from '../../../ui'
 import { formatDate } from '../../../lib/format'
+import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
 /* ============================================================================
    ADOC135 (D-ADOC-1) — « Mes documents » du portail client.
@@ -27,6 +28,7 @@ const TYPES_DEPOT = [
 export default function PortailClientDocuments() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
+  useElementCherche(!loading)
   const [erreur, setErreur] = useState(false)
   const [fichier, setFichier] = useState(null)
   const [typeDoc, setTypeDoc] = useState('autre')
@@ -108,7 +110,8 @@ export default function PortailClientDocuments() {
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((d) => (
-            <Card key={d.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
+            <Card key={d.id} id={`document-${d.id}`} tabIndex={-1}
+                  className={`${CARTE_TROUVEE} flex flex-wrap items-start justify-between gap-3 p-4`}>
               <div>
                 <p className="font-medium">{d.nom}</p>
                 {d.reference ? (

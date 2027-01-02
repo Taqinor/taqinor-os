@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import PortailValiderMotDePasse from './PortailValiderMotDePasse'
 import { Link, useSearchParams } from 'react-router-dom'
 import portailApi from '../../api/portailApi'
+import { normalizeTenantTheme, resetTenantTheme, setTenantTheme } from '../../design/tenantTheme'
+import { LANGUES, chrome, directionLangue, phraseInvitation } from './langue'
 import { Button, Card, Form, FormField, Input } from '../../ui'
 
 /* ============================================================================
@@ -13,73 +15,132 @@ import { Button, Card, Form, FormField, Input } from '../../ui'
      - 200 {detail}                 → compte créé, renvoi vers /login ;
      - 400 {mot_de_passe:[…]}       → refus de la politique, affiché SOUS le
                                       champ (rien n'est créé) ;
-     - 400 {detail}                 → jeton inconnu/expiré/utilisé/révoqué.
+     - 404 {detail}                 → jeton inconnu/expiré/utilisé/révoqué.
+   PT-09 — le lien se vérifie À L'OUVERTURE (`invitation_verifier.json`) : mort,
+   la page le dit sans aucun champ ; ouvert, elle porte la marque de la société
+   et la langue du compte qui invite. Lien mort : marque du domaine.
    Le jeton part dans le corps, jamais l'e-mail ni le rôle (lus côté serveur).
    ========================================================================== */
 
 export default function PortailInvitationAccepter() {
   const [params] = useSearchParams()
   const token = params.get('token') || ''
+  const [etat, setEtat] = useState(token ? 'verification' : 'incomplet')
+  const [marque, setMarque] = useState(() => normalizeTenantTheme(null))
+  const [langue, setLangue] = useState('fr')
   const [mdp, setMdp] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
   const [refus, setRefus] = useState([])
   const [erreur, setErreur] = useState(null)
-  const [succes, setSucces] = useState(null)
+  const t = (cle) => phraseInvitation(langue, cle)
+
+  const habiller = useCallback((brute) => {
+    setMarque(normalizeTenantTheme(brute))
+    setTenantTheme(brute)
+  }, [])
+
+  const marqueDuDomaine = useCallback(() => portailApi.themePublic()
+    .then((r) => habiller(r.data)).catch(() => {}), [habiller])
+
+  const verifier = useCallback(() => portailApi.invitation.verifier(token)
+    .then((r) => {
+      habiller(r.data?.marque)
+      if (LANGUES.includes(r.data?.langue)) setLangue(r.data.langue)
+      setEtat('ouverte')
+    })
+    .catch((err) => {
+      // Seul le 404 dit « lien mort » ; le reste est une panne, à réessayer.
+      const mort = [400, 404].includes(err?.response?.status)
+      setEtat(mort ? 'morte' : 'panne')
+      if (mort) marqueDuDomaine()
+    }), [token, habiller, marqueDuDomaine])
+
+  useEffect(() => {
+    if (token) verifier()
+    else marqueDuDomaine()
+    return () => resetTenantTheme()
+  }, [token, verifier, marqueDuDomaine])
 
   const submit = async (e) => {
     e.preventDefault()
     setRefus([])
     setErreur(null)
     if (mdp !== confirmation) {
-      setErreur('Les deux mots de passe ne correspondent pas.')
+      setErreur(t('differents'))
       return
     }
     setBusy(true)
     try {
-      const r = await portailApi.invitation.accepter({
-        token, mot_de_passe: mdp,
-      })
-      setSucces(r?.data?.detail
-        || 'Compte créé — vous pouvez maintenant vous connecter.')
+      await portailApi.invitation.accepter({ token, mot_de_passe: mdp })
+      setEtat('creee')
     } catch (err) {
       const data = err?.response?.data
       const messages = data?.mot_de_passe
-      if (messages) {
-        setRefus(Array.isArray(messages) ? messages : [String(messages)])
-      } else {
-        setErreur(data?.detail || "L'invitation n'a pas pu être acceptée.")
-      }
+      if (messages) setRefus(Array.isArray(messages) ? messages : [String(messages)])
+      // Le lien est mort pendant la saisie : plus aucun champ à remplir.
+      else if (err?.response?.status === 404) setEtat('morte')
+      else setErreur(data?.detail || t('echec'))
     } finally {
       setBusy(false)
     }
   }
 
-  return (
-    <div className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 p-4">
-      <h1 className="font-display text-xl font-semibold tracking-tight">
-        Rejoindre l’espace client
-      </h1>
+  const connexion = (
+    <Button asChild><Link to="/login">{t('connexion')}</Link></Button>
+  )
 
-      {!token ? (
-        <p className="text-sm text-destructive" role="alert">
-          Ce lien d’invitation est incomplet. Ouvrez-le depuis l’e-mail reçu.
-        </p>
-      ) : succes ? (
+  return (
+    <div className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 p-4"
+         lang={langue} dir={directionLangue(langue)}>
+      <div className="flex flex-wrap items-center gap-3">
+        {marque.logoUrl ? (
+          <img src={marque.logoUrl} alt="" aria-hidden="true"
+               className="h-8 w-auto max-w-[160px] object-contain" />
+        ) : null}
+        {marque.nomAffichage ? (
+          <span className="font-display text-base font-semibold">{marque.nomAffichage}</span>
+        ) : null}
+        <div className="ms-auto flex items-center gap-1" role="group" aria-label={chrome(langue, 'langue')}>
+          {LANGUES.map((code) => (
+            <Button key={code} type="button" size="sm" variant={code === langue ? 'secondary' : 'ghost'}
+                    className="pointer-coarse:min-h-12 pointer-coarse:min-w-12"
+                    aria-pressed={code === langue} onClick={() => setLangue(code)}>
+              {code.toUpperCase()}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      <h1 className="font-display text-xl font-semibold tracking-tight">{t('titre')}</h1>
+
+      {etat === 'incomplet' ? (
+        <p className="text-sm text-destructive" role="alert">{t('incomplet')}</p>
+      ) : etat === 'verification' ? (
+        <p className="text-sm text-muted-foreground" role="status">{t('verification')}</p>
+      ) : etat === 'morte' ? (
         <Card className="flex flex-col gap-3 p-4">
-          <p className="text-sm" role="status">{succes}</p>
-          <Button asChild>
-            <Link to="/login">Se connecter</Link>
-          </Button>
+          <p className="text-sm font-medium" role="alert">{t('mort')}</p>
+          <p className="text-sm text-muted-foreground">{t('suite')}</p>
+          <p className="text-sm text-muted-foreground">{t('dejaCompte')}</p>
+          {connexion}
+        </Card>
+      ) : etat === 'panne' ? (
+        <Card className="flex flex-col gap-3 p-4">
+          <p className="text-sm" role="alert">{t('panne')}</p>
+          <Button onClick={() => { setEtat('verification'); verifier() }}>{t('reessayer')}</Button>
+        </Card>
+      ) : etat === 'creee' ? (
+        <Card className="flex flex-col gap-3 p-4">
+          <p className="text-sm" role="status">{t('cree')}</p>
+          {connexion}
         </Card>
       ) : (
         <Card className="p-4">
           <Form onSubmit={submit} className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">
-              Choisissez le mot de passe de votre compte.
-            </p>
-            <FormField label="Mot de passe">
-              <Input type="password" aria-label="Mot de passe" value={mdp} autoComplete="new-password"
+            <p className="text-sm text-muted-foreground">{t('consigne')}</p>
+            <FormField label={t('motDePasse')}>
+              <Input type="password" aria-label={t('motDePasse')} value={mdp} autoComplete="new-password"
                      onChange={(e) => setMdp(e.target.value)} required />
             </FormField>
             {refus.length > 0 ? (
@@ -87,12 +148,12 @@ export default function PortailInvitationAccepter() {
                 {refus.map((m) => <li key={m}>{m}</li>)}
               </ul>
             ) : null}
-            <FormField label="Confirmez le mot de passe">
-              <Input type="password" aria-label="Confirmez le mot de passe" value={confirmation}
+            <FormField label={t('confirmation')}>
+              <Input type="password" aria-label={t('confirmation')} value={confirmation}
                      autoComplete="new-password"
                      onChange={(e) => setConfirmation(e.target.value)} required />
             </FormField>
-            <PortailValiderMotDePasse erreur={erreur} busy={busy}>Créer mon compte</PortailValiderMotDePasse>
+            <PortailValiderMotDePasse erreur={erreur} busy={busy}>{t('creer')}</PortailValiderMotDePasse>
           </Form>
         </Card>
       )}

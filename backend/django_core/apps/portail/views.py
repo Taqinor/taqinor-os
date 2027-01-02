@@ -95,6 +95,9 @@ class ComptePortailClientViewSet(_PortailBaseViewSet):
     #: « admin » (``est_admin_portail_client``). On révoque, on ne supprime pas.
     http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
 
+    def get_queryset(self):
+        return services.avec_identifiant(super().get_queryset())  # PT-06
+
     def perform_create(self, serializer):
         # DC32 — le client est lié PAR FK ; on vérifie qu'il est bien dans la
         # société de l'utilisateur (jamais un client d'un autre tenant).
@@ -178,7 +181,8 @@ class ComptePortailClientViewSet(_PortailBaseViewSet):
         compte = self.get_object()
         try:
             user, cree, envoye = services.provisionner_compte_portail_client(
-                request.user.company, compte.client_id, avec_envoi=True)
+                request.user.company, compte.client_id, avec_envoi=True,
+                adresse=services.adresse_portail(request=request))
         except services.ProvisionnementSansEmail as exc:
             # ADOC123 — refus NOMMÉ : aucun compte créé, aucun e-mail.
             return Response({'detail': str(exc)}, status=409)  # ENF11 : la fiche s'oppose
@@ -192,7 +196,32 @@ class ComptePortailClientViewSet(_PortailBaseViewSet):
             'actif': user.is_active,
             'cree': cree,
             'email_envoye': envoye,
+            'adresse': services.adresse_portail(request=request),  # PT-06
             'detail': services.phrase_du_provisionnement(cree, envoye),
+        })
+
+    @extend_schema(request=None, responses={200: _OBJ, 409: _OBJ})
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path='renvoyer-identifiants',
+        permission_classes=[IsAdminRole],
+    )
+    def renvoyer_identifiants(self, request, pk=None):
+        """PT-06 — Renvoie un mot de passe temporaire NEUF par e-mail, sous la
+        garde de ``provisionner-acces`` ; jamais rendu ici. E-mail non parti :
+        ``email_envoye`` faux et rien n'a changé pour le client."""
+        compte = self.get_object()
+        try:
+            user, envoye = services.renvoyer_identifiants_portail_client(
+                request.user.company, compte.client_id,
+                adresse=services.adresse_portail(request=request))
+        except services.RenvoiImpossible as exc:
+            return Response({'detail': str(exc)}, status=409)
+        return Response({
+            'username': user.username, 'email': user.email, 'email_envoye': envoye,
+            'detail': (f'Nouveaux identifiants envoyés à {user.email}.' if envoye else
+                       "L'e-mail n'est pas parti : rien n'a changé pour ce client."),
         })
 
     # ── AUD141 — le jeton d'accès quitte le payload de liste ────────────────

@@ -174,7 +174,7 @@ describe('TCH92 — Archive', () => {
     api.listerProjets.mockResolvedValue(archive())
     monter()
     const salé = (await screen.findByText('Chantier Salé')).closest('.ligne')
-    expect(api.listerProjets).toHaveBeenCalledWith({ statut: 'archive' })
+    expect(api.listerProjets).toHaveBeenCalledWith({ statut: 'archive' }, { suppressErrorToast: true })
     expect(salé).toHaveTextContent('Atteint')
     expect(salé).toHaveTextContent('ven. 13 nov.')
     expect(salé).toHaveTextContent('14 sur 14')

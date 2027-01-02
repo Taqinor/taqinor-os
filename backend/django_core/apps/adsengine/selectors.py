@@ -208,3 +208,14 @@ def kpi_publicite(company):
         {'id': 'adsengine_leads_7j', 'label': 'Leads Meta (7 j)',
          'valeur': int(leads), 'unite': 'leads'},
     ]
+
+
+def accuse_whatsapp_branche(company):
+    """TP-47 — vrai quand l'accusé WhatsApp automatique peut partir pour
+    ``company`` : identifiants posés ET numéro rattaché à cette société."""
+    from django.conf import settings
+
+    from .whatsapp_ack import configuration
+    proprietaire = getattr(settings, 'WHATSAPP_CLOUD_COMPANY_ID', None)
+    return bool(configuration() and proprietaire
+                and str(proprietaire) == str(getattr(company, 'pk', '')))

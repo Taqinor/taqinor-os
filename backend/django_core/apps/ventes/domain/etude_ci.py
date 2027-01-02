@@ -1997,7 +1997,7 @@ def rafraichir_etude_ci_devis(devis, *, force=False):
     Ne lève jamais : une étude n'empêche pas d'enregistrer un devis.
     """
     from apps.ventes.conception.etudes_lignes import etude_ci_calculee, preparation_etude_ci
-    from .depart_une_batterie_ci import poser_depart  # fondateur 19/11/2026
+    from .depart_une_batterie_ci import avec_nominal, completer_nominal, poser_depart  # fondateur 19/11/2026
     from .etude_schema import MOTEUR_CI, ecrire
     try:
         # ADEV160 — la moitié CALCUL (lecture des lignes, empreinte, étude en
@@ -2010,7 +2010,7 @@ def rafraichir_etude_ci_devis(devis, *, force=False):
         existant = preparation.get('existant')
         if preparation['kwc']:
             if not force and existant.get('empreinte') == preparation['empreinte']:
-                return existant
+                return completer_nominal(devis, existant, preparation['imposee'])  # ADNV32
             if force:
                 _passer_aux_regles_2710(devis)
             etude, bloc = etude_ci_calculee(devis, preparation)
@@ -2020,7 +2020,8 @@ def rafraichir_etude_ci_devis(devis, *, force=False):
                        **{CLE_ETUDE_CI: None, CLE_PRODUCTION_FIGEE: None,
                           CLE_PRODUCTION_FIGEE_RASANTE: None})
             return None
-        bloc = poser_depart(devis, bloc, existant)  # « une seule batterie » (case cochée)
+        # « une seule batterie » (case cochée) ; nominal posé aussi (ADNV32)
+        bloc = avec_nominal(poser_depart(devis, bloc, existant), preparation['imposee'])
         ecrire(devis, proprietaire=MOTEUR_CI,
                **{CLE_ETUDE_CI: bloc, CLE_PRODUCTION_FIGEE: etude.get('production'),
                   CLE_PRODUCTION_FIGEE_RASANTE: etude.get('production_rasante')})

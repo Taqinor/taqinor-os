@@ -185,7 +185,8 @@ LIGNE_AJOUTER = AgentAction(
     description=(
         "Sert à : ajouter un produit du catalogue à un devis brouillon ou "
         "envoyé ; désignation et prix viennent du catalogue. Sur un devis à "
-        "deux options, la ligne va dans les deux sauf variante=sans ou avec. "
+        "deux options, la ligne va dans les deux sauf variante=sans ou avec ; "
+        "une batterie ne va que dans l'option avec. "
         "Ne pas utiliser pour : changer la quantité d'une ligne existante "
         "(ligne_modifier) ni créer un devis. Exemple : « ajoute 2 batteries "
         "à l'option avec batterie du devis 12 » → id=12, produit=<id>, "
@@ -286,15 +287,15 @@ LIGNE_REMPLACER = AgentAction(
     key='ventes.devis.ligne_remplacer',
     label='Remplacer le produit d\'une ligne',
     description=(
-        "Sert à : remplacer le produit d'une ligne par un autre produit du "
+        "Sert à : remplacer le produit d'une ligne par un autre du "
         "catalogue, à sa place, dans un devis brouillon ou envoyé ; sur un "
-        "devis à deux options, dans les deux sauf variante=sans ou avec ; "
-        "quantité inchangée sauf quantite. Ne pas utiliser "
+        "devis à deux options, dans les deux sauf variante=sans ou avec "
+        "(batterie : avec) ; quantité gardée sauf quantite. Ne pas utiliser "
         "pour : changer une quantité (ligne_modifier). Exemple : « remplace "
         "la pergola par la structure acier » → id=<devis>, ligne=<id de la "
         "ligne pergola lu par ventes.devis.lignes>, produit=<id de la "
         "structure acier lu par ventes.catalogue.chercher>. Résultat : la "
-        "ligne est remplacée, l'ancien et le nouveau total sont rendus, et "
+        "ligne est remplacée, ancien et nouveau total rendus, et "
         "le total de chaque option."
     ),
     endpoint='/api/django/ventes/devis/{id}/assistant-lignes/remplacer/',

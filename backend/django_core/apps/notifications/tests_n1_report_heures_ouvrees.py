@@ -62,6 +62,7 @@ DIMANCHE_11H = _t(2026, 10, 4, 11, 0)
 LUNDI_08H30 = _t(2026, 10, 5, 8, 30)
 
 URL_LISTE = '/api/django/notifications/notifications/'
+URL_HEURES = '/api/django/notifications/mes-heures/'
 URL_COMPTEUR = '/api/django/notifications/notifications/unread-count/'
 
 
@@ -233,6 +234,59 @@ class LivraisonDiffereeTests(_Base):
         # Reçue à 08:35, elle ne s'affiche pas « 23:10 » dans la cloche.
         self.assertEqual(echue.created_at, MERCREDI_08H35)
         self.assertEqual(plus_tard.programmee_pour, JEUDI_08H30)
+
+    def test_la_ligne_dit_recue_pendant_les_heures_calmes(self):
+        """NT-39 — le lendemain d'un envoi de nuit ; jamais en journée."""
+        self._notifier(MARDI_23H10)
+        self._notifier(MARDI_10H, event_type=EventType.CHAT_MENTION)
+        services.livrer_notifications_differees(now=MERCREDI_08H35)
+        with frozen(MERCREDI_08H35):
+            lignes = self._api().get(URL_LISTE).data['results']
+        self.assertEqual(
+            {n['event_type']: n['retenue_le'] and datetime.datetime.fromisoformat(
+                n['retenue_le']) for n in lignes},
+            {'relance_due': MARDI_23H10, 'chat_mention': None})
+
+    def test_deux_personnes_deux_heures_de_remise(self):
+        """NT-40 — chacun ses heures, dans celles de la société."""
+        api = self._api()
+        defaut = api.get(URL_HEURES).data
+        self.assertEqual(
+            (defaut['debut'], defaut['fin'], defaut['personnelles']),
+            ('08:30', '20:00', False))
+        siennes = api.put(
+            URL_HEURES, {'debut': '10:00', 'fin': '17:00'}, format='json').data
+        self.assertEqual((siennes['debut'], siennes['personnelles']),
+                         ('10:00', True))
+        collegue = User.objects.create_user(
+            username='n1-sami', password='x', company=self.company,
+            role_legacy='responsable')
+        with frozen(_t(2026, 9, 29, 18, 0)):  # société ouverte, Meryem non
+            a_meryem, a_sami = services.notify_many(
+                [self.meryem, collegue], EventType.RELANCE_DUE, 'Relances')
+        self.assertEqual(a_meryem.programmee_pour, _t(2026, 9, 30, 10))
+        self.assertIsNone(a_sami.programmee_pour)
+        nuit, _ = self._notifier(_t(2026, 10, 2, 23, 0))  # vendredi
+        self.assertEqual(nuit.programmee_pour, _t(2026, 10, 5, 10))
+        # Jamais hors de la journée de la société, et le retour au défaut.
+        for debut, fin in (('07:00', '17:00'), ('10:00', '23:00'),
+                           ('12:00', '12:00')):
+            refus = api.put(URL_HEURES, {'debut': debut, 'fin': fin},
+                            format='json')
+            self.assertEqual(refus.status_code, 409, refus.data)
+            self.assertTrue(refus.data['detail'])
+        self.assertFalse(
+            api.put(URL_HEURES, {}, format='json').data['personnelles'])
+
+    def test_des_heures_hors_du_ramadan_ne_bloquent_rien(self):
+        """Ses heures de fin d'après-midi n'existent pas ce mois-là."""
+        from apps.notifications.heures import fenetre_de, regler
+        regler(self.meryem, self.company, datetime.time(17), datetime.time(19))
+        matin = selectors.FenetreNotifications(True, MARDI_10H)
+        with mock.patch.object(
+                selectors, 'fenetre_notifications', return_value=matin):
+            self.assertEqual(
+                fenetre_de(self.meryem, self.company, MARDI_10H), matin)
 
     def test_le_balayage_est_idempotent(self):
         self._notifier(MARDI_23H10)

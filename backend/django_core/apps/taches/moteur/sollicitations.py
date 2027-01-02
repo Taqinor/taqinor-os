@@ -39,6 +39,7 @@ class Fenetre:
     """Heures de travail de la société (regles.md §0.1)."""
     debut: time
     fin: time
+    ramener: bool = False  # Ramadan saisi : une heure hors fenêtre est ramenée au bord
 
 
 @dataclass(frozen=True)
@@ -83,6 +84,15 @@ def _heure_du_type(type_, prefs):
     if type_ in (BILAN_SOIR, REVUE_SEMAINE):
         return prefs.heure_soir
     raise ValueError(f'type de sollicitation inconnu : {type_!r}')
+
+
+def heure_effective(type_, prefs, fenetre):
+    """L'heure dite ; si `fenetre.ramener`, bornée dans [début, fin − un tick]."""
+    heure = _heure_du_type(type_, prefs)
+    if heure is None or not fenetre.ramener:
+        return heure
+    dernier = (datetime.combine(datetime.min, fenetre.fin) - LARGEUR_TICK).time()
+    return min(max(heure, fenetre.debut), dernier)
 
 
 def _est_jour_de_revue(maintenant, prefs):
@@ -131,8 +141,7 @@ def raison_saut(type_, maintenant, prefs, fenetre):
     Sauté signifie jamais différé : le tick suivant sort de la fenêtre de
     15 minutes, donc rien n'est rattrapé plus tard.
     """
-    heure = _heure_du_type(type_, prefs)
-    if heure is None:
+    if heure_effective(type_, prefs, fenetre) is None:
         return 'off'
     raison = _hors_service(type_, prefs)
     if raison:
@@ -156,7 +165,7 @@ def _dans_le_tick(heure, maintenant):
 
 def due(type_, maintenant, prefs, fenetre):
     """Vrai si le tick `maintenant` est dans [heure, heure + 15 min) ET non sauté."""
-    heure = _heure_du_type(type_, prefs)
+    heure = heure_effective(type_, prefs, fenetre)
     if heure is None or not _dans_le_tick(heure, maintenant):
         return False
     return raison_saut(type_, maintenant, prefs, fenetre) is None
@@ -206,5 +215,5 @@ def etat_decroissance(ignorees):
 
 __all__ = (
     'Fenetre', 'PrefsSollicitation', 'variante', 'due', 'raison_saut', 'departager',
-    'choisir_relance', 'plafond_atteint', 'etat_decroissance',
+    'heure_effective', 'choisir_relance', 'plafond_atteint', 'etat_decroissance',
 )

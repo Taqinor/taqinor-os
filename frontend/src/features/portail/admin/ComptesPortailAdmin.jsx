@@ -13,13 +13,14 @@
 // n'a donc RIEN à faire de plus que le PATCH qu'il faisait déjà.
 import { useEffect, useState } from 'react'
 import { formatDateTime } from '../../../lib/format'
-import { Plus, KeyRound, Link2, RefreshCw } from 'lucide-react'
+import { Plus, KeyRound, Link2, RefreshCw, Send } from 'lucide-react'
 import portailApi from '../../../api/portailApi'
 import crmApi from '../../../api/crmApi'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { chargerToutesLesPages } from './chargerToutesLesPages'
 import EtatChargementAdmin from './EtatChargementAdmin'
 import { useIsAdmin } from '../../../hooks/useHasPermission'
+import { useConfirmDialog } from '../../../ui/confirm'
 import {
   Button, Card, EmptyState, Switch, Select, SelectTrigger,
   SelectValue, SelectContent, SelectItem, Form, FormField, DataTable, toast,
@@ -27,15 +28,63 @@ import {
 
 const formatDateHeure = (iso) => formatDateTime(iso)
 
+// La personne telle que les confirmations la nomment.
+const nommer = (row) => [row.client_nom, row.email].filter(Boolean).join(' — ') || 'ce client'
+
+// PT-06 — ce qu'a donné l'ouverture (ou le renvoi) d'un accès, et la suite : reste
+// à l'écran tant qu'on ne la ferme pas, contrairement au message qui passe.
+function ResultatAcces({ resultat, busy, onRenvoyer, onFermer }) {
+  const { row, username, adresse, envoye, detail } = resultat
+  const copier = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        [adresse && `Votre espace client : ${adresse}`, `Votre identifiant : ${username}`]
+          .filter(Boolean).join('\n'))
+      toast.success('Adresse et identifiant copiés')
+    } catch {
+      toast.error('Copie impossible : sélectionnez le texte à la main.')
+    }
+  }
+  return (
+    <Card className="flex flex-col gap-3 p-4" role={envoye ? 'status' : 'alert'}>
+      <p className="font-medium">Accès de {nommer(row)}</p>
+      <p className={`text-sm ${envoye ? '' : 'text-destructive'}`}>{detail}</p>
+      <p className="break-words text-sm">
+        Identifiant : <strong>{username}</strong>
+        {adresse ? <><br />Adresse de connexion : <strong>{adresse}</strong></> : null}
+      </p>
+      {!envoye && (
+        <p className="text-sm text-muted-foreground">
+          Le mot de passe ne part que par e-mail : vérifiez l’adresse e-mail sur la fiche
+          du client, puis renvoyez-le. L’adresse et l’identifiant peuvent se donner à la main.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {!envoye && (
+          <Button size="sm" disabled={busy} onClick={() => onRenvoyer(row)}>
+            <Send /> Renvoyer par e-mail
+          </Button>
+        )}
+        <Button variant="outline" size="sm" onClick={copier}>
+          <Link2 /> Copier l’adresse et l’identifiant
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onFermer}>Fermer</Button>
+      </div>
+    </Card>
+  )
+}
+
 export default function ComptesPortailAdmin() {
   // ADRG97 — rouvrir un accès révoqué est réservé à l'administrateur (serveur : 403).
   const estAdmin = useIsAdmin()
+  const { confirm } = useConfirmDialog()
   const [rows, setRows] = useState([])
   const [clients, setClients] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [clientChoisi, setClientChoisi] = useState('')
   const [busyId, setBusyId] = useState(null)
+  const [resultat, setResultat] = useState(null)
 
   // ADOC32 — TOUTES les pages (enveloppe DRF {count, next, results}) : un
   // compte au-delà de la page 1 (ordering -id ⇒ les plus anciens) restait
@@ -78,7 +127,14 @@ export default function ComptesPortailAdmin() {
     }
   }
 
+  // PT-20 — révoquer ferme l'accès tout de suite : confirmé d'abord, la personne nommée.
   const toggleActif = async (row) => {
+    if (row.actif && !(await confirm({
+      title: `Révoquer l'accès de ${nommer(row)} ?`,
+      description: 'Son accès à l\'espace client se ferme immédiatement, y compris une session déjà ouverte.',
+      confirmLabel: 'Révoquer',
+      cancelLabel: 'Garder l\'accès',
+    }))) return
     setBusyId(row.id)
     try {
       await portailApi.admin.comptes.patch(row.id, { actif: !row.actif })
@@ -90,13 +146,39 @@ export default function ComptesPortailAdmin() {
     }
   }
 
+  // PT-06 — un e-mail non parti est un échec dit comme tel, jamais une coche verte.
+  const montrer = (row, data) => {
+    setResultat({
+      row, username: data?.username ?? row.identifiant ?? '', adresse: data?.adresse ?? '',
+      envoye: data?.email_envoye === true, detail: data?.detail ?? 'Accès provisionné',
+    })
+    load()
+  }
+
   const provisionner = async (row) => {
     setBusyId(row.id)
     try {
-      const r = await portailApi.admin.comptes.provisionnerAcces(row.id)
-      toast.success(r.data?.detail ?? 'Accès provisionné')
+      montrer(row, (await portailApi.admin.comptes.provisionnerAcces(row.id)).data)
     } catch (e) {
       toast.error(e?.response?.data?.detail ?? 'Provisionnement impossible.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const renvoyer = async (row) => {
+    if (!(await confirm({
+      title: `Renvoyer ses identifiants à ${nommer(row)} ?`,
+      description: 'Un nouveau mot de passe temporaire part à l’adresse e-mail de sa fiche. '
+        + 'L’ancien cesse de fonctionner si le message est bien parti.',
+      confirmLabel: 'Renvoyer',
+      cancelLabel: 'Annuler',
+    }))) return
+    setBusyId(row.id)
+    try {
+      montrer(row, (await portailApi.admin.comptes.renvoyerIdentifiants(row.id)).data)
+    } catch (e) {
+      toast.error(e?.response?.data?.detail ?? 'Renvoi impossible.')
     } finally {
       setBusyId(null)
     }
@@ -113,7 +195,10 @@ export default function ComptesPortailAdmin() {
       const lien = r.data?.lien
       if (!lien) throw new Error('lien absent')
       await navigator.clipboard.writeText(lien)
-      toast.success('Adresse de connexion copiée. Elle n\'ouvre rien à elle seule : le client s\'y connecte avec l\'identifiant et le mot de passe reçus par e-mail.')
+      // PT-07 — l'écran ne sait pas si l'e-mail est arrivé : il ne le prétend pas.
+      toast.success(row.identifiant
+        ? `Adresse de connexion copiée. Elle n'ouvre rien à elle seule : le client s'y connecte avec l'identifiant ${row.identifiant} et son mot de passe.`
+        : "Adresse de connexion copiée, mais aucun accès n'est encore ouvert pour ce client : commencez par « Provisionner l'accès ».")
     } catch (e) {
       toast.error(e?.response?.data?.detail ?? 'Adresse de connexion indisponible.')
     } finally {
@@ -121,7 +206,14 @@ export default function ComptesPortailAdmin() {
     }
   }
 
+  // PT-21 — l'effet est dit avant : la connexion du client, elle, ne change pas.
   const regenerer = async (row) => {
+    if (!(await confirm({
+      title: `Régénérer le jeton de ${nommer(row)} ?`,
+      description: 'L\'ancien jeton cesse aussitôt de fonctionner : à faire si un ancien lien ou un ancien '
+        + 'export est parti par erreur. Le client continue de se connecter avec son identifiant et son mot de passe.',
+      confirmLabel: 'Régénérer',
+    }))) return
     setBusyId(row.id)
     try {
       await portailApi.admin.comptes.regenererJeton(row.id)
@@ -137,6 +229,8 @@ export default function ComptesPortailAdmin() {
   const columns = [
     { id: 'client', header: 'Client', width: 160, accessor: (r) => r.client_nom || '—' },
     { id: 'email', header: 'Email', width: 200, accessor: (r) => r.email || '—' },
+    // PT-06 — vide : aucun accès n'est encore ouvert pour ce client.
+    { id: 'identifiant', header: 'Identifiant', width: 200, accessor: (r) => r.identifiant || 'Accès pas ouvert' },
     {
       // AUD141 — aperçu seul (4 derniers caractères, servi par le serveur) :
       // le jeton complet ne sort ni de la liste ni de l'export CSV.
@@ -164,10 +258,18 @@ export default function ComptesPortailAdmin() {
       id: 'actions', header: '', width: 330, sortable: false, searchable: false, hideable: false,
       cell: (_v, row) => (
         <div className="flex flex-wrap items-center gap-1">
-          <Button variant="outline" size="sm" disabled={busyId === row.id}
-                  onClick={() => provisionner(row)}>
-            <KeyRound /> Provisionner l'accès
-          </Button>
+          {row.identifiant ? (
+            <Button variant="outline" size="sm" disabled={busyId === row.id || !estAdmin}
+                    onClick={() => renvoyer(row)}
+                    aria-label={`Renvoyer les identifiants à ${row.email || row.client}`}>
+              <Send /> Renvoyer les identifiants
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" disabled={busyId === row.id}
+                    onClick={() => provisionner(row)}>
+              <KeyRound /> Provisionner l'accès
+            </Button>
+          )}
           <Button variant="outline" size="sm" disabled={busyId === row.id}
                   onClick={() => copierLien(row)}
                   aria-label={`Copier l'adresse de connexion pour ${row.email || row.client}`}>
@@ -188,8 +290,8 @@ export default function ComptesPortailAdmin() {
       <p className="text-sm text-muted-foreground">
         Pour donner son accès à un client : « Provisionner l'accès » crée son
         compte et lui envoie par e-mail son identifiant et un mot de passe
-        temporaire (jamais affiché ici) ; si l'e-mail n'a pas pu partir, le
-        message le dit. « Copier l'adresse de connexion » copie la page où il se
+        temporaire (jamais affiché ici) ; si l'e-mail n'a pas pu partir, l'écran
+        le dit et propose de le renvoyer. « Copier l'adresse de connexion » copie la page où il se
         connecte : elle n'ouvre rien à elle seule. Révoquer un compte (bascule
         Actif) ferme son accès immédiatement, y compris une session déjà
         ouverte.
@@ -213,6 +315,11 @@ export default function ComptesPortailAdmin() {
           <Button type="submit" disabled={!clientChoisi}><Plus /> Créer un compte</Button>
         </Form>
       </Card>
+
+      {resultat && (
+        <ResultatAcces resultat={resultat} busy={busyId === resultat.row.id}
+                       onRenvoyer={renvoyer} onFermer={() => setResultat(null)} />
+      )}
 
       <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={load}
                            erreur="Les comptes portail n'ont pas pu être chargés. Réessayez.">

@@ -1,0 +1,182 @@
+/* NT-11 — les lignes de la cloche (LigneNotification.jsx). Importé après
+   deploy/16-p67-composants.css : le panneau y prend les jetons du thème. */
+.nb-panel { background: var(--card); color: var(--card-foreground); border-color: var(--border); }
+.nb-header { color: inherit; }
+@media (min-width: 769px) {
+  .nb-panel { width: min(480px, calc(100vw - 16px)); padding: 0 0 6px; border-radius: 16px; }
+}
+.nb-ligne { padding: 10px 14px 4px; border-top: 1px solid var(--border); }
+.nb-ligne-critique { box-shadow: inset 3px 0 0 var(--destructive); }
+.nb-ligne-ouvrir {
+  display: flex; gap: 12px; width: 100%; padding: 2px 0; text-align: left;
+  background: none; border: none; color: inherit; cursor: pointer;
+}
+.nb-ligne-avatar {
+  position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--muted); color: var(--foreground); font-size: 0.8rem; font-weight: 700;
+}
+.nb-ligne-type {
+  position: absolute; right: -4px; bottom: -2px; width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--card); color: var(--muted-foreground); box-shadow: 0 0 0 1px var(--border);
+}
+.nb-ligne-texte { flex: 1; min-width: 0; display: block; }
+.nb-ligne-tete { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.nb-ligne-objet { font-size: 0.875rem; line-height: 1.35; overflow-wrap: anywhere; }
+.nb-ligne-non-lue .nb-ligne-objet { font-weight: 700; }
+.nb-ligne-compte, .nb-ligne-heure { color: var(--muted-foreground); font-weight: 400; }
+.nb-ligne-heure { font-size: 0.8rem; white-space: nowrap; }
+.nb-ligne-phrase {
+  display: block; margin-top: 2px; font-size: 0.875rem; line-height: 1.4;
+  color: var(--muted-foreground); overflow-wrap: anywhere;
+}
+.nb-ligne-calme {
+  display: flex; align-items: center; gap: 4px; margin-top: 4px;
+  font-size: 0.8rem; color: var(--muted-foreground);
+}
+.nb-ligne-pied {
+  display: flex; align-items: center; gap: 4px; padding-left: 52px;
+  font-size: 0.8rem; color: var(--muted-foreground);
+}
+.nb-ligne-geste {
+  display: inline-flex; align-items: center; justify-content: center; padding: 0 6px;
+  background: none; border: none; cursor: pointer; border-radius: 8px;
+  color: var(--info); font-size: 0.8rem; font-weight: 600;
+}
+@media (hover: hover) {
+  .nb-ligne-ouvrir:hover .nb-ligne-objet { text-decoration: underline; }
+  .nb-ligne-geste:hover { background: var(--muted); }
+}
+
+/* NT-14 — au doigt : chaque geste du pied de ligne fait 44 px et ne mord
+   jamais sur la zone qui ouvre la fiche. */
+.nb-ligne-geste { min-height: 36px; min-width: 44px; }
+@media (max-width: 768px), (pointer: coarse) {
+  .nb-ligne-geste { min-height: 44px; }
+  .nb-ligne-ouvrir { min-height: 44px; }
+}
+
+/* NT-19 — « À faire » et « Pour information ». */
+.nb-vues {
+  display: flex; gap: 4px; margin: 4px 14px 8px; padding: 4px;
+  background: var(--muted); border-radius: 12px;
+}
+.nb-vue {
+  flex: 1; min-height: 40px; padding: 0 8px; border: none; border-radius: 9px;
+  background: none; color: var(--muted-foreground); cursor: pointer;
+  font-size: 0.875rem; font-weight: 600;
+}
+.nb-vue[aria-selected='true'] { background: var(--foreground); color: var(--background); }
+.nb-section { padding: 6px 14px; font-size: 0.8rem; font-weight: 600; color: var(--muted-foreground); }
+.nb-echeances > summary { cursor: pointer; min-height: 36px; align-items: center; }
+.nb-echeances, .nb-group { border-top: 1px solid var(--border); }
+.nb-group-title, .nb-group .nb-item { padding-left: 14px; padding-right: 14px; color: inherit; }
+@media (max-width: 768px), (pointer: coarse) {
+  .nb-vue, .nb-echeances > summary, .nb-group .nb-item { min-height: 44px; }
+}
+.nb-header { padding: 14px 14px 8px; font-size: 1.1rem; font-weight: 700; }
+.nb-header .nb-link-btn { font-size: 0.875rem; min-height: 36px; }
+@media (max-width: 768px), (pointer: coarse) { .nb-header .nb-link-btn { min-width: 44px; min-height: 44px; } }
+
+/* NT-20 — gestes d'une ligne « À faire ». */
+.nb-gestes { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 2px 52px; }
+.nb-geste {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--card); color: var(--card-foreground); cursor: pointer;
+  font-size: 0.875rem; font-weight: 600;
+}
+.nb-geste[aria-expanded='true'] { background: var(--foreground); color: var(--background); }
+.nb-geste-principal { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.nb-reports {
+  flex-basis: 100%; margin: 0; padding: 4px; border-radius: 10px;
+  background: var(--muted); font-size: 0.875rem;
+}
+.nb-reports button {
+  display: flex; justify-content: space-between; gap: 12px; align-items: center;
+  width: 100%; min-height: 40px; padding: 0 12px; border: none; border-radius: 8px;
+  background: none; color: inherit; cursor: pointer; font-weight: 600;
+}
+.nb-reports button span + span { font-weight: 400; color: var(--muted-foreground); }
+.nb-filtre {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px;
+  font-size: 0.8rem; color: var(--muted-foreground); cursor: pointer;
+}
+@media (hover: hover) { .nb-reports button:hover { background: var(--card); } }
+@media (max-width: 768px), (pointer: coarse) {
+  .nb-gestes { padding-left: 0; }
+  .nb-geste { flex: 1; min-height: 48px; }
+  .nb-reports button, .nb-filtre { min-height: 44px; }
+}
+
+/* NT-21 — décider et répondre sur place. */
+.nb-approbation { padding: 8px 14px 10px; border-top: 1px solid var(--border); }
+.nb-approbation .nb-gestes { padding-left: 0; }
+.nb-saisie { flex-basis: 100%; display: grid; gap: 6px; margin-top: 6px; font-size: 0.875rem; }
+.nb-saisie textarea {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--card); color: inherit; font: inherit; font-size: 1rem; resize: vertical;
+}
+.nb-saisie-pied { display: flex; gap: 8px; }
+.nb-saisie-erreur { margin: 0; color: var(--destructive); }
+.nb-geste:disabled { opacity: 0.55; cursor: default; }
+
+/* NT-23 — à jour, ou en panne. */
+.nb-etat { display: grid; justify-items: center; gap: 8px; padding: 24px 16px; color: var(--muted-foreground); }
+.nb-etat strong { color: var(--foreground); font-size: 0.875rem; }
+
+/* NT-34 — la page « Toutes les notifications ». */
+.nl-carte {
+  max-width: 820px; padding-bottom: 6px;
+  background: var(--card); color: var(--card-foreground);
+  border: 1px solid var(--border); border-radius: 16px;
+}
+.nl-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px; }
+.nl-filtres .nb-vues { margin: 0; }
+.nl-filtres .nb-vue { padding: 0 12px; white-space: nowrap; }
+.nl-recherche { flex: 1 1 180px; width: auto; min-height: 44px; }
+.nl-suite { margin: 8px 14px; min-height: 44px; }
+.nl-clavier { margin: 0; padding: 12px 14px; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--muted-foreground); }
+.nb-tout-voir {
+  display: block; width: 100%; min-height: 44px; border: none; border-top: 1px solid var(--border);
+  background: none; color: var(--info); cursor: pointer; font-size: 0.875rem; font-weight: 600;
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .nl-clavier { display: none; }
+  .nl-filtres .nb-vues { width: 100%; }
+  .nl-filtres .nb-vue { padding: 0 4px; white-space: normal; }
+}
+
+/* NT-38 — une seule marque du non-lu (le point), le rouge aux seules alertes,
+   trois tailles de texte (0,8 · 0,875 · 1,1 rem) ; NT-37 — les deux thèmes. */
+.nb-dot { width: 8px; height: 8px; background: var(--info); }
+.nb-badge { background: var(--info); color: var(--background); font-size: 0.8rem; min-width: 18px; height: 18px; }
+.nb-fermer { display: none; }
+@media (max-width: 768px) { .nb-fermer { display: inline-flex; align-items: center; justify-content: center; } }
+.nb-ligne-objet { font-weight: 600; }
+.nb-ligne-critique .nb-ligne-objet { color: var(--destructive); }
+.nb-link-btn { color: var(--info); }
+.nb-panel :is(.nb-link-btn, .nb-empty, .nb-item, .nb-annonce-entete),
+.nl-carte :is(.nb-empty, .nb-item), .nb-push-title, .nb-push-btn { font-size: 0.875rem; }
+.nb-item-date, .nb-group-title, .nb-annonce-corps, .nb-annonce-titre, .nb-push-text, .nb-tab-count { font-size: 0.8rem; }
+.nb-item, .nb-push-title { color: inherit; }
+.nb-empty, .nb-item-date, .nb-group-title svg, .nb-annonce-corps, .nb-annonce-titre, .nb-push-text, .nb-push-close { color: var(--muted-foreground); }
+.nb-overdue { color: inherit; }
+.nb-annonce { border-color: var(--border); }
+.nb-annonce-non-lue { border-left: none; }
+.nb-tab-count { background: none; color: var(--info); }
+.nb-push-prompt { background: var(--muted); border-color: var(--border); }
+.nb-push-btn { background: var(--foreground); color: var(--background); }
+@media (hover: hover) {
+  .nb-item:hover, .nb-link-btn:hover, .nb-push-close:hover { background: var(--muted); }
+  .nb-push-btn:hover { background: var(--foreground); }
+}
+
+/* NT-35 — les arrivées flottent : hauteur nulle, aucune ligne ne bouge. */
+.nb-arrivees { position: sticky; top: 8px; z-index: calc(var(--z-base) + 2); height: 0; display: flex; justify-content: center; }
+.nb-arrivees button {
+  height: 44px; padding: 0 18px; border: none; border-radius: 999px; cursor: pointer;
+  background: var(--foreground); color: var(--background); font-size: 0.875rem; font-weight: 600;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
+}

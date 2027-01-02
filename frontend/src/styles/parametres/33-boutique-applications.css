@@ -8,7 +8,7 @@
 .module-store-grid {
   display: grid;
   gap: 0.625rem;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
 }
 
 .module-store-card {

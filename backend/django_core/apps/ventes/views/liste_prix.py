@@ -32,6 +32,7 @@ from apps.roles.permissions import DroitDeLaGrille  # ADRG5 — app fondation
 from core.viewsets import CompanyScopedModelViewSet  # ARC5
 from . import openapi_docs as D
 from ..models import ListePrix, LignePrixListe
+from ..openapi_params import entier_ou_none
 from ..serializers import (
     ListePrixSerializer, LignePrixListeSerializer, RegleListePrixSerializer,
 )
@@ -232,8 +233,9 @@ def prix_applicable_view(request):
         if not morceau:
             continue
         pid, _, qte = morceau.partition(':')
+        pid = entier_ou_none(pid.strip())
         p = produit_qs.filter(pk=pid).select_related('categorie').first() \
-            if pid.strip().isdigit() else None
+            if pid is not None else None
         if p is None:
             continue
         try:

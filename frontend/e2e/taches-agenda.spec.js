@@ -62,7 +62,11 @@ test.describe('Tâches — l\'Agenda au bureau', () => {
     const sept = page.locator('.agenda-heures > div').first()
     await expect(sept).toHaveText('07:00')
     const boite = await sept.boundingBox()
-    expect(boite.y, 'la grille commence haut').toBeLessThan(360)
+    // Un samedi ou un jour férié, le bandeau « Jour non travaillé » s'ajoute au-dessus de la grille :
+    // sa hauteur ne compte pas dans l'en-tête que ce test mesure (le test ne dépend plus du jour où il tourne).
+    const repos = page.getByText('Jour non travaillé', { exact: true }).first()
+    const bandeau = (await repos.isVisible()) ? (await repos.boundingBox()).height : 0
+    expect(boite.y - bandeau, 'la grille commence haut').toBeLessThan(360)
     // les vues et la navigation sont UNE ligne
     const vues = await page.locator('.ag-vues').boundingBox()
     const nav = await page.locator('.ag-nav').boundingBox()

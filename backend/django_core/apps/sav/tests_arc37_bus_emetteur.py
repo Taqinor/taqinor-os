@@ -76,6 +76,10 @@ class Arc37TicketResoluTests(TestCase):
             statut=Ticket.Statut.EN_COURS, created_by=self.admin)
 
     def test_action_resoudre_emet_ticket_resolu_et_notifie(self):
+        # NT-04 — l'auteur n'est pas prévenu de son geste ; un collègue, si.
+        User.objects.create_user(
+            username='arc37_admin2', password='x', role_legacy='admin',
+            company=self.company)
         api = auth(self.admin)
         resp = api.post(f'/api/django/sav/tickets/{self.ticket.id}/resoudre/')
         self.assertEqual(resp.status_code, 200)

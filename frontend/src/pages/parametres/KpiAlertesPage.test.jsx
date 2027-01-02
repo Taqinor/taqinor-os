@@ -69,3 +69,18 @@ describe('KpiAlertesPage (XPLT6 — alertes de seuil sur KPI agrégés)', () => 
     expect(link).toHaveAttribute('href', '/reporting/balance-agee')
   })
 })
+
+// TP-11 — « Aucune alerte » seulement après une lecture réussie.
+describe('TP-11 alertes illisibles', () => {
+  it('dit « Chargement impossible », jamais la liste vide, puis relit', async () => {
+    const normal = reportingApi.listKpiAlertes.getMockImplementation()
+    reportingApi.listKpiAlertes.mockImplementation(
+      () => Promise.reject({ response: { status: 500 } }))
+    renderPage(<KpiAlertesPage />)
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    expect(screen.queryByText('Aucune alerte KPI')).toBeNull()
+    reportingApi.listKpiAlertes.mockImplementation(normal)
+    screen.getByRole('button', { name: 'Réessayer' }).click()
+    expect((await screen.findAllByText('DSO trop élevé')).length).toBeGreaterThan(0)
+  })
+})

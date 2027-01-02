@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5575, operations: 8463, components: 4368}
+counts: {paths: 5645, operations: 8535, components: 4459}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -482,6 +482,7 @@ operations:
 - patch /api/django/auth/me/calendrier-hegirien/ -> django_auth_me_calendrier_hegirien_partial_update
 - patch /api/django/auth/me/langue/ -> django_auth_me_langue_partial_update
 - patch /api/django/auth/me/telephone/ -> django_auth_me_telephone_partial_update
+- get /api/django/auth/mes-appareils/ -> django_auth_mes_appareils_list
 - post /api/django/auth/mobile-home-route/ -> django_auth_mobile_home_route_create
 - post /api/django/auth/mot-de-passe-oublie/ -> django_auth_mot_de_passe_oublie_create
 - post /api/django/auth/mot-de-passe-oublie/choisir/ -> django_auth_mot_de_passe_oublie_choisir_create
@@ -1592,6 +1593,8 @@ operations:
 - patch /api/django/ged/partages/{id}/ -> django_ged_partages_partial_update
 - put /api/django/ged/partages/{id}/ -> django_ged_partages_update
 - post /api/django/ged/partages/{id}/revoquer/ -> django_ged_partages_revoquer_create
+- get /api/django/ged/pieces/ -> django_ged_pieces_list
+- get /api/django/ged/pieces/recherche/ -> django_ged_pieces_recherche_retrieve
 - get /api/django/ged/planifications/ -> django_ged_planifications_list
 - post /api/django/ged/planifications/ -> django_ged_planifications_create
 - delete /api/django/ged/planifications/{id}/ -> django_ged_planifications_destroy
@@ -1607,6 +1610,7 @@ operations:
 - put /api/django/ged/politiques-retention/{id}/ -> django_ged_politiques_retention_update
 - get /api/django/ged/public/{token}/ -> django_ged_public_retrieve
 - post /api/django/ged/public/{token}/ -> django_ged_public_create
+- get /api/django/ged/public/{token}/infos/ -> django_ged_public_infos_retrieve
 - get /api/django/ged/quotas-stockage/ -> django_ged_quotas_stockage_list
 - post /api/django/ged/quotas-stockage/ -> django_ged_quotas_stockage_create
 - get /api/django/ged/quotas-stockage/etat/ -> django_ged_quotas_stockage_etat_retrieve
@@ -1688,6 +1692,8 @@ operations:
 - get /api/django/ged/versions/{id}/ -> django_ged_versions_retrieve
 - get /api/django/ged/versions/{id}/apercu/ -> django_ged_versions_apercu_retrieve
 - get /api/django/ged/versions/{id}/pages/ -> django_ged_versions_pages_retrieve
+- get /api/django/ged/vignettes/document/{id}/ -> django_ged_vignettes_document_retrieve
+- get /api/django/ged/vignettes/piece/{id}/ -> django_ged_vignettes_piece_retrieve
 - get /api/django/ged/vues/ -> django_ged_vues_list
 - post /api/django/ged/vues/ -> django_ged_vues_create
 - delete /api/django/ged/vues/{id}/ -> django_ged_vues_destroy
@@ -2477,14 +2483,19 @@ operations:
 - post /api/django/notifications/annonces/{id}/accuser-lecture/ -> django_notifications_annonces_accuser_lecture_create
 - get /api/django/notifications/annonces/{id}/conformite/ -> django_notifications_annonces_conformite_retrieve
 - post /api/django/notifications/annonces/{id}/publier/ -> django_notifications_annonces_publier_create
+- get /api/django/notifications/approbations-a-moi/ -> django_notifications_approbations_a_moi_list
 - get /api/django/notifications/attention-summary/ -> django_notifications_attention_summary_retrieve
 - get /api/django/notifications/calendar/check/ -> django_notifications_calendar_check_retrieve
+- post /api/django/notifications/essai/ -> django_notifications_essai_create
+- post /api/django/notifications/etat-canaux/ -> django_notifications_etat_canaux_create
 - get /api/django/notifications/holidays/ -> django_notifications_holidays_list
 - post /api/django/notifications/holidays/ -> django_notifications_holidays_create
 - delete /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_destroy
 - get /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_retrieve
 - patch /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_partial_update
 - put /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_update
+- get /api/django/notifications/mes-heures/ -> django_notifications_mes_heures_retrieve
+- put /api/django/notifications/mes-heures/ -> django_notifications_mes_heures_update
 - get /api/django/notifications/messages-accueil/ -> django_notifications_messages_accueil_list
 - post /api/django/notifications/messages-accueil/ -> django_notifications_messages_accueil_create
 - get /api/django/notifications/messages-accueil/a-lire/ -> django_notifications_messages_accueil_a_lire_retrieve
@@ -2492,12 +2503,19 @@ operations:
 - get /api/django/notifications/messages-accueil/{id}/ -> django_notifications_messages_accueil_retrieve
 - post /api/django/notifications/messages-accueil/{id}/lu/ -> django_notifications_messages_accueil_lu_create
 - get /api/django/notifications/notifications/ -> django_notifications_notifications_list
+- get /api/django/notifications/notifications/choix-de-report/ -> django_notifications_notifications_choix_de_report_list
+- post /api/django/notifications/notifications/encore-dues/ -> django_notifications_notifications_encore_dues_create
 - post /api/django/notifications/notifications/read-all/ -> django_notifications_notifications_read_all_create
 - get /api/django/notifications/notifications/unread-count/ -> django_notifications_notifications_unread_count_retrieve
+- post /api/django/notifications/notifications/vues/ -> django_notifications_notifications_vues_create
 - get /api/django/notifications/notifications/{id}/ -> django_notifications_notifications_retrieve
 - post /api/django/notifications/notifications/{id}/read/ -> django_notifications_notifications_read_create
+- post /api/django/notifications/notifications/{id}/reporter/ -> django_notifications_notifications_reporter_create
+- post /api/django/notifications/notifications/{id}/rouvrir/ -> django_notifications_notifications_rouvrir_create
+- post /api/django/notifications/notifications/{id}/terminer/ -> django_notifications_notifications_terminer_create
 - post /api/django/notifications/notifications/{id}/unread/ -> django_notifications_notifications_unread_create
 - get /api/django/notifications/preferences/ -> django_notifications_preferences_list
+- post /api/django/notifications/preferences/lot/ -> django_notifications_preferences_lot_create
 - patch /api/django/notifications/preferences/{id}/ -> django_notifications_preferences_partial_update
 - put /api/django/notifications/preferences/{id}/ -> django_notifications_preferences_update
 - post /api/django/notifications/push/subscribe/ -> django_notifications_push_subscribe_create
@@ -2564,6 +2582,7 @@ operations:
 - post /api/django/outillage/outils/{id}/calibrer/ -> django_outillage_outils_calibrer_create
 - get /api/django/parametres/ -> django_parametres_retrieve
 - get /api/django/parametres/audit/ -> django_parametres_audit_retrieve
+- get /api/django/parametres/audit/dernieres/ -> django_parametres_audit_dernieres_retrieve
 - post /api/django/parametres/audit/purge/ -> django_parametres_audit_purge_create
 - get /api/django/parametres/audit/sections/ -> django_parametres_audit_sections_retrieve
 - get /api/django/parametres/cadence-relance/ -> django_parametres_cadence_relance_list
@@ -2587,12 +2606,15 @@ operations:
 - put /api/django/parametres/document-templates/update/ -> django_parametres_document_templates_update_update
 - get /api/django/parametres/email-templates/ -> django_parametres_email_templates_list
 - post /api/django/parametres/email-templates/ -> django_parametres_email_templates_create
+- post /api/django/parametres/email-templates/apercu/ -> django_parametres_email_templates_apercu_create
 - put /api/django/parametres/email-templates/bulk/ -> django_parametres_email_templates_bulk_update
 - get /api/django/parametres/email-templates/effective/ -> django_parametres_email_templates_effective_retrieve
+- post /api/django/parametres/email-templates/essai/ -> django_parametres_email_templates_essai_create
 - delete /api/django/parametres/email-templates/{id}/ -> django_parametres_email_templates_destroy
 - get /api/django/parametres/email-templates/{id}/ -> django_parametres_email_templates_retrieve
 - patch /api/django/parametres/email-templates/{id}/ -> django_parametres_email_templates_partial_update
 - put /api/django/parametres/email-templates/{id}/ -> django_parametres_email_templates_update
+- get /api/django/parametres/envois-clients/ -> django_parametres_envois_clients_retrieve
 - get /api/django/parametres/fetes-mobiles/ -> django_parametres_fetes_mobiles_retrieve
 - post /api/django/parametres/fetes-mobiles/enregistrer/ -> django_parametres_fetes_mobiles_enregistrer_create
 - get /api/django/parametres/gabarits-document/ -> django_parametres_gabarits_document_list
@@ -2608,6 +2630,7 @@ operations:
 - get /api/django/parametres/realisations/{id}/ -> django_parametres_realisations_retrieve
 - patch /api/django/parametres/realisations/{id}/ -> django_parametres_realisations_partial_update
 - put /api/django/parametres/realisations/{id}/ -> django_parametres_realisations_update
+- get /api/django/parametres/reste-a-regler/ -> django_parametres_reste_a_regler_retrieve
 - get /api/django/parametres/statuts/ -> django_parametres_statuts_list
 - post /api/django/parametres/statuts/ -> django_parametres_statuts_create
 - put /api/django/parametres/statuts/bulk/ -> django_parametres_statuts_bulk_update
@@ -2660,6 +2683,7 @@ operations:
 - post /api/django/portail/comptes-portail/{id}/lien-acces/ -> django_portail_comptes_portail_lien_acces_create
 - post /api/django/portail/comptes-portail/{id}/provisionner-acces/ -> django_portail_comptes_portail_provisionner_acces_create
 - post /api/django/portail/comptes-portail/{id}/regenerer-jeton/ -> django_portail_comptes_portail_regenerer_jeton_create
+- post /api/django/portail/comptes-portail/{id}/renvoyer-identifiants/ -> django_portail_comptes_portail_renvoyer_identifiants_create
 - get /api/django/portail/demandes-ticket-portail/ -> django_portail_demandes_ticket_portail_list
 - post /api/django/portail/demandes-ticket-portail/ -> django_portail_demandes_ticket_portail_create
 - delete /api/django/portail/demandes-ticket-portail/{id}/ -> django_portail_demandes_ticket_portail_destroy
@@ -2739,11 +2763,13 @@ operations:
 - get /api/django/public/installations/intervention-rapport/{token}/societe/ -> django_public_installations_intervention_rapport_societe_retrieve
 - get /api/django/public/installations/intervention/{token}/ -> django_public_installations_intervention_retrieve
 - post /api/django/public/installations/intervention/{token}/date-de-pose/ -> django_public_installations_intervention_date_de_pose_create
+- post /api/django/public/installations/intervention/{token}/nouveau-lien/ -> django_public_installations_intervention_nouveau_lien_create
 - get /api/django/public/installations/intervention/{token}/societe/ -> django_public_installations_intervention_societe_retrieve
 - get /api/django/public/installations/photo-client/{token}/ -> django_public_installations_photo_client_retrieve
 - get /api/django/public/pay/{token}/ -> django_public_pay_retrieve
 - post /api/django/public/pay/{token}/webhook/ -> django_public_pay_webhook_create
 - post /api/django/public/portail/invitations/accepter/ -> django_public_portail_invitations_accepter_create
+- post /api/django/public/portail/invitations/verifier/ -> django_public_portail_invitations_verifier_create
 - get /api/django/public/portail/theme/ -> django_public_portail_theme_retrieve
 - post /api/django/public/proposal/{token}/accept/ -> django_public_proposal_accept_create
 - post /api/django/public/proposal/{token}/activer-option/ -> django_public_proposal_activer_option_create
@@ -2823,6 +2849,7 @@ operations:
 - put /api/django/records/attachments/{id}/ -> django_records_attachments_update
 - get /api/django/records/attachments/{id}/download/ -> django_records_attachments_download_retrieve
 - patch /api/django/records/attachments/{id}/phase/ -> django_records_attachments_phase_partial_update
+- post /api/django/records/attachments/{id}/restaurer/ -> django_records_attachments_restaurer_create
 - get /api/django/records/comments/ -> django_records_comments_list
 - post /api/django/records/comments/ -> django_records_comments_create
 - delete /api/django/records/comments/{id}/ -> django_records_comments_destroy
@@ -2906,8 +2933,12 @@ operations:
 - patch /api/django/reporting/kpi-alertes/{id}/ -> django_reporting_kpi_alertes_partial_update
 - put /api/django/reporting/kpi-alertes/{id}/ -> django_reporting_kpi_alertes_update
 - get /api/django/reporting/kpi-onboarding-interne/ -> django_reporting_kpi_onboarding_interne_retrieve
+- get /api/django/reporting/mes-chiffres/ -> django_reporting_mes_chiffres_retrieve
+- get /api/django/reporting/mes-chiffres/detail/ -> django_reporting_mes_chiffres_detail_retrieve
 - get /api/django/reporting/notifications/ -> django_reporting_notifications_retrieve
 - get /api/django/reporting/p2p/kpi/ -> django_reporting_p2p_kpi_retrieve
+- get /api/django/reporting/paquet-comptable/ -> django_reporting_paquet_comptable_retrieve
+- get /api/django/reporting/paquet-comptable/fichier/ -> django_reporting_paquet_comptable_fichier_retrieve
 - get /api/django/reporting/pipeline/ -> django_reporting_pipeline_retrieve
 - get /api/django/reporting/pipeline/velocity/ -> django_reporting_pipeline_velocity_retrieve
 - get /api/django/reporting/probabilites-etape/ -> django_reporting_probabilites_etape_retrieve
@@ -2922,6 +2953,8 @@ operations:
 - post /api/django/reporting/rapport-definitions/{id}/executer/ -> django_reporting_rapport_definitions_executer_create
 - get /api/django/reporting/rapport-definitions/{id}/export/ -> django_reporting_rapport_definitions_export_retrieve
 - get /api/django/reporting/rapports-partages/{token}/ -> django_reporting_rapports_partages_retrieve
+- get /api/django/reporting/regard-du-matin/ -> django_reporting_regard_du_matin_retrieve
+- get /api/django/reporting/regard-du-matin/detail/ -> django_reporting_regard_du_matin_detail_retrieve
 - get /api/django/reporting/reports/chantier/ -> django_reporting_reports_chantier_retrieve
 - get /api/django/reporting/reports/field/ -> django_reporting_reports_field_retrieve
 - get /api/django/reporting/reports/kpi-federes/ -> django_reporting_reports_kpi_federes_retrieve
@@ -2930,11 +2963,15 @@ operations:
 - get /api/django/reporting/reports/stock/ -> django_reporting_reports_stock_retrieve
 - get /api/django/reporting/saved-reports/ -> django_reporting_saved_reports_list
 - post /api/django/reporting/saved-reports/ -> django_reporting_saved_reports_create
+- get /api/django/reporting/saved-reports/anciens/ -> django_reporting_saved_reports_anciens_list
+- get /api/django/reporting/saved-reports/apercu/ -> django_reporting_saved_reports_apercu_retrieve
+- get /api/django/reporting/saved-reports/destinataires/ -> django_reporting_saved_reports_destinataires_list
 - delete /api/django/reporting/saved-reports/{id}/ -> django_reporting_saved_reports_destroy
 - get /api/django/reporting/saved-reports/{id}/ -> django_reporting_saved_reports_retrieve
 - patch /api/django/reporting/saved-reports/{id}/ -> django_reporting_saved_reports_partial_update
 - put /api/django/reporting/saved-reports/{id}/ -> django_reporting_saved_reports_update
 - post /api/django/reporting/saved-reports/{id}/couper-partage/ -> django_reporting_saved_reports_couper_partage_create
+- post /api/django/reporting/saved-reports/{id}/envoyer-maintenant/ -> django_reporting_saved_reports_envoyer_maintenant_create
 - get /api/django/reporting/search/ -> django_reporting_search_retrieve
 - get /api/django/reporting/search/suggest/ -> django_reporting_search_suggest_retrieve
 - post /api/django/reporting/vitals/ -> django_reporting_vitals_create
@@ -4760,6 +4797,7 @@ operations:
 - patch /api/v1/auth/me/calendrier-hegirien/ -> v1_auth_me_calendrier_hegirien_partial_update
 - patch /api/v1/auth/me/langue/ -> v1_auth_me_langue_partial_update
 - patch /api/v1/auth/me/telephone/ -> v1_auth_me_telephone_partial_update
+- get /api/v1/auth/mes-appareils/ -> v1_auth_mes_appareils_list
 - post /api/v1/auth/mobile-home-route/ -> v1_auth_mobile_home_route_create
 - post /api/v1/auth/mot-de-passe-oublie/ -> v1_auth_mot_de_passe_oublie_create
 - post /api/v1/auth/mot-de-passe-oublie/choisir/ -> v1_auth_mot_de_passe_oublie_choisir_create
@@ -5870,6 +5908,8 @@ operations:
 - patch /api/v1/ged/partages/{id}/ -> v1_ged_partages_partial_update
 - put /api/v1/ged/partages/{id}/ -> v1_ged_partages_update
 - post /api/v1/ged/partages/{id}/revoquer/ -> v1_ged_partages_revoquer_create
+- get /api/v1/ged/pieces/ -> v1_ged_pieces_list
+- get /api/v1/ged/pieces/recherche/ -> v1_ged_pieces_recherche_retrieve
 - get /api/v1/ged/planifications/ -> v1_ged_planifications_list
 - post /api/v1/ged/planifications/ -> v1_ged_planifications_create
 - delete /api/v1/ged/planifications/{id}/ -> v1_ged_planifications_destroy
@@ -5885,6 +5925,7 @@ operations:
 - put /api/v1/ged/politiques-retention/{id}/ -> v1_ged_politiques_retention_update
 - get /api/v1/ged/public/{token}/ -> v1_ged_public_retrieve
 - post /api/v1/ged/public/{token}/ -> v1_ged_public_create
+- get /api/v1/ged/public/{token}/infos/ -> v1_ged_public_infos_retrieve
 - get /api/v1/ged/quotas-stockage/ -> v1_ged_quotas_stockage_list
 - post /api/v1/ged/quotas-stockage/ -> v1_ged_quotas_stockage_create
 - get /api/v1/ged/quotas-stockage/etat/ -> v1_ged_quotas_stockage_etat_retrieve
@@ -5966,6 +6007,8 @@ operations:
 - get /api/v1/ged/versions/{id}/ -> v1_ged_versions_retrieve
 - get /api/v1/ged/versions/{id}/apercu/ -> v1_ged_versions_apercu_retrieve
 - get /api/v1/ged/versions/{id}/pages/ -> v1_ged_versions_pages_retrieve
+- get /api/v1/ged/vignettes/document/{id}/ -> v1_ged_vignettes_document_retrieve
+- get /api/v1/ged/vignettes/piece/{id}/ -> v1_ged_vignettes_piece_retrieve
 - get /api/v1/ged/vues/ -> v1_ged_vues_list
 - post /api/v1/ged/vues/ -> v1_ged_vues_create
 - delete /api/v1/ged/vues/{id}/ -> v1_ged_vues_destroy
@@ -6755,14 +6798,19 @@ operations:
 - post /api/v1/notifications/annonces/{id}/accuser-lecture/ -> v1_notifications_annonces_accuser_lecture_create
 - get /api/v1/notifications/annonces/{id}/conformite/ -> v1_notifications_annonces_conformite_retrieve
 - post /api/v1/notifications/annonces/{id}/publier/ -> v1_notifications_annonces_publier_create
+- get /api/v1/notifications/approbations-a-moi/ -> v1_notifications_approbations_a_moi_list
 - get /api/v1/notifications/attention-summary/ -> v1_notifications_attention_summary_retrieve
 - get /api/v1/notifications/calendar/check/ -> v1_notifications_calendar_check_retrieve
+- post /api/v1/notifications/essai/ -> v1_notifications_essai_create
+- post /api/v1/notifications/etat-canaux/ -> v1_notifications_etat_canaux_create
 - get /api/v1/notifications/holidays/ -> v1_notifications_holidays_list
 - post /api/v1/notifications/holidays/ -> v1_notifications_holidays_create
 - delete /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_destroy
 - get /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_retrieve
 - patch /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_partial_update
 - put /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_update
+- get /api/v1/notifications/mes-heures/ -> v1_notifications_mes_heures_retrieve
+- put /api/v1/notifications/mes-heures/ -> v1_notifications_mes_heures_update
 - get /api/v1/notifications/messages-accueil/ -> v1_notifications_messages_accueil_list
 - post /api/v1/notifications/messages-accueil/ -> v1_notifications_messages_accueil_create
 - get /api/v1/notifications/messages-accueil/a-lire/ -> v1_notifications_messages_accueil_a_lire_retrieve
@@ -6770,12 +6818,19 @@ operations:
 - get /api/v1/notifications/messages-accueil/{id}/ -> v1_notifications_messages_accueil_retrieve
 - post /api/v1/notifications/messages-accueil/{id}/lu/ -> v1_notifications_messages_accueil_lu_create
 - get /api/v1/notifications/notifications/ -> v1_notifications_notifications_list
+- get /api/v1/notifications/notifications/choix-de-report/ -> v1_notifications_notifications_choix_de_report_list
+- post /api/v1/notifications/notifications/encore-dues/ -> v1_notifications_notifications_encore_dues_create
 - post /api/v1/notifications/notifications/read-all/ -> v1_notifications_notifications_read_all_create
 - get /api/v1/notifications/notifications/unread-count/ -> v1_notifications_notifications_unread_count_retrieve
+- post /api/v1/notifications/notifications/vues/ -> v1_notifications_notifications_vues_create
 - get /api/v1/notifications/notifications/{id}/ -> v1_notifications_notifications_retrieve
 - post /api/v1/notifications/notifications/{id}/read/ -> v1_notifications_notifications_read_create
+- post /api/v1/notifications/notifications/{id}/reporter/ -> v1_notifications_notifications_reporter_create
+- post /api/v1/notifications/notifications/{id}/rouvrir/ -> v1_notifications_notifications_rouvrir_create
+- post /api/v1/notifications/notifications/{id}/terminer/ -> v1_notifications_notifications_terminer_create
 - post /api/v1/notifications/notifications/{id}/unread/ -> v1_notifications_notifications_unread_create
 - get /api/v1/notifications/preferences/ -> v1_notifications_preferences_list
+- post /api/v1/notifications/preferences/lot/ -> v1_notifications_preferences_lot_create
 - patch /api/v1/notifications/preferences/{id}/ -> v1_notifications_preferences_partial_update
 - put /api/v1/notifications/preferences/{id}/ -> v1_notifications_preferences_update
 - post /api/v1/notifications/push/subscribe/ -> v1_notifications_push_subscribe_create
@@ -6842,6 +6897,7 @@ operations:
 - post /api/v1/outillage/outils/{id}/calibrer/ -> v1_outillage_outils_calibrer_create
 - get /api/v1/parametres/ -> v1_parametres_retrieve
 - get /api/v1/parametres/audit/ -> v1_parametres_audit_retrieve
+- get /api/v1/parametres/audit/dernieres/ -> v1_parametres_audit_dernieres_retrieve
 - post /api/v1/parametres/audit/purge/ -> v1_parametres_audit_purge_create
 - get /api/v1/parametres/audit/sections/ -> v1_parametres_audit_sections_retrieve
 - get /api/v1/parametres/cadence-relance/ -> v1_parametres_cadence_relance_list
@@ -6865,12 +6921,15 @@ operations:
 - put /api/v1/parametres/document-templates/update/ -> v1_parametres_document_templates_update_update
 - get /api/v1/parametres/email-templates/ -> v1_parametres_email_templates_list
 - post /api/v1/parametres/email-templates/ -> v1_parametres_email_templates_create
+- post /api/v1/parametres/email-templates/apercu/ -> v1_parametres_email_templates_apercu_create
 - put /api/v1/parametres/email-templates/bulk/ -> v1_parametres_email_templates_bulk_update
 - get /api/v1/parametres/email-templates/effective/ -> v1_parametres_email_templates_effective_retrieve
+- post /api/v1/parametres/email-templates/essai/ -> v1_parametres_email_templates_essai_create
 - delete /api/v1/parametres/email-templates/{id}/ -> v1_parametres_email_templates_destroy
 - get /api/v1/parametres/email-templates/{id}/ -> v1_parametres_email_templates_retrieve
 - patch /api/v1/parametres/email-templates/{id}/ -> v1_parametres_email_templates_partial_update
 - put /api/v1/parametres/email-templates/{id}/ -> v1_parametres_email_templates_update
+- get /api/v1/parametres/envois-clients/ -> v1_parametres_envois_clients_retrieve
 - get /api/v1/parametres/fetes-mobiles/ -> v1_parametres_fetes_mobiles_retrieve
 - post /api/v1/parametres/fetes-mobiles/enregistrer/ -> v1_parametres_fetes_mobiles_enregistrer_create
 - get /api/v1/parametres/gabarits-document/ -> v1_parametres_gabarits_document_list
@@ -6886,6 +6945,7 @@ operations:
 - get /api/v1/parametres/realisations/{id}/ -> v1_parametres_realisations_retrieve
 - patch /api/v1/parametres/realisations/{id}/ -> v1_parametres_realisations_partial_update
 - put /api/v1/parametres/realisations/{id}/ -> v1_parametres_realisations_update
+- get /api/v1/parametres/reste-a-regler/ -> v1_parametres_reste_a_regler_retrieve
 - get /api/v1/parametres/statuts/ -> v1_parametres_statuts_list
 - post /api/v1/parametres/statuts/ -> v1_parametres_statuts_create
 - put /api/v1/parametres/statuts/bulk/ -> v1_parametres_statuts_bulk_update
@@ -6938,6 +6998,7 @@ operations:
 - post /api/v1/portail/comptes-portail/{id}/lien-acces/ -> v1_portail_comptes_portail_lien_acces_create
 - post /api/v1/portail/comptes-portail/{id}/provisionner-acces/ -> v1_portail_comptes_portail_provisionner_acces_create
 - post /api/v1/portail/comptes-portail/{id}/regenerer-jeton/ -> v1_portail_comptes_portail_regenerer_jeton_create
+- post /api/v1/portail/comptes-portail/{id}/renvoyer-identifiants/ -> v1_portail_comptes_portail_renvoyer_identifiants_create
 - get /api/v1/portail/demandes-ticket-portail/ -> v1_portail_demandes_ticket_portail_list
 - post /api/v1/portail/demandes-ticket-portail/ -> v1_portail_demandes_ticket_portail_create
 - delete /api/v1/portail/demandes-ticket-portail/{id}/ -> v1_portail_demandes_ticket_portail_destroy
@@ -7056,6 +7117,7 @@ operations:
 - put /api/v1/records/attachments/{id}/ -> v1_records_attachments_update
 - get /api/v1/records/attachments/{id}/download/ -> v1_records_attachments_download_retrieve
 - patch /api/v1/records/attachments/{id}/phase/ -> v1_records_attachments_phase_partial_update
+- post /api/v1/records/attachments/{id}/restaurer/ -> v1_records_attachments_restaurer_create
 - get /api/v1/records/comments/ -> v1_records_comments_list
 - post /api/v1/records/comments/ -> v1_records_comments_create
 - delete /api/v1/records/comments/{id}/ -> v1_records_comments_destroy
@@ -7139,8 +7201,12 @@ operations:
 - patch /api/v1/reporting/kpi-alertes/{id}/ -> v1_reporting_kpi_alertes_partial_update
 - put /api/v1/reporting/kpi-alertes/{id}/ -> v1_reporting_kpi_alertes_update
 - get /api/v1/reporting/kpi-onboarding-interne/ -> v1_reporting_kpi_onboarding_interne_retrieve
+- get /api/v1/reporting/mes-chiffres/ -> v1_reporting_mes_chiffres_retrieve
+- get /api/v1/reporting/mes-chiffres/detail/ -> v1_reporting_mes_chiffres_detail_retrieve
 - get /api/v1/reporting/notifications/ -> v1_reporting_notifications_retrieve
 - get /api/v1/reporting/p2p/kpi/ -> v1_reporting_p2p_kpi_retrieve
+- get /api/v1/reporting/paquet-comptable/ -> v1_reporting_paquet_comptable_retrieve
+- get /api/v1/reporting/paquet-comptable/fichier/ -> v1_reporting_paquet_comptable_fichier_retrieve
 - get /api/v1/reporting/pipeline/ -> v1_reporting_pipeline_retrieve
 - get /api/v1/reporting/pipeline/velocity/ -> v1_reporting_pipeline_velocity_retrieve
 - get /api/v1/reporting/probabilites-etape/ -> v1_reporting_probabilites_etape_retrieve
@@ -7155,6 +7221,8 @@ operations:
 - post /api/v1/reporting/rapport-definitions/{id}/executer/ -> v1_reporting_rapport_definitions_executer_create
 - get /api/v1/reporting/rapport-definitions/{id}/export/ -> v1_reporting_rapport_definitions_export_retrieve
 - get /api/v1/reporting/rapports-partages/{token}/ -> v1_reporting_rapports_partages_retrieve
+- get /api/v1/reporting/regard-du-matin/ -> v1_reporting_regard_du_matin_retrieve
+- get /api/v1/reporting/regard-du-matin/detail/ -> v1_reporting_regard_du_matin_detail_retrieve
 - get /api/v1/reporting/reports/chantier/ -> v1_reporting_reports_chantier_retrieve
 - get /api/v1/reporting/reports/field/ -> v1_reporting_reports_field_retrieve
 - get /api/v1/reporting/reports/kpi-federes/ -> v1_reporting_reports_kpi_federes_retrieve
@@ -7163,11 +7231,15 @@ operations:
 - get /api/v1/reporting/reports/stock/ -> v1_reporting_reports_stock_retrieve
 - get /api/v1/reporting/saved-reports/ -> v1_reporting_saved_reports_list
 - post /api/v1/reporting/saved-reports/ -> v1_reporting_saved_reports_create
+- get /api/v1/reporting/saved-reports/anciens/ -> v1_reporting_saved_reports_anciens_list
+- get /api/v1/reporting/saved-reports/apercu/ -> v1_reporting_saved_reports_apercu_retrieve
+- get /api/v1/reporting/saved-reports/destinataires/ -> v1_reporting_saved_reports_destinataires_list
 - delete /api/v1/reporting/saved-reports/{id}/ -> v1_reporting_saved_reports_destroy
 - get /api/v1/reporting/saved-reports/{id}/ -> v1_reporting_saved_reports_retrieve
 - patch /api/v1/reporting/saved-reports/{id}/ -> v1_reporting_saved_reports_partial_update
 - put /api/v1/reporting/saved-reports/{id}/ -> v1_reporting_saved_reports_update
 - post /api/v1/reporting/saved-reports/{id}/couper-partage/ -> v1_reporting_saved_reports_couper_partage_create
+- post /api/v1/reporting/saved-reports/{id}/envoyer-maintenant/ -> v1_reporting_saved_reports_envoyer_maintenant_create
 - get /api/v1/reporting/search/ -> v1_reporting_search_retrieve
 - get /api/v1/reporting/search/suggest/ -> v1_reporting_search_suggest_retrieve
 - post /api/v1/reporting/vitals/ -> v1_reporting_vitals_create
@@ -8586,6 +8658,7 @@ query_params:
   get /api/django/audit/security/export/: from search to user
   get /api/django/audit/stats/: action date from model module object_id period search to user
   get /api/django/auth/demo-wizard/statut/: slug
+  get /api/django/auth/mes-appareils/: ordering search
   get /api/django/auth/sessions/: ordering search
   get /api/django/automation/approval-delegations/: ordering page page_size
   get /api/django/automation/approval-request-types/: enabled ordering page page_size
@@ -8804,6 +8877,8 @@ query_params:
   get /api/django/ged/mes-recents/: limit
   get /api/django/ged/modeles-document/: actif ordering page page_size search
   get /api/django/ged/partages/: actif document ordering page page_size
+  get /api/django/ged/pieces/: id model
+  get /api/django/ged/pieces/recherche/: client depuis jusqua q tag type
   get /api/django/ged/planifications/: document ordering page page_size
   get /api/django/ged/politiques-retention/: actif ordering page page_size search
   get /api/django/ged/politiques-retention/echus/: ordering search
@@ -8985,7 +9060,7 @@ query_params:
   get /api/django/notifications/calendar/check/: date
   get /api/django/notifications/holidays/: ordering page page_size search year
   get /api/django/notifications/messages-accueil/: ordering page page_size search
-  get /api/django/notifications/notifications/: ordering page page_size search unread
+  get /api/django/notifications/notifications/: avant ordering page page_size search unread vue
   get /api/django/notifications/routing-rules/: enabled event_type ordering page page_size search
   get /api/django/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/django/offlinesync/operations/: module ordering page page_size search statut
@@ -8993,10 +9068,10 @@ query_params:
   get /api/django/outillage/kit-items/: kit ordering page page_size search
   get /api/django/outillage/kits/: ordering page page_size search
   get /api/django/outillage/outils/: a_calibrer emplacement ordering page page_size search statut
-  get /api/django/parametres/audit/: date_debut date_fin field limit offset section user
+  get /api/django/parametres/audit/: date_debut date_fin famille field limit offset onglet section user
   get /api/django/parametres/cadence-relance/: actif cadence ordering page page_size search
   get /api/django/parametres/conditions-paiement/: actif ordering page page_size search
-  post /api/django/parametres/config-import/: mode
+  post /api/django/parametres/config-import/: dry_run empreinte mode
   get /api/django/parametres/email-templates/: ordering page page_size search
   get /api/django/parametres/fetes-mobiles/: annee
   get /api/django/parametres/gabarits-document/: ordering page page_size search
@@ -9036,40 +9111,53 @@ query_params:
   get /api/django/records/tagged-items/: id model ordering page page_size search
   get /api/django/records/tags/: ordering page page_size q search
   get /api/django/reporting/approbations-en-attente/: categorie priorite source trier
-  get /api/django/reporting/archive/chantier/{id}/: export
-  get /api/django/reporting/archive/client/{id}/: export
+  get /api/django/reporting/archive/chantier/{id}/: export sortie
+  get /api/django/reporting/archive/client/{id}/: export sortie
   get /api/django/reporting/assistant/ca/: au du
   get /api/django/reporting/assistant/diagnostic/: jours
+  get /api/django/reporting/balance-agee/export/: bucket sortie
   get /api/django/reporting/calendar.ics: token
   get /api/django/reporting/calendar/: assignee from to types
   get /api/django/reporting/classeurs/: ordering page page_size search
   get /api/django/reporting/commercial/dashboard/: from to
   get /api/django/reporting/commercial/win-loss-by-source/: from to
   get /api/django/reporting/dashboard-config/: ordering page page_size search
-  get /api/django/reporting/dashboard/: compare export from to
+  get /api/django/reporting/dashboard/: compare export from sortie to
   get /api/django/reporting/envois-rapports/: ordering page page_size saved_report search statut
   get /api/django/reporting/geo/: statuts types
-  get /api/django/reporting/insights/audit-log/: limit since type user
-  get /api/django/reporting/insights/cf-group-by/: code export module
-  get /api/django/reporting/insights/cohorts/: from group_by to
-  get /api/django/reporting/insights/commissions/: from to
-  get /api/django/reporting/insights/profitability/: from segment to
-  get /api/django/reporting/insights/recurring-revenue/: export
-  get /api/django/reporting/insights/sales-leaderboard/: from to
-  get /api/django/reporting/insights/sav-sla/: export from priorite technicien to
+  get /api/django/reporting/insights/analytics/: sortie
+  get /api/django/reporting/insights/audit-log/: limit since sortie type user
+  get /api/django/reporting/insights/cf-group-by/: code export module sortie
+  get /api/django/reporting/insights/cohorts/: from group_by sortie to
+  get /api/django/reporting/insights/commissions/: from sortie to
+  get /api/django/reporting/insights/job-costing/: sortie
+  get /api/django/reporting/insights/profitability/: from segment sortie to
+  get /api/django/reporting/insights/recurring-revenue/: export sortie
+  get /api/django/reporting/insights/sales-leaderboard/: from sortie to
+  get /api/django/reporting/insights/sav-sla/: export from priorite sortie technicien to
   get /api/django/reporting/insights/sav-taux-attache/: date_debut date_fin
-  get /api/django/reporting/insights/sav-tickets-pivot/: columns export rows
-  get /api/django/reporting/insights/technicien-scorecard/: export from technicien to
+  get /api/django/reporting/insights/sav-tickets-pivot/: columns export rows sortie
+  get /api/django/reporting/insights/technicien-scorecard/: export from sortie technicien to
   get /api/django/reporting/kpi-alertes/: ordering page page_size search
+  get /api/django/reporting/mes-chiffres/: au commercial comparer du
+  get /api/django/reporting/mes-chiffres/detail/: au chiffre commercial comparer du
+  get /api/django/reporting/paquet-comptable/: mois
+  get /api/django/reporting/paquet-comptable/fichier/: mois
   get /api/django/reporting/problemes/resume/: jours tri
   get /api/django/reporting/rapport-definitions/: ordering page page_size search
-  get /api/django/reporting/rapport-definitions/{id}/export/: format
-  get /api/django/reporting/reports/field/: equipe export from technicien to
+  get /api/django/reporting/rapport-definitions/{id}/export/: format sortie
+  get /api/django/reporting/regard-du-matin/: au comparer du
+  get /api/django/reporting/regard-du-matin/detail/: au chiffre comparer du
+  get /api/django/reporting/reports/chantier/: fenetre_jours from to
+  get /api/django/reporting/reports/field/: equipe export from sortie technicien to
   get /api/django/reporting/reports/kpi-federes/: vue
-  get /api/django/reporting/reports/sales/: compare export from to
-  get /api/django/reporting/reports/service/: export from to
-  get /api/django/reporting/reports/stock/: export from to
+  get /api/django/reporting/reports/sales/: compare export from sortie to
+  get /api/django/reporting/reports/service/: export from sortie to
+  get /api/django/reporting/reports/stock/: export from sortie to
   get /api/django/reporting/saved-reports/: ordering page page_size search
+  get /api/django/reporting/saved-reports/anciens/: ordering search
+  get /api/django/reporting/saved-reports/apercu/: cible_id heure_envoi jour_du_mois schedule target_kind
+  get /api/django/reporting/saved-reports/destinataires/: ordering search
   get /api/django/reporting/search/: q
   get /api/django/reporting/search/suggest/: q
   get /api/django/reporting/vitals/p75/: route
@@ -9465,6 +9553,7 @@ query_params:
   get /api/v1/audit/security/export/: from search to user
   get /api/v1/audit/stats/: action date from model module object_id period search to user
   get /api/v1/auth/demo-wizard/statut/: slug
+  get /api/v1/auth/mes-appareils/: ordering search
   get /api/v1/auth/sessions/: ordering search
   get /api/v1/automation/approval-delegations/: ordering page page_size
   get /api/v1/automation/approval-request-types/: enabled ordering page page_size
@@ -9683,6 +9772,8 @@ query_params:
   get /api/v1/ged/mes-recents/: limit
   get /api/v1/ged/modeles-document/: actif ordering page page_size search
   get /api/v1/ged/partages/: actif document ordering page page_size
+  get /api/v1/ged/pieces/: id model
+  get /api/v1/ged/pieces/recherche/: client depuis jusqua q tag type
   get /api/v1/ged/planifications/: document ordering page page_size
   get /api/v1/ged/politiques-retention/: actif ordering page page_size search
   get /api/v1/ged/politiques-retention/echus/: ordering search
@@ -9864,7 +9955,7 @@ query_params:
   get /api/v1/notifications/calendar/check/: date
   get /api/v1/notifications/holidays/: ordering page page_size search year
   get /api/v1/notifications/messages-accueil/: ordering page page_size search
-  get /api/v1/notifications/notifications/: ordering page page_size search unread
+  get /api/v1/notifications/notifications/: avant ordering page page_size search unread vue
   get /api/v1/notifications/routing-rules/: enabled event_type ordering page page_size search
   get /api/v1/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/v1/offlinesync/operations/: module ordering page page_size search statut
@@ -9872,10 +9963,10 @@ query_params:
   get /api/v1/outillage/kit-items/: kit ordering page page_size search
   get /api/v1/outillage/kits/: ordering page page_size search
   get /api/v1/outillage/outils/: a_calibrer emplacement ordering page page_size search statut
-  get /api/v1/parametres/audit/: date_debut date_fin field limit offset section user
+  get /api/v1/parametres/audit/: date_debut date_fin famille field limit offset onglet section user
   get /api/v1/parametres/cadence-relance/: actif cadence ordering page page_size search
   get /api/v1/parametres/conditions-paiement/: actif ordering page page_size search
-  post /api/v1/parametres/config-import/: mode
+  post /api/v1/parametres/config-import/: dry_run empreinte mode
   get /api/v1/parametres/email-templates/: ordering page page_size search
   get /api/v1/parametres/fetes-mobiles/: annee
   get /api/v1/parametres/gabarits-document/: ordering page page_size search
@@ -9913,40 +10004,53 @@ query_params:
   get /api/v1/records/tagged-items/: id model ordering page page_size search
   get /api/v1/records/tags/: ordering page page_size q search
   get /api/v1/reporting/approbations-en-attente/: categorie priorite source trier
-  get /api/v1/reporting/archive/chantier/{id}/: export
-  get /api/v1/reporting/archive/client/{id}/: export
+  get /api/v1/reporting/archive/chantier/{id}/: export sortie
+  get /api/v1/reporting/archive/client/{id}/: export sortie
   get /api/v1/reporting/assistant/ca/: au du
   get /api/v1/reporting/assistant/diagnostic/: jours
+  get /api/v1/reporting/balance-agee/export/: bucket sortie
   get /api/v1/reporting/calendar.ics: token
   get /api/v1/reporting/calendar/: assignee from to types
   get /api/v1/reporting/classeurs/: ordering page page_size search
   get /api/v1/reporting/commercial/dashboard/: from to
   get /api/v1/reporting/commercial/win-loss-by-source/: from to
   get /api/v1/reporting/dashboard-config/: ordering page page_size search
-  get /api/v1/reporting/dashboard/: compare export from to
+  get /api/v1/reporting/dashboard/: compare export from sortie to
   get /api/v1/reporting/envois-rapports/: ordering page page_size saved_report search statut
   get /api/v1/reporting/geo/: statuts types
-  get /api/v1/reporting/insights/audit-log/: limit since type user
-  get /api/v1/reporting/insights/cf-group-by/: code export module
-  get /api/v1/reporting/insights/cohorts/: from group_by to
-  get /api/v1/reporting/insights/commissions/: from to
-  get /api/v1/reporting/insights/profitability/: from segment to
-  get /api/v1/reporting/insights/recurring-revenue/: export
-  get /api/v1/reporting/insights/sales-leaderboard/: from to
-  get /api/v1/reporting/insights/sav-sla/: export from priorite technicien to
+  get /api/v1/reporting/insights/analytics/: sortie
+  get /api/v1/reporting/insights/audit-log/: limit since sortie type user
+  get /api/v1/reporting/insights/cf-group-by/: code export module sortie
+  get /api/v1/reporting/insights/cohorts/: from group_by sortie to
+  get /api/v1/reporting/insights/commissions/: from sortie to
+  get /api/v1/reporting/insights/job-costing/: sortie
+  get /api/v1/reporting/insights/profitability/: from segment sortie to
+  get /api/v1/reporting/insights/recurring-revenue/: export sortie
+  get /api/v1/reporting/insights/sales-leaderboard/: from sortie to
+  get /api/v1/reporting/insights/sav-sla/: export from priorite sortie technicien to
   get /api/v1/reporting/insights/sav-taux-attache/: date_debut date_fin
-  get /api/v1/reporting/insights/sav-tickets-pivot/: columns export rows
-  get /api/v1/reporting/insights/technicien-scorecard/: export from technicien to
+  get /api/v1/reporting/insights/sav-tickets-pivot/: columns export rows sortie
+  get /api/v1/reporting/insights/technicien-scorecard/: export from sortie technicien to
   get /api/v1/reporting/kpi-alertes/: ordering page page_size search
+  get /api/v1/reporting/mes-chiffres/: au commercial comparer du
+  get /api/v1/reporting/mes-chiffres/detail/: au chiffre commercial comparer du
+  get /api/v1/reporting/paquet-comptable/: mois
+  get /api/v1/reporting/paquet-comptable/fichier/: mois
   get /api/v1/reporting/problemes/resume/: jours tri
   get /api/v1/reporting/rapport-definitions/: ordering page page_size search
-  get /api/v1/reporting/rapport-definitions/{id}/export/: format
-  get /api/v1/reporting/reports/field/: equipe export from technicien to
+  get /api/v1/reporting/rapport-definitions/{id}/export/: format sortie
+  get /api/v1/reporting/regard-du-matin/: au comparer du
+  get /api/v1/reporting/regard-du-matin/detail/: au chiffre comparer du
+  get /api/v1/reporting/reports/chantier/: fenetre_jours from to
+  get /api/v1/reporting/reports/field/: equipe export from sortie technicien to
   get /api/v1/reporting/reports/kpi-federes/: vue
-  get /api/v1/reporting/reports/sales/: compare export from to
-  get /api/v1/reporting/reports/service/: export from to
-  get /api/v1/reporting/reports/stock/: export from to
+  get /api/v1/reporting/reports/sales/: compare export from sortie to
+  get /api/v1/reporting/reports/service/: export from sortie to
+  get /api/v1/reporting/reports/stock/: export from sortie to
   get /api/v1/reporting/saved-reports/: ordering page page_size search
+  get /api/v1/reporting/saved-reports/anciens/: ordering search
+  get /api/v1/reporting/saved-reports/apercu/: cible_id heure_envoi jour_du_mois schedule target_kind
+  get /api/v1/reporting/saved-reports/destinataires/: ordering search
   get /api/v1/reporting/search/: q
   get /api/v1/reporting/search/suggest/: q
   get /api/v1/reporting/vitals/p75/: route
@@ -10451,6 +10555,7 @@ components:
 - AmortissementModeEnum
 - AnalyseFacturationLigne
 - AnalyseGoulotsResponse
+- AncienEnvoi
 - Annonce
 - AnnonceAccuseLecture
 - AnnonceConformite
@@ -10471,6 +10576,9 @@ components:
 - AnnulerOrdreAssemblageRequeteRequest
 - AnomalyEvent
 - AnomalyEventKindEnum
+- ApercuEmail
+- ApercuEmailRequestLangueEnum
+- ApercuEmailRequestRequest
 - ApiKey
 - ApiKeyCreateRequest
 - ApiKeyCree
@@ -10489,6 +10597,7 @@ components:
 - AppointmentStatutEnum
 - Apporteur
 - ApporteurRequest
+- ApprobationADecider
 - ApprobationBCF
 - ApprobationBcfRequeteRequest
 - ApprobationGroupeeRequestRequest
@@ -10514,6 +10623,7 @@ components:
 - AssetTypeEnum
 - AssistantBudget
 - AssistantCaChiffre
+- AssistantCaChiffreBaseEnum
 - AssistantCaChiffreCleEnum
 - AssistantCaRefus
 - AssistantCaReponse
@@ -10586,7 +10696,6 @@ components:
 - BackupRunResume
 - BackupRunStatutEnum
 - BalanceAgeeLigne
-- BaseEnum
 - BatChimieEnum
 - BatterieSouhaiteeEnum
 - BcfAnnulerCorpsRequest
@@ -10929,6 +11038,8 @@ components:
 - ChecklistPhotoRequeteRequest
 - ChecklistTemplate
 - ChecklistTemplateRequest
+- ChiffreDetail
+- ChiffreDetailLigne
 - ChoisirKitRequeteRequest
 - ChoisirMotDePasseReponse
 - ChoisirMotDePasseRequeteRequest
@@ -11259,6 +11370,7 @@ components:
 - DemandeInfoRequest
 - DemandeInscription
 - DemandeInscriptionStatutEnum
+- DemandeLienPublique
 - DemandeLienReponse
 - DemandeLienRequeteRequest
 - DemandeSignatureDocument
@@ -11512,6 +11624,8 @@ components:
 - EmplacementStock
 - EmplacementStockRequest
 - EncodeEnum
+- EncoreDues
+- EncoreDuesRequest
 - EngagementBudget
 - EngagementBudgetStatutEnum
 - EngineAction
@@ -11529,10 +11643,13 @@ components:
 - EntiteRequest
 - EntityTypeEnum
 - EnvironnementEnum
+- EnvoiClient
+- EnvoiClientEtatEnum
 - EnvoiRapport
 - EnvoiRapportStatutEnum
 - EnvoiResume
 - EnvoiWhatsapp
+- EnvoisClients
 - EnvoyerEmailCorpsRequest
 - EquipChauffeEauCreneauEnum
 - EquipVeCreneauEnum
@@ -11558,6 +11675,11 @@ components:
 - ErreurRelanceWhatsappAssistant
 - ErreurReponseDatePose
 - ErreurTailleAssistant
+- EssaiCanalEnum
+- EssaiEmail
+- EssaiRequest
+- EssaiResultat
+- EssaiResultatEtatEnum
 - EtapeApprobationAchat
 - EtapeAssemblage
 - EtapeAssemblageRequest
@@ -11566,6 +11688,7 @@ components:
 - EtapePlanActivite
 - EtapePlanActiviteRequest
 - EtatActePublic
+- EtatCanaux
 - EtatConstateEnum
 - EtatDuLienReponse
 - EtatDuLienReponseEtatEnum
@@ -11821,11 +11944,13 @@ components:
 - GedOperationsLotCorpsRequest
 - GedOperationsLotReponse
 - GedPartagePublicCorpsRequest
+- GedPartagePublicInfo
 - GedPermissionsEffectives
 - GedPlanifierCorpsRequest
 - GedProlongerCorpsRequest
 - GedPublicDetail
 - GedQuotaEtat
+- GedRecherchePieces
 - GedRechercheSemantiqueReponse
 - GedScanLotCorpsRequest
 - GedScanLotReponse
@@ -11956,7 +12081,11 @@ components:
 - JeuEnum
 - JourDeplaceRequest
 - JournalAcces
+- JournalAuditDerniere
+- JournalAuditDernieres
+- JournalAuditFamille
 - JournalAuditPage
+- JournalAuditPersonne
 - JournalAuditSection
 - JournalAuditSections
 - KbArticle
@@ -12106,6 +12235,17 @@ components:
 - MesChantiersPortailLigne
 - MesChantiersPortailPhoto
 - MesChantiersPortailPhotos
+- MesChiffres
+- MesChiffresAbsent
+- MesChiffresAvant
+- MesChiffresChiffre
+- MesChiffresChiffreCleEnum
+- MesChiffresCommercial
+- MesChiffresComparaison
+- MesChiffresObjectif
+- MesChiffresPeriode
+- MesChiffresPersonne
+- MesChiffresRelances
 - MesCommissionsPortailLigne
 - MesCommissionsPortailReleve
 - MesCommissionsPortailTotaux
@@ -12125,6 +12265,10 @@ components:
 - MesDocumentsPortailLigneRequest
 - MesFacturesPortailLigne
 - MesFacturesPortailListe
+- MesHeures
+- MesHeuresImpossibles
+- MesHeuresRefusees
+- MesHeuresRequest
 - MesLivraisonsPortail
 - MesLivraisonsPortailArticle
 - MesLivraisonsPortailLigne
@@ -12200,6 +12344,7 @@ components:
 - ModuleDesactives
 - ModuleEnum
 - ModuleToggle
+- MonAppareil
 - MonEquipePortail
 - MonEquipePortailInviterRequest
 - MonEquipePortailInviterRoleEnum
@@ -12254,7 +12399,10 @@ components:
 - NotesVisiteRequest
 - NoticeVersionEnum
 - Notification
+- NotificationChoixReport
 - NotificationPreference
+- NotificationReportRequest
+- NotificationReportee
 - NotificationRoutingRule
 - NotificationRoutingRuleTargetRoleEnum
 - NotificationsDetail
@@ -12305,6 +12453,7 @@ components:
 - OrdresDepuisDevisRequeteRequest
 - Organisation
 - OrientationEnum
+- OrigineDePiece
 - OrigineQuantiteEnum
 - OuiNonEnum
 - OutboxEvent
@@ -12711,6 +12860,12 @@ components:
 - PalierEnum
 - PalierPrixFournisseur
 - PalierPrixFournisseurRequest
+- PaquetComptable
+- PaquetComptableControle
+- PaquetComptablePiece
+- PaquetComptableRapprochement
+- PaquetComptableSansPdf
+- PaquetComptableStatut
 - ParametrageRelanceClient
 - ParametrageRelanceClientModeEnum
 - ParametrageRelanceClientRequest
@@ -13108,10 +13263,15 @@ components:
 - PickListRequest
 - PickListStatutEnum
 - PieceConsommee
+- PieceFiche
+- PieceFicheSourceEnum
 - PieceRetiree
 - PieceRetireeDestinationEnum
 - PieceRetireeOperationEnum
 - PilotageChantiersCycleTime
+- PilotageChantiersDelaiItem
+- PilotageChantiersDelaiPose
+- PilotageChantiersKwcSignes
 - PilotageChantiersParEquipe
 - PilotageChantiersParType
 - PilotageChantiersReport
@@ -13133,6 +13293,7 @@ components:
 - PlanChargementRequest
 - PlanChargementStatutEnum
 - PlanCommission
+- PlanCommissionBaseEnum
 - PlanCommissionRequest
 - PlanCommissionResoudreResponse
 - PlanComptageTournant
@@ -13482,6 +13643,26 @@ components:
 - RefusActe
 - RefusDemandeAchatRequeteRequest
 - RefusTransfertRequeteRequest
+- RegardMatin
+- RegardMatinATraiter
+- RegardMatinAbsent
+- RegardMatinApprobation
+- RegardMatinApprobations
+- RegardMatinAvant
+- RegardMatinChiffre
+- RegardMatinComparaison
+- RegardMatinCumule
+- RegardMatinCumuleAvant
+- RegardMatinCumulePeriode
+- RegardMatinEnRetard
+- RegardMatinExpirant
+- RegardMatinExpirants
+- RegardMatinPeriode
+- RegardMatinPorteeEnum
+- RegardMatinRelancer
+- RegardMatinRelancerLigne
+- RegardMatinRelances
+- RegardMatinTranche
 - Regime8221Enum
 - RegimeEquipesEnum
 - RegionAgricoleEnum
@@ -13574,6 +13755,7 @@ components:
 - ReponseDatePosePubliqueRequest
 - ReponseType
 - ReponseTypeRequest
+- ReportEnum
 - ReportingKpiP2p
 - ReportingP2pBudgetDepartement
 - ReportingProbabilitesEtapeReponse
@@ -13597,6 +13779,7 @@ components:
 - ResoudreReserveRequeteStatutEnum
 - ResoumettreRequest
 - ResourceEnum
+- ResteARegler
 - ResultatCommissioningEnum
 - ResumeActe
 - ResumeProblemesRefus
@@ -13759,7 +13942,12 @@ components:
 - SavedQueryRequest
 - SavedQueryRows
 - SavedReport
+- SavedReportApercu
+- SavedReportDernierEnvoi
+- SavedReportDestinataire
+- SavedReportEnvoiImmediat
 - SavedReportPartageCoupe
+- SavedReportPeriode
 - SavedReportRequest
 - SavedView
 - SavedViewImportRequeteRequest
@@ -14265,6 +14453,7 @@ components:
 - TachesTache
 - TachesTacheCourte
 - TachesTacheEcrite
+- TachesTacheFiche
 - TachesVueEnregistree
 - Tag
 - TagRequest
@@ -14460,6 +14649,8 @@ components:
 - VentesRoofConfig
 - VerdictEnum
 - VerifierCertificatReponse
+- VerifierInvitationPortailRequestRequest
+- VerifierInvitationPortailResponse
 - VersEnum
 - ViewsAutomationTemplatesReponse
 - ViewsCommitReponse
@@ -14584,6 +14775,7 @@ components:
 - _Equipe
 - _Etape
 - _EtapeCleEnum
+- _EtatCanauxRequest
 - _Fait
 - _Import
 - _ImportAnnule
@@ -14594,5 +14786,8 @@ components:
 - _Lieux
 - _LigneACorriger
 - _LigneServie
+- _ReglageEventTypeEnum
+- _ReglageRequest
+- _ReglagesRequest
 - _ResoudreRequeteRequest
 - _TransitionRequeteRequest

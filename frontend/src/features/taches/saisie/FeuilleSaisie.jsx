@@ -146,6 +146,8 @@ function phraseErreur(err) {
 
 /** Raccord F2 — textes.md §2.15 (toast) et §2.19 (annonce) d'un ajout mis en file hors ligne. */
 const TOAST_EN_FILE = MESSAGE_EN_FILE
+/** TT-58 — la feuille dit elle-même chaque échec (sous le champ, ou « Reprendre ») ; coupée, seule la file parle. */
+const SANS_PONT = { erreurSousLeChamp: true, suppressErrorToast: true }
 const ANNONCE_EN_FILE = 'Hors ligne : gardée, elle partira dès le retour du réseau'
 
 /** Longueur maximale d'un titre (api.md §4, `CHAMPS_LIGNE.titre`). */
@@ -364,7 +366,7 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
     if (!ouverte || !enLigne || ![...collages, texte].some((t) => t.trim())) return undefined
     let vivant = true
     const minuteur = setTimeout(() => {
-      saisieRapide(corpsApercu(collages, texte, ignorer), { cle: null, erreurSousLeChamp: true })
+      saisieRapide(corpsApercu(collages, texte, ignorer), { cle: null, ...SANS_PONT })
         .then((r) => { if (vivant) setApercu({ texte, collages, ignorer, donnees: r.data }) })
         .catch((err) => {
           if (!vivant) return
@@ -532,7 +534,7 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
     if (!donnees) {
       if (!estEnLigne()) return { horsLigne: true }
       try {
-        donnees = (await saisieRapide(corpsApercu(gel.collages, gel.texte, gel.ignorer), { cle: null, erreurSousLeChamp: true })).data
+        donnees = (await saisieRapide(corpsApercu(gel.collages, gel.texte, gel.ignorer), { cle: null, ...SANS_PONT })).data
       } catch (err) {
         return sansReseau(err) ? { horsLigne: true } : { erreur: phraseErreur(err) }
       }
@@ -553,7 +555,7 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
     if (!estEnLigne()) { await mettreEnFile(gel, lignes); return }
     let data
     try {
-      ({ data } = await saisieRapide({ lignes, apercu: false }, { cle: gel.cid, erreurSousLeChamp: true }))
+      ({ data } = await saisieRapide({ lignes, apercu: false }, { cle: gel.cid, ...SANS_PONT }))
     } catch (err) {
       if (sansReseau(err)) await mettreEnFile(gel, lignes)
       else echouer(gel, phraseErreur(err))

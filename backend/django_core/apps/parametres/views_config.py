@@ -12,10 +12,19 @@ société de l'appelant, jamais lue du corps). Deux modes :
 * ``merge`` (défaut) — crée ce qui manque, NE touche PAS l'existant ;
 * ``overwrite`` — crée le manquant ET met à jour l'existant (par clé naturelle).
 
+TP-44 — ``?dry_run=1`` déroule le MÊME import puis annule la transaction : la
+réponse dit ce qui serait créé, changé, ignoré ou refusé, et porte une
+``empreinte``. Renvoyée à l'écriture (``?empreinte=``), elle garantit que
+seul ce qui a été montré s'applique (sinon 409 et nouvel aperçu).
+
 Les types d'intervention / étapes de checklist (app ``installations``) sont
 HORS périmètre de cet outil : ils ont leur propre amorçage et ne sont pas
 touchés ici (on ne franchit pas la frontière d'une autre app pour les écrire).
 """
+import hashlib
+import json
+from contextvars import ContextVar
+
 from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -224,13 +233,100 @@ def config_export(request):
     return Response(bundle)
 
 
-def _log_config_import_change(company, user, field, field_label, old, new):
+class _Journal:
+    """TP-44 — ce que l'import en cours fait (ou ferait) : lignes montrées à
+    l'aperçu, refus (tous, pas seulement le premier) et trace des effets."""
+
+    def __init__(self):
+        self.details, self.refus, self.effets = [], {}, []
+
+
+_JOURNAL = ContextVar('config_import_journal')
+
+
+def _refuser(erreurs):
+    _JOURNAL.get().refus.update(erreurs)
+
+
+def _montrer(action, libelle):
+    journal = _JOURNAL.get()
+    journal.details.append({'action': action, 'libelle': libelle})
+    journal.effets.append([action, libelle])
+
+
+def _ignorer(quoi, nom):
+    _montrer('ignore', f'{quoi} « {nom or "sans nom"} » : non reconnu')
+
+
+#: Noms de champ montrés en français à l'aperçu.
+_MOTS = {
+    'corps_fr': 'texte français', 'corps_darija': 'texte darija',
+    'corps_en': 'texte anglais', 'corps_ar': 'texte arabe',
+    'sujet': 'objet', 'corps': 'texte', 'sujet_en': 'objet anglais',
+    'sujet_ar': 'objet arabe', 'libelle': 'libellé', 'actif': 'en service',
+    'enabled': 'en service', 'trigger_type': 'déclencheur',
+    'trigger_config': 'réglage du déclencheur', 'action_type': 'action',
+    'action_config': "réglage de l'action",
+    'requires_approval': 'accord demandé',
+    'approval_threshold': "seuil d'accord",
+}
+
+
+def _libelle_montre(field_label):
+    libelle = field_label.removesuffix(' — créé').removesuffix(' — créée')
+    tete, sep, champ = libelle.partition(' — ')
+    if not sep:
+        return tete
+    return f'{tete} : {_MOTS.get(champ, champ.replace("_", " "))}'
+
+
+_LISTES = {
+    'roles': 'Rôles', 'message_templates': 'Modèles de message',
+    'email_templates': "Modèles d'e-mail", 'statuts': 'Statuts',
+    'profile': 'Réglages de la société',
+    'document_templates': 'Textes des documents',
+}
+
+
+def _lieu(champ):
+    """``statuts[4].libelle`` → « Statuts, ligne 5, libellé »."""
+    tete, _sep, reste = champ.partition('.')
+    nom, _sep, rang = tete.partition('[')
+    morceaux = [_LISTES.get(nom, nom)]
+    if rang:
+        morceaux.append(f'ligne {int(rang[:-1]) + 1}')
+    if reste:
+        from .views_profile import _PROFILE_AUDIT_FIELDS
+        morceaux.append(_PROFILE_AUDIT_FIELDS.get(
+            reste, _MOTS.get(reste, reste.replace('_', ' '))))
+    return ', '.join(morceaux)
+
+
+def _refus_montres(refus):
+    return [{
+        'champ': champ, 'lieu': _lieu(champ),
+        'message': ' '.join(str(m) for m in (
+            msg if isinstance(msg, (list, tuple)) else [msg])),
+    } for champ, msg in refus.items()]
+
+
+def _empreinte(mode, corps, effets):
+    """Change dès que le fichier, le mode ou l'effet sur la base change."""
+    brut = json.dumps([mode, corps, effets], sort_keys=True, default=str)
+    return hashlib.sha256(brut.encode()).hexdigest()
+
+
+def _log_config_import_change(company, user, field, field_label, old, new,
+                              cree=False, montre=True):
     """AUD808 — une ligne SettingsAuditLog par valeur réellement modifiée par
     ``config_import`` (section dédiée pour la distinguer des PATCH manuels du
     profil, qui restent en section 'profil'). Ignore les non-changements,
     comme ``_audit_profile_changes``."""
     if old == new:
         return
+    _JOURNAL.get().effets.append([field, str(old), str(new)])
+    if montre:
+        _montrer('cree' if cree else 'change', _libelle_montre(field_label))
     SettingsAuditLog.log_change(
         company=company, user=user, section='config_import',
         field=field, field_label=field_label, old=old, new=new)
@@ -267,7 +363,8 @@ def _import_profile(company, data, overwrite, user=None, request=None):
     ser = CompanyProfileSerializer(
         profile, data=valeurs, partial=True, context={'request': request})
     if not ser.is_valid():
-        raise ImportInvalide(_prefixer('profile', ser.errors))
+        _refuser(_prefixer('profile', ser.errors))
+        return 0
     changed = []
     for f, new in ser.validated_data.items():
         old = getattr(profile, f, None)
@@ -294,7 +391,8 @@ def _import_document_templates(company, data, overwrite, user=None):
     # ``cgv_par_mode`` forme fermée).
     ser = DocumentTemplatesSerializer(row, data=valeurs, partial=True)
     if not ser.is_valid():
-        raise ImportInvalide(_prefixer('document_templates', ser.errors))
+        _refuser(_prefixer('document_templates', ser.errors))
+        return 0
     changed = []
     for f, new in ser.validated_data.items():
         old = getattr(row, f, None)
@@ -319,6 +417,7 @@ def _import_roles(company, rows, overwrite, user=None):
     for r in rows or []:
         nom = (r.get('nom') or '').strip()
         if not nom:
+            _ignorer('Rôle', nom)
             continue
         # On ne réécrit JAMAIS les rôles système (perms canoniques gérées par
         # init_roles) — on n'importe que des rôles personnalisés.
@@ -330,7 +429,8 @@ def _import_roles(company, rows, overwrite, user=None):
         ecrit = existing is None or (overwrite and not existing.est_systeme)
         if ecrit and passe_outre.octroi_refuse(
                 user, existing.permissions if existing else [], r.get('permissions')):
-            raise ImportInvalide({'roles': [passe_outre.REFUS_OCTROI]})
+            _refuser({'roles': [passe_outre.REFUS_OCTROI]})
+            continue
         if existing is None:
             Role.objects.create(
                 company=company, nom=nom,
@@ -338,7 +438,7 @@ def _import_roles(company, rows, overwrite, user=None):
                 est_systeme=False)
             _log_config_import_change(  # APAR29 — créations journalisées
                 company, user, f'role.{nom}', f'Rôle « {nom} » — créé',
-                None, list(r.get('permissions') or []))
+                None, list(r.get('permissions') or []), cree=True)
             created += 1
         elif overwrite and not existing.est_systeme:
             new_permissions = list(r.get('permissions') or [])
@@ -359,16 +459,21 @@ def _import_message_templates(company, rows, overwrite, user=None):
     for i, r in enumerate(rows or []):
         cle = r.get('cle')
         if cle not in valid:
+            _ignorer('Modèle de message', cle)
             continue
         # APAR30 — même liste blanche que l'écran Messages (APAR12).
+        refuse = False
         for champ in MESSAGE_FIELDS:
             inconnus = _unknown_placeholders(r.get(champ) or '', cle)
             if inconnus:
-                raise ImportInvalide({
+                refuse = True
+                _refuser({
                     f'message_templates[{i}].{champ}': [
                         f'Placeholder non supporté : {", ".join(inconnus)}. '
                         f'Placeholders autorisés : '
                         f'{" ".join(placeholders_autorises(cle)) or "aucun"}.']})
+        if refuse:
+            continue
         existing = MessageTemplate.objects.filter(
             company=company, cle=cle).first()
         if existing is None:
@@ -378,7 +483,12 @@ def _import_message_templates(company, rows, overwrite, user=None):
             _log_config_import_change(  # APAR29 — créations journalisées
                 company, user, f'message_template.{cle}',
                 f'Modèle de message « {cle} » — créé', None,
-                r.get('corps_fr', '') or '')
+                r.get('corps_fr', '') or '', cree=True)
+            for f in MESSAGE_FIELDS[1:]:  # TP-07 — les autres langues aussi
+                _log_config_import_change(
+                    company, user, f'message_template.{cle}.{f}',
+                    f'Modèle de message « {cle} » — {f}', '',
+                    r.get(f, '') or '', montre=False)
             created += 1
         elif overwrite:
             new_fr = r.get('corps_fr', '') or ''
@@ -418,7 +528,9 @@ def _import_email_templates(company, rows, overwrite, user=None):
     for i, r in enumerate(rows or []):
         cle = r.get('cle')
         if cle not in valid:
+            _ignorer("Modèle d'e-mail", cle)
             continue
+        refuse = False
         for champ in EMAIL_FIELDS:
             texte = r.get(champ) or ''
             erreur = erreur_de_rendu(texte)
@@ -426,10 +538,13 @@ def _import_email_templates(company, rows, overwrite, user=None):
             if erreur or inconnus:
                 autorises = ' '.join(
                     EMAIL_TEMPLATE_PLACEHOLDERS.get(cle, [])) or 'aucun'
-                raise ImportInvalide({f'email_templates[{i}].{champ}': [
+                refuse = True
+                _refuser({f'email_templates[{i}].{champ}': [
                     erreur or (f'Placeholder non supporté : '
                                f'{", ".join(inconnus)}. Placeholders '
                                f'autorisés : {autorises}.')]})
+        if refuse:
+            continue
         valeurs = {f: r.get(f, '') or '' for f in EMAIL_FIELDS if f in r}
         existing = EmailTemplate.objects.filter(
             company=company, cle=cle).first()
@@ -438,7 +553,12 @@ def _import_email_templates(company, rows, overwrite, user=None):
             _log_config_import_change(
                 company, user, f'email_template.{cle}',
                 f"Modèle d'e-mail « {cle} » — créé", None,
-                valeurs.get('sujet', ''))
+                valeurs.get('sujet', ''), cree=True)
+            for f in EMAIL_FIELDS[1:]:  # TP-07 — corps et traductions aussi
+                _log_config_import_change(
+                    company, user, f'email_template.{cle}.{f}',
+                    f"Modèle d'e-mail « {cle} » — {f}", '',
+                    valeurs.get(f, ''), montre=False)
             created += 1
         elif overwrite:
             for f, v in valeurs.items():
@@ -464,6 +584,7 @@ def _import_automation_rules(company, rows, overwrite, user=None,
         trig = r.get('trigger_type')
         act = r.get('action_type')
         if not nom or trig not in valid_trig or act not in valid_act:
+            _ignorer('Règle', nom)
             continue
         existing = AutomationRule.objects.filter(
             company=company, nom=nom).first()
@@ -484,7 +605,8 @@ def _import_automation_rules(company, rows, overwrite, user=None,
             AutomationRule.objects.create(company=company, nom=nom, **payload)
             _log_config_import_change(  # APAR29 — créations journalisées
                 company, user, f'automation_rule.{nom}',
-                f'Règle « {nom} » — créée', None, f'{trig} → {act}')
+                f'Règle « {nom} » — créée', None, f'{trig} → {act}',
+                cree=True)
             created += 1
         elif overwrite:
             for k, v in payload.items():
@@ -505,6 +627,7 @@ def _import_statuts(company, rows, overwrite, user=None):
         domaine = r.get('domaine')
         cle = r.get('cle')
         if domaine not in VALID_DOMAINES or cle not in default_keys(domaine):
+            _ignorer('Statut', cle)
             continue
         existing = StatutConfig.objects.filter(
             company=company, domaine=domaine, cle=cle).first()
@@ -518,7 +641,8 @@ def _import_statuts(company, rows, overwrite, user=None):
             'ordre': r.get('ordre') or 0,
             'actif': bool(r.get('actif', True))})
         if not ser.is_valid():
-            raise ImportInvalide(_prefixer(f'statuts[{i}]', ser.errors))
+            _refuser(_prefixer(f'statuts[{i}]', ser.errors))
+            continue
         if existing is None:
             StatutConfig.objects.create(
                 company=company, domaine=domaine, cle=cle,
@@ -528,7 +652,7 @@ def _import_statuts(company, rows, overwrite, user=None):
             _log_config_import_change(  # APAR29 — créations journalisées
                 company, user, f'statut.{domaine}.{cle}',
                 f'Statut « {domaine}/{cle} » — créé', None,
-                ser.validated_data.get('libelle', ''))
+                ser.validated_data.get('libelle', ''), cree=True)
             created += 1
         else:
             new_vals = {
@@ -579,7 +703,15 @@ _CREE_MAJ = inline_serializer('ConfigImportCompte', {
     parameters=[OpenApiParameter(
         'mode', OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
         enum=['merge', 'overwrite'],
-        description='merge (défaut, additif) ou overwrite.')],
+        description='merge (défaut, additif) ou overwrite.'),
+        OpenApiParameter(
+            'dry_run', OpenApiTypes.STR, OpenApiParameter.QUERY,
+            required=False, enum=['0', '1'],
+            description='1 : aperçu seul, rien n’est écrit.'),
+        OpenApiParameter(
+            'empreinte', OpenApiTypes.STR, OpenApiParameter.QUERY,
+            required=False,
+            description='Empreinte de l’aperçu accepté (409 si périmée).')],
     request=ConfigImportRequestSerializer,
     responses=inline_serializer('ConfigImportResultat', {
         'mode': serializers.CharField(),
@@ -590,9 +722,14 @@ _CREE_MAJ = inline_serializer('ConfigImportCompte', {
         'statuts': _CREE_MAJ,
         'profile_fields_changed': serializers.JSONField(),
         'document_template_fields_changed': serializers.JSONField(),
+        'apercu': serializers.BooleanField(required=False),
+        'details': serializers.JSONField(required=False),
+        'refus': serializers.JSONField(required=False),
+        'empreinte': serializers.CharField(required=False),
     }))
 @api_view(['POST'])
-@permission_classes([IsAdminRole])
+# TP-16 — gérer les rôles ne suffit pas : l'import écrit des réglages.
+@permission_classes([IsAdminRole, HasPermissionOrLegacy('parametres_modifier')])
 @parser_classes([JSONParser])  # ENF8 (D2) — aucun upload
 def config_import(request):
     """Importe une configuration dans la société de l'appelant (additif).
@@ -605,11 +742,15 @@ def config_import(request):
     # ENF11 — mode hors énumération publiée et bundle de forme fausse : 400.
     mode = choix_ou_400(request, 'mode', ('merge', 'overwrite'))
     overwrite = mode == 'overwrite'
+    apercu = choix_ou_400(request, 'dry_run', ('0', '1')) == '1'
+    attendue = request.query_params.get('empreinte')
     data = valider_corps(ConfigImportRequestSerializer, request)
 
     user = request.user
     # APAR29 — TOUT-OU-RIEN : une valeur refusée annule l'import entier
     # (transaction), et la réponse nomme chaque champ fautif.
+    journal = _Journal()
+    jeton = _JOURNAL.set(journal)
     try:
         with transaction.atomic():
             roles_c, roles_u = _import_roles(
@@ -629,8 +770,18 @@ def config_import(request):
             doc_changed = _import_document_templates(
                 company, data.get('document_templates') or {}, overwrite,
                 user=user)
+            empreinte = _empreinte(
+                'overwrite' if overwrite else 'merge', request.data,
+                [journal.effets, sorted(journal.refus)])
+            perime = bool(attendue) and attendue != empreinte
+            if journal.refus and not apercu:
+                raise ImportInvalide(journal.refus)
+            if apercu or perime:
+                transaction.set_rollback(True)
     except ImportInvalide as exc:
         return Response(exc.erreurs, status=400)
+    finally:
+        _JOURNAL.reset(jeton)
 
     bilan = {
         'mode': 'overwrite' if overwrite else 'merge',
@@ -642,5 +793,11 @@ def config_import(request):
         'profile_fields_changed': profile_changed,
         'document_template_fields_changed': doc_changed,
     }
+    if apercu or perime:
+        bilan.update(
+            apercu=True, details=journal.details, empreinte=empreinte,
+            refus=_refus_montres(journal.refus))
     notes = ignores(request)
-    return Response({**bilan, 'champs_ignores': notes} if notes else bilan)
+    if notes:
+        bilan['champs_ignores'] = notes
+    return Response(bilan, status=409 if perime and not apercu else 200)

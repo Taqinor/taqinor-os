@@ -4,6 +4,7 @@ import portailApi from '../../../api/portailApi'
 import {
   Badge, Button, Card, EmptyState, Input, Spinner,
 } from '../../../ui'
+import { useConfirmDialog } from '../../../ui/confirm'
 import { formatDate } from '../../../lib/format'
 
 /* ============================================================================
@@ -29,6 +30,7 @@ function messageErreur(err) {
 }
 
 export default function PortailClientEquipe() {
+  const { confirm } = useConfirmDialog()
   const [rows, setRows] = useState([])
   const [peutGerer, setPeutGerer] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -74,7 +76,17 @@ export default function PortailClientEquipe() {
     }
   }
 
+  // PT-20 — un premier appui ne change rien : la question nomme la personne.
   const revoquer = async (membre) => {
+    const ok = await confirm({
+      title: `Révoquer l’accès de ${membre.email} ?`,
+      description: 'Cette personne ne pourra plus ouvrir votre espace. Si elle est '
+        + 'connectée, sa session se ferme.',
+      confirmLabel: 'Révoquer l’accès',
+      cancelLabel: 'Annuler',
+      destructive: true,
+    })
+    if (!ok) return
     setMessageErr(null)
     setMessageOk(null)
     try {

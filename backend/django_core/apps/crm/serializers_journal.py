@@ -54,19 +54,24 @@ class LeadActivitySerializer(SansJetonMixin, serializers.ModelSerializer):
         from core.user_display import nom_affiche
         return nom_affiche(obj.user)
 
+    def _piece(self, obj):
+        """La pièce de la note, sauf si elle est à la corbeille (DT-08)."""
+        piece = obj.attachment if obj.attachment_id else None
+        return None if piece is None or piece.is_deleted else piece
+
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_attachment_url(self, obj):
-        if not obj.attachment_id:
+        if self._piece(obj) is None:
             return None
         return f'/api/django/records/attachments/{obj.attachment_id}/download/'
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_attachment_filename(self, obj):
-        return getattr(obj.attachment, 'filename', None)
+        return getattr(self._piece(obj), 'filename', None)
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_attachment_mime(self, obj):
-        return getattr(obj.attachment, 'mime', None)
+        return getattr(self._piece(obj), 'mime', None)
 
     def to_representation(self, instance):
         """CRX19 — masque ``old_value``/``new_value`` quand l'entrée porte sur

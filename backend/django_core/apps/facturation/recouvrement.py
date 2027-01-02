@@ -9,6 +9,7 @@ from apps.ventes.openapi_params import qstr
 import re
 from decimal import Decimal
 
+from django.db import transaction
 from django.http import HttpResponse
 from rest_framework.parsers import JSONParser
 from rest_framework import status, viewsets
@@ -208,23 +209,67 @@ NIVEAUX_RELANCE_DEFAUT = (
 )
 
 
-def ensure_default_followup_levels(company):
+# TP-06 — champs d'un niveau tracés au journal des réglages, en mots d'équipe.
+_CHAMPS_NIVEAU = {
+    'nom': 'nom',
+    'ordre': 'ordre',
+    'delai_jours': 'délai en jours',
+    'canal': "moyen d'envoi",
+    'message': 'message',
+    'taux_interet_annuel': "taux d'intérêt par an",
+    'frais_fixes': 'frais fixes',
+}
+
+
+def _valeurs_niveau(pk, verrou=False):
+    """Valeurs d'un niveau telles qu'ENREGISTRÉES (relues en base, pour que
+    « 0 » et « 0.00 » soient la même), ``{}`` s'il n'existe pas."""
+    qs = FollowupLevel.objects.filter(pk=pk)
+    niveau = (qs.select_for_update() if verrou else qs).first()
+    if niveau is None:
+        return {}
+    return {
+        champ: (niveau.get_canal_display() if champ == 'canal'
+                else getattr(niveau, champ))
+        for champ in _CHAMPS_NIVEAU}
+
+
+def _tracer_niveau(niveau, avant, apres, user):
+    """Une ligne au journal par champ réellement changé (création : avant
+    vide ; suppression : après vide). À appeler dans la transaction de
+    l'écriture : sans trace, rien n'est enregistré."""
+    from apps.parametres.models_audit import SettingsAuditLog
+    nom = apres.get('nom') or avant.get('nom')
+    for champ, libelle in _CHAMPS_NIVEAU.items():
+        ancien, nouveau = avant.get(champ), apres.get(champ)
+        if ancien == nouveau or (ancien in (None, '') and nouveau in (None, '')):
+            continue
+        SettingsAuditLog.log_change(
+            company=niveau.company, user=user, section='relances',
+            field=f'niveau_relance.{niveau.pk}.{champ}',
+            field_label=f'Niveau « {nom} » : {libelle}',
+            old=ancien, new=nouveau)
+
+
+def ensure_default_followup_levels(company, user=None):
     """Garantit qu'une société a ses niveaux de relance : crée les 3 niveaux
     canoniques (``NIVEAUX_RELANCE_DEFAUT``) SEULEMENT si elle n'en a AUCUN.
 
     Idempotent ; ne touche JAMAIS des niveaux existants (même un seul niveau
     personnalisé suffit à ne rien créer). ``company`` None → no-op (jamais de
-    niveaux orphelins). Renvoie le nombre de niveaux créés (0 ou 3)."""
+    niveaux orphelins). Renvoie le nombre de niveaux créés (0 ou 3).
+
+    TP-06 — chaque niveau posé est tracé ; ``user`` None = posé tout seul."""
     if company is None:
         return 0
-    from django.db import transaction
     with transaction.atomic():
         if FollowupLevel.objects.filter(company=company).exists():
             return 0
         for ordre, nom, delai, message in NIVEAUX_RELANCE_DEFAUT:
-            FollowupLevel.objects.create(
+            niveau = FollowupLevel.objects.create(
                 company=company, ordre=ordre, nom=nom,
                 delai_jours=delai, message=message)
+            _tracer_niveau(niveau, {}, _valeurs_niveau(niveau.pk), user)
     return len(NIVEAUX_RELANCE_DEFAUT)
 
 
@@ -348,7 +393,24 @@ class FollowupLevelViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         company = self.request.user.company if self.request.user.company_id else None
-        serializer.save(company=company)
+        with transaction.atomic():
+            niveau = serializer.save(company=company)
+            _tracer_niveau(niveau, {}, _valeurs_niveau(niveau.pk),
+                           self.request.user)
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            avant = _valeurs_niveau(serializer.instance.pk, verrou=True)
+            niveau = serializer.save()
+            _tracer_niveau(niveau, avant, _valeurs_niveau(niveau.pk),
+                           self.request.user)
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            _tracer_niveau(
+                instance, _valeurs_niveau(instance.pk, verrou=True), {},
+                self.request.user)
+            instance.delete()
 
     # api-fuzz-full 27/10 (ENF11) : aucun corps ; 201 (niveaux créés) publié
     # — le schéma n'annonçait que 200.
@@ -372,7 +434,7 @@ class FollowupLevelViewSet(viewsets.ModelViewSet):
             return Response(
                 {'detail': 'Des niveaux de relance existent déjà.'},
                 status=status.HTTP_409_CONFLICT)
-        ensure_default_followup_levels(company)
+        ensure_default_followup_levels(company, user=request.user)
         levels = FollowupLevel.objects.filter(company=company).order_by(
             'delai_jours')
         return Response(

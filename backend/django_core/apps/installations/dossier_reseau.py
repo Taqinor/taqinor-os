@@ -100,3 +100,26 @@ def piece_de_remise(installation):
     if a_deposer:
         piece['detail'] = DOSSIER_A_DEPOSER
     return piece
+
+
+def dossier_du_client(installation):
+    """PT-14 — la ligne du dossier réseau sur la page du client, une fois la pose
+    faite : ``{etat, depose_le, organisme, accepte_le}``, ou ``None``.
+
+    ``etat`` : ``depose`` (l'organisme doit répondre), ``complement`` (il attend
+    une pièce), ``accepte``. Rien tant que rien n'est déposé, pour un dossier
+    refusé (le bureau appelle) ou non concerné ; une date ou un organisme non
+    saisis sont ``None``, jamais devinés. La référence n'est pas servie."""
+    from .periode_pose import pose_finie
+    from .services import _STATUTS_CHANTIER_APPROUVES, etat_dossier_8221
+    if not pose_finie(installation):
+        return None
+    statut, refuse, resume = etat_dossier_8221(installation)
+    accepte = statut in _STATUTS_CHANTIER_APPROUVES
+    if refuse or not (accepte or statut == Installation.DossierStatut.DEPOSE):
+        return None
+    etat = 'accepte' if accepte else (
+        'complement' if resume.get('statut') == 'complement_demande' else 'depose')
+    return {'etat': etat, 'depose_le': resume.get('date_depot') or None,
+            'organisme': (resume.get('operateur') or '').strip() or None,
+            'accepte_le': (resume.get('date_decision') or None) if accepte else None}

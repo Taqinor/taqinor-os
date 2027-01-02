@@ -1495,7 +1495,11 @@ class HauteTensionOptionAvecTests(unittest.TestCase):
         (hyp,) = [h for h in sortie['hypotheses'] if h['cle'] == 'grappes_haute_tension']
         self.assertIn('%d modules en série' % (q // k), hyp['source'])
         codes = {a['code'] for a in sortie['alertes']}
-        self.assertIn('BOITIER_HAUTE_TENSION_A_VERIFIER', codes)
+        # ADNV2 — accessoires absents : nommés « prix à renseigner ».
+        noms = ' | '.join(str(p) for p in sortie['prix_a_renseigner'])
+        self.assertIn('Boîtier de contrôle haute tension', noms)
+        self.assertIn('Rack et câblage de puissance', noms)
+        self.assertNotIn('BOITIER_HAUTE_TENSION_A_VERIFIER', codes)
         self.assertNotIn('HYBRIDE_HAUTE_TENSION_ECARTE', codes)
 
     def test_jamais_une_batterie_basse_tension_sous_un_hybride_haute_tension(self):
@@ -1619,13 +1623,24 @@ class HauteTensionOptionAvecTests(unittest.TestCase):
         self.assertIsNone(deux['bloc'])
         (alerte,) = [a for a in deux['alertes'] if a['code'] == 'OPTION_BATTERIE_PRIX_A_RENSEIGNER']
         self.assertIn(nom, alerte['message'])
-        # (a) Aucun article : rien en ligne, l'accessoire nommé « à créer en Stock ».
-        aucun = self._etude(self._bat(ht=self._accessoires(boitier=Decimal('14560'))), chiffree=True)
-        self.assertFalse([li for li in aucun['bloc']['composition']['lignes']
-                          if li['role'] == 'rack_batterie_ht'])
-        (alerte,) = [a for a in aucun['alertes'] if a['code'] == 'RACK_HAUTE_TENSION_A_VERIFIER']
-        self.assertIn('à créer en Stock', alerte['message'])
-        self.assertNotIn('BOITIER_HAUTE_TENSION_A_VERIFIER', {a['code'] for a in aucun['alertes']})
+
+    def test_accessoire_absent_jamais_sous_chiffre(self):
+        # ADNV2 — article de rôle ``rack_batterie_ht`` absent du catalogue :
+        # « prix à renseigner » nommé, jamais une option sous-chiffrée.
+        from apps.ventes.domain.etude_ci import refus_devis_auto_ci
+        bat = self._bat(ht=self._accessoires(boitier=Decimal('14560')))
+        deux = self._etude(bat, choix='les_deux', chiffree=True)
+        self.assertIsNone(deux['bloc'])
+        (alerte,) = [a for a in deux['alertes'] if a['code'] == 'OPTION_BATTERIE_PRIX_A_RENSEIGNER']
+        for attendu in ('Rack et câblage de puissance', 'rack_batterie_ht', 'à créer en Stock'):
+            self.assertIn(attendu, alerte['message'])
+        avec = self._etude(bat, chiffree=True)
+        (nom,) = avec['prix_a_renseigner']
+        for attendu in ('Rack et câblage de puissance', 'rack_batterie_ht', 'à créer en Stock'):
+            self.assertIn(attendu, nom)
+        self.assertNotIn('RACK_HAUTE_TENSION_A_VERIFIER', {a['code'] for a in avec['alertes']})
+        refus = refus_devis_auto_ci({'composition': {'prix_a_renseigner': avec['prix_a_renseigner']}})
+        self.assertEqual(refus[1], 'composition')
 
     def test_port_batterie_derive_du_courant_publie(self):
         # HT24 — « 80+80 » A publiés, aucune puissance : borne DÉRIVÉE.

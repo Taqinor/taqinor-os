@@ -570,10 +570,11 @@ def phrase_depart_une_batterie(d, fmt_mad, couleur):
     def marque(cle, texte):
         return f"{texte}{ancre(cle, texte, option='avec')}"
 
-    debut, suite = gabarits_depart_une_batterie(lg, v["n"], v["m"], v["base"], v["remise"])
+    debut, suite = gabarits_depart_une_batterie(lg, v["n"], v["m"], v["base"], v["remise"],
+                                                v["nominal"])
     texte = debut.format(n=marque("depart_une_batterie_panneaux", str(v["n"])),
                          kwc=marque("depart_une_batterie_kwc", kwc_str(v["kwc"])),
-                         kwh=marque("depart_une_batterie_kwh", kwc_str(v["kwh"])),
+                         kwh=marque("depart_une_batterie_kwh", kwc_str(v["nominal"] or v["kwh"])),
                          prix="<b>" + marque("depart_une_batterie_prix",
                                              fmt_mad(v["prix"])) + "</b>") \
         + suite.format(m=marque("depart_une_batterie_ajout", str(v["m"])))

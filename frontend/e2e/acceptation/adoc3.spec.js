@@ -65,7 +65,7 @@ sortie(1)`).catch(() => null)
   }
 })
 
-// ── ADOC195 : plus de 50 tags GED ⇒ le filtre « Tag » de la recherche GED les liste TOUS ───────────────────────────
+// ── ADOC195 : plus de 50 tags GED ⇒ une recherche enregistrée nomme son étiquette, même la dernière (DT-42) ───────────────────────────
 etape('P.ged_tags_tous', ['ADOC195'], async ({ page }) => {
   const m = marque()
   const x = await py(`a = U.objects.get(username='demo_admin'); co = a.company
@@ -73,24 +73,23 @@ from apps.ged.models import DocumentTag
 avant = DocumentTag.objects.filter(company=co).count()
 a_creer = max(51 - avant, 0) + 1
 for i in range(a_creer):
-    DocumentTag.objects.create(company=co, nom='ACC ADOC195 ${m} %02d' % i, slug='acc-adoc195-${m.toLowerCase()}-%02d' % i)
-sortie(dict(total=DocumentTag.objects.filter(company=co).count(), crees=a_creer))`)
+    dernier = DocumentTag.objects.create(company=co, nom='ACC ADOC195 ${m} %02d' % i, slug='acc-adoc195-${m.toLowerCase()}-%02d' % i)
+sortie(dict(total=DocumentTag.objects.filter(company=co).count(), crees=a_creer, dernier=dernier.pk))`)
+  let vue = null
   try {
     expect(x.total, 'au moins 51 tags dans la société').toBeGreaterThanOrEqual(51)
-    await page.goto('/ged')
-    const filtre = page.getByRole('combobox', { name: 'Filtrer par tag' })
-    await expect(filtre).toBeVisible({ timeout: 90_000 })
-    await filtre.click()
-    const options = page.getByRole('option')
-    await expect.poll(async () => options.count(), { timeout: 60_000 }).toBe(x.total + 1)
-    await expect(page.getByRole('option', { name: `ACC ADOC195 ${m} ${String(x.crees - 1).padStart(2, '0')}` })).toBeAttached()
-    await page.keyboard.press('Escape')
-    // Persistance : rechargement ⇒ même nombre d'options.
-    await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.getByRole('combobox', { name: 'Filtrer par tag' }).click()
-    await expect.poll(async () => page.getByRole('option').count(), { timeout: 60_000 }).toBe(x.total + 1)
-    await page.keyboard.press('Escape')
+    const r = page.request
+    const nomTag = `ACC ADOC195 ${m} ${String(x.crees - 1).padStart(2, '0')}`
+    vue = await lireJson(await r.post(`${API}/ged/vues/`, {
+      ...T, data: { nom: `ACC ADOC195 ${m}`, criteres: { query: '', tagId: x.dernier, semantic: false }, partagee: false } }), 'vue')
+    // Persistance : rechargement ⇒ même étiquette, par son nom.
+    for (const ouvrir of [() => page.goto('/ged'), () => page.reload({ waitUntil: 'domcontentloaded' })]) {
+      await ouvrir()
+      await page.getByRole('button', { name: `ACC ADOC195 ${m}`, exact: true }).click({ timeout: 90_000 })
+      await expect(page.getByRole('button', { name: `Enlever le filtre Étiquette : ${nomTag}` })).toBeVisible({ timeout: 60_000 })
+    }
   } finally {
+    if (vue) await page.request.delete(`${API}/ged/vues/${vue.id}/`, T).catch(() => null)
     await py(`from apps.ged.models import DocumentTag
 DocumentTag.objects.filter(slug__startswith='acc-adoc195-${m.toLowerCase()}-').delete()
 sortie(1)`).catch(() => null)

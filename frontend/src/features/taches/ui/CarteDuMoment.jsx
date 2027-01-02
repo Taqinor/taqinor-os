@@ -139,7 +139,7 @@ function CarteGarder({ donnees, onGarder, desactive }) {
     <div className="moment" role="region" aria-label="Proposé pour aujourd'hui">
       <div className="moment-texte">
         <b>{n >= 2 ? `${n} tâches proposées` : '1 tâche proposée'}</b>
-        <span>{`pour atteindre ${donnees.objectif}`}</span>
+        <span>{`pour atteindre ton objectif de ${donnees.objectif} tâche${donnees.objectif > 1 ? 's' : ''}`}</span>
       </div>
       <button type="button" className="bouton second" aria-disabled={desactive || undefined} onClick={onGarder}>
         {n >= 2 ? `Garder ces ${n}` : 'Garder celle-ci'}

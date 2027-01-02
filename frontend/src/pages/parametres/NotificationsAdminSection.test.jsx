@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor } from '@testing-library/react'
 import { toast } from '../../ui/confirm'
 import userEvent from '@testing-library/user-event'
 
@@ -38,11 +38,16 @@ vi.mock('../../api/notificationsApi', () => ({ default: apiMock }))
 
 import NotificationsAdminSection from './NotificationsAdminSection'
 import { estFerieFixeMa, FERIES_FIXES_MA } from '../../lib/feriesMaroc'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
+
+const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
+const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }
+const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
 
 const AVERTISSEMENT = 'cad42-avertissement-recurrent'
 
 async function rendreCalendrier() {
-  render(<NotificationsAdminSection />)
+  afficher(<NotificationsAdminSection />)
   return screen.findByText('Jours fériés')
 }
 
@@ -134,7 +139,7 @@ describe('AERR143 — un refus dit une fois', () => {
       response: { status: 400, data: { detail: 'Règle utilisée.' } } })
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
-    render(<NotificationsAdminSection />)
+    afficher(<NotificationsAdminSection />)
     await screen.findByText('Devis accepté')
     await user.click(screen.getAllByRole('button', { name: 'Supprimer' })[0])
     await waitFor(() => expect(apiMock.deleteRoutingRule).toHaveBeenCalledTimes(1))
@@ -145,13 +150,13 @@ describe('AERR143 — un refus dit une fois', () => {
   it('AERR169 — lecture des règles en 500 : un seul toast (le global), 404 : un toast local', async () => {
     const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
     apiMock.getRoutingRules.mockRejectedValueOnce({ response: { status: 500, data: {} }, isAxiosError: true })
-    render(<NotificationsAdminSection />)
+    afficher(<NotificationsAdminSection />)
     await waitFor(() => expect(apiMock.getRoutingRules).toHaveBeenCalledTimes(1))
     await screen.findByText('Jours fériés')
     expect(erreur).not.toHaveBeenCalled()
     cleanup()
     apiMock.getRoutingRules.mockRejectedValueOnce({ response: { status: 404, data: {} }, isAxiosError: true })
-    render(<NotificationsAdminSection />)
+    afficher(<NotificationsAdminSection />)
     await waitFor(() => expect(erreur).toHaveBeenCalledTimes(1))
   })
 })
@@ -164,7 +169,7 @@ describe('AERR147 — suppressions confirmées', () => {
     apiMock.getRoutingRules.mockResolvedValue({
       data: [{ id: 5, event_type: 'devis_accepte', event_label: 'Devis accepté', target_role: 'responsable', target_role_label: 'Responsable', enabled: true }] })
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    render(<NotificationsAdminSection />)
+    afficher(<NotificationsAdminSection />)
     await screen.findByText('Devis accepté')
     await user.click(screen.getAllByRole('button', { name: 'Supprimer' })[0])
     await waitFor(() => expect(confirmer).toHaveBeenCalled())
@@ -172,5 +177,40 @@ describe('AERR147 — suppressions confirmées', () => {
     expect(confirmer.mock.calls[0][0]).toContain('Responsable')
     expect(apiMock.deleteRoutingRule).not.toHaveBeenCalled()
     apiMock.getRoutingRules.mockImplementation(() => Promise.resolve({ data: [] }))
+  })
+})
+
+describe('TP-39 calendrier : « Enregistré » près du bouton', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  it('paraît après succès', async () => {
+    const user = userEvent.setup()
+    await rendreCalendrier()
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le calendrier' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Enregistré')
+  })
+})
+
+// TP-42 — rôle lecture : aucun bouton d’enregistrement et une phrase le dit.
+describe('TP-42 NotificationsAdminSection en lecture seule', () => {
+  it('ne propose aucun bouton d’enregistrement', async () => {
+    afficher(<NotificationsAdminSection />, LECTEUR)
+    await screen.findByText('Calendrier ouvré & jours fériés')
+    expect(screen.queryByRole('button', { name: /Enregistrer|Ajouter|Créer/ })).toBeNull()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+  })
+})
+
+describe('Calendrier et annonces au téléphone', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+  it('les heures par jour et la ligne d’une annonce passent à la ligne', async () => {
+    apiMock.getAnnonces.mockResolvedValueOnce({
+      data: [{ id: 7, titre: 'Consignes de sécurité en toiture', publiee: false }],
+    })
+    await rendreCalendrier()
+    expect((await screen.findByText('Heures par jour')).parentElement.parentElement)
+      .toHaveClass('flex-wrap')
+    expect((await screen.findByText('Consignes de sécurité en toiture')).closest('li'))
+      .toHaveClass('flex-wrap')
   })
 })

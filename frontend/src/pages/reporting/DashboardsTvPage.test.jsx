@@ -33,7 +33,7 @@ describe('DashboardsTvPage (XPLT10 — kiosque TV)', () => {
     coreApi.dashboardsTv.list.mockResolvedValueOnce({ data: { dashboards: [] } })
     render(<DashboardsTvPage />)
 
-    expect(await screen.findByText(/Aucun dashboard partagé/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Aucun tableau de bord partagé/i)).toBeInTheDocument()
   })
 
   it('affiche un état vide (pas de <pre>) quand le dashboard n’a aucun widget', async () => {

@@ -1576,6 +1576,35 @@ class ChiffresDuJourTests(_Base):
         self.assertEqual((progression['plan_tenues'], progression['plan_lignes']), (2, 2))
         self.assertEqual(self.nuit()[1:3], (2, 2))
 
+    def test_activite_reassignee_close_compte_chez_celui_qui_clot(self):
+        """D-ATCH-8 : liée par X, réassignée puis close par Y, elle compte chez Y ; « Lier » reste neutre."""
+        from apps.taches.services import journee as services
+        from apps.taches.services.erp import lier_activite
+        from apps.taches.views.base import exemple_de
+        y = fabriques.compte(self.societe, nom='u2')
+        fabriques.reglages(y)
+        activite = fabriques.activite(self.u, due_date=J, personnelle=False)
+        lier_activite(self.u, activite_id=activite.pk)
+        activite.assigned_to = y
+        activite.save(update_fields=['assigned_to'])
+        services.planifier_express(y, J, maintenant_a(9), lignes=[])
+        refus = client_de(y).post('/api/django/taches/taches/lier-activite/', {'activite_id': activite.pk},
+                                  format='json')
+        corps, attendu = refus.json(), exemple_de('erreurs')['deja_lie']
+        self.assertEqual((refus.status_code, corps['code'], corps['detail']),
+                         (409, attendu['code'], attendu['detail']))
+        self.assertEqual(set(corps) - set(attendu), {'error'})  # l'enveloppe commune, sans rien de X
+        for revele in (self.u.username, self.u.first_name):
+            self.assertNotIn(revele, str({**corps, 'error': {**corps['error'], 'request_id': None}}))
+        activite.done, activite.done_by, activite.done_at = True, y, a(J, 12)
+        activite.save(update_fields=['done', 'done_by', 'done_at'])
+        self.assertEqual(sel.activites_closes_du_jour(y, J), [activite.pk])
+        self.assertEqual((sel.faites_par_jour(y, J, J, J), sel.faites_de_la_semaine(y, J)['total']), ({J: 1}, 1))
+        progression = sel.progression_courante(y, J)
+        self.assertEqual((progression['faites'], progression['plan_tenues'], progression['plan_lignes']), (1, 1, 1))
+        self.assertEqual((sel.activites_closes_du_jour(self.u, J), sel.faites_de_la_semaine(self.u, J)['total']),
+                         ([], 0))
+
     def test_3_jour_court_le_meme_objectif_partout(self):
         """regles.md §6.3 : un jour court vaut `max(1, N − 1)` sur Aujourd'hui, l'en-tête du Copilote, le
         plan gardé et le bilan (qui le dit, textes.md §4.3), avant et après un « + » puis « − »."""
@@ -1778,3 +1807,78 @@ class UneSourceTests(_Base):
                                   '2026-11-17': (3, False)})
         faites_agenda = {j['jour']: j['faites_nb'] for j in agenda['jours'] if j['jour'] in rythme}
         self.assertEqual({jour: faites for jour, (faites, _hors) in rythme.items()}, faites_agenda)
+
+
+class RelanceUneSeuleFoisTests(TestCase):
+    """TT-73 : un lead compté dans « Suivi des relances » n'a pas en plus la ligne de son activité automatique."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.societe = fabriques.societe('a')
+        cls.u = compte_erp(cls.societe, 'suivi', ['crm_voir'])
+
+    def relance(self, compte, owner=None, due=True):
+        """(activité automatique, activité à la main) du même lead, avec ou sans touche due."""
+        from django.contrib.contenttypes.models import ContentType
+        cible = lead(self.societe, owner or compte)
+        if due:
+            touche(self.societe, cible, J)
+        sur_le_lead = {'content_type': ContentType.objects.get_for_model(cible), 'object_id': cible.pk,
+                       'personnelle': False, 'due_date': J}
+        return (fabriques.activite(compte, auto_relance=True, summary='Relance commerciale', **sur_le_lead),
+                fabriques.activite(compte, summary='Rappeler', **sur_le_lead))
+
+    def montrees(self, compte):
+        return {pk for type_, pk in sel.lire_journee(compte, J).items if type_ == sel.ACTIVITE}
+
+    def test_lead_compte_au_suivi_une_seule_fois(self):
+        auto, main = self.relance(self.u)
+        self.assertEqual(self.montrees(self.u), {main.pk})
+        self.assertEqual(sel.obligations_du_jour(self.u, J).lignes[0]['nb'], 1)
+        self.assertEqual(sel.progression_courante(self.u, J)['activites'], 1)
+
+    def test_lead_hors_suivi_garde_son_activite(self):
+        auto, main = self.relance(self.u, due=False)
+        self.assertEqual(self.montrees(self.u), {auto.pk, main.pk})
+        autre, sa_main = self.relance(self.u, owner=compte_erp(self.societe, 'voisin', []))
+        self.assertIn(autre.pk, self.montrees(self.u))
+
+    def test_sans_suivi_ou_suivi_en_echec_l_activite_reste(self):
+        from unittest import mock
+        seul = compte_erp(self.societe, 'sans-crm', [])
+        auto, main = self.relance(seul)
+        self.assertEqual(self.montrees(seul), {auto.pk, main.pk})
+        auto, main = self.relance(self.u)
+        with mock.patch('apps.crm.selectors.relance_etapes_dues', side_effect=RuntimeError('panne')):
+            self.assertEqual(self.montrees(self.u), {auto.pk, main.pk})
+
+    def test_activite_gardee_au_plan_reste_et_compte(self):
+        auto, main = self.relance(self.u)
+        ligne(fabriques.plan(self.u, J), activite_id=auto.pk)
+        self.assertEqual(self.montrees(self.u), {auto.pk, main.pk})
+        self.assertEqual(sel.progression_courante(self.u, J)['plan_lignes'], 1)
+
+
+class ReporteeAujourdhuiTests(TestCase):
+    """TT-54 : une tâche reportée à la main ne revient pas sous Proposé le jour même."""
+
+    def setUp(self):
+        self.u = fabriques.compte(fabriques.societe('a'))
+        self.jour = timezone.localdate()
+        hier = self.jour - datetime.timedelta(days=1)
+        self.t = fabriques.tache(self.u, echeance=hier, triee_le=timezone.now())
+
+    def raison(self, jour):
+        placement = sel.lire_journee(self.u, jour).placements.get((sel.TACHE, self.t.pk))
+        return placement and (placement.section, placement.code)
+
+    def test_reportee_aujourd_hui_plus_proposee_et_revient_ensuite(self):
+        from apps.taches.services.gestes import annuler_geste
+        from apps.taches.services.taches import planifier
+        proposee = (S.PROPOSE, 'echeance_passee')
+        self.assertEqual(self.raison(self.jour), proposee)
+        geste = planifier(self.t, acteur=self.u, jour_prevu=self.jour + datetime.timedelta(days=3)).geste
+        self.assertIsNone(self.raison(self.jour))
+        self.assertEqual(self.raison(self.jour + datetime.timedelta(days=1)), proposee)
+        annuler_geste(self.u, geste.pk)
+        self.assertEqual(self.raison(self.jour), proposee)

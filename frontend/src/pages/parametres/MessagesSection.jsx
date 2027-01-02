@@ -1,23 +1,46 @@
 // Onglet « Messages & relances » de la page Paramètres (niveaux de relance,
 // modèles WhatsApp FR/Darija). Restylé sur le système de design (@/ui) ;
 // champs, libellés et comportement identiques.
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { AlertCircle, Check, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { Card, CardContent, Input, Textarea, Button, IconButton } from '../../ui'
 import { SectionTitle, Field } from './peComponents'
+import EchecLecture from './EchecLecture'
+import { garderLeSens } from './sensLecture'
+import { PhrasePortee } from './SectionEnregistrement'
 
 // L774 — valeurs d'exemple pour l'aperçu rendu d'un modèle WhatsApp.
+// TP-13 — une valeur pour CHAQUE variable permise par le serveur.
+const LIEN = 'https://taqinor.ma/p/exemple'
 const SAMPLE = {
-  civilite: 'M.', nom: 'Alami', reference: 'DEV-2026-0001',
-  lien: 'https://taqinor.ma/p/exemple', n: '2',
+  civilite: 'M.', nom: 'Alami', prenom: 'Karim', ville: 'Casablanca',
+  reference: 'DEV-2026-0001', n: '2', marque: 'Votre société', conseiller: 'Sara',
+  lien: LIEN, lien_rdv: LIEN, lien_google: LIEN, lien_preuve: LIEN,
+  lien_video_preuve: LIEN, date_validite: '15/02/2027', date_visite: 'mardi 12 janvier',
+  mois_dossier: 'septembre', mois_preuve: 'mars 2026', ville_preuve: 'Rabat',
+  puissance_preuve: '5', prescripteur: 'M. Bennani', societe: 'Atlas Agro',
 }
-function renderPreview(corps) {
-  return (corps || '').replace(/\{(\w+)\}/g, (m, k) => (k in SAMPLE ? SAMPLE[k] : m))
+// Comme à l'envoi, un mot non permis pour ce message reste tel quel.
+function renderPreview(corps, permises) {
+  return (corps || '').replace(/\{(\w+)\}/g,
+    (m, k) => (k in SAMPLE && permises?.includes(m) ? SAMPLE[k] : m))
 }
+function motsInconnus({ corps_fr, corps_darija, placeholders }) {
+  const mots = `${corps_fr || ''} ${corps_darija || ''}`.match(/\{[^{}]*\}/g) || []
+  return [...new Set(mots)].filter(mot => !placeholders?.includes(mot))
+}
+
+// TP-58 — « Modifié » : le texte diffère de l'origine. Un champ vide n'est pas
+// une modification, le texte d'origine part alors à sa place.
+const estModifie = (m) => Boolean((m.corps_fr && m.corps_fr !== m.default_fr)
+  || (m.corps_darija && m.corps_darija !== m.default_darija))
 
 export default function MessagesSection({
   niveaux, setNiveau, saveNiveaux, niveauxSaved, niveauxError, addNiveau, delNiveau, seedNiveaux,
   messages, setMsgField, saveMessage, resetMessage, msgSavedCle,
+  echecs = {}, relire = {},
 }) {
+  const peutModifier = useCanModifierParametres() // TP-42
   return (
     <>
       {/* Niveaux de relance */}
@@ -26,9 +49,11 @@ export default function MessagesSection({
           <SectionTitle label="Niveaux de relance" icon={<><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></>}/>
           <p className="mb-3.5 text-[11.5px] text-muted-foreground">
             Seuils de retard (en jours) pour relancer les factures impayées.
-            Vue / consigne / impression uniquement — aucun envoi automatique.
-            Le message est utilisé comme consigne/modèle pour ce niveau.
+            Un niveau par e-mail part tout seul au client, avec ce message s&apos;il
+            est rempli. Un niveau par WhatsApp, courrier ou appel donne une tâche
+            à votre équipe.
           </p>
+          <EchecLecture erreur={echecs.niveaux} onRetry={relire.niveaux} />
           {niveaux.map(n => (
             <div key={n.id} className="mb-3 rounded-lg border border-border p-3">
               <div className="pe-grid-relance mb-2">
@@ -59,7 +84,7 @@ export default function MessagesSection({
             </div>
           ))}
           {/* L768 — carte vide : proposer la création des niveaux par défaut. */}
-          {niveaux.length === 0 && (
+          {!echecs.niveaux && niveaux.length === 0 && (
             <div className="mb-3 rounded-lg border border-dashed border-border p-4 text-center">
               <p className="mb-2 text-xs text-muted-foreground">Aucun niveau configuré.</p>
               <Button type="button" size="sm" variant="outline" onClick={seedNiveaux}>
@@ -72,13 +97,16 @@ export default function MessagesSection({
             <Button type="button" size="sm" variant="outline" onClick={addNiveau}>
               <Plus className="size-3.5" aria-hidden="true" /> Ajouter un niveau
             </Button>
-            <Button type="button" variant={niveauxSaved ? 'success' : 'destructive'}
-                    onClick={saveNiveaux}>
-              {niveauxSaved ? (
-                <><Check className="size-4" aria-hidden="true" /> Niveaux enregistrés</>
-              ) : 'Enregistrer les niveaux'}
-            </Button>
+            {peutModifier && (
+              <Button type="button" variant={niveauxSaved ? 'success' : 'destructive'}
+                      onClick={saveNiveaux}>
+                {niveauxSaved ? (
+                  <><Check className="size-4" aria-hidden="true" /> Niveaux enregistrés</>
+                ) : 'Enregistrer les niveaux'}
+              </Button>
+            )}
           </div>
+          {peutModifier && <PhrasePortee section="niveaux" className="mt-2" />}
           {/* ERR63 — échec par-ligne remonté en français (au lieu d'être avalé). */}
           {niveauxError && (
             <div className="mt-2 flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
@@ -101,6 +129,7 @@ export default function MessagesSection({
             <code>{'{n}'}</code>. Le lien envoyé est public, en lecture seule,
             expire après 30 jours et ne montre que le PDF client.
           </p>
+          {peutModifier && <PhrasePortee section="messages" />}
           {messages.map(m => (
             <div key={m.cle} className="mt-2.5 border-t border-border pt-2.5">
               <div className="mb-1 text-xs font-semibold text-foreground">
@@ -108,6 +137,11 @@ export default function MessagesSection({
                 {m.placeholders?.length > 0 && (
                   <span className="ml-1.5 font-normal text-muted-foreground">
                     ({m.placeholders.join(' ')})
+                  </span>
+                )}
+                {estModifie(m) && (
+                  <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                    Modifié
                   </span>
                 )}
               </div>
@@ -126,29 +160,38 @@ export default function MessagesSection({
                 <div className="mb-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
                   Aperçu (exemple)
                 </div>
-                <p className="whitespace-pre-wrap text-[11.5px] text-foreground">
-                  {renderPreview(m.corps_darija || m.corps_fr)}
+                <p dir="auto" className="whitespace-pre-wrap text-[11.5px] text-foreground">
+                  {garderLeSens(renderPreview(m.corps_darija || m.corps_fr, m.placeholders))}
                 </p>
+                {motsInconnus(m).length > 0 && (
+                  <p className="mt-1 text-[11.5px] text-destructive">
+                    Ce qui suit n’est pas reconnu : {motsInconnus(m).join(', ')}. Ce
+                    message ne pourra pas être enregistré.
+                  </p>
+                )}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                <Button type="button" size="sm"
-                        variant={msgSavedCle === m.cle ? 'success' : 'default'}
-                        onClick={() => saveMessage(m)}>
-                  {msgSavedCle === m.cle ? (
-                    <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
-                  ) : 'Enregistrer'}
-                </Button>
-                {/* L776 — réinitialiser ce modèle au texte par défaut. */}
-                {resetMessage && (
+                {peutModifier && (
+                  <Button type="button" size="sm"
+                          variant={msgSavedCle === m.cle ? 'success' : 'default'}
+                          onClick={() => saveMessage(m)}>
+                    {msgSavedCle === m.cle ? (
+                      <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
+                    ) : 'Enregistrer'}
+                  </Button>
+                )}
+                {/* L776 — remettre le texte d'origine de ce modèle. */}
+                {peutModifier && resetMessage && (
                   <Button type="button" size="sm" variant="outline"
                           onClick={() => resetMessage(m)}>
-                    <RotateCcw className="size-3.5" aria-hidden="true" /> Réinitialiser au modèle par défaut
+                    <RotateCcw className="size-3.5" aria-hidden="true" /> Remettre le texte d&apos;origine
                   </Button>
                 )}
               </div>
             </div>
           ))}
-          {messages.length === 0 && (
+          <EchecLecture erreur={echecs.messages} onRetry={relire.messages} />
+          {!echecs.messages && messages.length === 0 && (
             <p className="text-xs text-muted-foreground">Chargement…</p>
           )}
         </CardContent>

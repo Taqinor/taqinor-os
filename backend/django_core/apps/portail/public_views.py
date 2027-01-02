@@ -48,6 +48,19 @@ class AccepterInvitationPortailRequest(serializers.Serializer):
                                  validators=[_NON_BLANC])
 
 
+class VerifierInvitationPortailRequest(serializers.Serializer):
+    token = ChaineStricte(validators=[_NON_BLANC])
+
+
+VERIFIER_INVITATION_PORTAIL_RESPONSE = inline_serializer(
+    'VerifierInvitationPortailResponse', {
+        'marque': MarquePortailSerializer(),
+        'langue': serializers.ChoiceField(choices=['fr', 'ar']),
+    })
+
+#: Réponse UNIQUE d'un lien mort — rien ne distingue inconnu, utilisé, révoqué, expiré.
+INVITATION_MORTE = 'Invitation introuvable, déjà utilisée, révoquée ou expirée.'
+
 ACCEPTER_INVITATION_PORTAIL_RESPONSE = inline_serializer(
     'AccepterInvitationPortailResponse', {
         'detail': serializers.CharField(),
@@ -149,8 +162,35 @@ def accepter_invitation_portail_public(request):
         # qui disait « requête mal formée »). Réponse UNIQUE pour inconnu,
         # déjà utilisé, révoqué ou expiré — rien ne les distingue.
         return Response(
-            {'detail': 'Invitation introuvable, déjà utilisée, révoquée '
-                       'ou expirée.'},
+            {'detail': INVITATION_MORTE},
             status=status.HTTP_404_NOT_FOUND)
     return Response(
         {'detail': 'Compte créé — vous pouvez maintenant vous connecter.'})
+
+
+class VerifierInvitationPortailThrottle(AccepterInvitationPortailThrottle):
+    """Lecture à l'ouverture de la page : compteur à part (une page rouverte ne
+    doit pas user le droit d'accepter), un peu plus large."""
+
+    scope = 'portail_verifier_invitation'
+    rate = '60/hour'
+
+
+@extend_schema(request=VerifierInvitationPortailRequest,
+               responses=VERIFIER_INVITATION_PORTAIL_RESPONSE)
+@api_view(['POST'])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@throttle_classes([VerifierInvitationPortailThrottle])
+def verifier_invitation_portail_public(request):
+    """PT-09 — Le lien d'invitation est-il encore ouvert ? 200 (marque et langue
+    de la page) ou le 404 unique de l'acceptation. POST et non GET : le jeton
+    voyage dans le corps, jamais dans une adresse journalisée. Rien n'est écrit."""
+    from . import services
+
+    corps = VerifierInvitationPortailRequest(data=request.data)
+    corps.is_valid(raise_exception=True)
+    page = services.invitation_ouverte(corps.validated_data['token'])
+    if page is None:
+        return Response({'detail': INVITATION_MORTE}, status=status.HTTP_404_NOT_FOUND)
+    return Response({'marque': page['marque'], 'langue': page['langue']})

@@ -10,6 +10,7 @@ from unittest import mock
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db import transaction
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -17,6 +18,7 @@ from rest_framework.test import APIClient
 from apps.notifications import services
 from apps.notifications.models import Notification
 from apps.notifications.types_evenements import EventType
+from apps.roles.models import Role
 from apps.taches import balayage, sweeps
 from apps.taches.choix import CanalIncitation, StatutRappel
 from apps.taches.models.presence import ReglagesSociete
@@ -24,6 +26,7 @@ from apps.taches.models.rythme import IncitationCoach, Preference
 from apps.taches.models.taches import Rappel
 from apps.taches.moteur import sollicitations as regles
 from apps.taches.tests import fabriques
+from authentication.models import AppartenanceSociete
 
 J = datetime.date(2026, 11, 17)
 CANARI = 'Canari-X3K'
@@ -199,6 +202,67 @@ class BalayageTests(TestCase):
         second.refresh_from_db()
         self.assertEqual(second.statut, StatutRappel.ENVOYE)
         self.assertNotIn(CANARI, '\n'.join(journal.output))
+
+    # --- compte rattaché à une société, au travail dans une autre (ATCH70) ---------------------------
+
+    def _dans_b(self, permissions=('taches_voir',)):
+        """u1, attaché à A, opère aussi dans B avec son rôle de B : (B, l'appartenance, sa tâche de B du jour)."""
+        b = fabriques.societe('b')
+        role = Role.objects.create(company=b, nom='Tâches B', permissions=list(permissions))
+        appartenance = AppartenanceSociete.objects.create(user=self.u1, company=b, role=role)
+        tache = fabriques.tache(self.u1, titre=CANARI, jour_prevu=J)
+        type(tache).objects.filter(pk=tache.pk).update(company=b)
+        return b, appartenance, tache
+
+    def test_rappel_multi_societe_notifie_dans_la_societe_du_rappel(self):
+        """La société, le rôle et les réglages de B décident : le titre est permis dans B seulement, et le
+        droit du module n'est plus porté par le rôle de A."""
+        b, _appartenance, tache = self._dans_b()
+        type(self.reglages).objects.create(company=b, proprietaire=self.u1, titres_notifications=True)
+        type(self.u1.role).objects.filter(pk=self.u1.role_id).update(permissions=[])
+        rappel = Rappel.objects.create(company=b, proprietaire=self.u1, tache=tache, jour=J, heure=datetime.time(15, 0))
+        self.assertEqual(balayage.executer(a(15, 0))['rappels'], 1)
+        rappel.refresh_from_db()
+        self.assertEqual(rappel.statut, StatutRappel.ENVOYE)
+        notification = self.notifications(EventType.TACHES_RAPPEL).get()
+        self.assertEqual((notification.company_id, notification.body), (b.pk, f'« {CANARI} » · 15 h'))
+        self.u1.refresh_from_db()
+        self.assertEqual(self.u1.company_id, self.societe.pk, "la société d'attache a été écrite")
+
+    def test_sollicitation_multi_societe_dans_la_societe_des_reglages(self):
+        b, _appartenance, _tache = self._dans_b()
+        type(self.reglages).objects.create(company=b, proprietaire=self.u1)
+        vues, vraie_fenetre = [], balayage.fenetre_messages
+
+        def fenetre(company, jour):
+            vues.append(company.pk)
+            return vraie_fenetre(company, jour)
+
+        with mock.patch.object(balayage, 'fenetre_messages', side_effect=fenetre):
+            self.assertEqual(balayage.executer(a(8, 30))['sollicitations'], 1)  # rien de prévu dans A
+        self.assertEqual(vues, [self.societe.pk, b.pk])
+        self.assertEqual(self.notifications(EventType.TACHES_PLAN_DU_JOUR).get().company_id, b.pk)
+        self.assertEqual(IncitationCoach.objects.get(canal=CanalIncitation.PUSH).company_id, b.pk)
+
+    def test_compte_sans_acces_a_la_societe_de_la_ligne_rien_puis_manque(self):
+        """Appartenance retirée, ou rôle de B sans `taches_voir` (celui de A le porte) : rien ne part pour B."""
+        for cas in ('appartenance retirée', 'rôle de B sans le droit'):
+            with self.subTest(cas), transaction.atomic():
+                b, appartenance, tache = self._dans_b(() if cas.startswith('rôle') else ('taches_voir',))
+                if cas.startswith('appartenance'):
+                    appartenance.delete()
+                type(self.reglages).objects.create(company=b, proprietaire=self.u1)
+                rappel = Rappel.objects.create(company=b, proprietaire=self.u1, tache=tache, jour=J,
+                                               heure=datetime.time(8, 30))
+                bilan = balayage.executer(a(8, 30))
+                self.assertEqual((bilan['rappels'], bilan['sollicitations'], bilan['comptes_en_echec']), (0, 0, 0))
+                rappel.refresh_from_db()
+                self.assertEqual(rappel.statut, StatutRappel.EN_ATTENTE)
+                balayage.executer(a(10, 31))
+                rappel.refresh_from_db()
+                self.assertEqual(rappel.statut, StatutRappel.MANQUE)
+                self.assertFalse(self.notifications().exists())
+                transaction.set_rollback(True)  # chaque cas repart d'une base sans B
 
     def test_aucun_appel_reseau_les_agendas_externes_lus_du_cache_seulement(self):
         """Le balayage de chaque minute ne télécharge jamais un agenda externe (jusqu'à 10 s par compte) :

@@ -26,6 +26,8 @@ import {
 } from '../../ui'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { toast } from '../../ui/confirm'
+import { phraseNonEnregistre } from './enregistrement'
+import { EtatEnregistrement, PhrasePortee } from './SectionEnregistrement'
 
 const CADENCES = [
   { value: 'contact', label: 'Contact' },
@@ -143,7 +145,7 @@ function ErreurChamp({ id, message }) {
   )
 }
 
-function CadenceTable({ cadence, gabarits }) {
+function CadenceTable({ cadence, gabarits, lectureSeule }) {
   const [rows, setRows] = useState(null)
   // CAD53 — suppression d'un barreau : confirmation explicite, jamais un
   // `window.confirm` (patron maison `ConfirmDialog`).
@@ -152,6 +154,8 @@ function CadenceTable({ cadence, gabarits }) {
   const [ajout, setAjout] = useState(false)
   // CAD113 — erreurs serveur PAR LIGNE puis PAR CHAMP : { [id]: { champ: msg } }
   const [erreurs, setErreurs] = useState({})
+  // TP-39 — la dernière ligne enregistrée, jusqu'à la saisie suivante.
+  const [ligneEnregistree, setLigneEnregistree] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -206,8 +210,10 @@ function CadenceTable({ cadence, gabarits }) {
     // Optimiste : reflète tout de suite, revient en arrière si le serveur refuse.
     setRows(rs => rs.map(r => (r.id === row.id ? { ...r, ...data } : r)))
     setErreurs(e => ({ ...e, [row.id]: {} }))
+    setLigneEnregistree(null)
     try {
       await parametresApi.updateCadenceRelanceEtape(row.id, data)
+      setLigneEnregistree(row.id)
     } catch (e) {
       setRows(prev)
       // CAD113 — le serveur renvoie ses refus PAR CHAMP
@@ -226,6 +232,11 @@ function CadenceTable({ cadence, gabarits }) {
             ? String(messages[0]) : String(messages)
         }
         setErreurs(er => ({ ...er, [row.id]: parChamp }))
+      } else if (!e?.response) {
+        // TP-39 — réseau coupé : la phrase paraît au champ, la saisie reste.
+        setErreurs(er => ({
+          ...er, [row.id]: { [Object.keys(data)[0]]: phraseNonEnregistre(e) },
+        }))
       } else {
         toast.error(corps?.detail
           ?? 'La modification n’a pas pu être enregistrée — réessayez.')
@@ -259,7 +270,7 @@ function CadenceTable({ cadence, gabarits }) {
         {/* D3 — ces deux cadences n'acceptent plus l'ajout à la main (le
             serveur le refuse, 400 nommé sur `cadence`) : le bouton n'a plus
             sa place ici. */}
-        {!avecCle && (
+        {!avecCle && !lectureSeule && (
           <Button size="sm" variant="outline" onClick={ajouter} disabled={ajout}>
             <Plus className="size-3.5" /> Ajouter un barreau
           </Button>
@@ -292,9 +303,14 @@ function CadenceTable({ cadence, gabarits }) {
           {AVERTISSEMENT_CADENCE_MUETTE}
         </p>
       )}
+      {/* TP-42 — lecture seule : tout est figé, les onglets restent ouverts. */}
+      <fieldset disabled={lectureSeule} className="contents">
       {rows.map(row => (
-        <div key={row.id}
+        <div key={row.id} onInput={() => setLigneEnregistree(null)}
              className="flex flex-wrap items-end gap-2 border rounded-md px-3 py-2">
+          {ligneEnregistree === row.id && (
+            <div className="w-full"><EtatEnregistrement resultat={{ ok: true }} /></div>
+          )}
           <div className="w-8 shrink-0 pb-2 text-sm text-muted-foreground">
             #{row.ordre}
           </div>
@@ -317,9 +333,10 @@ function CadenceTable({ cadence, gabarits }) {
               <FormErrorSummary errors={bandeau(row)} />
             </div>
           )}
-          <div className="flex flex-col gap-1">
+          {/* TP-15 — libellé et gabarit sur leur propre ligne : rien de coupé. */}
+          <div className="flex basis-full flex-col gap-1">
             <Label className="text-xs" htmlFor={`cre-lib-${row.id}`}>Libellé</Label>
-            <Input id={`cre-lib-${row.id}`} className="w-40" defaultValue={row.libelle}
+            <Input id={`cre-lib-${row.id}`} className="w-full" defaultValue={row.libelle}
                    aria-invalid={!!erreurDe(row, 'libelle') || undefined}
                    aria-describedby={erreurDe(row, 'libelle') ? `cre-lib-${row.id}-err` : undefined}
                    onBlur={e => {
@@ -330,7 +347,7 @@ function CadenceTable({ cadence, gabarits }) {
           </div>
           <div className="flex flex-col gap-1">
             <Label className="text-xs" htmlFor={`cre-jours-${row.id}`}>Délai (j)</Label>
-            <Input id={`cre-jours-${row.id}`} className="w-16" type="number" min="0" step="1"
+            <Input id={`cre-jours-${row.id}`} className="w-28" type="number" min="0" step="1"
                    defaultValue={row.delai_jours}
                    aria-invalid={!!erreurDe(row, 'delai_jours') || undefined}
                    aria-describedby={erreurDe(row, 'delai_jours') ? `cre-jours-${row.id}-err` : undefined}
@@ -342,7 +359,7 @@ function CadenceTable({ cadence, gabarits }) {
           </div>
           <div className="flex flex-col gap-1">
             <Label className="text-xs" htmlFor={`cre-min-${row.id}`}>Délai (min)</Label>
-            <Input id={`cre-min-${row.id}`} className="w-16" type="number" min="0" max="1439" step="1"
+            <Input id={`cre-min-${row.id}`} className="w-28" type="number" min="0" max="1439" step="1"
                    defaultValue={row.delai_minutes}
                    aria-invalid={!!erreurDe(row, 'delai_minutes') || undefined}
                    aria-describedby={erreurDe(row, 'delai_minutes') ? `cre-min-${row.id}-err` : undefined}
@@ -384,11 +401,11 @@ function CadenceTable({ cadence, gabarits }) {
               </SelectContent>
             </Select>
           </div>
-          <div className="flex flex-col gap-1">
+          <div className="flex basis-full flex-col gap-1">
             <Label className="text-xs" id={`cre-gab-lbl-${row.id}`}>Gabarit de message</Label>
             <Select value={row.template_cle || NONE}
                     onValueChange={v => patch(row, { template_cle: v === NONE ? '' : v })}>
-              <SelectTrigger className="w-48" aria-labelledby={`cre-gab-lbl-${row.id}`}>
+              <SelectTrigger className="w-full" aria-labelledby={`cre-gab-lbl-${row.id}`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -423,11 +440,13 @@ function CadenceTable({ cadence, gabarits }) {
                     aria-label={`Active — étape ${row.ordre}`} />
             Active
           </label>
-          <IconButton className="mb-1" variant="ghost" size="sm"
-                      aria-label={`Supprimer le barreau ${row.ordre}`}
-                      onClick={() => setASupprimer(row)}>
-            <Trash2 className="size-4" />
-          </IconButton>
+          {!lectureSeule && (
+            <IconButton className="mb-1" variant="ghost" size="sm"
+                        aria-label={`Supprimer le barreau ${row.ordre}`}
+                        onClick={() => setASupprimer(row)}>
+              <Trash2 className="size-4" />
+            </IconButton>
+          )}
           {row.samedi_ok && !CANAUX_SILENCIEUX.includes(row.canal) && (
             <p data-testid={`cre-samedi-appel-${row.id}`}
                className="w-full text-[12.5px] text-amber-700 dark:text-amber-300">
@@ -439,6 +458,7 @@ function CadenceTable({ cadence, gabarits }) {
           )}
         </div>
       ))}
+      </fieldset>
       {/* CAD24 — la case « Dimanche » ci-dessus (ouverte à l'édition par
           CAD53) ne dit pas la RÈGLE qu'elle commande : une seule touche par
           cadence, une fenêtre de trois heures, et une heure cible qui n'est
@@ -512,7 +532,7 @@ function CadenceTableReadOnly({ cadence }) {
   )
 }
 
-export default function CadenceRelanceEditor() {
+export default function CadenceRelanceEditor({ lectureSeule = false }) {
   const [tab, setTab] = useState('contact')
   const [gabarits, setGabarits] = useState([])
 
@@ -524,12 +544,13 @@ export default function CadenceRelanceEditor() {
 
   return (
     <Tabs value={tab} onValueChange={setTab} data-testid="cadence-relance-editor">
-      <TabsList>
+      <TabsList className="h-auto max-w-full flex-wrap justify-start">
         {CADENCES.map(c => (
           <TabsTrigger key={c.value} value={c.value}>{c.label}</TabsTrigger>
         ))}
-        <TabsTrigger value={CADENCE_GENERIQUE.value}>{CADENCE_GENERIQUE.label}</TabsTrigger>
+        <TabsTrigger value={CADENCE_GENERIQUE.value} className="whitespace-normal text-left">{CADENCE_GENERIQUE.label}</TabsTrigger>
       </TabsList>
+      {!lectureSeule && <PhrasePortee section="cadences" className="my-2" />}
       {CADENCES.map(c => (
         <TabsContent key={c.value} value={c.value}>
           {c.value === 'reveil' && (
@@ -543,7 +564,8 @@ export default function CadenceRelanceEditor() {
               « reveil_a3 » — le gabarit réglé ici pour la ligne J60 ne part jamais tel quel.
             </p>
           )}
-          <CadenceTable cadence={c.value} gabarits={gabarits} />
+          <CadenceTable cadence={c.value} gabarits={gabarits}
+                        lectureSeule={lectureSeule} />
         </TabsContent>
       ))}
       <TabsContent value={CADENCE_GENERIQUE.value}>

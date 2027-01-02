@@ -1,3 +1,4 @@
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { useEffect, useState } from 'react'
 import useFormulaireReglages from './useFormulaireReglages'
 import { Link } from 'react-router-dom'
@@ -6,8 +7,8 @@ import stockApi from '../../api/stockApi'
 import { Button, Card, CardContent, Input, Label, Switch } from '../../ui'
 import { toast } from '../../ui/confirm'
 import ReglesApprobationAchatSection from './ReglesApprobationAchatSection'
-import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
+import useBrouillonGarde from './useBrouillonGarde'
 
 /* ============================================================================
    WIR26 — Paramètres → Achats (`stock.AchatsParametres`, singleton par
@@ -41,11 +42,13 @@ const emptyForm = {
 
 export default function AchatsParametresPage() {
   const {
-    id, setId, form, setForm, loading, setLoading, saving, setSaving, setField,
+    id, setId, form, setForm, loading, setLoading, saving, setSaving, setField, ...retour
   } = useFormulaireReglages(emptyForm)
+  const peutModifier = useCanModifierParametres() // TP-42
   const [echecLecture, setEchecLecture] = useState(false)
   const [essai, setEssai] = useState(0)
   const reessayer = () => { setLoading(true); setEssai((n) => n + 1) }  // AERR124 — fini le « Enregistrer » muet
+  const recaler = useBrouillonGarde(form)
 
   useEffect(() => {
     let active = true
@@ -67,11 +70,12 @@ export default function AchatsParametresPage() {
           relance_bcf_actif: !!data.relance_bcf_actif,
         })
         setEchecLecture(false)
+        recaler()
       })
       .catch(() => { if (active) setEchecLecture(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [setId, setForm, setLoading, essai])
+  }, [setId, setForm, setLoading, essai, recaler])
 
   const submit = (e) => {
     e.preventDefault()
@@ -87,9 +91,11 @@ export default function AchatsParametresPage() {
           tolerance_prix_absolu_mad: data.tolerance_prix_absolu_mad ?? f.tolerance_prix_absolu_mad,
           tolerance_quantite_pct: data.tolerance_quantite_pct ?? f.tolerance_quantite_pct,
         }))
+        recaler()
+        retour.reussir()
         toast.success('Paramètres achats enregistrés.')
       })
-      .catch((err) => toast.error(frErr(err, "L'enregistrement a échoué.")))
+      .catch(retour.refuser)
       .finally(() => setSaving(false))
   }
 
@@ -121,7 +127,8 @@ export default function AchatsParametresPage() {
           Réglages illisibles — paramètres achats non lus, l’enregistrement est bloqué.
           <Button type="button" size="sm" variant="outline" onClick={reessayer}>Réessayer</Button>
         </p>)}
-      <FormulaireReglages onSubmit={submit} saving={saving} disabled={!id || echecLecture}>
+      <FormulaireReglages onSubmit={submit} saving={saving} resultat={retour.resultat}
+        lectureSeule={!peutModifier} disabled={!id || echecLecture}>
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">

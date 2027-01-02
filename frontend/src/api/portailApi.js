@@ -33,6 +33,9 @@ const portailApi = {
   // ADOC117 — acceptation PUBLIQUE d'une invitation (sans session) : corps
   // `{token, mot_de_passe}` SEULS (contrat invitation_accepter.json).
   invitation: {
+    // PT-09 — le lien est-il ouvert ? `{marque, langue}`, ou 404 (invitation_verifier.json).
+    verifier: (token) =>
+      api.post('/public/portail/invitations/verifier/', { token }),
     accepter: (payload) =>
       api.post('/public/portail/invitations/accepter/', payload),
   },
@@ -173,6 +176,9 @@ const portailApi = {
       patch: (id, payload) => api.patch(`/portail/comptes-portail/${id}/`, payload),
       provisionnerAcces: (id) =>
         api.post(`/portail/comptes-portail/${id}/provisionner-acces/`, {}),
+      // PT-06 — nouveau mot de passe temporaire, par e-mail seulement.
+      renvoyerIdentifiants: (id) =>
+        api.post(`/portail/comptes-portail/${id}/renvoyer-identifiants/`, {}),
       // AUD141 — le jeton d'accès ne figure plus dans le payload de liste
       // (seul un aperçu `token_apercu`). Le lien complet se DEMANDE, par une
       // action POST réservée à l'administrateur et journalisée côté serveur ;

@@ -389,6 +389,16 @@ def _batterie_servie(data):
     return bool(data.get("avec_ok") and not data.get("sans_ok"))
 
 
+def texte_capacite(gabarit, nominal):
+    """ADNV39 (D-ADNV-5) — ``gabarit`` sans « utiles » quand la capacité NOMINALE
+    de la fiche est servie ; tel quel sinon (l'utile reste dit « utile »)."""
+    if nominal:
+        for avant, apres in (("kWh utiles", "kWh"), ("kWh usable battery", "kWh battery"),
+                             ("usable kWh", "kWh"), ("بسعة مفيدة", "بسعة")):
+            gabarit = gabarit.replace(avant, apres)
+    return gabarit
+
+
 #: Fondateur 26/10/2026 — la valeur de l'option « avec batterie » CHIFFRÉE
 #: par le moteur C&I (``etude_ci.option_avec``) : des chiffres du moteur
 #: seulement, jamais une promesse ni un « non chiffré ».
@@ -431,6 +441,7 @@ def valeur_option_avec(data):
     eco = nombre_normalise(avec.get("economie_annuelle_mad"))
     stock = _dict(_dict(avec.get("bilan")).get("batterie"))
     cap = nombre_normalise(stock.get("capacite_utile_kwh"))
+    nominal = nombre_normalise(_dict(avec.get("batterie")).get("capacite_nominale_kwh"))
     rest = nombre_normalise(stock.get("restitue_kwh_an"))
     if not eco or eco <= 0 or not cap or rest is None:
         return None
@@ -445,14 +456,16 @@ def valeur_option_avec(data):
     # AMOT123 — base « ttc » servie (niveau 12) : l'économie TTC de l'option.
     eco_ttc = (economie_ttc_option_avec(data) if _dict(data.get("economie_ci")).get("base") == "ttc"
                and not data.get("regles_0411_historique") else None)
-    textes = {lg: gabarit.format(cap=_nombre_langue(cap, lg, 1),
-                                 rest=_nombre_langue(rest, lg),
-                                 eco=_nombre_langue(eco_ttc or eco, lg))
+    textes = {lg: texte_capacite(gabarit, nominal).format(
+                  cap=_nombre_langue(nominal or cap, lg, 1), rest=_nombre_langue(rest, lg),
+                  eco=_nombre_langue(eco_ttc or eco, lg))
               for lg, gabarit in (TEXTES_OPTION_AVEC_TTC if eco_ttc else TEXTES_OPTION_AVEC).items()}
     valeur = {"economie_annuelle_mad": round(eco, 2),
               "retour_simple_ans": retour if retour and retour > 0 else None,
               "capacite_utile_kwh": cap, "restitue_kwh_an": rest,
               "textes": textes}
+    if nominal:
+        valeur["capacite_nominale_kwh"] = nominal
     if eco_ttc:
         valeur["economie_annuelle_ttc_mad"] = round(eco_ttc, 2)
     valeur.update(non_rentable_option_avec(avec))
@@ -566,7 +579,7 @@ def base_document_ht(data):
 
 
 def valeurs_depart_une_batterie(data):
-    """``{n, kwc, kwh, prix, m, base}`` LUS sur le bloc
+    """``{n, kwc, kwh, nominal, prix, m, base}`` LUS sur le bloc
     ``etude_ci.depart_une_batterie`` (calculé par le serveur,
     ``domain.depart_une_batterie_ci``), ``None`` quand il est absent ou
     incomplet — rien n'est recalculé ici."""
@@ -581,10 +594,11 @@ def valeurs_depart_une_batterie(data):
             not v or v <= 0 for v in valeurs.values()):
         return None
     return dict(valeurs, n=int(valeurs["n"]), m=int(valeurs["m"]), base=base,
+                nominal=nombre_normalise(bloc.get("capacite_nominale_kwh")),
                 remise=bloc.get("remise_comprise") is True)
 
 
-def gabarits_depart_une_batterie(lg, n, m, base, remise=False):
+def gabarits_depart_une_batterie(lg, n, m, base, remise=False, nominal=None):
     """``(début, suite)`` de la phrase dans la langue ``lg`` (accords faits :
     1 panneau / N panneaux, « la seconde » / « les M autres »)."""
     t = TEXTES_DEPART_UNE_BATTERIE
@@ -596,7 +610,7 @@ def gabarits_depart_une_batterie(lg, n, m, base, remise=False):
         rang = 2
     elif lg == "ar" and m >= 11:
         rang = 3
-    debut = t["debut"][lg].replace("{panneaux}", panneaux) \
+    debut = texte_capacite(t["debut"][lg], nominal).replace("{panneaux}", panneaux) \
         .replace("{base}", t["base"][base][lg]) \
         .replace("{remise}", t["remise"][lg] if remise else "")
     return debut, suites[rang]
@@ -618,9 +632,10 @@ def depart_une_batterie_option_avec(data):
 
     textes = {}
     for lg in LANGUES:
-        debut, suite = gabarits_depart_une_batterie(lg, v["n"], v["m"], v["base"], v["remise"])
+        debut, suite = gabarits_depart_une_batterie(lg, v["n"], v["m"], v["base"], v["remise"],
+                                                    v["nominal"])
         textes[lg] = debut.format(n=v["n"], kwc=court(v["kwc"], lg, 2),
-                                  kwh=court(v["kwh"], lg, 2),
+                                  kwh=court(v["nominal"] or v["kwh"], lg, 2),
                                   prix=_nombre_langue(v["prix"], lg, 0 if float(v["prix"]).is_integer()
                                                       else 2)) \
             + suite.format(m=v["m"])

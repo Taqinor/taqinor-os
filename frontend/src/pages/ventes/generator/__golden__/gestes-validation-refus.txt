@@ -177,8 +177,7 @@ Afficher
 Pièces jointes
 0 pièce(s) jointe(s)
 Glissez un fichier ici ou cliquez pour choisir
-PDF · PNG · JPEG · WEBP — max 10,0 Mo · PDF/PNG/JPEG/WebP — 10 Mo max
-PDF/PNG/JPEG/WebP — 10 Mo max
+PDF · PNG · JPEG · WEBP — max 10,0 Mo
 Aucune pièce jointe.
 Échéancier de paiement
 Ce devis suit l'échéancier de la société (Paramètres → Devis).

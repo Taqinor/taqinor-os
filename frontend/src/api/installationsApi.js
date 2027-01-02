@@ -878,6 +878,10 @@ const installationsApi = {
   // chantier_confirmation_date_pose.json) ; la page dit elle-même un refus.
   repondreDatePosePublique: (token, corps) =>
     api.post(`/public/installations/intervention/${token}/date-de-pose/`, corps, { suppressErrorToast: true }),
+  // PT-18 — lien de suivi mort : demander un nouveau lien ; rien n'est saisi ni envoyé
+  // d'autre que le jeton, et la réponse est la même que le dossier soit reconnu ou non.
+  demanderNouveauLienPublic: (token) =>
+    api.post(`/public/installations/intervention/${token}/nouveau-lien/`, null, { suppressErrorToast: true }),
   // ACHT1900 — indisponibilité d'ÉQUIPE saisie par le responsable (contrat
   // chantiers_planning_semaine.json, bloc `saisie_indisponibilite`) ; l'écran dit le refus.
   saisirIndisponibiliteEquipe: (equipeId, corps) =>

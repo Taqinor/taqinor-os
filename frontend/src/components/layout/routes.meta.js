@@ -53,6 +53,7 @@ const BASE_PAGE_TITLES = [
   ['/crm', 'Clients'],
   ['/activites', 'Mes activités'],
   ['/calendrier', 'Calendrier'],
+  ['/mes-appareils', 'Mes appareils'],
 
   // Ventes
   ['/ventes/devis/nouveau', 'Nouveau devis solaire'],
@@ -112,9 +113,11 @@ const BASE_PAGE_TITLES = [
   ['/admin/roles', 'Rôles'],
   ['/admin/securite-identite', 'Sécurité & Identité'],
   ['/admin/gouvernance-acces', 'Gouvernance des accès'],
-  ['/parametres/notifications', 'Préférences de notifications'],
+  ['/parametres/notifications', 'Mes notifications'],
   ['/parametres/alertes-kpi', 'Alertes KPI'],
   ['/parametres', 'Paramètres'],
+  ['/mon-compte', 'Mon compte'],
+  ['/notifications', 'Toutes les notifications'],
 ]
 
 // Les titres des modules (préfixes distincts, ex. `/comptabilite`) sont ajoutés

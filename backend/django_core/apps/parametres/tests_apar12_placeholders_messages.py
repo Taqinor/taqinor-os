@@ -12,6 +12,9 @@ Test-du-test : retirer ``{lien_rdv}`` de ``_VARIABLES_RENDU['devis_unique']``
 ``placeholders_autorises`` ⇒ ``test_chaque_cle_livree_aller_retour`` nomme la
 clé.
 """
+import json
+from pathlib import Path
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -21,6 +24,7 @@ from apps.parametres.models import (
     MESSAGE_TEMPLATE_DEFAULTS, MESSAGE_TEMPLATE_DEFAULTS_DARIJA,
     MessageTemplate,
 )
+from apps.parametres.views_messages import placeholders_autorises
 from authentication.models import Company
 
 URL = '/api/django/parametres/messages/'
@@ -74,3 +78,13 @@ class PlaceholdersMessagesTests(TestCase):
         self.assertIn('{reference}', r.data['detail'])  # autorisés nommés
         self.assertFalse(MessageTemplate.objects.filter(
             company=self.company, cle='rappel_rdv').exists())
+
+    def test_contrat_des_variables_a_jour(self):
+        # TP-13 — l'aperçu de l'écran donne une valeur d'exemple à chaque
+        # variable de ce fichier (MessagesSection.apercu.test.jsx).
+        contrat = json.loads((
+            Path(__file__).parent / 'contract_samples'
+            / 'messages_variables.json').read_text(encoding='utf-8'))
+        self.assertEqual(contrat['exemple']['variables'], sorted({
+            variable for cle in MessageTemplate.Cle.values
+            for variable in placeholders_autorises(cle)}))

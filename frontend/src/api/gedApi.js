@@ -3,6 +3,12 @@ import api from './axios'
 // GED — gestion documentaire (apps.ged). Cabinets (armoires racines) →
 // dossiers arborescents (chemin matérialisé) → documents versionnés. Tout est
 // scopé société côté serveur (jamais lu du corps de requête).
+// DT-18 — pages publiques : l'erreur se lit dans la page, à sa place ; un
+// message passager par-dessus couvrait le titre au téléphone.
+const SANS_TOAST = { suppressErrorToast: true }
+// Un fichier de 10 Mo sur un réseau mobile dépasse le délai commun (20 s).
+const DELAI_FICHIER_MS = 120000
+
 const gedApi = {
   // ── Cabinets (armoires racines) ──
   getCabinets: (params) => api.get('/ged/cabinets/', { params }),
@@ -12,6 +18,7 @@ const gedApi = {
   // ── Dossiers arborescents ──
   // `params` : { cabinet, parent } — `parent='null'` pour les racines d'un
   // cabinet. Sans filtre, renvoie tous les dossiers de la société.
+  getDossier: (id) => api.get(`/ged/dossiers/${id}/`),
   getDossiers: (params) => api.get('/ged/dossiers/', { params }),
   getDescendants: (id) => api.get(`/ged/dossiers/${id}/descendants/`),
   // Crée un dossier. `data` : { cabinet, nom, parent? }. `company`/`path`
@@ -28,6 +35,7 @@ const gedApi = {
 
   // ── Documents ──
   // `params` : { folder, coffre, tag } pour filtrer les documents (GED8/GED9).
+  getDocument: (id) => api.get(`/ged/documents/${id}/`),
   getDocuments: (params) => api.get('/ged/documents/', { params }),
   // Téléverse un fichier et crée le document + sa version 1 en UN appel
   // (multipart). `data` : { folder, file, nom?, description? }. Le fichier est
@@ -256,6 +264,8 @@ const gedApi = {
   getPartages: (params) => api.get('/ged/partages/', { params }),
   // Crée un partage. `data` : { document, expires_at?, password?, quota_max?, watermark? }.
   createPartage: (data) => api.post('/ged/partages/', data),
+  // DT-13 — change la date de fin (`expires_at`) d'un partage ouvert.
+  updatePartage: (id, data) => api.patch(`/ged/partages/${id}/`, data),
   // Révoque un partage (kill-switch actif=False).
   revoquerPartage: (id) => api.post(`/ged/partages/${id}/revoquer/`),
 
@@ -287,6 +297,10 @@ const gedApi = {
   createTagAssignment: (data) => api.post('/ged/tag-assignments/', data),
   deleteTagAssignment: (id) => api.delete(`/ged/tag-assignments/${id}/`),
 
+  // DT-35 — toutes les pièces d'une fiche, jointes et bibliothèque : { model, id }.
+  getPieces: (params) => api.get('/ged/pieces/', { params }),
+  // DT-39 — bibliothèque et pièces jointes des fiches : { q }.
+  rechercherPieces: (params) => api.get('/ged/pieces/recherche/', { params }),
   // GED6 — Liens polymorphes document↔objet métier. `params` : { document } OU
   // reverse lookup { model, id } (ex. model='ventes.devis').
   getLiens: (params) => api.get('/ged/liens/', { params }),
@@ -302,31 +316,33 @@ const gedApi = {
   // Résolue par jeton uniquement ; ces routes sont AllowAny côté serveur.
   // ══════════════════════════════════════════════════════════════════════
   // Consulte une demande de signature mono-signataire (métadonnées + champs).
-  getSignaturePublique: (token) => api.get(`/ged/signature/${token}/`),
+  getSignaturePublique: (token) => api.get(`/ged/signature/${token}/`, SANS_TOAST),
   // Signe : { consentement, signature_texte?, signature_tracee?, valeurs_champs? }.
   signerPublique: (token, data) =>
-    api.post(`/ged/signature/${token}/`, { action: 'signer', ...(data ?? {}) }),
+    api.post(`/ged/signature/${token}/`, { action: 'signer', ...(data ?? {}) }, SANS_TOAST),
   // Refuse : { motif }.
   refuserPublique: (token, data) =>
-    api.post(`/ged/signature/${token}/`, { action: 'refuser', ...(data ?? {}) }),
+    api.post(`/ged/signature/${token}/`, { action: 'refuser', ...(data ?? {}) }, SANS_TOAST),
 
   // XGED2 — jeton PROPRE à un destinataire du circuit multi-signataires.
-  getSignatairePublique: (token) => api.get(`/ged/signataire/${token}/`),
+  getSignatairePublique: (token) => api.get(`/ged/signataire/${token}/`, SANS_TOAST),
   signerSignataire: (token, data) =>
-    api.post(`/ged/signataire/${token}/`, { action: 'signer', ...(data ?? {}) }),
+    api.post(`/ged/signataire/${token}/`, { action: 'signer', ...(data ?? {}) }, SANS_TOAST),
   refuserSignataire: (token, data) =>
-    api.post(`/ged/signataire/${token}/`, { action: 'refuser', ...(data ?? {}) }),
+    api.post(`/ged/signataire/${token}/`, { action: 'refuser', ...(data ?? {}) }, SANS_TOAST),
   // ZGED2 — code d'authentification extra (OTP) avant de débloquer la signature.
   envoyerCodeSignataire: (token) =>
-    api.post(`/ged/signataire/${token}/`, { action: 'envoyer-code' }),
+    api.post(`/ged/signataire/${token}/`, { action: 'envoyer-code' }, SANS_TOAST),
   validerCodeSignataire: (token, code) =>
-    api.post(`/ged/signataire/${token}/`, { action: 'valider-code', code }),
+    api.post(`/ged/signataire/${token}/`, { action: 'valider-code', code }, SANS_TOAST),
 
   // ══════════════════════════════════════════════════════════════════════
   // XGED7 — Lien PUBLIC de DÉPÔT (upload-request, sans login).
   // ══════════════════════════════════════════════════════════════════════
   // Infos du lien (message d'instruction + quota restant).
-  getDepotPublic: (token) => api.get(`/ged/depot/${token}/`),
+  getDepotPublic: (token) => api.get(`/ged/depot/${token}/`, SANS_TOAST),
+  // DT-16 — qui envoie quoi, et jusqu'à quand (ne compte aucun téléchargement).
+  getPartagePublic: (token) => api.get(`/ged/public/${token}/infos/`, SANS_TOAST),
   // ASEC77 — ouvre un partage public (page /ged/partage/:token) : GET direct
   // sans mot de passe, POST `{password}` sinon (jamais en query string —
   // ASEC39). Réponse en blob ; un corps d'erreur JSON est relu pour que
@@ -334,8 +350,8 @@ const gedApi = {
   ouvrirPartagePublic: (token, password) => {
     const url = `/ged/public/${token}/`
     const req = password
-      ? api.post(url, { password }, { responseType: 'blob' })
-      : api.get(url, { responseType: 'blob' })
+      ? api.post(url, { password }, { ...SANS_TOAST, responseType: 'blob', timeout: DELAI_FICHIER_MS })
+      : api.get(url, { ...SANS_TOAST, responseType: 'blob', timeout: DELAI_FICHIER_MS })
     return req.catch(async (err) => {
       const data = err?.response?.data
       if (data && typeof data.text === 'function') {
@@ -351,6 +367,8 @@ const gedApi = {
     if (nom) fd.append('nom', nom)
     if (email) fd.append('email', email)
     return api.post(`/ged/depot/${token}/`, fd, {
+      ...SANS_TOAST,
+      timeout: DELAI_FICHIER_MS,
       headers: { 'Content-Type': 'multipart/form-data' },
     })
   },
@@ -383,6 +401,9 @@ const gedApi = {
   // URL directe (consommée par <iframe>/<img> src, pas un appel axios JSON).
   apercuVersionUrl: (versionId) =>
     `/api/django/ged/versions/${versionId}/apercu/`,
+  // DT-14 — octets d'une version, pour « Télécharger ».
+  telechargerVersion: (versionId) =>
+    api.get(`/ged/versions/${versionId}/apercu/`, { responseType: 'blob' }),
   // Versions d'un document (pour choisir la version à prévisualiser).
   getVersions: (params) => api.get('/ged/versions/', { params }),
   // ADOC11 — nombre de pages d'une version PDF (`{ pages }`) : l'écran
@@ -515,6 +536,10 @@ const gedApi = {
   // Lien de dépôt public tokenisé (la page publique PublicDepotPage fonctionne).
   getDepotsPublics: (params) => api.get('/ged/depots-publics/', { params }),
   createDepotPublic: (data) => api.post('/ged/depots-publics/', data),
+  // DT-03 — change la date de fin (`expires_at`) d'un lien de dépôt ouvert.
+  updateDepotPublic: (id, data) => api.patch(`/ged/depots-publics/${id}/`, data),
+  // DT-04 — coupe un lien de dépôt (la page publique le dit révoqué).
+  revoquerDepotPublic: (id) => api.post(`/ged/depots-publics/${id}/revoquer/`),
 
   // ══════════════════════════════════════════════════════════════════════
   // PACT131 — Coffres-forts documentaires (GED8, employé OU client).

@@ -19,6 +19,8 @@ import DialogueFormulaire from './DialogueFormulaire.jsx'
 import DecisionDialogue from './DecisionDialogue.jsx'
 import { useHasPermission, useHasRole } from '../../../hooks/useHasPermission'
 import { toastSiMuet } from '../listesGed'
+import { useDuree } from '../dureeLien'
+import { ChoixDuree } from '../LienPublic'
 import { useConfirmDialog } from '../../../ui/confirm'
 
 /* ============================================================================
@@ -210,7 +212,7 @@ export default function RetentionPage() {
       id: 'lien', header: 'Lien public', accessor: (r) => r.public_url,
       // ADOC6 — le lien n'est servi qu'au créateur du partage et à l'admin.
       cell: (v) => (v
-        ? <span className="truncate font-mono text-xs" title={v}>{v}</span>
+        ? <span className="break-all text-xs">{`${window.location.origin}${v}`}</span>
         : <span className="text-xs text-muted-foreground">Masqué</span>),
     },
     {
@@ -544,7 +546,7 @@ function HoldDialog({ documents, onClose, onDone }) {
 
 function PartageDialog({ documents, onClose, onDone }) {
   const [documentId, setDocumentId] = useState('')
-  const [expires, setExpires] = useState('')
+  const duree = useDuree()
   const [quota, setQuota] = useState('')
   const [password, setPassword] = useState('')
   const [watermark, setWatermark] = useState(false)
@@ -552,11 +554,12 @@ function PartageDialog({ documents, onClose, onDone }) {
 
   const submit = async () => {
     if (!documentId) { toast.error('Sélectionnez un document.'); return }
+    if (!duree.fin) { toast.error('Choisissez un jour à venir.'); return }
     setSaving(true)
     try {
       await gedApi.createPartage({
         document: documentId,
-        expires_at: expires || undefined,
+        expires_at: duree.fin.toISOString(),
         quota_max: quota ? Number(quota) : undefined,
         password: password || undefined,
         watermark,
@@ -569,10 +572,7 @@ function PartageDialog({ documents, onClose, onDone }) {
   return (
     <DialogueFormulaire titre="Nouveau partage public" onClose={onClose} submit={submit} saving={saving} libelle="Créer le lien">
       <ChampDocument documents={documents} documentId={documentId} setDocumentId={setDocumentId} />
-      <div>
-        <Label>Expire le (optionnel)</Label>
-        <Input type="datetime-local" value={expires} onChange={(e) => setExpires(e.target.value)} />
-      </div>
+      <ChoixDuree duree={duree} />
       <div>
         <Label>Quota de téléchargements (optionnel)</Label>
         <Input type="number" min="1" step="1" value={quota} onChange={(e) => setQuota(e.target.value)} />

@@ -1,8 +1,9 @@
 import functools  # AGQ23 — enveloppe d'idempotence d'une action
+from types import SimpleNamespace
 
 from drf_spectacular.utils import extend_schema_view
 from ..openapi_params import (
-    ENTITE, choix_requete, entier_requete, qint, qstr,
+    ENTITE, choix_requete, entier_ou_none, entier_requete, qint, qstr,
 )
 from drf_spectacular.utils import extend_schema
 from . import openapi_docs as D
@@ -101,10 +102,11 @@ def _auteurs_requete(request):
     if not brut:
         return None
     morceaux = [m.strip() for m in brut.split(',') if m.strip()]
-    if len(morceaux) > 500 or not all(m.isdigit() for m in morceaux):
+    ids = [entier_ou_none(m) for m in morceaux]
+    if len(morceaux) > 500 or None in ids:
         raise ValidationError({'auteurs': [
             "« auteurs » attend des identifiants séparés par des virgules."]})
-    return [int(m) for m in morceaux]
+    return ids
 
 
 def _resume_devis_auto(devis):
@@ -374,6 +376,10 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
         # ?statut= (consolidation de factures : devis ACCEPTÉS) était publié
         # mais ignoré — la liste rendait tous les statuts.
         statut = choix_requete(self.request, 'statut', Devis.Statut.values)
+        # ADNV34 — la liste de l'assistant filtre elle-même le statut EFFECTIF
+        # (``devis_cherches``) : le statut RANGÉ écartait les expirés.
+        if self.action == 'assistant_liste':
+            return qs
         return qs.filter(statut=statut) if statut else qs
 
     def get_serializer_class(self):
@@ -912,6 +918,14 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
         # normalisés (DataError 500 sinon).
         from ..utils.corps import nettoyer_json
         etude_extra = nettoyer_json(corps.get('etude_params'))
+        # ADNV33 (jumeau) — le devis automatique fusionne aussi ces clés : la
+        # case « Devis final » suit le même refus, AVANT toute création.
+        if isinstance(etude_extra, dict) and etude_extra.get('devis_final') is True:
+            from .devis_pdf import _reponse_refus_devis_final, refus_devis_final
+            motif = refus_devis_final(SimpleNamespace(
+                lead=lead_obj, lead_id=lead_obj.id, company_id=company.id))
+            if motif:
+                return _reponse_refus_devis_final(motif)
         # COP2-V3 — les champs de composition IMPOSÉE présents (corps validé).
         imposes = imposition_du_corps(corps)
         # Relecture m2 — l'option unique a-t-elle été décidée par la REQUÊTE

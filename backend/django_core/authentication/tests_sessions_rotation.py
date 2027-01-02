@@ -14,9 +14,12 @@ Garanties centrales (additif, opt-in) :
 Le throttle de connexion s'appuie sur le cache : on le bascule sur un cache
 local en mémoire (pas de Redis) et on le vide avant chaque test.
 """
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from authentication.models import Company, UserSession
@@ -122,6 +125,60 @@ class TestActiveSessions(TestCase):
         """Non authentifié → 401/403."""
         resp = self.api.get('/api/django/auth/sessions/')
         self.assertIn(resp.status_code, (401, 403))
+
+    def test_mes_appareils_ne_montre_que_ses_seances_encore_ouvertes(self):
+        """D-PP-18 — nom lisible, l'appareil courant marqué ; ni celles d'un
+        collègue, ni une séance fermée, ni un jeton arrivé à sa fin."""
+        chrome = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 '
+                  'Safari/537.36')
+        self.api.credentials(HTTP_USER_AGENT=chrome)
+        self._login()
+        collegue = User.objects.create_user(
+            username='carla', password='x', company=self.company)
+
+        def seance(user, jti, **champs):
+            s = UserSession.objects.create(
+                user=user, company=self.company, jti=jti,
+                user_agent='Mozilla/5.0 (iPhone) Safari/604.1')
+            UserSession.objects.filter(pk=s.pk).update(**champs)
+        seance(self.user, 'telephone', ip_address='41.0.0.1')
+        seance(self.user, 'fermee', revoked=True)
+        seance(self.user, 'finie',
+               created_at=timezone.now() - timedelta(days=8))
+        seance(collegue, 'autre', ip_address='41.0.0.2')
+        rep = self.api.get('/api/django/auth/mes-appareils/')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        self.assertEqual(
+            {(s['appareil'], s['is_current']) for s in rep.data},
+            {('Chrome sur Windows', True), ('Safari sur iPhone', False)})
+        self.assertEqual(len(rep.data), 2)
+
+    def test_ses_seances_restent_siennes_apres_un_changement_de_societe(self):
+        """Passé à une autre société, on voit et on ferme encore tout."""
+        self._login()
+        perdu = UserSession.objects.create(
+            user=self.user, company=self.company, jti='telephone-perdu')
+        from apps.roles.models import Role
+        from authentication.models import AppartenanceSociete
+        self.user.societes_autorisees.add(self.company, self.other_company)
+        AppartenanceSociete.objects.filter(
+            user=self.user, company=self.other_company).update(
+            role=Role.objects.create(
+                company=self.other_company, nom='Commercial'))
+        bascule = self.api.post(
+            '/api/django/auth/switch-company/',
+            {'company_id': self.other_company.pk}, format='json')
+        self.assertEqual(bascule.status_code, 200, bascule.data)
+        for route in ('mes-appareils', 'sessions'):
+            rep = self.api.get(f'/api/django/auth/{route}/')
+            self.assertEqual(rep.status_code, 200, rep.data)
+            self.assertIn(perdu.pk, [s['id'] for s in rep.data])
+            self.assertEqual(
+                [s['is_current'] for s in rep.data].count(True), 1)
+        rep = self.api.post(f'/api/django/auth/sessions/{perdu.pk}/revoke/')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        perdu.refresh_from_db()
+        self.assertTrue(perdu.revoked)
 
 
 @override_settings(CACHES=_LOCMEM_CACHE)

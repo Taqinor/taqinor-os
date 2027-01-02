@@ -15,7 +15,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.contenttypes.models import ContentType
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
@@ -104,6 +104,7 @@ class PayerFactureAuditTests(TestCase):
         self.api = APIClient()
         self.api.force_authenticate(user=self.user)
 
+    @override_settings(CMI_ENABLED=True, CMI_MERCHANT_KEY='cle')  # PT-26
     def test_paiement_journalise_via_portail(self):
         res = self.api.post(
             f'/api/django/portail/mes-factures/{self.facture.id}/payer/',

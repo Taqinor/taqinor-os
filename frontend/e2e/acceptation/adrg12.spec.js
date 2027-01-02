@@ -138,7 +138,7 @@ async function ouvrirDossierGed(p, { cab, dos, doc }) {
     await p.getByRole('option', { name: cab.nom, exact: true }).click()
   }
   await p.getByRole('treeitem').filter({ hasText: dos.nom }).getByRole('button').first().click()
-  await expect(p.getByRole('button', { name: `Aperçu de ${doc.nom}` }), 'document listé').toBeVisible(V)
+  await expect(p.getByRole('table', { name: 'Documents du dossier' }).getByRole('button', { name: doc.nom, exact: true }), 'document listé').toBeVisible(V)
 }
 
 // ── PF4.2 — ADRG75 : extraire / verrouiller un document sous `ged_gerer` ─────────────────────────────────────
@@ -151,17 +151,16 @@ etape('PF4.2-ADRG75', ['ADRG75'], async ({ page, suivi, testInfo }) => {
   const te = await compteDe('Technicien', 'adrg75te')
   expect(vi.codes.includes('ged_gerer'), 'Given : Viewer sans ged_gerer').toBe(false)
   expect(te.codes.includes('ged_gerer'), 'Given : Technicien avec ged_gerer').toBe(true)
-  // Écran /ged : boutons « Extraire » et « Verrouiller (avertissement) » selon le droit (relu après rechargement).
+  // Écran /ged : gestes « Réserver » et « Avertir » du menu « … » selon le droit (relu après rechargement).
   for (const [c, gere] of [[vi, false], [te, true]]) {
     const s = await ecranDe(page, suivi, testInfo, c)
     for (const passe of PASSES) {
       s.reseau.length = 0
       await ouvrirDossierGed(s.p, g)
       await calme(s.p)
-      await expect(bouton(s.p, `Extraire ${nom}`), `${passe}${c.nomRole} : « Extraire »`).toHaveCount(gere ? 1 : 0)
       await bouton(s.p, `Plus d'actions pour ${nom}`).click()
       const menu = await entreesMenu(s.p)
-      expect(menu.some((x) => /^Verrouiller \(avertissement\)/.test(x)), `${passe}${c.nomRole} : « Verrouiller (avertissement) » ${J(menu)}`).toBe(gere)
+      for (const geste of [/^Réserver/, /^Avertir/]) expect(menu.some((x) => geste.test(x)), `${passe}${c.nomRole} : ${geste} ${J(menu)}`).toBe(gere)
       expect(refus(s.reseau), `${passe}${c.nomRole} : aucune réponse refusée sur /ged`).toEqual([])
     }
   }

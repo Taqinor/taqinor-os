@@ -276,6 +276,10 @@ class IntentionDevis:
     #: devis automatique naît (``Devis.conception_source``) ; ``None`` (LE
     #: DÉFAUT) ⇒ aucun pointeur.
     conception_source: object = None
+    #: Critique ADNV1 — mode ``'ecrire'`` : les champs des lignes SANS ARTICLE que l'appelant garde
+    #: (sections, notes, « Transport ») et que ``remplacer_lignes`` refuse. Écrites avec les autres, AVANT
+    #: l'instantané du geste : revenir à cette version ne les perd pas.
+    lignes_sans_article: tuple = ()
 
 
 def pointeur_de_conception(version):
@@ -1392,6 +1396,8 @@ def _appliquer_sur_devis_existant(devis, intention, mode):
         ecrire_lignes(devis, intention.composition,
                       company=intention.company,
                       avertissements=avertissements)
+        for champs in intention.lignes_sans_article:
+            noter_ligne_ajoutee(creer_ligne(devis, **champs))
         journal.append('ecrire_lignes')
         # DC11 / QJR106 — LE GESTE D'ENREGISTREMENT DE L'ÉCRAN passe ici, à la
         # création (``atomic``) comme à la mise à jour (``replace-lines``) :
@@ -1484,7 +1490,11 @@ from apps.ventes.domain.etudes import (  # noqa: E402 — fin de module (anti-cy
     ranger_total_affiche_apres_commit,
     refresh_marge_snapshot,
 )
-from apps.ventes.domain.lignes import remplacer_lignes  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+from apps.ventes.domain.lignes import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+    creer_ligne,
+    noter_ligne_ajoutee,
+    remplacer_lignes,
+)
 from apps.ventes.domain.regles_calcul import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     REGLES_CORRIGEES_2710,
     regles_au_moins,

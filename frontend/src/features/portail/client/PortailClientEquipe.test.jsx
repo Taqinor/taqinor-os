@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
+import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 /* ADOC138 — « Mon équipe » : l'administrateur invite et révoque, le membre
@@ -20,7 +21,7 @@ const contrat = documentContrat('portail', 'mon_equipe')
 
 function renderPage() {
   return render(
-    <MemoryRouter><ThemeProvider><PortailClientEquipe /></ThemeProvider></MemoryRouter>,
+    <MemoryRouter><ThemeProvider><ConfirmProvider><PortailClientEquipe /></ConfirmProvider></ThemeProvider></MemoryRouter>,
   )
 }
 
@@ -54,7 +55,7 @@ describe('PortailClientEquipe — ADOC138', () => {
     expect(screen.queryByText('Invitation envoyée.')).toBeNull()
   })
 
-  it('l’admin révoque un membre : POST puis relecture', async () => {
+  it('PT-20 : l’admin révoque un membre — question nommée, puis POST et relecture', async () => {
     portailApi.equipe.liste.mockResolvedValue(reponseContrat('portail', 'mon_equipe'))
     portailApi.equipe.revoquer.mockResolvedValue({ data: contrat.revocation.reponses['200'] })
     renderPage()
@@ -62,6 +63,17 @@ describe('PortailClientEquipe — ADOC138', () => {
     const boutons = screen.getAllByRole('button', { name: 'Révoquer' })
     expect(boutons).toHaveLength(2)
     fireEvent.click(boutons[0])
+    const question = await screen.findByRole('alertdialog')
+    expect(within(question).getByText(
+      `Révoquer l’accès de ${exempleContrat('portail', 'mon_equipe').results[0].email} ?`)).toBeTruthy()
+    fireEvent.click(within(question).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(portailApi.equipe.revoquer).not.toHaveBeenCalled()
+
+    await new Promise((r) => { setTimeout(r, 450) }) // `ui/Button` ignore un second clic pendant 400 ms
+    fireEvent.click(screen.getAllByRole('button', { name: 'Révoquer' })[0])
+    fireEvent.click(within(await screen.findByRole('alertdialog'))
+      .getByRole('button', { name: 'Révoquer l’accès' }))
     await waitFor(() => expect(portailApi.equipe.revoquer).toHaveBeenCalledWith(5))
     await waitFor(() => expect(portailApi.equipe.liste).toHaveBeenCalledTimes(2))
   })

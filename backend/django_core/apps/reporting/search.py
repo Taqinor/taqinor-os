@@ -42,7 +42,7 @@ from django.db.models import F, Q
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from authentication.permissions import IsAnyRole
+from authentication.permissions import IsAnyRole, peut_lire_module
 from core import platform
 from core.recherche_fts import requete_prefixe, trigramme_disponible
 from core.texte_libre import (
@@ -796,11 +796,14 @@ def notifications(request):
     ]
 
     # ── Garanties expirant sous 90 jours ─────────────────────────────────
+    # Droit et portée de la liste des équipements (``sav/equipements/``).
     from apps.sav.models import Equipement
     horizon = today + timedelta(days=90)
-    eq_qs = (Equipement.objects
-             .filter(**co, date_fin_garantie__gte=today,
-                     date_fin_garantie__lte=horizon)
+    eq_qs = Equipement.objects.filter(
+        **co, date_fin_garantie__gte=today, date_fin_garantie__lte=horizon)
+    if not _groupe_permis(request.user, 'sav.equipement'):
+        eq_qs = eq_qs.none()
+    eq_qs = (_dans_la_portee('sav.equipement', eq_qs, request.user)
              .select_related('produit')
              .order_by('date_fin_garantie')[:20])
     garanties = [
@@ -820,24 +823,28 @@ def notifications(request):
     if not _groupe_permis(request.user, 'ventes.facture'):
         fac_qs = fac_qs.none()
     fac_qs = (scope_queryset(fac_qs, request.user, ['created_by'])
-              .select_related('client').order_by('date_echeance')[:20])
+              .select_related('client').order_by('date_echeance'))
+    nb_factures = fac_qs.count()  # compté avant la coupe de la liste
     factures = [
         {'id': f.id, 'label': f.reference,
          'sublabel': getattr(f.client, 'nom', '') or '',
          # `date` = échéance (sert au tri par urgence côté cloche).
          'date': f.date_echeance.isoformat() if f.date_echeance else None,
          'overdue': bool(f.date_echeance and f.date_echeance < today)}
-        for f in fac_qs
+        for f in fac_qs[:20]
     ]
 
     # ── N83 — signaux maintenance : contrats à renouveler ≤ 90 j + visites
     #    dues. Le « dû » et la prochaine visite sont calculés À LA LECTURE sur
     #    le modèle (pas de planificateur), cohérent avec ContratMaintenance.
+    #    Réservés à qui lit le SAV, comme la liste des contrats.
     from apps.sav.models import ContratMaintenance
     contrats_actifs = (ContratMaintenance.objects
                        .filter(**co, actif=True)
                        .select_related('client')
                        .order_by('date_renouvellement', 'derniere_visite'))
+    if not peut_lire_module(request.user, 'sav'):
+        contrats_actifs = contrats_actifs.none()
     renouvellements = []
     visites_dues = []
     for c in contrats_actifs:
@@ -859,7 +866,7 @@ def notifications(request):
     visites_dues = visites_dues[:20]
 
     return Response({
-        'total': (len(activites) + len(garanties) + len(factures)
+        'total': (len(activites) + len(garanties) + nb_factures
                   + len(renouvellements) + len(visites_dues)),
         'activites_en_retard': activites,
         'garanties_expirantes': garanties,
