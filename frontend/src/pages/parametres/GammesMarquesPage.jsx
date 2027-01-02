@@ -5,10 +5,10 @@ import ventesApi from '../../api/ventesApi'
 import { PRODUCT_CATEGORIES } from '../../features/ventes/solar'
 import { Button, Input, Label, Switch, CarteContenu } from '../../ui'
 import { toast } from '../../ui/confirm'
-import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import useCanModifierParametres from '../../features/parametres/useCanModifierParametres'
+import useBrouillonGarde from './useBrouillonGarde'
 // ADRG13 — sans `parametres_modifier` : lecture seule, aucun bouton « Enregistrer ».
 const LectureSeule = ({ children }) => <div className="flex flex-col gap-4">{children}</div>
 
@@ -59,10 +59,12 @@ function normalizeMarques(marques) {
 export default function GammesMarquesPage() {
   const {
     id, setId, form, setForm, loading, setLoading, saving, setSaving, setField,
+    resultat, reussir, refuser,
   } = useFormulaireReglages(emptyForm)
   // AERR124 — lecture ratée : formulaire verrouillé (jamais d'écrasement par les valeurs vides).
   const [echecLecture, setEchecLecture] = useState(false)
   const [essai, setEssai] = useState(0)
+  const recaler = useBrouillonGarde(form)
   const reessayer = () => { setLoading(true); setEssai((n) => n + 1) }
   const peutModifier = useCanModifierParametres()
   const Formulaire = peutModifier ? FormulaireReglages : LectureSeule
@@ -81,11 +83,12 @@ export default function GammesMarquesPage() {
           nom_premium: data.nom_premium || SLOT_PREMIUM,
           marques: normalizeMarques(data.marques),
         })
+        recaler()
       })
       .catch(() => { if (active) setEchecLecture(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [setId, setForm, setLoading, essai])
+  }, [setId, setForm, setLoading, essai, recaler])
 
   const setMarque = (slot, role, value) => setForm((f) => ({
     ...f,
@@ -110,9 +113,11 @@ export default function GammesMarquesPage() {
           nom_premium: data.nom_premium || f.nom_premium,
           marques: data.marques ? normalizeMarques(data.marques) : f.marques,
         }))
+        recaler()
+        reussir()
         toast.success('Réglages « Gammes & marques » enregistrés.')
       })
-      .catch((err) => toast.error(frErr(err, "L'enregistrement a échoué.")))
+      .catch(refuser)
       .finally(() => setSaving(false))
   }
 
@@ -132,7 +137,7 @@ export default function GammesMarquesPage() {
           Réglages illisibles — la lecture a échoué, l’enregistrement est bloqué.
           <Button type="button" size="sm" variant="outline" onClick={reessayer}>Réessayer</Button>
         </p>)}
-      <Formulaire onSubmit={submit} saving={saving} disabled={echecLecture}>
+      <Formulaire onSubmit={submit} saving={saving} resultat={resultat} disabled={echecLecture}>
         <fieldset disabled={!peutModifier} className="contents">
         <CarteContenu contenu="flex flex-col gap-3 pt-4 sm:pt-5">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold">

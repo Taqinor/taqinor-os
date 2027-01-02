@@ -4,7 +4,267 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027, 00:45 UTC) — verdict du vérificateur n° 2 lu en entier, corrections en cours
+## Message à l'orchestrateur (02/01/2027) — tête pour essai 5 : 89e866e6ee (code ; les commits suivants ne touchent que ce rapport)
+
+**Refusion courte faite** : serveur d430f908fe, moteur aa288d3f71, liste 36017f24d4 (main ef56b63f1e déjà dedans). Un seul
+conflit, `docs/CODEMAP.md` (empreinte régénérée, verte). Aucune migration nouvelle.
+
+**Un ajout à moi dans cette tête** (test d'abord rouge, puis vert) : la carte « Conception » d'un lead signé écrit aussi le
+**montant** du devis signé (« Montant 42 500 MAD »), lu sur le MÊME devis dans `devis[]` de la fiche, que le serveur dit
+suivre l'option acceptée. Le nom de l'option reste non écrit : la fiche ne le reçoit pas (`conception.devis` n'a pas
+`option` ; le serveur le sert seulement dans `GET ventes/conception/<lead>/`, clé `devis_accepte.option`, que la carte
+signée ne lit pas pour rester sur UNE source). Si tu veux le nom de l'option : demande au serveur `conception.devis.option`.
+
+**Contrôles ciblés sur 89e866e6ee** (la suite entière n'a PAS été rejouée sur cette tête, comme demandé) :
+- vitest `src/features/crm` + `src/pages/crm` : 219 fichiers, 4183 passés, 0 échec.
+- `npm run lint` : 0 ; `check-hex` : 0 ; `VITE_E2E=1 npm run build` : 0 ; `check_openapi_schema` OK ; empreinte CODEMAP OK.
+- Playwright `fiche-forme`, `leads`, `mobile` : 87 passés, 1 rouge, 1 sauté. Le rouge était la mesure de la carte signée
+  qui interdisait « MAD » (conséquence de mon ajout) : mesure changée pour exiger que le montant dit soit celui du devis
+  signé ; rejouée seule : verte. Les trois specs n'ont pas été rejouées en entier après ce changement de mesure.
+- Non rejoué sur cette tête : `node --test`, les gardes de `scripts/`, `leads-density`, `leads-board`, `devis`.
+
+### Message précédent — tête pour essai 5 : 317636fbbf
+
+Les deux bloquants de l'essai 4 et ses points 3 et 4 sont corrigés ; refusion faite (liste 552508a6b9, moteur 4258d8aefc,
+serveur 32935e69c8, main ef56b63f1e).
+
+**Contrôles, tous joués sur 317636fbbf** :
+- `npx vitest run` entier : **1300 fichiers, 21 191 passés, 0 échec**. `npm run lint` : 0. `node --test` : 4676 passés,
+  0 échec. `VITE_E2E=1 npm run build` : 0.
+- Playwright, 6 specs, un seul ouvrier : **115 passés, 3 rouges, 2 sautés**. `fiche-forme`, `leads`, `leads-board`,
+  `mobile`, `devis` : 0 rouge. Les 3 rouges sont dans `e2e/leads-density.spec.js` (fichier de la LISTE) :
+  - `:206` kanban, 1440 et téléphone : déjà diagnostiqué, rouge sur la branche de la liste seule (demande plus bas).
+  - `:832` « téléphone 390×844, sans groupe : première fiche haute, et le compte de fiches entières » : 7 fiches pour
+    8 attendues. **Rouge aussi sur `origin/claude/focused-ramanujan-syzdet` seule (552508a6b9)**, bâtie et jouée à part
+    sur la même pile (« Expected: >= 8, Received: 7 ») : pas à moi. Cause non cherchée (test arrivé avec L5F-179).
+- Gardes, toutes rc 0 : `check_liste_page1`, `check_fetchallpages_taille_page`, `check_frontend_query_params`,
+  `check_api_shapes`, `check_routes_appelees`, `check_frontend_errors`, `check_test_determinism`,
+  `check_tests_source_regex`, `check_garde_contact`, `check_palier_seul`, `check_ancres_taches`,
+  `check_duplicats_litteraux`, `check_test_placement`, `check_forme_code`, `check_money_monodevise`, empreinte CODEMAP,
+  `check_openapi_schema`.
+- Non joué ici : `ci_guards.py stage-names` en un passage (`check_stages.py` ne finit pas sur cette machine, ADEP21 et
+  QAH11 exigent `pwsh`) ; la suite serveur CRM ; Safari / iOS.
+
+**Les sept points de l'essai 4** : 1 corrigé (c06db8c9af, `main` n'avait pas le défaut) ; 2 corrigé côté écran
+(0e94eb7788 ; option et montant signés attendent le serveur) ; 3 corrigé (a7e7f695ad) ; 4 corrigé (5fcb3b64b2) ;
+5 corrigé (245 : 7114cab362 ; 243 : d5f3337864 ; 244 : 64037dc34c) ; 6 **NON ATTEINT** (6,96 s avec latence émulée,
+demandes au moteur et au socle) ; 7 corrigé, c'était le produit (6375f0e287). Détail ci-dessous.
+
+**Déjà corrigés avant l'essai 4 (il a joué 2555fddc4)** : point 3, barre du pouce à quatre boutons (tient à 390 et à 358,
+mesure e2e ; sous 376 px seul « Appeler » garde son pictogramme) ; point 4, « Froid… » désactivé avec la raison sur un
+lead signé, ordinateur et téléphone ; L5F-243, l'aide « @ » à 12,48 px.
+
+**Fusionné depuis (essai 4)** :
+- **Bloquant 2, carte « Conception » : CORRIGÉ côté écran** (0e94eb7788). Elle tirait « retenue », la puissance et le
+  montant de `GET ventes/conception/<lead>/` (`optionAcceptee ?? livrabilite.option ?? option_retenue`,
+  `valeurs.<option>`). Sur un lead signé elle lit maintenant `server.conception.devis`, la source de la pastille :
+  « Devis signé <référence>, <kWc> », sans montant ni nom d'option (non servis). Rejoué sur la pile, lead signé + brouillon
+  plus récent : pastille « 4,26 kWc vendus », Chiffres « 4,26 kWc, 2 devis dont 1 accepté », carte « Devis signé …,
+  4,26 kWc ». **Demande au SERVEUR** : ajouter `option_acceptee` et `total_ttc` à `_devis_servi`
+  (`apps/ventes/selectors_calepinage.py:121-122`) ; la carte et les Chiffres écriront alors l'option et le montant signés.
+- **L5F-244** (64037dc34c) : le texte orange passe au jeton `text-warning-text` : 3,03 → 6,06 en clair, 11,97 en sombre.
+  `VilleCheckDialog.jsx` garde `text-warning`, non mesuré.
+- **L5F-245** (7114cab362) : la carte « Prochaine action » arrivait tard (232 → 264 px) ; 264 px réservés pour tous les
+  leads : +32 px → 0 à 1440 (0 aussi à 1280 et 1024). Non mesuré : une carte de plus de 264 px (rappel promis + attente).
+- **Lead signé : « Rappeler… »** venait de l'écran (`PanneauAction.jsx`) ; la fiche affiche le libellé servi
+  (« Confirmer la signature et la suite », 4ecbe9f2df). Le suivi dit encore « Rappeler » (`relances/ColonneSuivi.jsx:32`).
+- **L5F-246, vitesse par l'adresse : cible de 3 s NON ATTEINTE avec 150 ms de latence émulée** (b560601b5a). Cascade :
+  socle jusqu'à 3,8 s (dont `roof-tool`, 697 Ko), `auth/me` 3,9-4,0 s, morceaux de la page 4,1-7,1 s, lecture du lead
+  7,1-7,7 s, étape à 7,9 s. Le serveur ne pèse que par `auth/me` et le lead (92 et 252 ms sans latence). Changé : devis,
+  message d'étape et « Vérifier la ville » chargés à la demande : page 611 → 262 Ko gz, 213 → 183 fichiers avant
+  l'étape ; étape lisible (médiane de 3) 7,89 → 6,96 s avec latence ; 1,77 → 1,78 s sans (déjà sous la cible). Non vu au
+  navigateur : le panneau d'attente « Ouverture du devis… ». **Demandes** : au MOTEUR,
+  `pages/crm/leads/LeadDetailPage.jsx:50` et `features/crm/module.config.jsx:154` : lancer `getLead` sans attendre les
+  morceaux (il part à 6,4 s alors qu'`auth/me` finit à 4,1 s ; gain estimé jusqu'à 2 s) ; au socle (`vite.config.js`) :
+  `roof-tool` est importé statiquement par `index`, `ui`, `module.config`, `moduleRoutes`, `offlineOutbox`, `fieldOutbox`,
+  `ecouteurOuverture` (gain non mesuré).
+- **Bloquant 1, fiche ouverte depuis le suivi : CORRIGÉ** (c06db8c9af). Cause : `styles/lead/29-workspace-lw.css`
+  ~405-449 réglait les colonnes de la fiche sur la largeur de la FENÊTRE, pas sur celle du panneau ; corrigé par une
+  requête de conteneur sur `.cs-fiche`. **`origin/main` n'a PAS ce défaut** (bâti et mesuré par la lane : une colonne,
+  champ de note 573 / 539 / 684 px) : il vient de ce lot. Avant → après à 1440 / 1366 / 1920 : carte de l'étape 73 / 69 /
+  184 → 573 / 539 / 684 px de large ; fil 57 / 57 / 168 → 573 / 539 / 684 ; champ de note 0 / 0 / 98 → 212 / 469 / 322.
+  Test de mise en page ajouté à `e2e/fiche-forme.spec.js` (minimums figés aux trois largeurs) ; captures regardées en
+  clair et en sombre par la lane.
+- **Point 7, ouvrir la fiche depuis le suivi au téléphone : c'était le produit, CORRIGÉ** (6375f0e287), test Playwright à
+  390 rouge puis vert. Cause : `styles/deploy/01-base.css:238` (`button:active` rétrécit) faisait rétrécir sous le doigt
+  la zone d'appui de la ligne (`.cs-ligne__phrase::after`, `46-suivi.css:825`) : l'appui sur le nom ne faisait rien.
+  Corrigé dans `46-suivi.css` (feuille du suivi, hors de mes fichiers : à faire relire par la campagne suivi). Le même
+  couple de règles est dans `origin/main` (lu, non mesuré).
+- **Adresse du suivi recollée sur `/crm/leads?...&file=suivi`** : fermer revient au suivi (f7db3bf228, `LeadWorkspace.jsx`).
+- Non traité : au téléphone, le retour de la fiche ouverte depuis le suivi s'appelle encore « Leads »
+  (`BandeauFiche.jsx:122`) ; il ramène bien au suivi.
+- **Refusion faite dans 317636fbbf** : liste 552508a6b9, moteur 4258d8aefc, serveur 32935e69c8, main ef56b63f1e (déjà
+  dedans) ; schéma OpenAPI et empreinte CODEMAP verts.
+
+### Message précédent — tête pour essai 4 : d5f3337864
+
+**Contrôles.** Suite complète jouée sur 8d780bf886 (toutes les lanes et la refusion dedans), puis ses rouges corrigés en
+d5f3337864 et rejoués par morceaux :
+- `npx vitest run` entier sur 8d780bf886 : 1300 fichiers, 21 144 passés, 1 test rouge + 1 fichier illisible, tous deux à
+  moi et CORRIGÉS en d5f3337864 : import en double dans `W/LeadWorkspace.test.jsx` (fusion) ; `W/LeadWorkspace.prefetch.test.jsx`
+  attendait encore deux écritures pour un appel avec relance (le moteur a livré L5F-234 : un envoi). Rejoué sur d5f3337864 :
+  `src/features/crm/workspace` + `CallLogPopover` : 108 fichiers, 1525 passés, 0 échec. La suite ENTIÈRE n'a pas été
+  rejouée après ces deux corrections de tests et la règle CSS ci-dessous.
+- `npm run lint` sur d5f3337864 : 0. `node --test` (8d780bf886) : 4676 passés, 0 échec. Build : 0.
+- Playwright, 6 specs (8d780bf886) : 97 passés, 6 rouges, 2 sautés. 4 étaient dans `fiche-forme` : l'aide « @ pour
+  prévenir un collègue » arrivée avec la liste (12,48 px, une ligne de plus sous la zone de note) cassait la liste des
+  tailles et la place fixe de la note. CORRIGÉ en d5f3337864 : dans la fiche cette aide reste lue par les lecteurs d'écran mais
+  ne prend plus de ligne (décision prise seule : la maquette garde la zone de note sur une ligne). `fiche-forme` entier
+  rejoué sur d5f3337864 : **72 passés, 1 sauté, 0 rouge**. Les 2 autres : `leads-density:206` kanban (à la liste, voir point 6).
+- Gardes sur 8d780bf886, toutes rc 0 : `check_liste_page1`, `check_fetchallpages_taille_page`,
+  `check_frontend_query_params`, `check_api_shapes`, `check_routes_appelees`, `check_frontend_errors`,
+  `check_test_determinism`, `check_tests_source_regex`, `check_garde_contact`, `check_palier_seul`, `check_ancres_taches`,
+  `check_duplicats_litteraux`, `check_test_placement`, `check_forme_code`, `check_money_monodevise` ; empreinte CODEMAP
+  régénérée et verte sur d5f3337864 ; `check_openapi_schema` OK après la refusion.
+- Non joué ici : `ci_guards.py stage-names` en un passage (`check_stages.py` ne finit pas sur cette machine, ADEP21 et
+  QAH11 exigent `pwsh`) ; la suite serveur CRM.
+
+**Refusion faite** : liste 4834c8be8c (avec la PR 1832, en partant de sa résolution), main ef56b63f1e, serveur
+765fc562a5 (correction de l'option acceptée), moteur da71e2b1d5 (appel noté en une écriture). Conflits résolus :
+`components/AttachmentsPanel.jsx` (leur découpage en hooks + le titre accordé), `W/NoteComposer.jsx` (refus au choix d'un
+format + citations « @ »). `check_openapi_schema` et empreintes CODEMAP : OK. Joué après résolution : eslint des deux
+fichiers 0 ; tests `AttachmentsPanel`, `NoteComposer`, `TimelineTab` : 83 passés.
+
+**Barre du pouce à quatre boutons (L5F-241) : elle NE TENAIT PAS** : à 358 px « Appeler » sortait de l'écran (bord droit
+à 391 px), à 390 il touchait le bord. CORRIGÉ en a7e7f695ad (boutons qui rétrécissent ; sous 400 px texte de 13 px ; sous
+376 px seul « Appeler » garde son pictogramme) ; mesure e2e ajoutée à 390 et 358 (quatre boutons de 52 px dans l'écran,
+aucun texte coupé) : verte ; capture à 358 regardée.
+
+**Troisième vérificateur, tes six points (lanes J et K fusionnées ; tête 8d780bf886, suite complète EN COURS dessus)** :
+1. **« Froid… » sur un lead signé : CORRIGÉ** (5fcb3b64b2) : désactivé avec la raison dans le menu d'étape, ordinateur et
+   feuille du téléphone ; tests `StageControl` 29 passés ; captures vues par la lane.
+2. **Nom de l'option : CORRIGÉ côté écran** (2568866afb) : la fiche écrit « Puissance 7,87 kWc », sans « sans batterie » /
+   « avec batterie », tant que le serveur ne donne pas l'option. Le serveur a corrigé le chiffre (54f2e9d1f1 : option
+   acceptée). **Demande au SERVEUR** : servir `conception.devis.option` (`sans_batterie` | `avec_batterie` | null), l'option
+   dont les lignes composent `kwc` (`ventes/selectors_calepinage.py::_devis_servi`) ; je le lis alors dans
+   `ChiffresDossier.jsx` pour réécrire le nom.
+3. **L5F-210 : PAS FINIE.** La liste des canaux du journal vient de `useCanaux` (3d00d74cd6) et un canal ajouté y apparaît,
+   mais DÉSACTIVÉ : le serveur le refuse à l'écriture (400, revérifié sur la pile). **Demande au SERVEUR** :
+   « `PointContact.canal` (`apps/crm/models_satellites.py` ~142) accepte toute clé `crm.Canal` non archivée de la société :
+   retirer `choices`, valider dans `PointContactSerializer`, servir `canal_libelle` depuis le canal géré. » Je retire alors
+   la désactivation.
+4. **L5F-211 : CORRIGÉ** (1069c32044) : `relances/PanneauScriptAppel.jsx` et `relances/visiteGuidance.js` importent
+   `SEGMENTS_PRO` ; tests `relances` 819 passés.
+5. **L5F-244 au téléphone : SOUS LE SEUIL, avec un écart aux couleurs de la maquette À JUGER** (4a74e40bc5). Clair, écran
+   entier, SANS masque pour « Appeler » : 2,73 % → 2,43 % (fil ouvert : 2,61 → 2,29) pour un seuil de 2,47 %. « Appeler »
+   pèse à lui seul environ 2,2 points. Pour passer dessous, au téléphone seulement : la note épinglée s'écrit à l'encre
+   (fond et filet ambre gardés), le surtitre « PROCHAINE ACTION » passe de l'or au blanc, liseré fin sur « Appeler » (place
+   et taille inchangées). Ces deux premiers points s'écartent de la maquette : si tu préfères la maquette à la mesure, un
+   seul bloc de `107-fiche-telephone.css` (l. ~105-116) est à retirer. Sombre : panneau du suivi et « Appeler » masqués
+   (0,41 / 0,15 %) ; panneau seul masqué : 2,59 / 2,34 %.
+6. **Rouges Playwright** :
+   - `leads-density.spec.js:206` kanban (1440 et téléphone) : **PAS À MOI, rouge aussi sur la branche de la liste seule
+     (749ab398bb)**. Cause : sur une base de 1646 leads, à la fin de la lecture un lead en retard monte en tête
+     (`KanbanView.jsx:154-156, 388`), l'ancien premier sort des cartes montées (`551-554`) et le test mesure un nœud
+     détaché (hauteur 0) ; la première place, elle, reste à 267 / 307 px. **Demande à la LISTE**, `e2e/leads-density.spec.js:212-219` :
+     simuler toujours `count = results.length + 1`, `next = 'page=2'` et une page 2 vide (essayé sur une copie : 5 passés).
+   - APX8 (`leads-density:749`) : passe rejoué seul (charge).
+   - `leads.spec.js` E7 (changement d'étape en liste) : instable sur trois passages dans une lane, non comparé à la base.
+Aussi : `W/ApercuFil.jsx` passe par `nombresIsoles` (b25aae53a4) ; tests « 2 sur 3 » et réponse absente de L5F-269 ajoutés
+(1390dd750e). L5F-234 : livrée par le moteur (da71e2b1d5), non rejouée par moi.
+
+### Message précédent (02/01, 06:05 UTC) — contrôles de 281d1fc293
+
+**Contrôles joués sur 281d1fc293** (liste 749ab398bb, moteur acb7bef99c, serveur 4fa448310c, main 3ce938e915) :
+- `npx vitest run` entier : **1276 fichiers, 20 742 passés, 0 échec** ; `npm run lint` 0 ; `node --test` 4675 passés,
+  0 échec ; build 0.
+- Playwright (6 specs, un navigateur) : **98 passés, 3 rouges, 2 sautés**. `fiche-forme` entier vert. APX8
+  (`leads-density:749`) passe rejoué seul (1440 et 1366). **Restent rouges, rejoués seuls, fichiers de la LISTE** :
+  `e2e/leads-density.spec.js:206` « lecture en cours … kanban … rien ne bouge à la fin », à 1440 et au téléphone
+  (la variante « liste » passe). LB33 passe cette fois.
+- Gardes jouées une par une, toutes vertes (rc 0) : `check_liste_page1`, `check_fetchallpages_taille_page`,
+  `check_frontend_query_params`, `check_api_shapes`, `check_routes_appelees`, `check_frontend_errors`,
+  `check_test_determinism`, `check_tests_source_regex`, `check_garde_contact`, `check_palier_seul`,
+  `check_ancres_taches`, `check_test_placement`, `check_forme_code`, `check_duplicats_litteraux`,
+  `check_money_monodevise`, empreintes CODEMAP, `check_openapi_schema`.
+- **Non joué ici** : `python scripts/ci_guards.py stage-names` en un passage (`check_stages.py` ne finit pas sur cette
+  machine ; ADEP21 et QAH11 exigent `pwsh`) ; la suite serveur CRM ; le comptage des requêtes à l'ouverture après fusion.
+
+**Refusion** : conflit résolu dans `features/crm/RaisonFroidDialog.jsx` (raisons proposées de la liste + refus immédiat
+d'un lead signé). Le moteur a livré L5F-245, 218 et 269 ; la liste a livré Signé → Froid et retiré son fichier de test
+non déclaré.
+
+**Restes connus, non corrigés, à juger à l'essai 4** : L5F-210 et L5F-234 (demandes au serveur plus bas) ; texte du
+journal WhatsApp (serveur) ; deux « (s) » de `PlanActiviteDialog.jsx` tenus par un test de la liste ; à 390 le panneau
+« Prochaine action » d'un lead signé grandit encore (310 → 346) ; reste de D5 dans l'infobulle (moteur) ; L5F-213.
+
+**Suite précédente, sur 2a86087df1 (avant cette refusion)** : vitest 20 710 passés, 15 rouges : 14 du générateur de
+devis (CORRIGÉS en ee53535f2f : le titre accordé des pièces jointes, composant partagé, changeait 13 instantanés et une
+attente) et `LeadsPage.gestes` Signé → Froid (la liste l'a livré depuis). Lint 0, `node --test` 4672 / 0, build 0.
+Playwright 92 passés, 8 rouges : 4 de `fiche-forme` CORRIGÉS en ff33deaff5 (`fiche-forme` entier ensuite : 70 passés,
+1 sauté) ; APX8 passe rejoué seul ; restent LB33 et `leads-density:206` kanban (1440 et téléphone), fichiers de la liste.
+Gardes : toutes vertes sauf `check_frontend_errors` (`crmSlice.js`) et `check_test_placement` (`EtatVideVueLeads`),
+tous deux hors de mes fichiers ; à relire sur la nouvelle tête.
+
+**Deux mesures de `fiche-forme` changées, à juger à l'essai** :
+- part de couleurs vives EN SOMBRE : le panneau « Prochaine action » est masqué pour la mesure. Depuis la fusion du suivi
+  (`46-suivi.css` : en sombre `--panneau-nuit: var(--accent)`), ce panneau partagé est plus clair (9,8 à 28,6 % de
+  l'écran compté « vif ») ; sa teinte n'est plus décidée par la fiche et la maquette n'a pas de version sombre. Hors
+  panneau : 0,39 à 0,55 %.
+- cibles de 44 px à 390 : les liens « Paramètres » et « Produits » ne s'affichent au téléphone que dans l'onglet Devis,
+  qui dit d'abord les champs manquants du lead d'essai : ils ne sont mesurés en e2e qu'à 1024 tactile.
+
+**Bloc du haut à 1440 sur un lead signé : CORRIGÉ** (dd4ec0ea5d) : la hauteur du panneau « Prochaine action » est
+réservée dès 1024 px (220 → 264 devient 264 ; 220 → 294 devient 294 pour un lead opposé ; e2e rouge puis vert). Limites :
+à 390 il grandit encore (310 → 346) ; le cas 294 px n'a pas de test ; lead signé sans étape non mesuré.
+
+### Message précédent (02/01, 04:30 UTC)
+
+**Tête 47eadd1b17** : verdict n° 2 traité (lanes A à D fusionnées, détail plus bas), moteur e7f81a269b, serveur
+f96652444c, main e9e648d01f refusionnés. D4 (case « Ne plus contacter » avec confirmation et « Annuler ») y est DÉJÀ
+corrigé (a5ee7bf5c6). Les contrôles complets sur cette tête ont été perdus (conteneur redémarré) : ils seront rejoués
+sur la tête de l'essai 4.
+
+**En cours, quatre lanes sur `essai-fiche-3.md`** : E : D3 (L5F-238), D5, D6 / L5F-140, pièce jointe refusée au choix ;
+F : D2 (L5F-224), D9 / L5F-216, texte du journal WhatsApp, prochaine action répétée, D8 ; G : D7, L5F-242, L5F-285,
+valeurs brutes au téléphone, cinq barres de la feuille des étapes, boutons seuls sur leur ligne, pied de la création ;
+H : L5F-245, vitesse (cascade des requêtes), D1 côté écran (L5F-260), débordements à 1440 et 1366.
+
+**Fusionné depuis (essai 3), une lane par groupe** :
+- **G, téléphone (1bd472461a)** : D7 (« Plus tard » dans sa carte) ; L5F-242 (plus aucune cible sous 44 px à 390 et à 1024
+  tactile, groupes ouverts, mesuré en e2e) ; valeurs mises en forme au repos au téléphone ; cinq barres dans la feuille des
+  étapes ; « Nouveau devis » pleine largeur et « Appliquer un plan » à côté du titre ; pied de la création avec marges,
+  interrupteur 36×20 ; chevron tourné ; « kWc » insécable. **L5F-285 pas faite par cette lane** (cause au chargement) :
+  confiée à la lane H.
+- **E, erreurs (2cad3198db)** : D3 / L5F-238 (les refus se cumulent : option `cumul` de `hooks/useServerFieldErrors.js`,
+  fichier partagé hors de la fiche) ; D5 (un champ revenu à la valeur enregistrée perd son erreur) ; D6 / L5F-140 (une seule
+  bulle pendant la panne, aucune au retour ; `useUnMessageDePanne.js`) ; pièce jointe .txt refusée au choix. Non vérifié :
+  question à la fermeture pendant une panne, captures, plafond de requêtes de L5F-140 ; la limite de 10 Mo reste refusée
+  à « Noter ». **Demande au MOTEUR (reste de D5, déduit du code)** : « `W/useLeadDraft.js` (effet REFUS_RESOLU, vers
+  l. 690) et `W/draftCore.js` (`messagesEcartes`) : quand un champ refusé revient à la valeur enregistrée alors qu'un autre
+  reste refusé, retirer son message, pour que l'infobulle de « Non enregistré » ne le nomme plus. »
+- **F, textes (60f4d6e5bb)** : D2 / L5F-224 (heures et nombres isolés dans un texte de droite à gauche, mesuré en e2e ;
+  `ApercuFil.jsx` non couvert) ; D9 / L5F-216 (dates françaises, accords écrits) ; prochaine action plus répétée dans
+  « Origine et suivi » ; « à régler par l'administrateur » une fois ; D8 (nom lisible dans la bulle) ; « Devis
+  automatique » partout dans la fiche. Aucune capture regardée par cette lane.
+  - **Demande à la LISTE (L5F-216, reste)** : `W/PlanActiviteDialog.jsx` (~96 « étape(s) », ~114 « activité(s)
+    planifiée(s) ») est tenu par `pages/crm/leads/DialoguesLead.rendu.test.jsx:112,119` (interdit pour moi) : changer ces
+    deux attentes en « 1 étape / N étapes / aucune étape » et « 1 activité planifiée / N activités planifiées / Aucune
+    activité planifiée » ; je change le composant dans la foulée. La liste dit encore « Devis auto ».
+  - **Demande au SERVEUR (n° 14)** : le texte « WhatsApp ouvert — touche … » vient de
+    `apps/crm/cadence_reperes.py` ~640-671 : écrire « Discussion ouverte — touche « {libelle} » : {prepare}. » en
+    reconnaissant l'ancien et le nouveau préfixe (`cadence_selectors.py` `_JOURNAL_PREFIXES`,
+    `cadence_views._message_ouvert_sur_touche`, `serializers_cadence.py`).
+- **H, vitesse et puissance (0267659a91)** :
+  - **Vitesse** : à l'ouverture par adresse directe, 46 requêtes hors suivi → 43 ; lecture des étapes 3 → 1, des visites
+    2 → 1. Les secondes ne sont pas comparables ici (machine partagée) ; le comptage n'a pas été refait après fusion.
+  - **L5F-285** : à 390 la carte « La fiche » ne bouge plus après le premier affichage (avant 469 → 505, e2e rouge puis
+    vert) ; le squelette du panneau d'action attend les étapes, 3 s au plus : au-delà, non garanti.
+  - **D1 / L5F-260, part écran** : l'écran ne recalcule rien ; il affiche le `kwc` de `conception.devis` seulement si ce
+    devis est l'accepté (`ChiffresDossier.jsx:35-45`). Le serveur sert maintenant l'accepté d'abord
+    (`ventes/selectors_calepinage.py:106`, commits 7a4a2544db et f35f415d1c, refusionnés) : à rejouer à l'essai 4.
+  - Lead opposé à 1366 : Énergie ne descend plus au chargement (avant 425 → 534). **Pas corrigé** : à 1440 sur un lead
+    signé, le bloc du haut grandit encore de 74 px ; les dernières lignes du « reste de la fiche » restent atteignables
+    par défilement de la colonne.
+  - **L5F-245 : PAS FAITE, demande au MOTEUR** : le trou de 1,0 à 1,5 s entre le squelette et la fiche vient de
+    `pages/crm/leads/LeadDetailPage.jsx:101-104` (interdit pour moi) : « importer `RouteFallback` depuis
+    `../../../components/RouteFallback` ; sous `if (loading)`, retourner `<RouteFallback />` ».
+- **Refusions (02/01, 08:30 UTC)** : moteur 321d893641, serveur 983c43471b, main e119d09cf1 (129 commits, dont la PR
+  1826 du suivi ; conflits `CODEMAP.md` régénéré et `jetons-crm.test.mjs` : les deux séries de tests gardées).
+  Liste inchangée (f1fef96ecc). `LeadDetailPage.jsx` et `FicheACote.jsx` ne passent toujours ni `leadsQueue` ni
+  `onNavigateLead` (L5F-218 en pleine page, L5F-269).
+
+### Message précédent (02/01, 00:45 UTC)
 
 **Tête c48502f449** (main, liste f1fef96ecc, moteur e0b78ed555, serveur 96e0f91240, L5F-205 fait). Contrôles joués dessus :
 `npx vitest run` entier : 1277 fichiers, 20 398 passés, 0 échec ; `npm run lint` 0 ; `node --test` 4660 passés, 0 échec ;
@@ -16,6 +276,66 @@ build 0. Playwright et passage complet des gardes : en cours.
 Point 6 : `check_api_shapes` et `check_liste_page1` vertes sur ma tête (e8ca58c487 et suivants).
 
 **Demandes nouvelles, hors de mes fichiers** :
+- **Contrôles finis sur c48502f449 (02/01, 01:20 UTC)** : Playwright (6 specs) : 71 passés, 6 échecs, 2 sautés. Rejoués
+  seuls : `fiche-forme` « la zone de note tient sur une ligne » (1440 et 1366) et `leads.spec.js` LB34 PASSENT (échecs
+  de charge, 2 navigateurs en parallèle pendant d'autres travaux). Restent rouges, rejoués seuls :
+  - **Liste** : `e2e/leads-density.spec.js:206` « lecture en cours … kanban : … rien ne bouge à la fin », à 1440 et au
+    téléphone : « hauteurs du premier lead » reçoit `[267, 0]` (et `[307, 0]`) au lieu d'une seule hauteur : la première
+    carte disparaît un instant à la fin de la lecture. La variante « liste » passe. Fichiers de la liste.
+  - **Liste** : LB33 (budget de temps, voir plus bas).
+  `python scripts/ci_guards.py stage-names`, dernière ligne : `- Tests runner de gardes + inverse branchement
+  (ADEP12/21) (ADEP21)  (code 1)`. Rouges de ce passage : `check_fetchallpages_taille_page` (à moi : CORRIGÉ en
+  9d9cf35b98, garde verte) ; `check_routes_appelees`, `check_forme_code`, `check_test_placement` (demandes ci-dessous) ;
+  **`check_frontend_errors` (EZ16) : `frontend/src/features/crm/store/crmSlice.js` — `chercherLeadsServeur` : catch vide,
+  l'erreur du serveur est avalée (liste ou moteur)** ; ADEP21 et QAH11 (`pwsh` absent) non jugeables ici ;
+  `check_stages.py` ne finit pas sur cette machine (arrêté à 1065 s).
+- **L5F-268 : réception FAITE dans la fiche** (lane D, 72b129a762) : `PanneauAction.jsx` montre l'étape de l'adresse
+  `?lead=&file=suivi&etape=`, ou « déjà traitée ». L'émission existe sur `origin/suivi/groupe7-pr` (b0167baa8d, non
+  fusionnée : `relances/useFicheACote.js:23`, `FicheACote.jsx:53`) ; l'ensemble n'a pas été joué bout à bout.
+- **L5F-269 : PAS FINIE, demande à la campagne SUIVI** : « nommez la réponse et le champ qui portent l'ordre de la file,
+  et faites passer `leadsQueue` / `onNavigateLead` par `FicheACote` ; la fiche coupe aujourd'hui ses flèches quand
+  `file=suivi` (`LeadWorkspace.jsx`, `FicheAdressee`), à lever alors. » En attendant : sans ordre servi, ni flèches ni J/K.
+- **L5F-210 : PAS FAITE, refus du SERVEUR prouvé** : canal créé (201), puis `POST crm/points-contact/` avec ce canal :
+  400 « n'est pas un choix valide ». Demande : « `apps/crm/models_satellites.py:142-146` fige
+  `choices=Lead.Canal.choices` pour `PointContact.canal`. Accepter les `crm.Canal` de la société comme
+  `serializers_lead.py:582` (`validate_canal`) dans `serializers_journal.py:127` ; `canal_libelle` (l. 141) doit rendre
+  le libellé géré ; migration et test. » Ensuite je reprends la branche locale `l5f-210-en-attente` (207dbb12).
+- **L5F-233, question exacte à la campagne SUIVI** (`ANALYSE-APPEL-GUIDE.md:47`) : « Confirmez-vous que, pendant un
+  appel, la fenêtre guidée avec "Fait" reste l'entrée unique, que la fiche peut ouvrir le journal existant quand aucune
+  étape n'est ouverte, et que l'étape commerciale reste avancée par le serveur, sans choix dans "Fait" ? »
+- **Lane A fusionnée (6a032bdc70)** : case « Ne plus contacter » avec confirmation et « Annuler » (une seule règle avec
+  le menu) ; `lock_version` envoyé par `CallLogPopover.jsx` et `PanneauScriptAppel.jsx` (un test par site) ; Signé → Froid :
+  le dialogue dit tout de suite le refus et quoi faire, sans raison demandée (`crm/RaisonFroidDialog.jsx`).
+  - **UN TEST ROUGE attendu tant que la LISTE n'a pas livré** : `pages/crm/leads/LeadsPage.gestes.test.jsx:1035-1038`
+    attend encore la raison pour un lead signé. À la liste : retirer cette ligne d'`it.each` et tester qu'après
+    « Ramener » on lit le refus, sans `updateLead` ; et `useDeplacementKanban.js:49-50`, `LigneLead.jsx:176-177`
+    confirment encore avant le refus (ajouter `v !== COLD_STAGE &&`).
+- **L5F-234 : PAS FAITE, cause au SERVEUR (lecture du code, pas rejouée)** : `log-interaction` existe, mais
+  `chatter_views.py:233-234` et `fiche_ecritures.py:799-806` refusent (409) tout l'envoi qui porte `relance_date` sous
+  suivi actif, alors que le PATCH reporte la touche (`fiche_ecritures.py:636-661`). Demande, `chatter_views.py:224-236` :
+  y reporter la touche comme le PATCH, accepter `objet`, publier `relance_heure`, vérifier `lock_version` avant d'écrire
+  le journal. Ensuite l'écran passe de trois envois à un.
+- **Lane B fusionnée (c1c1f7cc5d)** : la pastille de puissance dit le recalcul en cours (`PucesIdentite.jsx`, L5F-229) ;
+  L5F-211 : un seul `SEGMENTS_PRO` ; L5F-207, 208, 209 : restes retirés ; L5F-228 : champ date vide au même aspect que les
+  autres, au téléphone aussi (mesuré en e2e ; thème sombre du champ date non vérifié).
+  - Demandes : `relances/PanneauScriptAppel.jsx:153` doit importer `SEGMENTS_PRO` de `./appelGuidance` (suivi) ;
+    `pages/crm/leads/LeadDetailPage.jsx:23` : commentaire `LeadForm` à remplacer par `LeadWorkspace` (moteur).
+- **L5F-287, joué sur la pile (environ 1120 leads)** : *recherche sans résultat* : 34 saisies (nom, société, e-mail,
+  téléphone), la recherche globale trouve tout. **Défaut confirmé, à la LISTE** : liste ouverte, lead créé hors de
+  l'onglet puis cherché : l'écran dit « Aucun lead actif ne correspond », il apparaît après rechargement
+  (`LeadsPage.jsx:172-175` ne relit pas la liste ; la relire au retour sur l'onglet ou avant d'affirmer « aucun »). Rien
+  ne prouve que ce soit le cas observé à l'origine. *Plantage au téléphone* : NON reproduit à 390×844 (vues, 5 ouvertures
+  de fiche au toucher, 10 allers-retours, défilement, erreurs 500, coupure réseau) : aucune exception. Safari/iOS non essayé.
+- **Lane C fusionnée (014a629724)** : L5F-243 : tailles et graisses ramenées à la liste permise (12, 13, 14, 16, 18,
+  20, 24 px ; 400 et 600, 700 dans les ronds ; TACHES.md l. 856-857), mesuré dans le navigateur aux trois tailles (avant :
+  11,52, 12,8, 13,6, 22 px et graisses 500, 700). `14-chatter.css` est partagé : les autres écrans qui l'utilisent changent
+  un peu aussi. L5F-244 : contour de la note de 1:1 à 3,19 (clair) et 3,52 (sombre). **Réserve sur la part de couleurs
+  vives** : la mesure retenue (saturation et valeur ≥ 0,4, hors barre de l'application) donne 0,17 à 0,59 % pour un seuil
+  de 2,23 %, mais au téléphone le test masque « Appeler » ; écran entier : 2,9 % (clair) et 3,1 % (sombre) contre 2,47 %
+  pour la maquette par la même méthode. La méthode d'origine des 2,23 % n'est consignée nulle part : à trancher à l'essai.
+  Non vérifié : typographie des dialogues Perdu, Signé et envoi de devis.
+- **Refusions (02/01, 02:40 UTC)** : moteur e7f81a269b, serveur f96652444c, main e9e648d01f (conflits `CODEMAP.md` et
+  `openapi-schema.yml` régénérés par leurs scripts).
 - **Moteur, L5F-218** : en pleine page, `pages/crm/leads/LeadDetailPage.jsx:141-149` ne passe ni `leadsQueue` ni
   `onNavigateLead` à la fiche : pas de flèches précédent / suivant. Fichier interdit pour moi.
 - **Liste** : `frontend/src/pages/crm/leads/views/EtatVideVueLeads.test.jsx` (arrivé avec f1fef96ecc) est un fichier de

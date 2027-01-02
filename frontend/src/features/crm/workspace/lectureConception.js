@@ -1,5 +1,6 @@
 import { formatNumber } from '../../../lib/format'
 import { devisRetenu } from '../stages'
+import { indiqueRecalcul } from './useConceptionLead'
 
 const CLE_OPTION = { sans_batterie: 'sans', avec_batterie: 'avec' }
 
@@ -7,6 +8,18 @@ const CLE_OPTION = { sans_batterie: 'sans', avec_batterie: 'avec' }
 export const optionAcceptee = (server) => {
   const devis = devisRetenu(server)
   return (devis?.statut === 'accepte' && CLE_OPTION[devis.option_acceptee]) || null
+}
+
+/** Lead signé : le devis accepté tel que la pastille le lit (`conception.devis` servi : `{id, reference, statut,
+    kwc}`, plus `total_ttc` du même devis dans `devis[]`, la puissance de l'option acceptée), `{}` s'il est signé sans que la fiche le serve encore, sinon null. La
+    carte « Conception » ne lit alors que cela : ni la conception recalculée depuis, ni un brouillon plus récent. */
+export const devisSigne = (server) => {
+  const servi = server?.conception?.devis
+  const retenu = devisRetenu(server)
+  if (servi?.statut !== 'accepte') return retenu?.statut === 'accepte' ? {} : null
+  // Le montant signé : celui du MÊME devis dans `devis[]` (il suit l'option acceptée), jamais celui d'un autre.
+  const lui = (server?.devis || []).find((d) => d.id === servi.id)
+  return lui?.total_ttc != null ? { ...servi, total_ttc: lui.total_ttc } : servi
 }
 
 // L5F-202 — ce que la fiche dit de la conception 3D d'un lead, lu sur la seule
@@ -32,8 +45,12 @@ export default function lireConception(server) {
   // R2-11 — « vendus » ne se dit que d'un devis ACCEPTÉ ; un devis en
   // brouillon / envoyé / refusé / expiré donne des kWc « devisés » ; sans devis
   // (clé `conception.devis` nulle ou absente) c'est la puissance « conçue ».
+  // L5F-284 — le devis qui compte est celui que le serveur marque `retenu`. Si la conception sert un AUTRE devis
+  // (le plus récent : un brouillon fait après la signature), la pastille ne parle pas de lui : elle dit la puissance conçue.
+  const retenu = devisRetenu(server)
   const conceptionDevis = (conception?.devis && typeof conception.devis === 'object'
-    && conception.devis.id != null) ? conception.devis : null
+    && conception.devis.id != null && (!retenu || String(retenu.id) === String(conception.devis.id)))
+    ? conception.devis : null
   // ACAL2021 (lot 25) — le kWc affiché est celui de la CONCEPTION. Un devis
   // accepté sert SA puissance (`devis.kwc`) : « vendus » seulement si elle est
   // celle de la conception (au centième affiché) ; sinon le kWc reste « conçus »
@@ -64,5 +81,7 @@ export default function lireConception(server) {
   return {
     conceptionImage, conceptionCalepinage, showConception,
     conceptionLibelle, besoinEstime, kwcTexte,
+    // Recalcul après un changement (facture…) : le chiffre affiché date d'avant ; à dire à côté de la pastille.
+    enRecalcul: indiqueRecalcul(conception),
   }
 }

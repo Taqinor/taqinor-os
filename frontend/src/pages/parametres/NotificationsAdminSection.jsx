@@ -1,3 +1,4 @@
+import { useIsAdmin } from '../../hooks/useHasPermission'
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, Send, CheckCircle2, XCircle } from 'lucide-react'
 import notificationsApi from '../../api/notificationsApi'
@@ -10,6 +11,9 @@ import { SectionTitle } from './peComponents'
 import toutesLesPages from './toutesLesPages'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirmDialog } from '../../ui/confirm'
+import useBrouillonGarde from './useBrouillonGarde'
+import { useResultatEnregistrement } from './enregistrement'
+import { EtatEnregistrement, PhraseLectureSeule } from './SectionEnregistrement'
 
 /* ============================================================================
    WIR154 — Administration Notifications (Paramètres > Notifications). Quatre
@@ -45,6 +49,7 @@ const ROLES = [
 ]
 
 function RoutingRulesPanel() {
+  const estAdmin = useIsAdmin()
   const { confirmDelete } = useConfirmDialog()
   const [rules, setRules] = useState([])
   const [loading, setLoading] = useState(true)
@@ -115,15 +120,15 @@ function RoutingRulesPanel() {
             </SelectContent>
           </Select>
         </div>
-        <Button type="button" onClick={creer}><Plus className="size-4" /> Ajouter</Button>
+        {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Ajouter</Button>}
       </div>
       {loading ? <Spinner /> : rules.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucune règle définie.</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {rules.map((r) => (
-            <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span className="flex items-center gap-2">
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <span className="flex flex-wrap items-center gap-2">
                 <Badge tone="info">{r.event_label || r.event_type}</Badge>
                 <span className="text-muted-foreground">→ {r.target_role_label || r.target_role || `#${r.target_user}`}</span>
                 {!r.enabled && <Badge tone="neutral">désactivée</Badge>}
@@ -142,12 +147,15 @@ function RoutingRulesPanel() {
 }
 
 function CalendrierPanel() {
+  const estAdmin = useIsAdmin()
   const { confirmDelete } = useConfirmDialog()
   const [wh, setWh] = useState(null)
   const [holidays, setHolidays] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [holForm, setHolForm] = useState({ date: '', nom: '', recurrent_annuel: false })
+  const recaler = useBrouillonGarde(wh)
+  const { resultat, reussir, echouer } = useResultatEnregistrement(wh)
 
   const load = () => {
     setLoading(true)
@@ -155,6 +163,7 @@ function CalendrierPanel() {
       .then(([w, jours]) => {
         setWh(versEcran(w.data))
         setHolidays(jours)
+        recaler()
       })
       .catch((err) => toastErreurNonAffichee(err, 'Chargement du calendrier impossible.'))
       .finally(() => setLoading(false))
@@ -174,8 +183,9 @@ function CalendrierPanel() {
         working_days: joursVersMasque(wh.working_days), hours_per_day: wh.hours_per_day,
       })
       setWh(versEcran(r.data))
-      toast.success('Calendrier ouvré enregistré.')
-    } catch (e) { toastErreurNonAffichee(e, 'Enregistrement impossible (réservé admin ?).') }
+      recaler()
+      reussir()
+    } catch (e) { echouer(e) }
     finally { setSaving(false) }
   }
   const ajouterFerie = async () => {
@@ -207,13 +217,14 @@ function CalendrierPanel() {
           </label>
         ))}
       </div>
-      <div className="mb-3 flex items-end gap-2">
+      <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
           <Label>Heures par jour</Label>
           <Input type="number" step="any" value={wh.hours_per_day ?? ''}
                  onChange={(e) => setWh((w) => ({ ...w, hours_per_day: e.target.value }))} />
         </div>
-        <Button type="button" onClick={saveWh} disabled={saving}>Enregistrer le calendrier</Button>
+        {estAdmin && <Button type="button" onClick={saveWh} disabled={saving}>Enregistrer le calendrier</Button>}
+        <EtatEnregistrement resultat={resultat} />
       </div>
 
       <h4 className="mb-1 mt-3 text-sm font-semibold">Jours fériés</h4>
@@ -233,7 +244,7 @@ function CalendrierPanel() {
                   onCheckedChange={(v) => setHolForm((f) => ({ ...f, recurrent_annuel: !!v }))} />
           Récurrent
         </label>
-        <Button type="button" onClick={ajouterFerie}><Plus className="size-4" /> Ajouter</Button>
+        {estAdmin && <Button type="button" onClick={ajouterFerie}><Plus className="size-4" /> Ajouter</Button>}
       </div>
       {/* CAD42 — « Récurrent » figerait une fête lunaire sur la même date
           grégorienne, pour toujours. On avertit à la SAISIE plutôt que de
@@ -254,7 +265,7 @@ function CalendrierPanel() {
       {holidays.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {holidays.map((h) => (
-            <li key={h.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+            <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
               <span>{h.date} — {h.nom}{h.recurrent_annuel ? ' (récurrent)' : ''}</span>
               <IconButton size="md" variant="ghost" label="Supprimer"
                           className="text-destructive hover:text-destructive"
@@ -270,6 +281,7 @@ function CalendrierPanel() {
 }
 
 function AnnoncesPanel() {
+  const estAdmin = useIsAdmin()
   const { confirmDelete } = useConfirmDialog()
   const [annonces, setAnnonces] = useState([])
   const [loading, setLoading] = useState(true)
@@ -316,7 +328,7 @@ function AnnoncesPanel() {
           <Input value={form.titre}
                  onChange={(e) => setForm((f) => ({ ...f, titre: e.target.value }))} />
         </div>
-        <div className="flex-1">
+        <div className="min-w-[10rem] flex-1">
           <Label>Message</Label>
           <Input value={form.corps}
                  onChange={(e) => setForm((f) => ({ ...f, corps: e.target.value }))} />
@@ -326,15 +338,15 @@ function AnnoncesPanel() {
                   onCheckedChange={(v) => setForm((f) => ({ ...f, lecture_obligatoire: !!v }))} />
           Lecture obligatoire
         </label>
-        <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>
+        {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
       </div>
       {loading ? <Spinner /> : annonces.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucune annonce.</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {annonces.map((a) => (
-            <li key={a.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span className="flex items-center gap-2">
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <span className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{a.titre}</span>
                 <Badge tone={a.publiee ? 'success' : 'neutral'}>{a.publiee ? 'Publiée' : 'Brouillon'}</Badge>
                 {a.lecture_obligatoire && <Badge tone="warning">Lecture obligatoire</Badge>}
@@ -360,6 +372,7 @@ function AnnoncesPanel() {
 }
 
 function WhatsAppTemplatesPanel() {
+  const estAdmin = useIsAdmin()
   const { confirmDelete } = useConfirmDialog()
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(true)
@@ -413,20 +426,20 @@ function WhatsAppTemplatesPanel() {
           <Input value={form.name}
                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
         </div>
-        <div className="flex-1">
+        <div className="min-w-[10rem] flex-1">
           <Label>Corps (FR)</Label>
           <Input value={form.body_fr}
                  onChange={(e) => setForm((f) => ({ ...f, body_fr: e.target.value }))} />
         </div>
-        <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>
+        {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
       </div>
       {loading ? <Spinner /> : templates.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucun gabarit.</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {templates.map((t) => (
-            <li key={t.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span className="flex items-center gap-2">
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <span className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{t.name}</span>
                 <Badge tone="info">{t.statut_approbation_label || t.statut_approbation}</Badge>
               </span>
@@ -461,12 +474,16 @@ function WhatsAppTemplatesPanel() {
 }
 
 export default function NotificationsAdminSection() {
+  const estAdmin = useIsAdmin() // TP-42 — écritures `IsAdminRole` côté serveur
   return (
     <div>
+      {!estAdmin && <PhraseLectureSeule />}
+      <fieldset disabled={!estAdmin} className="contents">
       <RoutingRulesPanel />
       <CalendrierPanel />
       <AnnoncesPanel />
       <WhatsAppTemplatesPanel />
+      </fieldset>
     </div>
   )
 }

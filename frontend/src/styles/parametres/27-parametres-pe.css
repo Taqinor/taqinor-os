@@ -224,3 +224,42 @@
 }
 .header-lang-code { font-size: 0.7rem; font-weight: 600; line-height: 1; }
 
+
+/* TP-61 — au doigt, la règle globale des 44 px étirait les interrupteurs et les
+   cases (ovales). Dans les Paramètres (fenêtres comprises), ils gardent leur
+   forme ; la zone tactile reste grande grâce au pseudo-élément invisible. */
+@media (pointer: coarse) {
+  body:has(.pe-settings-sidebar) :is([role="switch"], [role="checkbox"], [role="radio"]) {
+    min-height: 0;
+    position: relative;
+  }
+  body:has(.pe-settings-sidebar) :is([role="switch"], [role="checkbox"], [role="radio"])::after {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
+
+/* Grands tableaux : ils défilent dans leur cadre, les titres et la première
+   colonne restent en vue. */
+.pe-grand-tableau {
+  max-height: 70vh;
+  overflow: auto;
+}
+.pe-grand-tableau thead th {
+  position: sticky;
+  top: 0;
+  z-index: calc(var(--z-base) + 2);
+  background: var(--muted);
+}
+.pe-grand-tableau tbody td:first-child {
+  position: sticky;
+  z-index: calc(var(--z-base) + 1);
+  background: var(--card);
+}
+.pe-grand-tableau :is(th, td):first-child {
+  left: 0;
+}
+.pe-grand-tableau thead th:first-child {
+  z-index: calc(var(--z-base) + 3);
+}

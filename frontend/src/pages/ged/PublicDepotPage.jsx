@@ -2,130 +2,143 @@
  * XGED7 — Page PUBLIQUE de DÉPÔT de fichier (upload-request, sans login).
  *
  * Route /ged/depot/:token (hors coquille authentifiée) : la destination d'un
- * lien de dépôt tokenisé (imprévisible, expirant, à quota). Le déposant voit le
- * message d'instruction + le quota restant, dépose un fichier, jamais le contenu
- * déjà présent dans le dossier cible. Sans jeton valide : message honnête.
+ * lien de dépôt tokenisé (imprévisible, expirant, à quota). DT-19 — le déposant
+ * lit qui demande, quels formats et quelle taille ; un fichier refusé l'est
+ * AVANT l'envoi, avec la raison, une fois. Il ne voit jamais le contenu déjà
+ * présent dans le dossier cible. Sans jeton valide : message honnête.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import gedApi from '../../api/gedApi'
-import { Button } from '../../ui'
+import SuiviEnvois from '../../components/SuiviEnvois'
+import useEnvois from '../../hooks/useEnvois'
+import { Button, Input } from '../../ui'
 import { errMessage } from '../../features/ged/advanced/shared.js'
-import NoIndex from '../../components/NoIndex'
+import { formatDate } from '../../lib/format'
+import PagePublique, { Carte, PanneReseau } from './PagePublique'
+import { estPanne } from './panneReseau'
 
-// VX202 — throttle CLIENT de re-soumission (défense en profondeur ; le vrai
-// rate-limit vit côté nginx, backend/nginx/nginx.conf) : un échec ne doit pas
-// permettre un ré-essai en rafale immédiat.
-const THROTTLE_MS = 4000
+const NOMS = {
+  'application/pdf': ['PDF', /\.pdf$/i], 'image/png': ['PNG', /\.png$/i],
+  'image/jpeg': ['JPEG', /\.jpe?g$/i], 'image/webp': ['WebP', /\.webp$/i],
+}
+const nomsDesFormats = (formats) => (formats ?? []).map((f) => NOMS[f]?.[0] ?? f).join(', ')
+const tailleLisible = (octets) => (octets >= 1048576
+  ? `${Math.floor(octets / 1048576)} Mo` : `${Math.max(1, Math.floor(octets / 1024))} Ko`)
+
+/** Raison du refus, ou null. Un téléphone ne dit pas toujours le type : on lit
+    alors l'extension. */
+function raisonDuRefus(file, { formats, taille_max_octets: max } = {}) {
+  if (formats?.length) {
+    const connu = file.type ? formats.includes(file.type) : formats.some((f) => NOMS[f]?.[1].test(file.name))
+    if (!connu) return `« ${file.name} » n'est pas accepté. Envoyez un fichier ${nomsDesFormats(formats)}.`
+  }
+  if (typeof max === 'number' && file.size > max) {
+    return `« ${file.name} » est trop lourd (${tailleLisible(file.size)}). La limite est de ${tailleLisible(max)}.`
+  }
+  return null
+}
+
+function Consignes({ info }) {
+  const reste = info.quota_fichiers_restant
+  return (
+    <div className="grid gap-1 text-sm text-muted-foreground">
+      {info.formats?.length > 0 && (
+        <p id="ged-depot-regles">{nomsDesFormats(info.formats)}, {tailleLisible(info.taille_max_octets)} au plus.</p>
+      )}
+      {typeof reste === 'number' && <p>Fichiers encore acceptés : {reste}</p>}
+      {info.expires_at && <p>Ce lien marche jusqu'au {formatDate(info.expires_at, { long: true })}.</p>}
+    </div>
+  )
+}
+
+function Formulaire({ token, info }) {
+  const [fichiers, setFichiers] = useState([])
+  const [refus, setRefus] = useState([])
+  const [nom, setNom] = useState('')
+  const [email, setEmail] = useState('')
+  const envoyerUn = useCallback((file, _avancement, qui) => gedApi.deposerPublique(token, { file, ...qui }), [token])
+  const envois = useEnvois(envoyerUn)
+  const arrives = envois.lignes.filter((l) => l.etat === 'fait').length
+
+  const choisir = (e) => {
+    const choisis = [...e.target.files].map((file) => ({ file, error: raisonDuRefus(file, info) }))
+    setRefus(choisis.filter((c) => c.error))
+    setFichiers(choisis.filter((c) => !c.error).map((c) => c.file))
+    e.target.value = ''
+  }
+  const envoyer = (e) => {
+    e.preventDefault()
+    if (!fichiers.length || envois.enCours) return
+    envois.ajouter(fichiers, { contexte: { nom: nom.trim(), email: email.trim() }, refus })
+    setFichiers([])
+    setRefus([])
+  }
+  return (
+    <>
+      <form onSubmit={envoyer} noValidate className="grid gap-3">
+        <div className="grid gap-1">
+          <label className="form-label" htmlFor="ged-depot-file">Fichier</label>
+          <input id="ged-depot-file" type="file" multiple className="form-control"
+            accept={info.formats?.join(',')} aria-describedby="ged-depot-regles"
+            disabled={envois.enCours} onChange={choisir} />
+          <Consignes info={info} />
+        </div>
+        {refus.map((r) => <p key={r.file.name} role="alert" className="page-error">{r.error}</p>)}
+        {fichiers.length > 0 && <p className="break-words text-sm">Prêt à partir : {fichiers.map((f) => f.name).join(', ')}</p>}
+        <div className="grid gap-1">
+          <label className="form-label" htmlFor="ged-depot-nom">Votre nom (optionnel)</label>
+          <Input id="ged-depot-nom" value={nom} onChange={(e) => setNom(e.target.value)} />
+        </div>
+        <div className="grid gap-1">
+          <label className="form-label" htmlFor="ged-depot-email">Votre email (optionnel)</label>
+          <Input id="ged-depot-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <Button type="submit" size="lg" disabled={!fichiers.length || envois.enCours}>
+          {envois.enCours && 'Envoi…'}
+          {!envois.enCours && (fichiers.length > 1 ? `Envoyer les ${fichiers.length} fichiers` : 'Envoyer le fichier')}
+        </Button>
+      </form>
+      <SuiviEnvois envois={envois} />
+      {arrives > 0 && !envois.enCours && (
+        <p role="status" className="font-medium">
+          Merci ! {arrives > 1 ? `Vos ${arrives} fichiers ont bien été déposés.` : 'Votre fichier a bien été déposé.'}
+        </p>
+      )}
+    </>
+  )
+}
 
 export default function PublicDepotPage() {
   const { token } = useParams()
-  const [status, setStatus] = useState('loading') // loading | valid | invalid | done
+  const [status, setStatus] = useState('loading') // loading | panne | valid | invalid
   const [info, setInfo] = useState(null)
   const [error, setError] = useState(null)
-  const [file, setFile] = useState(null)
-  const [nom, setNom] = useState('')
-  const [email, setEmail] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [throttled, setThrottled] = useState(false)
-  const fileRef = useRef(null)
 
-  useEffect(() => {
-    let alive = true
-    gedApi.getDepotPublic(token)
-      .then((res) => {
-        if (!alive) return
-        setInfo(res.data || {})
-        setStatus('valid')
-      })
-      .catch((err) => {
-        if (!alive) return
-        setError(errMessage(err, 'Ce lien de dépôt est introuvable ou a expiré.'))
-        setStatus('invalid')
-      })
-    return () => { alive = false }
-  }, [token])
+  const lire = useCallback(() => gedApi.getDepotPublic(token)
+    .then((res) => { setInfo(res.data || {}); setStatus('valid') })
+    .catch((err) => {
+      if (estPanne(err)) { setStatus('panne'); return }
+      setError(errMessage(err, 'Ce lien de dépôt est introuvable ou a expiré.'))
+      setStatus('invalid')
+    }), [token])
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (throttled) return
-    if (!file) { setError('Choisissez un fichier à déposer.'); return }
-    setError(null)
-    setSubmitting(true)
-    setThrottled(true)
-    setTimeout(() => setThrottled(false), THROTTLE_MS)
-    try {
-      await gedApi.deposerPublique(token, { file, nom: nom.trim(), email: email.trim() })
-      setStatus('done')
-    } catch (err) {
-      setError(errMessage(err, 'Le dépôt a échoué — réessayez ou contactez-nous.'))
-      if (err?.response?.status === 410 || err?.response?.status === 404) {
-        setStatus('invalid')
-      }
-    } finally {
-      setSubmitting(false)
-    }
-  }
+  useEffect(() => { lire() }, [lire])
 
+  const titre = info?.societe && status === 'valid'
+    ? `${info.societe} vous demande un document` : 'Déposer un document'
   return (
-    <div className="ui-root page" style={{ maxWidth: 520, margin: '40px auto', padding: '0 16px' }}>
-      <NoIndex />
-      <h2>Déposer un document</h2>
-
+    <PagePublique titre={titre} telephone={info?.telephone}>
       {status === 'loading' && <p role="status">Chargement…</p>}
+      {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); lire() }} />}
       {status === 'invalid' && <p role="alert" className="page-error">{error}</p>}
-      {status === 'done' && (
-        <p role="status">
-          Merci ! Votre fichier a bien été déposé. Vous pouvez fermer cette page.
-        </p>
-      )}
-
       {status === 'valid' && (
-        <form onSubmit={handleSubmit} noValidate style={{ marginTop: 16 }}>
-          {info?.message && <p>{info.message}</p>}
-          {typeof info?.quota_fichiers_restant === 'number' && (
-            <p className="text-sm text-muted-foreground">
-              Fichiers encore acceptés : {info.quota_fichiers_restant}
-            </p>
-          )}
-          <div style={{ marginBottom: 12 }}>
-            <label className="form-label" htmlFor="ged-depot-file">Fichier</label>
-            <input
-              id="ged-depot-file"
-              ref={fileRef}
-              type="file"
-              className="form-control"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
-            />
-          </div>
-          <div style={{ marginBottom: 12 }}>
-            <label className="form-label" htmlFor="ged-depot-nom">Votre nom (optionnel)</label>
-            <input
-              id="ged-depot-nom"
-              className="form-control"
-              value={nom}
-              onChange={(e) => setNom(e.target.value)}
-            />
-          </div>
-          <div style={{ marginBottom: 12 }}>
-            <label className="form-label" htmlFor="ged-depot-email">Votre email (optionnel)</label>
-            <input
-              id="ged-depot-email"
-              type="email"
-              className="form-control"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-          {error && <p role="alert" className="page-error">{error}</p>}
-          <Button type="submit" disabled={submitting || !file || throttled}>
-            {submitting ? 'Dépôt…' : 'Déposer'}
-          </Button>
-          {throttled && !submitting && (
-            <p className="text-sm text-muted-foreground">Veuillez patienter avant de réessayer.</p>
-          )}
-        </form>
+        <Carte>
+          {info.envoye_par && info.envoye_par !== info.societe && <p className="text-sm">De la part de {info.envoye_par}.</p>}
+          {info.message && <p>{info.message}</p>}
+          <Formulaire token={token} info={info} />
+        </Carte>
       )}
-    </div>
+    </PagePublique>
   )
 }

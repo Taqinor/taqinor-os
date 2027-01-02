@@ -62,15 +62,17 @@ const recordsApi = {
   // ── Pièces jointes ──
   getAttachments: (model, id, extra) =>
     api.get('/records/attachments/', { params: { model, id, ...extra } }),
-  uploadAttachment: (model, id, file, phase) => {
+  uploadAttachment: (model, id, file, phase, options) => {
     const fd = new FormData()
     fd.append('model', model)
     fd.append('id', id)
     fd.append('file', file)
     if (phase) fd.append('phase', phase)
-    return api.post('/records/attachments/', fd)
+    return api.post('/records/attachments/', fd, options)
   },
   deleteAttachment: (id) => api.delete(`/records/attachments/${id}/`),
+  // DT-08 — remet sur sa fiche une pièce retirée d'un lead ou d'un client.
+  restaurerAttachment: (id) => api.post(`/records/attachments/${id}/restaurer/`),
   // N5/L5 — re-tague la phase (avant/pendant/après) sans ré-uploader.
   setAttachmentPhase: (id, phase) =>
     api.patch(`/records/attachments/${id}/phase/`, { phase }),

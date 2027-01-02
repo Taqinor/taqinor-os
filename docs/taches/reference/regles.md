@@ -436,6 +436,8 @@ sans motif d'À revoir (§4.2) ; `exclure` retirés.
    - `retard` : `jour_prevu` ∈ [J − 7, J − 1] ;
    - `echeance_passee` : `echeance` ∈ [J − 7, J − 1] ;
    - `echeance_proche` : `echeance` ∈ ]J, J + 2 jours travaillés] ∧ (`jour_prevu` nul ∨ `jour_prevu` > `echeance`).
+   TT-54 : aucune raison le jour où la tâche a été posée à un jour futur (geste annulable du jour non annulé,
+   `selectors.journee.reportees_ce_jour`) ; elle est de nouveau signalée les jours suivants.
    Trié par (rang de la raison, `cle_tri`). TOUJOURS montré en tête, même au-delà de N (IR21).
 3. **Tour des projets** (A18-M1) sur les autres candidates à `jour_prevu` nul (une tâche prévue plus tard n'est pas
    proposée) : file de chaque projet triée par (`rang_projet`, `id`) ; projets triés par (−`priorite`, `rang`, `id`) ;
@@ -548,7 +550,8 @@ tâches qu'une pause posée maintenant laisserait dans la journée.
 
 Activité ERP (`activites_ouvertes_pour`, si `erp_dans_journee`) : due J → `journee` ; due < J → `a_decider` motif
 `activite_passee`. `obligations` (`FamilleObligation` : `visite`, `pose`, `intervention`, `touches`) : chacune une fois,
-famille en échec absente. Cocher une activité = `POST records/activities/{id}/done/` (close dans l'ERP, sans
+famille en échec absente. TT-73 : l'activité AUTOMATIQUE (`auto_relance`) d'un lead compté dans « Suivi des relances »
+n'est pas montrée en plus (`activites_de_la_journee`), sauf si elle est au plan ou si le suivi est illisible. Cocher une activité = `POST records/activities/{id}/done/` (close dans l'ERP, sans
 `geste_id`). « Lier une tâche » (`taches/lier-activite/`) crée une tâche à `activite_origine` et laisse l'activité ouverte
 (invariant 30).
 
@@ -993,6 +996,8 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
 | `revue_semaine` | `heure_soir`, jour `revue_semaine` (« auto » = dernier jour travaillé de la semaine) | à la place du bilan, jamais en plus | `TACHES_BILAN_SOIR` |
 
 - **Dû** (`due(type, maintenant, prefs, fenetre)`) : tick du balayage dans [heure, heure + 15 min).
+- **Ramadan** (D-ATCH-10) : pendant la période saisie par la société, une heure hors de la fenêtre des messages
+  est ramenée au bord, dans [début, fin − 15 min] (`heure_effective`) ; hors période, l'heure dite.
 - **Le droit, relu à chaque passage** (`views/base.a_le_droit`, LA garde du module) : un compte sans `taches_voir`
   ne reçoit ni sollicitation ni rappel ; ses rappels dus ne partent pas et deviennent `manque` après 2 h ; la
   nuit ne lui sert ni carte ni révélation.

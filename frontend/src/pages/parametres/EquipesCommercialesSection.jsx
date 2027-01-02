@@ -2,7 +2,7 @@
 // dashboard « Mes équipes » (pipeline/CA agrégés par équipe). Autonome : gère
 // son propre chargement, la liste des membres assignables lui est passée par
 // le parent (déjà chargée pour le reste de l'onglet Leads).
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import useEquipesAdmin from './useEquipesAdmin'
 import { Plus, Trash2, Archive, ArchiveRestore } from 'lucide-react'
 import EquipesAdminPanel from './EquipesAdminPanel'
@@ -11,11 +11,30 @@ import crmApi from '../../api/crmApi'
 import { useConfirmDialog } from '../../ui/confirm'
 import toutesLesPages from './toutesLesPages'
 import { apiErrorMessage } from '../../lib/apiError'
+import useDroitsReglages from './useDroitsReglages'
 
 export default function EquipesCommercialesSection({ assignables = [] }) {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
   const { confirmDelete: confirmerSuppression } = useConfirmDialog()
   const { equipes, setEquipes, loading, setLoading, error, setError, newNom, setNewNom, busyId, setBusyId } = useEquipesAdmin()
+
+  // TP-42 — l'équipe s'écrit par l'administrateur seul ; les réglages
+  // d'attribution aussi par son responsable (ou celui de son département, que
+  // le serveur nomme dans `equipes_reglables`), avec l'écriture du CRM.
+  const { auth, admin, reglages } = useDroitsReglages()
+  const [reglables, setReglables] = useState([])
+  const demanderReglables = !!auth && !admin
+  useEffect(() => {
+    if (!demanderReglables) return
+    Promise.resolve()
+      .then(() => crmApi.getDispatch())
+      .then((r) => setReglables((r?.data?.equipes_reglables ?? []).map((e) => e.id)))
+      .catch(() => setReglables([]))
+  }, [demanderReglables])
+  const peutRegler = (equipe) => !auth
+    || (((auth.permissions || []).includes('crm_modifier') || !auth.role_nom)
+      && (admin || (!!auth.user?.id && equipe.responsable === auth.user.id)
+        || reglables.includes(equipe.id)))
 
   const load = () => {
     setLoading(true)
@@ -132,9 +151,12 @@ export default function EquipesCommercialesSection({ assignables = [] }) {
       onRename={renameEquipe} onArchive={archiveEquipe} onDelete={delEquipe}
       onSetChef={toggleResponsable} onToggleMembre={toggleMembre}
       onToggleRecoitLeads={toggleRecoitLeads}
+      lectureSeule={!admin}
+      direLectureSeule={!admin && reglages}
       renderExtra={(eq) => (
         <ReglesAttributionEditor equipe={eq} assignables={assignables}
-                                 busy={busyId === eq.id} onSaveReglages={saveReglage} />
+                                 busy={busyId === eq.id} onSaveReglages={saveReglage}
+                                 lectureSeule={!peutRegler(eq)} />
       )}
       newNom={newNom} setNewNom={setNewNom} onAdd={addEquipe} />
   )

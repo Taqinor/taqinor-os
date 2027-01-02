@@ -779,3 +779,63 @@ def cgv_mode_societe(company, mode):
         return variante
     puces = cgv_bullets_societe(company)
     return {'bullets': puces} if puces else None
+
+
+def derniere_modification_par_onglet(company):
+    """TP-46 — ``{onglet: {'qui', 'timestamp'}}`` : la dernière modification
+    de chaque écran des Paramètres, en UNE requête. Un écran sans trace est
+    absent."""
+    from .journal_lisible import nom_de, onglet_de
+    from .models_audit import SettingsAuditLog
+
+    lignes = (SettingsAuditLog.objects.filter(company=company)
+              .select_related('user')
+              .order_by('section', 'field', '-timestamp', '-id')
+              .distinct('section', 'field'))
+    dernieres = {}
+    for ligne in lignes:
+        onglet = onglet_de(ligne.section, ligne.field)
+        connue = dernieres.get(onglet)
+        if onglet and (connue is None or ligne.timestamp > connue.timestamp):
+            dernieres[onglet] = ligne
+    return {onglet: {'qui': nom_de(ligne.user), 'timestamp': ligne.timestamp}
+            for onglet, ligne in dernieres.items()}
+
+
+# ── TP-28 — « Il reste à régler » ───────────────────────────────────────────
+#: (clé, champ du profil, libellé, raison, identifiant du champ à l'écran).
+#: Les quatre premières lignes de raison reprennent les mentions que
+#: ``Facture.mentions_manquantes`` exige ; les autres disent ce que la facture
+#: imprime quand le réglage est rempli.
+_MENTION = "Mention obligatoire sur vos factures."
+_REGLAGES_DES_DOCUMENTS = (
+    ("nom", "nom", "Nom de la société", _MENTION, "pe-nom"),
+    ("ice", "ice", "ICE", _MENTION, "pe-ice"),
+    ("identifiant_fiscal", "identifiant_fiscal", "Identifiant fiscal (IF)",
+     _MENTION, "pe-if"),
+    ("rc", "rc", "Registre de commerce (RC)", _MENTION, "pe-rc"),
+    ("adresse", "adresse", "Adresse",
+     "Sans elle, vos factures partent sans votre adresse.", "pe-adresse"),
+    ("telephone", "telephone", "Téléphone",
+     "Sans lui, vos factures partent sans votre numéro.", "pe-telephone"),
+    ("rib", "rib", "RIB",
+     "Sans lui, vos factures partent sans RIB pour le virement.", "pe-rib"),
+    ("logo", "logo_key", "Logo",
+     "Sans lui, vos factures partent sans votre logo.", "pe-logo"),
+)
+
+
+def reste_a_regler(company) -> list:
+    """Les réglages des documents encore vides pour CETTE société.
+
+    Lecture directe (une panne de lecture remonte : jamais un « tout est réglé »
+    de repli). Aucune valeur de réglage n'est renvoyée.
+    """
+    from .models import CompanyProfile
+    profil = CompanyProfile.lire(company)
+    return [
+        {"cle": cle, "libelle": libelle, "raison": raison,
+         "onglet": "societe", "champ": ecran}
+        for cle, champ, libelle, raison, ecran in _REGLAGES_DES_DOCUMENTS
+        if not (getattr(profil, champ, "") or "").strip()
+    ]

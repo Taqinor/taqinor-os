@@ -13,11 +13,11 @@ import BarreSelection from '../ui/BarreSelection'
 import BoutonCopilote from '../ui/BoutonCopilote'
 import FeuilleACrans from '../ui/FeuilleACrans'
 import SelecteurProjet from '../ui/SelecteurProjet'
-import { useEnLigne } from '../lib/enLigne'
+import { useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { definirProprietaire } from '../../../api/tachesApi'
 import { derniereSynchro as lireDerniereSynchro, viderCacheALaDeconnexion } from '../horsligne/cacheJournee'
 import {
-  MESSAGE_AUTRE_COMPTE, brancherRejeu, definirCompteFile, etatFile, garderLaMienne, prendreLAutre, rejouerFile, useVersionFile,
+  MESSAGE_AUTRE_COMPTE, abandonner, brancherRejeu, definirCompteFile, etatFile, garderLaMienne, prendreLAutre, rejouerFile, useVersionFile,
 } from '../horsligne/captureQueue'
 import { heureDuConflit } from '../lib/textes'
 import { MARQUE_FICHE } from '../lib/fiche'
@@ -35,7 +35,7 @@ import { MARQUE_FICHE } from '../lib/fiche'
        une prop : `feuille` (FeuilleACrans), `selecteurProjet` (SelecteurProjet dans sa feuille),
        `selection` (BarreSelection des actions en lot) ;
      · l'état « Hors ligne » (`useEnLigne`) et, depuis TCH100, la file d'envoi hors ligne : « Hors ligne · dernière synchro à
-       {HH:MM} », « En attente d'envoi ({n}) », le rejeu au retour du réseau, le bandeau de conflit d'une op en file, et le
+       {HH:MM} », « En attente d'envoi ({n}) », « Non envoyée : … · Abandonner », le rejeu au retour du réseau, le bandeau de conflit d'une op en file, et le
        grisage de tout geste marqué `data-necessite-reseau` (« Possible une fois connecté », textes.md §2.1).
    L'ERP fournit lui-même barre latérale, barre d'onglets et en-tête global : la coquille
    n'invente aucune navigation (le module reste invisible jusqu'à l'activation, TCH131).
@@ -289,6 +289,25 @@ export function SaisieBureau({ onClick }) {
   )
 }
 
+// un conflit dont le détail n'est plus là (stockage refusé, autre onglet) : jamais son code à l'écran
+const motifRefus = (op) => (op.serverError === 'conflit_version' ? 'Modifiée sur ton autre appareil' : op.serverError)
+
+/** ATCH1 — chaque geste hors ligne refusé par le serveur : son motif et « Abandonner » (3 lignes au plus). */
+function LignesRefusees({ ops }) {
+  const reste = ops.length - 3
+  return (
+    <>
+      {ops.slice(0, 3).map((op) => (
+        <div key={op.client_op_id} className="entete-date" role="status">
+          <span>{`Non envoyée : ${motifRefus(op)}`}</span>
+          <button type="button" className="bouton lien" onClick={() => abandonner(op.client_op_id)}>Abandonner</button>
+        </div>
+      ))}
+      {reste > 0 ? <div className="entete-date">{reste === 1 ? 'et 1 autre' : `et ${reste} autres`}</div> : null}
+    </>
+  )
+}
+
 /**
  * `retour` (R2-093, écrans enfants) : `{ libelle, vers }` — `libelle` est le nom de l'écran parent (« Projets »,
  * « Réglages »), `vers` son chemin (`/taches/projets`). Exemple : `retour={{ libelle: 'Projets', vers: '/taches/projets' }}`.
@@ -310,8 +329,9 @@ export default function CoquilleTaches({
   const utilisateur = redux?.store?.getState?.().auth?.user ?? null
   const userId = Number.isInteger(utilisateur?.id) ? utilisateur.id : null
   const companyId = utilisateur?.active_company_id ?? null
+  const { societe } = useCompteTaches() // la même que celle des écrans qui écrivent les caches
   const versionFile = useVersionFile()
-  const [file, setFile] = useState({ enAttente: 0, conflits: [] })
+  const [file, setFile] = useState({ enAttente: 0, refusees: [], conflits: [] })
   const [saisieOuverte, setSaisieOuverte] = useState(false)
   const [aideTouches, setAideTouches] = useState(false)
   const tacheId = params.get('tache')
@@ -353,9 +373,10 @@ export default function CoquilleTaches({
     definirProprietaire(userId)
     definirCompteFile(userId, companyId)
     if (userId === null) return undefined
-    const retirer = brancherRejeu({ surJetees: () => proposerAnnuler({ message: MESSAGE_AUTRE_COMPTE }) })
+    const direAutreCompte = () => proposerAnnuler({ message: MESSAGE_AUTRE_COMPTE })
+    const retirer = brancherRejeu({ surJetees: direAutreCompte })
     const retirerCache = viderCacheALaDeconnexion()
-    rejouerFile()
+    rejouerFile().then((res) => { if (res?.jetees.length) direAutreCompte() }) // ATCH8 — au montage aussi
     return () => { retirer(); retirerCache() }
   }, [userId, companyId])
 
@@ -417,7 +438,7 @@ export default function CoquilleTaches({
     return () => document.removeEventListener('keydown', surTouche)
   }, [navigate])
 
-  const synchro = derniereSynchro ?? (userId === null ? null : lireDerniereSynchro(userId))
+  const synchro = derniereSynchro ?? (userId === null ? null : lireDerniereSynchro(userId, societe))
   const premierConflit = file.conflits[0]
   const conflitFile = premierConflit ? {
     heure: heureDuConflit(premierConflit.actuel),
@@ -490,6 +511,7 @@ export default function CoquilleTaches({
               {file.enAttente > 0 ? (
                 <div className="entete-date" role="status"><span className="chiffres">{`En attente d'envoi (${file.enAttente})`}</span></div>
               ) : null}
+              <LignesRefusees ops={file.refusees.filter((op) => op.payload.userId === userId)} />
             </div>
             <h1 className="entete-titre" ref={titreH1}>{titre}</h1>
           </div>

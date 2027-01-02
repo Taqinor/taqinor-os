@@ -85,10 +85,10 @@ export default function useActionsFiche({
   const relanceMenu = useRelanceCadence({ leadId, cadence: 'contact', onRelancee: apresGesteRelance })
   const { relancer: relancerCadence } = relanceMenu
   const relancerDepuisLeMenu = useCallback(async () => {
-    const attente = toast.loading?.('Relance de la cadence…')
+    const attente = toast.loading?.('Relance du suivi…')
     const { erreurs } = await relancerCadence()
     // Ici, aucun champ sous lequel écrire un 400 : le message se dit en toast.
-    if (erreurs) toast.error(Object.values(erreurs).flat()[0] ?? 'Relance de la cadence impossible.')
+    if (erreurs) toast.error(Object.values(erreurs).flat()[0] ?? 'Relance du suivi impossible.')
     toast.dismiss?.(attente)
   }, [relancerCadence])
 
@@ -216,15 +216,15 @@ export default function useActionsFiche({
       }
       case 'relance-arreter': {
         if (!leadId) return undefined
-        return demanderSaisie('Arrêter la cadence', "Motif d'arrêt de la cadence").then((motif) => {
+        return demanderSaisie('Arrêter le suivi', "Motif d'arrêt du suivi").then((motif) => {
           if (!motif) return undefined
           return toastPromise(
             crmApi.arreterCadence(leadId, { motif })
               .then(() => apresGesteRelance()),
             {
-              loading: 'Arrêt de la cadence…',
-              success: 'Cadence arrêtée.',
-              error: 'Arrêt de la cadence impossible.',
+              loading: 'Arrêt du suivi…',
+              success: 'Suivi arrêté.',
+              error: 'Arrêt du suivi impossible.',
             },
           ).catch(() => {})
         })

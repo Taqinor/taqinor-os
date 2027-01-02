@@ -5,16 +5,36 @@ vi.mock('../api/recordsApi', () => ({
   default: {
     getAttachments: vi.fn(),
     uploadAttachment: vi.fn(),
-    deleteAttachment: vi.fn(),
+    deleteAttachment: vi.fn(() => Promise.resolve({})),
+    restaurerAttachment: vi.fn(() => Promise.resolve({})),
   },
 }))
+vi.mock('../ui/Toaster', () => ({
+  Toaster: () => null, toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() },
+}))
 vi.mock('../hooks/useHasPermission', () => ({ useIsAdmin: () => true }))
+const telephone = vi.hoisted(() => ({ oui: false }))
+vi.mock('../hooks/useEstTelephone', () => ({ default: () => telephone.oui }))
+// jsdom ne décode aucune image : la compression rend le fichier tel quel.
+vi.mock('../ui/file-utils', async (original) => ({ ...(await original()), compressImage: async (f) => f }))
+vi.mock('../api/axios', () => ({ default: { post: vi.fn(() => Promise.resolve({ data: {} })) } }))
 
+vi.mock('../api/gedApi', () => ({ default: {
+  getPieces: vi.fn(), searchDocuments: vi.fn(),
+  createLien: vi.fn(() => Promise.resolve({})), deleteLien: vi.fn(() => Promise.resolve({})),
+} }))
+const droit = vi.hoisted(() => ({ gerer: false, envoyer: false }))
+vi.mock('../features/ged/droits', () => ({ useDroitGed: () => droit.gerer, usePeutEnvoyerUnLien: () => droit.envoyer }))
+
+import api from '../api/axios'
+import gedApi from '../api/gedApi'
+import VoletPieces from './VoletPieces'
 import recordsApi from '../api/recordsApi'
+import { toast } from '../ui/Toaster'
 import AttachmentsPanel from './AttachmentsPanel'
 import { ConfirmProvider } from '../providers/ConfirmProvider'
 
-beforeEach(() => { vi.clearAllMocks() })
+beforeEach(() => { vi.clearAllMocks(); telephone.oui = false; droit.gerer = false; droit.envoyer = false })
 
 /* AERR61 — un premier chargement rejeté disait « Aucune pièce jointe. » :
    l'utilisateur croyait le dossier vide et re-téléversait. */
@@ -36,6 +56,21 @@ describe('AttachmentsPanel (AERR61)', () => {
   })
 })
 
+describe('AttachmentsPanel (L5F-216)', () => {
+  const fichier = (id) => ({ id, filename: `piece-${id}.pdf`, mime: 'application/pdf', size: 10, url: '/x' })
+
+  it.each([
+    [0, 'Pièces jointes'], [1, '1 pièce jointe'], [3, '3 pièces jointes'],
+  ])('%i fichier(s) : le titre est accordé, sans « (s) »', async (n, attendu) => {
+    recordsApi.getAttachments.mockResolvedValueOnce({ data: Array.from({ length: n }, (_, i) => fichier(i + 1)) })
+    render(<AttachmentsPanel model="crm.lead" id={1} />)
+    if (n) await screen.findByText('piece-1.pdf')
+    else await screen.findByText('Aucune pièce jointe.')
+    expect(screen.getByText(attendu)).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('(s)')
+  })
+})
+
 describe('AttachmentsPanel (AERR68)', () => {
   it('la boîte de suppression nomme le fichier ; Annuler ne supprime rien', async () => {
     recordsApi.getAttachments.mockResolvedValueOnce({
@@ -47,5 +82,185 @@ describe('AttachmentsPanel (AERR68)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(screen.queryByText('Supprimer cette pièce jointe ?')).not.toBeInTheDocument())
     expect(recordsApi.deleteAttachment).not.toHaveBeenCalled()
+  })
+})
+
+describe('AttachmentsPanel (DT-26)', () => {
+  it('deux noms au même début restent distincts ; la limite de taille est écrite une fois', async () => {
+    const noms = ['essai-l5-etape0-facture-lydec-janvier.pdf', 'essai-l5-etape0-facture-lydec-fevrier.pdf']
+    recordsApi.getAttachments.mockResolvedValueOnce({
+      data: noms.map((filename, id) => ({ id, filename, mime: 'application/pdf', size: 10, url: '/x' })),
+    })
+    const { container } = render(<AttachmentsPanel model="crm.lead" id={1} />)
+    for (const [nom, fin] of [[noms[0], 'ec-janvier.pdf'], [noms[1], 'ec-fevrier.pdf']]) {
+      expect((await screen.findByText(fin)).closest('a')).toHaveTextContent(nom)
+    }
+    expect(container.textContent.match(/10(,0)? Mo/g)).toHaveLength(1)
+  })
+})
+
+describe('AttachmentsPanel (DT-08)', () => {
+  const PIECE = { id: 7, filename: 'cin.pdf', mime: 'application/pdf', size: 10, url: '/x' }
+  const supprimer = async (model) => {
+    recordsApi.getAttachments.mockResolvedValueOnce({ data: [PIECE] }).mockResolvedValueOnce({ data: [] })
+    render(<ConfirmProvider><AttachmentsPanel model={model} id={1} /></ConfirmProvider>)
+    fireEvent.click(await screen.findByLabelText('Supprimer cin.pdf'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await screen.findByText('Aucune pièce jointe.')
+  }
+
+  it('lead : la pièce part à la corbeille et « Annuler » la remet sur la fiche', async () => {
+    await supprimer('crm.lead')
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    const [message, options] = toast.success.mock.calls[0]
+    expect(message).toContain('cin.pdf')
+    expect(options.action.label).toBe('Annuler')
+    recordsApi.getAttachments.mockResolvedValueOnce({ data: [PIECE] })
+    await options.action.onClick()
+    expect(recordsApi.restaurerAttachment).toHaveBeenCalledWith(7)
+    expect(await screen.findByText('cin.pdf')).toBeInTheDocument()
+  })
+
+  it('une fiche sans corbeille ne promet pas de retour', async () => {
+    await supprimer('ventes.devis')
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+describe('AttachmentsPanel — ajouter depuis le téléphone', () => {
+  it('DT-30 — « Photo » ouvre l’appareil et la photo apparaît dans le volet ; « Fichier » en prend plusieurs', async () => {
+    telephone.oui = true
+    recordsApi.getAttachments.mockResolvedValueOnce({ data: [] })
+    render(<AttachmentsPanel model="crm.lead" id={1} />)
+    await screen.findByText('Aucune pièce jointe.')
+    const appareil = screen.getByLabelText('Prendre une photo')
+    expect(appareil).toHaveAttribute('capture', 'environment')
+    expect(screen.getByLabelText('Choisir des fichiers')).not.toHaveAttribute('capture')
+    expect(screen.getByLabelText('Choisir des fichiers')).toHaveAttribute('multiple')
+    const ouvre = vi.spyOn(appareil, 'click')
+    fireEvent.click(screen.getByRole('button', { name: 'Photo' }))
+    expect(ouvre).toHaveBeenCalled()
+    recordsApi.getAttachments.mockResolvedValueOnce({
+      data: [{ id: 9, filename: 'toit.pdf', mime: 'application/pdf', size: 10, url: '/x' }] })
+    const photo = new File(['x'], 'toit.webp', { type: 'image/webp' })
+    fireEvent.change(appareil, { target: { files: [photo] } })
+    expect(await screen.findByText('toit.pdf')).toBeInTheDocument()
+    expect(api.post.mock.calls[0][1].get('model')).toBe('crm.lead')
+  })
+})
+
+describe('AttachmentsPanel — plusieurs fichiers et réseau coupé', () => {
+  const pdf = (nom) => new File(['x'], nom, { type: 'application/pdf' })
+  const choisir = (fichiers) => fireEvent.change(
+    document.querySelector('input[type=file]'), { target: { files: fichiers } })
+
+  it('DT-32, DT-33 — réseau coupé puis rétabli : les trois partent sans être rechoisies ; la page demande de rester ouverte', async () => {
+    recordsApi.getAttachments.mockResolvedValue({ data: [] })
+    render(<AttachmentsPanel model="crm.lead" id={1} />)
+    await screen.findByText('Aucune pièce jointe.')
+    let couper
+    api.post.mockRejectedValue(new Error('Network Error'))
+      .mockImplementationOnce(() => new Promise((_, refuser) => { couper = refuser }))
+    choisir([pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf')])
+    expect(await screen.findByText('Gardez cette page ouverte.')).toBeInTheDocument()
+    couper(new Error('Network Error'))
+    expect(await screen.findByText('Envoi terminé : 0 sur 3')).toBeInTheDocument()
+    expect(screen.queryByText('Gardez cette page ouverte.')).toBeNull()
+    expect(screen.getAllByText('Pas parti : plus de réseau.')).toHaveLength(3)
+    api.post.mockReset()
+    api.post.mockResolvedValue({ data: {} })
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer b.pdf' }))
+    expect(await screen.findByText('Envoi terminé : 1 sur 3')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Tout réessayer' }))
+    expect(await screen.findByText('Envoi terminé : 3 sur 3')).toBeInTheDocument()
+    expect(api.post.mock.calls.map(([, corps]) => corps.get('file').name)).toEqual(['b.pdf', 'a.pdf', 'c.pdf'])
+  })
+
+  it('DT-32 — un fichier refusé dit pourquoi et ne propose pas de repartir ; les autres arrivent', async () => {
+    recordsApi.getAttachments.mockResolvedValue({ data: [] })
+    render(<AttachmentsPanel model="crm.lead" id={1} />)
+    await screen.findByText('Aucune pièce jointe.')
+    api.post.mockResolvedValueOnce({ data: {} })
+      .mockRejectedValueOnce({ response: { status: 400, data: { detail: 'Type de fichier non reconnu.' } } })
+    choisir([pdf('a.pdf'), pdf('b.pdf'), new File(['x'], 'c.docx', { type: 'application/msword' })])
+    expect(await screen.findByText('Envoi terminé : 1 sur 3')).toBeInTheDocument()
+    expect(screen.getByText('Type de fichier non reconnu.')).toBeInTheDocument()
+    expect(screen.getByText(/non autorisé \(c\.docx\)/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
+  })
+})
+
+describe('VoletPieces — toutes les pièces d’une fiche', () => {
+  const ligne = (id, champs) => ({
+    source: 'piece', id, taille: 10, date: '2027-01-02T09:00:00Z', auteur: 'Hamza', origine: null,
+    url: `/piece/${id}`, lien: null, peut_retirer: false, mime: 'application/pdf', ...champs,
+  })
+  const PIECES = [
+    ligne(1, { nom: 'toit.jpg', mime: 'image/jpeg', peut_retirer: true,
+      origine: { model: 'installations.installation', id: 3, libelle: 'chantier CHT-202701-0003' } }),
+    ligne(2, { nom: 'cin.pdf' }),
+    ligne(9, { source: 'document', nom: 'FAC-7.pdf',
+      origine: { model: 'facturation.facture', id: 7, libelle: 'facture FAC-202701-0007' } }),
+  ]
+  const noms = () => [...document.querySelectorAll('a.att-name')].map((a) => a.getAttribute('aria-label'))
+
+  it('DT-36 — jointes et bibliothèque ensemble, chacune dit son type, son origine, son auteur et sa date', async () => {
+    gedApi.getPieces.mockResolvedValue({ data: PIECES })
+    render(<VoletPieces model="crm.client" id={4} />)
+    expect(await screen.findByText('Photo · vient du chantier CHT-202701-0003 · Hamza, 02/01/2027')).toBeInTheDocument()
+    expect(screen.getByText('PDF · vient de la facture FAC-202701-0007 · Hamza, 02/01/2027')).toBeInTheDocument()
+    expect(screen.getByText('PDF · Hamza, 02/01/2027')).toBeInTheDocument()
+    expect(gedApi.getPieces).toHaveBeenCalledWith({ model: 'crm.client', id: 4 })
+    fireEvent.click(screen.getByRole('button', { name: 'Photos 1' }))
+    expect(noms()).toEqual(['toit.jpg'])
+    fireEvent.click(screen.getByRole('button', { name: 'Devis et factures 1' }))
+    expect(noms()).toEqual(['FAC-7.pdf'])
+  })
+
+  it('DT-36 — la photo s’ouvre en grand ; « Supprimer » seulement là où le serveur le permet', async () => {
+    gedApi.getPieces.mockResolvedValue({ data: PIECES })
+    render(<ConfirmProvider><VoletPieces model="crm.client" id={4} /></ConfirmProvider>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Aperçu de toit.jpg' }))
+    expect(await screen.findByRole('img', { name: 'toit.jpg' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(screen.queryByRole('img', { name: 'toit.jpg' })).toBeNull())
+    expect(screen.getAllByRole('button', { name: /^Supprimer/ })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer toit.jpg' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(recordsApi.deleteAttachment).toHaveBeenCalledWith(1))
+    expect(toast.success).toHaveBeenCalledWith('« toit.jpg » est dans la corbeille.', expect.anything())
+  })
+  it('DT-37 — un document se lie à la fiche par son nom', async () => {
+    droit.gerer = true
+    gedApi.getPieces.mockResolvedValue({ data: [] })
+    gedApi.searchDocuments.mockResolvedValue({ data: { results: [{ id: 31, nom: 'Contrat de pose.pdf', folder_nom: 'Chantiers' }] } })
+    render(<VoletPieces model="crm.client" id={4} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Lier un document existant' }))
+    fireEvent.change(await screen.findByLabelText('Nom du document'), { target: { value: 'pose' } })
+    fireEvent.click(await screen.findByRole('button', { name: /Contrat de pose\.pdf/ }))
+    await waitFor(() => expect(gedApi.createLien).toHaveBeenCalledWith({ document: 31, model: 'crm.client', id: 4 }))
+    await waitFor(() => expect(gedApi.getPieces).toHaveBeenCalledTimes(2))
+  })
+
+  it('DT-37 — « Retirer de la fiche » coupe le lien et ne supprime rien', async () => {
+    droit.gerer = true
+    gedApi.getPieces.mockResolvedValue({ data: [ligne(31, { source: 'document', nom: 'contrat.pdf', lien: 88 }), PIECES[0]] })
+    render(<VoletPieces model="crm.client" id={4} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer contrat.pdf de la fiche' }))
+    await waitFor(() => expect(gedApi.deleteLien).toHaveBeenCalledWith(88))
+    expect(recordsApi.deleteAttachment).not.toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Il reste dans la bibliothèque/), expect.anything())
+    expect(screen.queryByRole('button', { name: 'Retirer toit.jpg de la fiche' })).toBeNull()
+  })
+  it('DT-40 — « Partager » un document : réservé à qui peut envoyer un lien, jamais sur une pièce jointe', async () => {
+    gedApi.getPieces.mockResolvedValue({ data: [ligne(31, { source: 'document', nom: 'contrat.pdf', lien: 88 }), PIECES[0]] })
+    const { unmount } = render(<VoletPieces model="crm.client" id={4} />)
+    await screen.findByText('contrat.pdf')
+    expect(screen.queryByRole('button', { name: /^Partager/ })).toBeNull()
+    unmount()
+    droit.envoyer = true
+    render(<VoletPieces model="crm.client" id={4} />)
+    await screen.findByText('contrat.pdf')
+    expect(screen.getAllByRole('button', { name: /^Partager/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Partager contrat.pdf'])
   })
 })

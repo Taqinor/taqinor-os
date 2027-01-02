@@ -202,9 +202,9 @@ moyenne », « prévue aujourd'hui », « prévue ce soir », « prévue {jour p
 | Priorité (champ) | Haute · Moyenne · Basse (même ordre partout) |
 | Découper en sous-tâches | champ « Découper en sous-tâches » (une sous-tâche par ligne ; « Découper en sous-tâches » d'À revoir ouvre la fiche dessus) |
 | Aide repliée | « Confier à quelqu'un : crée une activité dans l'ERP, sur la fiche concernée. » |
-| Sélecteur Quand (la feuille s'appelle « Quand ? », R3-067) | Aujourd'hui · Demain · Ce soir · Reporter à {jour} (une seule tuile « Demain » quand le prochain jour travaillé EST demain) · Calendrier… (le champ date garde son nom « Choisir un jour ») · Plus tard · Sans jour |
+| Sélecteur Quand (la feuille s'appelle « Quand ? », R3-067) | Aujourd'hui · Demain · Ce soir · Reporter à {jour} (une seule tuile « Demain » quand le prochain jour travaillé EST demain) · La semaine prochaine (le lundi suivant, jour écrit dessous ; pas de tuile si « Demain » ou « Reporter à » disent déjà ce lundi) · Calendrier… (le champ date garde son nom « Choisir un jour ») · Plus tard · Sans jour |
 | Heure | « Heure » ; à l'agenda, bloc sans durée : « durée non estimée » |
-| Rappel | « Le jour même » / « La veille » / « Choisir » + heure ; ancré (R2-046) : sur le jour prévu « Le jour prévu à {HH:MM} » (décalage 0) ou « {n} jour(s) avant le jour prévu à {HH:MM} » ; sur l'échéance « Le jour même à {HH:MM} » (décalage 0) ou « {n} jour(s) avant l'échéance à {HH:MM} » — jamais « 0 jour avant » ; tâche sans jour ni échéance (R4-24) : ni « Le jour même » ni « La veille », « Cette tâche n'a pas de jour : choisis la date du rappel. » [Poser le jour] (ouvre « Quand je la fais ») + le champ « Jour du rappel » ; « Poser le rappel » sans jour : « Choisis le jour du rappel. » sous le champ, rien n'est envoyé ; un refus du serveur (jour hors bornes, heure illisible, plafond de rappels, tâche close) se dit en alerte sous l'heure du rappel, sans toast (R4 couture : `poserRappel` porte `erreurSousLeChamp`) |
+| Rappel | « Le jour même » / « La veille » / « Choisir » + heure ; ancré (R2-046) : sur le jour prévu « Le jour prévu à {HH:MM} » (décalage 0) ou « {n} jour(s) avant le jour prévu à {HH:MM} » ; sur l'échéance « Le jour même à {HH:MM} » (décalage 0) ou « {n} jour(s) avant l'échéance à {HH:MM} » — jamais « 0 jour avant » ; tâche sans jour ni échéance (R4-24) : ni « Le jour même » ni « La veille », « Cette tâche n'a pas de jour : choisis la date du rappel. » [Poser le jour] (ouvre « Quand je la fais ») + le champ « Jour du rappel » ; « Poser le rappel » sans jour : « Choisis le jour du rappel. » sous le champ, rien n'est envoyé ; un refus du serveur (jour hors bornes, moment passé, heure illisible, plafond de rappels, tâche close) se dit en alerte sous l'heure du rappel, sans toast (R4 couture : `poserRappel` porte `erreurSousLeChamp`) |
 | Question du premier rappel (A17-T4) | « Montrer le titre sur l'écran verrouillé ? » [Oui] [Non] ; sous la question : « Sans réponse, l'écran verrouillé n'affiche que des nombres. » |
 | Répéter (`libelle_regle`) | « chaque jour » · « tous les {n} jours » · « chaque jour travaillé » · « chaque lundi » · « chaque lundi et jeudi » · « toutes les {n} semaines le lundi » · « chaque mois le {j} » · « chaque fin de mois » · « chaque premier vendredi du mois » · « chaque dernier vendredi du mois » · « tous les {n} mois » · « chaque année le {jj/mm} » ; suffixe « après fait » ; « jusqu'au {jj/mm/aaaa} » |
 | Actions de répétition | Sauter cette fois · Arrêter de répéter · Appliquer à celle-ci aussi |
@@ -422,7 +422,7 @@ les agendas sont dans Mon iPhone depuis A18-M4, IT21).
 |---|---|
 | Notifications | « Plan du matin » {HH:MM} / Éteint · « Message de {heure} » {HH:MM} / Éteint (le nom suit l'heure) · « Bilan du soir » {HH:MM} / Éteint · « Revue de la semaine » Auto (dernier jour travaillé) / {jour} / Éteinte · « Heure limite » {HH:MM} — « Après cette heure, plus aucun message. Un rappel que tu as posé sonne toujours. » · « Montrer le titre sur l'écran verrouillé » (éteint) · en pause : « {type} : {ignorees} de suite sans être ouverts » [Réactiver] · « Heures de travail de la société : {debut} à {fin}. Hors de ces heures, un message est sauté, jamais envoyé plus tard. » |
 | L'ERP me suggère | « Devis accepté : préparer le chantier » · « Chantier réceptionné : demander un avis » · « Chantier annulé : comprendre pourquoi » · « Visite validée : préparer le devis » (éteinte) · « Toute la société (administrateur) » · « Afficher mes activités ERP dans Aujourd'hui » |
-| Mes données | « Télécharger mes données » (un fichier JSON) · « Tout effacer » (relit aussitôt la pastille d'À trier, R3-097) ; dialogue « Tout effacer ? Tes tâches, projets, réglages et jetons de cette société sont supprimés définitivement. Ni les journaux du serveur, ni les sauvegardes, ni ton téléphone ne sont touchés. Tape EFFACER pour confirmer. » [Tout effacer] [Fermer] |
+| Mes données | « Télécharger mes données » (un fichier JSON) · « Tout effacer » (relit aussitôt la pastille d'À trier, R3-097) ; dialogue « Tout effacer ? Tes tâches, projets, réglages et jetons de cette société sont supprimés définitivement. Ni les journaux du serveur, ni les sauvegardes, ni tes autres appareils ne sont touchés ; sur cet appareil, les gestes en attente et la journée gardée sont effacés aussi. Tape EFFACER pour confirmer. » [Tout effacer] [Fermer] |
 | Avancé | « Messages sans délai » — « Le message « Annuler » reste jusqu'à ce que tu le fermes. » · « Rappel avant chaque tâche à heure » Éteint / {n} min · « Projet à l'arrêt après {n} jours travaillés sans rien de fait » (5 à 30) · « Titres dans le calendrier » · « Titres sur la tuile » ; administrateur : coupe-circuit et activation (§2.21) |
 | Copilote sans clé | les quatre demandes prêtes marchent ; « La conversation libre n'est pas branchée sur ce serveur. Les quatre demandes ci-dessus marchent sans elle. » ; hors ligne : « Le Copilote a besoin du réseau. Ajouter, cocher et reporter marchent hors ligne. » |
 
@@ -451,7 +451,7 @@ les agendas sont dans Mon iPhone depuis A18-M4, IT21).
 | Rappel | « Rappel posé {jour} à {HH:MM} · Annuler » ; répété « Rappel dans {durée} · Annuler » |
 | Annulation | « Annulé. » ; partielle « Annulé, sauf {n} modifiée(s) depuis. » |
 | Préférence dite | « Noté : {phrase de la préférence} · Annuler » |
-| Hors ligne | « Partira dès le retour du réseau » ; op refusée car d'un autre compte : « Une action d'un autre compte a été retirée de la file. » |
+| Hors ligne | « Partira dès le retour du réseau » ; op refusée car d'un autre compte : « Une action d'un autre compte a été retirée de la file. » ; op refusée par le serveur, sous l'en-tête : « Non envoyée : {motif} » avec « Abandonner » (3 lignes au plus, puis « et {k} autres » ; k = 1 : « et 1 autre ») ; conflit dont le détail n'est plus sur l'appareil : le motif est « Modifiée sur ton autre appareil » ; geste fait dans une autre société que l'active : le motif est « Faite dans une autre société : elle partira quand tu y reviendras. » |
 | En attente de… | « En attente de : {texte} · Annuler » |
 | Priorité | « Priorité haute » / « moyenne » / « basse » / « aucune » · Annuler |
 | Lot (Sélectionner) | « {n} faites · Annuler » (« 1 faite ») ; « Prévues {jour} · Annuler » ; refus : « {n} tâches refusées » |
@@ -484,6 +484,7 @@ les agendas sont dans Mon iPhone depuis A18-M4, IT21).
 | 403 (assistant, Planifier le projet) | « Ce projet est confidentiel : l'assistant ne lit pas sa liste. » |
 | champ obligatoire absent | « Requis. » |
 | `jour` (bilan) | « Le bilan d'hier n'est plus modifiable après midi. » |
+| `jour` (rappel posé ou répété à un moment passé) | « Ce moment est passé. » |
 | `jour` · `du` (date) | « Date attendue (AAAA-MM-JJ). » |
 | `focus` | « Déjà « {projet} » cette semaine. » |
 | `au` · `q` | « 42 jours au plus. » · « Requis. » |
@@ -511,7 +512,7 @@ répondu, écarté ou suivi, aucun autre ne s'affiche jusqu'au lendemain, même 
 | `retour` | §4.2 |
 | brouillon (navigateur) | « Ta saisie de tout à l'heure t'attend. » [Reprendre] |
 | `bilan_hier` | « Bilan d'hier pas fait : possible jusqu'à midi. » [Faire le bilan d'hier] [Passer] |
-| `garder` | « {n} tâches proposées » · « pour atteindre {objectif} » [Garder ces {n}] ({n} = 1 : « 1 tâche proposée » [Garder celle-ci]) |
+| `garder` | « {n} tâches proposées » · « pour atteindre ton objectif de {objectif} tâches » (1 : « 1 tâche ») [Garder ces {n}] ({n} = 1 : « 1 tâche proposée » [Garder celle-ci]) |
 | `alleger` | « {faites} faite(s) sur {objectif} à {heure} » + « · {x} de trop » quand la charge du jour déborde (R4-05 : le compte VIVANT de la page) [Alléger ma journée] [Pas maintenant] ; rangée compacte (R4-06) ; « Pas maintenant » tient la journée sur l'appareil (R4-03) |
 | `faire_bilan` | « Ta journée se termine. » [Faire le bilan] |
 | `rythme` | la PROPOSITION (§4.2) |
@@ -870,8 +871,8 @@ Sans objectif} · objectif {nb} ({source}) · {faites} sur {objectif} » ; « Pr
 > **Tes agendas.** L'adresse d'un agenda que tu ajoutes vaut une clé : l'ERP la garde, ne la montre jamais en entier
 > et lit tes rendez-vous sans les enregistrer.
 >
-> **Ce qui ne s'efface pas.** « Tout effacer » ne touche ni les journaux du serveur, ni les sauvegardes, ni ton
-> téléphone.
+> **Ce qui ne s'efface pas.** « Tout effacer » ne touche ni les journaux du serveur, ni les sauvegardes, ni tes autres
+> appareils ; sur cet appareil, les gestes en attente et la journée gardée sont effacés aussi.
 >
 > **Plusieurs sociétés.** Changer de société change d'espace de tâches ; ta conversation avec le Copilote, elle, te
 > suit d'une société à l'autre. Les jours suivent l'heure du Maroc, même en voyage.
@@ -1067,7 +1068,7 @@ premier rappel ; Mon iPhone 3 jours ; accessibilité ; codes 409 ; états vides 
 ## Révision 3.1
 
 Libellés exacts des maquettes unifiées (maquettes-unification.md du dossier de travail) : puce « Aujourd'hui » (R3-151), « En tête : … », carte « {n}
-tâches proposées · pour atteindre {objectif} », « Pas à jour · {HH:MM} », « Tout reporter à {jour} », « Les 10 derniers
+tâches proposées · pour atteindre ton objectif de {objectif} tâches », « Pas à jour · {HH:MM} », « Tout reporter à {jour} », « Les 10 derniers
 jours travaillés », constat C1 court, À placer (Aujourd'hui · À revoir · Mes projets), toasts « Placée… », santé courte,
 « Sans date », Copilote, Mon iPhone, résumés de Réglages, « Ouvertes / Faites ».
 

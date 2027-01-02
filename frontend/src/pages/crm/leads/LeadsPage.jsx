@@ -8,6 +8,7 @@ import { useIsAdmin } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — code fin, sinon palier
 import { fetchLeads, leadsUrgenceDAbord, leadPatchedFromServer,
   relireLeads, relireListe } from '../../../features/crm/store/crmSlice'
+import { amorcerLeads, avecOrdre, ordreDeLecture } from '../../../features/crm/store/premiereLecture'
 import crmApi from '../../../api/crmApi'
 import { EMPTY_FILTERS, archivedParam, CONVERSION_STAGE } from '../../../features/crm/stages'
 import {
@@ -40,6 +41,7 @@ import BandeauxEtatLeads, { BandeauLienEchec, EchecLectureLeads, SqueletteListe,
 import useActionsMasse, { echapDejaPris } from './useActionsMasse'
 import useGestesLead from './useGestesLead'
 import { estFicheLue, marquerFicheLue } from './useDeepLinkedLead'
+import { memoriserFileLeads } from '../../../features/crm/fileLeads'
 // VX186 — KanbanView reste STATIQUE (vue par défaut la plus fréquente, zéro
 // flash de chargement au premier rendu). Les 4 autres vues + Prévision sont
 // désormais `lazy` : LeadsPage était le PLUS GROS chunk de route du repo
@@ -87,7 +89,7 @@ export default function LeadsPage() {
   const isMobile = useIsMobile()
   // Une première réponse (ou son échec) : les lectures annexes peuvent partir.
   const { users, slaBreach, messageTemplates, doublonsCount, refreshDoublonsCount } = useLecturesAnnexes(
-    leads.length > 0 || premierePageVenue)
+    leads.length > 0 || premierePageVenue, premierePageVenue && !fetchLeadsInFlight)
 
   // Filtres, vue active, session et vues enregistrées du compte.
   const {
@@ -95,6 +97,9 @@ export default function LeadsPage() {
     savedViews, saveCurrentView, deleteSavedView, moveSavedView, erreurVues, verifierVues,
     activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres, ouverture,
   } = useFiltresLeads({ searchParams, leads, currentUser, roleTier, telephone: isMobile })
+
+  // L5F-247 — la première page part au calcul de l'écran, sans attendre son affichage.
+  useState(() => amorcerLeads(avecOrdre(archivedParam(filters.archived), ordreDeLecture(view, filters.tri))))
 
   /* APX4 — « ⛶ Plein écran board ».
      -------------------------------------------------------------------------
@@ -157,9 +162,10 @@ export default function LeadsPage() {
   // L5F-311 — le tri, dit au magasin AVANT la lecture ci-dessous (ordre des
   // effets) : en changer ne relit rien, et partir de l'écran l'oublie.
   useEffect(() => {
-    dispatch(leadsUrgenceDAbord(filters.tri === 'urgence'))
+    // L5F-188 — « Par étape » met les retards en tête de colonne : les lire d'abord, rien ne s'insère au-dessus.
+    dispatch(leadsUrgenceDAbord(ordreDeLecture(view, filters.tri)))
     return () => { dispatch(leadsUrgenceDAbord(false)) }
-  }, [dispatch, filters.tri])
+  }, [dispatch, filters.tri, view])
   // Le filtre « Archivés » est une dimension SERVEUR : on refait l'appel avec
   // le bon paramètre quand il change (les autres filtres restent côté client).
   // LB6 — useCallback : `refetch` entre dans `viewProps` (onRefetch) — une
@@ -367,6 +373,7 @@ export default function LeadsPage() {
   // Un lead touché n'a pas pu être relu : sa ligne reste, la liste est dite « pas à jour ».
   const [nonRelu] = Object.values(leadsNonRelus)
   const complet = listeEstComplete({ leadsParams, fetchLeadsInFlight, leadsError })
+  useEffect(() => { memoriserFileLeads(filtered, complet) }, [filtered, complet]) // L5F-218 : flèches de la pleine page
   // Aucune page lue : l'écran n'affirme encore rien sur le contenu de la liste.
   const pasEncoreLu = leads.length === 0 && leadsParams == null && !leadsError
   // Rien à effacer : l'état vide n'offre pas un bouton sans effet.

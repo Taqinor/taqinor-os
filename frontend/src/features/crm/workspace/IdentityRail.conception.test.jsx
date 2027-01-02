@@ -5,6 +5,8 @@ import IdentityRail from '../../../test/FicheIdentite'
 import { useLeadDraft } from './useLeadDraft'
 import crmApi from '../../../api/crmApi'
 import calepinageApi from '../../../api/calepinageApi'
+import ventesApi from '../../../api/ventesApi'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 /* PV22 — chip « conception 3D » du rail identité. Les données viennent du bloc
    `conception` {kwc, image_url} DÉJÀ servi par la fiche lead (PV78) : aucun
@@ -340,5 +342,26 @@ describe('MAJEUR2b — fenêtre bloquée : jamais un clic sans effet', () => {
     const message = await screen.findByTestId('lw-calepinage-bloque')
     expect(message).toHaveTextContent('Le navigateur a bloqué la nouvelle fenêtre.')
     expect(screen.getByRole('link', { name: 'Ouvrir le calepinage ici' })).toHaveAttribute('href', '/calepinage/12')
+  })
+})
+
+describe('L5F-229 — la pastille de puissance pendant un recalcul', () => {
+  const conception = { kwc: 5.5, image_url: null, calepinage: null, devis: null }
+
+  it.each([
+    ['version périmée', () => ({ ...exempleContrat('ventes', 'conception_lead'), perimee: true }), true],
+    ['calcul en file', () => ({ etat: 'en_calcul', code: 'conception_en_calcul' }), true],
+    ['version à jour', () => ({ ...exempleContrat('ventes', 'conception_lead'), perimee: false }), false],
+  ])('%s', async (_cas, reponse, enCours) => {
+    const lu = vi.spyOn(ventesApi, 'getConceptionLead').mockResolvedValue({ data: reponse() })
+    const { unmount } = render(<IdentityRail state={makeState({ conception })} onAction={vi.fn()} users={[]} />)
+    await waitFor(() => expect(lu).toHaveBeenCalled())
+    await act(async () => { await Promise.resolve() })
+    const pastille = screen.getByTestId('lw-chip-conception')
+    expect(pastille).toHaveTextContent('5,50 kWc conçus')
+    if (enCours) expect(pastille).toHaveTextContent('· calcul en cours')
+    else expect(pastille).not.toHaveTextContent('calcul en cours')
+    unmount()
+    lu.mockRestore()
   })
 })

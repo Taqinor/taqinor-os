@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
+import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import {
   documentContrat, exempleContrat, reponseContrat,
 } from '../../../test/fixtures/contractSamples'
@@ -24,7 +25,7 @@ const [c] = exempleContrat('portail', 'mes_contrats_maintenance').results
 
 function renderPage() {
   return render(
-    <MemoryRouter><ThemeProvider><PortailClientContrats /></ThemeProvider></MemoryRouter>,
+    <MemoryRouter><ThemeProvider><ConfirmProvider><PortailClientContrats /></ConfirmProvider></ThemeProvider></MemoryRouter>,
   )
 }
 
@@ -54,12 +55,22 @@ describe('PortailClientContrats — ADOC139', () => {
     expect(await screen.findByText(contrat.exemple_demande.reponse.detail)).toBeTruthy()
   })
 
-  it('la résiliation envoie son propre type', async () => {
+  it('PT-22 : la résiliation demande un second appui, puis envoie son propre type', async () => {
     portailApi.contrats.liste.mockResolvedValue(reponseContrat('portail', 'mes_contrats_maintenance'))
     portailApi.contrats.demander.mockResolvedValue({ data: contrat.exemple_demande.reponse })
     renderPage()
     await screen.findByText(c.chantier)
     fireEvent.click(screen.getByRole('button', { name: 'Demander la résiliation' }))
+    const question = await screen.findByRole('alertdialog')
+    expect(question.textContent).toContain(c.chantier)
+    fireEvent.click(within(question).getByRole('button', { name: 'Garder mon contrat' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(portailApi.contrats.demander).not.toHaveBeenCalled()
+
+    await new Promise((r) => { setTimeout(r, 450) }) // `ui/Button` ignore un second clic pendant 400 ms
+    fireEvent.click(screen.getByRole('button', { name: 'Demander la résiliation' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog'))
+      .getByRole('button', { name: 'Envoyer la demande' }))
     await waitFor(() => expect(portailApi.contrats.demander)
       .toHaveBeenCalledWith(c.id, { type_demande: 'resiliation', message: '' }))
   })

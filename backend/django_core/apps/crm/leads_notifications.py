@@ -4,7 +4,7 @@ Module de type (a) de la scission : il n'importe ni ``.services`` ni un
 module racine ; ``services`` réexporte ce qu'il faut (façade).
 """
 from .leads_attribution import responsable_leads_pro
-from .leads_socle import lead_notification_recipients
+from .leads_socle import personnes_liees_au_lead
 from .models import Lead
 from .visites import avec_direction, historique_appareil, resume_historique_fr
 import logging
@@ -82,7 +82,7 @@ def notify_new_lead(lead, *, sous_seuil=False) -> None:
     """
     try:
         recipients = avec_direction(
-            lead_notification_recipients(lead),
+            personnes_liees_au_lead(lead),
             getattr(lead, 'company', None))
         # CIQ416 (D-CIQ-20) — un lead PRO se dit pro dès le titre, et son
         # responsable désigné est ajouté aux destinataires.
@@ -93,6 +93,7 @@ def notify_new_lead(lead, *, sous_seuil=False) -> None:
             recipients = _avec_responsable_pro(recipients, lead)
         if not recipients:
             return
+        from apps.notifications.gabarit import objet_de
         from apps.notifications.services import notify_many
         nom = (getattr(lead, 'nom', '') or '').strip() or 'Nouveau prospect'
         wa_url = _build_lead_wa_reply_url(lead)
@@ -132,12 +133,23 @@ def notify_new_lead(lead, *, sous_seuil=False) -> None:
             body='\n'.join(body_parts),
             link=f'/crm/leads?lead={lead.pk}',
             company=lead.company,
+            objet=objet_de(lead, 'Nouveau prospect'),
+            phrase=_phrase_arrivee(lead, sous_seuil),
         )
     except Exception as exc:  # noqa: BLE001 — best-effort (D-ENF22-BLE001)
         import logging
         logging.getLogger(__name__).warning(
             'QJ2: notify_new_lead échoué pour lead #%s : %s',
             getattr(lead, 'pk', '?'), exc)
+
+
+def _phrase_arrivee(lead, sous_seuil):
+    """« Nouvelle demande résidentielle, arrivée par Site web. »"""
+    precisions = [
+        lead.get_type_installation_display() if lead.type_installation else '',
+        f'canal : {lead.get_canal_display()}' if lead.canal else '',
+        'facture sous 1 000 DH' if sous_seuil else '']
+    return ', '.join(['Nouvelle demande'] + [p for p in precisions if p]) + '.'
 
 
 def _avec_responsable_pro(recipients, lead):
@@ -228,9 +240,10 @@ def notify_devis_opened(devis_reference: str, lead, *, ip='',
     try:
         company = getattr(lead, 'company', None)
         recipients = avec_direction(
-            lead_notification_recipients(lead), company)
+            personnes_liees_au_lead(lead), company)
         if not recipients:
             return
+        from apps.notifications.gabarit import objet_de
         from apps.notifications.services import notify_many
         nom = (getattr(lead, 'nom', '') or '').strip() or 'Votre client'
         wa_url = _build_lead_wa_reply_url(lead)
@@ -261,7 +274,9 @@ def notify_devis_opened(devis_reference: str, lead, *, ip='',
              else f'Devis {devis_reference} ouvert par le client'),
             body='\n'.join(body_parts),
             link=f'/crm/visiteurs?lead={lead.pk}',
-            company=lead.company,
+            company=lead.company, dossier=f'devis:{devis_reference}',
+            objet=objet_de(lead, 'Votre client'),
+            phrase=f"Le client {verbe} le devis {devis_reference}.",
         )
     except Exception as exc:  # noqa: BLE001 — best-effort (D-ENF22-BLE001)
         import logging

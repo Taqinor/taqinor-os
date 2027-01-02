@@ -1,0 +1,94 @@
+# Paramètres, lots 3 à 7 : rapport (01/01/2027)
+
+Branche `l5-pp/parametres-lot1`, avec `origin/main` f719622d et `origin/l5-pp/pr3-lots` f5192527 fusionnés. Aucune PR, aucune migration, aucune dépendance. Lots 1 et 2 : `l5-pp-parametres-lot1.md`.
+
+## Les trois corrections demandées par la critique de la PR 3
+
+| demande | commit | test (rouge sans le correctif) |
+|---|---|---|
+| Mon compte renvoie à « Mes appareils » (D-PP-18) | bfeb1c31 | `MonCompte.test.jsx` |
+| TP-08 : Fiabilité, Réglages UX, règles d'attribution | f8b52444 | `fermeture.test.jsx` (3 cas) |
+| TP-39 : niveau de relance refusé, saisie gardée | 064424a4 | `fermeture.test.jsx` |
+
+## Tâches faites
+
+| tâche | commit |
+|---|---|
+| TP-18 recherche, mots de l'équipe | 8167e369 |
+| TP-19 l'adresse suit la section, retour | acf0e333 |
+| TP-20, TP-21 | 08d82cf6, 66915e44 |
+| TP-22 sous-titre PDF, sur Société seulement | 4a65d6fd, ad100dda |
+| TP-23, TP-24 | e6b71df7, d3264031 |
+| TP-25 famille « État du système » | 7dd3b779 |
+| TP-26 recherche avec chemin et valeur | e6702930 (reste : valeurs des listes ; longs libellés tenus par des tests existants) |
+| TP-27 ce qui va ensemble | bbefea08, 50c2c316 |
+| TP-28 « Il reste à régler » (trois, puis le reste) | 927f5be9, 56c8ee98, ad100dda, 4d0f4c91 |
+| TP-31, TP-35, TP-36 | 092e9630, c72c97f5, 71efe08e |
+| TP-39 « Enregistré » près du bouton | c00979ed, 9e7ef367, 01af0104, 064424a4 |
+| TP-40, TP-41 ce que le réglage change, prouvé | 82974f91, 33fe0314, 3bef87fe, c805173f, 48a2978d, fusion b0371bf8 |
+| TP-42 lecture seule | 2b32880a, a8adb82e, 494be126 |
+| TP-43, TP-44 | e6cf4237, 4bde89ff |
+| TP-45 journal, TP-46 dernière modification | 76a12381, e6edb44e, ad100dda |
+| TP-47 avec TP-55 « Ce que vos clients reçoivent » | ca698a92, 40bbbd98 |
+| TP-48, moitié « liste complète » | bb623eaa, 326e51b0 |
+| TP-49, TP-56, TP-57 | b6eaa7cb, 3412e508, 49d4ba1d |
+| TP-58 texte d'origine, marque « Modifié » | 34beda12, 5a1d5cbe, ed898325, 089e681f |
+| TP-61 à TP-65 téléphone, arabe, grands écrans | a23bc552, 5758ea6e, 6af1ba97, 67c44667 (TP-64), 0bd2398e (TP-65) |
+
+**Rien à changer, vérifié dans le code** : TP-32 (deux données différentes : valeur imposée au devis, valeur de secours si PVGIS ne répond pas), TP-37 (gestes différents, liens déjà là), TP-33 (chaque texte enregistré ne s'écrit que dans un écran ; une question reste, Q10).
+
+**Pas fait** : TP-17, TP-34, TP-38 attendent une réponse (Q1, Q10 bis, Q2 et Q3) ; TP-29 (écrans Ventes et Chantiers, autres sessions) ; TP-50, TP-52, TP-53, TP-54 et la moitié « couper l'envoi l'arrête » de TP-48 demandent une colonne en base (Q9). Hors classes demandées ou retirées : TP-30, 51, 59, 60, 66 à 70.
+
+TP-40, sections sans phrase (portée non établie) : Stock, Leads, Référentiels (champs propres), Automatisations, Modèles brandés, Supervision, Notifications, Traductions, Confidentialité, Données, Équipe, Réalisations, et dans Devis, Avancé et Tarification les champs que la phrase ne nomme pas.
+
+## Lancé
+
+- Écrans (Paramètres, routeur, en-tête, appareils) : 1 110 tests, 1 109 verts au dernier passage complet ; le seul rouge était un test neuf mal réglé, corrigé, son fichier relancé 11/11. eslint 0 erreur, build vert.
+- Serveur, base neuve : `parametres` et `notifications`, 1 886 tests, 5 rouges. Trois dans `tests_ntadm41_webhook_plan`, rouges aussi sur `main` ici. Un vient d'un nom de module mal tapé. Un, `test_makemigrations_notifications_sans_changement`, touche les notifications : ce montage crée la base sans migrations, cause non prouvée, à regarder en CI.
+- Serveur, tests `ventes` et `crm` modifiés : 151, 3 rouges (`test_aud129_relance_consigner`), les mêmes 3 sur `main` ici.
+- Vraie application (Django, PostgreSQL, Chromium) : gestes joués sur l'assemblage final (réglage manquant rempli, recherche, retour, dernière modification, rappel coupé, aperçu d'e-mail, journal, aperçu d'import). 13 sections et le journal ouverts en Directeur (1440 et 390 px) et en Commercial responsable (1440) ; `/mon-compte` en Technicien (390) : aucune erreur de page, aucun débordement ; une lecture refusée (403, inventaires, onglet Données, Commercial responsable).
+- `backend-lint-fast`, `lint-imports` (23 tenus), forme du code, doublons, flake8 : verts.
+
+**Non lancé** : base avec toutes les migrations, MinIO, CI, envoi réel, vrais PDF. L'essai d'e-mail a été refusé ici (409), faute de texte utilisable.
+
+## Gardes `stage-names` encore rouges
+
+Déjà rouges sur `pr3-lots` seul, pas à nous :
+- 5 fichiers d'essai versés par erreur dans `backend/django_core/compta/portail_docs/` (commit 161bb84f, Portail) : à retirer.
+- 10 routes sans entrée de menu ni lien, dont 6 au moins dans `features/ged/module.config.jsx`.
+- `contract_samples/invitation_verifier.json` (Portail) ; `tachesApi.js:268` illisible par la garde ; `features/pwa/retirerTraitees.js` avale une erreur ; `Toaster.test.jsx` lit un source ; migration `notifications/0085` pose un index bloquant.
+- Schéma d'API : collision du nom « choix » (report d'une notification), à nommer dans `ENUM_NAME_OVERRIDES`.
+
+À faire à l'assemblage : carte de l'assistant, CODEMAP, `docs/api-contracts.md`, fichiers de test neufs à citer. `docs/openapi-schema.yml` est régénéré ici. `test_nightly_qa_scripts` et `test_ci_guards` tiennent à cette machine.
+
+## Vu hors lot
+
+- **Un devis déjà envoyé change encore** quand on change : charges du pompage, règle de l'aide FDA, délai de suivi, délais de visite et d'installation, logo, mention du crédit-bail. Essai pompage : de 600 à 1 500 MAD par an de charges, l'économie annuelle passe de 32 271 à 31 371 MAD. Prouvé par test, dit à l'écran (Q0). Lus seulement dans le code : sensibilités C&I, entretien minimum, facteur CO2, langue de repli. Après une signature en ligne, le client voit le RIB actuel.
+- Liens qui tombent au mauvais endroit : `relances/ToucheMessageDialog.jsx:36`, `ChantierChecklist.jsx:241`, `crm/workspace/DevisTab.jsx:151`, `publicapi/webhook_health.py:140` (`/parametres/api` n'existe pas).
+- `PORTAIL_DEVIS_PRET`, `PORTAIL_FACTURE_ECHUE`, le modèle e-mail « Notification » et les gabarits Meta approuvés : aucun envoi trouvé qui les lise.
+- Statuts « Bon de commande » renommés : aucun écran ne les lit. Note « Aperçu PDF » de Société : la signature n'est pas sur les devis `/proposal`.
+- Le gel de page en lecture seule bloque des gestes que le serveur accepte (équipes terrain, responsable d'équipe, approbations d'automatisation, remise à zéro de démonstration) : une décision par onglet.
+- Formulaire « Ajouter la règle » (Automatisations) visible mais figé sans le droit ; exigé par des tests existants.
+- À 320 px : liste « Aucun (rotation équilibrée) » coupée. Zones de texte arabes : numéro inversé pendant la frappe seulement.
+- Le test de TP-48 ne voit pas un e-mail écrit en dur dans une vue existante.
+
+## Questions au fondateur
+
+| n° | question | choix | conseil |
+|---|---|---|---|
+| Q0 | Figer aussi ces réglages quand un devis part ? | A tous · B pompage et aide FDA · C non | A |
+| Q0 bis | Devis envoyés avant novembre 2026, non figés | A laisser · B figer aux réglages d'aujourd'hui | A : B écrirait des valeurs qui n'étaient pas celles de l'envoi |
+| Q1 | Menu des Paramètres (TP-17) | A liste toujours à gauche · B cartes d'accueil | A |
+| Q2 | Bouton Enregistrer (TP-38) | A toujours là · B au premier changement | B |
+| Q3 | Erreur de saisie (TP-38) | A en quittant le champ · B à l'enregistrement | B |
+| Q4 | Messages impossibles à couper | A code de signature seul · B aussi la confirmation d'acceptation | A |
+| Q5 | Parties jamais remplies | A retirer · B montrer si l'application est active · C garder | B |
+| Q6 | Famille interdite à un rôle | A cachée · B visible avec une phrase | A |
+| Q7 | Réglages au téléphone | A deux gestes urgents · B petits réglages aussi | B |
+| Q8 | RIB ou droits changés | A e-mail au Directeur · B journal seul | A pour le RIB |
+| Q9 | Autoriser UNE migration : un interrupteur par envoi (TP-48, 50, 52, 53, 54) | A oui · B non | A |
+| Q10 | E-mail de relance réglé à deux endroits : le message du niveau passe avant le modèle | A garder et le dire · B le modèle part toujours | A |
+| Q10 bis | Équipes à trois endroits (TP-34) | A garder · B Leads et Avancé écrivent, Équipe montre · C tout dans Équipe | B |
+| Q11 | Refuser un message avec une accolade seule | A oui · B non | A |
+| Q12 | Devis, facture, relance : un texte de société avec `{lien}` est ignoré, un texte fixe part | A utiliser le texte de la société · B montrer le texte fixe | A |
+| Q13 | Accusé WhatsApp des publicités Meta : part seul une fois réglé, la maquette dit « jamais » | A corriger la phrase · B l'arrêter | A |

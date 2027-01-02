@@ -4,7 +4,8 @@ import { useInRouterContext, useSearchParams } from 'react-router-dom'
 import { MessageCircle, Zap } from 'lucide-react'
 import { Button } from '../../../ui'
 import ActivitiesPanel from '../../../components/ActivitiesPanel'
-import AttachmentsPanel from '../../../components/AttachmentsPanel'
+import VoletPieces from '../../../components/VoletPieces'
+import gedApi from '../../../api/gedApi'
 import recordsApi from '../../../api/recordsApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import PlaybookChecklistPanel from './PlaybookChecklistPanel'
@@ -20,7 +21,7 @@ import SectionsPane from './SectionsPane'
 import useGroupesOuverts from './useGroupesOuverts'
 import etatDevisAuto from './etatDevisAuto'
 import useRegleReglages from './useRegleReglages'
-import lireConception, { optionAcceptee } from './lectureConception'
+import lireConception, { devisSigne } from './lectureConception'
 import { ResumeDevis } from './ChiffresDossier'
 import ApercuFil from './ApercuFil'
 import LigneFiche from './LigneFiche'
@@ -95,8 +96,8 @@ function RetirerOngletDuLien() {
    Props : state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
    noteEnFeuille, kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange ;
    `sections` = les props de SectionsPane (setField, errors, focusSection, refData…) ;
-   poserEmplacementBandeaux : reçoit le nœud, en tête de la colonne de droite, des bandeaux
-   d'identité tardifs. */
+   poserEmplacementBandeaux : reçoit le nœud, sous Énergie dans la colonne de droite, des
+   bandeaux d'identité tardifs. */
 export default function CorpsFiche({
   state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
   kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange, noteEnFeuille = false, sections = {},
@@ -191,7 +192,13 @@ export default function CorpsFiche({
         .catch(() => { if (leadIdRef.current === requestedId) noterCompte(nom, true) })
     }
     compter('nombre d’activités', recordsApi.getActivities, (l) => setOpenActivites(l.filter((a) => !a.done).length))
-    compter('nombre de pièces', recordsApi.getAttachments, (l) => setNbPieces(l.length))
+    gedApi.getPieces({ model: 'crm.lead', id: requestedId })
+      .then((r) => {
+        if (leadIdRef.current !== requestedId) return
+        setNbPieces(r.data.length)
+        noterCompte('nombre de pièces', false)
+      })
+      .catch(() => { if (leadIdRef.current === requestedId) noterCompte('nombre de pièces', true) })
   }, [leadId, noterCompte])
   useEffect(() => { loadCounts() }, [loadCounts])
 
@@ -237,7 +244,7 @@ export default function CorpsFiche({
     documents: {
       // L5F-228 — un nombre non lu se dit, il ne vaut pas « 0 ».
       compte: nonComptes.includes('nombre de pièces') ? { texte: 'Non chargé' } : { nombre: nbPieces },
-      apres: vus.has('documents') && <AttachmentsPanel model="crm.lead" id={leadId} onChange={loadCounts} />,
+      apres: vus.has('documents') && <VoletPieces model="crm.lead" id={leadId} onChange={loadCounts} />,
     },
     devis: {
       // L5F-240 — au téléphone, les chiffres du dossier (Devis auto, Calepinage) vivent dans ce groupe.
@@ -265,7 +272,7 @@ export default function CorpsFiche({
             <CarteConception
               key={leadId} leadId={leadId} creeLe={server.date_creation ?? null}
               calepinage={server.conception?.calepinage ?? null}
-              optionAcceptee={optionAcceptee(server)}
+              devisSigne={devisSigne(server)}
             />
           </div>
         </>
@@ -319,7 +326,7 @@ export default function CorpsFiche({
         />
       </div>
       <SectionsPane {...sections} state={state} mode="edit" groupes={groupes} pieces={pieces}
-        tete={<div ref={poserEmplacementBandeaux} className="lw-bandeaux-tardifs" />}
+        sousEnergie={<div ref={poserEmplacementBandeaux} className="lw-bandeaux-tardifs" />}
       >
         {nonComptes.length > 0 && (
           <div className="lw-context-nonlu">

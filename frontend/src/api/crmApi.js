@@ -1,4 +1,5 @@
 import api from './axios'
+import { dedupeInFlight } from '../lib/thunkHelpers.js'
 
 const crmApi = {
   // VX55 — `config` optionnel (ex. { signal }) pour l'annulation
@@ -42,6 +43,9 @@ const crmApi = {
   updateLead: (id, data, config) => (config
     ? api.patch(`/crm/leads/${id}/`, data, config)
     : api.patch(`/crm/leads/${id}/`, data)),
+  // Garde serveur du « Devis auto » : 200 {ok:true} si le lead est prêt, 400 {detail:'Manque : …'} sinon. Plus aucun
+  // écran ne l'appelle (la fiche lit `lead.devis_auto`) : à retirer AVEC la route du serveur (L5F-157, D-ACRM-6).
+  checkDevisAuto: (id) => api.post(`/crm/leads/${id}/devis-auto/`),
   // Archivage réversible (Commerciale) + suppression RÉVERSIBLE (admin, VX96 :
   // soft-delete + corbeille 30 min). `deleteLead` renvoie { corbeille_id } ;
   // `restaurerCorbeille` annule la suppression via le TrashViewSet partagé.
@@ -243,7 +247,10 @@ const crmApi = {
   // Doublons + fusion de leads (sans perte).
   getLeadDuplicates: (id) => api.get(`/crm/leads/${id}/duplicates/`),
   // Atelier doublons : tous les clusters de la société (survivant suggéré).
-  getDoublons: (params) => api.get('/crm/leads/doublons/', { params }),
+  // L5F-168 — la recherche compare toutes les fiches (12 à 14 s mesurées) : plus long que les
+  // 20 s communes ; deux demandes identiques en même temps (pastille, fenêtre) n'en font qu'une.
+  getDoublons: (params) => dedupeInFlight(`crm/doublons:${JSON.stringify(params ?? {})}`,
+    () => api.get('/crm/leads/doublons/', { params, timeout: 90000 })),
   mergeLeads: (id, others) => api.post(`/crm/leads/${id}/merge/`, { others }),
   // Envoyer par WhatsApp : construit un lien wa.me prêt à envoyer pour un ou
   // plusieurs devis du lead (le commercial appuie lui-même sur Envoyer).

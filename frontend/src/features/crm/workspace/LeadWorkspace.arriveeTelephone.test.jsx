@@ -53,7 +53,7 @@ describe('L5F-240 — la fiche à l’arrivée sur téléphone', () => {
 
   it('« Tout ouvrir » ouvre aussi le fil et l’énergie', async () => {
     await ouvrirFiche()
-    fireEvent.click(screen.getByRole('button', { name: /Tout ouvrir/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Tout ouvrir/ }))
     expect(bas()).toHaveAttribute('data-fil', 'ouvert')
     expect(bas()).toHaveAttribute('data-energie', 'ouvert')
   })
@@ -69,6 +69,11 @@ describe('L5F-240 — la fiche à l’arrivée sur téléphone', () => {
     const groupe = document.querySelector('.lw-table-grille [data-groupe="devis"]').nextElementSibling
     await waitFor(() => expect(within(groupe).getByTestId('chiffres-dossier')).toBeInTheDocument())
     expect(screen.getAllByTestId('chiffres-dossier')).toHaveLength(1)
+    // Le devis automatique n’est proposé qu’une fois dans le groupe, sous un seul nom.
+    fireEvent.click(document.querySelector('.lw-table-grille [data-groupe="devis"]'))
+    await waitFor(() => expect(groupe.querySelector('.lw-context-devis-nouveau')).not.toBeNull())
+    expect(within(groupe).queryByRole('button', { name: /Devis auto\b/ })).toBeNull()
+    expect(groupe.textContent.match(/Devis automatique/g)).toHaveLength(1)
   })
 
   it('l’en-tête est court : « Leads » pour revenir, pas de rond', async () => {
@@ -91,12 +96,12 @@ describe('L5F-240 — la fiche à l’arrivée sur téléphone', () => {
 })
 
 describe('L5F-241 — la barre du pouce', () => {
-  it('Note, WhatsApp, puis Appeler en or, sans emoji', async () => {
+  it('Note, WhatsApp, Pièces, puis Appeler en or, sans emoji', async () => {
     await ouvrirFiche()
     const barre = screen.getByRole('toolbar', { name: 'Actions rapides' })
     const boutons = within(barre).getAllByRole('button')
-    expect(boutons.map((b) => b.textContent)).toEqual(['Note', 'WhatsApp', 'Appeler'])
-    expect(boutons[2]).toHaveClass('lw-pouce--appeler')
+    expect(boutons.map((b) => b.textContent)).toEqual(['Note', 'WhatsApp', 'Pièces', 'Appeler'])
+    expect(boutons[3]).toHaveClass('lw-pouce--appeler')
     boutons.forEach((b) => expect(b.querySelector('svg')).not.toBeNull())
   })
 })

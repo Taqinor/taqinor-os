@@ -1,5 +1,6 @@
 import { Badge, badgeVariants } from '../../../ui'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
+import { useConceptionEnRecalcul } from './useConceptionLead'
 
 // L5F-202 — les puces de préparation du rail (toit, énergie, devis, conception,
 // annonce d'origine). `lecture` vient de `lireConception`.
@@ -9,6 +10,8 @@ export default function PucesIdentite({
   const {
     conceptionImage, showConception, conceptionLibelle, besoinEstime, kwcTexte,
   } = lecture
+  // L5F-229 — le chiffre de la fiche date d'avant le recalcul en cours : la pastille le dit (même lecture partagée).
+  const enCalcul = useConceptionEnRecalcul(showConception ? server.id : null)
 
   // L-TRACE (fondateur 25/08 : « when client draws his roof i still only
   // receive position ») — la donnée arrivait depuis toujours (webhook →
@@ -81,7 +84,7 @@ export default function PucesIdentite({
               : (conceptionLibelle === 'vendus'
                 ? 'Puissance vendue : celle des lignes du devis accepté'
                 : 'Puissance devisée : celle des lignes du devis (pas encore accepté)'))}
-          style={besoinEstime ? { whiteSpace: 'normal' } : undefined}
+          style={besoinEstime || enCalcul ? { whiteSpace: 'normal' } : undefined}
           data-testid="lw-chip-conception"
         >
           {conceptionImage && (
@@ -99,6 +102,7 @@ export default function PucesIdentite({
           🛰️ {besoinEstime
             ? `Besoin estimé${factureReady ? ' d’après la facture' : ''} : ${kwcTexte}${conceptionLibelle.slice('conçus'.length)}`
             : `${kwcTexte} ${conceptionLibelle}`}
+          {enCalcul && ' · calcul en cours'}
         </Badge>
       )}
       {/* PUB53 — traçabilité retour : ce lead vient d'une ad Meta →

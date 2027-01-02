@@ -27,36 +27,47 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('ExcelImport (P169 — sans style inline)', () => {
   it('se rend (titre + champ fichier) sans style inline', () => {
-    const { container } = render(
+    render(
       <ExcelImport target="clients" onClose={vi.fn()} onDone={vi.fn()} />,
     )
     expect(screen.getByText(/Importer des clients/)).toBeInTheDocument()
-    expect(container.querySelector('input[type="file"]')).toBeInTheDocument()
-    expect(container.querySelectorAll('[style]')).toHaveLength(0)
+    expect(document.querySelector('input[type="file"]')).toBeInTheDocument()
+    expect(document.querySelectorAll('[role="dialog"] [style]')).toHaveLength(0)
   })
 })
 
-describe('ExcelImport (AERR75 — fond inerte pendant l’import)', () => {
-  it('clic sur le fond pendant l’import : fenêtre gardée, résultat affiché', async () => {
+describe('ExcelImport (sortie visible et mots français)', () => {
+  it('« Fermer » et Échap ferment ; le bouton natif du navigateur ne se montre pas', () => {
+    const onClose = vi.fn()
+    render(<ExcelImport target="leads" onClose={onClose} onDone={vi.fn()} />)
+    expect(screen.getByLabelText('Choisir un fichier')).toHaveClass('sr-only')
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('ExcelImport (AERR75 — fenêtre gardée pendant l’import)', () => {
+  it('Échap pendant l’import : fenêtre gardée, résultat affiché', async () => {
     importApi.dryRun.mockResolvedValueOnce({ data: {
       mapping: { Nom: 'nom' }, non_mappees: [], apercu: [{ nom: 'Karim' }], total_lignes: 1,
     } })
     let resoudre
     importApi.commit.mockReturnValueOnce(new Promise((r) => { resoudre = r }))
     const onClose = vi.fn()
-    const { container } = render(<ExcelImport target="clients" onClose={onClose} onDone={vi.fn()} />)
-    fireEvent.change(container.querySelector('input[type="file"]'), {
+    render(<ExcelImport target="clients" onClose={onClose} onDone={vi.fn()} />)
+    fireEvent.change(document.querySelector('input[type="file"]'), {
       target: { files: [new File(['Nom\nKarim\n'], 'c.csv', { type: 'text/csv' })] },
     })
     fireEvent.click(await screen.findByRole('button', { name: /Importer 1 ligne/ }))
     await waitFor(() => expect(importApi.commit).toHaveBeenCalled())
 
-    fireEvent.click(container.firstChild)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(onClose).not.toHaveBeenCalled()
 
     resoudre({ data: { created: 1, skipped: [] } })
     expect(await screen.findByText(/créé\(s\)/)).toBeInTheDocument()
-    fireEvent.click(container.firstChild)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
@@ -70,12 +81,12 @@ describe('ExcelImport (produits créés : où annuler tout l’import)', () => {
     const store = configureStore({ reducer: {
       auth: () => ({ role: 'responsable', role_nom: 'Rôle', permissions }),
     } })
-    const { container } = render(
+    render(
       <Provider store={store}>
         <MemoryRouter><ExcelImport target={target} onClose={vi.fn()} onDone={vi.fn()} /></MemoryRouter>
       </Provider>,
     )
-    fireEvent.change(container.querySelector('input[type="file"]'), {
+    fireEvent.change(document.querySelector('input[type="file"]'), {
       target: { files: [new File(['Nom\nRail\n'], 'p.csv', { type: 'text/csv' })] },
     })
     fireEvent.click(await screen.findByRole('button', { name: /Importer 1 ligne/ }))

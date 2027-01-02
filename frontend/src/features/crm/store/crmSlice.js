@@ -3,6 +3,7 @@ import crmApi from '../../../api/crmApi'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { createCancellableThunk, dedupeInFlight, isCancelledError } from '../../../lib/thunkHelpers'
 import { pending, settleLoading, rejected } from '../../../lib/reducersChargement'
+import { LEADS_PAGE_SIZE, avecOrdre, prendreAmorce } from './premiereLecture'
 import { plusRecentContact } from '../contactReel'
 
 // VX164 — garde anti-course PAR RESSOURCE sur les `update*.fulfilled` :
@@ -180,7 +181,7 @@ export const deleteClient = createAsyncThunk('crm/deleteClient', async (id, { re
 // K15 (T4-U1-030, T4-U3-014, mesuré 24/11/2026) — une page de 200 leads coûte ~17 s de sérialisation sur un serveur
 // chargé (686 leads : squelette 45 s, délai de 20 s dépassé 5 fois sur 6) ; la pile de revue sert 50 leads en 2,5 s
 // contre 5,4 s pour 64 leads à 200. Pages de 50 : la première ligne arrive vite et AUCUNE page n'approche le délai.
-export const LEADS_PAGE_SIZE = 50
+export { LEADS_PAGE_SIZE }
 export const leadsChunkReceived = createAction('crm/leadsChunkReceived')
 
 // L5F-311 — l'ordre par défaut du serveur : `['-date_creation', 'id']`.
@@ -195,7 +196,7 @@ const ordreParDefaut = (a, b) =>
 export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thunkAPI) =>
   // Une lecture partie avant le dernier geste ne se partage pas : elle peut l'ignorer.
   // Une lecture d'urgence ne se partage pas non plus avec une lecture par défaut.
-  dedupeInFlight(`crm/fetchLeads:${JSON.stringify(params ?? {})}:${thunkAPI.getState()?.crm?.leadsGestes ?? 0}:${thunkAPI.getState()?.crm?.fetchLeadsUrgence ? 'urgence' : ''}`,
+  dedupeInFlight(`crm/fetchLeads:${JSON.stringify(params ?? {})}:${thunkAPI.getState()?.crm?.leadsGestes ?? 0}:${thunkAPI.getState()?.crm?.fetchLeadsUrgence || ''}`,
     () => lireTout(params, thunkAPI),
   thunkAPI.signal).catch((err) => {
     if (isCancelledError(err)) throw err
@@ -212,10 +213,10 @@ export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thun
 function lireLaListe(params, thunkAPI, onPage) {
   return fetchAllPages(
     // parametres-requete: archived, ordering, page, page_size
-    (page) => crmApi.getLeads(
+    (page) => ((page === 1 && prendreAmorce(params)) || crmApi.getLeads(
       { ...params, page, page_size: LEADS_PAGE_SIZE },
       { signal: thunkAPI.signal },
-    ).then((r) => r.data),
+    )).then((r) => r.data),
     { concurrency: 3, onPage },
   )
 }
@@ -228,7 +229,7 @@ function lireLaListe(params, thunkAPI, onPage) {
 async function lireTout(params, thunkAPI) {
   const urgence = thunkAPI.getState()?.crm?.fetchLeadsUrgence
   const liste = await lireLaListe(
-    urgence ? { ...params, ordering: 'urgence' } : params,
+    avecOrdre(params, urgence),
     thunkAPI,
     (results, { first }) => thunkAPI.dispatch(
       leadsChunkReceived({ requestId: thunkAPI.requestId, results, first }),
@@ -332,7 +333,7 @@ const crmSlice = createSlice({
     // de la liste actuellement en mémoire : différents = liste neuve.
     fetchLeadsParams: null,
     leadsParams: null,
-    // L5F-311 — le tri de l'écran est « urgence » ; `fetchLeadsUrgence` le
+    // L5F-311 — l'ordre de lecture : `true` (tri « urgence »), 'retard' (« Par étape ») ou false ; `fetchLeadsUrgence` le
     // fige pour la lecture en cours (hors paramètres : il ne choisit pas les leads).
     leadsUrgenceDAbord: false,
     fetchLeadsUrgence: false,
@@ -527,7 +528,9 @@ export const chercherLeadsServeur = (search, signal) => async (dispatch, getStat
       dispatch(leadsChunkReceived({ requestId, results: data.results, first: false }))
       suite = Boolean(data.next)
     }
-  } catch { /* voir plus haut */ }
+  } catch (err) {
+    return err // rendue à l'appelant, sans message : voir plus haut
+  }
 }
 
 const relireLead = (id) => async (dispatch, getState) => {

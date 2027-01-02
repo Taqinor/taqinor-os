@@ -8,6 +8,7 @@ import { frenchError } from '../../../lib/frenchError'
 import { jourCourt } from '../lib/textes'
 import FeuilleACrans from '../ui/FeuilleACrans'
 import { chargerBadgeTaches } from '../useBadgeTaches'
+import { viderAppareil } from '../horsligne/captureQueue'
 
 /* ============================================================================
    TCH108 — Réglages (cœur) : la liste des rubriques, « Mes données » (Exporter, Tout effacer
@@ -107,6 +108,7 @@ function DialogueEffacer({ ouvert, onFermer, onEfface }) {
     setErreur('')
     try {
       await toutEffacer({ confirmation: saisie })
+      await viderAppareil() // ATCH5 — sinon un geste en file recréerait au rejeu ce qui vient d'être effacé
       // R3-097 — la pastille « À trier » (et celle de l'icône) se relit tout de suite : « À trier 4 » restait après
       // l'effacement, jusqu'à la fin du cache de 60 s
       chargerBadgeTaches({ force: true })
@@ -118,7 +120,7 @@ function DialogueEffacer({ ouvert, onFermer, onEfface }) {
     <FeuilleACrans ouverte={ouvert} onFermer={onFermer} titre="Tout effacer ?" cranInitial="85">
       <p className="es-dialogue-texte">
         <b>Tes tâches, projets, réglages et jetons de cette société</b>
-        {' sont supprimés définitivement. Ni les journaux du serveur, ni les sauvegardes, ni ton téléphone ne sont touchés. Tape EFFACER pour confirmer.'}
+        {' sont supprimés définitivement. Ni les journaux du serveur, ni les sauvegardes, ni tes autres appareils ne sont touchés ; sur cet appareil, les gestes en attente et la journée gardée sont effacés aussi. Tape EFFACER pour confirmer.'}
       </p>
       <input
         className="es-champ"

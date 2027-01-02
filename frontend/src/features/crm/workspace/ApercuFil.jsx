@@ -1,4 +1,5 @@
 import { EnHaut } from './TimelineTab'
+import { nombresIsoles } from './nombresIsoles'
 import { dateEnColonne, horodatage } from './timelineFiltres'
 import { useEpingle, useFuseau } from './filHooks'
 import { OUTCOME_LABELS } from '../../../components/ChatterTimeline'
@@ -22,7 +23,7 @@ export default function ApercuFil({ state, historique, refreshHistorique, onOuvr
             Dernier appel · {dateEnColonne(appel.created_at, fuseau).court}
           </span>
           {resultat && <strong>{resultat}</strong>}
-          {appel.body && <span className="lw-dernier-appel__texte" dir="auto">{appel.body}</span>}
+          {appel.body && <span className="lw-dernier-appel__texte" dir="auto">{nombresIsoles(appel.body)}</span>}
         </button>
       )}
     </div>

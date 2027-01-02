@@ -11,7 +11,7 @@ import { CLE_RACCOURCIS, lireRaccourcis } from './prefsRaccourcis'
 import ReglageRaccourcis from './ReglageRaccourcis'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../../../ui'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
-import { PIPELINE_STAGES, STAGE_LABELS } from '../stages'
+import { CONVERSION_STAGE, PIPELINE_STAGES, STAGE_LABELS } from '../stages'
 
 /* LW23 — mode ÉDITION : registre de raccourcis propre (d/n). Mêmes
    neutralisations que LeadWorkspaceCreate.test.jsx (les satellites/rails ne
@@ -139,6 +139,22 @@ describe('LW16 — reculer d’étape se confirme avant le PATCH', () => {
     await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(
       1, { stage: CONTACTED, confirme_recul: true },
     ))
+  })
+
+  // Essai 4 — le parcours rejoué : fiche d'un lead signé (avec sa version), « Changer l'étape », « Devis envoyé »,
+  // « Ramener ». Le serveur simulé refuse toute version envoyée, comme le vrai sur ce geste.
+  it('sortie de « Signé » : « Ramener » passe du premier coup, sans « La fiche a changé », et l’étape affichée suit', async () => {
+    const SIGNE = { ...LEAD_A, stage: CONVERSION_STAGE, lock_version: 7 }
+    crmApi.getLead.mockResolvedValue({ data: SIGNE })
+    crmApi.updateLead.mockImplementation((id, corps) => ('lock_version' in corps
+      ? Promise.reject({ response: { status: 409, data: { code: 'conflit_version', detail: 'La fiche a changé depuis son ouverture.', lock_version: 8, actuel: { ...SIGNE, lock_version: 8 } } } })
+      : Promise.resolve({ data: { ...SIGNE, stage: corps.stage, lock_version: 9 } })))
+    ouvrirAvecConfirmation(SIGNE)
+    await choisirEtape(QUOTE_SENT)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ramener' }))
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Étape du lead' })).toHaveTextContent(STAGE_LABELS[QUOTE_SENT]))
+    expect(crmApi.updateLead.mock.calls).toEqual([[1, { stage: QUOTE_SENT, confirme_recul: true }]])
+    expect(screen.queryByText(/La fiche a changé/)).toBeNull()
   })
 
   it('« Annuler » ne touche à rien : aucun PATCH, la boîte se ferme', async () => {

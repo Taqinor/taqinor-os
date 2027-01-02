@@ -31,6 +31,10 @@ class EmailRapportTests(TestCase):
         user = User.objects.create_user(
             username='asav68_admin', password='x', role_legacy='admin',
             company=self.company)
+        # NT-04 — l'envoi prévient l'autre administrateur, pas son auteur.
+        User.objects.create_user(
+            username='asav68_admin2', password='x', role_legacy='admin',
+            company=self.company)
         self.api = APIClient()
         self.api.credentials(
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')

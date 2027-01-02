@@ -94,11 +94,13 @@ export function ChargementErreur({ loading, error }) {
   )
 }
 
-export function Field({ label, required, htmlFor, children }) {
+// TP-26 — `aide` : l'explication SOUS le champ, pour garder un libellé court.
+export function Field({ label, required, htmlFor, aide, children }) {
   return (
     <div className="flex flex-col gap-1.5">
       {label && <Label htmlFor={htmlFor} required={required}>{label}</Label>}
       {children}
+      {aide && <p className="text-[11px] text-muted-foreground">{aide}</p>}
     </div>
   )
 }

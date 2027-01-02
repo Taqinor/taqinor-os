@@ -11,6 +11,7 @@ vi.mock('../../api/crmApi', () => ({
   default: {
     logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
     updateLead: vi.fn(() => Promise.resolve({ data: {} })),
+    getLead: vi.fn(() => Promise.resolve({ data: {} })),
   },
 }))
 
@@ -33,7 +34,14 @@ import { exempleContrat } from '../../test/fixtures/contractSamples'
 import PHRASES from './relances/suite_phrases.json'
 import { phraseEffet } from './relances/suite'
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); crmApi.logInteraction.mockImplementation(() => Promise.resolve({ data: {} })) })
+
+// L5F-234 — lead dont le plan de relance est en cours : le serveur refuse l'appel envoyé AVEC sa relance (409 sous
+// `relance_date`, rien d'écrit) ; l'écran journalise alors l'appel seul, puis reporte la touche par la fiche.
+const planEnCours = () => crmApi.logInteraction.mockImplementation((_id, corps) => (corps.relance_date
+  ? Promise.reject({ response: { status: 409, data: { relance_date: ['La date vient du plan de relance.'] } } })
+  : Promise.resolve({ data: {} })))
+const journaux = () => crmApi.logInteraction.mock.calls.filter(([, corps]) => !corps.relance_date)
 
 // CAD15 — le journal d'appel de la fiche ne clôt aucune touche, mais les
 // récepteurs du moteur réagissent à l'issue : chaque issue AFFICHE sa
@@ -105,12 +113,38 @@ describe('CallLogPopover (VX87)', () => {
     fireEvent.click(screen.getByText('À rappeler'))
     fireEvent.click(screen.getByText('Dans 3 j'))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(
-      42, expect.objectContaining({ relance_date: expect.any(String) }),
-    ))
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Appel journalisé.'))
+    // L5F-234 — UNE écriture : l'appel porte sa relance ; ni lecture ni PATCH de la fiche.
+    expect(crmApi.logInteraction.mock.calls).toEqual([[42, { kind: 'appel', outcome: 'rappel', body: undefined, relance_date: expect.any(String) }]])
+    expect([crmApi.getLead.mock.calls.length, crmApi.updateLead.mock.calls.length, apiPost.mock.calls.length]).toEqual([0, 0, 0])
+  })
+
+  it('L5F-234 — plan de relance en cours : l’envoi unique est refusé sans rien écrire, puis 1 journal et 1 report par la fiche', async () => {
+    planEnCours()
+    render(<CallLogPopover leadId={42} open onOpenChange={() => {}} />)
+    fireEvent.click(screen.getByText('À rappeler'))
+    fireEvent.click(screen.getByText('Dans 3 j'))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Appel journalisé.'))
+    expect(journaux()).toHaveLength(1)
+    expect(crmApi.logInteraction).toHaveBeenCalledTimes(2)
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+    expect(toastError).not.toHaveBeenCalled()
+  })
+
+  it('L5F-234 — un autre refus de l’envoi unique n’est pas rejoué : rien n’est journalisé', async () => {
+    crmApi.logInteraction.mockRejectedValueOnce({ response: { status: 409, data: { stage: ['Refusé.'] } } })
+    render(<CallLogPopover leadId={42} open onOpenChange={() => {}} />)
+    fireEvent.click(screen.getByText('À rappeler'))
+    fireEvent.click(screen.getByText('Dans 3 j'))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("L'appel n'a pas pu être journalisé — réessayez."))
+    expect(crmApi.logInteraction).toHaveBeenCalledTimes(1)
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
   })
 
   it('report en échec : appel dit journalisé, second essai sans second journal (AERR103)', async () => {
+    planEnCours()
     crmApi.updateLead.mockRejectedValueOnce({ response: { status: 500 } })
     render(<CallLogPopover leadId={42} open onOpenChange={() => {}} />)
     fireEvent.click(screen.getByText('À rappeler'))
@@ -118,16 +152,18 @@ describe('CallLogPopover (VX87)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(
       "Appel journalisé ; la relance n'a pas pu être planifiée — réessayez."))
-    expect(crmApi.logInteraction).toHaveBeenCalledTimes(1)
+    expect(journaux()).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledTimes(2))
-    expect(crmApi.logInteraction).toHaveBeenCalledTimes(1)
+    expect(journaux()).toHaveLength(1)
+    expect(crmApi.logInteraction).toHaveBeenCalledTimes(2)
     expect(toastSuccess).toHaveBeenCalledWith('Relance planifiée.')
   })
 
   it('MAJEUR2 — écrit à moitié : onPartiel est appelé (la fiche se relit), pas onLogged ; rien d’écrit : aucun des deux', async () => {
     const onLogged = vi.fn()
     const onPartiel = vi.fn()
+    planEnCours()
     crmApi.logInteraction.mockRejectedValueOnce({ response: { status: 500 } })
     crmApi.updateLead.mockRejectedValueOnce({ response: { status: 500 } })
     render(<CallLogPopover leadId={42} open onOpenChange={() => {}} onLogged={onLogged} onPartiel={onPartiel} />)
@@ -206,7 +242,8 @@ describe('EZ1 — la relance existante n’est jamais écrasée en silence', () 
     fireEvent.click(screen.getByText('Demain'))
     expect(screen.queryByRole('group', { name: 'Relance déjà planifiée' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(42, { relance_date: '2026-08-11' }))
+    await waitFor(() => expect(crmApi.logInteraction).toHaveBeenCalledWith(42, expect.objectContaining({ relance_date: '2026-08-11' })))
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
   })
 
   it('une relance existante différente est AFFICHÉE avec les deux choix, « Garder » par défaut', () => {
@@ -235,7 +272,8 @@ describe('EZ1 — la relance existante n’est jamais écrasée en silence', () 
     fireEvent.click(screen.getByText('Demain'))
     fireEvent.click(screen.getByRole('button', { name: `Remplacer par le ${frFr(2026, 8, 11)}` }))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(42, { relance_date: '2026-08-11' }))
+    await waitFor(() => expect(crmApi.logInteraction).toHaveBeenCalledWith(42, expect.objectContaining({ relance_date: '2026-08-11' })))
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
   })
 
   it('re-choisir la MÊME date n’est pas un conflit : écriture idempotente, aucune décision', async () => {
@@ -244,7 +282,8 @@ describe('EZ1 — la relance existante n’est jamais écrasée en silence', () 
     fireEvent.click(screen.getByText('Demain'))
     expect(screen.queryByRole('group', { name: 'Relance déjà planifiée' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(42, { relance_date: '2026-08-11' }))
+    await waitFor(() => expect(crmApi.logInteraction).toHaveBeenCalledWith(42, expect.objectContaining({ relance_date: '2026-08-11' })))
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
   })
 
   it('aucune date choisie = aucune écriture de relance (la relance existante n’est même pas proposée)', async () => {
@@ -333,17 +372,18 @@ describe('EZ1 — planification pure : ni issue demandée ni exigée', () => {
 describe('AERR156 — reprise bornée à la même saisie', () => {
   // Relance en échec : l'appel est journalisé, la reprise est armée.
   async function relanceRatee() {
+    planEnCours()
     crmApi.updateLead.mockRejectedValueOnce({ response: { status: 500 } })
     fireEvent.click(screen.getByText('À rappeler'))
     fireEvent.click(screen.getByText('Dans 3 j'))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(toastError).toHaveBeenCalled())
-    expect(crmApi.logInteraction).toHaveBeenCalledTimes(1)
+    expect(journaux()).toHaveLength(1)
   }
   async function journaliser() {
     fireEvent.click(screen.getByText('Intéressé'))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await waitFor(() => expect(crmApi.logInteraction).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(journaux()).toHaveLength(2))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Appel journalisé.'))
   }
 
@@ -399,5 +439,33 @@ describe('L5F-305 — « Enregistrer » reste à portée de souris', () => {
     expect(regle('.clp-popover')).toContain('overflow-y: auto')
     expect(regle('.clp-actions')).toContain('position: sticky')
     expect(regle('.clp-actions')).toMatch(/bottom: /)
+  })
+})
+
+describe('la relance écrite porte la version lue de la fiche', () => {
+  const saisir = () => {
+    render(<CallLogPopover leadId={42} open onOpenChange={() => {}} />)
+    fireEvent.click(screen.getByText('À rappeler'))
+    fireEvent.change(screen.getByPlaceholderText('Note (facultative)…'), { target: { value: 'Rappeler après midi' } })
+    fireEvent.click(screen.getByText('Dans 3 j'))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  }
+
+  it('fiche changée entre-temps (409) : c’est dit, la saisie reste, le second essai repart sur la fiche relue', async () => {
+    planEnCours()
+    crmApi.getLead.mockResolvedValueOnce({ data: { lock_version: 4 } }).mockResolvedValue({ data: { lock_version: 5 } })
+    crmApi.updateLead.mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'conflit_version', detail: 'La fiche a été modifiée.' } },
+    })
+    saisir()
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(
+      'Appel journalisé ; relance non planifiée : La fiche a été modifiée.'))
+    expect(crmApi.updateLead.mock.calls[0][1]).toMatchObject({ lock_version: 4 })
+    expect(screen.getByPlaceholderText('Note (facultative)…')).toHaveValue('Rappeler après midi')
+    expect(screen.getByText('Dans 3 j')).toHaveClass('clp-next-btn-active')
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Relance planifiée.'))
+    expect(crmApi.updateLead.mock.calls[1][1]).toMatchObject({ lock_version: 5 })
+    expect(journaux()).toHaveLength(1)
   })
 })

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import {
-  StatusPill,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from '../../../ui'
 import { DropdownMenuLabel } from '../../../ui/DropdownMenu'
@@ -32,6 +31,10 @@ import { rottingLevel, thresholdsForIndex } from './rotting.js'
 const PARCOURS = PIPELINE_STAGES.filter((key) => key !== COLD_STAGE)
 // Vers Signé et vers Froid, une fenêtre suit : le « … » l'annonce.
 const OUVRE_UNE_FENETRE = [CONVERSION_STAGE, COLD_STAGE]
+
+// Le serveur refuse Signé vers Froid : le choix reste listé, inactif, avec la raison.
+const refusDe = (cible, courante) => (cible === COLD_STAGE && courante === CONVERSION_STAGE
+  ? `sortir de « ${STAGE_LABELS[CONVERSION_STAGE]} » d’abord` : null)
 
 // L'historique sert les étapes par leur libellé (le serveur écrit le choix lisible).
 const cleDe = (valeur) => PIPELINE_STAGES.find(
@@ -92,21 +95,23 @@ function MenuEtapes({ courante, onChoisir, children }) {
         {PIPELINE_STAGES.map((key) => {
           const label = STAGE_LABELS[key]
           const ici = key === courante
+          const refus = refusDe(key, courante)
           return (
             <DropdownMenuItem
               key={key}
-              disabled={ici}
-              aria-label={ici ? `${label}, en cours` : label}
+              disabled={ici || !!refus}
+              className={refus ? 'lw-etapes__refus' : undefined}
+              aria-label={ici ? `${label}, en cours` : refus ? `${label}, ${refus}` : label}
               onSelect={() => onChoisir(key)}
-              title={ici ? undefined : key === CONVERSION_STAGE
+              title={ici ? undefined : refus ?? (key === CONVERSION_STAGE
                 ? 'Marquer comme signé (ouvre la signature du devis)'
-                : `Passer à « ${label} »`}
+                : `Passer à « ${label} »`)}
             >
               <span className="lw-menu-etapes__nom">
                 <BarresEtape etape={key} />
                 {OUVRE_UNE_FENETRE.includes(key) ? `${label}…` : label}
               </span>
-              {ici && <span className="lw-etapes__encours">en cours</span>}
+              {(ici || refus) && <span className="lw-etapes__encours">{refus ?? 'en cours'}</span>}
             </DropdownMenuItem>
           )
         })}
@@ -194,17 +199,21 @@ export default function StageControl({
             {PIPELINE_STAGES.map((key) => {
               const label = STAGE_LABELS[key]
               const ici = key === courante
+              const refus = refusDe(key, courante)
               return (
                 <button
                   key={key}
                   type="button"
-                  className="lw-etapes-feuille__choix"
-                  disabled={ici}
-                  aria-label={ici ? `${label}, en cours` : label}
+                  className={`lw-etapes-feuille__choix${refus ? ' lw-etapes__refus' : ''}`}
+                  disabled={ici || !!refus}
+                  aria-label={ici ? `${label}, en cours` : refus ? `${label}, ${refus}` : label}
                   onClick={() => choisir(key)}
                 >
-                  <StatusPill status={key} label={OUVRE_UNE_FENETRE.includes(key) ? `${label}…` : label} />
-                  {ici && <span className="lw-etapes__encours">en cours</span>}
+                  <span className="lw-menu-etapes__nom">
+                    <BarresEtape etape={key} />
+                    {OUVRE_UNE_FENETRE.includes(key) ? `${label}…` : label}
+                  </span>
+                  {(ici || refus) && <span className="lw-etapes__encours">{refus ?? 'en cours'}</span>}
                 </button>
               )
             })}

@@ -7,6 +7,7 @@ import { resolve } from 'node:path'
 import process from 'node:process'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { cleanup, render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/crmApi', async () => (await import('../../../test/cadenceFriseMocks')).crmApiFrise({
@@ -44,6 +45,13 @@ describe('L5F-258 le panneau', () => {
     expect(container.querySelector('.cs-action__retard')).toHaveTextContent(
       'En retard de 2 jours ouvrés · prévu lundi 28 décembre à 18:30')
     expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledWith(7)
+  })
+
+  it('lead signé : le titre est le libellé du plan servi, pas « Rappeler <prénom> »', async () => {
+    servir(etape({ libelle: 'Confirmer la signature et la suite' }))
+    rendre({ signe: true })
+    await screen.findByRole('heading', { level: 2, name: 'Confirmer la signature et la suite' })
+    expect(screen.queryByText(/Rappeler/)).toBeNull()
   })
 
   it('un seul élément or plein : « Appeler », qui ouvre la fenêtre d’appel de la fiche', async () => {
@@ -248,5 +256,46 @@ describe('« Fait » et « Sauter » grisés disent pourquoi', () => {
     rendre()
     await titre()
     expect(raisons()).toEqual([[false, null], [false, null]])
+  })
+})
+
+describe('L5F-268 — l’étape nommée par l’adresse du suivi', () => {
+  const principale = etape({ libelle: 'Appel en retard' })
+  const nommee = etape({
+    id: 12, canal: 'whatsapp', libelle: 'Envoyer les photos du chantier', overdue: false, jours_ouvres_retard: 0,
+    due_date: '2026-12-30', due_at: '2026-12-30T18:00:00Z',
+  })
+  const ouvrir = (adresse) => render(
+    <MemoryRouter initialEntries={[adresse]}>
+      <PanneauAction leadId={7} prenom="Yasmine" telephone="0600000001" />
+    </MemoryRouter>,
+  )
+  const montre = (nom) => screen.findByRole('heading', { level: 2, name: nom })
+  const NOTE = /déjà traitée/
+
+  it('adresse complète : le panneau montre cette étape, pas la plus en retard', async () => {
+    servir(principale, nommee)
+    ouvrir('/crm/relances?lead=7&file=suivi&etape=12')
+    await montre('Envoyer les photos du chantier')
+    expect(screen.queryByText(NOTE)).toBeNull()
+  })
+
+  it('étape déjà traitée : l’étape courante est montrée, et la fiche le dit', async () => {
+    servir(principale, { ...nommee, statut: 'fait' })
+    ouvrir('/crm/relances?lead=7&file=suivi&etape=12')
+    await montre(/Rappeler Yasmine/)
+    expect(screen.getByText(NOTE)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['étape d’un autre lead', '?lead=7&file=suivi&etape=99'],
+    ['adresse d’un autre lead', '?lead=8&file=suivi&etape=12'],
+    ['sans `file=suivi`', '?lead=7&etape=12'],
+    ['sans paramètres', ''],
+  ])('%s : ignorée, rien ne change', async (_cas, requete) => {
+    servir(principale, nommee)
+    ouvrir(`/crm/relances${requete}`)
+    await montre(/Rappeler Yasmine/)
+    expect(screen.queryByText(NOTE)).toBeNull()
   })
 })

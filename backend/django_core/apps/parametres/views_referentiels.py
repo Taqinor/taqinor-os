@@ -31,7 +31,9 @@ from .models_relance import (
     CADENCES_MOTEUR, ORDRE_ETAPE_MAX, Cadence, CadenceRelanceEtape,
 )
 from .models_taxes import TauxTVA
-from .views_common import ACTIF_PARAM, SettingsAuditedMixin, filtrer_actif
+from .views_common import (
+    ACTIF_PARAM, SettingsAuditedMixin, _instantane, _texte, filtrer_actif,
+)
 from .models_units import UniteMesure
 from .serializers_referentiels import (
     CadenceRelanceEtapeCreationSerializer,
@@ -207,3 +209,6 @@ class CadenceRelanceEtapeViewSet(_ReferentielViewSet):
         # La société reste POSÉE côté serveur, comme dans TenantMixin : elle
         # n'est jamais lue du corps de la requête.
         serializer.save(company=company, ordre=ordre)
+        # TP-07 — cette création ne passe pas par celle du mixin : même trace.
+        self._journaliser(serializer.instance.pk, 'créé',
+                          new=_texte(_instantane(serializer.instance)))

@@ -36,9 +36,9 @@ function RelanceCadenceControls({ leadId, onChanged, exemple = false }) {
     setBusy(true)
     try {
       await toastPromise(crmApi.arreterCadence(leadId, { motif: m }), {
-        loading: 'Arrêt de la cadence…',
-        success: 'Cadence arrêtée.',
-        error: 'Arrêt de la cadence impossible.',
+        loading: 'Arrêt du suivi…',
+        success: 'Suivi arrêté.',
+        error: 'Arrêt du suivi impossible.',
       })
       setArretOpen(false)
       setMotif('')
@@ -55,7 +55,7 @@ function RelanceCadenceControls({ leadId, onChanged, exemple = false }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <select
           className={erreurCadence ? 'form-select is-invalid' : 'form-select'}
-          aria-label="Cadence à relancer" value={cadence}
+          aria-label="Suivi à relancer" value={cadence}
           aria-invalid={erreurCadence ? true : undefined}
           aria-describedby={erreurCadence ? 'lf-relance-cadence-erreur' : undefined}
           onChange={(e) => { setCadence(e.target.value); fermerQuestions() }} disabled={busy}
@@ -66,18 +66,18 @@ function RelanceCadenceControls({ leadId, onChanged, exemple = false }) {
           type="button" size="sm" variant="outline" disabled={busy || exemple}
           data-testid="lf-relance-cadence" onClick={() => relancer()}
         >
-          Relancer la cadence
+          Relancer le suivi
         </Button>
         <Button
           type="button" size="sm" variant="outline" disabled={busy || exemple}
           data-testid="lf-arreter-cadence" onClick={() => setArretOpen((o) => !o)}
         >
-          Arrêter la cadence
+          Arrêter le suivi
         </Button>
       </div>
       {exemple && (
         <p className="text-xs text-muted-foreground">
-          Fiche d’exemple : relancer ou arrêter la cadence ne vaut que sur une vraie fiche.
+          Fiche d’exemple : relancer ou arrêter le suivi ne vaut que sur une vraie fiche.
         </p>
       )}
       {erreurCadence && (
@@ -122,7 +122,7 @@ export default function BlocCadence({ state, refData, reloadToken, onCadenceChan
       />
       {/* ERR-CADV-STANDBY-FICHE (CADV77) — le parcage daté se lit sur la fiche : lecture seule. */}
       {state.server?.parc_etat === 'standby' && state.server?.parc_jusqu_au && (
-        <p className="mt-1.5 text-xs font-medium text-warning" data-testid="parc-standby">
+        <p className="mt-1.5 text-xs font-semibold text-warning" data-testid="parc-standby">
           Standby jusqu’au {formatDate(state.server.parc_jusqu_au)}
         </p>
       )}
@@ -130,6 +130,7 @@ export default function BlocCadence({ state, refData, reloadToken, onCadenceChan
         <CadenceFrise
           leadId={state.leadId} reloadToken={reloadToken}
           onChanged={onFriseChanged} sansGestes={!!refData.sansRelance}
+          dejaMontree={refData.etapeAuPanneau}
         />
       </div>
     </div>

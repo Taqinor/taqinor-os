@@ -1,157 +1,129 @@
-// VX233 — Journal des modifications de paramètres (audit N55, lecture seule),
-// EXTRAIT en composant paramétrable par section.
-//   • sans prop `section` : filtre dynamique alimenté par l'endpoint
-//     `audit/sections/` (≥ 6 sections réelles, dont « tarification ») au lieu
-//     d'un <Select> à 2 options codées en dur.
-//   • avec prop `section` : le feed est VERROUILLÉ sur cette section (aucun
-//     filtre affiché) — utilisé par « Voir l'historique » sur TarificationSection.
-import { useEffect, useState } from 'react'
+// VX233 — la liste du journal des changements de paramètres (audit N55,
+// lecture seule), en mots de l'équipe (TP-45 : `reglage`, `avant`, `apres`
+// viennent du serveur ; repli sur les champs bruts).
+//   • prop `section` : feed VERROUILLÉ sur cette section (« Voir l'historique »
+//     sur TarificationSection) ;
+//   • prop `params` : filtres envoyés au serveur (page du journal) ;
+//   • prop `onChoisir` : chaque ligne devient un bouton.
+import { useCallback, useEffect, useState } from 'react'
 import parametresApi from '../../api/parametresApi'
 import { dateHeureMaroc } from '../../lib/format'
-import {
-  Badge, Button, EmptyState, Spinner,
-  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
-} from '../../ui'
+import { Button, EmptyState, Spinner } from '../../ui'
+import EchecLecture from './EchecLecture'
 
-const ALL = '__all__'
+const COLONNES = 'grid gap-1 sm:grid-cols-[9rem_8rem_1fr_1fr] sm:gap-3'
 
-const fmtVal = (v) => (v === null || v === undefined || v === ''
-  ? '—'
-  : (typeof v === 'object' ? JSON.stringify(v) : String(v)))
-
-// VX234 — diff structuré des permissions (JSON { ajoutees, retirees }) vs texte
-// brut historique : on tente un parse et on retombe sur le rendu texte.
-const parsePermsDiff = (v) => {
-  if (typeof v !== 'string' || !v) return null
-  try {
-    const parsed = JSON.parse(v)
-    if (parsed && typeof parsed === 'object'
-        && (Array.isArray(parsed.ajoutees) || Array.isArray(parsed.retirees))) {
-      return parsed
-    }
-  } catch (e) { console.debug('Valeur non JSON (texte brut historique)', e) } // valeur texte brute : repli attendu, pas une erreur
-  return null
+function AvantApres({ row }) {
+  if (row.note) return <span className="text-muted-foreground">{row.note}</span>
+  const avant = row.avant ?? row.old_value
+  const apres = row.apres ?? row.new_value
+  return (
+    <span className="break-words text-muted-foreground">
+      {avant !== '' && <>{avant || '—'}{' → '}</>}
+      <strong className="font-medium text-foreground">{apres || '—'}</strong>
+    </span>
+  )
 }
 
-export default function SettingsAuditFeed({ section = null, limit = 50, className = '' }) {
-  const locked = Boolean(section)
-  const [audit, setAudit] = useState(null) // null = pas encore chargé
-  const [loading, setLoading] = useState(false)
-  const [sections, setSections] = useState([]) // [{ value, label }]
-  const [filter, setFilter] = useState(locked ? section : ALL)
-
-  // Sections réellement disponibles (mode filtrable uniquement).
-  useEffect(() => {
-    if (locked) return
-    parametresApi.getAuditSections()
-      .then(r => setSections(r.data?.sections ?? []))
-      .catch(() => setSections([]))
-  }, [locked])
-
+export default function SettingsAuditFeed({
+  section = null, params = null, limit = 50, className = '',
+  onChoisir = null, choisie = null,
+}) {
+  const [audit, setAudit] = useState(null) // null = rien de lu avec succès
+  const [erreur, setErreur] = useState(null)
   // APAR32 — pagination serveur : `next` = offset de la page suivante (null
   // en fin de journal) ; « Charger plus » ajoute la page suivante.
   const [next, setNext] = useState(null)
   const [loadingMore, setLoadingMore] = useState(false)
-  const paramsFor = (offset) => {
-    const sec = locked ? section : filter
-    const params = { limit, offset }
-    if (sec && sec !== ALL) params.section = sec
-    return params
-  }
+  // Filtres un par un : un objet neuf à chaque rendu ne relit rien.
+  const { onglet, famille, user, date_debut: dateDebut } = params ?? {}
 
+  const lire = useCallback(
+    (offset) => parametresApi.getAudit({
+      limit, offset,
+      ...(section && { section }),
+      ...(onglet && { onglet }),
+      ...(famille && { famille }),
+      ...(user && { user }),
+      ...(dateDebut && { date_debut: dateDebut }),
+    }),
+    [limit, section, onglet, famille, user, dateDebut])
+
+  const [essai, setEssai] = useState(0)
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- début du chargement du journal (opération réseau de l'effet) (D-ENF22)
-    setLoading(true)
-    const sec = locked ? section : filter
-    const params = { limit, offset: 0 }
-    if (sec && sec !== ALL) params.section = sec
-    parametresApi.getAudit(params)
+    let perime = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- début d'une relecture (opération réseau de l'effet) (D-ENF22)
+    setAudit(null); setErreur(null)
+    lire(0)
       .then(r => {
+        if (perime) return
         setAudit(r.data.results ?? r.data)
         setNext(r.data?.next ?? null)
       })
-      .catch(() => { setAudit([]); setNext(null) })
-      .finally(() => setLoading(false))
-  }, [locked, section, filter, limit])
+      .catch(e => { if (!perime) setErreur(e || true) })
+    return () => { perime = true }
+  }, [lire, essai])
 
   const chargerPlus = () => {
     if (next == null) return
     setLoadingMore(true)
-    parametresApi.getAudit(paramsFor(next))
+    setErreur(null)
+    lire(next)
       .then(r => {
         setAudit(prev => [...(prev ?? []), ...(r.data.results ?? [])])
         setNext(r.data?.next ?? null)
       })
-      .catch(() => setNext(null))
+      .catch(e => setErreur(e || true))
       .finally(() => setLoadingMore(false))
   }
 
+  const Ligne = onChoisir ? 'button' : 'div'
+
   return (
     <div className={className}>
-      {!locked && (
-        <div className="mb-3 w-[220px]">
-          <Select value={filter} onValueChange={setFilter}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Toutes les sections</SelectItem>
-              {sections.map(s => (
-                <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-      {loading ? (
+      {audit === null && !erreur && (
         <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
           <Spinner className="size-4 text-primary" /> Chargement…
         </div>
-      ) : (audit && audit.length === 0) ? (
-        <EmptyState title="Aucune modification"
-          description="Les changements de paramètres apparaîtront ici." className="py-6" />
-      ) : (
+      )}
+      {audit?.length === 0 && (
+        <EmptyState title="Aucun changement"
+          description="Rien à montrer pour ces choix." className="py-6" />
+      )}
+      {audit?.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          {(audit ?? []).map(row => {
-            const diff = parsePermsDiff(row.new_value)
-            return (
-              <div key={row.id} className="rounded-md border border-border px-3 py-2 text-[12px]">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="font-medium text-foreground">
-                    {row.field_label || row.field}
-                  </span>
-                  <Badge tone="neutral">{row.section}</Badge>
-                  <span className="ml-auto text-[11px] text-muted-foreground">
-                    {row.user_nom || '—'} · {dateHeureMaroc(row.timestamp)}
-                  </span>
-                </div>
-                {diff ? (
-                  <div className="mt-1 flex flex-wrap items-center gap-1">
-                    {(diff.ajoutees ?? []).map(code => (
-                      <Badge key={`+${code}`} tone="success">+{code}</Badge>
-                    ))}
-                    {(diff.retirees ?? []).map(code => (
-                      <Badge key={`-${code}`} tone="danger">-{code}</Badge>
-                    ))}
-                    {(diff.ajoutees ?? []).length === 0 && (diff.retirees ?? []).length === 0 && (
-                      <span className="text-[11.5px] text-muted-foreground">Aucun changement de permission.</span>
-                    )}
-                  </div>
-                ) : (
-                  <div className="mt-0.5 text-[11.5px] text-muted-foreground">
-                    <span className="line-through">{fmtVal(row.old_value)}</span>
-                    {' → '}
-                    <span className="text-foreground">{fmtVal(row.new_value)}</span>
-                  </div>
-                )}
-              </div>
-            )
-          })}
-          {next != null && (
-            <Button type="button" variant="outline" size="sm" className="self-start"
-              loading={loadingMore} disabled={loadingMore} onClick={chargerPlus}>
-              Charger plus
-            </Button>
-          )}
+          <div className={`${COLONNES} hidden px-3 text-[11px] text-muted-foreground sm:grid`}>
+            <span>Quand</span><span>Qui</span><span>Réglage</span>
+            <span>Avant, puis après</span>
+          </div>
+          {audit.map(row => (
+            <Ligne key={row.id}
+              {...(onChoisir && {
+                type: 'button', 'aria-pressed': choisie === row.id,
+                onClick: () => onChoisir(row),
+              })}
+              className={`${COLONNES} rounded-md border px-3 py-2 text-left text-[12px] ${
+                choisie === row.id ? 'border-primary' : 'border-border'}`}>
+              <span className="text-muted-foreground">{dateHeureMaroc(row.timestamp)}</span>
+              <span className="text-foreground">{row.qui || row.user_nom || '—'}</span>
+              <span>
+                <strong className="block font-medium text-foreground">
+                  {row.reglage || row.field_label || row.field}
+                </strong>
+                <span className="text-[11px] text-muted-foreground">{row.famille_label}</span>
+              </span>
+              <AvantApres row={row} />
+            </Ligne>
+          ))}
         </div>
+      )}
+      <EchecLecture erreur={erreur}
+        onRetry={audit === null ? () => setEssai(n => n + 1) : chargerPlus} />
+      {next != null && audit !== null && !erreur && (
+        <Button type="button" variant="outline" size="sm" className="mt-1.5"
+          loading={loadingMore} disabled={loadingMore} onClick={chargerPlus}>
+          Charger plus
+        </Button>
       )}
     </div>
   )

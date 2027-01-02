@@ -278,7 +278,8 @@ describe('MAJEUR2 — la fiche ouverte montre son détail complet, ou dit qu’e
   it('appel journalisé depuis la fiche avec une relance : la date posée s’affiche dans la fiche', async () => {
     let relance = null
     crmApi.getLead.mockImplementation((id) => Promise.resolve({ data: { ...COMPLET[id], relance_date: relance } }))
-    crmApi.updateLead.mockImplementation((id, corps) => { relance = corps.relance_date; return Promise.resolve({ data: { id, ...corps } }) })
+    // L5F-234 — l'appel et sa date de relance partent en UN envoi ; la fiche n'est réécrite par aucun autre.
+    crmApi.logInteraction.mockImplementation((id, corps) => { relance = corps.relance_date; return Promise.resolve({ data: {} }) })
     ouvrir()
     await screen.findByDisplayValue('chaud, villa')
     const avant = crmApi.getLead.mock.calls.length
@@ -286,8 +287,10 @@ describe('MAJEUR2 — la fiche ouverte montre son détail complet, ou dit qu’e
     fireEvent.click(await screen.findByText('À rappeler'))
     fireEvent.click(screen.getByText('Dans 3 j'))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(1, { relance_date: expect.any(String) }))
-    await waitFor(() => expect(crmApi.getLead.mock.calls.length).toBe(avant + 1))
+    await waitFor(() => expect(crmApi.logInteraction)
+      .toHaveBeenCalledWith(1, expect.objectContaining({ relance_date: expect.any(String) })))
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
+    await waitFor(() => expect(crmApi.getLead.mock.calls.length).toBeGreaterThan(avant))
     await waitFor(() => expect(document.querySelector('#lf-relance-date')).toHaveValue(relance))
   }, 15000)
 })

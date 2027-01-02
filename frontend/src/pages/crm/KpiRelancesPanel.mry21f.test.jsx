@@ -52,6 +52,13 @@ describe('MRY29 KpiRelancesPanel', () => {
     expect(metricValue('Devis envoyés')).toBe(String(CADENCES.devis_envoyes))
   })
 
+  it.each([['equipe', /· toute l’équipe\./], ['vos_leads', /· vos leads\./]])(
+    'L5F-076 : portée « %s » servie, dite sous le titre', async (portee, texte) => {
+      crmApi.getKpiPremierContact.mockResolvedValue({ data: { ...CONTACT, portee } })
+      render(<KpiRelancesPanel />)
+      expect(await screen.findByText(texte)).toBeInTheDocument()
+    })
+
   it('affiche « — » (jamais 0 %) quand le dénominateur est 0', async () => {
     crmApi.getKpiPremierContact.mockResolvedValue({ data: CONTACT_VIDE })
     crmApi.getKpiCadences.mockResolvedValue({ data: CADENCES_VIDE })

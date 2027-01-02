@@ -95,3 +95,10 @@ describe('CIQ225 — échéancier société à N jalons', () => {
       .toEqual({ acompte: 30, materiel: 60, solde: 10 })
   })
 })
+
+describe('Échéancier au téléphone', () => {
+  it('la colonne des jalons ne dépasse pas la largeur de l’écran', () => {
+    rendre({ industriel: INDUSTRIEL })
+    expect(screen.getByTestId('echeancier-industriel')).toHaveClass('grid-cols-1')
+  })
+})

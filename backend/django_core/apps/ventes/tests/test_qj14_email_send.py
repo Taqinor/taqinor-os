@@ -109,6 +109,35 @@ class TestEnvoyerEmailAction(TestCase):
         self.assertEqual(log.company, self.company)
         self.assertIn('yasmine@test.ma', log.to_email)
 
+    def test_portee_modele_vaut_pour_les_prochains_messages(self):
+        """La phrase de portée des modèles d'e-mail : le message déjà envoyé
+        garde son texte, le suivant prend le nouveau modèle."""
+        from django.core import mail
+        from apps.parametres.models_email import EmailTemplate
+        modele = EmailTemplate.objects.create(
+            company=self.company, cle='envoi_devis',
+            sujet='Sujet ancien {reference}', corps='Texte ancien')
+        devis = make_devis(self.company, self.user, self.client_obj,
+                           'brouillon', 'DEV-QJ14-PORTEE')
+
+        def envoyer():
+            resp = self.api.post(url(devis.id), {}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            return EmailLog.objects.filter(devis=devis).latest('pk')
+        premier = envoyer()
+        modele.sujet, modele.corps = 'Sujet neuf {reference}', 'Texte neuf'
+        modele.save()
+        premier.refresh_from_db()
+        self.assertEqual((premier.sujet, premier.corps),
+                         ('Sujet ancien DEV-QJ14-PORTEE', 'Texte ancien'))
+        second = envoyer()
+        self.assertEqual((second.sujet, second.corps),
+                         ('Sujet neuf DEV-QJ14-PORTEE', 'Texte neuf'))
+        self.assertEqual([m.subject for m in mail.outbox],
+                         [premier.sujet, second.sujet])
+        premier.refresh_from_db()
+        self.assertEqual(premier.corps, 'Texte ancien')
+
     def test_enveloppe_html_porte_la_societe(self):
         """AMSG40 (C-AMSG-028) — l'alternative HTML de l'e-mail de devis et de
         l'e-mail fournisseur porte l'identité de la société, jamais « TAQINOR »."""

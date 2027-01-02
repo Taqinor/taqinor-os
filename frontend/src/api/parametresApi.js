@@ -4,6 +4,8 @@ const parametresApi = {
   // `config` facultatif (ex. `suppressErrorToast` pour une lecture d'appoint qui se tait en cas d'échec) ; sans lui,
   // l'appel est exactement celui d'avant (`api.get(url)`).
   getProfile: (config) => (config ? api.get('/parametres/', config) : api.get('/parametres/')),
+  // Les réglages vides qui servent aux documents (« Il reste à régler »).
+  getResteARegler: () => api.get('/parametres/reste-a-regler/'),
   updateProfile: (data) => api.patch('/parametres/update/', data),
   uploadLogo: (formData) => api.post('/parametres/upload-logo/', formData),
   deleteLogo: () => api.delete('/parametres/delete-logo/'),
@@ -19,6 +21,8 @@ const parametresApi = {
   // base), pour construire le filtre dynamiquement (≥ 6 sections, dont
   // « tarification ») au lieu d'un <Select> à 2 options codées en dur.
   getAuditSections: () => api.get('/parametres/audit/sections/'),
+  // TP-46 — dernière modification de chaque écran des Paramètres.
+  getAuditDernieres: () => api.get('/parametres/audit/dernieres/'),
   // N58 — statuts métier configurables (libellé/ordre/visibilité) par domaine.
   // Couche d'AFFICHAGE : les clés canoniques et les transitions restent figées.
   getStatutsEffective: (domaine) =>
@@ -31,6 +35,12 @@ const parametresApi = {
   getEmailTemplates: () => api.get('/parametres/email-templates/effective/'),
   saveEmailTemplates: (templates) =>
     api.put('/parametres/email-templates/bulk/', { templates }),
+  // TP-57 — aperçu rendu par le serveur, sans rien enregistrer.
+  apercuEmail: (texte) => api.post('/parametres/email-templates/apercu/', texte),
+  // TP-56 — essai à l'adresse du compte connecté, lue par le serveur.
+  essaiEmail: (texte) => api.post('/parametres/email-templates/essai/', texte),
+  // TP-47 — ce que l'application envoie d'elle-même aux clients (lecture).
+  getEnvoisClients: () => api.get('/parametres/envois-clients/'),
   // D2/N60/N67/N26/N59 — modèles de documents éditables (textes du devis).
   // Tout champ vide = repli moteur sur le littéral historique (PDF identique).
   getDocumentTemplates: () => api.get('/parametres/document-templates/'),

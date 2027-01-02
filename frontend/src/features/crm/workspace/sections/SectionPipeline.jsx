@@ -4,6 +4,7 @@ import NonCharge from '../NonCharge'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import useDroitMetier from '../../../sav/useDroitMetier' // ADRG20 — code fin, sinon palier
 import crmApi from '../../../../api/crmApi'
+import { lecturesApi } from '../lecturesFiche'
 import ventesApi from '../../../../api/ventesApi'
 import { toast } from '../../../../ui/confirm'
 import { todayLocalIso } from '../../../../lib/dateLocale'
@@ -131,7 +132,7 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
   // un lead à cadence active, son PATCH n'ajoute pas un rappel, il appelle
   // `reporter_prochaine_touche` (`apps/crm/views.py`) — il déplace la
   // PROCHAINE touche ET tout le reste du plan. Lu ici en LECTURE SEULE
-  // (`getRelanceEtapesLead`, même appel que `CadenceFrise`) : une cadence est
+  // (lecture partagée avec `CadenceFrise`) : une cadence est
   // « active » tant qu'au moins une étape reste `a_faire`. Recalculé après
   // chaque geste de cadence (mêmes jetons que la frise/le journal).
   const [cadenceLue, setCadenceActive] = useState(false)
@@ -141,7 +142,7 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
   useEffect(() => {
     if (state.leadId == null) return undefined
     let actif = true
-    crmApi.getRelanceEtapesLead(state.leadId)
+    lecturesApi.etapes(state.leadId)
       .then((r) => {
         if (!actif) return
         const etapes = r.data?.results ?? r.data ?? []
@@ -232,8 +233,8 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
                 champ existant. */}
             {cadenceActive && (
               <p className="mt-1 text-xs text-muted-foreground" data-testid="cad48-relance-le-note">
-                Une cadence est active : modifier cette date déplace la
-                prochaine touche ET tout le reste du plan.
+                Un suivi est en cours : modifier cette date déplace la
+                prochaine étape ET tout le reste du plan.
               </p>
             )}
           </div>
@@ -437,7 +438,11 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
           <label className="pdf-toggle">
             <input
               type="checkbox" checked={neplusContacter}
-              onChange={(e) => setField('ne_plus_contacter', e.target.checked)}
+              // Sur une fiche existante, même confirmation et même « Annuler » que le menu ;
+              // à la création il n'y a encore aucune relance à annuler.
+              onChange={(e) => (refData.onOpposition
+                ? refData.onOpposition(e.target.checked)
+                : setField('ne_plus_contacter', e.target.checked))}
             />
             <span>Ne plus contacter</span>
           </label>

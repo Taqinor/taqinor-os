@@ -145,3 +145,72 @@ class ImportValideTests(TestCase):
         self.assertTrue(SettingsAuditLog.objects.filter(
             company=self.company, section='localisation',
             field='langue_repli').exists())
+
+
+class ImportApercuTests(TestCase):
+    """TP-44 — ``?dry_run=1`` montre ce que l'import ferait sans rien écrire ;
+    l'écriture n'applique que ce qui a été montré (``?empreinte=``)."""
+
+    setUp = ImportValideTests.setUp
+
+    def _lignes(self):
+        return [m.objects.count() for m in (
+            CompanyProfile, StatutConfig, Role, SettingsAuditLog)]
+
+    def _bundle(self, libelle_5='x' * 130, libelle_6='y' * 130):
+        cles = [c for c, _l, _o in default_statuses('chantier')]
+        return {
+            'roles': [{'nom': 'Rôle importé', 'permissions': ['crm_voir'],
+                       'est_systeme': False}],
+            'statuts': [
+                {'domaine': 'chantier', 'cle': cle, 'libelle': libelle,
+                 'ordre': 1, 'actif': True}
+                for cle, libelle in zip(cles, (libelle_5, libelle_6))],
+        }
+
+    def test_apercu_liste_les_deux_erreurs_et_n_ecrit_rien(self):
+        avant = self._lignes()
+        r = self.api.post(f'{IMPORT}?dry_run=1', self._bundle(),
+                          format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(
+            [x['champ'] for x in r.data['refus']],
+            ['statuts[0].libelle', 'statuts[1].libelle'])
+        self.assertTrue(all(x['message'] and x['lieu'] for x in r.data['refus']))
+        self.assertEqual(self._lignes(), avant)
+        # L'écriture refuse aussi, en nommant les deux.
+        r = self.api.post(IMPORT, self._bundle(), format='json')
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertEqual(
+            sorted(r.data), ['statuts[0].libelle', 'statuts[1].libelle'])
+        self.assertEqual(self._lignes(), avant)
+
+    def test_apercu_montre_creations_puis_ecriture_du_montre(self):
+        autre = Company.objects.create(nom='TP44', slug='tp44-autre')
+        Role.objects.create(
+            company=autre, nom='Rôle importé', permissions=[])
+        bundle = self._bundle('Un', 'Deux')
+        avant = self._lignes()
+        apercu = self.api.post(f'{IMPORT}?dry_run=1', bundle, format='json')
+        self.assertEqual(apercu.status_code, 200, apercu.data)
+        self.assertEqual(self._lignes(), avant)
+        self.assertEqual(apercu.data['refus'], [])
+        # Le rôle d'une AUTRE société ne compte pas : ici c'est une création.
+        self.assertEqual(
+            [d['action'] for d in apercu.data['details']], ['cree'] * 3)
+        r = self.api.post(f"{IMPORT}?empreinte={apercu.data['empreinte']}",
+                          bundle, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertTrue(Role.objects.filter(
+            company=self.company, nom='Rôle importé').exists())
+
+    def test_fichier_change_depuis_l_apercu_409_rien_ecrit(self):
+        apercu = self.api.post(f'{IMPORT}?dry_run=1',
+                               self._bundle('Un', 'Deux'), format='json')
+        avant = self._lignes()
+        r = self.api.post(f"{IMPORT}?empreinte={apercu.data['empreinte']}",
+                          self._bundle('Un', 'Trois'), format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotEqual(r.data['empreinte'], apercu.data['empreinte'])
+        self.assertIn('details', r.data)
+        self.assertEqual(self._lignes(), avant)

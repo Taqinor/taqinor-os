@@ -395,7 +395,7 @@ export default function ApplicationsSection() {
                       />
                       <div className="min-w-0 flex-1">
                         <span className={[
-                          'block truncate font-medium text-sm',
+                          'block break-words font-medium text-sm',
                           mod.actif ? '' : 'opacity-70',
                         ].join(' ')}>
                           {mod.label}

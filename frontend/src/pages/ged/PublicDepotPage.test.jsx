@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
@@ -7,6 +7,11 @@ import gedApi from '../../api/gedApi'
 import PublicDepotPage from './PublicDepotPage.jsx'
 import PublicPartagePage from './PublicPartagePage.jsx'
 
+const livrer = vi.hoisted(() => vi.fn())
+vi.mock('../../utils/downloadBlob', async (original) => ({
+  ...(await original()), downloadBlobInGesture: () => ({ win: null, deliver: livrer }),
+}))
+
 /* XGED7 — dépôt public : consulter le lien → déposer un fichier. */
 
 vi.mock('../../api/gedApi', () => ({
@@ -14,6 +19,7 @@ vi.mock('../../api/gedApi', () => ({
     getDepotPublic: vi.fn(),
     deposerPublique: vi.fn(),
     ouvrirPartagePublic: vi.fn(),
+    getPartagePublic: vi.fn(),
   },
 }))
 
@@ -44,7 +50,7 @@ describe('XGED7 PublicDepotPage', () => {
 
     const file = new File(['x'], 'piece.pdf', { type: 'application/pdf' })
     await userEvent.upload(screen.getByLabelText(/Fichier/i), file)
-    await userEvent.click(screen.getByRole('button', { name: /Déposer/i }))
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer le fichier' }))
 
     await waitFor(() =>
       expect(gedApi.deposerPublique).toHaveBeenCalledWith(
@@ -61,11 +67,70 @@ describe('XGED7 PublicDepotPage', () => {
   })
 })
 
+describe('pages publiques — panne et consignes du dépôt', () => {
+  const LIEN = {
+    societe: 'Atlas Énergie', telephone: '', envoye_par: 'Salma', expires_at: '2027-02-01T12:00:00Z', message: 'Votre CIN',
+    quota_fichiers_restant: null, formats: ['application/pdf', 'image/jpeg'], taille_max_octets: 2 * 1048576,
+  }
+
+  it('DT-19 — dit qui demande et quoi ; un .docx ou un fichier trop lourd est refusé avant l’envoi, une fois', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    gedApi.getDepotPublic.mockResolvedValue({ data: LIEN })
+    renderAt('/ged/depot/dep-2')
+    expect(await screen.findByRole('heading', { name: 'Atlas Énergie vous demande un document' })).toBeInTheDocument()
+    expect(screen.getByText('PDF, JPEG, 2 Mo au plus.')).toBeInTheDocument()
+    const champ = screen.getByLabelText('Fichier')
+    await user.upload(champ, new File(['x'], 'contrat.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }))
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent("« contrat.docx » n'est pas accepté. Envoyez un fichier PDF, JPEG.")
+    const envoyer = screen.getByRole('button', { name: 'Envoyer le fichier' })
+    expect(envoyer).toBeDisabled()
+    await user.upload(champ, new File([new Uint8Array(3 * 1048576)], 'photo.jpg', { type: 'image/jpeg' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('« photo.jpg » est trop lourd (3 Mo). La limite est de 2 Mo.')
+    await user.upload(champ, new File(['x'], 'cin.pdf', { type: '' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(envoyer).toBeEnabled()
+    expect(gedApi.deposerPublique).not.toHaveBeenCalled()
+  })
+
+  it('DT-31 — cinq fichiers dont un refusé : quatre arrivent, le cinquième dit pourquoi ; un envoi coupé repart', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    gedApi.getDepotPublic.mockResolvedValue({ data: LIEN })
+    gedApi.deposerPublique.mockResolvedValue({ data: {} }).mockRejectedValueOnce(new Error('Network Error'))
+    renderAt('/ged/depot/dep-5')
+    const pdf = (n) => new File(['x'], n, { type: 'application/pdf' })
+    await user.upload(await screen.findByLabelText('Fichier'),
+      [pdf('a.pdf'), pdf('b.pdf'), new File(['x'], 'c.docx', { type: 'application/msword' }), pdf('d.pdf'), pdf('e.pdf')])
+    await user.click(screen.getByRole('button', { name: 'Envoyer les 4 fichiers' }))
+    expect(await screen.findByText('Envoi terminé : 3 sur 5')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Réessayer a.pdf' }))
+    expect(await screen.findByText('Envoi terminé : 4 sur 5')).toBeInTheDocument()
+    expect(screen.getByText(/« c\.docx » n'est pas accepté/)).toBeInTheDocument()
+    expect(screen.getByText(/Vos 4 fichiers ont bien été déposés/)).toBeInTheDocument()
+  })
+
+  it('DT-17 — réseau coupé : « Connexion impossible », et « Réessayer » recharge la page', async () => {
+    gedApi.getDepotPublic.mockRejectedValueOnce(new Error('Network Error')).mockResolvedValue({ data: LIEN })
+    renderAt('/ged/depot/dep-3')
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Connexion impossible')
+    expect(alerte).not.toHaveTextContent(/introuvable|expiré/)
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Votre CIN')).toBeInTheDocument()
+  })
+})
+
 /* ASEC77 — partage GED public (même module : pages publiques GED) : 403 ⇒
  * formulaire, POST {password} ⇒ PDF, gel serveur ⇒ « Trop d'essais ». */
 
-const MDP_REQUIS = { response: { status: 403, data: { detail: 'Mot de passe requis ou incorrect pour ce document.' } } }
+const MDP_FAUX = { response: { status: 403, data: { detail: 'Mot de passe requis ou incorrect pour ce document.' } } }
 const GEL = { response: { status: 403, data: { detail: "Trop d'essais, réessayez plus tard." } } }
+const COUPURE = new Error('Network Error')
+const INFOS = {
+  societe: 'Atlas Énergie', telephone: '0661223344', envoye_par: 'Salma', expires_at: '2027-02-01T12:00:00Z',
+  mot_de_passe_requis: false, document_nom: 'Devis villa.pdf', mime: 'application/pdf',
+}
+const GARDE = { ...INFOS, mot_de_passe_requis: true, document_nom: '', mime: '' }
 
 function renderPartage(path) {
   return render(
@@ -79,60 +144,68 @@ function renderPartage(path) {
   )
 }
 
-const assign = vi.fn()
-const origLocation = window.location
-
 beforeEach(() => {
-  URL.createObjectURL = vi.fn(() => 'blob:pdf-1')
-  URL.revokeObjectURL = vi.fn()
-  Object.defineProperty(window, 'location', { configurable: true, value: { ...origLocation, assign } })
-})
-afterEach(() => {
-  Object.defineProperty(window, 'location', { configurable: true, value: origLocation })
+  livrer.mockClear()
+  gedApi.getPartagePublic.mockResolvedValue({ data: INFOS })
 })
 
 describe('ASEC77 PublicPartagePage', () => {
-  it('demande le mot de passe puis ouvre le PDF par POST', async () => {
+  it('DT-16 — dit qui envoie quoi et jusqu’à quand ; le fichier ne part qu’au geste', async () => {
     const pdf = new Blob(['%PDF-'], { type: 'application/pdf' })
-    gedApi.ouvrirPartagePublic
-      .mockRejectedValueOnce(MDP_REQUIS)
-      .mockResolvedValueOnce({ data: pdf })
-    renderPartage('/ged/partage/tok-1')
+    gedApi.ouvrirPartagePublic.mockResolvedValueOnce({ data: pdf, headers: {} })
+    renderPartage('/ged/partage/tok-3')
+    expect(await screen.findByText('Devis villa.pdf')).toBeInTheDocument()
+    expect(screen.getByText('Atlas Énergie')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Un document envoyé par Salma' })).toBeInTheDocument()
+    expect(screen.getByText("Ce lien marche jusqu'au 1 février 2027.")).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/212661223344')
+    expect(gedApi.ouvrirPartagePublic).not.toHaveBeenCalled()
+    expect(screen.queryByLabelText(/Mot de passe/i)).not.toBeInTheDocument()
 
-    const champ = await screen.findByLabelText(/Mot de passe/i)
-    expect(gedApi.ouvrirPartagePublic).toHaveBeenCalledWith('tok-1')
-    await userEvent.type(champ, 's3cret')
-    await userEvent.click(screen.getByRole('button', { name: /Ouvrir le document/i }))
-
-    await waitFor(() =>
-      expect(gedApi.ouvrirPartagePublic).toHaveBeenLastCalledWith('tok-1', 's3cret'))
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('blob:pdf-1'))
-    expect(URL.createObjectURL).toHaveBeenCalledWith(pdf)
+    await userEvent.click(screen.getByRole('button', { name: 'Télécharger' }))
+    await waitFor(() => expect(livrer).toHaveBeenCalledWith(pdf, 'Devis villa.pdf'))
   })
 
-  it('affiche le message du serveur après le gel', async () => {
-    gedApi.ouvrirPartagePublic
-      .mockRejectedValueOnce(MDP_REQUIS)
-      .mockRejectedValueOnce(GEL)
+  it('demande le mot de passe, envoyé hors de l’adresse, sans dire le nom du document', async () => {
+    gedApi.getPartagePublic.mockResolvedValue({ data: GARDE })
+    gedApi.ouvrirPartagePublic.mockResolvedValueOnce({ data: new Blob(['x']), headers: {} })
+    renderPartage('/ged/partage/tok-1')
+    await userEvent.type(await screen.findByLabelText(/Mot de passe/i), 's3cret')
+    await userEvent.click(screen.getByRole('button', { name: 'Télécharger' }))
+    await waitFor(() => expect(gedApi.ouvrirPartagePublic).toHaveBeenCalledWith('tok-1', 's3cret'))
+    await waitFor(() => expect(livrer).toHaveBeenCalled())
+  })
+
+  it.each([[MDP_FAUX, /incorrect/], [GEL, "Trop d'essais, réessayez plus tard."]])('affiche le refus du serveur tel quel (%#)', async (refus, texte) => {
+    gedApi.getPartagePublic.mockResolvedValue({ data: GARDE })
+    gedApi.ouvrirPartagePublic.mockRejectedValueOnce(refus)
     renderPartage('/ged/partage/tok-2')
     await userEvent.type(await screen.findByLabelText(/Mot de passe/i), 'faux')
-    await userEvent.click(screen.getByRole('button', { name: /Ouvrir le document/i }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("Trop d'essais, réessayez plus tard.")
-    expect(assign).not.toHaveBeenCalled()
-  })
-
-  it('ouvre directement un partage sans mot de passe', async () => {
-    gedApi.ouvrirPartagePublic.mockResolvedValueOnce({ data: new Blob(['x']) })
-    renderPartage('/ged/partage/tok-3')
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('blob:pdf-1'))
-    expect(screen.queryByLabelText(/Mot de passe/i)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Télécharger' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(texte)
+    expect(livrer).not.toHaveBeenCalled()
   })
 
   it('affiche un message honnête sur un lien expiré', async () => {
-    gedApi.ouvrirPartagePublic.mockRejectedValueOnce({
+    gedApi.getPartagePublic.mockRejectedValue({
       response: { status: 410, data: { detail: "Ce lien de partage a expiré ou n'est plus disponible." } },
     })
     renderPartage('/ged/partage/vieux')
     expect(await screen.findByRole('alert')).toHaveTextContent(/expiré/i)
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('DT-17 — réseau coupé, à la lecture puis au téléchargement : « Réessayer », jamais « lien mort »', async () => {
+    gedApi.getPartagePublic.mockRejectedValueOnce(COUPURE)
+    renderPartage('/ged/partage/tok-4')
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Connexion impossible')
+    expect(alerte).not.toHaveTextContent(/introuvable|expiré/)
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    gedApi.ouvrirPartagePublic.mockRejectedValueOnce(COUPURE).mockResolvedValueOnce({ data: new Blob(['x']), headers: {} })
+    await userEvent.click(await screen.findByRole('button', { name: 'Télécharger' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Connexion impossible')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(livrer).toHaveBeenCalledTimes(1))
   })
 })

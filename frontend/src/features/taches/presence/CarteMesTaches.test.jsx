@@ -125,7 +125,7 @@ describe('TCH103 — carte du cockpit « Tâches · Aujourd\'hui »', () => {
     const user = userEvent.setup()
     monter()
     await user.click(await screen.findByRole('checkbox', { name: 'Marquer « Devis Settat » comme faite' }))
-    await waitFor(() => expect(mocks.terminerTache).toHaveBeenCalledWith(20))
+    await waitFor(() => expect(mocks.terminerTache).toHaveBeenCalledWith(20, {}))
     const carte = screen.getByRole('region', { name: 'Tâches, aujourd\'hui' })
     await waitFor(() => expect(carte).toHaveTextContent('2 sur 5'))
     expect(carte).toHaveTextContent('2 à faire') // prévues 4 − faites 2 : la progression RENDUE par le serveur

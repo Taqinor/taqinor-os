@@ -1170,6 +1170,13 @@ describe('ListView — la règle de « Prochaine action » (prochaineActionListe
       .toEqual({ etat: 'retard', date: 'En retard · 7 déc.', rappel: '7 déc.', action: 'Rappeler', jours: 15 })
   })
 
+  it('retard tombé un jour férié (0 jour ouvré) : sa date, faute de nombre', () => {
+    const ferie = { prochaine_touche_at: '2026-12-25T09:00:00Z', touche_en_retard: true, jours_ouvres_retard: 0,
+      next_activity: { state: 'overdue', summary: 'Relance', due_date: '2026-12-25' } }
+    expect(prochaineActionListe(lead(ferie)))
+      .toMatchObject({ etat: 'retard', date: 'En retard · 25 déc.', rappel: '25 déc.', jours: null })
+  })
+
   it("aujourd'hui, avec l'heure du Maroc ; une touche passée non dite en retard s'y range sans heure", () => {
     expect(prochaineActionListe(lead({ prochaine_touche_at: '2026-12-28T14:00:00Z' })).date)
       .toBe("Aujourd'hui à 14:00")

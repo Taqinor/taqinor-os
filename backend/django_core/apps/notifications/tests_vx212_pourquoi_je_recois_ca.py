@@ -131,7 +131,27 @@ class ResolveRecipientsReasonTests(TestCase):
     def setUp(self):
         self.company = _make_company('VX212 Routing Co')
 
-    def test_no_rule_falls_back_to_manager(self):
+    def test_sans_regle_seul_le_directeur_est_vise(self):
+        """NT-06 — « tous les responsables » n'est plus un défaut."""
+        from apps.roles.models import Role
+
+        from .services import resolve_recipients
+        role = Role.objects.create(
+            company=self.company, nom='Directeur',
+            permissions=['passe_outre_directeur', 'roles_gerer'])
+        directeur = User.objects.create_user(
+            username='vx212_directeur', password='x', company=self.company,
+            role=role)
+        responsable = _make_user(
+            self.company, 'vx212_resp', role_legacy='responsable')
+        self.assertEqual(
+            list(resolve_recipients(self.company, EventType.STOCK_LOW)),
+            [directeur])
+        # File commune : l'équipe de décision, puisque personne n'est désigné.
+        self.assertIn(responsable, resolve_recipients(
+            self.company, EventType.BON_COMMANDE_CREE))
+
+    def test_file_commune_sans_regle_dit_manager(self):
         from .services import resolve_recipients_reason
         reason = resolve_recipients_reason(self.company, EventType.BON_COMMANDE_CREE)
         self.assertEqual(reason, NotificationReason.MANAGER)

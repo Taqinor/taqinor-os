@@ -144,7 +144,9 @@ describe('TCH167 — Suggéré par l\'ERP dans À trier', () => {
     api.listerSuggestions.mockRejectedValue(erreurHttp({ detail: 'Oups.' }, 500))
     monter()
     expect(await screen.findByText('Appeler Karim')).toBeInTheDocument()
-    expect(within(await section()).getByRole('alert')).toBeInTheDocument()
+    // TT-59 — la lecture ratée se dit par le bandeau de l'écran, jamais par une seconde phrase dans la section
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: "Suggéré par l'ERP" })).toBeNull()
   })
 })
 

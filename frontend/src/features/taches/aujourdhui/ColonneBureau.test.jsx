@@ -62,7 +62,7 @@ describe('TCH152 — la colonne Agenda du bureau', () => {
   it('lit l\'agenda du jour et le montre : « Toute la journée », les blocs à heure, les rendez-vous, l\'aide', async () => {
     monter()
     const agenda = await colonne()
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/taches/agenda/', { params: { du: JOUR, au: JOUR } }))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/taches/agenda/', { params: { du: JOUR, au: JOUR }, suppressErrorToast: true }))
     expect(within(agenda).getByText('Agenda')).toBeInTheDocument()
     expect(await within(agenda).findByRole('link', { name: 'Visite — Karim Benali' })).toHaveAttribute('href', '/visites')
     expect(within(agenda).getByRole('checkbox', { name: 'Fait : Devis Settat' })).toBeInTheDocument()
@@ -88,7 +88,7 @@ describe('TCH152 — la colonne Agenda du bureau', () => {
     expect(await within(agenda).findByRole('checkbox', { name: 'Fait : Timbres' })).toBeInTheDocument()
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/planifier/', {
       jour_prevu: JOUR, heure_debut: '14:00', moment: '', quelque_jour: false, lock_version: item.lock_version,
-    }))
+    }, { headers: { 'Idempotency-Key': expect.any(String) } }))
     await waitFor(() => expect(surPlacee).toHaveBeenCalledTimes(1))
     expect(surPlacee.mock.calls[0][0].id).toBe(42)
     expect(surPlacee.mock.calls[0][2]).toBe('14:00')
@@ -219,7 +219,7 @@ describe('TCH152 — la page Aujourd\'hui, au bureau et sur iPhone', () => {
 
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/planifier/', expect.objectContaining({
       jour_prevu: JOUR, heure_debut: '14:00', lock_version: 1,
-    })))
+    }), { headers: { 'Idempotency-Key': expect.any(String) } }))
     await waitFor(() => expect(container.querySelector('[data-ligne="tache:42"] .heure')).toHaveTextContent('14:00'))
     expect(api.get.mock.calls.filter(([url]) => url === '/taches/aujourdhui/')).toHaveLength(lectures)
     // le dépôt ferme les créneaux même si la ligne glissée a changé de place (aucun `dragend` ne lui parvient)

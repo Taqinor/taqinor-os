@@ -149,6 +149,8 @@ const IaDiagnostic = lazy(() => import('./IaDiagnostic'))
 // `module: custom:<code>`), puis écran GÉNÉRIQUE de ses enregistrements rendu
 // à partir des schémas auto-générés (NTEXT2 vue-liste / NTEXT3 vue-formulaire).
 // Admin-only côté objets/champs (le backend applique `IsAdminRole`).
+// TP-45 — journal des changements de réglages (atteint depuis « Avancé »).
+const JournalChangementsPage = lazy(() => import('../../pages/parametres/JournalChangementsPage'))
 const ObjetsPersonnalisesPage = lazy(() => import('./ObjetsPersonnalisesPage'))
 // WIR270/FG10 — centre de pièces jointes société : l'endpoint transverse
 // `records/attachments/all/` n'avait aucun écran (export client mort).
@@ -274,6 +276,13 @@ const config = {
     // objet) — la lecture d'un enregistrement reste ouverte aux rôles autorisés
     // par la permission `custom_object.<code>.voir` côté serveur.
     { path: '/objets/:code', component: CustomObjectRecordsPage },
+    // TP-45 — même droit de lecture que le journal d'activité.
+    {
+      path: '/parametres/journal',
+      component: JournalChangementsPage,
+      roles: ['responsable', 'admin'],
+      perm: 'journal_activite_voir',
+    },
     {
       path: '/journal',
       component: Journal,

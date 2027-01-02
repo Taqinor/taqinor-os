@@ -42,6 +42,7 @@ from apps.taches.throttles import ThrottleTuile
 from apps.taches.views.base import exemple_de
 from apps.taches.views.presence import FluxVue
 from authentication.models import AppartenanceSociete
+from authentication.services import reinitialiser_mot_de_passe
 from core import monitoring
 from core.logging_ext import build_logging_config
 from core.models import ModuleToggle
@@ -384,6 +385,31 @@ class AuthentificationTests(_Base):
                 reponse = APIClient().get(f'{PREFIXE}flux/{clair}.ics')
                 self.assertEqual(_neutre(reponse), _neutre(reference))
                 self.assertEqual(reponse['Cache-Control'], 'no-store')
+
+    def test_jeton_emis_avant_le_changement_de_mot_de_passe_refuse(self):
+        """ATCH64 : la réinitialisation par un gérant coupe les liens déjà émis, chaque usage comme un jeton
+        inconnu ; l'ancien est relu révoqué même s'il a servi depuis ; un jeton émis après est admis."""
+        anciens = {usage: fabriques.jeton(self.u1, usage) for usage in ('flux', 'tuile', 'capture')}
+        temoin = fabriques.jeton(self.u2, 'flux')[1]
+        self.assertEqual(reinitialiser_mot_de_passe(self.u2, self.u1, 'Nouveau-Mot2Passe!'), [])
+        # Servi après le changement : c'est l'ÉMISSION qui compte, jamais le dernier usage.
+        JetonAcces.objects.update(dernier_usage_le=timezone.now() + datetime.timedelta(minutes=5))
+
+        def demander(usage, clair):
+            if usage == 'flux':
+                return APIClient().get(f'{PREFIXE}flux/{clair}.ics')
+            if usage == 'tuile':
+                return self._porteur(clair).get(PREFIXE + 'tuile/')
+            return self._porteur(clair).post(PREFIXE + 'capture/', {}, format='json')
+
+        for usage, (jeton, clair) in anciens.items():
+            refus = demander(usage, clair)
+            self.assertEqual(refus.status_code, 404 if usage == 'flux' else 401, usage)
+            self.assertEqual(_neutre(refus), _neutre(demander(usage, INCONNU[usage])), usage)
+            jeton.refresh_from_db()
+            self.assertIsNotNone(jeton.revoque_le, usage)
+            self.assertNotIn(demander(usage, emettre_jeton(self.u1, usage)[1]).status_code, (401, 404), usage)
+        self.assertEqual(demander('flux', temoin).status_code, 200)
 
     def test_un_jeton_valide_passe_l_authentification(self):
         """Témoin des refus : le bon jeton n'est refusé sur aucune des trois routes."""

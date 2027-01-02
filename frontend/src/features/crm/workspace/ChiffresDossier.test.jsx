@@ -65,6 +65,26 @@ describe('ChiffresDossier — sources', () => {
       .toBe(norm(`${formatNumber(4.56, { maxDecimals: 2 })} ou ${formatNumber(5.7, { maxDecimals: 2 })} kWc`))
   })
 
+  // D1 — lead signé : la puissance est celle du devis accepté servi par la fiche (`conception.devis`), jamais celle de
+  // la conception recalculée depuis (les panneaux de celle-ci ne sont pas ceux du devis : omis).
+  it('L5F-260 : devis accepté servi avec sa puissance — c’est elle qui s’affiche, même pendant un calcul', () => {
+    const devis = [{ id: 2, statut: 'brouillon' }, { id: 1, statut: 'accepte', retenu: true, option_acceptee: 'sans_batterie' }]
+    const signe = { devis, conception: { kwc: 14.3, devis: { id: 1, statut: 'accepte', kwc: 7.87 } } }
+    for (const lecture of [conception, null]) {
+      lire(lecture, lecture ? 'charge' : 'attente')
+      render(<ChiffresDossier state={etat(signe)} />)
+      // La fiche ne sert pas l'option comptée dans ce kWc : le devis accepté « sans batterie » ne la nomme pas.
+      expect(norm(chiffre('puissance').textContent)).toBe(norm(`Puissance${formatKwc(7.87)}`))
+      cleanup()
+    }
+    render(<ResumeDevis server={{ id: 7, ...signe }} />)
+    expect(norm(document.body.textContent)).toContain(norm(formatKwc(7.87)))
+    cleanup()
+    lire(conception)
+    render(<ChiffresDossier state={etat({ devis, conception: { devis: { id: 1, statut: 'accepte', kwc: null } } })} />)
+    expect(norm(chiffre('puissance').textContent)).toBe('PuissanceIndisponible')
+  })
+
   it('devis : lead.devis, le devis retenu et son libellé de statut', () => {
     const server = { devis: [
       { id: 1, statut: 'refuse' },
@@ -136,7 +156,7 @@ describe('ChiffresDossier — gestes', () => {
   it('appellent leurs fonctions', () => {
     const p = { onDevisAuto: vi.fn(), onCalepinage: vi.fn(), onOuvrirDevis: vi.fn() }
     render(<ChiffresDossier state={etat({ devis: [{ id: 1, statut: 'brouillon' }] })} {...p} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Devis auto — Devis automatique' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Devis automatique' }))
     fireEvent.click(screen.getByRole('button', { name: 'Calepinage' }))
     fireEvent.click(within(chiffre('devis')).getByRole('button'))
     expect([p.onDevisAuto, p.onCalepinage, p.onOuvrirDevis].map((f) => f.mock.calls.length)).toEqual([1, 1, 1])
@@ -145,7 +165,7 @@ describe('ChiffresDossier — gestes', () => {
   it('un refus rend le bouton inactif et dit la raison', () => {
     const p = { onDevisAuto: vi.fn(), onCalepinage: vi.fn() }
     render(<ChiffresDossier state={etat()} {...p} devisAutoRefus="Renseignez la facture du lead." calepinageRefus="Lecture seule." />)
-    for (const [nom, raison] of [['Devis auto — Devis automatique', 'Renseignez la facture du lead.'], ['Calepinage', 'Lecture seule.']]) {
+    for (const [nom, raison] of [['Devis automatique', 'Renseignez la facture du lead.'], ['Calepinage', 'Lecture seule.']]) {
       const bouton = screen.getByRole('button', { name: nom })
       expect(bouton.disabled).toBe(true)
       expect(document.getElementById(bouton.getAttribute('aria-describedby')).textContent).toBe(raison)
@@ -170,6 +190,11 @@ describe('ResumeDevis — la ligne « Devis et conception » du téléphone', ()
     expect(texte({ devis: [{ id: 1, statut: 'brouillon' }] })).toBe(attendu(`${formatKwc(5.7)} · 1 brouillon`))
     cleanup()
     expect(texte({ devis: [{ id: 1, statut: 'envoye' }, { id: 2, statut: 'envoye' }] })).toBe(attendu(`${formatKwc(5.7)} · 2 envoyés`))
+  })
+
+  it('le nombre et « kWc » ne se séparent pas au retour à la ligne', () => {
+    const { container } = render(<ResumeDevis server={{ id: 7, batterie_souhaitee: 'avec', devis: [] }} />)
+    expect(container.textContent).toContain('\u00a0kWc')
   })
 
   it('sans conception ni devis : « Aucun », jamais un chiffre inventé', () => {

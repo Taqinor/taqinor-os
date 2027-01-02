@@ -422,6 +422,8 @@ def anonymiser_client(company, cl, *, motif, demande_droit_ref='', now=None,
     # ASOC100 — l'effacement traverse le Tiers miroir (porte ASOC60).
     from apps.tiers.services import CHAMPS_PERSONNE, anonymiser_tiers
     anonymiser_tiers(company, cl.tiers_id, CHAMPS_PERSONNE)
+    from apps.trash.services import caviarder_pieces_anonymisees
+    caviarder_pieces_anonymisees(company=company, fiche='client', fiche_id=cl.pk)
     return 1
 
 

@@ -99,7 +99,7 @@ describe('LW26 — actions contextuelles ⌘K + Récents', () => {
     expect(readRecentEntities()[0]).toMatchObject({ type: 'lead', id: 2, label: 'Lead — Zohra Idrissi' })
   })
 
-  it('l’action « Devis automatique » ouvre le panneau devis en mode auto', () => {
+  it('l’action « Devis automatique » ouvre le panneau devis en mode auto', async () => {
     let captured = null
     const onEvt = (e) => { captured = e.detail.actions }
     window.addEventListener('taqinor:lead-workspace-actions', onEvt)
@@ -108,10 +108,10 @@ describe('LW26 — actions contextuelles ⌘K + Récents', () => {
     const devisAuto = captured.find((a) => a.id === 'lw-devis-auto')
     expect(devisAuto).toBeDefined()
     act(() => { devisAuto.run() })
-    expect(screen.getByTestId('devis-panel')).toHaveAttribute('data-mode', 'auto')
+    expect(await screen.findByTestId('devis-panel')).toHaveAttribute('data-mode', 'auto')
   })
 
-  it('QJR599 — l’action « Nouveau devis (édition complète) » ouvre le panneau devis en mode edit', () => {
+  it('QJR599 — l’action « Nouveau devis (édition complète) » ouvre le panneau devis en mode edit', async () => {
     let captured = null
     const onEvt = (e) => { captured = e.detail.actions }
     window.addEventListener('taqinor:lead-workspace-actions', onEvt)
@@ -120,7 +120,7 @@ describe('LW26 — actions contextuelles ⌘K + Récents', () => {
     const edition = captured.find((a) => a.id === 'lw-devis-edition')
     expect(edition).toBeDefined()
     act(() => { edition.run() })
-    expect(screen.getByTestId('devis-panel')).toHaveAttribute('data-mode', 'edit')
+    expect(await screen.findByTestId('devis-panel')).toHaveAttribute('data-mode', 'edit')
   })
 
   it('l’action « Aller à : Toiture & site » fait défiler jusqu’à la section', () => {
@@ -176,7 +176,7 @@ describe('D-ACAL-154 — la palette « Devis automatique » lit la taille tapée
     // La saisie corrigée libère le devis.
     fireEvent.change(document.getElementById('lw-devis-kwc'), { target: { value: '4' } })
     lancerPalette()
-    expect(screen.getByTestId('devis-panel')).toHaveAttribute('data-kwc', '4')
+    expect(await screen.findByTestId('devis-panel')).toHaveAttribute('data-kwc', '4')
     nettoyer()
   })
 
@@ -184,7 +184,7 @@ describe('D-ACAL-154 — la palette « Devis automatique » lit la taille tapée
     const champ = await monter()
     fireEvent.change(champ, { target: { value: '3.5' } })
     lancerPalette()
-    expect(screen.getByTestId('devis-panel')).toHaveAttribute('data-kwc', '3.5')
+    expect(await screen.findByTestId('devis-panel')).toHaveAttribute('data-kwc', '3.5')
     nettoyer()
   })
 
@@ -193,7 +193,7 @@ describe('D-ACAL-154 — la palette « Devis automatique » lit la taille tapée
     fireEvent.change(champ, { target: { value: '3' } })
     fireEvent.change(champ, { target: { value: '' } })
     lancerPalette()
-    expect(screen.getByTestId('devis-panel')).toHaveAttribute('data-kwc', '')
+    expect(await screen.findByTestId('devis-panel')).toHaveAttribute('data-kwc', '')
     nettoyer()
   })
 
@@ -201,7 +201,7 @@ describe('D-ACAL-154 — la palette « Devis automatique » lit la taille tapée
     window.addEventListener('taqinor:lead-workspace-actions', ecoute)
     renderEdit()
     lancerPalette()
-    expect(screen.getByTestId('devis-panel')).toHaveAttribute('data-kwc', '')
+    expect(await screen.findByTestId('devis-panel')).toHaveAttribute('data-kwc', '')
     nettoyer()
   })
 
@@ -221,7 +221,7 @@ describe('D-ACAL-154 — la palette « Devis automatique » lit la taille tapée
     fireEvent.change(await screen.findByTestId('lw-devis-kwc'), { target: { value: '7' } })
     rerender(wrap({ id: 2, nom: 'Zohra', prenom: 'Idrissi', stage: 'NEW', is_archived: false }))
     lancerPalette()
-    expect(screen.getByTestId('devis-panel')).toHaveAttribute('data-kwc', '')
+    expect(await screen.findByTestId('devis-panel')).toHaveAttribute('data-kwc', '')
     nettoyer()
   })
 })

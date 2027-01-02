@@ -34,6 +34,7 @@ vi.mock('../../../api/crmApi', () => ({
     // CAD152 — le panneau d'appel guidé (réponse = l'exemple COMMITTÉ).
     getPanneauAppel: vi.fn(),
     updateLead: vi.fn(),
+    getLead: vi.fn(() => Promise.resolve({ data: {} })),
     // SUIVI-BLOCAGE — la fenêtre d'appel embarque la frise (touches du lead) :
     // aucune touche ouverte ici → le script seul, comme avant.
     getRelanceEtapesLead: vi.fn(() => Promise.resolve({ data: { results: [] } })),
@@ -211,7 +212,7 @@ describe('LW14 — IdentityRail identité + actions', () => {
     render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
     fireEvent.click(screen.getByRole('button', { name: /Dessiner le toit/ }))
     await waitFor(() => expect(ouvrir).toHaveBeenCalledWith('/calepinage/77', '_blank', 'noopener'))
-    expect(onAction).not.toHaveBeenCalledWith('toiture-3d')
+    expect(onAction).not.toHaveBeenCalled()
     ouvrirPlus()
     await screen.findByRole('menuitem', { name: /Convertir en client/ })
     expect(screen.queryByRole('menuitem', { name: /Concevoir la toiture/ })).toBeNull()
@@ -1023,7 +1024,7 @@ describe('ADRG20 — droits de la fiche lead', () => {
     render(<IdentityRail state={makeState()} onAction={vi.fn()} users={[]} />)
     ouvrirPlus()
     await screen.findByRole('menuitem', { name: /Convertir en client/ })
-    for (const nom of [/Convertir en client/, /^Archiver$/, /Relancer la cadence/, /Arrêter la cadence/]) {
+    for (const nom of [/Convertir en client/, /^Archiver$/, /Relancer le suivi/, /Arrêter le suivi/]) {
       expect(screen.getByRole('menuitem', { name: nom })).toHaveAttribute('aria-disabled', 'true')
     }
   })
@@ -1155,7 +1156,7 @@ describe('PEM21 (A-14) — sur la fiche d’exemple', () => {
     expect(screen.getByText('Fiche d’exemple : elle reste à votre nom.')).toBeInTheDocument()
     ouvrirPlus()
     expect(screen.getByRole('menuitem', { name: /Appeler/ })).toBeInTheDocument()
-    for (const nom of [/Archiver/, /Convertir/, /Relancer la cadence/, /Arrêter la cadence/,
+    for (const nom of [/Archiver/, /Convertir/, /Relancer le suivi/, /Arrêter le suivi/,
       /questionnaire/, /assistant/]) {
       expect(screen.queryByRole('menuitem', { name: nom })).toBeNull()
     }
@@ -1260,8 +1261,8 @@ describe('A4-07 — « Relance le » n’accepte pas un jour passé', () => {
 describe('Rail de gauche — gestes relayés au cockpit', () => {
   it.each([
     ['Envoyer un questionnaire', 'questionnaire'],
-    ['Relancer la cadence', 'relance-cadence'],
-    ['Arrêter la cadence', 'relance-arreter'],
+    ['Relancer le suivi', 'relance-cadence'],
+    ['Arrêter le suivi', 'relance-arreter'],
   ])('menu « %s » → onAction(%s)', async (libelle, action) => {
     const onAction = vi.fn()
     render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)

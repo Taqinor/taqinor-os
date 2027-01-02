@@ -25,6 +25,7 @@ from apps.roles.permissions_registre import (
 )
 from apps.stock.models import Produit
 from apps.ventes.models import Devis, LigneDevis
+from apps.ventes.utils.options import option_totaux
 from authentication.models import Company, CustomUser
 
 _seq = itertools.count(1)
@@ -110,12 +111,20 @@ class DevisDeuxOptionsPortailTests(TestCase):
             self.assertEqual(set(ligne),
                              set(CONTRAT['exemple']['results'][0]))
         self.assertIs(lignes[self.deux.id]['deux_options'], True)
-        self.assertEqual(lignes[self.deux.id]['options'],
-                         attendu_deux['options'])
+        servies = lignes[self.deux.id]['options']
+        self.assertEqual([(o['cle'], o['libelle'], sorted(o)) for o in servies],
+                         [(o['cle'], o['libelle'], sorted(o)) for o in attendu_deux['options']])
         self.assertIs(lignes[self.mono.id]['deux_options'], False)
         self.assertIsNone(lignes[self.mono.id]['options'])
         self.assertEqual(attendu_mono['options'], None)
-        # Jamais de montant par option ni de prix d'achat.
+        # PT-31 — les DEUX prix, chacun celui que l'acceptation figerait ; le
+        # total mis en avant reste celui de l'option avec batterie.
+        prix = {o['cle']: o['total_ttc'] for o in servies}
+        for cle, attendu in prix.items():
+            self.assertEqual(attendu, str(option_totaux(self.deux, option=cle)['ttc']))
+        self.assertLess(Decimal(prix['sans_batterie']), Decimal(prix['avec_batterie']))
+        self.assertEqual(prix['avec_batterie'], lignes[self.deux.id]['total_ttc'])
+        # Jamais de prix d'achat.
         self.assertNotIn('prix_achat', json.dumps(lignes[self.deux.id]))
 
     def test_accepter_sans_option_400_inchange(self):

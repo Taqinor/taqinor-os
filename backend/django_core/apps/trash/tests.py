@@ -159,6 +159,33 @@ class JournalisationTests(CorbeilleBase):
         self.assertEqual({r.label for r in records}, {'Lead anonymisé'})
         self.assertFalse(elements.filter(restaure_le__isnull=True).exclude(libelle_snapshot='Lead anonymisé'))
 
+    def test_anonymisation_efface_le_nom_des_pieces_en_corbeille(self):
+        """DT-08 (critique C3) — la pièce retirée d'un lead ou d'un client ne
+        garde pas son nom en corbeille après l'anonymisation ; le voisin, si."""
+        from apps.crm.dsr_provider import anonymiser_client, anonymiser_lead
+        from apps.crm.models import Client
+        from apps.records.corbeille_pieces import retirer
+        from apps.records.models import Attachment
+        from core.models import DeletionRecord
+
+        def retiree(fiche):
+            piece = Attachment.objects.create(
+                company=self.co_a, content_type=ContentType.objects.get_for_model(type(fiche)),
+                object_id=fiche.pk, file_key='attachments/x.pdf', filename='CIN Karim.pdf')
+            retirer(piece, self.directeur)
+            return piece.pk
+        lead = Lead.objects.create(company=self.co_a, nom='Karim')
+        client = Client.objects.create(company=self.co_a, nom='Karim')
+        siennes, voisine = [retiree(lead), retiree(client)], retiree(self.lead)
+        with self.captureOnCommitCallbacks(execute=True):
+            anonymiser_lead(self.co_a, lead, motif='essai C3')
+            anonymiser_client(self.co_a, client, motif='essai C3')
+        pieces = dict(company=self.co_a, content_type__model='attachment')
+        for pk in siennes:
+            self.assertNotIn('Karim', ElementSupprime.objects.get(object_id=pk, **pieces).libelle_snapshot)
+            self.assertNotIn('Karim', DeletionRecord.objects.get(object_id=pk, **pieces).label)
+        self.assertIn('Alaoui', ElementSupprime.objects.get(object_id=voisine, **pieces).libelle_snapshot)
+
     def test_emission_sans_company_est_ignoree(self):
         record_soft_deleted.send(sender=Lead, instance=None, company=None)
         self.assertEqual(ElementSupprime.objects.count(), 0)
@@ -268,6 +295,24 @@ class CorbeilleApiTests(CorbeilleBase):
         self.assertEqual(len(rows(auth(self.directeur).get(self.BASE))), 0)
         self.assertEqual(
             len(rows(auth(self.directeur).get(self.BASE, {'restaures': '1'}))), 1)
+
+    def test_piece_jointe_rendue_a_sa_fiche_par_la_corbeille(self):
+        """DT-08 (critique C1) — « Restaurer » depuis la corbeille remet la pièce
+        d'un lead et d'un client sur sa fiche, pas seulement l'entrée fermée."""
+        from apps.crm.models import Client
+        from apps.records.corbeille_pieces import retirer
+        from apps.records.models import Attachment
+        for fiche in (self.lead, Client.objects.create(company=self.co_a, nom='Fassi')):
+            piece = Attachment.objects.create(
+                company=self.co_a, content_type=ContentType.objects.get_for_model(type(fiche)),
+                object_id=fiche.pk, file_key='attachments/cin.pdf', filename='cin.pdf')
+            self.assertTrue(retirer(piece, self.directeur))
+            element = ElementSupprime.objects.get(object_id=piece.pk, content_type__model='attachment')
+            resp = auth(self.directeur).post(f'{self.BASE}{element.pk}/restaurer/')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            self.assertTrue(Attachment.objects.filter(pk=piece.pk).exists())
+            element.refresh_from_db()
+            self.assertIsNotNone(element.restaure_le)
 
     def test_restaurer_refuse_a_un_commercial(self):
         archiver(self.lead)

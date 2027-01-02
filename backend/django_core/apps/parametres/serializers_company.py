@@ -118,21 +118,21 @@ def _entree_sourcee(champ, entree, cles_montants):
 # (contrat `contract_samples/drapeaux_parcours.json`). Le défaut est lu sur le
 # modèle, jamais recopié ici.
 DRAPEAUX_PARCOURS = (
-    ('devis_auto_depuis_tunnel', 'Devis automatique depuis le tunnel', 'PA1',
+    ('devis_auto_depuis_tunnel', 'Devis automatique depuis le tunnel', 'Leads',
      'Un lead du site web assez renseigné reçoit un devis brouillon à vérifier, sans création manuelle.'),
-    ('round_robin_leads_actif', 'Affectation équilibrée des leads', 'PA1',
+    ('round_robin_leads_actif', 'Affectation équilibrée des leads', 'Leads',
      "Un nouveau lead est confié au commercial le moins chargé, sous le plafond de leads ouverts."),
-    ('referral_enabled', 'Parrainage', 'PA1',
+    ('referral_enabled', 'Parrainage', 'Leads',
      'Un parrainage peut être enregistré sur un lead et sa récompense suivie.'),
-    ('garantie_production_autorisee', 'Garantie de production imprimée', 'PA3',
+    ('garantie_production_autorisee', 'Garantie de production imprimée', 'Devis',
      'La garantie de production peut figurer sur le devis, après validation tracée.'),
-    ('revue_factures_active', 'Revue à quatre yeux des factures', 'PA4',
+    ('revue_factures_active', 'Revue à quatre yeux des factures', 'Factures',
      "L'émission d'une facture exige la validation d'une autre personne que son créateur."),
-    ('factures_immuables', 'Factures émises immuables', 'PA4',
+    ('factures_immuables', 'Factures émises immuables', 'Factures',
      "Une facture émise n'est plus modifiable sur ses champs financiers : correction par avoir seulement."),
-    ('securite_obligatoire_avant_demarrage', 'Contrôle sécurité avant démarrage', 'PA5',
+    ('securite_obligatoire_avant_demarrage', 'Contrôle sécurité avant démarrage', 'Chantiers',
      "Un chantier ne démarre pas tant que le contrôle de sécurité n'est pas fait."),
-    ('reserver_stock_bc', 'Réservation du stock à la commande', 'PA6',
+    ('reserver_stock_bc', 'Réservation du stock à la commande', 'Stock',
      "Le stock est réservé dès le bon de commande au lieu d'être décrémenté plus tard."),
 )
 
@@ -215,6 +215,13 @@ class CompanyProfileSerializer(TypageStrictReglages, serializers.ModelSerializer
         error_messages={'min_value': (
             'Le délai de réception définitive (mois) doit être strictement '
             'positif.')})
+    # TP-49 — borné : au-delà, la date calculée par le rappel débordait et
+    # arrêtait la tâche pour toutes les sociétés. 0 coupe le rappel.
+    rappel_pre_echeance_jours = serializers.IntegerField(
+        required=False, min_value=0, max_value=365,
+        error_messages=dict.fromkeys(
+            ('min_value', 'max_value', 'invalid'),
+            'Le rappel se règle entre 0 et 365 jours (0 le coupe).'))
     fuseau_horaire = FuseauHoraireField(
         max_length=64, required=False,
         help_text=CompanyProfile._meta.get_field('fuseau_horaire').help_text)

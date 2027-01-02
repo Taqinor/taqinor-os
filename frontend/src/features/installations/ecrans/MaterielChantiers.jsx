@@ -245,7 +245,7 @@ function DialogueEquipe({ c, onFermer, onFait }) {
         </DialogHeader>
         <form noValidate onSubmit={envoyer} className="mat-dialogue__form">
           {!equipes && !refus && <p role="status">Lecture des équipes…</p>}
-          {equipes?.length === 0 && <p>Aucune équipe active : créez-la dans <Link to="/parametres">Paramètres</Link>.</p>}
+          {equipes?.length === 0 && <p>Aucune équipe active : créez-la dans <Link to="/parametres?onglet=equipe">Paramètres</Link>.</p>}
           {equipes?.length > 0 && (
             <fieldset className="mat-choix"><legend>Équipe</legend>
               {equipes.map((x) => (

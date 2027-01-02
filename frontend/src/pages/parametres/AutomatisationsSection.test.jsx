@@ -165,3 +165,42 @@ describe('AutomatisationsSection — seuil d’approbation selon le profil (D-CH
     expect(screen.queryByPlaceholderText('Seuil (ex. remise %)')).toBeNull()
   })
 })
+
+// TP-42 — règles et webhooks : administrateur ; approbations : responsable aussi.
+describe('TP-42 automatisations en lecture seule', () => {
+  const monter = async (auth) => {
+    getRules.mockResolvedValue({ data: { results: [
+      { id: 1, nom: 'Relance', enabled: true, trigger_type: 'webhook_inbound', action_type: 'send_email', trigger_config: {}, action_config: {} },
+    ] } })
+    getApprovals.mockResolvedValue({ data: { results: [{ id: 3, rule_nom: 'Remise' }] } })
+    getTemplates.mockResolvedValue({ data: [{ id: 't', nom: 'Modèle', description: 'D' }] })
+    renderAvecAuth(<AutomatisationsSection />, auth)
+    await screen.findByText('Relance')
+  }
+  const gestes = /Activée|Désactivée|Supprimer|Générer|modèle|Ajouter la règle/
+
+  it('responsable : phrase, aucun geste sur les règles, approbations gardées', async () => {
+    await monter({ role: 'responsable', role_nom: 'Chef', permissions: ['parametres_modifier'] })
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: gestes })).toBeNull()
+    expect(screen.queryByPlaceholderText('Nom de la règle')).toBeNull()
+    expect(screen.queryByTestId('webhook-panel')).toBeNull()
+    expect(screen.getByText('Activée')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeInTheDocument()
+    expect(getWebhooks).not.toHaveBeenCalled()
+  })
+
+  it('rôle sans palier responsable : pas de décision non plus', async () => {
+    await monter({ role: 'normal', role_nom: 'Lecteur', permissions: ['parametres_voir'] })
+    expect(screen.queryByRole('button', { name: /Approuver|Rejeter/ })).toBeNull()
+    expect(screen.getByText('Remise')).toBeInTheDocument()
+  })
+
+  it('administrateur : rien ne change', async () => {
+    await monter({ role: 'admin', role_nom: null, permissions: [] })
+    expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Activée' })).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Nom de la règle')).toBeInTheDocument()
+    expect(screen.getByTestId('webhook-panel')).toBeInTheDocument()
+  })
+})

@@ -86,6 +86,7 @@ def _notifier_expiration(env, delai_txt):
             env.cree_par, EventType.DIGEST,
             'Sandbox bientôt expiré',
             body=f"Votre environnement sandbox expire {delai_txt}.",
+            link='/admin/sandbox',
             company=env.company)
     except Exception:  # pragma: no cover - best-effort
         logger.warning('adminops: notification sandbox expiration échouée')

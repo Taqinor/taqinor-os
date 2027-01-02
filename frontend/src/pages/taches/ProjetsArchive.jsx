@@ -27,8 +27,9 @@ export default function ProjetsArchive() {
   const lire = useCallback(async () => {
     try {
       // Liste paginée (50) : la page 1 suffit tant que `next` est vide, sinon on lit tout (api.md §0).
-      const premiere = await listerProjets({ statut: 'archive' })
-      const data = premiere.data?.next ? await listerTousLesProjets({ statut: 'archive' }) : premiere.data
+      const silence = { suppressErrorToast: true } // la phrase de l'écran le dit
+      const premiere = await listerProjets({ statut: 'archive' }, silence)
+      const data = premiere.data?.next ? await listerTousLesProjets({ statut: 'archive' }, silence) : premiere.data
       setProjets(Array.isArray(data) ? data : (data?.results ?? []))
       setErreur('')
     } catch (err) {

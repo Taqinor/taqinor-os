@@ -13,6 +13,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db.models import Sum
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -61,6 +62,12 @@ class ReouvertureTests(TestCase):
         ShareLink.objects.filter(pk=self.link.pk).update(
             last_viewed_at=timezone.now() - timedelta(minutes=minutes))
 
+    def _notifications_recues(self):
+        # NT-24 : une répétition s'ajoute à la ligne existante (occurrences),
+        # elle ne crée plus de ligne ; on compte donc les occurrences.
+        return Notification.objects.filter(recipient=self.owner).aggregate(
+            n=Sum('occurrences'))['n'] or 0
+
     def _notes_reouverture(self):
         return LeadActivity.objects.filter(
             lead=self.lead, user=None,
@@ -68,12 +75,11 @@ class ReouvertureTests(TestCase):
 
     def test_une_reouverture_apres_la_fenetre_note_et_notifie(self):
         self._get()
-        avant = Notification.objects.filter(recipient=self.owner).count()
+        avant = self._notifications_recues()
         self._reculer_derniere_vue(20)
         self._get()
         self.assertEqual(self._notes_reouverture().count(), 1)
-        self.assertGreater(
-            Notification.objects.filter(recipient=self.owner).count(), avant)
+        self.assertGreater(self._notifications_recues(), avant)
 
     def test_un_rechargement_dans_la_fenetre_ne_renotifie_pas(self):
         self._get()

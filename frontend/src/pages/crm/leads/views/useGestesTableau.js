@@ -18,7 +18,7 @@ import { nomLeadModale } from '../nomLeadModale'
    exactement comme avant : c'est le cas voulu pour `facture_hiver` (un montant)
    et pour tout champ d'argent — jamais d'« Annuler » sur l'argent. */
 const CHAMPS_UNDO = {
-  stage: { kind: 'lead_stage', message: 'Étape modifiée.' },
+  stage: { kind: 'lead_stage' }, // L5F-253 — message : `annulerEtape`
   priorite: { kind: 'lead_priorite', message: 'Priorité modifiée.' },
   tags: { kind: 'lead_tags', message: 'Étiquettes modifiées.' },
   relance_date: { kind: 'lead_relance', message: 'Relance modifiée.' },
@@ -81,6 +81,9 @@ export default function useGestesTableau({ onInlineSave, onRefetch }) {
       return reponse
     }
     await mutateWithUndo({
+      ...(champ === 'stage' && {
+        annoncer: (onUndo) => annulerEtape({ de: precedent, vers: valeur, onUndo }),
+      }),
       kind: conf.kind,
       message: conf.message,
       apply: () => onInlineSave(lead, champ, valeur, opts),

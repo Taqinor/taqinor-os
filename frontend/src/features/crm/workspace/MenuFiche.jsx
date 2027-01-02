@@ -65,15 +65,15 @@ export default function MenuFiche({
             <DropdownMenuSeparator />
             <DropdownMenuItem
               disabled={!peutModifier} onSelect={() => onAction('relance-cadence')}
-              title="Relancer la cadence de contact de ce lead"
+              title="Relancer le suivi de contact de ce lead"
             >
-              Relancer la cadence
+              Relancer le suivi
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={!peutModifier} onSelect={() => onAction('relance-arreter')}
-              title="Arrêter les cadences de relance en cours (motif demandé)"
+              title="Arrêter les suivis en cours (motif demandé)"
             >
-              Arrêter la cadence
+              Arrêter le suivi
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={!peutModifier}

@@ -3,7 +3,7 @@
 // SIGNED est structurellement impossible en création (pas de StageControl,
 // stage=NEW par défaut). Testable avec node --test.
 
-// Validation e-mail minimale (le formulaire est noValidate) — miroir LeadForm.
+// Validation e-mail minimale (le formulaire est noValidate).
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** `champ(cle)` lit la valeur saisie ; rend `{ cle: message }`, vide si tout va. */

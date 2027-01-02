@@ -69,7 +69,7 @@ export default function LeadCardQuoi({
     )
   }
 
-  if (lead.parc_etat) return <span className="kb-quoi"><BadgeParcage lead={lead} /></span>
+  if (lead.parc_etat) return <span className="kb-quoi"><BadgeParcage lead={lead} archive="Sans suite" /></span>
   if (rappelDemande) {
     return (
       <span className="kb-quoi kb-actionline-info" title="Le client a demandé à être rappelé par téléphone">

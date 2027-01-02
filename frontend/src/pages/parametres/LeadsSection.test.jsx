@@ -18,7 +18,9 @@ import userEvent from '@testing-library/user-event'
    qu'une horloge vivante rend instable. */
 
 import LeadsSection from './LeadsSection'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
 import parametresApi from '../../api/parametresApi'
+import crmApi from '../../api/crmApi'
 import { periodesRamadan, proposerRamadan, datesRamadanASaisir }
   from '../../lib/hijriDate'
 
@@ -42,7 +44,7 @@ const LISTES = {
 
 function noop() {}
 
-function renderSection(form, setForm = noop) {
+function renderSection(form, setForm = noop, listes = {}) {
   return render(
     <LeadsSection
       form={form} set={noop} setForm={setForm}
@@ -53,6 +55,7 @@ function renderSection(form, setForm = noop) {
       archiveMotif={noop}
       setNewCanal={noop} addCanal={noop} renameCanal={noop} delCanal={noop}
       archiveCanal={noop}
+      {...listes}
     />,
   )
 }
@@ -233,5 +236,80 @@ describe('CIQ417 — responsable des leads commerciaux et industriels', () => {
     const alerte = await screen.findByText('Utilisateur inconnu.')
     expect(alerte).toHaveAttribute('role', 'alert')
     expect(alerte).toHaveAttribute('id', 'pe-resp-leads-pro-err')
+  })
+})
+
+// TP-42 — étiquettes, motifs et canaux : écriture réservée à l'administrateur.
+describe('TP-42 référentiels des leads en lecture seule', () => {
+  afterEach(() => cleanup())
+
+  const monter = (auth) => renderAvecAuth(
+    <LeadsSection
+      form={{ ...CHAMPS_VIDES }} set={noop} setForm={noop} {...LISTES}
+      tags={[{ id: 1, nom: 'Chaud', en_usage: 0 }]}
+      motifs={[{ id: 2, nom: 'Prix', en_usage: 0 }]}
+      canaux={[{ id: 3, libelle: 'Salon', en_usage: 0 }]}
+      setNewTag={noop} addTag={noop} renameTag={noop} delTag={noop}
+      archiveTag={noop} setTagColor={noop}
+      setNewMotif={noop} addMotif={noop} renameMotif={noop} delMotif={noop}
+      archiveMotif={noop}
+      setNewCanal={noop} addCanal={noop} renameCanal={noop} delCanal={noop}
+      archiveCanal={noop}
+    />, auth)
+
+  it('responsable : les listes se lisent, sans geste', () => {
+    monter({ role: 'responsable', role_nom: 'Chef', permissions: ['parametres_modifier'] })
+    expect(screen.getByDisplayValue('Chaud')).toBeDisabled()
+    expect(screen.getByDisplayValue('Prix')).toBeDisabled()
+    expect(screen.getByDisplayValue('Salon')).toBeDisabled()
+    expect(screen.getByLabelText('Couleur de l\'étiquette Chaud')).toBeDisabled()
+    for (const p of ['Nouvelle étiquette', 'Nouveau motif', 'Nouveau canal']) {
+      expect(screen.queryByPlaceholderText(p)).toBeNull()
+    }
+    expect(screen.queryByRole('button', { name: /(Archiver|Supprimer) (l|le)/ })).toBeNull()
+    expect(screen.getAllByTestId('section-lecture-seule').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('administrateur : rien ne change', () => {
+    monter({ role: 'admin', role_nom: null, permissions: [] })
+    expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
+    expect(screen.getByDisplayValue('Chaud')).toBeEnabled()
+    expect(screen.getByPlaceholderText('Nouveau canal')).toBeInTheDocument()
+  })
+})
+
+describe('Listes des leads au téléphone', () => {
+  afterEach(cleanup)
+  it('la ligne d’une étiquette passe à la ligne au lieu d’écraser son nom', () => {
+    renderSection(CHAMPS_VIDES, noop,
+      { tags: [{ id: 1, nom: 'Toiture à revoir', couleur: '#2563eb', en_usage: 2 }] })
+    expect(screen.getByDisplayValue('Toiture à revoir').parentElement).toHaveClass('flex-wrap')
+  })
+})
+
+describe('Modèles et équipes au téléphone', () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks() })
+  it('la ligne du nom passe à la ligne au lieu d’écraser le champ', async () => {
+    vi.spyOn(crmApi, 'getMessageTemplates').mockResolvedValue({
+      data: [{ id: 1, nom: 'Relance après visite', corps: '', langue: 'fr' }],
+    })
+    vi.spyOn(crmApi, 'getEquipes').mockResolvedValue({
+      data: [{ id: 2, nom: 'Équipe de Casablanca', actif: true, membres: [] }],
+    })
+    renderSection(CHAMPS_VIDES)
+    for (const nom of ['Relance après visite', 'Équipe de Casablanca']) {
+      expect((await screen.findByDisplayValue(nom)).parentElement).toHaveClass('flex-wrap')
+    }
+  })
+})
+
+describe('Grand écran : la longue carte « Leads » a des titres de groupe', () => {
+  afterEach(() => cleanup())
+  it('nomme chaque groupe de champs', () => {
+    renderSection(CHAMPS_VIDES)
+    for (const nom of ['Attribution', 'Parrainage', 'Premier contact',
+      'Heures de contact', 'Répartition automatique']) {
+      expect(screen.getByRole('heading', { level: 4, name: nom })).toBeInTheDocument()
+    }
   })
 })

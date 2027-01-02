@@ -18,8 +18,8 @@ import { cheminMotDePassePortail } from './portalScope'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-function renderPour(portee) {
-  const user = { id: 1, portee, must_change_password: true }
+function renderPour(portee, doitChanger = true) {
+  const user = { id: 1, portee, must_change_password: doitChanger }
   const store = configureStore({
     reducer: { auth: authReducer },
     preloadedState: {
@@ -65,6 +65,12 @@ describe('PortailMotDePasse — ADOC119', () => {
       expect(await screen.findByText(`ACCUEIL ${home}`)).toBeTruthy()
     },
   )
+
+  it('PT-08 — hors première connexion, demande le mot de passe ACTUEL', () => {
+    renderPour('portail_client', false)
+    expect(screen.getByLabelText('Mot de passe actuel')).toBeTruthy()
+    expect(screen.queryByLabelText('Mot de passe temporaire')).toBeNull()
+  })
 
   it('un compte interne revient sur son accueil ERP après le changement', async () => {
     // APFS102 — jamais `/portail/client` pour un interne.

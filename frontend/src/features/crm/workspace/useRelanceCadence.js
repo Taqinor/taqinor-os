@@ -12,7 +12,7 @@ import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui/confirm'
 import { getApiError } from '../../../lib/apiError'
 
-const ECHEC = 'Relance de la cadence impossible.'
+const ECHEC = 'Relance du suivi impossible.'
 
 export default function useRelanceCadence({ leadId, cadence, onRelancee }) {
   const [busy, setBusy] = useState(false)
@@ -34,7 +34,7 @@ export default function useRelanceCadence({ leadId, cadence, onRelancee }) {
     setErreurs({})
     try {
       await crmApi.initialiserRelance(leadId, { cadence, ...reponses }, { suppressErrorToast: true })
-      toast.success('Cadence relancée.')
+      toast.success('Suivi relancé.')
       fermerQuestions()
       onRelancee?.()
     } catch (err) {

@@ -91,6 +91,11 @@
    libellé à gauche sur ordinateur et au-dessus au téléphone, et de l'air entre deux. */
 .lw-center .lw-section-body ::placeholder { color: var(--texte-2); opacity: 1; }
 .lw-center .lw-section-body select:has(> option[value=""]:checked) { color: var(--texte-2); }
+/* Au téléphone le champ date est nu (à l'ordinateur `ValeurLue` le couvre) : vide, il dit la même chose. */
+@media (max-width: 767px) {
+  .lw-center .lw-section-body input[type='date'][data-vide]:not(:focus-within)::-webkit-datetime-edit { display: none; }
+  .lw-center .lw-section-body input[type='date'][data-vide]:not(:focus-within)::before { content: '+ Ajouter'; flex: 1; color: var(--texte-2); }
+}
 .lw-center .lw-section-body .form-row { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin: 0 0 10px; }
 .lw-center .lw-section-body .form-row > * { flex: 0 0 auto; width: 100%; min-width: 0; margin: 0; }
 .lw-center .lw-section-body label[for] { display: block; line-height: 1.3; }
@@ -104,6 +109,17 @@
    libellé gris à gauche, la valeur grasse à droite ; le cadre du champ ne paraît qu'à la
    saisie. Ordinateur seulement : au téléphone le libellé reste au-dessus (bloc L5F-228). */
 .lw-center .lw-section-body .lw-lu__texte { display: none; }
+/* Au téléphone, une valeur remplie au repos se lit elle aussi en forme (essai 3, n° 8) : posée sur
+   le champ, qui garde son cadre et dont la saisie brute revient au focus. */
+@media (max-width: 767px) {
+  .lw-center .lw-section-body .lw-lu { position: relative; }
+  .lw-center .lw-section-body .lw-lu__texte:not(.lw-lu__texte--vide) {
+    position: absolute; inset: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap;
+    padding: 0 15px; pointer-events: none; font-size: var(--t-16); color: var(--texte-1);
+  }
+  .lw-center .lw-section-body .lw-lu:has(> .lw-lu__texte:not(.lw-lu__texte--vide)):not(:focus-within) > :is(input, select) { color: transparent; }
+  .lw-center .lw-section-body .lw-lu:focus-within > .lw-lu__texte { visibility: hidden; }
+}
 @media (min-width: 768px) {
   .lw-center .lw-section-body .form-row { gap: 0; margin: 0; }
   .lw-center .lw-section-body :has(> label[for]) {
@@ -153,19 +169,17 @@
 }
 @media (min-width: 768px) and (pointer: coarse) {
   .lw-center .lw-section-body :has(> label[for]) > :is(input, select),
-  .lw-center .lw-section-body .lw-lu > input,
+  .lw-center .lw-section-body :has(> label[for]) > .lw-lu > input,
   .lw-center .lw-section-body .lw-lu__texte { height: var(--cible); min-height: var(--cible); }
   .lw-center .lw-section-body label:has(> input[type="checkbox"]) { min-height: var(--cible); }
 }
 
 /* Aides et liens des groupes ouverts, lisibles à 4,5:1 ; la forme normalisée d'un numéro
-   ne paraît à l'ordinateur que pendant sa saisie (au repos le numéro se lit déjà ainsi). */
+   ne paraît que pendant sa saisie (au repos le numéro se lit déjà ainsi). */
 .lw-center .lw-table-contenu .form-hint { color: var(--texte-2); }
 .lw-center .lw-table-contenu .text-primary.underline { color: var(--lien); }
 .lw-center .lw-table-contenu .req-auto { color: var(--or-texte); }
-@media (min-width: 768px) {
-  .lw-center .lw-table-contenu :has(> .lw-lu):not(:focus-within) > .form-hint { display: none; }
-}
+.lw-center .lw-table-contenu :has(> .lw-lu):not(:focus-within) > .form-hint { display: none; }
 
 /* Responsable vide : le « + Ajouter » gris commun à la fiche. */
 .lw-bandeau-suivi .lw-vide { color: var(--texte-2); }

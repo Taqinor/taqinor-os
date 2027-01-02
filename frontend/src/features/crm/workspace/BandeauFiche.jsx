@@ -98,14 +98,14 @@ export default function BandeauFiche({
         {file && (
           <span className="lw-nav">
             <IconButton
-              label="Lead précédent (touche K)" variant="ghost" size="icon-sm"
+              label="Lead précédent (raccourci K)" variant="ghost" size="icon-sm"
               disabled={!file.precedent} onClick={() => file.onAller(file.precedent)}
             >
               <ChevronLeft size={18} strokeWidth={1.8} aria-hidden="true" />
             </IconButton>
             <span className="lw-nav-pos">{file.rang}{file.total ? ` sur ${file.total}` : ''}</span>
             <IconButton
-              label="Lead suivant (touche J)" variant="ghost" size="icon-sm"
+              label="Lead suivant (raccourci J)" variant="ghost" size="icon-sm"
               disabled={!file.suivant} onClick={() => file.onAller(file.suivant)}
             >
               <ChevronRight size={18} strokeWidth={1.8} aria-hidden="true" />

@@ -850,9 +850,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         `/intervention/<token>`, et l'`url` absolue est servie comme pour le
         suivi de ticket SAV (`sav.views.lien_client`, FG86)."""
         interv = self.get_object()
-        if interv.annulee:  # ACHT51
+        if interv.annulee or interv.installation.annule:  # ACHT51, PT-15 : la page ne s'ouvrirait pas
             return Response(
-                {'detail': field_services.MESSAGE_INTERVENTION_ANNULEE},
+                {'detail': field_services.MESSAGE_INTERVENTION_ANNULEE if interv.annulee
+                 else 'Ce chantier est annulé : aucun lien de suivi à envoyer.'},
                 status=status.HTTP_409_CONFLICT)
         # Un lien fait pour être envoyé au client : opposé au contact, aucun.
         from ..whatsapp_client import DETAILS_REFUS, refuser_envoi

@@ -1,11 +1,14 @@
 import { useSyncExternalStore } from 'react'
-import { Outbox } from '../../../lib/offlineOutbox'
+import { Outbox, majAtomique } from '../../../lib/offlineOutbox'
 import { createModuleOutboxStore } from '../../../lib/offlineStore'
 import {
   classerErreur, planifierTache, saisieRapide, terminerTache,
 } from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
-import { EVENEMENT_DECONNEXION, viderCache } from './cacheJournee'
+import { errorMessageFrom, toastError } from '../../../lib/toast'
+import { estEnLigne } from '../lib/enLigne'
+import { proposerAnnuler } from '../lib/gestes'
+import { EVENEMENT_DECONNEXION } from './cacheJournee'
 
 const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisie (sans import : la file reste sans routeur)
 
@@ -27,12 +30,12 @@ const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisi
 
 export const TYPES = { AJOUTER: 'ajouter', COCHER: 'cocher', REPORTER: 'reporter' }
 export const MESSAGE_AUTRE_COMPTE = "Une action d'un autre compte a été retirée de la file."
+export const MESSAGE_AUTRE_SOCIETE = 'Faite dans une autre société : elle partira quand tu y reviendras.'
 /** Toast d'un geste mis en file (textes.md §2.15 « Hors ligne »). */
 export const MESSAGE_EN_FILE = 'Partira dès le retour du réseau'
 
 let compte = null
 const ecouteurs = new Set()
-const conflits = new Map() // client_op_id → { lockVersion, actuel }
 const jetees = []
 
 /** Pose le compte qui écrit (la coquille l'appelle avec l'utilisateur connecté). `null` : plus personne. */
@@ -41,6 +44,31 @@ export function definirCompteFile(userId, companyId = null) {
 }
 
 export const compteFile = () => compte
+
+// ── Les conflits, gardés par compte sur l'appareil (préfixe `taches:`, vidé à la déconnexion) ──
+const cleConflits = (userId) => `taches:conflits:${userId}`
+let memoire = null // { userId, carte: client_op_id → { lockVersion, actuel } }
+
+function lireConflits(userId) {
+  try { return new Map(JSON.parse(window.localStorage.getItem(cleConflits(userId))) ?? []) } catch { return new Map() }
+}
+/** Les conflits d'UN compte (le courant par défaut), relus du stockage au premier accès. */
+function conflits(userId = compte?.userId ?? null) {
+  if (memoire?.userId !== userId) memoire = { userId, carte: userId === null ? new Map() : lireConflits(userId) }
+  return memoire.carte
+}
+/** Réécrit les conflits lus en dernier ; `false` : stockage refusé, ils ne vivront qu'en mémoire. */
+function ecrireConflits() {
+  if (!memoire || memoire.userId === null) return false
+  try {
+    const cle = cleConflits(memoire.userId)
+    if (memoire.carte.size) window.localStorage.setItem(cle, JSON.stringify([...memoire.carte]))
+    else window.localStorage.removeItem(cle)
+    return true
+  } catch {
+    return false
+  }
+}
 
 let version = 0
 function notifier() {
@@ -104,8 +132,11 @@ async function lignesDeLaPhrase(phrase, options) {
   const textes = phrase.textes ?? []
   const corps = textes.length > 1 ? { textes } : { texte: textes[0] ?? '' }
   const { data } = await saisieRapide({ ...corps, ignorer: phrase.ignorer ?? [], apercu: true }, { ...options, cle: null })
-  return (data?.lignes ?? []).filter((l) => l.cochee !== false)
+  const lues = data?.lignes ?? []
+  const aCreer = lues.filter((l) => l.cochee !== false)
     .map((l) => avecContexte(construireLigne(l, phrase), phrase.contexte))
+  // ATCH10 — tout est déjà tâche ouverte : le rejeu précédent avait abouti, seule sa réponse s'est perdue
+  return { aCreer, dejaFaite: lues.length > 0 && lues.every((l) => l.cochee === false && l.doublon_de != null) }
 }
 
 async function envoyer(op) {
@@ -113,12 +144,13 @@ async function envoyer(op) {
   const options = { proprietaire: userId }
   if (op.op_type === TYPES.AJOUTER) {
     // une op ANCIENNE (ou une phrase déjà lue) porte ses `lignes` ; une phrase hors ligne porte sa `phrase`
-    const lignes = corps.phrase ? await lignesDeLaPhrase(corps.phrase, options) : corps.lignes
+    const { aCreer: lignes, dejaFaite } = corps.phrase ? await lignesDeLaPhrase(corps.phrase, options) : { aCreer: corps.lignes }
+    if (dejaFaite) return null
     if (!lignes?.length) throw Object.assign(new Error('Aucune ligne lisible.'), { response: { status: 400, data: { detail: 'Aucune ligne lisible.' } } })
     return saisieRapide({ lignes, apercu: false }, { ...options, cle: op.client_op_id })
   }
   if (op.op_type === TYPES.COCHER) return terminerTache(tacheId, {}, options)
-  return planifierTache(tacheId, corps, options)
+  return planifierTache(tacheId, corps, { ...options, cle: op.client_op_id })
 }
 
 /** Rejoue UNE op ; rend le résultat attendu par `Outbox.flush` ({ client_op_id, status, error? }). */
@@ -127,6 +159,11 @@ async function rejouerUne(op) {
   if (!compte || op.payload.userId !== compte.userId) {
     jetees.push(op)
     return { client_op_id: id, status: 'replayed' }
+  }
+  // ATCH6 — jamais sous une autre société : gardée, marquée, sans aucun appel
+  const societe = op.payload.companyId
+  if (societe != null && compte.companyId != null && societe !== compte.companyId) {
+    return { client_op_id: id, status: 'error', error: MESSAGE_AUTRE_SOCIETE }
   }
   try {
     await envoyer(op)
@@ -139,7 +176,8 @@ async function rejouerUne(op) {
       return { client_op_id: id, status: 'replayed' }
     }
     if (classe.code === 'conflit_version') {
-      conflits.set(id, { lockVersion: classe.lockVersion, actuel: classe.actuel })
+      conflits(op.payload.userId).set(id, { lockVersion: classe.lockVersion, actuel: classe.actuel })
+      ecrireConflits()
       return { client_op_id: id, status: 'error', error: 'conflit_version' }
     }
     return { client_op_id: id, status: 'error', error: frenchError(err, 'Refusée par le serveur.') }
@@ -156,7 +194,8 @@ async function sender(lot) {
 
 /** Fabrique une file (tests : `store` et `sender` injectés). Défaut : le store du module `taches`. */
 export function creerFile({ store = createModuleOutboxStore('taches'), envoi = sender } = {}) {
-  return new Outbox({ store, sender: envoi })
+  // ATCH3 — une op par lot : une coupure sur l'une ne rejette pas celles déjà appliquées
+  return new Outbox({ store, sender: envoi, maxBatch: 1 })
 }
 
 let file = null
@@ -169,7 +208,7 @@ export function fileTaches() {
 /** Remplace la file (tests) ; sans argument, rétablit celle de l'application. */
 export function remplacerFile(autre = null) {
   file = autre
-  conflits.clear()
+  memoire = null // le stockage reste la référence : relu au prochain accès
   jetees.length = 0
 }
 
@@ -178,8 +217,9 @@ export function remplacerFile(autre = null) {
 if (typeof window !== 'undefined') {
   window.addEventListener(EVENEMENT_DECONNEXION, () => {
     file = null
-    conflits.clear()
+    memoire = null
     jetees.length = 0
+    definirCompteFile(null)
   })
 }
 
@@ -213,8 +253,70 @@ export const enfilerPhrase = (phrase, f) => enfiler(TYPES.AJOUTER, {
 }, undefined, f)
 /** Cocher une tâche (`terminer/`). */
 export const enfilerCoche = (tacheId, f) => enfiler(TYPES.COCHER, { tacheId }, tacheId, f)
+/** TT-58 — le pont est muet sur une coche : un refus du serveur est redit ici (401, 404, 409 : comme le pont). */
+function direRefus(err) {
+  if (![401, 404, 409].includes(err.response.status)) toastError(errorMessageFrom(err))
+}
+
+/**
+ * TT-58 — LE chemin d'une coche, pour toutes les voies du module. Sans réseau (hors ligne, ou aucune réponse du
+ * serveur) elle part dans la file, UN seul message le dit, et la réponse porte `data.enFile` (la tâche est montrée
+ * faite). Rejouer une coche déjà aboutie ne fait rien (`terminer/` est idempotent). Un refus est relancé.
+ */
+export async function cocherTache(tache, corps = {}) {
+  if (estEnLigne()) {
+    if (!compte) return terminerTache(tache.id, corps) // rien ne peut être gardé : comme avant
+    try {
+      return await terminerTache(tache.id, corps, { suppressErrorToast: true })
+    } catch (err) {
+      if (err?.response) { direRefus(err); throw err }
+    }
+  }
+  const opId = await enfilerCoche(tache.id)
+  proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: `Fait : ${tache.titre}` })
+  return { data: { enFile: true, opId, tache: { ...tache, statut: 'fait' } } }
+}
+
 /** Reporter : `corps` = `{ jour_prevu, moment, heure_debut, quelque_jour, lock_version }` (version du cache). */
-export const enfilerReport = (tacheId, corps, f) => enfiler(TYPES.REPORTER, { tacheId, corps }, tacheId, f)
+export async function enfilerReport(tacheId, corps, f = fileTaches()) {
+  // ATCH4 — un report encore en attente (non marqué) de la même tâche est fondu : le dernier gagne, même version lue
+  const avant = (await f.pending()).filter((op) => op.op_type === TYPES.REPORTER && op.target === tacheId
+    && !op.serverError && op.payload.userId === compte?.userId)
+  const repris = avant.length ? { ...corps, lock_version: avant[0].payload.corps.lock_version } : corps
+  const id = await enfiler(TYPES.REPORTER, { tacheId, corps: repris }, tacheId, f)
+  for (const op of avant) await f.discard(op.client_op_id) // après la mise en file : jamais de report perdu
+  notifier()
+  return id
+}
+
+/**
+ * `flush` s'arrête à la première op marquée (refus, conflit, 3ᵉ 5xx) : on enchaîne tant qu'il reste une op non
+ * marquée. Une passe sans op marquée (coupure, 5xx non finale) arrête là.
+ */
+async function enchainer(f) {
+  const ops = await f.pending()
+  // plus que des ops marquées : le moteur les retente, toutes dans la même passe (sinon la 1re refusée arrête les autres)
+  f.maxBatch = ops.length && ops.every((op) => op.serverError) ? ops.length : 1
+  let passes = ops.length
+  let flushed = 0
+  let failed = 0
+  let passe
+  do {
+    passe = await f.flush()
+    flushed += passe.flushed
+    failed += passe.failed
+    passes -= 1
+    f.maxBatch = 1
+  } while (passes > 0 && passe.failed > 0 && (await f.pending()).some((op) => !op.serverError))
+  return { ...passe, flushed, failed }
+}
+
+/** ATCH6 — de retour dans leur société, les ops mises de côté redeviennent à envoyer (écriture atomique, sur place). */
+const demarquerSociete = (f) => majAtomique(f.store, (ops) => ops.map((op) => {
+  if (op.serverError !== MESSAGE_AUTRE_SOCIETE || op.payload.companyId !== compte?.companyId) return op
+  const { serverError: _retire, ...reste } = op
+  return reste
+}))
 
 /**
  * Rejoue la file. Rend `{ flushed, failed, remaining, jetees }`. Hors ligne ou sans compte : ne fait rien.
@@ -222,7 +324,7 @@ export const enfilerReport = (tacheId, corps, f) => enfiler(TYPES.REPORTER, { ta
  */
 export async function rejouerFile(f = fileTaches()) {
   if (!compte || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null
-  const resultat = await f.flush().catch(() => null)
+  const resultat = await demarquerSociete(f).then(() => enchainer(f)).catch(() => null)
   const retirees = jetees.splice(0)
   notifier()
   return resultat ? { ...resultat, jetees: retirees } : null
@@ -231,14 +333,14 @@ export async function rejouerFile(f = fileTaches()) {
 /** Abandon explicite d'une op refusée ou en conflit. */
 export async function abandonner(clientOpId, f = fileTaches()) {
   await f.discard(clientOpId)
-  conflits.delete(clientOpId)
+  if (conflits().delete(clientOpId)) ecrireConflits()
   notifier()
 }
 
 /** « Garder la mienne » : la même action repart avec le `lock_version` de l'autre appareil. */
 export async function garderLaMienne(clientOpId, f = fileTaches()) {
   const op = (await f.pending()).find((x) => x.client_op_id === clientOpId)
-  const conflit = conflits.get(clientOpId)
+  const conflit = conflits().get(clientOpId)
   if (!op || !conflit) return null
   const corps = { ...(op.payload.corps ?? {}), lock_version: conflit.lockVersion }
   await abandonner(clientOpId, f)
@@ -249,7 +351,7 @@ export async function garderLaMienne(clientOpId, f = fileTaches()) {
 
 /** « Prendre l'autre » : l'op est abandonnée, l'état de l'autre appareil (`actuel`) fait foi. */
 export async function prendreLAutre(clientOpId, f = fileTaches()) {
-  const conflit = conflits.get(clientOpId)
+  const conflit = conflits().get(clientOpId)
   await abandonner(clientOpId, f)
   return conflit?.actuel ?? null
 }
@@ -257,11 +359,30 @@ export async function prendreLAutre(clientOpId, f = fileTaches()) {
 /** État lu par l'écran : { enAttente, refusees, conflits: [{ opId, lockVersion, actuel }] }. */
 export async function etatFile(f = fileTaches()) {
   const ops = await f.pending()
+  const carte = conflits()
   return {
     enAttente: ops.filter((op) => !op.serverError).length,
-    refusees: ops.filter((op) => op.serverError && !conflits.has(op.client_op_id)),
-    conflits: ops.filter((op) => conflits.has(op.client_op_id)).map((op) => ({ opId: op.client_op_id, ...conflits.get(op.client_op_id) })),
+    refusees: ops.filter((op) => op.serverError && !carte.has(op.client_op_id)),
+    conflits: ops.filter((op) => carte.has(op.client_op_id)).map((op) => ({ opId: op.client_op_id, ...carte.get(op.client_op_id) })),
   }
+}
+
+// ATCH5 — les deux préfixes de `PREFIXES_VIDES_A_LA_DECONNEXION` (providers/session-bridge.js) propres à Tâches
+const PREFIXES_APPAREIL = ['taches:', 'taqinor:draft:taches:']
+
+/** Vide tout ce que l'appareil garde de Tâches : file, conflits, journée et projets en cache, brouillons. */
+export async function viderAppareil(f = fileTaches()) {
+  await f.clear().catch(() => false) // magasin indisponible : les clés ci-dessous sont vidées quand même
+  memoire = null
+  try {
+    const magasin = window.localStorage
+    Object.keys(magasin).filter((c) => PREFIXES_APPAREIL.some((p) => c.startsWith(p))).forEach((c) => magasin.removeItem(c))
+  } catch {
+    return false // stockage refusé : rien n'y a été gardé
+  } finally {
+    notifier()
+  }
+  return true
 }
 
 // ── Branchements ─────────────────────────────────────────────────────────────
@@ -278,12 +399,7 @@ export function brancherRejeu({ surJetees, f = fileTaches() } = {}) {
     // Raccord F2 — des gestes faits hors ligne viennent d'arriver : les écrans ouverts se relisent une fois
     if (res?.flushed > 0) window.dispatchEvent(new CustomEvent(EVENEMENT_CREEES, { detail: { rejeu: true } }))
   }
-  const surDeconnexion = async () => {
-    await f.clear()
-    conflits.clear()
-    viderCache()
-    notifier()
-  }
+  const surDeconnexion = () => viderAppareil(f)
   window.addEventListener('online', surEnLigne)
   window.addEventListener(EVENEMENT_DECONNEXION, surDeconnexion)
   return () => {

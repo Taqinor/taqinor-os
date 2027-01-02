@@ -23,7 +23,7 @@ from .cadence_reperes import (
     LIBELLE_SIGNAL_PROPOSITION, LIBELLE_SIGNAL_QUESTIONNAIRE, RAPPEL_DEMANDE_LIBELLE,
     ordre_prochaine_touche, q_etape_moteur, q_visite)
 from .leads_notifications import _build_lead_wa_reply_url
-from .leads_socle import lead_notification_recipients
+from .leads_socle import lead_notification_recipients, personnes_liees_au_lead
 from .models import Lead, LeadActivity, RelanceEtape
 from .portee_selectors import peut_contacter
 from .visites import avec_direction
@@ -109,9 +109,10 @@ def notifier_signal_lecture(devis_reference: str, lead, *, friction_section='',
     try:
         company = getattr(lead, 'company', None)
         recipients = avec_direction(
-            lead_notification_recipients(lead), company)
+            personnes_liees_au_lead(lead), company)
         if not recipients:
             return
+        from apps.notifications.gabarit import objet_de
         from apps.notifications.services import notify_many
         corps_notif = [corps]
         # ACVI44/AMSG8 — le constructeur refuse un lead qu'on ne contacte plus.
@@ -126,7 +127,8 @@ def notifier_signal_lecture(devis_reference: str, lead, *, friction_section='',
             titre,
             body='\n'.join(corps_notif),
             link=f'/crm/visiteurs?lead={lead.pk}',
-            company=company,
+            company=company, dossier=f'lecture:{devis_reference}',
+            objet=objet_de(lead, 'Votre client'), phrase=corps,
         )
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
         logger.warning(
@@ -186,9 +188,10 @@ def notifier_signal_client(lead, signal, *, detail='') -> None:
     try:
         company = getattr(lead, 'company', None)
         recipients = avec_direction(
-            lead_notification_recipients(lead), company)
+            personnes_liees_au_lead(lead), company)
         if not recipients:
             return
+        from apps.notifications.gabarit import objet_de
         from apps.notifications.services import notify_many
         nom = (getattr(lead, 'nom', '') or '').strip() or 'Le client'
         corps = [f'{nom} {quoi}.']
@@ -207,6 +210,7 @@ def notifier_signal_client(lead, signal, *, detail='') -> None:
             body='\n'.join(corps),
             link=f'/crm/leads/{lead.pk}',
             company=company,
+            objet=objet_de(lead, 'Le client'), phrase=f'Le client {quoi}.',
         )
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
         logger.warning(

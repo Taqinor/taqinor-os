@@ -18,6 +18,8 @@ import {
 } from '../../ui'
 import { SectionTitle, SelectTypeChamp } from './peComponents'
 import { BoutonSupprimerLigne } from './EtatsSection'
+import useDroitsReglages from './useDroitsReglages'
+import { PhraseLectureSeule } from './SectionEnregistrement'
 import { slugifyCode, erreurServeurLisible } from '../../lib/champsPerso'
 
 const TYPE_LABELS = {
@@ -33,6 +35,8 @@ const blankDraft = () => ({
 export default function ClientsSection() {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
   const { confirmDelete: confirmerSuppression } = useConfirmDialog()
+  // TP-42 — les champs personnalisés s'écrivent par l'administrateur seul.
+  const { admin } = useDroitsReglages()
   const [defs, setDefs] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -90,6 +94,7 @@ export default function ClientsSection() {
           ré-ordonnancement et l'édition fine se font dans l'onglet
           <strong> Avancé</strong> (module « Clients »).
         </p>
+        {!admin && <PhraseLectureSeule />}
 
         {loading ? (
           <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
@@ -114,41 +119,46 @@ export default function ClientsSection() {
                   {TYPE_LABELS[d.type] ?? d.type}
                 </span>
                 <Switch checked={!!d.actif} onCheckedChange={() => toggleActif(d)}
+                        disabled={!admin}
                         aria-label={d.actif ? 'Désactiver le champ' : 'Réactiver le champ'} />
-                <BoutonSupprimerLigne size="md" label="Supprimer le champ"
-                                      onClick={() => delCf(d)} />
+                {admin && (
+                  <BoutonSupprimerLigne size="md" label="Supprimer le champ"
+                                        onClick={() => delCf(d)} />
+                )}
               </div>
             ))}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Input className="min-w-[140px] flex-[1_1_140px]" placeholder="Libellé du champ"
-                 value={draft.libelle}
-                 onChange={e => setDraft(c => ({ ...c, libelle: e.target.value }))}
-                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCf() } }} />
-          <SelectTypeChamp value={draft.type}
-                           onValueChange={v => setDraft(c => ({ ...c, type: v }))} />
-          {draft.type === 'choice' && (
-            <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Options (a, b, c)"
-                   value={draft.options}
-                   onChange={e => setDraft(c => ({ ...c, options: e.target.value }))} />
-          )}
-          <label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-            <Checkbox checked={!!draft.obligatoire}
-                      onCheckedChange={v => setDraft(c => ({ ...c, obligatoire: !!v }))} />
-            Obligatoire
-          </label>
-          <label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-            <Checkbox checked={!!draft.visible_liste}
-                      onCheckedChange={v => setDraft(c => ({ ...c, visible_liste: !!v }))} />
-            Visible en liste
-          </label>
-          <Button type="button" loading={busy} disabled={busy || !draft.libelle.trim()}
-                  onClick={addCf}>
-            <Plus className="size-4" aria-hidden="true" />
-          </Button>
-        </div>
+        {admin && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Input className="min-w-[140px] flex-[1_1_140px]" placeholder="Libellé du champ"
+                   value={draft.libelle}
+                   onChange={e => setDraft(c => ({ ...c, libelle: e.target.value }))}
+                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCf() } }} />
+            <SelectTypeChamp value={draft.type}
+                             onValueChange={v => setDraft(c => ({ ...c, type: v }))} />
+            {draft.type === 'choice' && (
+              <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Options (a, b, c)"
+                     value={draft.options}
+                     onChange={e => setDraft(c => ({ ...c, options: e.target.value }))} />
+            )}
+            <label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <Checkbox checked={!!draft.obligatoire}
+                        onCheckedChange={v => setDraft(c => ({ ...c, obligatoire: !!v }))} />
+              Obligatoire
+            </label>
+            <label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <Checkbox checked={!!draft.visible_liste}
+                        onCheckedChange={v => setDraft(c => ({ ...c, visible_liste: !!v }))} />
+              Visible en liste
+            </label>
+            <Button type="button" loading={busy} disabled={busy || !draft.libelle.trim()}
+                    onClick={addCf}>
+              <Plus className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   )

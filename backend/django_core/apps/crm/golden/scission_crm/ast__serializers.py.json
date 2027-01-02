@@ -8,7 +8,7 @@
   "CosPhiLead": "d3a9cd83458495704bcfc5594380df205dbb7ea961296e60728f8ff3ded45693",
   "LEAD_INTROUVABLE": "fd8e87c2597b8e65f48f5dff620558c588ea5806669086286675fd4f355e067a",
   "LEAD_PII_FIELDS": "f0535aa0f8541514da52fef7a42defa9a369c16237e506cf91efbecca6d2827b",
-  "LeadActivitySerializer": "0d6a9015ac112d1adbcbd163a27fd446a085b0c88455d41c6df0fe33ed9a40d0",
+  "LeadActivitySerializer": "fa1cb0a94407d22a5d0beba471016d159c580462748c6caad946c30a3d377194",
   "LeadDecimalField": "5a63805d69dbcb1b1f906e0c7bda19c799cbcc0b6195654c46b0aea3b7d2c0c2",
   "LeadSerializer": "da647f98a1c310c8dd9d9cffa61d6ea13cd0cf3b1c786093b0d15bf498be6aa6",
   "LeadTagSerializer": "0ac77f350f6c44e34ddadbc871577a2b060ad4a5d139294f2deba318580a655a",

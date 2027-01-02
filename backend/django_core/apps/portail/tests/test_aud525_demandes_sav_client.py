@@ -193,6 +193,11 @@ class AUD525DemandesSavClientTests(TestCase):
             recipient=resp_interne, event_type='portail_demande_client')
         self.assertEqual(notes.count(), 2)
         self.assertTrue(all('Alpha' in n.title for n in notes))
+        # NT-10 — chacune ouvre l'onglet qui porte la demande.
+        self.assertEqual(
+            set(notes.values_list('link', flat=True)),
+            {'/portail/administration?onglet=demandes-ticket',
+             '/portail/administration?onglet=documents-client'})
         with stockage, mock.patch(
                 'apps.notifications.services.notify_many',
                 side_effect=RuntimeError('panne')):

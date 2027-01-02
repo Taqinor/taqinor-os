@@ -32,7 +32,7 @@ import { getField, leadOppose } from './draftCore'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import {
   DEVIS_MINI_TRACK, devisTrackCurrent, waArmed, devisIntent, lectureClientLabel,
-  catalogueCiBloque, raisonCatalogueCi, noteDemandeCatalogueCi,
+  catalogueCiBloque, raisonCatalogueCi, constatCatalogueCi, noteDemandeCatalogueCi,
 } from './devisTabLogique'
 import useRegleReglages from './useRegleReglages'
 import LiensReglagesCi from './LiensReglagesCi'
@@ -47,7 +47,7 @@ import ChampDecimal from './ChampDecimal'
 // LW21/LW22 — Onglet Devis : la chaîne document en cartes (StatusPill statut
 // devis — JAMAIS le funnel lead, règle #2) + le CTA « Devis automatique » qui
 // dit ce qui manque + la barre d'envoi WhatsApp multi-devis FR/Darija, portée
-// à l'identique (LeadForm.jsx:383-411, 1737-1801) mais avec `wa.selected/
+// à l'identique mais avec `wa.selected/
 // langue/preview` vivant sur le MOTEUR (via CorpsFiche) — la sélection ne
 // peut plus structurellement survivre à un changement de lead (P1#2).
 //
@@ -126,7 +126,8 @@ function BoutonReviser({ devis, onRefresh }) {
 function BlocCatalogueCi({ devisAuto, leadId }) {
   const [demande, setDemande] = useState('idle') // idle | envoi | ok | erreur
   const postes = devisAuto.catalogue_ci?.manquants ?? []
-  const motif = raisonCatalogueCi(devisAuto, useRegleReglages())
+  const regle = useRegleReglages()
+  const motif = raisonCatalogueCi(devisAuto, regle)
   const demander = () => {
     if (!leadId || demande === 'envoi') return
     setDemande('envoi')
@@ -146,13 +147,14 @@ function BlocCatalogueCi({ devisAuto, leadId }) {
       >
         <Zap size={14} aria-hidden="true" /> Devis automatique
       </Button>
-      <p className="gen-hint" role="status">{motif}</p>
+      {/* Une seule phrase « à régler » : à qui règle lui-même, le motif porte les liens. */}
+      <p className="gen-hint" role="status">
+        {regle ? <>{constatCatalogueCi(devisAuto)} — à régler dans <LiensReglagesCi />.</> : motif}
+      </p>
       <ul className="lw-context-missing-list">
         {postes.map((p) => <li key={p}>{p}</li>)}
       </ul>
-      <p className="gen-hint">
-        À régler dans <LiensReglagesCi />.
-      </p>
+      {!regle && <p className="gen-hint">Prix attendus dans <LiensReglagesCi />.</p>}
       <Button
         type="button" size="sm" variant="outline"
         data-testid="lw-devis-demander-responsable"
@@ -597,7 +599,8 @@ export default function DevisTab({
               ? 'Aucun numéro de téléphone'
               : !leadPhoneOk
                 ? 'Numéro invalide'
-                : 'Préparer le message WhatsApp pour le(s) devis sélectionné(s)'}
+                : wa.selected.length > 1 ? 'Préparer le message WhatsApp pour les devis sélectionnés'
+                  : 'Préparer le message WhatsApp pour le devis sélectionné'}
             onClick={envoyerWhatsApp}
           >
             {waBusy ? 'Préparation…' : '🟢'} Envoyer par WhatsApp{wa.selected.length > 0 ? ` (${wa.selected.length})` : ''}

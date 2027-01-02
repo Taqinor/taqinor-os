@@ -580,7 +580,7 @@ export default function HomeMenu() {
                 : 'Aucune application n’est activée pour votre société, ou votre rôle n’en autorise aucune. Demandez à votre administrateur.')}
             action={!recherche && estAdmin ? (
               <Button asChild>
-                <Link to="/parametres">Ouvrir Applications</Link>
+                <Link to="/parametres?onglet=applications">Ouvrir Applications</Link>
               </Button>
             ) : null}
           />

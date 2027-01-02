@@ -143,13 +143,13 @@ export default function EtapesChantierSection() {
           {stages.map((s, idx) => (
             <Card key={s.id} className={s.actif ? '' : 'opacity-60'}>
               <CardContent className="py-3 space-y-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs text-muted-foreground w-6">{idx + 1}</span>
                   <Input
                     defaultValue={s.libelle}
                     disabled={!canEdit}
                     onBlur={(e) => canEdit && renameStage(s, e.target.value)}
-                    className="flex-1"
+                    className="min-w-[10rem] flex-1"
                   />
                   {s.protege && <Badge variant="secondary">Système</Badge>}
                   <Badge variant={s.bloquant ? 'destructive' : 'outline'}>

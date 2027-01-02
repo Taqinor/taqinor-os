@@ -1,17 +1,11 @@
 // CAL222 / CALX47 / ACAL904 — LA PORTE DU CALEPINAGE DEPUIS LA FICHE DU LEAD.
 //
-// HISTOIRE. CAL222 gelait (décision D2) le geste `toiture-3d` du menu « ⋯ » de
-// l'IdentityRail (« Concevoir la toiture (3D) ») ; CALX47 avait ajouté à côté
-// une entrée « Ouvrir dans le module Calepinage ». ACAL904 (constats
-// T1-S1-001 / T1-S1-027 : deux portes concurrentes, et la première renvoyait
-// un 409 de devis automatique sur un lead sans facture) a retiré ces DEUX
-// entrées du menu au profit d'UN bouton visible sans menu, « Dessiner le
-// toit », qui ouvre le calepinage du lead (D-ACAL-12 : le même à chaque fois).
-//
-// Les quatre branches de `ouvrirConceptionToiture` (`LeadWorkspace.jsx`) n'ont
-// plus de déclencheur dans le rail : elles restent prouvées par le test
-// unitaire `features/crm/workspace/LeadWorkspace.toiture3d.test.jsx`. Cette
-// spec prouve, sur le DOM RÉEL, la porte qui les remplace.
+// HISTOIRE. ACAL904 (constats T1-S1-001 / T1-S1-027 : deux portes
+// concurrentes, et la première renvoyait un 409 de devis automatique sur un
+// lead sans facture) a retiré les DEUX entrées du menu « ⋯ » au profit d'UN
+// bouton visible sans menu, « Dessiner le toit », qui ouvre le calepinage du
+// lead (D-ACAL-12 : le même à chaque fois). Cette spec prouve, sur le DOM
+// RÉEL, cette porte.
 //
 // POURQUOI LA RÉPONSE EST INTERCEPTÉE. `POST calepinages/depuis-lead/` est
 // IDEMPOTENT côté serveur et rend `{calepinage, reference, nom, lead, cree}`.

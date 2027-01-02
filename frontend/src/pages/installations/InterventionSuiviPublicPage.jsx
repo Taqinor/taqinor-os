@@ -8,7 +8,9 @@
  * un jeton inconnu/expiré donne un message FRANÇAIS (jamais du JSON brut), et
  * le payload est celui du serveur — aucune donnée interne, aucun coût.
  */
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { Check, Clock, ShieldCheck } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 // VX75 — tout horodatage passe par lib/format.js (jamais un toLocaleString nu).
 import { dateHeureMaroc, formatNumber } from '../../lib/format'
@@ -74,27 +76,8 @@ export default function InterventionSuiviPublicPage() {
     )
   }
 
-  // Lien expiré : le serveur ne renvoie que `detail` (ni société, ni numéro) ;
-  // aucun numéro n'est inventé, le client passe par le message qui lui a
-  // apporté le lien.
-  if (etat === 'invalide') {
-    return (
-      <div className="chantiers-v2 ch-suivi">
-        <EnteteRefus marque={marque} />
-        <section className="ch-suivi__carte" aria-label="Lien expiré">
-          <h2 className="ch-suivi__h2">Ce lien n'est plus valide</h2>
-          <p role="alert">
-            Ce lien de suivi est introuvable ou a expiré.
-          </p>
-          <p>
-            Pour en recevoir un nouveau, répondez simplement au message qui
-            vous a transmis ce lien : votre installateur vous renverra un lien
-            à jour.
-          </p>
-        </section>
-      </div>
-    )
-  }
+  // PT-18 — lien expiré ou inconnu : la même page neutre, et un bouton.
+  if (etat === 'invalide') return <LienMort token={token} marque={marque} />
 
   // ACHT1371 — le suivi du chantier (clé additive `suivi_client`) quand il est servi.
   // ACHT1406 écart 2 — plus de bloc « Votre intervention » (absent de la maquette) :
@@ -118,6 +101,58 @@ export default function InterventionSuiviPublicPage() {
         <h2 className="ch-suivi__h2">Votre intervention</h2>
         <InfosIntervention data={data} />
       </section>
+    </div>
+  )
+}
+
+/* PT-18 (maquette Portail-TelLienExpire) — un appui demande un nouveau lien ; aucun
+   numéro n'est saisi. La page ne sait pas, et ne dit pas, si le dossier est reconnu. */
+function LienMort({ token, marque }) {
+  const [envoi, setEnvoi] = useState('repos') // repos | encours | envoyee | echec
+
+  const demander = async () => {
+    setEnvoi('encours')
+    try {
+      await installationsApi.demanderNouveauLienPublic(token)
+      setEnvoi('envoyee')
+    } catch {
+      setEnvoi('echec')
+    }
+  }
+
+  return (
+    <div className="chantiers-v2 ch-suivi">
+      <EnteteRefus marque={marque} />
+      <section className="ch-suivi__carte ch-suivi__lien-mort" aria-label="Lien expiré">
+        <span className="ch-suivi__lien-mort-icone">
+          {envoi === 'envoyee' ? <Check size={30} aria-hidden="true" /> : <Clock size={30} aria-hidden="true" />}
+        </span>
+        {envoi === 'envoyee' ? (
+          <div role="status">
+            <h1 className="ch-suivi__lien-mort-titre">Demande envoyée</h1>
+            <p>Si votre dossier est reconnu, la personne qui le suit vous renvoie un lien.</p>
+          </div>
+        ) : (
+          <>
+            <h1 className="ch-suivi__lien-mort-titre">Ce lien n&apos;est plus valide</h1>
+            <p role="alert">Il est trop ancien ou incomplet. Votre dossier, lui, ne change pas.</p>
+            <button type="button" className="ch-suivi__confirmer" disabled={envoi === 'encours'} onClick={demander}>
+              {envoi === 'encours' ? 'Envoi…' : 'Demander un nouveau lien'}
+            </button>
+            {envoi === 'echec' && (
+              <p role="alert">Votre demande n&apos;est pas partie. Réessayez dans un instant.</p>
+            )}
+            <p className="ch-suivi__lien-mort-suite">
+              Si votre dossier est reconnu, la personne qui le suit reçoit la demande et vous renvoie un lien.
+            </p>
+          </>
+        )}
+      </section>
+      <p className="ch-suivi__lien-mort-note">
+        <ShieldCheck size={20} aria-hidden="true" />
+        <span>Le nouveau lien part au numéro déjà noté dans votre dossier. Aucun numéro ne vous est demandé ici.</span>
+      </p>
+      <p className="ch-suivi__lien-mort-suite">Vous pouvez aussi répondre au message qui vous a apporté ce lien.</p>
     </div>
   )
 }

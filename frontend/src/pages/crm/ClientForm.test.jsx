@@ -29,7 +29,7 @@ vi.mock('../../ui/confirm', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
   useConfirmDialog: () => ({ confirm: vi.fn(), confirmDelete: vi.fn() }),
 }))
-vi.mock('../../components/AttachmentsPanel', () => ({ default: () => null }))
+vi.mock('../../components/VoletPieces', () => ({ default: () => null }))
 
 beforeAll(() => { if (typeof window.matchMedia !== 'function') mockMatchMedia(false) })
 afterEach(() => { cleanup(); vi.clearAllMocks() })

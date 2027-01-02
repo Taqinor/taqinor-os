@@ -6,6 +6,7 @@ import {
 } from '@testing-library/react'
 import { initState } from './draftCore'
 import TimelineTab from './TimelineTab'
+import ApercuFil from './ApercuFil'
 
 /* L5 CRM fiche — le dessin du fil du lead (L5F-262). Sa forme (colonnes, tailles, couleurs, sens
    du texte) se mesure dans le navigateur : e2e/fiche-forme.spec.js. */
@@ -19,6 +20,7 @@ vi.mock('../../../api/crmApi', () => ({
     createPointContact: vi.fn(() => Promise.resolve({ data: {} })),
     getLeadJalonsDevis: vi.fn(() => Promise.resolve({ data: { results: [] } })),
     logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
+    getCanaux: vi.fn(() => Promise.resolve({ data: [] })),
   },
 }))
 
@@ -238,9 +240,47 @@ describe('L5F-224 — une note en arabe s’écrit dans le bon sens', () => {
     expect(corps.querySelector('[dir="ltr"]').textContent).toBe('06 00 11 22 33')
   })
 
+  it('une heure et un nombre à virgule restent d’un seul tenant (« 18:30 », jamais « 30:18 »)', () => {
+    monter([a(3, { kind: 'note', body: 'اتصل بي الساعة 18:30 أو 19 h 15 من أجل 12,5 كيلوواط', pinned: true })])
+    for (const texte of [bloc().querySelector('.lw-fil__texte'), lignes()[0].querySelector('.lw-fil__dit')]) {
+      expect([...texte.querySelectorAll('[dir="ltr"]')].map((n) => n.textContent)).toEqual(['18:30', '19 h 15', '12,5'])
+    }
+  })
+
+  it('« Dernier appel » (arrivée au téléphone) : le numéro reste dans l’ordre, comme dans le fil', () => {
+    const appel = a(2, { kind: 'appel', outcome: 'joint', body: 'رقم 06 00 11 22 33' })
+    render(<ApercuFil state={lead()} historique={[appel]} refreshHistorique={vi.fn()} onOuvrirFil={vi.fn()} />)
+    const texte = document.querySelector('.lw-dernier-appel__texte')
+    expect(texte.textContent).toBe('رقم 06 00 11 22 33')
+    expect(texte.querySelector('[dir="ltr"]')?.textContent).toBe('06 00 11 22 33')
+  })
+
   it('un texte français n’est pas découpé', () => {
     monter([a(3, { kind: 'note', body: 'Rappeler au 06 00 11 22 33' })])
     expect(lignes()[0].querySelector('[dir="ltr"]')).toBeNull()
+  })
+})
+
+describe('L5F-210 — les canaux du point de contact viennent des Paramètres', () => {
+  it('canal ajouté : listé ; renommé : son libellé ; archivé : retiré ; jamais envoyé s’il serait refusé', async () => {
+    const { default: crmApi } = await import('../../../api/crmApi')
+    crmApi.getCanaux.mockResolvedValueOnce({ data: [
+      { cle: 'salon_exemple', libelle: 'Salon Exemple', ordre: 0 },
+      { cle: 'site_web', libelle: 'Site vitrine', ordre: 1 },
+      { cle: 'walk_in', libelle: 'Visite/Walk-in', archived: true },
+    ] })
+    monter([])
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter un point de contact' }))
+    const liste = screen.getByRole('combobox', { name: 'Canal du point de contact' })
+    const ajoute = await within(liste).findByRole('option', { name: /Salon Exemple/ })
+    // Le serveur n'accepte que les canaux du modèle : le canal ajouté se lit, il ne se choisit pas.
+    expect(ajoute).toBeDisabled()
+    expect(within(liste).getByRole('option', { name: 'Site vitrine' })).toBeEnabled()
+    expect(within(liste).queryByRole('option', { name: 'Visite/Walk-in' })).toBeNull()
+    expect(liste).toHaveValue('site_web')
+    fireEvent.submit(liste.closest('form'))
+    await waitFor(() => expect(crmApi.createPointContact)
+      .toHaveBeenCalledWith(expect.objectContaining({ lead: 7, canal: 'site_web' })))
   })
 })
 

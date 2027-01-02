@@ -185,8 +185,8 @@ describe('LeadsPage — le Retour du téléphone ferme filtres, menu, saisie exp
     {
       nom: 'le panneau de doublons',
       ouvrir: duMenu(/doublons/i),
-      ouverte: () => document.querySelector('.dbl-overlay'),
-      fermer: () => userEvent.click(document.querySelector('.dbl-overlay .modal-close')),
+      ouverte: () => document.querySelector('.dbl-panel'),
+      fermer: () => userEvent.click(document.querySelector('.dbl-panel .modal-close')),
     },
   ]
 

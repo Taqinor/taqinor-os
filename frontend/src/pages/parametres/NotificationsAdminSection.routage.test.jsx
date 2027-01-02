@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /* APAR21 — l'écran des règles de routage ne propose QUE les événements
@@ -37,12 +37,16 @@ const { apiMock } = vi.hoisted(() => {
 vi.mock('../../api/notificationsApi', () => ({ default: apiMock }))
 
 import NotificationsAdminSection from './NotificationsAdminSection'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
+
+const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
+const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
 
 describe('APAR21 — événements routables seulement', () => {
   afterEach(() => { cleanup(); vi.clearAllMocks() })
 
   it('plus de saisie libre de clé ; seuls les routables sont proposés', async () => {
-    render(<NotificationsAdminSection />)
+    afficher(<NotificationsAdminSection />)
     await waitFor(() => expect(apiMock.getPreferences).toHaveBeenCalled())
     expect(screen.queryByPlaceholderText('lead_assigned')).toBeNull()
     expect(screen.getByRole('combobox', { name: 'Événement' })).toBeInTheDocument()

@@ -627,6 +627,14 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('sans équipe active, le lien mène à la section « Équipe & rôles »', async () => {
+    mocks.equipes.mockResolvedValue({ data: [] })
+    await rendre(datee())
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Choisir l’équipe' }))
+    const lien = await screen.findByRole('link', { name: 'Paramètres' })
+    expect(lien.getAttribute('href')).toBe('/parametres?onglet=equipe')
+  })
+
   it('G3 : refus du serveur dit tel quel ; date passée mais équipe refusée : les deux sont dits', async () => {
     mocks.equipes.mockResolvedValue({ data: [{ id: 4, nom: 'Équipe Hamza', membres_noms: [] }] })
     mocks.planifier.mockRejectedValueOnce({ response: { data: { detail: 'Acompte non encaissé.' } } })

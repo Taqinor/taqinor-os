@@ -107,9 +107,11 @@ describe('L5F-200 — actions de la fiche', () => {
     expect(screen.getByTestId(dialogue)).toBeTruthy()
   })
 
-  it('« view-devis » et « edit-devis » ouvrent le panneau SUR le devis visé', () => {
+  it('« view-devis » et « edit-devis » ouvrent le panneau SUR le devis visé', async () => {
     renderLeadWorkspace({ lead: LEAD_A })
     fireEvent.click(screen.getByText('voir-devis-onepage'))
+    // L5F-246 : le panneau de devis est chargé à la première ouverture.
+    await waitFor(() => expect(panneau()).toBeInTheDocument())
     expect(panneau().dataset).toMatchObject({ mode: 'view', devis: '12', pdf: 'onepage' })
     fireEvent.click(screen.getByText('voir-devis'))
     expect(panneau().dataset).toMatchObject({ mode: 'view', devis: '13', pdf: '' })

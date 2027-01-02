@@ -36,7 +36,7 @@ vi.mock('../../../api/crmApi', () => ({
   },
 }))
 vi.mock('../../../components/ActivitiesPanel', () => ({ default: () => null }))
-vi.mock('../../../components/AttachmentsPanel', () => ({ default: () => null }))
+vi.mock('../../../components/VoletPieces', () => ({ default: () => null }))
 vi.mock('./TimelineTab', () => ({ default: () => null }))
 vi.mock('./DevisTab', () => ({ default: () => null }))
 

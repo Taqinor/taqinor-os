@@ -15,7 +15,8 @@ import FeuilleACrans, { naviguerApresFeuille } from '../ui/FeuilleACrans'
 import ChargementTardif from '../ui/ChargementTardif'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import { accord, aujourdhuiIso } from '../lib/textes'
-import { estEnLigne, useCompteTaches } from '../lib/enLigne'
+import { estEnLigne, useCompteTaches, useEnLigne } from '../lib/enLigne'
+import { BandeauPasAJour } from '../aujourdhui/Sections'
 import { ecrireProjetsCache, lireProjetsCache, viderCacheProjetsALaDeconnexion } from '../horsligne/cacheProjets'
 
 /* ============================================================================
@@ -130,8 +131,8 @@ function FormulaireNouveau({ onCreer, onModeles }) {
 export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
   const navigate = useNavigate()
   const aujourdhui = useMemo(() => aujourdhuiIso(), [])
-  const { userId } = useCompteTaches()
-  const depart = useMemo(() => (hydrater ? lireProjetsCache(userId, 'liste')?.donnees ?? null : null), [hydrater, userId])
+  const { userId, societe } = useCompteTaches()
+  const depart = useMemo(() => (hydrater ? lireProjetsCache(userId, societe, 'liste')?.donnees ?? null : null), [hydrater, userId, societe])
   const [actifs, setActifs] = useState(() => depart?.actifs ?? [])
   const [enPause, setEnPause] = useState(() => depart?.enPause ?? [])
   const [constat, setConstat] = useState(() => depart?.constat ?? null)
@@ -141,6 +142,9 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
   const [lu, setLu] = useState(Boolean(depart))
   const luDuServeur = useRef(Boolean(depart))
   const [erreur, setErreur] = useState('')
+  // TT-59 — une lecture ratée en ligne : le bandeau « Pas à jour · Réessayer » (les gestes gardent leur phrase)
+  const [echecLecture, setEchecLecture] = useState(false)
+  const [derniere, setDerniere] = useState('')
   const [pauseOuverte, setPauseOuverte] = useState(false)
   // « Nouveau projet » de la palette arrive par `?nouveau=1` : la feuille s'ouvre, le paramètre part à la fermeture
   const [params, setParams] = useSearchParams()
@@ -157,9 +161,10 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
   const lire = useCallback(async () => {
     // Liste paginée (50) : la page 1 suffit tant que `next` est vide, sinon on lit tout (api.md §0).
     const lireStatut = async (statut) => {
-      const premiere = await listerProjets({ statut })
+      const silence = { suppressErrorToast: true } // TT-59 — le bandeau le dit
+      const premiere = await listerProjets({ statut }, silence)
       if (!premiere?.data?.next) return premiere
-      return { data: { ...premiere.data, results: await listerTousLesProjets({ statut }) } }
+      return { data: { ...premiere.data, results: await listerTousLesProjets({ statut }, silence) } }
     }
     try {
       const [a, p] = await Promise.all([lireStatut('actif'), lireStatut('en_pause')])
@@ -170,17 +175,20 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
       setConstat(constatLu)
       setEnPause(pauseLus)
       setErreur('')
+      setEchecLecture(false)
+      setDerniere(new Date().toTimeString().slice(0, 5))
       luDuServeur.current = true
       setLu(true)
-      ecrireProjetsCache(userId, 'liste', { actifs: actifsLus, enPause: pauseLus, constat: constatLu })
+      ecrireProjetsCache(userId, societe, 'liste', { actifs: actifsLus, enPause: pauseLus, constat: constatLu })
     } catch (err) {
       // la liste déjà à l'écran reste : on dit seulement que le rafraîchissement a échoué ; sans rien à l'écran, la
       // dernière liste LUE du compte (cache) tient lieu de lecture — jamais un écran « vide » inventé
-      const cache = luDuServeur.current ? null : lireProjetsCache(userId, 'liste')
+      const cache = luDuServeur.current ? null : lireProjetsCache(userId, societe, 'liste')
       // hors ligne, UN seul signal : la ligne « Hors ligne · dernière synchro » de la coquille ; la phrase rouge « Connexion
       // perdue… » ne la double pas quand une liste (déjà lue, ou la dernière gardée) est à l'écran
       const listeAEcran = luDuServeur.current || Boolean(cache?.donnees)
-      setErreur(listeAEcran && !estEnLigne() ? '' : frenchError(err, 'La liste n\'a pas pu être mise à jour. Réessaie.'))
+      setEchecLecture(estEnLigne())
+      setErreur(estEnLigne() || listeAEcran ? '' : frenchError(err, 'La liste n\'a pas pu être mise à jour. Réessaie.'))
       if (cache?.donnees) {
         setActifs(cache.donnees.actifs ?? [])
         setEnPause(cache.donnees.enPause ?? [])
@@ -191,7 +199,7 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
     } finally {
       setCharge(true)
     }
-  }, [userId])
+  }, [userId, societe])
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement à l'ouverture de l'écran (D-ENF22)
   useEffect(() => { lire() }, [lire])
@@ -337,7 +345,7 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
 
   const actifsOrdonnes = useMemo(() => ordonnerParPriorite(actifs), [actifs])
   return {
-    aujourdhui, actifs, actifsOrdonnes, enPause, constat, charge, lu, erreur, pauseOuverte, setPauseOuverte, asupprimer, setAsupprimer,
+    aujourdhui, actifs, actifsOrdonnes, enPause, constat, charge, lu, erreur, echecLecture, derniere, relire: lire, pauseOuverte, setPauseOuverte, asupprimer, setAsupprimer,
     vide: lu && actifs.length === 0 && enPause.length === 0,
     surAction, poserPriorite, supprime, ouvrir, setNouveau, actionsEcran, feuilleNouveau,
   }
@@ -348,12 +356,14 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
 export function CorpsListeProjets({ liste, ouvertId = null, compact = false }) {
   const {
     aujourdhui, actifs, actifsOrdonnes, enPause, constat, charge, erreur, vide, pauseOuverte, setPauseOuverte, asupprimer, setAsupprimer,
-    surAction, poserPriorite, supprime, ouvrir, setNouveau,
+    surAction, poserPriorite, supprime, ouvrir, setNouveau, echecLecture, derniere, relire,
   } = liste
+  const enLigne = useEnLigne()
   const groupes = groupesDePriorite(actifsOrdonnes)
   const ouvert = (p) => ouvertId !== null && String(p.id) === String(ouvertId)
   return (
     <>
+      {echecLecture && enLigne ? <BandeauPasAJour derniere={derniere} onReessayer={relire} /> : null}
       {erreur ? <p className="ep-alerte-ligne" role="alert">{erreur}</p> : null}
       <ChargementTardif actif={!charge} />
       {!compact && actifs.length > 0 && constat ? <p className="ep-constat chiffres">{constatTexte(constat)}</p> : null}

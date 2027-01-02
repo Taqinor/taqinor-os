@@ -1,8 +1,9 @@
 import { createPortal } from 'react-dom'
 import useDroitMetier from '../../sav/useDroitMetier' // code fin, sinon palier (HasPermissionOrLegacy)
-import { RAISON_WHATSAPP_OPPOSE } from '../stages'
+import { devisRetenu, RAISON_WHATSAPP_OPPOSE } from '../stages'
 import StageControl from './StageControl'
 import ChiffresDossier from './ChiffresDossier'
+import { constatCatalogueCi } from './devisTabLogique'
 import PanneauAction from './PanneauAction'
 import { getField, leadOppose } from './draftCore'
 import { contactDuLead, refusWhatsApp } from './contactLead'
@@ -65,19 +66,20 @@ export default function IdentityRail({
   )
 
   // L5F-240 — au téléphone, la même pièce est posée dans le groupe « Devis et conception ».
+  // L'onglet Devis y offre déjà « Devis automatique » et son refus : ni redit ni doublé.
+  const dansLeGroupe = placeChiffres !== undefined
   const chiffres = (
-    <>
     <ChiffresDossier
       state={state}
       onAjouterFacture={() => jumpToField({ section: 'energie', field: 'lf-facture-hiver' })}
       onOuvrirDevis={() => window.dispatchEvent(new CustomEvent('lw:open-onglet', { detail: { onglet: 'devis', montrer: true } }))}
-      onDevisAuto={() => onAction('open-devis', 'auto')}
+      onDevisAuto={dansLeGroupe ? undefined : () => onAction('open-devis', 'auto')}
       onCalepinage={calepinage.ouvrir}
       calepinageNom={nomCalepinage}
       devisAutoRefus={devisAuto.pret ? null : devisAuto.raison}
+      devisAutoRefusDit={devisAuto.reglage
+        ? <>{constatCatalogueCi(server.devis_auto)} — à régler dans <LiensReglagesCi />.</> : null}
     />
-    {devisAuto.reglage && <p className="lw-chiffres-refus">Régler dans <LiensReglagesCi />.</p>}
-    </>
   )
 
   return (
@@ -121,6 +123,7 @@ export default function IdentityRail({
             telephone={telephone} whatsapp={whatsapp} ville={getField(state, 'ville') || ''}
             nePlusContacter={oppose} refus={refusWhatsApp(state)} exemple={exemple} compact={compact}
             reloadToken={reloadToken} onEtape={onEtape}
+            signe={devisRetenu(state.server)?.statut === 'accepte'}
             onChanged={(action) => (onRelanceChanged ?? (() => onAction('refresh')))(action)}
             aides={exemple ? { appeler: 'geste-noter-appel', whatsapp: 'geste-envoyer-whatsapp' } : undefined}
           />

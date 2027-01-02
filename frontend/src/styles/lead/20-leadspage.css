@@ -295,8 +295,20 @@
   }
 }
 
-@media (min-width: 769px) and (max-height: 800px) {
-  .lp-page.crm-jetons { --entre-pieces: 12px; }
+/* L5F-167, 171, 178 — l'en-tête de l'ERP (52 px) n'est pas dans la maquette : les marges rendent
+   cette place aux leads. Première ligne à 225 px au plus à 1440 × 900 et à 1366 × 768. */
+@media (min-width: 769px) and (max-height: 1000px) {
+  .lp-page.crm-jetons { --entre-pieces: 6px; }
+  .lp-page .lp-bandeau { min-height: 48px; }
+  .lp-page.crm-jetons:not(.lp-page--fullscreen) { margin-top: -10px; }
+  .lp-page.crm-jetons[data-view="liste"] > .lp-view-area { padding-top: 2px; }
+}
+@media (min-width: 769px) and (max-height: 1000px) and (pointer: fine) {
+  .lp-page .lp-controlbar.lp-vues { min-height: 40px; }
+  .lp-page .lp-controlbar.lp-vues .lp-quick-chips { padding-block: 0; }
+  .lp-page .lp-vues .vs-group { height: 40px; padding-block: 2px; }
+  .lp-page .lp-vues .vs-group button { height: 36px; min-height: 36px; }
+  .lp-page .lv-wrap .lv-table thead th { height: 34px; }
 }
 
 /* Les vues d'urgence : un signe devant, le nombre derrière. */
@@ -328,7 +340,7 @@
 .lvp-compte { margin-left: auto; padding-left: 16px; }
 
 @media (max-width: 768px) {
-  .lp-vues-tel { padding: 12px 0 0; }
+  .lp-vues-tel { padding: 4px 0 0; }
   .lp-vues-tel .lp-rangee-vues {
     display: flex;
     flex-wrap: nowrap;
@@ -406,17 +418,28 @@
   .lp-page .lp-vues .vs-group button { padding: 0 6px; font-size: var(--t-12); }
 }
 
-/* ── L5F-180 : au téléphone, « Leads » et le menu sur la première ligne, le
-      champ de recherche et « Filtres » sur la seconde. Texte de 16 px : en
-      dessous, l'iPhone grossit la page au toucher. ── */
+/* ── L5F-179/180 : au téléphone, la recherche, « Filtres » et le menu sur UNE ligne.
+      Le titre, déjà écrit dans l'en-tête de l'ERP, reste lu par les lecteurs d'écran.
+      Texte de 16 px : en dessous, l'iPhone grossit la page au toucher. ── */
 @media (max-width: 768px) {
-  .lp-page .lp-controlbar .lp-bandeau-titre { margin-right: auto; }
+  .lp-page.crm-jetons { margin-top: -8px; }
+  .lp-page .lp-controlbar { flex-wrap: nowrap; }
+  /* La liste descend jusqu'à la barre d'onglets ; sa fin défile au-dessus de « Nouveau lead ». */
+  .lp-page.crm-jetons[data-view="liste"]:not(:has(.lp-lecture)) { height: calc(100% + 90px); margin-bottom: -82px; }
+  .lp-page.crm-jetons[data-view="liste"]:not(:has(.lp-lecture)) .lv-wrap { padding-bottom: 72px; scroll-padding-bottom: 72px; }
+  /* Le bouton répond jusque dans ses coins arrondis : un doigt n'y ouvre pas la fiche du dessous. */
+  .lp-page .fab-button::after { content: ''; position: absolute; inset: 0; }
+  .lp-page .lp-controlbar .lp-bandeau-titre { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
   .lp-page .lp-controlbar .fb-bar {
-    order: 3;
-    flex: 1 1 100%;
+    flex: 1 1 0;
     flex-wrap: nowrap;
+    min-width: 0;
     margin-top: 0;
   }
+  .lp-page .lp-controlbar .fb-search input::placeholder { font-size: var(--t-13); }
+  .lp-page .lp-controlbar .fb-search input { padding-inline: 34px 4px; text-overflow: ellipsis; } /* le texte d'aide tient en entier */
+  .lp-page .lp-controlbar .fb-search input:placeholder-shown::-webkit-search-cancel-button { display: none; }
+  .lp-page .lp-controlbar .fb-bar > button { padding-inline: 10px; }
   .lp-page .lp-controlbar .fb-search { flex: 1 1 0; min-width: 0; }
   /* L5F-187 : « Nouveau lead » en bleu nuit, comme sur ordinateur ; aucun bouton or. */
   .lp-page .fab-button { background: var(--nuit); color: var(--nuit-texte); }

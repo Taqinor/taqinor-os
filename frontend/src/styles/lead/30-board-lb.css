@@ -385,8 +385,7 @@
 }
 
 /* ===== LB28 — Prévision (ForecastView) : parité clavier KanbanView =====
-   Équivalent clavier du glisser (<select> mois — l'ex-motif StageMover,
-   supprimé côté étapes le 2026-08-02) + hint de drop en pointillés pour une
+   Équivalent clavier du glisser (<select> mois) + hint de drop en pointillés pour une
    colonne-mois vide (« Non daté » garde son texte neutre — jamais une cible
    valide, cf. handleDragEnd). */
 .fv-ecarte { filter: grayscale(1); opacity: 0.55; }
@@ -1349,6 +1348,9 @@
   .lp-page.crm-jetons:is([data-view="kanban"], [data-view="liste"]):not(.lp-page--fullscreen) {
     height: calc(100% + 20px);
     margin-bottom: -20px;
+  }
+  @media (max-height: 1000px) {
+    .lp-page.crm-jetons:is([data-view="kanban"], [data-view="liste"]):not(.lp-page--fullscreen) { height: calc(100% + 30px); } /* 10 px repris en haut */
   }
   .lp-page.crm-jetons[data-view="kanban"] .lp-view-area {
     margin-top: 0;

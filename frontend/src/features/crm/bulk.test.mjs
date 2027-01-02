@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  toggleId, toggleAll, allVisibleSelected, pruneSelection, bulkResultMessage,
+  toggleId, toggleAll, allVisibleSelected, pruneSelection, bulkResultMessage, sautsLisibles,
   rejouerSautsPasseOutre,
 } from './bulk.js'
+import { STAGE_LABELS } from './stages.js'
 
 test('toggleId ajoute puis retire', () => {
   let s = new Set()
@@ -42,6 +43,14 @@ test('bulkResultMessage résume et détaille les ignorés', () => {
   assert.match(msg, /1 inchangé/)
   assert.match(msg, /1 ignoré/)
   assert.match(msg, /A \(lead Perdu\)/)
+})
+
+test('un lead écarté « Nom [CLÉ] » se lit avec le libellé de son étape', () => {
+  const bilan = (nom) => bulkResultMessage(sautsLisibles({ updated: 0, skipped: [{ nom, reason: 'x' }] }))
+  for (const [cle, libelle] of Object.entries(STAGE_LABELS)) {
+    assert.match(bilan(`Essai Un [${cle}]`), new RegExp(`Essai Un \\[${libelle}\\] \\(x\\)`))
+  }
+  assert.match(bilan('Essai [AUTRE]'), /Essai \[AUTRE\]/)
 })
 
 test('bulkResultMessage gère le cas vide', () => {

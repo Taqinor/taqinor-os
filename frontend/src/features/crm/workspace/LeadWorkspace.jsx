@@ -1,5 +1,7 @@
-import { createElement, useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { createElement, Suspense, useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { useInRouterContext, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { CHEMIN_SUIVI, lireLienSuivi } from '../lienSuivi'
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import { createLead } from '../store/crmSlice'
@@ -7,7 +9,7 @@ import {
   Button, FormActions,
   Dialog, DialogContent, DialogTitle,
   Sheet, SheetContent, SheetTitle,
-  SkeletonLine, SkeletonText, SkeletonCard, FadeSwap,
+  SkeletonLine, SkeletonText, SkeletonCard, FadeSwap, Spinner,
 } from '../../../ui'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { useCanListAssignableUsers } from '../../../hooks/useHasPermission'
@@ -28,8 +30,9 @@ import { useRaisonFroid } from '../useRaisonFroid'
 import { useConfirmerRecul } from '../confirmRecul'
 import { useLeadDraft, rememberVille } from './useLeadDraft'
 import useHistoriqueLead from './useHistoriqueLead'
+import useUnMessageDePanne from './useUnMessageDePanne'
 import { schedulePrefetch } from './leadPrefetch'
-import { getField, leadOppose, usersAvecResponsable } from './draftCore'
+import { dirtyKeys, getField, leadOppose, usersAvecResponsable } from './draftCore'
 import { contactDuLead, refusWhatsApp } from './contactLead'
 import { jumpToField } from './jumpToField'
 import fieldLabels, { libelleSection, libelleChamp } from './fieldLabels'
@@ -49,7 +52,7 @@ import NonCharge from './NonCharge'
 // SigneDialog/PlanActiviteDialog/ConvertirClientDialog ci-dessous.
 import QuestionnaireDialog from './QuestionnaireDialog'
 // Satellites INCHANGÉS de place (blueprint) — importés par le shell.
-import LeadDevisPanel from '../../../pages/crm/leads/LeadDevisPanel'
+import { LeadDevisPanelParesseux, prechargerPanneaux } from './panneauxParesseux'
 import SigneDialog from '../../../pages/crm/leads/SigneDialog'
 import PlanActiviteDialog from './PlanActiviteDialog'
 import ConvertirClientDialog from './ConvertirClientDialog'
@@ -60,8 +63,7 @@ import BandeauExemple from '../../onboarding/priseEnMain/BandeauExemple'
 // LW10 — Le shell `LeadWorkspace` : UNE fenêtre, deux enveloppes (Dialog quasi
 // plein écran depuis la liste/kanban ; pleine page à /crm/leads/:id), le scroll
 // JUSTE PAR CONSTRUCTION (grille rows auto/1fr, min-height:0, chaque zone son
-// propre overflow). Contrat de props identique à LeadForm — les appelants ne
-// changent pas (bascule en LW13). LW12 complète le mode création.
+// propre overflow). LW12 complète le mode création.
 
 // VX224/VX92 — « Créer un autre » : persisté par utilisateur (localStorage),
 // défaut OFF. Une session de qualification en rafale = 20-40 leads/j.
@@ -134,7 +136,7 @@ function lireTout(get) {
     .then((rows) => (Array.isArray(rows) ? rows : (rows?.results ?? [])).filter((x) => !x.archived))
 }
 
-export default function LeadWorkspace({
+function Fiche({
   lead = null, onClose, onSaved,
   leadsQueue = null, onNavigateLead = null,
   // Faux tant que la liste n'est pas lue en entier : le total n'est pas écrit.
@@ -160,12 +162,23 @@ export default function LeadWorkspace({
   const { errors, setErrors, setFromResponse, clearField } = useServerFieldErrors()
   // ALEA18 — un autosave réussi efface l'erreur périmée des champs écrits.
   const onFieldsSaved = useCallback((keys) => { keys.forEach(clearField) }, [clearField])
+  // D3 — un refus s'ajoute à ceux des champs pas encore corrigés.
+  const onFieldErrors = useCallback((data) => setFromResponse(data, { cumul: true }), [setFromResponse])
   const draft = useLeadDraft(lead, {
-    mode, currentUserId, onSaved, onFieldErrors: setFromResponse, onFieldsSaved, conflitsMontres: true,
+    mode, currentUserId, onSaved, onFieldErrors, onFieldsSaved, conflitsMontres: true,
   })
   const {
     state, field, setField, saveState, leaveGuard, changeStage, loadFresh,
   } = draft
+  useUnMessageDePanne(state.panne, draft.etatEnregistrement)
+  // D5 — un champ revenu à la valeur enregistrée (GPS vidé) n'a plus d'erreur, même si un autre reste refusé.
+  const salesRef = useRef([])
+  useEffect(() => {
+    if (mode !== 'edit') return
+    const sales = dirtyKeys(state)
+    salesRef.current.filter((k) => !sales.includes(k)).forEach(clearField)
+    salesRef.current = sales
+  }, [mode, state, clearField])
   // L5F-212 — numéros et doublons en direct : une fois pour toute la fiche
   // (rail, section contact, barre-pouce).
   const contact = contactDuLead(state)
@@ -202,8 +215,8 @@ export default function LeadWorkspace({
     lireListe('tags', () => lireTout(crmApi.getTags), setTagOptions, setRefNonLus, seulement)
     lireListe('motifs de perte', () => lireTout(crmApi.getMotifsPerte), setMotifOptions, setRefNonLus, seulement)
     if (peutAssignables) {
-      // Route non paginée : lue d'un coup, sans « ?page= » (que son schéma ne déclare pas).
-      lireListe('responsables', () => fetchAllPages(() => crmApi.getAssignableUsers().then((r) => r.data)).then((rows) => (Array.isArray(rows) ? rows : [])), setUsers, setRefNonLus, seulement)
+      // Route non paginée (`@api_view`, liste plate) : lue d'un coup, sans « ?page= » que son schéma ne déclare pas.
+      lireListe('responsables', () => crmApi.getAssignableUsers().then((r) => (Array.isArray(r.data) ? r.data : [])), setUsers, setRefNonLus, seulement)
     }
   }, [peutAssignables])
   useEffect(() => { lireReferentiels() }, [lireReferentiels])
@@ -217,7 +230,21 @@ export default function LeadWorkspace({
   const { historique, historiqueNonLu, refreshHistorique } = useHistoriqueLead(leadId, mode)
   // L5F-216 — le lead qui a une étape de suivi ouverte (dit par le panneau).
   const [etapeOuverte, setEtapeOuverte] = useState(null)
-  const noterEtape = useCallback((id, ouverte) => setEtapeOuverte(ouverte ? id : null), [])
+  const [etapeAuPanneau, setEtapeAuPanneau] = useState(null)
+  // L5F-285 — au téléphone, la hauteur du panneau d'action n'est connue qu'une fois les étapes
+  // lues : la fiche attend cette lecture (3 s au plus) et s'affiche à sa place définitive.
+  const [etapesLuesDe, setEtapesLuesDe] = useState(null)
+  const attenteEtapes = isMobile && mode === 'edit' && leadId != null && etapesLuesDe !== leadId
+  useEffect(() => {
+    if (!attenteEtapes) return undefined
+    const plafond = setTimeout(() => setEtapesLuesDe(leadId), 3000)
+    return () => clearTimeout(plafond)
+  }, [attenteEtapes, leadId])
+  const noterEtape = useCallback((id, ouverte, etapeId) => {
+    setEtapesLuesDe(id)
+    setEtapeOuverte(ouverte ? id : null)
+    setEtapeAuPanneau(etapeId)
+  }, [])
 
   // ERR-QAH-CRM-HISTORIQUE-VIDE-RELANCE — un autosave RÉUSSI (« Relance le »,
   // responsable, tout champ suivi) écrit côté serveur une entrée de chatter
@@ -337,6 +364,10 @@ export default function LeadWorkspace({
   }, [mode, leadId, loadFresh, ficheLue])
   const { showSkeleton } = useDelayedLoading(leadLoading)
 
+  // L5F-246 — préparés après l'affichage, jamais avant l'étape.
+  const ficheAffichee = mode === 'edit' && !!state.server
+  useEffect(() => (ficheAffichee ? prechargerPanneaux() : undefined), [ficheAffichee])
+
   // ── LW26 : actions contextuelles ⌘K tant que CE lead est ouvert ───────────
   // `taqinor:lead-workspace-actions` (posé/retiré au mount/unmount, motif de
   // `taqinor:command-palette` déjà en place) — providers/CommandPalette.jsx
@@ -426,7 +457,7 @@ export default function LeadWorkspace({
 
   // ── Création : le formulaire rapide (défauts VX93, « créer un autre ») ────
   const [saving, setSaving] = useState(false)
-  // Les bandeaux tardifs se posent en tête de la colonne de droite (CorpsFiche la rend).
+  // Les bandeaux tardifs se posent sous Énergie, colonne de droite (CorpsFiche).
   const [emplacementBandeaux, setEmplacementBandeaux] = useState(null)
   const [creerUnAutre, changerCreerUnAutre] = useCreerUnAutre(CREER_UN_AUTRE_KEY, mode === 'create')
   const [savedConfirm, setSavedConfirm] = useState(false)
@@ -567,9 +598,9 @@ export default function LeadWorkspace({
         // LW25 — squelette en forme de la vraie fiche (étapes et action, puis fil et table).
         // Il ne couvre qu'une fiche qui n'a encore RIEN à montrer : dès que l'étape est
         // connue (ligne de la liste), la fiche est lisible et reste à l'écran. Le bandeau
-        // est hors de cette zone : il reste visible pendant la lecture.
+        // est hors de cette zone : il reste visible pendant la lecture. Au téléphone, voir `attenteEtapes`.
         <FadeSwap
-          loading={showSkeleton && !stageCourant}
+          loading={(showSkeleton && !stageCourant) || attenteEtapes}
           className="lw-skeleton-swap"
           skeleton={(
             <div className="lw-body lw-body--edit" aria-hidden="true">
@@ -618,8 +649,12 @@ export default function LeadWorkspace({
                   historique, historiqueNonLu, onRelireHistorique: refreshHistorique,
                   // F4 — voir la déclaration de relanceVersion plus haut.
                   relanceVersion, onRelanceChanged: apresGesteRelance,
+                  // La case « Ne plus contacter » passe par la même règle que le menu.
+                  onOpposition: (bloquer) => onAction('opposition', bloquer),
                   // Une seule fois : sous la prochaine action (fiche d'exemple) ou par « Reporter ».
                   sansRelance: !!state.server?.exemple || etapeOuverte === leadId,
+                  // N° 9 — la touche montrée par le panneau n'est pas relistée par la frise.
+                  etapeAuPanneau: etapeOuverte === leadId ? etapeAuPanneau : null,
                 },
               }}
             />
@@ -675,18 +710,33 @@ export default function LeadWorkspace({
   )
 
   // ── Satellites montés hors flux (édition uniquement) ─────────────────────
+  const fermerDevis = () => {
+    setDevisPanel(null); setPanelDevisId(null); setDevisKwc(null); setPanelPdf(null)
+    draft.refreshServer(leadId)
+  }
   const satellites = mode === 'edit' && (
     <>
       {devisPanel && (
-        <LeadDevisPanel
-          lead={state.server}
-          mode={devisPanel}
-          existingDevisId={(devisPanel === 'view' || devisPanel === 'edit') ? panelDevisId : null}
-          targetKwc={devisKwc}
-          pdfInitial={panelPdf}
-          onDevisChanged={() => draft.refreshServer(leadId)}
-          onClose={() => { setDevisPanel(null); setPanelDevisId(null); setDevisKwc(null); setPanelPdf(null); draft.refreshServer(leadId) }}
-        />
+        // Son propre Suspense : celui de la route masquerait toute la fiche.
+        <Suspense fallback={(
+          <Sheet open onOpenChange={(o) => { if (!o) fermerDevis() }}>
+            <SheetContent side="right" aria-describedby={undefined}>
+              <SheetTitle>Ouverture du devis…</SheetTitle>
+              <Spinner />
+            </SheetContent>
+          </Sheet>
+        )}
+        >
+          <LeadDevisPanelParesseux
+            lead={state.server}
+            mode={devisPanel}
+            existingDevisId={(devisPanel === 'view' || devisPanel === 'edit') ? panelDevisId : null}
+            targetKwc={devisKwc}
+            pdfInitial={panelPdf}
+            onDevisChanged={() => draft.refreshServer(leadId)}
+            onClose={fermerDevis}
+          />
+        </Suspense>
       )}
       {dialogueRaisonFroid}
       {dialogueSaisie}
@@ -790,4 +840,20 @@ export default function LeadWorkspace({
       {satellites}
     </>
   )
+}
+
+/* L5F-268/269 — ouverte depuis le suivi (`?file=suivi`), la fiche ne suit pas l'ordre d'une autre liste : le suivi ne
+   sert pas encore le sien, donc ni flèches ni J/K. Sauf quand le suivi passe SA file (`fileSuivi`, L5F-269).
+   Sur la page Leads (adresse recollée), la fermer revient au suivi, comme la fiche en pleine page. */
+function FicheAdressee(props) {
+  const [params] = useSearchParams()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const recollee = lireLienSuivi(params) && !props.fileSuivi
+  const fermer = () => { props.onClose?.(); navigate(CHEMIN_SUIVI) }
+  return <Fiche {...props} {...(recollee && { leadsQueue: null })} {...(recollee && pathname === '/crm/leads' && { onClose: fermer })} />
+}
+
+export default function LeadWorkspace(props) {
+  return useInRouterContext() ? <FicheAdressee {...props} /> : <Fiche {...props} />
 }

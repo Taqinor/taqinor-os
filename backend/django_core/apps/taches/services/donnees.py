@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from apps.notifications.services import supprimer_notifications_du_compte
 from apps.notifications.types_evenements import EventType
+from apps.taches import agenda_externe as lecteur
 from apps.taches.choix import CibleLiable, LienEtat, StatutTache
 from apps.taches.models.agenda import AgendaExterne
 from apps.taches.models.erp import SuggestionTache
@@ -207,6 +208,14 @@ def tout_effacer(user):
 def _effacer_tout(user):
     """Les suppressions elles-mêmes (appelées DANS la transaction de `tout_effacer`) → `{clé: nombre}`."""
     effacees = Counter()
+    agendas = list(_lignes_du_compte('agenda_externe', user))  # relevés avant : leur cache les suit
+
+    def oublier_agendas():
+        for agenda in agendas:
+            lecteur.oublier(agenda)
+        lecteur.oublier_index(user)
+
+    transaction.on_commit(oublier_agendas)
     for cle in ORDRE_EFFACEMENT:
         _total, par_modele = _lignes_du_compte(cle, user).delete()
         for label, nombre in par_modele.items():

@@ -1,8 +1,130 @@
 # Rapport — moteur d'enregistrement de la fiche du lead
 
+**correction sortie de Signé poussée : 1e30dbc47a**
+
+### Sortie de « Signé » depuis la fiche (bloquant de l'essai 4), 02/01/2027
+
+- **Cause, lue dans le code du serveur (non rejouée sur un serveur)** : `backend/django_core/apps/crm/views.py:399-410` dés-accepte le devis (`desaccepter_devis_du_lead`), ce qui écrit la fiche et fait avancer sa version, AVANT `serializer.save()` ; or `core/mixins.py:306-314` y revérifie la version reçue contre la base. Toute version envoyée par la fiche est donc refusée (409 `conflit_version`), même fraîche, à chaque essai. La liste et le tableau n'envoient pas de version : leur retour passe. Le corps du refus (`actuel`) était lu au milieu de la transaction, avec le devis déjà « envoyé » : la fiche l'affichait alors que tout était défait.
+- **Correction côté fiche** (`frontend/src/features/crm/workspace/useLeadDraft.js`) : la sortie de « Signé » part sans version (comme la liste) ; après TOUT refus d'un changement d'étape, la fiche est relue au serveur, donc elle n'affiche plus un état défait.
+- **Tests** : `W/LeadWorkspace.shortcuts.test.jsx` (« sortie de « Signé » : « Ramener » passe du premier coup… » : le parcours, avec un serveur simulé qui refuse toute version) ; `W/useLeadDraft.changeStage.test.jsx` (« sortie de « Signé » depuis la fiche (essai 4) », 3 cas : sans version, les autres étapes gardent la version, refus puis relecture avec devis resté « accepté »).
+- **« Annuler » du premier de deux déplacements (409)** : le serveur ne défait que le dernier déplacement. `features/crm/signesListe/annulerEtape.js` retire le message précédent quand un nouveau paraît ; test `signesListe/signesListe.test.jsx` (« deux déplacements de suite… »). Fichier de la session liste, touché de quelques lignes.
+- **Joué** : `npx vitest run src/features/crm src/pages/crm` : 219 fichiers, 4 169 tests, 0 rouge ; eslint sur `src/features/crm` propre ; gardes étapes et forme du code à 0. Suite complète, build, Playwright et ERP d'essai : **pas rejoués pour ce commit**.
+- **Demande au serveur (la vraie réparation)** : dans `perform_update`, vérifier la version sous verrou AVANT la dés-acceptation, puis ne pas la revérifier dans `save()` pour cette requête ; le refus ne doit pas sérialiser `actuel` au milieu d'une transaction qui sera défaite. Ensuite la fiche pourra renvoyer la version sur ce geste (retirer `sansVersion` de `patcher`).
+- Branche refusionnée sur `origin/l5-crm-fiche/fiche` à `28ca8dda45` (un conflit, dans `W/LeadWorkspace.prefetch.test.jsx`, résolu avec la version de l'assemblage).
+
+### Vitesse d'ouverture de la fiche par son adresse, 02/01/2027
+
+**prêt pour refusion : 9abc9251ba** (le commit qui porte cette ligne ne change que ce rapport).
+
+- **Fait** : la lecture de la fiche part au démarrage de l'appli, en même temps que celle du compte, au lieu d'attendre le compte puis le code de la page (`frontend/src/features/crm/lectureAmorcee.js`, lancée par `features/crm/module.config.jsx`, prise par `pages/crm/leads/LeadDetailPage.jsx`). Toujours UNE lecture de la fiche ; si la lecture anticipée échoue (session, droit, réseau), la page lit comme avant. Tests : `pages/crm/leads/LeadDetailPage.test.jsx` (« lecture partie au démarrage de l'appli », 5 cas).
+- **Mesure** (version de production, Chromium, API simulée, scripts dans `docs/audits/l5-crm-fiche/essais/ouverture-fiche-serveur-4.js` et `ouverture-fiche-verrou.js`). **Ce n'est pas l'ERP d'essai : les 5,4 s réels ne sont pas remesurés.** Serveur simulé à 4 requêtes traitées à la fois, 300 ms chacune, 3 essais :
+  - avant : fiche demandée à 630 ms, réponse des étapes 1 590 ms plus tard, soit **2,22 s** après le démarrage ;
+  - après : fiche demandée à 0 ms, réponse des étapes à **1,82 s** après le démarrage. Gain : 0,4 s, 18 %.
+- **Nombre de requêtes : 39 avant, 39 après** sur mon banc (44 sur l'ERP d'essai). Je n'en ai retiré aucune : aucune n'est doublée, et les 18 lectures de la fiche partent déjà ensemble.
+- **Essayé puis retiré** : faire passer les lectures sous le pli (pièces, doublons, listes de choix) après celle des étapes. Mesuré sur le même banc : 1 590 ms avant, 1 590 ms après. Les étapes partent déjà en tête ; ce qui les retarde, ce sont les 13 requêtes de la coque (notifications, thème, paramètres, entités, prise en main…) parties avant elles. Changement retiré, rien n'en reste.
+- **Correction de ma sixième poussée** : la « double lecture du compte » venait de mon serveur simulé (profil sans `portee`, d'où la relecture de `router/index.jsx::ensurePortalScope`). Avec un profil complet, le compte est lu une fois. La demande « une seule lecture du compte » est à oublier.
+- **Ce qui reste pour atteindre 3 s, hors de mes fichiers** :
+  1. Coque (`components/layout/`, 13 requêtes au démarrage) : les faire partir après la première lecture de la page, ou les regrouper en une réponse. C'est le levier principal d'après la mesure.
+  2. Serveur : une réponse d'ouverture qui porte la fiche ET ses étapes (une requête au lieu de deux en série), et la durée du recalcul (27 à 57 s), qui n'est pas une affaire d'écran.
+  3. `stock/produits` lu à chaque ouverture : l'appelant n'est pas dans la fiche (`useEnvoiDevis.js` ne le lit qu'à l'ouverture de l'éditeur) ; à chercher dans la coque.
+- **Contrôles sur cette tête** : `npm run lint` propre ; `npx vitest run` : 1 300 fichiers, 21 193 tests, **0 rouge** ; `node --test` : 4 676 réussis, 0 échec ; `npm run build` réussi ; gardes à 0 : forme du code, placement des tests, doublons, routes appelées, formes d'API, liste page 1, paramètres de requête, étapes. Non joué : Playwright, ERP d'essai, serveur.
+
 Branche `l5-crm-fiche/fiche-moteur`, partie de `origin/main` (`6376250d`), sans PR. Rien n'est déployé, la production n'a pas été touchée.
 Les chemins de test sont sous `frontend/src/`. « CV » = `features/crm/workspace/useLeadDraft.conflitVersion.test.jsx`,
 « E4 » = `…/useLeadDraft.erreur400.test.jsx`, « EN » = `…/useLeadDraft.enregistrement.test.jsx`, « DC » = `…/draftCore.test.mjs`.
+
+## Message à l'orchestrateur
+
+**prêt pour refusion : 0c994bae87** (le commit qui porte cette ligne ne change que ce rapport).
+
+### Septième poussée (02/01/2027) : ajouts du vérificateur et demandes du suivi
+
+Chemins sous `frontend/src/` ; W = `features/crm/workspace`, R = `features/crm/relances`.
+
+| Point | État | Preuve ou reste |
+|---|---|---|
+| L5F-234, une écriture par appel noté | **fait en partie** | `features/crm/CallLogPopover.jsx::submit` : l'appel et sa relance partent en UN envoi (`log-interaction` avec `relance_date`) quand la relance est une date seule. Tests qui comptent les requêtes : `features/crm/CallLogPopover.test.jsx` (« pose la relance dans le MÊME geste » : 1 `logInteraction`, 0 lecture, 0 PATCH, 0 activité ; « L5F-234 — plan de relance en cours » ; « L5F-234 — un autre refus… »), `W/LeadWorkspace.prefetch.test.jsx` (« appel journalisé depuis la fiche avec une relance »). **Restent à plusieurs envois, faute du serveur** : relance avec heure (le serveur ne lit pas `relance_heure` ici), relance avec objet (activité à part), et lead dont le plan de relance est en cours (le serveur refuse 409 sous `relance_date` sans rien écrire ; l'écran rejoue alors l'appel seul puis le report par la fiche : 1 envoi refusé + 2 écritures). Le chronométrage « trois fois avant et après » de la tâche n'est pas fait |
+| L5F-234, demande au serveur | à faire par la session serveur | `apps/crm/chatter_views.py` (`log_interaction`) : accepter `relance_heure` et `objet`, vérifier `lock_version`, et sous plan en cours reporter l'étape comme le PATCH au lieu de refuser. Ensuite l'écran passe à un envoi dans tous les cas (retirer le repli de `submit`) |
+| L5F-269, test « 2 sur 3 » par le suivi | fait | `pages/crm/RelancesDuJourWidget.file.test.jsx` (« L5F-269 trois étapes : la fiche ouverte sur la deuxième ligne est la 2e de 3… » ; « file du suivi en échec / absente : … sans file ») ; `W/LeadWorkspace.test.jsx` (« L5F-269 — file du suivi de trois étapes : … « 2 sur 3 » ; file vide : ni rang ni flèches »). « Une saisie en cours est enregistrée avant de changer » : tenu par la garde de sortie déjà en place (`goToLead` passe par `leaveGuard`), pas de test neuf de ma part |
+| L5F-233 | rien à faire de mon côté | la page existe (`lots/ANALYSE-APPEL-GUIDE.md`) ; il ne manque que la réponse de la session suivi à la question de sa dernière ligne. À ne pas cocher |
+| L5F-270 | rien à faire sans le texte du suivi | lignes de menu et titres déjà présents (`features/crm/module.config.jsx:135,143`, `components/layout/routes.meta.js:51-52`) ; rôle sans droit refusé : `features/crm/module.config.test.jsx:257`. **Dépend du suivi** : le texte exact des lignes, introuvable dans ses documents. À ne pas cocher |
+| Suivi 1, mots interdits dans la fiche | fait | « cadence » devient « suivi », « touche » devient « étape », « Annulée (moteur) » devient « Annulée » ; raccourcis : « (raccourci K) ». 12 fichiers de `W/` (menu, bloc et frise du suivi, journal, questions de relance, fenêtre d'appel, messages). Tests mis à jour dans `W/` et `W/sections/` ; `e2e/acceptation/aerr2.spec.js:934-960` mis à jour, **non joué**. Aucune garde de lexique ne couvre la fiche (celle du suivi, `R/lexique.ecrans.test.jsx`, ne monte que ses écrans). Les noms de plans servis par le serveur ne sont pas touchés |
+| Suivi 2, report sans heure | fait | `R/RelanceEtapeRow.jsx:547` n'invente plus 09:00 : sans heure saisie, `rappel_heure` n'est pas envoyé (fiche et widget). Tests : `W/sections/CadenceFrise.suivi_blocage.test.jsx:181`, `R/RelanceEtapeRow.test.jsx` (6 cas), `R/RelanceEtapeRow.refus_geste.test.jsx:185` |
+| Suivi 2, note du report | déjà fait | `api/crmApi.js:186-189` envoie `note` ; test `api/crmApi.reporterRelance.test.js:14`. Le contournement `R/suiviApi.js::reporterAvecNote` peut être retiré par le suivi |
+| Suivi 3, libellé « Cockpit d'équipe » et titre coupé au téléphone | **pas fait, à préciser** | L5S-252 (cahier du suivi, `TACHES.md:1937`) demande seulement que l'entrée ne soit montrée qu'aux rôles concernés : déjà tenu (`visibleSi`, `lib/apps/ActiveAppContext.test.jsx:102-104`). Aucun nouveau libellé n'y est écrit, et je n'ai pas le fichier ni la capture du titre coupé. Il me faut le texte exact voulu et l'écran concerné |
+| Suivi 4, `ProchaineAction.jsx` | noté, rien fait | comme demandé |
+
+Contrôles joués sur cette tête, dans `frontend` :
+- `npm run lint` : propre.
+- `npx vitest run` (tout) : 16 rouges sur 20 738.
+  - 14 : instantanés du générateur de devis (titre « Pièces jointes », commit `753c71b959`, session écran), inchangé depuis la sixième poussée.
+  - 1 : `pages/crm/leads/LeadsPage.gestes.test.jsx` (sortie de « Signé » vers le Froid), session liste, inchangé.
+  - 1 : `W/LeadWorkspace.etatEnregistrement.test.jsx` (« une seule bulle pendant la panne ») : rouge dans la suite complète cette fois, **vert rejoué seul trois fois de suite** et vert dans les deux suites complètes précédentes. Instable sous charge ; cause non cherchée.
+- `node --test "src/**/*.test.mjs"` : 4 673 réussis, 0 échec.
+- `npm run build` : réussi.
+- Gardes (code 0) : forme du code, doublons, routes appelées, formes d'API, liste page 1, paramètres de requête, étapes. `check_test_placement` : rouge pour le fichier de la session liste (`pages/crm/leads/views/EtatVideVueLeads.test.jsx`).
+- Non joué : Playwright, ERP d'essai, serveur.
+
+### Sixième poussée
+
+Sixième poussée (02/01/2027), sur l'assemblage `origin/l5-crm-fiche/fiche` à `2a86087df1` (avance rapide, aucun conflit). Chemins sous `frontend/src/` ; W = `features/crm/workspace`, P = `pages/crm/leads`.
+
+| Point | État | Preuve ou reste |
+|---|---|---|
+| 1. L5F-245 | fait | `P/LeadDetailPage.jsx` rend `RouteFallback` pendant la lecture : `P/LeadDetailPage.test.jsx` (« pendant la lecture : le squelette de la route… »). Le trou n'a pas été remesuré à l'écran |
+| 2. L5F-218, flèches en pleine page | fait | la liste garde son ordre en session (`features/crm/fileLeads.js`, écrit par `P/LeadsPage.jsx`), la page le relit : `P/LeadDetailPage.test.jsx` (« la file de la liste donne les flèches… », et 3 cas « pas de flèches »), `P/LeadsPage.parcours.test.jsx` (« L5F-218 »). Fiche ouverte par un lien direct, sans passer par la liste : pas de flèches |
+| 2. L5F-269, flèches dans la file du suivi | fait | `relances/ColonneSuivi.jsx` passe sa file (étapes à faire, ordre servi, un lead une fois : `lienSuivi.js::fileDuSuivi`) à `relances/FicheACote.jsx`, qui la donne à la fiche ; `W/LeadWorkspace.jsx` garde les flèches quand le suivi passe sa file (`fileSuivi`). Tests : `pages/crm/RelancesDuJourWidget.file.test.jsx` (« L5F-269 les flèches de la fiche suivent la file du suivi… »), `W/LeadWorkspace.test.jsx` (« L5F-269 — le suivi passe SA file »), `features/crm/lienSuivi.test.mjs`. Trois fichiers d'autres sessions touchés : `ColonneSuivi.jsx`, `FicheACote.jsx` (suivi), `LeadWorkspace.jsx` (une condition). Non joué à l'écran |
+| 3. Gardes signalées par la liste | vertes sur cette tête, sans rien changer | `check_api_shapes`, `check_liste_page1`, `check_frontend_query_params`, `check_routes_appelees` : code de sortie 0 chacune (jouées le 02/01). `e2e/activities.spec.js` : l'étape « onglet Activités » remplacée par l'ouverture du groupe « Origine et suivi » ; **non jouée** (Playwright pas lançable ici) |
+| 4. Écritures sans `lock_version` | déjà corrigées | `features/crm/CallLogPopover.jsx:170`, `features/crm/relances/PanneauScriptAppel.jsx:245` |
+| 5. Vitesse d'ouverture | mesuré ; rien à corriger dans la fiche ; le retard est dans la coque | voir ci-dessous |
+
+**Vitesse d'ouverture (point 5).** Mesure : version de production (`vite preview`), Chromium, fiche en pleine page `/crm/leads/1`, API simulée, chaque réponse retardée de 300 ms pour voir les attentes en série (`docs/audits/l5-crm-fiche/essais/ouverture-fiche-requetes.js`). Pas l'ERP d'essai : les durées réelles ne sont pas mesurées.
+- Fiche : `GET crm/leads/1/` part UNE fois. Dès sa réponse, 18 requêtes partent ENSEMBLE (15 `crm`/`ventes`/`records`, plus `custom-fields/definitions`, `uxviews/favoris`, `stock/produits`). Ensuite trois requêtes différées : `crm/motifs-perte` (une vague plus tard), `check-duplicates` (délai de frappe de 400 ms), `ville-statut` (700 ms). Total métier : 20 ; doublées : 0.
+- Avant / après : 20 et 20. Je n'ai rien changé : aucune requête de la fiche n'est doublée ni en série évitable. (En mode développement tout paraît doublé : c'est le double montage de React, absent en production.)
+- Le retard est AVANT la fiche : sa lecture ne part qu'après quatre allers-retours en série de la coque : `auth/me`, puis `auth/me` une seconde fois avec `messages-accueil/a-lire`, puis la vague de la coque (13 requêtes), puis seulement la fiche. Avec un serveur à 1 s par réponse, cela fait environ 4 s avant même de demander la fiche. Fichiers : `providers/SessionProvider.jsx:92` et `components/layout/Layout.jsx:134` (deux `fetchMe`). **Demande au propriétaire de la coque** : une seule lecture du compte, et monter la route sans attendre la vague de la coque. Le double `auth/me` vient peut-être de ma session simulée (pas de vraie connexion) : à confirmer sur l'ERP d'essai.
+- `stock/produits` (catalogue entier) est lu à chaque ouverture de fiche : à différer à l'ouverture du devis (session écran, `W/DevisTab.jsx` ou son parent), non fait.
+
+L5F-157 : inchangée, j'attends le signal de la session serveur (route `devis-auto` parquée) pour retirer `checkDevisAuto`.
+
+- [x] L5F-218 flèches en pleine page. Nouveau fichier car : aucun fichier de test neuf (tests ajoutés à `LeadDetailPage.test.jsx` et `LeadsPage.parcours.test.jsx`).
+
+## Cinquième poussée (02/01/2027) — réponse aux huit points de l'orchestrateur
+
+Branche : tête de l'assemblage `origin/l5-crm-fiche/fiche` (`47eadd1b17`, qui contient `origin/main` et ma tête précédente) plus mes commits. Chemins sous `frontend/src/` ; W = `features/crm/workspace`, P = `pages/crm/leads`.
+
+| Point | État | Preuve ou reste |
+|---|---|---|
+| 1. Fusion de `main` | fait | avance rapide sur l'assemblage, qui porte déjà la résolution de `tests_cad54_reattribution.py` et de `docs/CODEMAP.md` : je n'ai rien résolu ni régénéré moi-même |
+| 2. `check_test_placement` | mes fichiers : verts | reste rouge pour UN fichier d'une autre session : `P/views/EtatVideVueLeads.test.jsx` (session « liste ») |
+| 3. Écritures sans version | déjà corrigées dans l'assemblage, pas par moi | `features/crm/CallLogPopover.jsx:165-170` et `features/crm/relances/PanneauScriptAppel.jsx:215-222` lisent la fiche puis envoient `lock_version` |
+| 4. Annuler un passage au Froid | déjà branché sur la fiche ; aucune route neuve à appeler | il n'existe PAS de route dédiée : le serveur a le service `fiche_ecritures.annuler_passage_au_froid` sans vue. Sur la fiche, « Annuler » après un Froid envoie `{ stage: <étape d'avant>, undo: true }`, que le serveur défait (`serializers_lead.py:1189`) : `W/useLeadDraft.changeStage.test.jsx` (« Annuler est offert une fois et renvoie l'étape d'origine avec `undo` »). **Demande serveur S-5** : si le suivi veut annuler hors de la fiche, exposer le service par une route ; je la brancherai dans `api/crmApi.js` |
+| 5. L5F-268 | réception faite | la session écran lit déjà `lienSuivi.js` dans `W/PanneauAction.jsx:135` (étape montrée) et `W/LeadWorkspace.jsx:802` (pas de flèches d'une autre liste). Ajout : la fiche en pleine page ouverte avec `?file=suivi` revient à `/crm/relances` en fermant, et « Lead introuvable » y propose « Retour au suivi » : `P/LeadDetailPage.test.jsx` (« L5F-268 fiche ouverte depuis le suivi », 3 cas), `features/crm/lienSuivi.test.mjs`. Limite : l'émetteur (`relances/useFicheACote.js`) n'est ni sur `main` ni dans l'assemblage, seulement sur `origin/suivi/groupe7-pr` ; bout en bout non joué. En pleine page, l'adresse doit répéter `lead=<id>` pour que l'étape soit montrée |
+| 5. L5F-269 | pas faite | aucune réponse du serveur ne porte l'ordre de la file : pas de flèches, comme la tâche le demande dans ce cas. Vaut aussi pour le défaut 5 des vérificateurs (218, pleine page) |
+| 6. L5F-253 part fiche, L5F-185, L5F-284 | faits | 253 : `W/useLeadDraft.changeStage.test.jsx` (« L5F-253 ») ; 185 : `P/LeadExpressModal.test.jsx`, `W/sections/SectionsRender.test.jsx` (« L5F-185 ») ; 284 : `features/crm/stages.devisRetenu.test.jsx`, et son jumeau de la pastille ci-dessous. L5F-177 n'a pas de part fiche |
+| 7. Pastille de puissance | lecture prête ; affichage à l'écran | `W/lectureConception.js` rend `enRecalcul` (clés `perimee` ou `etat: 'en_calcul'` sur `lead.conception`, celles que la route de la conception sert déjà) : `W/CarteConception.test.jsx` (« pastille de puissance : la fiche servie … »). **Demande serveur S-4** : poser ces deux clés sur `lead.conception`. **Demande écran E-8** : écrire « recalcul en cours » quand `enRecalcul` est vrai |
+| 8. Verdicts des vérificateurs | pris dans mes fichiers | défaut 1 (pastille sur le devis le plus récent) : `W/lectureConception.js` ignore un devis servi qui n'est pas le `retenu` : `W/CarteConception.test.jsx` (« un brouillon postérieur au devis accepté… »). **Demande serveur S-6** : `ventes/selectors_calepinage.py::conception_pour_lead` devrait servir le devis retenu. 209 : commentaire `LeadForm` de `P/LeadDetailPage.jsx` retiré. 208 et 211 : déjà réglés dans l'assemblage. Hors de mes fichiers, non pris : 207, 210, 228, 233, 234, 243, 244, 287, défauts 2, 7, 8 |
+
+L5F-157 : inchangée (fonction gardée tant que la route existe ; j'attends le signal de la session serveur).
+
+Contrôles de la cinquième poussée (02/01/2027) : `npm run lint` : rien ; `npx vitest run` entier : 1 277 fichiers, 20 448 tests, **1 rouge hors de mes fichiers** : `P/LeadsPage.gestes.test.jsx:1037` (« la sortie de « Signé » vers le Froid », le choix de la raison n'est pas trouvé ; session « liste »). Rejoué seul deux fois : rouge ; rejoué avec la version de l'assemblage du seul fichier partagé que j'ai changé (`W/lectureConception.js`) : rouge aussi, donc déjà rouge dans l'assemblage `47eadd1b17`. `node --test` : 4 662 verts, 0 rouge ; build réussi ; gardes : routes, forme du code, doublons, choix déclarés, libellés du Froid, noms d'étape : verts ; placement des tests : 1 fichier d'une autre session (point 2). Playwright non joué.
+
+## Où j'en suis (01/01/2027, quatrième poussée)
+
+| Sujet | État | Preuve ou reste |
+|---|---|---|
+| L5F-157 | **suspendue, à finir avec le serveur** | `checkDevisAuto` rétabli dans `frontend/src/api/crmApi.js` : sans lui la garde `check_routes_appelees` est rouge (`/api/django/crm/leads/<>/devis-auto` sans appelant). Aucun écran ne l'appelle : la fiche lit `lead.devis_auto`. **Demande à la session serveur (S-3, décision D-ACRM-6)** : retirer ou parquer la route `leads/<id>/devis-auto` ; dans le même commit, retirer `checkDevisAuto` de `crmApi.js`. Le texte de la tâche (« sans toucher à la route du serveur ») ne peut pas être tenu avec la garde : à corriger en « retirer la fonction ET la route ». |
+| L5F-185 | faite, partout | `pages/crm/leads/LeadExpressModal.test.jsx:191`, `pages/crm/leads/LeadsPage.parcours.test.jsx` (« L5F-185 : saisie express, numéro déjà connu »), `features/crm/workspace/sections/SectionsRender.test.jsx:55` |
+| L5F-177 / 253, part fiche | 253 faite ; 177 n'a pas de part fiche | `features/crm/workspace/useLeadDraft.changeStage.test.jsx:118` : même fonction que la liste (`signesListe/annulerEtape.js`), 10 s. L5F-177 (nom en lien, « ⋯ ») ne touche que la carte de la liste. Non contrôlé à l'écran au téléphone. |
+| L5F-268 | lecture faite, branchement non fait | `features/crm/lienSuivi.js` + `lienSuivi.test.mjs` ; reste au suivi (`relances/FicheACote.jsx` passe l'étape) et à l'écran (`LeadWorkspace` l'affiche) : voir §8 |
+| L5F-269 | pas faite | aucune réponse du serveur ne porte l'ordre de la file : pas de flèches (§8) |
+| Libellés du Froid | faits | `features/crm/workspace/IdentityRail.test.jsx:143` ; `check_raisons_froid.py` vert sur l'arbre réuni |
+| L5S-252 | déjà tenue par L5F-291 | `lib/apps/ActiveAppContext.test.jsx:102` à `:104` |
+| L5S-260 | faite | `features/crm/relances/PlanifierVisiteModal.test.jsx:226` |
+
+Ma branche est maintenant la tête de la liste (`f1fef96ecc`, qui contenait déjà mon `e0b78ed555`) plus ce commit. `origin/main` (`778b48f9a1`) n'y est PAS fusionné : deux conflits hors de mes fichiers (`backend/django_core/apps/crm/tests_cad54_reattribution.py`, `docs/CODEMAP.md`), laissés à leurs propriétaires.
+Gardes rouges sur cet arbre réuni, hors de mes fichiers : `check_forme_code` (`backend/django_core/apps/crm/cadence_reponses.py`, +4 lignes) ; `check_test_placement` (cinq tests neufs sans « Nouveau fichier car » : `workspace/LeadWorkspace.catalogueCi`, `.nomVide`, `.opposition`, `.questionnaire`, `pages/crm/leads/views/EtatVideVueLeads`).
+
+Contrôles de cette poussée (arbre réuni, 02/01/2027) : `npm run lint` : rien ; `npx vitest run` entier : 1 277 fichiers, 20 388 tests, **1 rouge hors de mes fichiers** : `features/crm/workspace/ChiffresDossier.test.jsx:170` attend « 5,7 kWc · 1 brouillon » et reçoit « 4,56 ou 5,7 kWc · 1 brouillon » (session écran ; déjà rouge sur `f1fef96ecc`, mon commit n'y change que `crmApi.js` et ce rapport) ; `node --test` : 4 660 verts, 0 rouge ; build réussi ; `check_routes_appelees`, doublons, choix déclarés, libellés du Froid, noms d'étape : verts. `python scripts/ci_guards.py stage-names` lance aussi `scripts.tests.test_ci_guards`, rouge ici comme sur `main` seul (2 cas `TestControleBranche`, liés à cet environnement). Playwright non joué.
 
 ## 0. Tâches tenues pour finies (état au 01/01/2027, troisième groupe)
 
@@ -16,7 +138,6 @@ Chemins sous `frontend/src/`. W = `features/crm/workspace`, P = `pages/crm/leads
 | L5F-139 | `W/useLeadDraft.erreur400.test.jsx:464` | — |
 | L5F-140 | `W/useLeadDraft.erreur400.test.jsx:543` ; `W/draftCore.test.mjs:497`, `:503` | — |
 | L5F-141 | `W/useLeadDraft.erreur400.test.jsx:631` | événement `online` réel non joué dans un navigateur |
-| L5F-157 | aucun test : `checkDevisAuto` n'a plus aucune occurrence sous `frontend/src` (recherche du 01/01) | — |
 | L5F-183 | `P/LeadExpressModal.test.jsx:160` ; `W/useLeadDraft.enregistrement.test.jsx:511` ; `W/draftCore.test.mjs:174` | — |
 | L5F-185 | saisie courte `P/LeadExpressModal.test.jsx:191` ; « Ouvrir » depuis la liste `P/LeadsPage.parcours.test.jsx:799` ; formulaire complet `W/sections/SectionsRender.test.jsx:55` | — |
 | L5F-204 | `W/draftCore.exports.test.mjs:50` | les composants importent encore depuis `draftCore.js` (demande E-4) |

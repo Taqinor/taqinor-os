@@ -11,6 +11,7 @@ import { phraseAlerte } from '../ui/ChampSaisie'
 import { lignesACreer } from '../saisie/ColleListes'
 import { accord, duree, heure, jourCourt, jourNomme } from '../lib/textes'
 import { tempsTexte } from '../aujourdhui/Progression'
+import { cocherTache } from '../horsligne/captureQueue'
 
 /* ============================================================================
    TCH117 + TCH165 — Les cartes « Tâches » du Copilote, rendues DIRECTEMENT (sans passer par
@@ -132,7 +133,7 @@ function CaseJournee({ item }) {
       onBasculer={async (suivant) => {
         // relecture adverse F4 n° 4 — décocher ROUVRE (terminer une faite ne fait rien : la case mentait) ; un échec
         // rejette, et `CaseRonde` remet la case comme avant le toucher
-        if (suivant) await client.terminerTache(item.id, { lock_version: item.lock_version })
+        if (suivant) await cocherTache(item, { lock_version: item.lock_version })
         else await client.rouvrirTache(item.id)
         setFait(suivant)
       }}

@@ -136,7 +136,7 @@ describe('L5F-219 — les gestes rares sont dans « ⋯ »', () => {
     await userEvent.click(within(bandeau()).getByRole('button', { name: "Plus d'actions" }))
     const menu = await screen.findByRole('menu')
     for (const nom of ['Appeler', /Demander à l.assistant/, 'Envoyer un questionnaire', 'Convertir en client',
-      'Relancer la cadence', 'Arrêter la cadence', 'Ne plus contacter', 'Archiver']) {
+      'Relancer le suivi', 'Arrêter le suivi', 'Ne plus contacter', 'Archiver']) {
       expect(within(menu).getByRole('menuitem', { name: nom })).toBeInTheDocument()
     }
     expect(menu).toHaveTextContent(/raccourcis/i)

@@ -267,6 +267,20 @@
 /* L5F-220 — la zone de note tient en une ligne : le champ, puis la dictée, la pièce jointe,
    « Journal d'appel » et « Noter ». Le champ grandit avec le texte ; trop étroit, les gestes
    passent dessous. La feuille du téléphone garde sa forme (14 et 29). */
+/* L'aide « @ » de la zone de note reste lue par les lecteurs d'écran (aria-describedby) ; dans la fiche elle ne prend
+   pas de ligne : la zone de note tient sur une ligne, à place fixe (maquette). */
+.lw-context-timeline .chatter-note-aide,
+.lw-note-feuille .chatter-note-aide {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  font-size: var(--t-12);
+}
 .lw-context-timeline .chatter-note-box {
   display: flex;
   flex-direction: row;
@@ -277,8 +291,12 @@
   padding: 6px 6px 6px 16px;
   border-radius: var(--r-tuile);
   background: var(--surface-3);
+  /* L5F-244 — contour à 3:1, en ombre rentrée pour ne rien déplacer. */
+  box-shadow: inset 0 0 0 1px var(--contour-champ);
 }
-.lw-context-timeline .chatter-note-box:focus-within { box-shadow: 0 0 0 2px var(--filet-fort); }
+.lw-context-timeline .chatter-note-box:focus-within {
+  box-shadow: inset 0 0 0 1px var(--contour-champ), 0 0 0 2px var(--filet-fort);
+}
 .lw-context-timeline .chatter-note-box textarea.chatter-note-input {
   flex: 1 1 180px;
   width: auto;

@@ -266,3 +266,13 @@ describe('ADRG12 — % de variante réglé par le droit parametres_modifier', ()
     await waitFor(() => expect(ventesApi.setVarianteConfig).toHaveBeenCalledWith('12'))
   })
 })
+
+describe('TP-39 variante : le résultat reste près du bouton', () => {
+  it('dit « Enregistré » après succès', async () => {
+    rendre()
+    const champ = await screen.findByLabelText('% de variation par défaut des variantes')
+    await waitFor(() => expect(champ).toHaveValue(20))
+    fireEvent.click(within(champ.parentElement).getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Enregistré')
+  })
+})

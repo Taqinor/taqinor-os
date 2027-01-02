@@ -12,6 +12,7 @@ vi.mock('../../api/crmApi', () => ({
   default: {
     logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
     updateLead: vi.fn(() => Promise.resolve({ data: {} })),
+    getLead: vi.fn(() => Promise.resolve({ data: {} })),
   },
 }))
 vi.mock('../../lib/toast', () => ({ toastSuccess: vi.fn(), toastError: vi.fn() }))
@@ -46,8 +47,11 @@ describe('CAD156 — l’heure promise a un champ, et atteint la touche', () => 
     fireEvent.click(screen.getByText('À rappeler'))
     fireEvent.click(screen.getByText('Demain'))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalled())
-    expect(Object.keys(crmApi.updateLead.mock.calls[0][1])).toEqual(['relance_date'])
+    // L5F-234 — date seule : elle part avec l'appel, en un envoi, sans heure.
+    await waitFor(() => expect(crmApi.logInteraction).toHaveBeenCalled())
+    expect(crmApi.logInteraction.mock.calls[0][1]).toMatchObject({ relance_date: expect.any(String) })
+    expect(crmApi.logInteraction.mock.calls[0][1]).not.toHaveProperty('relance_heure')
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
   })
 
   it('un refus du serveur sur l’heure s’affiche SOUS le champ, jamais un toast générique', async () => {

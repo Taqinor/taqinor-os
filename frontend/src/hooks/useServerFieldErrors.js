@@ -26,7 +26,7 @@ import { useCallback, useState } from 'react'
  * @returns {{
  *   errors: Record<string, string>,
  *   setErrors: (v: Record<string, string>) => void,
- *   setFromResponse: (data: unknown, opts?: { fallbackField?: string, fallback?: string }) => void,
+ *   setFromResponse: (data: unknown, opts?: { fallbackField?: string, fallback?: string, cumul?: boolean }) => void,
  *   clearField: (field: string) => void,
  *   clearAll: () => void,
  * }}
@@ -35,16 +35,23 @@ export function useServerFieldErrors() {
   const [errors, setErrors] = useState({})
 
   const setFromResponse = useCallback((data, opts = {}) => {
-    const { fallbackField = 'submit', fallback = 'Une erreur est survenue.' } = opts
+    const { fallbackField = 'submit', fallback = 'Une erreur est survenue.', cumul = false } = opts
+    // `cumul` (enregistrement au fil de la saisie) : ce refus ne porte que sur les champs qui viennent de partir,
+    // les erreurs des autres champs restent. Le message sans champ, lui, est remplacé.
+    const poser = (next) => setErrors(!cumul ? next : (prev) => {
+      const reste = { ...prev }
+      delete reste[fallbackField]
+      return { ...reste, ...next }
+    })
 
     // Réponse brute (chaîne, ou array non_field_errors) : aucun champ précis.
     if (data == null || typeof data !== 'object') {
-      setErrors({ [fallbackField]: typeof data === 'string' && data ? data : fallback })
+      poser({ [fallbackField]: typeof data === 'string' && data ? data : fallback })
       return
     }
     if (Array.isArray(data)) {
       const first = data.find((v) => typeof v === 'string')
-      setErrors({ [fallbackField]: first || fallback })
+      poser({ [fallbackField]: first || fallback })
       return
     }
 
@@ -69,7 +76,7 @@ export function useServerFieldErrors() {
       const nonField = Array.isArray(data.non_field_errors) ? data.non_field_errors[0] : data.non_field_errors
       next[fallbackField] = data.detail || nonField || fallback
     }
-    setErrors(next)
+    poser(next)
   }, [])
 
   const clearField = useCallback((field) => {

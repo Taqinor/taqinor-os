@@ -3,18 +3,19 @@
 // cadence puis ordre. Auto-suffisant (comme InitRelanceButton juste
 // au-dessus) : charge lui-même via `crmApi`, jamais un second appel réseau
 // pour les champs déjà posés sur le lead (`prochaine_touche_at` etc., MRY16).
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Check, SkipForward, Clock3, Ban, MapPin,
 } from 'lucide-react'
 import crmApi from '../../../../api/crmApi'
+import { lecturesApi } from '../lecturesFiche'
 import { Spinner, Badge } from '../../../../ui'
 import { formatDate } from '../../../../lib/format'
 import { fuseauMaroc, jourEcheanceSociete } from '../../../../lib/dateLocale'
 import { toastError } from '../../../../lib/toast'
 import RelanceEtapeRow from '../../relances/RelanceEtapeRow'
-import ToucheMessageDialog from '../../relances/ToucheMessageDialog'
+import { ToucheMessageDialogParesseux } from '../panneauxParesseux'
 import { traiterGesteTouche } from '../../relances/refusGeste'
 import { STATUT_VISITE_TONE, visitePassee, libelleFaiteParPlanification } from '../../relances/visiteGuidance'
 
@@ -89,6 +90,8 @@ function annulable(etape) {
  *   la cadence) pour forcer un rechargement — jamais un polling.
  * @param {boolean} [sansGestes]  la fiche porte déjà les gestes au panneau « Prochaine
  *   action » : la frise n'est alors que le plan (« Annuler » reste).
+ * @param {number|null} [dejaMontree]  l'étape à faire que le panneau « Prochaine action » montre :
+ *   la frise ne la redit pas.
  * @param {() => void} [onChanged]  MRY32 — appelé après Fait/Sauter/Reporter/
  *   WhatsApp sur une touche rendue ICI en mode compact (la prochaine à faire,
  *   ou toute touche en retard). Le parent (`SectionPipeline.jsx`) l'utilise
@@ -112,7 +115,7 @@ function annulable(etape) {
  */
 export default function CadenceFrise({
   leadId, reloadToken = 0, onChanged, sansGestes = false,
-  seulementActionnable = false, appelOuvert = false, onEtapes,
+  seulementActionnable = false, appelOuvert = false, onEtapes, dejaMontree = null,
 }) {
   const [loading, setLoading] = useState(true)
   // Décision fondateur du 24/09/2026 — le panneau d'appel doit rester ouvert
@@ -151,12 +154,7 @@ export default function CadenceFrise({
     if (!leadId) return undefined
     let active = true
     queueMicrotask(() => { if (active) { setLoading(true); setErreur(false) } })
-    // Garde défensive (même motif que `getLeadVisites` ci-dessous) : des
-    // suites existantes mockent `crmApi` sans `getRelanceEtapesLead`.
-    const requete = typeof crmApi.getRelanceEtapesLead === 'function'
-      ? crmApi.getRelanceEtapesLead(leadId)
-      : Promise.reject(new Error('getRelanceEtapesLead indisponible'))
-    requete
+    lecturesApi.etapes(leadId)
       .then((r) => {
         if (active) { leadLuOkRef.current = leadId; setEtapes(r.data?.results ?? []); setLeadLu(leadId) }
       })
@@ -192,17 +190,9 @@ export default function CadenceFrise({
   useEffect(() => {
     if (!leadId) return undefined
     let active = true
-    // VISCAD1 — appel INDÉPENDANT du fetch des touches ci-dessus : ni
-    // bloquant pour le rendu principal, ni fatal pour la frise. Garde
-    // défensive `typeof … === 'function'` : de nombreux tests existants
-    // (CadenceFrise.mry15, SectionPipeline.relance, LeadWorkspace…) mockent
-    // `crmApi` avec un sous-ensemble de méthodes qui ne connaît pas encore
-    // `getLeadVisites` — la frise doit continuer de fonctionner À L'IDENTIQUE
-    // pour eux (repli silencieux, comme un échec réseau).
-    const requete = typeof crmApi.getLeadVisites === 'function'
-      ? crmApi.getLeadVisites(leadId)
-      : Promise.reject(new Error('getLeadVisites indisponible'))
-    requete
+    // VISCAD1 — appel INDÉPENDANT des touches ci-dessus : ni bloquant, ni
+    // fatal pour la frise (repli silencieux sur une panne).
+    lecturesApi.visites(leadId)
       .then((r) => { if (active) setVisites(r.data?.visites ?? []) })
       .catch(() => { if (active) setVisites([]) })
     return () => { active = false }
@@ -244,11 +234,11 @@ export default function CadenceFrise({
   if (loading && leadLu !== leadId) return <Spinner className="size-3.5" />
   if (erreur && etapes.length === 0) {
     if (seulementActionnable) return null
-    return <p className="text-xs text-muted-foreground">Frise de cadence indisponible pour le moment.</p>
+    return <p className="text-xs text-muted-foreground">Suivi indisponible pour le moment.</p>
   }
   if (etapes.length === 0) {
     if (seulementActionnable) return null
-    return <p className="text-xs text-muted-foreground">Aucune cadence sur ce lead pour l'instant.</p>
+    return <p className="text-xs text-muted-foreground">Aucun suivi sur ce lead pour l'instant.</p>
   }
 
   // VISCAD1 — « la visite devient une étape du suivi commercial » : mêle les
@@ -308,6 +298,9 @@ export default function CadenceFrise({
   const visibles = seulementActionnable
     ? items.filter(estActionnable)
     : (montrerPassees ? items : items.filter((it) => !it.passee || annulableItem(it)))
+      // N° 9 — sa note, que le panneau ne dit pas, garde la ligne.
+      .filter((it) => !(it.kind === 'etape' && it.data.id === dejaMontree
+        && it.data.statut === 'a_faire' && !it.data.note))
 
   return (
     <>
@@ -326,11 +319,11 @@ export default function CadenceFrise({
           onClick={() => setMontrerPassees((v) => !v)}
         >
           {montrerPassees
-            ? 'Masquer les touches passées'
-            : `Afficher les ${passees.length} touche(s) passée(s)`}
+            ? 'Masquer les étapes passées'
+            : passees.length > 1 ? `Afficher les ${passees.length} étapes passées` : 'Afficher l’étape passée'}
         </button>
       )}
-      <ol className="flex flex-col gap-1" data-testid="cadence-frise" aria-label="Frise de cadence">
+      <ol className="flex flex-col gap-1" data-testid="cadence-frise" aria-label="Étapes du suivi">
         {visibles.map((item) => {
           // VISCAD1 — une visite technique : étape DISTINCTE de la frise
           // (icône différente, jamais d'actions Fait/Sauter/Reporter — ce
@@ -365,7 +358,7 @@ export default function CadenceFrise({
                         Visites (`/visites/:id`, `VisiteWizardPage` — même
                         route que `VisiteTab.jsx` dans cette même fiche lead),
                         jamais un second écran à inventer ici. */}
-                    <Link to={`/visites/${visite.id}`} className="font-medium text-primary underline">
+                    <Link to={`/visites/${visite.id}`} className="font-semibold text-primary underline">
                       Ouvrir le retour
                     </Link>
                   </span>
@@ -414,7 +407,7 @@ export default function CadenceFrise({
                 {/* T2-05 — planifier la visite = étape faite, pas une annulation. */}
                 {libelleFaiteParPlanification(etape) ? <span>{libelleFaiteParPlanification(etape)}</span> : (
                   <>
-                    {etape.statut === 'annulee' && <span>Annulée (moteur)</span>}
+                    {etape.statut === 'annulee' && <span>Annulée</span>}
                     {etape.note && <span className="text-muted-foreground">— {etape.note}</span>}
                   </>
                 )}
@@ -462,12 +455,15 @@ export default function CadenceFrise({
           )
         })}
       </ol>
-      <ToucheMessageDialog
-        etape={messageEtape}
-        open={!!messageEtape}
-        onOpenChange={(o) => { if (!o) setMessageEtape(null) }}
-        onSent={() => { setMessageEtape(null); onChanged?.() }}
-      />
+      {messageEtape && (
+        <Suspense fallback={null}>
+          <ToucheMessageDialogParesseux
+            etape={messageEtape} open
+            onOpenChange={(o) => { if (!o) setMessageEtape(null) }}
+            onSent={() => { setMessageEtape(null); onChanged?.() }}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

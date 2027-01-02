@@ -269,7 +269,7 @@ class SuiviClientTests(TestCase):
         Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=date.today() - timedelta(days=5))
         self.assertEqual(self._public().status_code, 200)  # PC5-01 : chantier non réceptionné
         Installation.objects.filter(pk=self.inst.pk).update(
-            statut=Installation.Statut.RECEPTIONNE, date_reception=date.today() - timedelta(days=5))
+            statut=Installation.Statut.CLOTURE, date_cloture=date.today() - timedelta(days=5))
         r = self._public()
         self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
         Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
@@ -1534,11 +1534,11 @@ class PhotosClientTests(TestCase):
             Intervention.objects.filter(pk=self.interv.pk).update(
                 lien_client_token=jeton, date_prevue=date.today() - timedelta(days=3))
             statut_avant = Installation.objects.get(pk=self.inst.pk).statut
-            Installation.objects.filter(pk=self.inst.pk).update(  # PC5-01 : réceptionné + grâce écoulée
-                statut=Installation.Statut.RECEPTIONNE, date_reception=date.today() - timedelta(days=3))
+            Installation.objects.filter(pk=self.inst.pk).update(  # PT-15 : dossier complet + grâce écoulée
+                statut=Installation.Statut.CLOTURE, date_cloture=date.today() - timedelta(days=3))
             r = APIClient().get(url)  # lien expiré
             self.assertEqual((r.status_code, r.json()), (404, neutre))
-            Installation.objects.filter(pk=self.inst.pk).update(statut=statut_avant, date_reception=None)
+            Installation.objects.filter(pk=self.inst.pk).update(statut=statut_avant, date_cloture=None)
             Intervention.objects.filter(pk=self.interv.pk).update(
                 date_prevue=self.jour_pose, annulee=True)
             r = APIClient().get(url)  # intervention annulée
@@ -1653,9 +1653,9 @@ class ContratLot3FormeTests(SimpleTestCase):
     CLES_BUREAU = CLES_CONFIRMATION_CLIENT | {
         'installation', 'par', 'proposee_le', 'tache', 'peut_confirmer'}
 
-    def test_lien_de_suivi_valide_pendant_toute_la_pose_puis_grace_apres_reception(self):
-        """PC5-01 — pose de 4 jours, lien du jour 1 lu le jour 3 : valide ;
-        chantier réceptionné : un jour de grâce depuis le DERNIER jour utile,
+    def test_lien_de_suivi_valide_pendant_toute_la_pose_puis_grace_apres_dossier_complet(self):
+        """PC5-01, PT-15 — pose de 4 jours, lien du jour 1 lu le jour 3 : valide ;
+        réceptionné : toujours ; dossier complet : un jour de grâce depuis le DERNIER jour utile,
         puis éteint. La durée de la grâce ne change pas."""
         from datetime import date, timedelta
         from types import SimpleNamespace
@@ -1665,8 +1665,10 @@ class ContratLot3FormeTests(SimpleTestCase):
         from .models import Installation, Intervention
         j1 = date(2026, 12, 20)
         poses = [j1 + timedelta(days=n) for n in range(4)]
-        chantier = SimpleNamespace(statut=Installation.Statut.EN_COURS, date_reception=None)
-        lien = SimpleNamespace(date_prevue=j1, installation=chantier,
+        chantier = SimpleNamespace(
+            statut=Installation.Statut.EN_COURS, date_reception=None, date_cloture=None,
+            regime_8221='non_concerne', dossier_statut='non_concerne', dossier_date_approbation=None)
+        lien = SimpleNamespace(date_prevue=j1, installation=chantier, lien_client_token='jeton',
                                statut='planifiee', Statut=Intervention.Statut)
         expire = Intervention.lien_client_expire.fget
         with mock.patch.object(lien_suivi, '_jours_de_pose', return_value=poses), \
@@ -1677,6 +1679,8 @@ class ContratLot3FormeTests(SimpleTestCase):
             self.assertIs(expire(lien), False)
             chantier.statut = Installation.Statut.RECEPTIONNE
             chantier.date_reception = j1 + timedelta(days=5)
+            self.assertIs(expire(lien), False)                      # dossier pas complet
+            chantier.statut = Installation.Statut.CLOTURE
             aujourd_hui.return_value = chantier.date_reception + timedelta(days=1)
             self.assertIs(expire(lien), False)                      # dans la grâce
             aujourd_hui.return_value = chantier.date_reception + timedelta(days=2)

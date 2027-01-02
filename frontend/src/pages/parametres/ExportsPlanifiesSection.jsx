@@ -185,7 +185,7 @@ export default function ExportsPlanifiesSection() {
                     <Badge tone="info">
                       {DESTINATIONS.find(([v]) => v === row.destination)?.[1] ?? row.destination}
                     </Badge>
-                    <div className="ml-auto flex items-center gap-1">
+                    <div className="ml-auto flex flex-wrap items-center gap-1">
                       {canManage && (
                         <Button type="button" size="sm"
                           variant={row.actif ? 'success' : 'secondary'}

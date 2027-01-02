@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SRC = readFileSync(join(HERE, 'GedNavigator.jsx'), 'utf8')
+const LIGNE = readFileSync(join(HERE, 'LigneDocument.jsx'), 'utf8')
 
 test('la liste des documents utilise le moteur DataTable, plus de <table class="data-table"> hex-legacy', () => {
   assert.match(SRC, /import \{ DataTable \} from '\.\.\/\.\.\/ui\/datatable'/)
@@ -26,7 +27,8 @@ test('le DOM riche testé est préservé via les échappatoires renderRow/render
   assert.match(SRC, /renderHeaderRow=/)
   assert.match(SRC, /renderRow=/)
   // Cases nommées + actions par ligne conservées (tests XGED14 / GED14 / GED16).
-  assert.match(SRC, /Sélectionner \$\{d\.nom\}/)
-  assert.match(SRC, /Aperçu de \$\{d\.nom\}/)
-  assert.match(SRC, /Extraire \$\{d\.nom\}/)
+  assert.match(LIGNE, /Sélectionner \$\{d\.nom\}/)
+  // DT-23 — une ligne = LigneDocument.jsx ; ses gestes = DocumentActions.jsx.
+  assert.match(SRC, /<LigneDocument key=\{d\.id\}/)
+  assert.match(LIGNE, /<DocumentActions doc=\{d\}/)
 })

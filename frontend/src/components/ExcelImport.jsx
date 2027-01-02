@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom'
 import importApi, { downloadBlob, filenameFromResponse } from '../api/importApi'
 import { useEstPermise } from '../features/stock/coque/contexteCoque'
 import { GROUPES_PLUS } from '../features/stock/vues'
+import { Dialog, DialogContent, DialogTitle } from '../ui/Dialog'
 
 const TARGET_LABEL = {
   leads: 'leads', clients: 'clients', products: 'produits',
@@ -165,16 +166,10 @@ export default function ExcelImport({ target, onClose, onDone }) {
     : MODES.filter((m) => m.value === 'creer')
 
   return (
-    <div
-      className="fixed inset-0 z-[var(--z-overlay)] flex items-center justify-center bg-black/45"
-      // AERR75 — pendant un import, un clic sur le fond ne ferme pas (résultat jamais vu).
-      onClick={busy ? undefined : onClose}
-    >
-      <div
-        className="max-h-[85vh] w-full max-w-[640px] overflow-y-auto rounded-xl bg-card p-6"
-        onClick={e => e.stopPropagation()}
-      >
-        <h3 className="mt-0">Importer des {TARGET_LABEL[target] ?? target} (CSV / Excel)</h3>
+    // AERR75 — pendant un import, ni Échap ni un clic sur le fond ne ferment (résultat jamais vu).
+    <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose?.() }}>
+      <DialogContent className="block max-h-[85vh] max-w-[640px] p-6" aria-describedby={undefined}>
+        <DialogTitle className="mb-3 pe-8">Importer des {TARGET_LABEL[target] ?? target} (CSV / Excel)</DialogTitle>
         <p className="text-[13px] text-muted-foreground">
           Choisissez un fichier .csv ou .xlsx. Un aperçu des 10 premières lignes
           s'affiche avant l'import.
@@ -244,7 +239,12 @@ export default function ExcelImport({ target, onClose, onDone }) {
           </label>
         )}
 
-        <input type="file" accept=".csv,.xlsx" className="mt-3" onChange={onPick} disabled={busy} />
+        {/* Le bouton natif parle la langue du navigateur (« Choose File ») : le nôtre le remplace. */}
+        <label className={`btn btn-outline mt-3 focus-within:ring-2 focus-within:ring-ring${busy ? ' pointer-events-none opacity-60' : ''}`}>
+          {file ? 'Changer de fichier' : 'Choisir un fichier'}
+          <input type="file" accept=".csv,.xlsx" className="sr-only" onChange={onPick} disabled={busy} />
+        </label>
+        {file && <span className="ms-2 text-[13px]">{file.name}</span>}
 
         {err && <div className="form-error-box mt-3">{err}</div>}
         {busy && <p className="gen-hint">⏳ Traitement…</p>}
@@ -428,7 +428,7 @@ export default function ExcelImport({ target, onClose, onDone }) {
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

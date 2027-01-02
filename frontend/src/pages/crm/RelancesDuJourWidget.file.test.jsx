@@ -46,8 +46,9 @@ vi.mock('../../api/crmApi', () => ({
 }))
 // La vraie fiche a ses propres suites : ici, sa croix et un geste qui vient d'écrire.
 vi.mock('../../features/crm/workspace/LeadWorkspace', () => ({
-  default: ({ lead, variant, onClose, onSaved }) => (
-    <div data-testid="vraie-fiche" data-lead={lead.id} data-variant={variant}>
+  default: ({ lead, variant, onClose, onSaved, leadsQueue, onNavigateLead, fileSuivi }) => (
+    <div data-testid="vraie-fiche" data-lead={lead.id} data-variant={variant} data-file={fileSuivi ? (leadsQueue ?? []).map((l) => l.id).join() : ''}>
+      <button type="button" onClick={() => onNavigateLead(leadsQueue[leadsQueue.findIndex((l) => l.id === lead.id) + 1])}>Fiche suivante de la file</button>
       <button type="button" onClick={onClose}>Fermer la vraie fiche</button>
       <button type="button" onClick={() => onSaved(undefined, lead.id)}>Écrire dans la fiche</button>
     </div>
@@ -1294,6 +1295,38 @@ describe('L5S-158/159 — la fiche à côté de la file', () => {
       expect(filtreRadio('Messages (1)')).toHaveAttribute('aria-pressed', 'true')
       expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(lectures)
     })
+
+  // L5F-269 — trois étapes servies (APPEL, MESSAGE, TACHE) : la fiche reçoit LEUR ordre, celui des lignes affichées.
+  const fileRecue = () => screen.getByTestId('vraie-fiche').dataset.file.split(',').filter(Boolean).map(Number)
+  it('L5F-269 trois étapes : la fiche ouverte sur la deuxième ligne est la 2e de 3, et « suivant » ouvre la troisième', async () => {
+    await monterAvecFiche()
+    const lignes = [...document.querySelectorAll('[data-ligne]')].map((l) => [APPEL, MESSAGE, TACHE].find((e) => String(e.id) === l.dataset.ligne))
+    expect(lignes.map((e) => e.id).sort()).toEqual([APPEL.id, MESSAGE.id, TACHE.id].sort())
+    fireEvent.click(lien(lignes[1]))
+    await screen.findByTestId('vraie-fiche')
+    expect(fileRecue()).toEqual(lignes.map((e) => e.lead))
+    expect(`${fileRecue().indexOf(lignes[1].lead) + 1} sur ${fileRecue().length}`).toBe('2 sur 3')
+    fireEvent.click(screen.getByRole('button', { name: 'Fiche suivante de la file' }))
+    await waitFor(() => expect(adresse()).toBe(`?vu=oui&lead=${lignes[2].lead}&file=suivi&etape=${lignes[2].id}`))
+    await waitFor(() => expect(screen.getByTestId('vraie-fiche')).toHaveAttribute('data-lead', String(lignes[2].lead)))
+  })
+
+  it.each([
+    ['en échec', () => crmApi.getRelanceEtapesDues.mockRejectedValue(new Error('panne'))],
+    ['absente', () => crmApi.getRelanceEtapesDues.mockImplementation(() => new Promise(() => {}))],
+  ])('L5F-269 file du suivi %s : la fiche du lien s’ouvre, sans file (donc sans flèches)', async (_cas, preparer) => {
+    preparer()
+    mockMatchMedia((q) => q.includes('min-width'))
+    render(
+      <MemoryRouter initialEntries={[`/crm/cockpit?lead=${APPEL.lead}&file=suivi&etape=${APPEL.id}`]}>
+        <RelancesDuJourWidget habiller={({ carte, lignes, entiere, ouvrirMessage, relireLead }) => (
+          <DispositionSuivi file={carte} lignes={lignes} entiere={entiere} onOuvrirMessage={ouvrirMessage} onFicheModifiee={relireLead} />
+        )} />
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('vraie-fiche')
+    expect(fileRecue()).toEqual([])
+  })
 
   it('L5S-158 un lien direct ouvre la fiche ; la fermer retire l’adresse sans quitter l’écran', async () => {
     await monterAvecFiche([`/crm/cockpit?lead=${APPEL.lead}&file=suivi&etape=${APPEL.id}`])

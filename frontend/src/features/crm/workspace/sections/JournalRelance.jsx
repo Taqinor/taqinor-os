@@ -33,14 +33,14 @@ import { fuseauMaroc } from '../../../../lib/dateLocale'
 // Icône + libellé par NATURE de ligne (les clés sont celles du serveur —
 // `selectors.JOURNAL_TYPES` — jamais un vocabulaire inventé ici).
 const TYPE_RENDER = {
-  touche_faite: { Icon: Check, label: 'Touche faite' },
-  touche_sautee: { Icon: SkipForward, label: 'Touche sautée' },
-  touche_annulee: { Icon: Ban, label: 'Touche retirée du plan' },
+  touche_faite: { Icon: Check, label: 'Étape faite' },
+  touche_sautee: { Icon: SkipForward, label: 'Étape sautée' },
+  touche_annulee: { Icon: Ban, label: 'Étape retirée du plan' },
   annulation: { Icon: Activity, label: 'Annulation' },
   message_ouvert: { Icon: MessageCircle, label: 'Message ouvert' },
   rappel_reporte: { Icon: Clock3, label: 'Rappel reporté' },
-  cadence_demarree: { Icon: Sparkles, label: 'Cadence démarrée' },
-  cadence_arretee: { Icon: XCircle, label: 'Cadence arrêtée' },
+  cadence_demarree: { Icon: Sparkles, label: 'Suivi démarré' },
+  cadence_arretee: { Icon: XCircle, label: 'Suivi arrêté' },
   filet_pose: { Icon: StickyNote, label: 'Étape posée' },
   devis_suivi: { Icon: Send, label: 'Devis envoyé' },
   etape_funnel: { Icon: TrendingUp, label: 'Étape du lead' },

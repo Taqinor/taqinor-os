@@ -307,16 +307,19 @@ def restaurateur_calepinage(element):
 
 
 def restaurateur_piece_jointe(element):
-    """ACAL148 — restaurateur d'une pièce jointe mise à la corbeille (fichier
-    météo retiré/remplacé). Comme ``restaurateur_calepinage`` il ne modifie
-    RIEN : l'état « retirée » est porté par l'entrée de corbeille ACTIVE
-    (``simulation.lire_piece_meteo`` l'exclut) ; fermer l'entrée suffit à
-    rendre la pièce de nouveau retenue."""
+    """ACAL148 — restaurateur d'une pièce jointe mise à la corbeille.
+
+    Fichier météo retiré ou remplacé : l'état « retirée » est porté par l'entrée
+    de corbeille ACTIVE (``simulation.lire_piece_meteo`` l'exclut) ; fermer
+    l'entrée suffit. Pièce d'un lead ou d'un client (DT-08) : la ligne elle-même
+    est masquée (``is_deleted``), elle est remise sur sa fiche ici."""
     from apps.records.models import Attachment
 
     from ..models import Calepinage
 
-    piece = Attachment.objects.filter(pk=element.object_id).first()
+    piece = Attachment.all_objects.filter(pk=element.object_id).first()
+    if piece is not None:
+        piece.restore()  # sans effet sur une pièce jamais masquée (météo)
     # ACAL375 — lève le marqueur « retiré » d'une pièce météo restaurée.
     if piece is not None and (piece.file_key or '').startswith('meteo/'):
         cal = Calepinage.objects.filter(

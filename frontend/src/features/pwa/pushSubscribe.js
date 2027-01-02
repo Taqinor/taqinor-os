@@ -51,6 +51,37 @@ function urlBase64ToUint8Array(base64String) {
   return output
 }
 
+async function connuDuServeur(endpoint) {
+  try {
+    return (await notificationsApi.etatCanaux(endpoint)).data.appareil_connu !== false
+  } catch (err) {
+    console.warn('pushSubscribe.connuDuServeur : état illisible', err)
+    return true
+  }
+}
+
+/* NT-29 — ce que CET appareil reçoit vraiment, et ce que le serveur dit des
+ * autres canaux. `push` vaut :
+ *   'impossible' | 'bloque' (refusé dans le navigateur) | 'serveur' (pas de clé)
+ *   'actif' | 'perdu' (autorisé, mais plus rien n'arrive) | 'inactif'. */
+export async function lireCanaux(userId = utilisateurCourant) {
+  await reabonnement
+  let abonnement = null
+  const possible = pushSupported()
+  if (possible) {
+    const reg = await navigator.serviceWorker.getRegistration()
+    abonnement = reg ? await reg.pushManager.getSubscription() : null
+  }
+  const { data } = await notificationsApi.etatCanaux(abonnement?.endpoint || '')
+  let push = 'inactif'
+  if (!possible) push = 'impossible'
+  else if (Notification.permission === 'denied') push = 'bloque'
+  else if (!data.push_configure) push = 'serveur'
+  else if (abonnement && data.appareil_connu) push = 'actif'
+  else if (Notification.permission === 'granted' && !lireRefus().includes(String(userId))) push = 'perdu'
+  return { ...data, push }
+}
+
 /* S'abonne au push sur CET appareil. Renvoie un objet de statut :
  *   { ok: true }                          → abonné et enregistré côté serveur
  *   { ok: false, reason: 'unsupported' }  → navigateur sans support push
@@ -90,6 +121,12 @@ export async function subscribeToPush() {
     // push n'est jamais livré (bug WebKit). Best-effort, borné dans le temps.
     await waitForController()
     let subscription = await reg.pushManager.getSubscription()
+    // NT-29 — un abonnement que le serveur a oublié est mort (le service de
+    // push l'a rejeté) : le renvoyer tel quel ne le ranimerait pas.
+    if (subscription && !(await connuDuServeur(subscription.endpoint))) {
+      await subscription.unsubscribe()
+      subscription = null
+    }
     if (!subscription) {
       subscription = await reg.pushManager.subscribe({
         userVisibleOnly: true,
@@ -125,6 +162,8 @@ const dejaTente = new Set()
 // Utilisateur connecté sur cette page (posé par `reabonnerPushSiAutorise`,
 // appelé par le shell à la connexion) : le réglage manuel s'y rattache.
 let utilisateurCourant = null
+// Le réabonnement de l'ouverture, pour ne pas dire « perdu » pendant qu'il court.
+let reabonnement = Promise.resolve()
 
 function lireRefus() {
   try {
@@ -166,7 +205,9 @@ export async function reabonnerPushSiAutorise(userId) {
     await unsubscribeFromPush()
     return { ok: false, reason: 'refus' }
   }
-  return subscribeToPush()
+  const res = subscribeToPush()
+  reabonnement = res
+  return res
 }
 
 /* Tests uniquement : oublie les tentatives de la page. */

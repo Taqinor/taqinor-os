@@ -112,6 +112,8 @@ let proprietaireAttendu = null
 export function definirProprietaire(userId) {
   proprietaireAttendu = Number.isInteger(userId) ? userId : null
 }
+// ATCH11 — à la déconnexion, le compte qui part est oublié (un geste fait hors coquille ne l'envoie plus)
+if (typeof window !== 'undefined') window.addEventListener('taqinor:auth-logout', () => definirProprietaire(null))
 
 /** Une clé d'idempotence neuve (UUID v4). */
 export function nouvelleCle() {
@@ -127,17 +129,19 @@ export const ENTETE_CARTE_ASSISTANT = 'X-Taqinor-Carte-Assistant'
  *  global (voir `appeler`). */
 const sousLeChamp = (options) => (options?.erreurSousLeChamp ? { erreurSousLeChamp: true } : undefined)
 
-/** R3-025 — `{ suppressErrorToast: true }` d'un appelant qui DIT déjà l'échec d'une lecture à l'écran (Aujourd'hui :
- *  le bandeau « Pas à jour · Réessayer », la liste gardée) : le toast global de l'ERP ne le redit pas. Une lecture
- *  seulement ; une écriture garde le pont (ou `erreurSousLeChamp` pour un refus au champ). */
+/** R3-025 — `{ suppressErrorToast: true }` d'un appelant qui DIT lui-même l'échec : le toast global de l'ERP ne le
+ *  redit pas. Lectures (bandeau « Pas à jour ») et, TT-58, les écritures gardées hors ligne (coche, ajout). */
 const silencieux = (options) => (options?.suppressErrorToast ? { suppressErrorToast: true } : {})
+
+/** TT-59 — lectures dont TOUS les écrans disent la panne (« Pas à jour »), ou de fond (pastille, « vu ») : toujours muettes. */
+const MUET = { suppressErrorToast: true }
 
 const avecCle = (options = {}) => {
   const { cle, carteAssistant } = options ?? {}
   const headers = {}
   if (cle !== null) headers['Idempotency-Key'] = cle || nouvelleCle()
   if (carteAssistant) headers[ENTETE_CARTE_ASSISTANT] = '1'
-  const config = { ...(Object.keys(headers).length > 0 ? { headers } : {}), ...sousLeChamp(options) }
+  const config = { ...(Object.keys(headers).length > 0 ? { headers } : {}), ...sousLeChamp(options), ...silencieux(options) }
   return Object.keys(config).length > 0 ? config : undefined
 }
 
@@ -192,8 +196,8 @@ export const estAutreCompte = (err) => classerErreur(err).code === 'autre_compte
 
 export const lireAujourdhui = (params, options) => api.get('/taches/aujourdhui/', { params, ...silencieux(options) })
 export const lireAilleurs = () => api.get('/taches/aujourdhui/ailleurs/')
-export const lireBadge = () => api.get('/taches/badge/')
-export const marquerVu = (corps) => api.post('/taches/vu/', corps ?? {})
+export const lireBadge = () => api.get('/taches/badge/', MUET)
+export const marquerVu = (corps) => api.post('/taches/vu/', corps ?? {}, MUET)
 export const proposerJournee = (params) => api.get('/taches/journee/proposition/', { params })
 export const lirePriorites = (params) => api.get('/taches/journee/priorites/', { params })
 export const lirePoint = () => api.get('/taches/journee/point/')
@@ -206,15 +210,15 @@ export const alleger = (corps, options) => api.post('/taches/journee/alleger/', 
 // sans toast ; sans l'option, le pont dit le `detail` du serveur.
 export const lireCloture = (params, options) => api.get('/taches/journee/cloture/', { params, ...sousLeChamp(options) })
 export const cloturerJournee = (corps, options) => api.post('/taches/journee/cloturer/', corps, avecCle(options))
-export const lireAgenda = (params) => api.get('/taches/agenda/', { params })
-export const rechercher = (params) => api.get('/taches/recherche/', { params })
+export const lireAgenda = (params) => api.get('/taches/agenda/', { params, ...MUET })
+export const rechercher = (params, options) => api.get('/taches/recherche/', { params, ...silencieux(options) })
 
 // ── 3.2 Saisie, À trier, tâches ───────────────────────────────────────────────
 
 export const saisieRapide = (corps, options) =>
   api.post('/taches/saisie-rapide/', avecProprietaire(corps, options), avecCle(options))
 export const capturer = (corps, jeton) => api.post('/taches/capture/', corps, bearer(jeton))
-export const listerTaches = (params) => api.get('/taches/taches/', { params })
+export const listerTaches = (params, options) => api.get('/taches/taches/', { params, ...silencieux(options) })
 export const creerTache = (corps, options) => api.post('/taches/taches/', corps, avecCle(options))
 export const lireTache = (id) => api.get(`/taches/taches/${id}/`)
 export const modifierTache = (id, corps, options) =>
@@ -222,9 +226,10 @@ export const modifierTache = (id, corps, options) =>
   api.patch(`/taches/taches/${id}/`, corps, ...[sousLeChamp(options)].filter(Boolean))
 export const supprimerTache = (id) => api.delete(`/taches/taches/${id}/`)
 export const planifierTache = (id, corps, options) =>
-  api.post(`/taches/taches/${id}/planifier/`, avecProprietaire(corps, options))
-export const terminerTache = (id, corps, options) =>
-  api.post(`/taches/taches/${id}/terminer/`, avecProprietaire(corps, options))
+  api.post(`/taches/taches/${id}/planifier/`, avecProprietaire(corps, options), avecCle(options))
+export const terminerTache = (id, corps, options) => (options?.suppressErrorToast
+  ? api.post(`/taches/taches/${id}/terminer/`, avecProprietaire(corps, options), MUET)
+  : api.post(`/taches/taches/${id}/terminer/`, avecProprietaire(corps, options)))
 export const rouvrirTache = (id) => api.post(`/taches/taches/${id}/rouvrir/`, {})
 export const trancherTache = (id, corps) => api.post(`/taches/taches/${id}/trancher/`, corps)
 export const sauterTache = (id) => api.post(`/taches/taches/${id}/sauter/`, {})
@@ -263,13 +268,13 @@ export const supprimerVue = (id) => api.delete(`/taches/vues/${id}/`)
 export const listerSupprimees = () => api.get('/taches/supprimees/')
 export const listerGestes = () => api.get('/taches/gestes/')
 export const annulerGeste = (id) => api.post(`/taches/gestes/${id}/annuler/`, {})
-export const listerSuggestions = () => api.get('/taches/suggestions/')
+export const listerSuggestions = (options) => api.get('/taches/suggestions/', options?.suppressErrorToast ? MUET : undefined)
 export const accepterSuggestion = (id, corps) => api.post(`/taches/suggestions/${id}/accepter/`, corps ?? {})
 export const refuserSuggestion = (id) => api.post(`/taches/suggestions/${id}/refuser/`, {})
 
 // ── 3.3 Projets, revue, modèles ───────────────────────────────────────────────
 
-export const listerProjets = (params) => api.get('/taches/projets/', { params })
+export const listerProjets = (params, options) => api.get('/taches/projets/', { params, ...silencieux(options) })
 export const creerProjet = (corps, options) => api.post('/taches/projets/', corps, avecCle(options))
 export const lireProjet = (id) => api.get(`/taches/projets/${id}/`)
 export const modifierProjet = (id, corps, options) =>
@@ -278,7 +283,7 @@ export const modifierProjet = (id, corps, options) =>
 export const supprimerProjet = (id) => api.delete(`/taches/projets/${id}/`)
 export const reordonnerProjet = (id, corps) => api.post(`/taches/projets/${id}/reordonner/`, corps)
 export const trierProjetsParPriorite = () => api.post('/taches/projets/trier-par-priorite/', {})
-export const lireVueProjet = (id, params) => api.get(`/taches/projets/${id}/vue/`, { params })
+export const lireVueProjet = (id, params, options) => api.get(`/taches/projets/${id}/vue/`, { params, ...silencieux(options) })
 export const apercuPlanification = (id, corps) => api.post(`/taches/projets/${id}/planification/apercu/`, corps)
 export const planifierProjet = (id, corps, options) =>
   api.post(`/taches/projets/${id}/planification/`, corps, avecCle(options))
@@ -311,12 +316,12 @@ export const deciderRevue = (projetId, corps, options) =>
 
 // ── 3.4 Rythme, réglages, iPhone, données ─────────────────────────────────────
 
-export const lireRythme = () => api.get('/taches/rythme/')
+export const lireRythme = () => api.get('/taches/rythme/', MUET)
 export const poserMode = (corps) => api.post('/taches/rythme/', corps)
 export const repondreProposition = (id, corps) => api.post(`/taches/rythme/propositions/${id}/repondre/`, corps)
 export const poserPreference = (corps) => api.post('/taches/preferences/', corps)
 export const retirerPreference = (cle) => api.delete(`/taches/preferences/${encodeURIComponent(cle)}/`)
-export const lireReglages = () => api.get('/taches/reglages/')
+export const lireReglages = () => api.get('/taches/reglages/', MUET)
 export const modifierReglages = (corps) => api.patch('/taches/reglages/', corps)
 export const lireReglagesSociete = () => api.get('/taches/reglages-societe/')
 export const modifierReglagesSociete = (corps) => api.patch('/taches/reglages-societe/', corps)
@@ -329,7 +334,7 @@ export const lireFlux = (jeton) => api.get(`/taches/flux/${jeton}.ics`, { respon
 export const lireEnteteCoach = () => api.get('/taches/coach/entete/')
 export const exporterMesDonnees = () => api.get('/taches/mes-donnees/')
 export const toutEffacer = (corps) => api.post('/taches/tout-effacer/', corps)
-export const listerAgendasExternes = () => api.get('/taches/agendas-externes/')
+export const listerAgendasExternes = () => api.get('/taches/agendas-externes/', MUET)
 export const ajouterAgendaExterne = (corps, options) => api.post('/taches/agendas-externes/', corps, avecCle(options))
 export const modifierAgendaExterne = (id, corps, options) =>
   // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
@@ -339,12 +344,12 @@ export const rafraichirAgendaExterne = (id) => api.post(`/taches/agendas-externe
 
 // ── Listes paginées lues en entier (`StandardPagination`, 50 : api.md §0) ─────
 
-const toutesLesPages = (lire, params) =>
+const toutesLesPages = (lire, params, options) =>
   fetchAllPages((page, { page_size: pageSize } = {}) =>
-    lire({ ...(params ?? {}), page, page_size: pageSize }).then((r) => r.data))
+    lire({ ...(params ?? {}), page, page_size: pageSize }, options).then((r) => r.data))
     .then((lignes) => (Array.isArray(lignes) ? lignes : (lignes?.results ?? [])))
 
-export const listerToutesLesTaches = (params) => toutesLesPages(listerTaches, params)
-export const listerTousLesProjets = (params) => toutesLesPages(listerProjets, params)
+export const listerToutesLesTaches = (params, options) => toutesLesPages(listerTaches, params, options)
+export const listerTousLesProjets = (params, options) => toutesLesPages(listerProjets, params, options)
 export const listerToutesLesEtiquettes = (params) => toutesLesPages(listerEtiquettes, params)
 export const listerTousLesModeles = (params) => toutesLesPages(listerModeles, params)

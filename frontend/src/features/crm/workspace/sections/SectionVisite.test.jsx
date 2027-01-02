@@ -67,6 +67,13 @@ describe('VISCAD5 SectionVisite', () => {
     expect(screen.getByText(/Toiture terrasse, orientation sud confirmée\./)).toBeInTheDocument()
   })
 
+  it('les champs saisis à la main ont un titre en clair, sans « repli »', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
+    render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
+    expect(await screen.findByText('Saisie à la main')).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('repli')
+  })
+
   it('aucune visite : message honnête, jamais une liste vide muette', async () => {
     crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
     render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)

@@ -1230,6 +1230,15 @@ describe('LeadsPage — « Nouveau lead » : la saisie courte d\'abord', () => {
     retirer.mockRestore()
   })
 
+  it('L5F-218 : la liste garde son ordre pour les flèches de la fiche en pleine page', async () => {
+    sessionStorage.clear()
+    monter()
+    await attendreCarte('Alpha')
+    const { lireFileLeads } = await import('../../../features/crm/fileLeads')
+    await waitFor(() => expect(lireFileLeads(LEADS[0].id)?.leads.map((l) => l.id)).toEqual(expect.arrayContaining(LEADS.map((l) => l.id))))
+    expect(lireFileLeads(987654)).toBeNull()
+  })
+
   it('L5F-185 : « Ouvrir » sur un doublon ferme la saisie et ouvre la fiche trouvée', async () => {
     crmApi.checkDuplicates.mockResolvedValue({ data: [{ id: 2, nom: 'Bravo' }] })
     // Les voisins préchargés restent 60 s en mémoire d'un test à l'autre : un cas précédent y a

@@ -11,7 +11,6 @@ import {
   RAISON_WHATSAPP_OPPOSE,
   isStageMoveBackward,
   isPerdu,
-  isSortieSigne,
   tagList,
   tagColor,
   COLD_STAGE,
@@ -172,9 +171,6 @@ function StadeEnPlace({
         onSave={async (v) => {
           const enArriere = isStageMoveBackward(lead.stage, v)
           if (enArriere && !(await confirmerRecul(lead, v))) return
-          // Décision fondateur 08/10/2026 — Signé → Froid dés-accepte aussi.
-          if (!enArriere && isSortieSigne(lead.stage, v)
-              && !(await confirmerRecul(lead, v))) return
           // ACVI9 — le Froid exige une raison : demandée avant le PATCH.
           // L5F-308 — et l'écriture part du dialogue : le refus reste sous la raison.
           if (v === COLD_STAGE) {

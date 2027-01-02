@@ -41,8 +41,15 @@ class NotificationSerializer(serializers.ModelSerializer):
     # vide si non classée (comportement historique).
     reason_label = serializers.CharField(
         source='get_reason_display', read_only=True, default='')
+    # NT-08/NT-09 — la page qui s'ouvre vraiment (``liens.lien_a_ouvrir``).
+    link = serializers.SerializerMethodField()
     # ENF8 — ``reason`` vaut '' quand non classée : pas une valeur d'énum.
     reason = serializers.CharField(read_only=True)
+    # NT-11 — la personne qui a fait le geste, pour son avatar.
+    auteur_nom = serializers.SerializerMethodField()
+    # NT-21 — à citer pour lui répondre depuis la cloche.
+    auteur_compte = serializers.CharField(
+        source='auteur.username', read_only=True, default='')
 
     class Meta:
         model = Notification
@@ -51,12 +58,28 @@ class NotificationSerializer(serializers.ModelSerializer):
             'id', 'event_type', 'event_label', 'title', 'body', 'link',
             'read', 'read_at', 'created_at',
             'severity', 'category', 'is_action', 'reason', 'reason_label',
+            'objet', 'phrase', 'auteur_nom', 'auteur_compte',
+            'occurrences', 'retenue_le', 'rappels',
         ]
         read_only_fields = [
             'id', 'event_type', 'event_label', 'title', 'body', 'link',
             'read_at', 'created_at', 'severity', 'category', 'is_action',
-            'reason', 'reason_label',
+            'reason', 'reason_label', 'objet', 'phrase', 'auteur_nom', 'auteur_compte',
+            'occurrences', 'retenue_le', 'rappels',
         ]
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_auteur_nom(self, obj):
+        return obj.auteur.get_full_name() or obj.auteur.username \
+            if obj.auteur_id else ''
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_link(self, obj):
+        from .liens import lien_a_ouvrir
+        request = self.context.get('request')
+        return lien_a_ouvrir(
+            getattr(request, 'user', None) or obj.recipient,
+            obj.event_type, obj.link)
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_severity(self, obj):
@@ -72,6 +95,13 @@ class NotificationSerializer(serializers.ModelSerializer):
     def get_is_action(self, obj):
         from . import severity as severity_module
         return severity_module.is_action(obj.event_type)
+
+
+class EncoreDuesSerializer(serializers.Serializer):
+    """NT-22 — les notifications qu'un appareil affiche."""
+    ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1, max_value=2147483647),
+        max_length=200)
 
 
 class NotificationPreferenceSerializer(ChampsStrictsSansDecimalMixin, serializers.ModelSerializer):

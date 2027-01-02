@@ -11,6 +11,7 @@ import { STAGE_LABELS } from '../../../features/crm/stages'
 import { nomLead } from '../../../features/crm/stages'
 import {
   Button, Spinner, Checkbox, RadioGroup, RadioGroupItem, Badge, EmptyState,
+  Dialog, DialogContent, DialogTitle,
 } from '../../../ui'
 
 // Libellé FR de la clé de rapprochement (POURQUOI le groupe existe).
@@ -178,15 +179,15 @@ export default function DoublonsPanel({ onClose, onAnyMerge }) {
     setError(null)
     crmApi.getDoublons(includeArchived ? { archived: 1 } : {})
       .then(r => { if (!cancelled) setClusters(r.data) })
-      .catch(() => { if (!cancelled) setError('Impossible de charger les doublons.') })
+      .catch(() => { if (!cancelled) setError('La recherche de doublons n\'a pas abouti.') })
     return () => { cancelled = true }
   }, [includeArchived, reloadKey])
 
   return (
-    <div className="dbl-overlay" onClick={onClose}>
-      <div className="dbl-panel" onClick={e => e.stopPropagation()}>
+    <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogContent className="dbl-panel max-w-none gap-0 p-0" showClose={false} aria-describedby={undefined}>
         <div className="dbl-header">
-          <h3>🔀 Doublons{clusters ? ` (${clusters.length} groupe${clusters.length > 1 ? 's' : ''})` : ''}</h3>
+          <DialogTitle>🔀 Doublons{clusters ? ` (${clusters.length} groupe${clusters.length > 1 ? 's' : ''})` : ''}</DialogTitle>
           <label className="dbl-arch-toggle">
             <Checkbox
               checked={includeArchived}
@@ -194,14 +195,19 @@ export default function DoublonsPanel({ onClose, onAnyMerge }) {
             />
             Inclure les archivés
           </label>
-          <button type="button" className="modal-close" onClick={onClose}>✕</button>
+          <button type="button" className="modal-close" aria-label="Fermer" onClick={onClose}>✕</button>
         </div>
 
         <div className="dbl-body">
-          {error && <div className="form-error-box">{error}</div>}
+          {error && (
+            <div className="form-error-box" role="alert">
+              {error}{' '}
+              <Button type="button" size="sm" variant="outline" onClick={reload}>Réessayer</Button>
+            </div>
+          )}
           {!clusters && !error && (
             <div className="dbl-loading">
-              <Spinner /> Analyse des leads…
+              <Spinner /> Comparaison de toutes les fiches… cela peut prendre une vingtaine de secondes.
             </div>
           )}
           {clusters && clusters.length === 0 && (
@@ -220,7 +226,7 @@ export default function DoublonsPanel({ onClose, onAnyMerge }) {
             />
           ))}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

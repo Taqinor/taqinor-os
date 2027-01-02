@@ -193,7 +193,7 @@ describe("AERR117 — onAction('relance-arreter') : boîte maison, aucun window.
     crmApi.arreterCadence = vi.fn(() => Promise.resolve({ data: {} }))
     renderEdit()
     fireEvent.click(screen.getByText('relance-arreter'))
-    const champ = await screen.findByLabelText("Motif d'arrêt de la cadence")
+    const champ = await screen.findByLabelText("Motif d'arrêt du suivi")
     fireEvent.change(champ, { target: { value: 'Client injoignable' } })
     fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
     await waitFor(() => expect(crmApi.arreterCadence).toHaveBeenCalledWith(1, { motif: 'Client injoignable' }))

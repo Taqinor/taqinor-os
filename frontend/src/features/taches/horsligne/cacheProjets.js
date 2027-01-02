@@ -1,5 +1,6 @@
 /* ============================================================================
-   R2-070 — Cache de lecture des écrans PROJETS, PAR COMPTE : clé `taches:projets:<user_id>:<clé>` (`liste` pour la
+   R2-070 — Cache de lecture des écrans PROJETS, PAR COMPTE et PAR SOCIÉTÉ : clé
+   `taches:projets:<user_id>:<societe_id>:<clé>` (`liste` pour la
    liste des projets, `projet-<id>` pour la vue d'un projet). Même mécanisme que `cacheJournee.js` (qu'il ne modifie
    pas) : le dernier état LU du serveur sert hors ligne, au lieu d'un faux « Aucun projet » ; vidé à
    `taqinor:auth-logout` (poste partagé) ; le stockage est un confort — refusé ou plein, on lit « rien » et on continue.
@@ -9,7 +10,7 @@
 export const PREFIXE_CACHE_PROJETS = 'taches:projets:'
 const EVENEMENT_DECONNEXION = 'taqinor:auth-logout'
 
-export const cleCacheProjets = (userId, cle) => `${PREFIXE_CACHE_PROJETS}${userId}:${cle}`
+export const cleCacheProjets = (userId, societeId, cle) => `${PREFIXE_CACHE_PROJETS}${userId}:${societeId}:${cle}`
 
 function stockage() {
   try {
@@ -20,11 +21,11 @@ function stockage() {
 }
 
 /** Garde ce qui vient d'être lu pour ce compte. `true` si le stockage l'a pris. */
-export function ecrireProjetsCache(userId, cle, donnees, maintenant = new Date()) {
+export function ecrireProjetsCache(userId, societeId, cle, donnees, maintenant = new Date()) {
   const magasin = stockage()
   if (!magasin || !Number.isInteger(userId)) return false
   try {
-    magasin.setItem(cleCacheProjets(userId, cle), JSON.stringify({ ecrit_a: maintenant.toISOString(), donnees }))
+    magasin.setItem(cleCacheProjets(userId, societeId, cle), JSON.stringify({ ecrit_a: maintenant.toISOString(), donnees }))
     return true
   } catch {
     return false // plein ou refusé : l'écran marche sans cache
@@ -32,11 +33,11 @@ export function ecrireProjetsCache(userId, cle, donnees, maintenant = new Date()
 }
 
 /** `{ ecrit_a, donnees }` du compte pour cette clé, ou `null`. Jamais le cache d'un autre compte. */
-export function lireProjetsCache(userId, cle) {
+export function lireProjetsCache(userId, societeId, cle) {
   const magasin = stockage()
   if (!magasin || !Number.isInteger(userId)) return null
   try {
-    const brut = magasin.getItem(cleCacheProjets(userId, cle))
+    const brut = magasin.getItem(cleCacheProjets(userId, societeId, cle))
     return brut ? JSON.parse(brut) : null
   } catch {
     return null // contenu illisible : traité comme absent

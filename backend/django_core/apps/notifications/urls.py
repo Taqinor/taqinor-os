@@ -5,9 +5,10 @@ from .views import (
     AnnonceViewSet, HolidayViewSet, MessageAccueilViewSet,
     NotificationPreferenceViewSet, NotificationRoutingRuleViewSet,
     NotificationViewSet, WhatsAppTemplateViewSet, WorkingHoursConfigViewSet,
-    attention_summary,
-    calendar_check, push_subscribe, push_unsubscribe, vapid_public_key,
+    approbations_a_moi, attention_summary,
+    calendar_check, etat_canaux, push_subscribe, push_unsubscribe, vapid_public_key,
 )
+from .views_reglages import essai, mes_heures
 from .views_whatsapp_bsp import WhatsAppBspWebhookView
 
 router = DefaultRouter()
@@ -36,6 +37,9 @@ urlpatterns = [
     path('push/vapid-public-key/', vapid_public_key, name='push-vapid-public-key'),
     path('push/subscribe/', push_subscribe, name='push-subscribe'),
     path('push/unsubscribe/', push_unsubscribe, name='push-unsubscribe'),
+    path('etat-canaux/', etat_canaux, name='notification-etat-canaux'),
+    path('mes-heures/', mes_heures, name='notification-mes-heures'),
+    path('essai/', essai, name='notification-essai'),
     # QJ23 — WhatsApp BSP webhook (Meta verify handshake + statut callbacks).
     # Public (pas de JWT) ; securise par verify_token (GET) et signature HMAC (POST).
     # headless: rappel entrant du BSP WhatsApp, appele par leur serveur
@@ -48,5 +52,7 @@ urlpatterns = [
     path('calendar/check/', calendar_check, name='notification-calendar-check'),
     # VX207 — décompte canonique unique d'attention (cloche/badge sidebar/
     # en-tête Ma file consomment tous ce seul endpoint).
+    path('approbations-a-moi/', approbations_a_moi,
+         name='notification-approbations-a-moi'),
     path('attention-summary/', attention_summary, name='notification-attention-summary'),
 ]

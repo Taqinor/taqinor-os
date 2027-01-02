@@ -136,6 +136,42 @@ describe('changeStage — Annuler comme le kanban (AERR119)', () => {
 })
 
 // MAJEUR2 — une relecture partie AVANT une écriture locale, et revenue après, ne remet jamais l'ancienne valeur.
+describe('sortie de « Signé » depuis la fiche (essai 4)', () => {
+  const SIGNE = { ...LEAD_A, stage: CONVERSION_STAGE, lock_version: 7, devis: [{ id: 3, statut: 'accepte', retenu: true }] }
+  // Le serveur dés-accepte le devis (il écrit la fiche) avant de revérifier la version reçue : toute version est refusée.
+  const serveur = () => crmApi.updateLead.mockImplementation((id, corps) => ('lock_version' in corps
+    ? Promise.reject({ response: { status: 409, data: { code: 'conflit_version', detail: 'La fiche a changé depuis son ouverture.', lock_version: 8,
+      actuel: { ...SIGNE, lock_version: 8, devis: [{ id: 3, statut: 'envoye', retenu: true }] } } } })
+    : Promise.resolve({ data: { ...SIGNE, stage: corps.stage, lock_version: 9, devis: [{ id: 3, statut: 'envoye', retenu: true }] } })))
+
+  it('« Ramener » part sans version : un seul PATCH, accepté, l’étape change', async () => {
+    serveur()
+    const { result } = renderHook(() => useLeadDraft(SIGNE, { mode: 'edit', currentUserId: 42 }))
+    await act(async () => { await result.current.changeStage('QUOTE_SENT', { confirmeRecul: true }) })
+    expect(crmApi.updateLead.mock.calls).toEqual([[1, { stage: 'QUOTE_SENT', confirme_recul: true }]])
+    expect(result.current.state.server.stage).toBe('QUOTE_SENT')
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('les autres changements d’étape gardent la version', async () => {
+    const { result } = renderHook(() => useLeadDraft({ ...LEAD_A, lock_version: 7 }, { mode: 'edit', currentUserId: 42 }))
+    await act(async () => { await result.current.changeStage('CONTACTED') })
+    expect(crmApi.updateLead.mock.calls[0][1]).toEqual({ stage: 'CONTACTED', lock_version: 7 })
+  })
+
+  it('sortie refusée par le serveur : un message, et la fiche est RELUE (le devis affiché reste « accepté »)', async () => {
+    crmApi.updateLead.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Une facture est émise sur ce devis.' } } })
+    crmApi.getLead.mockResolvedValue({ data: SIGNE })
+    const { result } = renderHook(() => useLeadDraft(SIGNE, { mode: 'edit', currentUserId: 42 }))
+    await act(async () => { await result.current.changeStage('QUOTE_SENT', { confirmeRecul: true }) })
+    expect(toast.error).toHaveBeenCalledWith('Une facture est émise sur ce devis.')
+    await act(async () => { await Promise.resolve() })
+    expect(crmApi.getLead).toHaveBeenCalledWith(1, { suppressErrorToast: true })
+    expect(result.current.state.server.stage).toBe(CONVERSION_STAGE)
+    expect(result.current.state.server.devis[0].statut).toBe('accepte')
+  })
+})
+
 describe('MAJEUR2 — aucune relecture périmée n’écrase un état plus récent', () => {
   const LEAD = { id: 1, nom: 'Ali', stage: 'NEW', is_archived: false, conception: { kwc: 5 }, date_modification: 'a' }
   const lu = (stage, kwc) => ({ data: { ...LEAD, stage, conception: { kwc } } })

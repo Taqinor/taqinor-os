@@ -269,3 +269,35 @@ class CorbeilleApiTests(CorbeilleBase):
         api = auth(self.admin_a)
         resp = api.post(f'{self.LIST}{doc_b.id}/restaurer-corbeille/')
         self.assertEqual(resp.status_code, 404)
+
+
+class CorbeilleCommercialTests(CorbeilleBase):
+    def test_dt06_le_commercial_reprend_son_document(self):
+        """DT-06 — rôle livré « Commercial » : il supprime, retrouve le
+        document dans la corbeille, le restaure, et le relit à sa place."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        commercial = User.objects.create_user(
+            username='dt06-com', password='x', company=self.co_a,
+            role=Role.objects.create(
+                company=self.co_a, nom='Commercial dt06',
+                permissions=list(dict(CANONICAL_SYSTEM_ROLES)['Commercial'])))
+        api = auth(commercial)
+        doc = Document.objects.create(
+            company=self.co_a, folder=self.folder_a, nom='CIN.pdf',
+            created_by=commercial)
+
+        def ids(chemin):
+            resp = api.get(f'{self.LIST}{chemin}')
+            self.assertEqual(resp.status_code, 200)
+            return [r['id'] for r in rows(resp)]
+
+        dossier = f'?folder={self.folder_a.pk}'
+        self.assertEqual(
+            api.post(f'{self.LIST}{doc.pk}/mettre-en-corbeille/').status_code, 200)
+        self.assertNotIn(doc.pk, ids(dossier))
+        self.assertIn(doc.pk, ids('corbeille/'))
+        self.assertEqual(
+            api.post(f'{self.LIST}{doc.pk}/restaurer-corbeille/').status_code, 200)
+        self.assertIn(doc.pk, ids(dossier))
+        self.assertNotIn(doc.pk, ids('corbeille/'))

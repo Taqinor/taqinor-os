@@ -127,3 +127,42 @@ def devis_fige_par_statut(devis):
     from .domain.modifiabilite import _libelle_statut, gel_par_statut
 
     return _libelle_statut(devis).lower() if gel_par_statut(devis) else ''
+
+
+#: Fiches rendues au plus par une recherche de pièces (``q``).
+MAX_FICHES = 200
+
+
+def fiches_a_pieces(user, *, client=None, lead=None, devis=None, q='', fiches=None):
+    """DT-35 — devis et factures dont les pièces se lisent depuis une fiche
+    ``client``, ``lead`` ou ``devis``, ou dont le client ou la référence
+    contient ``q`` : ``[{'model', 'id', 'libelle', 'reference', 'client',
+    'client_nom'}]``, dans la portée de ``user``. Aucun montant. ``fiches`` :
+    ``{modèle: [ids]}``, celles-là seulement."""
+    from django.db.models import Q
+
+    from authentication.permissions import peut_lire_module
+
+    if getattr(user, 'company_id', None) is None or not peut_lire_module(user, 'ventes'):
+        return []
+    if fiches is not None:
+        du_devis, de_la_facture = (
+            Q(pk__in=fiches.get(modele, ())) for modele in ('ventes.devis', 'facturation.facture'))
+    elif q:
+        du_devis = de_la_facture = (
+            Q(client__nom__icontains=q) | Q(client__prenom__icontains=q) | Q(reference__icontains=q))
+    elif client:
+        du_devis = de_la_facture = Q(client_id=client)
+    elif devis or lead:
+        du_devis = Q(pk=devis) if devis else Q(lead_id=lead)
+        de_la_facture = Q(devis_id=devis) if devis else Q(lead_id=lead) | Q(devis__lead_id=lead)
+    else:
+        return []
+    return [
+        {'model': modele, 'id': pk, 'reference': reference, 'client': du_client,
+         'client_nom': ' '.join(filter(None, (prenom, nom))), 'libelle': f'{mot} {reference}'}
+        for modele, mot, qs in (
+            ('ventes.devis', 'devis', _devis_visibles(user).filter(du_devis)),
+            ('facturation.facture', 'facture', _factures_visibles(user).filter(de_la_facture)))
+        for pk, reference, du_client, prenom, nom in qs.order_by('-pk').values_list(
+            'pk', 'reference', 'client_id', 'client__prenom', 'client__nom').distinct()[:MAX_FICHES]]

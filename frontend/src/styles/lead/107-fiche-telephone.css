@@ -102,6 +102,19 @@
   .lw-dernier-appel__date { color: var(--texte-3); font-size: var(--t-12); }
   .lw-dernier-appel__texte { color: var(--texte-2); font-size: var(--t-13); overflow-wrap: anywhere; }
 
+  /* L5F-244 — pas plus de couleur vive que la maquette, écran entier : « Appeler » pèse à lui seul plus
+     de 2 points sur 2,47. La note épinglée garde son fond et son filet ambre mais s'écrit à l'encre ;
+     le surtitre du panneau aussi (le doré reste au bouton). */
+  .lw-root .lw-apercu .lw-fil__epingle,
+  .lw-root .lw-apercu .lw-fil__epingle :is(svg, .lw-fil__epingler) { color: var(--texte-1); }
+  .lw-root .lw-action .cs-action__surtitre { color: var(--nuit-texte); }
+  /* En sombre « --nuit » est l'or : le filtre choisi du fil ne prend pas l'or du bouton « Appeler ». */
+  :root.dark:not([data-sunlight='1']) .lw-root.crm-jetons .lw-fil__puce[aria-pressed='true'],
+  :root.dark:not([data-sunlight='1']) .lw-root.crm-jetons .lw-fil__puce[aria-pressed='true'] b {
+    background: var(--texte-1);
+    color: var(--surface);
+  }
+
   /* La carte « La fiche » : son titre, Énergie, Le fil, puis les groupes ; le type du lead ferme la liste. */
   .lw-root .lw-bas { display: flex; flex-direction: column; gap: 0; }
   .lw-bas > .lw-bas-droite,
@@ -150,6 +163,21 @@
   .lw-fiche-ligne__nom { flex: 1; min-width: 0; }
   .lw-fiche-ligne__compte { color: var(--texte-2); font-size: var(--t-12); font-weight: var(--graisse-normale); text-align: right; font-variant-numeric: tabular-nums; }
   .lw-fiche-ligne[aria-expanded="true"] > .lw-fiche-ligne__chevron { transform: rotate(90deg); }
+
+  /* Essai 3, D7 — les gestes d'une activité passent sous son texte au lieu de sortir de la carte. */
+  .lw-root.crm-jetons .act-item:has(> .act-actions) { flex-wrap: wrap; }
+  .lw-root.crm-jetons .act-item > .act-actions { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-end; }
+
+  /* Essai 3, D12 et n° 20 — un groupe ouvert pointe vers le bas ; aucun petit bouton seul sur sa ligne. */
+  .lw-root .lw-table-ligne[aria-expanded="true"] .lw-table-chevron { transform: rotate(90deg); }
+  .lw-root .lw-context-activites-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .lw-root .lw-context-devis-nouveau > button { justify-content: center; width: 100%; }
+
+  /* Essai 3, n° 21 — le pied de la création garde ses marges ; l'interrupteur garde sa forme,
+     son étiquette porte la cible de 44 px. */
+  .lw-root .lw-footer-create { margin-inline: 0; }
+  .lw-root.crm-jetons .lw-footer-create label { min-height: var(--cible); }
+  .lw-root.crm-jetons .lw-footer-create [role="switch"] { min-height: 0; height: 20px; }
 }
 
 /* La page hôte fixe la taille de l'étoile de favori : la fiche lui rend sa cible tactile.
@@ -188,6 +216,19 @@
      (en sombre « --nuit » est l'or et « --or-haut » une encre foncée). */
   background: var(--or) linear-gradient(180deg, color-mix(in srgb, var(--or) 82%, var(--surface)), var(--or));
   color: var(--panneau-nuit);
+  /* Le liseré et le reflet du bouton or de la maquette. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--or) 28%, transparent), inset 0 1px 0 color-mix(in srgb, var(--surface) 55%, transparent);
+}
+/* Quatre boutons (Note, WhatsApp, Pièces, Appeler) : chacun peut rétrécir, la barre ne dépasse jamais de l'écran. */
+.lw-root.crm-jetons .lw-thumbbar-btn { min-width: 0; white-space: nowrap; }
+@media (max-width: 400px) {
+  .lw-root.crm-jetons .lw-thumbbar { gap: 6px; padding-inline: 10px; }
+  .lw-root.crm-jetons .lw-thumbbar-btn { gap: 4px; padding: 0 4px; font-size: var(--t-13); }
+  .lw-root.crm-jetons .lw-thumbbar-btn.lw-pouce--appeler { flex-grow: 1.2; }
+}
+/* Sous 376 px, seul « Appeler » garde son pictogramme : les trois autres se lisent par leur mot. */
+@media (max-width: 375px) {
+  .lw-root.crm-jetons .lw-thumbbar-btn:not(.lw-pouce--appeler) > svg { display: none; }
 }
 @media (hover: hover) {
   .lw-root.crm-jetons .lw-thumbbar-btn:hover:not(:disabled) { filter: brightness(0.97); }
@@ -218,7 +259,7 @@
     .lv-score-badge, .lw-dup-link, .lw-chiffre-lien, .lw-chiffre-ajouter, .lw-chiffres-geste,
     .lw-stagepill, .lw-table-tout
   ) { min-width: var(--cible); min-height: var(--cible); }
-  .lw-root.crm-jetons :is(summary, a.lw-facts-ref, a.lw-rail-contact-link, a.gen-hint) {
+  .lw-root.crm-jetons :is(summary, a.lw-facts-ref, a.lw-rail-contact-link, a.gen-hint, .lw-chiffres-refus a) {
     display: inline-flex;
     align-items: center;
     min-width: var(--cible);

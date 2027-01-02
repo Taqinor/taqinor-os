@@ -1,13 +1,15 @@
 // L1 de la carte lead : rond (la case de sélection le recouvre), nom, menu ⋯ et
 // popover « Marquer perdu ». L'état d'ouverture vit dans LeadCard.
 // VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
-import { Zap, MoreHorizontal } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown, Zap, MoreHorizontal } from 'lucide-react'
 import RondPersonne from '../../../../features/crm/signes/RondPersonne'
-import { COLD_STAGE, CONVERSION_STAGE, PIPELINE_STAGES, STAGE_LABELS } from '../../../../features/crm/stages'
+import { COLD_STAGE, CONVERSION_STAGE, isFroidRefuse, libelleEtapeProposee, PIPELINE_STAGES, STAGE_LABELS } from '../../../../features/crm/stages'
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
+  DropdownMenuGroup, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
 } from '../../../../ui'
+import { useIsMobile } from '../../../../ui/ResponsiveDialog'
 // LB15 — flux « Marquer perdu » partagé (fin de la triplication carte/liste).
 import PerduPopover from '../PerduPopover'
 
@@ -15,8 +17,53 @@ import PerduPopover from '../PerduPopover'
 // de suspension annoncent les étapes qui ouvrent d'abord une fenêtre.
 const libelleDeplacement = (etape, courante) => {
   if (etape === courante) return `${STAGE_LABELS[etape]} (en cours)`
-  const fenetre = etape === CONVERSION_STAGE || etape === COLD_STAGE
-  return fenetre ? `${STAGE_LABELS[etape]}…` : STAGE_LABELS[etape]
+  const fenetre = etape === CONVERSION_STAGE
+    || (etape === COLD_STAGE && !isFroidRefuse(courante, etape))
+  return `${libelleEtapeProposee(courante, etape)}${fenetre ? '…' : ''}`
+}
+
+// L5F-121 — au téléphone, un sous-menu n'a pas la place de s'ouvrir à côté : il
+// sortait de l'écran. Les étapes s'y déplient sous l'entrée, dans le même menu.
+function MenuDeplacer({ lead, busy, onDeplacer }) {
+  const isMobile = useIsMobile('(max-width: 768px)')
+  const [deplie, setDeplie] = useState(false)
+  const etapes = PIPELINE_STAGES.map((etape) => (
+    <DropdownMenuItem
+      key={etape}
+      className={isMobile ? 'ps-5' : undefined}
+      disabled={etape === lead.stage || isFroidRefuse(lead.stage, etape)}
+      // Différé d'un frame, comme « Marquer perdu » : le menu
+      // se referme avant que la question s'ouvre.
+      onSelect={() => requestAnimationFrame(() => onDeplacer(lead, etape))}
+    >
+      {libelleDeplacement(etape, lead.stage)}
+    </DropdownMenuItem>
+  ))
+  if (isMobile) {
+    return (
+      <>
+        <DropdownMenuItem
+          disabled={busy}
+          aria-expanded={deplie}
+          onSelect={(e) => { e.preventDefault(); setDeplie((v) => !v) }}
+        >
+          Déplacer vers… <ChevronDown size={14} aria-hidden="true" className="ms-auto" />
+        </DropdownMenuItem>
+        {deplie && <DropdownMenuGroup aria-label="Déplacer vers">{etapes}</DropdownMenuGroup>}
+      </>
+    )
+  }
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger disabled={busy}>Déplacer vers…</DropdownMenuSubTrigger>
+      <DropdownMenuSubContent
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {etapes}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  )
 }
 
 export default function LeadCardTete({
@@ -81,6 +128,7 @@ export default function LeadCardTete({
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
+                className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto"
                 onClick={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
                 onCloseAutoFocus={(e) => {
@@ -95,27 +143,7 @@ export default function LeadCardTete({
                     Planifier une relance
                   </DropdownMenuItem>
                 )}
-                {onDeplacer && (
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger disabled={busy}>Déplacer vers…</DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent
-                      onClick={(e) => e.stopPropagation()}
-                      onPointerDown={(e) => e.stopPropagation()}
-                    >
-                      {PIPELINE_STAGES.map((etape) => (
-                        <DropdownMenuItem
-                          key={etape}
-                          disabled={etape === lead.stage}
-                          // Différé d'un frame, comme « Marquer perdu » : le menu
-                          // se referme avant que la question s'ouvre.
-                          onSelect={() => requestAnimationFrame(() => onDeplacer(lead, etape))}
-                        >
-                          {libelleDeplacement(etape, lead.stage)}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                )}
+                {onDeplacer && <MenuDeplacer lead={lead} busy={busy} onDeplacer={onDeplacer} />}
                 {onAutoQuote && devisAutoOk && (
                   <DropdownMenuItem onSelect={() => onAutoQuote(lead)}>
                     <Zap size={14} aria-hidden="true" /> Devis auto

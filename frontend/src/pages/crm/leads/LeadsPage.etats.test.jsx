@@ -10,7 +10,7 @@
    code réel, comptent les rendus d'une carte (`useCallEndedNudge`) et d'une
    ligne (`useConfirmerRecul`) ; un troisième compte ceux de l'enveloppe
    déplaçable (`useDraggable`). */
-import { createElement } from 'react'
+import { Suspense, createElement, use } from 'react'
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { render, cleanup, screen, waitFor, fireEvent, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -64,6 +64,7 @@ import { LIST_COLUMNS } from './views/colonnesLeads'
 import crmApi from '../../../api/crmApi'
 import importApi from '../../../api/importApi'
 import LeadsPage from './LeadsPage'
+import { lireLeadsAuDemarrage } from './lectureAuDemarrage'
 import crm from '../../../features/crm/store/crmSlice'
 import { COLD_STAGE, PIPELINE_STAGES, PRIORITE_LABELS, STAGE_LABELS } from '../../../features/crm/stages'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
@@ -121,7 +122,7 @@ afterEach(() => {
 })
 
 let role = 'responsable'
-function ouvrir(recherche = '') {
+function ouvrir(recherche = '', ecran = <LeadsPage />) {
   const permissions = ['crm_voir', 'crm_creer', 'crm_modifier', 'crm_export', 'crm_reassign']
   const session = { role, permissions, user: { id: 5, username: 'moi' } }
   const enveloppes = [
@@ -132,7 +133,7 @@ function ouvrir(recherche = '') {
   ]
   const arbre = enveloppes.reduceRight(
     (dedans, [enveloppe, props]) => createElement(enveloppe, props, dedans),
-    <><LeadsPage /><Toaster /></>,
+    <>{ecran}<Toaster /></>,
   )
   return render(arbre)
 }
@@ -148,6 +149,42 @@ const blocVide = async (phrase) => within((await voir(phrase)).parentElement)
 const ligne = (nom) => screen.getByRole('link', { name: nom }).closest('tr')
 const COACH = 'Créez votre premier lead ou importez votre liste pour démarrer le pipeline.'
 const FILTRE_A_ZERO = 'Aucun lead ne correspond à ces filtres.'
+
+describe('LeadsPage — première lecture (L5F-247)', () => {
+  it('part au calcul de l’écran, avant son affichage, avec ses paramètres, et ne se refait pas', async () => {
+    let montrer
+    const attente = new Promise((r) => { montrer = r })
+    const Voisin = () => use(attente) // tient l'affichage, comme React après un écran d'attente
+    await act(async () => {
+      ouvrir('?view=liste&tri=urgence&archived=tous', <Suspense fallback={<p>attente</p>}><LeadsPage /><Voisin /></Suspense>)
+    })
+    expect(screen.getByText('attente')).toBeInTheDocument()
+    expect(crmApi.getLeads.mock.calls.map(([p]) => p))
+      .toEqual([{ archived: 'all', ordering: 'urgence', page: 1, page_size: 50 }])
+    await act(async () => { montrer(null) })
+    await voir('Alpha')
+    expect(lectures()).toBe(1)
+  })
+
+  it.each([
+    ['bureau, adresse nue', false, '', { ordering: 'urgence' }],
+    ['téléphone, adresse nue', true, '', { ordering: 'urgence' }],
+    ['par étape', false, '?view=kanban', { ordering: 'retard' }],
+    ['filtres dans l’adresse', false, '?view=liste&tri=urgence&archived=tous', { archived: 'all', ordering: 'urgence' }],
+  ])('part au démarrage, avant l’écran, qui la reprend : %s', async (_, tel, adresse, attendus) => {
+    mockMatchMedia(tel)
+    lireLeadsAuDemarrage({ pathname: '/crm/leads', search: adresse })
+    expect(crmApi.getLeads.mock.calls.map(([p]) => p)).toEqual([{ ...attendus, page: 1, page_size: 50 }])
+    ouvrir(adresse)
+    await voir('Alpha')
+    expect(lectures()).toBe(1)
+  })
+
+  it('ne part pas au démarrage d’un autre écran', () => {
+    lireLeadsAuDemarrage({ pathname: '/crm/leads/12', search: '' })
+    expect(crmApi.getLeads).not.toHaveBeenCalled()
+  })
+})
 
 describe('LeadsPage — états vides', () => {
   it('kanban sans aucun lead : « + Nouveau lead » ouvre la saisie courte, « Importer » l\'import', async () => {
@@ -458,7 +495,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await userEvent.click(within(question).getAllByRole('button').at(-1))
     await waitFor(() => expect(ECRITS()).toEqual([[1, { stage: ETAPE_1, confirme_recul: true }]]))
 
-    await annuler(/^Étape modifiée/)
+    await annuler(`Passée de ${STAGE_LABELS[ETAPE_2]} à ${STAGE_LABELS[ETAPE_1]}`)
     await waitFor(() => expect(ECRITS()[1]).toEqual([1, { stage: ETAPE_2, undo: true }]))
     expect(lectures()).toBe(avant)
   })
