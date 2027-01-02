@@ -29,7 +29,8 @@ const VUES = [
 
 const erreurDite = (err, defaut) => toast.error(err?.response?.data?.detail ?? defaut)
 
-export default function LiensEnvoyesAdmin() {
+// Question M — `lecture` : la commerciale lit les liens de ses clients ; le serveur lui refuse les gestes.
+export default function LiensEnvoyesAdmin({ lecture = false }) {
   const { confirm } = useConfirmDialog()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -112,6 +113,7 @@ export default function LiensEnvoyesAdmin() {
       id: 'actions', header: '', width: 290, sortable: false, searchable: false, hideable: false,
       cell: (_v, r) => {
         const pris = occupe === `${r.type}-${r.id}`
+        if (lecture) return r.annule ? 'Chantier annulé' : null
         if (r.annule) {
           return <Link className="font-medium underline" to={`/chantiers?id=${r.chantier}`}>Chantier annulé : voir la fiche</Link>
         }
@@ -136,15 +138,17 @@ export default function LiensEnvoyesAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Les pages que vos clients ouvrent sans mot de passe. « Envoyer » et « Copier » refont un lien
+        {lecture ? 'Les pages de suivi que vos clients ouvrent sans mot de passe, et ceux qui demandent un nouveau lien. '
+          + 'Pour envoyer, refaire ou couper un lien, demandez à un responsable. Une ouverture faite par l\'équipe compte aussi.'
+          : <>Les pages que vos clients ouvrent sans mot de passe. « Envoyer » et « Copier » refont un lien
         fermé ; « Couper » ferme un lien parti à la mauvaise personne. Rien ne part tout seul : vous
-        envoyez le message vous-même. Une ouverture faite par l'équipe compte aussi.
+        envoyez le message vous-même. Une ouverture faite par l'équipe compte aussi.</>}
       </p>
       <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={relire}
                            erreur="Les liens n'ont pas pu être chargés. Réessayez.">
         {rows.length === 0 ? (
           <EmptyState icon={Link2} title="Aucun lien ouvert"
-                      description="Un lien paraît ici dès qu'il est généré sur une intervention ou sur la fiche d'un client." />
+                      description={`Un lien paraît ici dès qu'il est généré sur une intervention${lecture ? '' : " ou sur la fiche d'un client"}.`} />
         ) : (
           <>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer les liens">

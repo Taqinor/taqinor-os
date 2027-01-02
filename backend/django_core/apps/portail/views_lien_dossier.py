@@ -90,16 +90,22 @@ class LiensEnvoyesView(APIView):
     """PT-44 — ``GET portail/liens-envoyes/`` : par client, les liens qu'il a reçus,
     ouverts par lui ou non, et ceux dont il demande un nouveau (contrat
     ``contract_samples/liens_envoyes.json``). L'adresse n'y figure jamais (AUD141) :
-    elle se copie par le geste de chaque lien."""
-    permission_classes = LienDossierClientView.permission_classes
+    elle se copie par le geste de chaque lien.
+
+    Question M (fondateur, 02/01/2027) — la commerciale lit aussi ceux de SES clients,
+    sans le lien « Votre dossier », qui montre des montants (D-PP-20), ni aucun geste."""
+    permission_classes = [
+        IsAdminOrResponsableTier | HasPermissionOrLegacy('ventes_modifier'),
+        IsResponsableOrAdmin, HasPermissionOrLegacy('ventes_voir')]
     permission_module = 'ventes'
 
     @extend_schema(responses=_LIEN_ENVOYE)
     def get(self, request):
         from apps.installations.liens_envoyes import liens_de_suivi
         clients = _clients_visibles(request.user)
-        lignes = (liens_de_suivi(request.user.company, clients)
-                  + lien_dossier.liens_de_dossier(request.user.company, clients))
+        lignes = liens_de_suivi(request.user.company, clients)
+        if IsAdminOrResponsableTier().has_permission(request, self):
+            lignes += lien_dossier.liens_de_dossier(request.user.company, clients)
         # Ce qui attend un geste d'abord, puis par client.
         return Response(sorted(lignes, key=lambda x: (
             x['demande_le'] is None, x['client_nom'].casefold(), x['client'], x['type'])))

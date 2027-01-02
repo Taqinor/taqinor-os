@@ -71,8 +71,27 @@ class BureauPortailTests(TestCase):
         self.assertEqual(self._codes('Responsable'), [oui] * 9)
         # Le chantier n'est pas dans ses droits : l'écran ne montre pas l'onglet des jalons.
         self.assertEqual(self._codes('Commercial responsable'), [oui] * 7 + [non, oui])
-        for nom in ('Commercial', 'Technicien'):
+        # Question M : la commerciale lit « Liens envoyés », et rien d'autre ici.
+        self.assertEqual(self._codes('Commercial'), [non, oui] + [non] * 7)
+        for nom in ('Technicien', 'Viewer'):
             self.assertEqual(self._codes(nom), [non] * 9, nom)
+
+    def test_m_la_commerciale_lit_les_liens_de_ses_clients_sans_votre_dossier(self):
+        from apps.portail import lien_dossier
+        api = self._api('Commercial')
+        elle = CustomUser.objects.get(username='bur-commercial')
+        a_elle = make_client(self.co, 'Bennani')
+        type(a_elle).objects.filter(pk=a_elle.pk).update(created_by=elle)
+        pose = Intervention.objects.create(
+            company=self.co, type_intervention=Intervention.Type.POSE, date_prevue=date.today(),
+            installation=Installation.objects.create(company=self.co, client=a_elle, reference='CHT-BUR-2'))
+        pose.ensure_lien_client_token()
+        for client in (a_elle, self.client_a):
+            lien_dossier.ouvrir(self.co, client, None)
+        lus = [(x['type'], x['client']) for x in api.get(P + 'liens-envoyes/').json()]
+        self.assertEqual(lus, [('suivi', a_elle.pk)])
+        lus = self._api('Responsable').get(P + 'liens-envoyes/').json()
+        self.assertEqual(len(lus), 4)
 
     def test_bur1_un_commercial_n_ecrit_rien_par_l_adresse(self):
         """L'écran lui est fermé ; le serveur répondait pourtant à ces gestes."""
