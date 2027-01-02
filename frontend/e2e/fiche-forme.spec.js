@@ -1244,5 +1244,84 @@ test.describe('ouverture par l’adresse : rien de ce qui attend un geste ne ret
     const noms = await page.evaluate(() => window.__avantEtape)
     expect(noms.some((n) => /^LeadWorkspace-.*\.js$/.test(n)), 'la mesure voit les morceaux').toBe(true)
     expect(noms.filter((n) => /^(DevisGenerator|generateCategoricalChart|leaflet|MapView|ToucheMessageDialog)-.*\.js$/.test(n))).toEqual([])
+
+// La fiche ouverte depuis le suivi tient dans le panneau de droite : elle se met en page selon SA
+// largeur (celle du panneau), jamais selon celle de la fenêtre.
+for (const taille of [...BUREAUX, { width: 1920, height: 1080 }]) {
+  test.describe(`la fiche à côté du suivi à ${taille.width}×${taille.height}`, () => {
+    test.use({ viewport: taille })
+
+    test('étape, fil et champ de note entiers dans le panneau, aucun bloc sur un autre', async ({ page }) => {
+      await page.goto(`/crm/relances?lead=${leadId}&file=suivi`)
+      const panneau = page.getByTestId('fiche-a-cote')
+      await expect(panneau.locator(`${CORPS} .lw-fil__suite .lw-fil__ev`).first()).toBeVisible()
+      await expect(panneau.locator(`${CORPS} .cs-action__titre`)).toBeVisible()
+      await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
+      const { w: large } = await boite(panneau)
+      const blocs = {}
+      for (const nom of ['haut-gauche', 'haut-droite', 'bas-gauche', 'bas-droite']) {
+        blocs[nom] = await boite(panneau.locator(`${CORPS} .lw-${nom}`))
+        expect(blocs[nom].w, nom).toBeGreaterThanOrEqual(large - 60)
+      }
+      expect(blocs['haut-gauche'].h).toBeGreaterThanOrEqual(150)
+      expect(blocs['bas-gauche'].h).toBeGreaterThanOrEqual(240)
+      const noms = Object.keys(blocs)
+      for (const [i, a] of noms.entries()) {
+        for (const b of noms.slice(i + 1)) {
+          const dx = Math.min(blocs[a].droite, blocs[b].droite) - Math.max(blocs[a].x, blocs[b].x)
+          const dy = Math.min(blocs[a].bas, blocs[b].bas) - Math.max(blocs[a].y, blocs[b].y)
+          expect(Math.min(dx, dy), `${a} recouvre ${b}`).toBeLessThanOrEqual(1)
+        }
+      }
+      const prenom = panneau.locator('.lw-bandeau-nom')
+      expect(await prenom.evaluate((el) => el.scrollWidth - el.clientWidth), 'nom coupé').toBeLessThanOrEqual(1)
+      expect((await boite(panneau.locator(`${CORPS} .lw-fil__suite`))).h).toBeGreaterThanOrEqual(120)
+      const corps = panneau.locator(CORPS)
+      expect(await corps.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      const note = panneau.locator(`${CORPS} textarea.chatter-note-input`)
+      await note.scrollIntoViewIfNeeded()
+      const champ = await boite(note)
+      expect(champ.w).toBeGreaterThanOrEqual(200)
+      expect(champ.h).toBeGreaterThanOrEqual(32)
+      expect(await note.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el
+      }), 'le champ de note est recouvert').toBe(true)
+      await note.click()
+      await expect(note).toBeFocused()
+    })
+  })
+}
+
+test.describe('la fiche ouverte depuis le suivi au téléphone', () => {
+  test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true })
+
+  test('un appui sur le nom déplie la ligne, « Ouvrir la fiche » l’ouvre, la fermer revient au suivi', async ({ page }) => {
+    await page.goto('/crm/relances')
+    await page.getByRole('tab', { name: '7 prochains jours' }).click()
+    const ligne = page.locator('[data-ligne]').first()
+    // Tout le bloc de texte déplie la ligne : on appuie sur le nom, pas sur la phrase.
+    const nom = await ligne.locator('.cs-ligne__nom').boundingBox()
+    await page.touchscreen.tap(nom.x + nom.width / 2, nom.y + nom.height / 2)
+    await expect(ligne.locator('.cs-ligne__phrase')).toHaveAttribute('aria-expanded', 'true')
+    await ligne.getByRole('link', { name: 'Ouvrir la fiche' }).tap()
+    await expect(page).toHaveURL(/\/crm\/relances\?.*file=suivi/)
+    await expect(page.locator(`${CORPS} .cs-action__titre`)).toBeVisible()
+    expect((await boite(page.locator(`${CORPS} .lw-haut-gauche`))).w).toBeCloseTo(TELEPHONE.width, 0)
+    await expect(page.locator('.lw-thumbbar')).toBeVisible()
+    await page.getByRole('button', { name: 'Leads, fermer la fiche' }).tap()
+    await expect(page).toHaveURL(/\/crm\/relances$/)
+    await expect(ligne).toBeVisible()
+  })
+})
+
+test.describe('l’adresse du suivi recollée sur la page Leads', () => {
+  test.use({ viewport: BUREAUX[0] })
+
+  test('fermer la fiche revient au suivi, pas à la liste des leads', async ({ page }) => {
+    await page.goto(`/crm/leads?lead=${leadId}&file=suivi`)
+    await expect(page.locator(`${CORPS} .cs-action__titre`)).toBeVisible()
+    await page.getByRole('button', { name: 'Fermer', exact: true }).click()
+    await expect(page).toHaveURL(/\/crm\/relances$/)
   })
 })

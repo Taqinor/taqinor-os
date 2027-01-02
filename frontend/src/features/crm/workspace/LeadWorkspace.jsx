@@ -1,7 +1,7 @@
 import { createElement, Suspense, useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useInRouterContext, useSearchParams } from 'react-router-dom'
-import { lireLienSuivi } from '../lienSuivi'
+import { useInRouterContext, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { CHEMIN_SUIVI, lireLienSuivi } from '../lienSuivi'
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import { createLead } from '../store/crmSlice'
@@ -843,10 +843,15 @@ function Fiche({
 }
 
 /* L5F-268/269 — ouverte depuis le suivi (`?file=suivi`), la fiche ne suit pas l'ordre d'une autre liste : le suivi ne
-   sert pas encore le sien, donc ni flèches ni J/K. Sauf quand le suivi passe SA file (`fileSuivi`, L5F-269). */
+   sert pas encore le sien, donc ni flèches ni J/K. Sauf quand le suivi passe SA file (`fileSuivi`, L5F-269).
+   Sur la page Leads (adresse recollée), la fermer revient au suivi, comme la fiche en pleine page. */
 function FicheAdressee(props) {
   const [params] = useSearchParams()
-  return <Fiche {...props} {...(lireLienSuivi(params) && !props.fileSuivi && { leadsQueue: null })} />
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const recollee = lireLienSuivi(params) && !props.fileSuivi
+  const fermer = () => { props.onClose?.(); navigate(CHEMIN_SUIVI) }
+  return <Fiche {...props} {...(recollee && { leadsQueue: null })} {...(recollee && pathname === '/crm/leads' && { onClose: fermer })} />
 }
 
 export default function LeadWorkspace(props) {
