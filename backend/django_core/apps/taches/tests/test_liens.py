@@ -146,5 +146,25 @@ class PortesTests(TestCase):
         listee = liste_taches(chef, {'cible': cible, 'cible_id': str(ici.pk), 'ouvertes': '1'})
         self.assertEqual([t.pk for t in listee], [tache.pk])
 
+    def test_technicien_de_la_pose_lie_le_chantier_que_sa_fiche_montre(self):
+        """T4 : la portée du lien est celle de la fiche (intervention), ni plus large ni d'une autre société."""
+        Installation = registre.get_model('installations', 'Installation')
+        Intervention = registre.get_model('installations', 'Intervention')
+        tech = _utilisateur(self.a, 'tech', ['taches_voir', 'installation_voir', 'records_scope_soi'])
+        sien, autre, annule, ailleurs = [
+            Installation.objects.create(company=societe, reference=f'CHT-T4-{n}', client=self.client_crm)
+            for n, societe in enumerate((self.a, self.a, self.a, self.b))]
+        for chantier, annulee in ((sien, False), (annule, True), (ailleurs, False)):
+            Intervention.objects.create(company=chantier.company, installation=chantier, technicien=tech,
+                                        annulee=annulee)
+        cible = 'installations.installation'
+        self.assertTrue((liens.libelle_de_cible(tech, cible, sien.pk) or '').startswith('CHT-T4-0'))
+        for refuse in (autre, annule, ailleurs):
+            with self.subTest(chantier=refuse.reference):
+                self.assertFalse(liens.cible_visible(tech, cible, refuse.pk))
+        sans_droit = _utilisateur(self.a, 'sansdroit', ['taches_voir', 'records_scope_soi'])
+        Intervention.objects.create(company=self.a, installation=autre, technicien=sans_droit)
+        self.assertFalse(liens.cible_visible(sans_droit, cible, autre.pk))
+
     def test_cible_hors_cible_liable_refusee_meme_existante(self):
         self.assertFalse(liens.cible_visible(self.commercial, 'ventes.facture', self.devis_a_lui.pk))
