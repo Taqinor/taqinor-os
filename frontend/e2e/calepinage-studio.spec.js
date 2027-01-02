@@ -5,13 +5,18 @@
 // panneau devient le TIROIR du bas (ACAL1835, maquette v2 Tablette). Hooks : `#rp9-studio-scene` / `#rp9-studio-inspecteur`
 // (contrat DOM `rp9-*`), `cal-coque`, `cal-barre-projet`, `cal-rail-etapes`.
 import { expect } from '@playwright/test'
-import { testSessionFraiche as test, uniq, gotoLeads, createLead, poserToitParApi, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, uniq, API_DJANGO, lireJson, telephoneMobileUnique, poserToitParApi, repondreEnModifiant } from './helpers'
 
 async function ouvrirAtelier(page) {
-  await gotoLeads(page)
-  const nomLead = await createLead(page, {
-    nom: uniq('ACAL402 Lead'), facture: 900, ville: 'Casablanca',
-  })
+  // ACAL1286 (lot 96) — le lead se crée par l'API, comme dans `calepinage_tactile` (L94) : la fenêtre « Nouveau lead » n'est pas ce
+  // que ces cas prouvent, et elle ne se ferme qu'à la réponse du serveur. Cause établie : une création retardée de 16 s donne
+  // exactement l'échec vu en revue (fenêtre encore ouverte après 15 s, `helpers.js::createLead`). Le choix du lead par son nom
+  // et la création du calepinage restent joués à l'écran.
+  const nomLead = uniq('ACAL402 Lead')
+  await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+    timeout: 120_000,
+    data: { nom: nomLead, ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '900' },
+  }), 'lead')
   await page.goto('/calepinage/nouveau')
   await page.getByRole('tab', { name: 'Lead' }).click()
   await page.locator('#cal-nouveau-lead').getByRole('combobox').click()
