@@ -307,8 +307,8 @@ export default function DocumentsSection() {
         </CarteSection>
       )}
 
-      <BoutonEnregistrer save={save} saving={saving} resultat={resultat} modifie={modifie}
-        lectureSeule={!peutModifier} desactive={lectureEchouee} portee="documents" />
+      {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat} modifie={modifie}
+        desactive={lectureEchouee} portee="documents" />}
     </>
   )
 }

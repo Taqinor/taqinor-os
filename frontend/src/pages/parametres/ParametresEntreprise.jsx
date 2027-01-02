@@ -91,7 +91,7 @@ import { toastErreurNonAffichee } from '../../lib/toast'
 // rôles, API…) ne sont pas concernés.
 const TABS_ECRITURE_PARAMETRES = [
   'societe', 'leads', 'devis', 'avance', 'messages', 'email', 'statuts',
-  'automatisations', 'notifications',
+  'automatisations', 'notifications', 'documents', 'tarification', 'realisations',
   // Mode présentation et remise à zéro de la démo écrivent sur la société.
   'demo_onboarding',
 ]

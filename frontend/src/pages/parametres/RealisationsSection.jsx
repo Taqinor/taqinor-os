@@ -202,9 +202,7 @@ export default function RealisationsSection() {
             tant qu'aucune n'existe, la touche J4 n'est pas posée pour eux.
           </p>
           <div className="sm:col-span-2">
-            {peutModifier
-              ? <Button onClick={create}><Plus size={16} /> Ajouter la réalisation</Button>
-              : <PhraseLectureSeule />}
+            {peutModifier && <Button onClick={create}><Plus size={16} /> Ajouter la réalisation</Button>}
           </div>
         </div>
       </CardContent>

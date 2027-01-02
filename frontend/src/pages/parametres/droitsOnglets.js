@@ -34,12 +34,14 @@ export function useOngletVisible() {
   const superAdmin = estSuperAdministrateur(auth)
   // apps/publicapi : `HasPermissionOrLegacy('integrations_gerer')`.
   const integrations = superAdmin || !auth.role_nom || permissions.includes('integrations_gerer')
-  // Checklists, étapes et photos de chantier : `LectureDuModule`.
+  // Checklists, étapes, photos, consignes et kits d'outillage : `LectureDuModule`.
   const chantiers = auth.role === 'admin' || sansRoleFin
     || permissions.some((c) => CODES_CHANTIERS.includes(c))
   const refuses = new Set([
     ...(integrations ? [] : ['api']),
-    ...(chantiers ? [] : ['checklists', 'etapes_chantier', 'shotlist']),
+    ...(chantiers ? [] : ['checklists', 'etapes_chantier', 'shotlist', 'securite', 'kits']),
+    // Catalogue des modules : administrateur seulement.
+    ...(auth.role === 'admin' || superAdmin ? [] : ['applications']),
   ])
   return (cle) => !refuses.has(cle)
     && !isModuleDisabled(desactives, MODULE_DE_L_ONGLET[cle])

@@ -14,7 +14,10 @@ const COMMERCIAL = {
   role: 'responsable', role_nom: 'Commercial responsable',
   permissions: ['crm_voir', 'ventes_voir', 'parametres_voir'],
 }
-const REFUSES = ['API & Webhooks', 'Checklists', 'Étapes chantier', 'Documentation terrain']
+const REFUSES = [
+  'API & Webhooks', 'Checklists', 'Étapes chantier', 'Documentation terrain',
+  'Sécurité & terrain', 'Kits d\'outillage',
+]
 
 describe('TP-68 — un onglet refusé au rôle est caché', () => {
   beforeEach(() => definirProfil({ id: 1, nom: 'Démo', updated_at: '2026-10-08T10:00:00Z' }))
@@ -23,7 +26,8 @@ describe('TP-68 — un onglet refusé au rôle est caché', () => {
   it('cache les onglets dont la lecture est refusée, garde les autres', async () => {
     rendreParametresEntreprise(COMMERCIAL)
     for (const nom of REFUSES) expect(await onglet(nom)).toBeNull()
-    for (const nom of ['Stock', 'Kits d\'outillage', 'Applications', 'Données']) {
+    expect(await onglet('Applications')).toBeNull()
+    for (const nom of ['Stock', 'Données']) {
       expect(await onglet(nom)).toBeInTheDocument()
     }
     expect(await famillesVides()).toEqual([])
@@ -40,6 +44,28 @@ describe('TP-68 — un onglet refusé au rôle est caché', () => {
   it('l’adresse d’un onglet caché ouvre « Société & identité »', async () => {
     rendreParametresEntreprise(COMMERCIAL, '/?onglet=api')
     expect(await onglet('Société & identité')).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+describe('Une section montrée en lecture seule ne laisse rien saisir', () => {
+  beforeEach(() => definirProfil({ id: 1, nom: 'Démo', updated_at: '2026-10-08T10:00:00Z' }))
+  afterEach(cleanup)
+
+  it.each(['tarification', 'documents', 'realisations'])('« %s » : dit en tête, champs inertes', async (cle) => {
+    rendreParametresEntreprise(COMMERCIAL, `/?onglet=${cle}`)
+    expect(await screen.findByTestId('parametres-lecture-seule')).toBeInTheDocument()
+    expect(document.querySelector('form fieldset')).toBeDisabled()
+  })
+
+  it('Stock : ni ajout ni suppression sans le droit, les deux avec', async () => {
+    rendreParametresEntreprise(COMMERCIAL, '/?onglet=stock')
+    await screen.findByText('Catégories produit')
+    expect(screen.queryByPlaceholderText('Nouvelle marque')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ajouter' })).toBeNull()
+    cleanup()
+    rendreParametresEntreprise(ADMIN, '/?onglet=stock')
+    expect(await screen.findByPlaceholderText('Nouvelle marque')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Ajouter' }).length).toBeGreaterThanOrEqual(2)
   })
 })
 

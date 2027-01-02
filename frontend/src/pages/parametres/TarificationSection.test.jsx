@@ -449,13 +449,13 @@ describe('TP-39 tarification : réseau coupé', () => {
   })
 })
 
-// TP-42 — rôle lecture : aucun bouton d’enregistrement et une phrase le dit.
+// TP-42 — rôle lecture : aucun bouton d’enregistrement (la phrase est en
+// tête de page : `ParametresEntreprise.ongletsVisibles.test.jsx`).
 describe('TP-42 TarificationSection en lecture seule', () => {
   it('ne propose aucun bouton d’enregistrement', async () => {
     rendreEcran({ role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] })
     await waitFor(() => expect(champ('tou_source')).not.toBeNull())
     expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
-    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 })
 
@@ -478,7 +478,7 @@ describe('TP-40 — portée de la tarification', () => {
       .toBeInTheDocument()
     cleanup()
     rendreEcran({ role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] })
-    expect(await screen.findByTestId('section-lecture-seule')).toBeInTheDocument()
+    await waitFor(() => expect(champ('tou_source')).not.toBeNull())
     expect(screen.queryByText(phrase)).toBeNull()
   })
 })

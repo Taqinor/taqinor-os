@@ -137,13 +137,13 @@ describe('TP-39 documents : l’échec reste à côté du bouton', () => {
   })
 })
 
-// TP-42 — rôle lecture : aucun bouton d’enregistrement et une phrase le dit.
+// TP-42 — rôle lecture : aucun bouton d’enregistrement (la phrase est en
+// tête de page : `ParametresEntreprise.ongletsVisibles.test.jsx`).
 describe('TP-42 DocumentsSection en lecture seule', () => {
   it('ne propose aucun bouton d’enregistrement', async () => {
     afficher(<DocumentsSection />, LECTEUR)
     await screen.findByTestId('cgv-pro')
     expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
-    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 })
 
