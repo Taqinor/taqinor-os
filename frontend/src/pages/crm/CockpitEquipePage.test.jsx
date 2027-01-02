@@ -349,6 +349,18 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     expect(suivi.getControleSuivi.mock.calls).toEqual([[{ jours: 14 }]])
   })
 
+  it('L5S-168 tout ce que l’ancien bloc d’équipe montrait se lit sur la page, et ses trois périodes se choisissent', async () => {
+    await monter()
+    for (const nom of ['En retard maintenant', 'À temps', 'Reportées', 'Tâches en attente']) {
+      await waitFor(() => expect(within(screen.getByTestId('equipe-tuiles')).getByText(nom)).toBeInTheDocument())
+    }
+    for (const nom of ['Par commercial', 'Jour par jour']) expect(screen.getByRole('region', { name: nom })).toBeInTheDocument()
+    for (const jours of [7, 30, 14]) {
+      fireEvent.click(screen.getByRole('radio', { name: `${jours} jours` }))
+      await waitFor(() => expect(suivi.getControleSuivi).toHaveBeenLastCalledWith({ jours }))
+    }
+  })
+
   it('L5S-170 trois fiches cochées sur dix : le corps porte ces trois numéros', async () => {
     const user = userEvent.setup()
     suivi.bulkLeads.mockResolvedValue({ data: { updated: 3, unchanged: 0, skipped: [] } })

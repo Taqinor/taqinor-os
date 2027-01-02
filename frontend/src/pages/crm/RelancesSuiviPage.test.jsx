@@ -372,6 +372,18 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     expect(screen.queryByRole('button', { name: 'Tout afficher' })).not.toBeInTheDocument()
   })
 
+  it('L5S-185 chaque filtre de l’ancienne page est là : quatre périodes, cinq statuts, « Responsable », « Tout afficher »', async () => {
+    isAdminOrResponsableMock.mockReturnValue(true)
+    monterAvecUrl('/crm/relances?statut=fait')
+    await waitFor(() => expect(boutonAfficher()).toHaveTextContent('Afficher : 1 statut'))
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(["Aujourd'hui + retard", 'Demain', '7 prochains jours', '7 derniers jours'])
+    expect(screen.getByRole('combobox', { name: 'Responsable' })).toBeInTheDocument()
+    expect(caseStatut('Faites')).toBeChecked()
+    expect(screen.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label')))
+      .toEqual(['À faire', 'En retard', 'Faites', 'Sautées', 'Annulées automatiquement'])
+    expect(screen.getByRole('button', { name: 'Tout afficher' })).toBeInTheDocument()
+  })
+
   it('« Afficher » dit combien de statuts sont cochés, et Échap referme le panneau', async () => {
     monterAvecUrl('/crm/relances?statut=a_faire&statut=fait')
     activerOnglet('7 derniers jours')
