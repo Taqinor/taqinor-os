@@ -53,12 +53,14 @@ vi.mock('../../hooks/useHasPermission', () => ({
 
 import crmApi from '../../api/crmApi'
 import ControleSuiviPanel from './ControleSuiviPanel'
+import suiviApi from '../../features/crm/relances/suiviApi'
 import { pointsDuControle } from '../../features/crm/relances/controle/pointsControle'
 
 beforeEach(() => {
   estResponsable.mockReturnValue(true)
   crmApi.getControleSuivi.mockResolvedValue({ data: CONTROLE })
   crmApi.getRelanceEtapesSuivi.mockResolvedValue(reponseContrat('crm', 'relance_etapes_suivi'))
+  vi.spyOn(suiviApi, 'compteursScripts').mockResolvedValue({ data: { scripts: [] } })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks(); window.localStorage.clear() })
 
@@ -1989,5 +1991,36 @@ describe('ControleSuiviPanel — les périodes offertes', () => {
     const periode = screen.getByRole('radiogroup', { name: 'Période' })
     expect(within(periode).getAllByRole('radio').map((r) => r.textContent))
       .toEqual(['7 jours', '14 jours', '30 jours'])
+  })
+})
+
+describe('L5S-190 — le compteur du script d’appel', () => {
+  const bloc = () => screen.getByTestId('controle-scripts')
+  const page = async () => {
+    const vue = render(<MemoryRouter><ControleSuiviPanel pleine /></MemoryRouter>)
+    await screen.findByTestId('controle-page')
+    return vue
+  }
+
+  it('vide, puis plein : par script, sans aucun nom de personne ; un nombre absent se dit', async () => {
+    const vue = await page()
+    await waitFor(() => expect(bloc()).toHaveTextContent('Aucune ouverture de script sur la période.'))
+    expect(suiviApi.compteursScripts).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
+    vue.unmount()
+    suiviApi.compteursScripts.mockResolvedValue({
+      data: { scripts: [{ script_cle: 'cle_a', ouvertures: 12, appels_avec_script: 1 }, { script_cle: 'cle_b', ouvertures: 2 }] },
+    })
+    await page()
+    await waitFor(() => expect(bloc()).toHaveTextContent('12 ouvertures · 1 appel noté script ouvert'))
+    expect(bloc()).toHaveTextContent('2 ouvertures · appels notés script ouvert : donnée absente')
+    for (const { nom } of CONTROLE.commerciaux) expect(bloc()).not.toHaveTextContent(nom)
+  })
+
+  it('panne : elle se dit, « Réessayer » relit', async () => {
+    suiviApi.compteursScripts.mockRejectedValueOnce(new Error('réseau'))
+    await page()
+    await waitFor(() => expect(bloc()).toHaveTextContent('Les compteurs du script ne sont pas arrivés.'))
+    fireEvent.click(within(bloc()).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(bloc()).toHaveTextContent('Aucune ouverture de script sur la période.'))
   })
 })

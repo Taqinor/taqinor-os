@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { dontRappelsManuels, joursOuvres, nombre, phrasePeriode, pl } from '../../../../pages/crm/controleSuiviTexte'
 import Piece from '../coque/Piece'
+import CompteurScripts from '../equipe/CompteurScripts'
 import SigneEtat from '../SigneEtat'
 import { Comparaison } from './BandeauControle'
 import { CommentLire, DetailParEtape, PremierContactEtResultats, aideDeListe, titreDeListe } from './DetailControle'
@@ -232,6 +233,7 @@ export default function PageControle({
               ? <ListeControle cle="mises_au_froid" nom="Passées au Froid" bloc={bloc('mises_au_froid')} {...commun} />
               : <p className="text-sm">Aucune sortie.</p>}
           </Piece>
+          <CompteurScripts jours={donnees.periode_jours} />
           {total(donnees, 'froid_avant_regle') > 0 && (
             <Piece className="cs-bloc cs-bloc--equipe" data-testid="controle-avant-regle">
               <Titre compte={compteFiches(total(donnees, 'froid_avant_regle'))}>{titreDeListe('froid_avant_regle')}</Titre>
