@@ -78,6 +78,8 @@ describe('PT-44 — les liens envoyés', () => {
     expect(fenetre).not.toHaveBeenCalled()
     fireEvent.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
     expect(fenetre).toHaveBeenCalledWith(remise.exemple.wa_url, '_blank', 'noopener')
+    // La demande du client est close par l'envoi, pas par la lecture du message.
+    expect(portailApi.admin.liensEnvoyes.remettreSuivi.mock.calls).toEqual([[31], [31, true]])
   })
 
   it('BUR-3 — client sans numéro : aucun WhatsApp vide, la raison est dite', async () => {

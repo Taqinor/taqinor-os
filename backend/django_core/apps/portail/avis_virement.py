@@ -5,6 +5,7 @@ bureau reçoit une tâche sur la facture. RIEN n'est encaissé ici : la facture
 reste due tant que le bureau n'a pas enregistré le règlement (Facturation).
 """
 import logging
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -20,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 RESUME_TACHE = 'Virement annoncé par le client : à vérifier en banque'
 JOURS_MAX = 365
+#: Ce qu'une correction laisse dans la note de la tâche (écrit par ``_corriger``).
+CORRECTION = re.compile(r'Corrigé par le client le \S+ ; il avait dit .+? le \d{2}/\d{2}/\d{4}\.')
 
 
 class AvisRefuse(Exception):
@@ -57,8 +60,15 @@ def pour_le_bureau(company, clients):
             'client_nom': f'{facture.client.prenom or ""} {facture.client.nom or ""}'.strip(),
             'date_virement': avis.date_virement, 'montant': f'{avis.montant:.2f}',
             'reste_du': f'{facture.montant_du:.2f}', 'recu_joint': avis.recu_id is not None,
-            'annonce_le': avis.date_creation, 'a_verifier': ouvert})
+            'recu': f'/api/django/records/attachments/{avis.recu_id}/download/' if avis.recu_id else None,
+            'annonce_le': avis.date_creation, 'a_verifier': ouvert,
+            'corrections': corrections(avis.tache)})
     return sorted(lignes, key=lambda x: not x['a_verifier'])
+
+
+def corrections(tache):
+    """Ce que le client a dit avant, dans l'ordre : une phrase par correction."""
+    return CORRECTION.findall(tache.note or '') if tache is not None else []
 
 
 def fermer_taches(company, facture_id, user=None):
@@ -171,8 +181,9 @@ def _corriger(facture, date_virement, montant, piece):
     tache = Activity.objects.select_for_update().filter(pk=avis.tache_id, done=False).first()
     if tache is None:
         raise AvisRefuse(DEJA_VERIFIE)
-    avant = (f'Corrigé par le client le {aujourd_hui_local():%d/%m/%Y} ; il avait dit '
-             f'{_dh(avis.montant)} le {avis.date_virement:%d/%m/%Y}. ')
+    avant = ''.join(f'{dite} ' for dite in corrections(tache)) + (
+        f'Corrigé par le client le {aujourd_hui_local():%d/%m/%Y} ; il avait dit '
+        f'{_dh(avis.montant)} le {avis.date_virement:%d/%m/%Y}. ')
     avis.date_virement, avis.montant, avis.recu = date_virement, montant, piece or avis.recu
     avis.save(update_fields=['date_virement', 'montant', 'recu'])
     tache.note = _note(facture, montant, date_virement, avis.recu_id is not None, avant)

@@ -7,14 +7,12 @@ import { formatDate, formatDateTime } from '../../../lib/format'
 import { Button, DataTable, EmptyState, StatusPill, toast } from '../../../ui'
 import { useConfirmDialog } from '../../../ui/confirm'
 import EtatChargementAdmin from './EtatChargementAdmin'
+import { nomDuLien } from './liens'
 
 /* PT-44, PT-45 — les liens remis aux clients : ouverts ou non, et ceux qu'ils redemandent.
    Rien ne part tout seul : « Envoyer » prépare le message, la personne l'envoie dans WhatsApp.
    Le lien « Votre dossier » montre des montants : il se copie, sans être proposé au numéro du
    chantier, qui peut être celui d'un contact sur place. */
-const nomDuLien = (r) => (r.type === 'dossier' ? 'Votre dossier'
-  : ['Suivi du chantier', r.lieu, r.objet].filter(Boolean).join(' · '))
-
 const etat = (r) => {
   if (r.demande_le) return { tone: 'warning', label: r.annule ? 'Client à rappeler' : r.ouvert ? 'Nouveau lien prêt, à envoyer' : 'Nouveau lien demandé' }
   return { tone: 'success', label: r.expire_le ? `Ouvert jusqu'au ${formatDate(r.expire_le)}` : 'Ouvert' }
@@ -54,7 +52,7 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
   // MSG-1 — « Votre dossier » se copie avec son message : il n'a pas de bouton « Envoyer ».
   const aCopier = async (row) => (row.type === 'dossier'
     ? (await (row.demande_le ? portailApi.dossier.ouvrirLien(row.client) : portailApi.dossier.lien(row.client))).data.message
-    : (await portailApi.admin.liensEnvoyes.remettreSuivi(row.id)).data.url)
+    : (await portailApi.admin.liensEnvoyes.remettreSuivi(row.id, true)).data.url)
 
   const copier = (row) => faire(row, async () => {
     const texte = await aCopier(row)
@@ -70,7 +68,7 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
 
   const envoyer = (row) => faire(row, async () => {
     const { data } = await portailApi.admin.liensEnvoyes.remettreSuivi(row.id)
-    if (data.wa_url) setApercu({ message: data.message, url: null, wa_url: data.wa_url, client: row.client_nom })
+    if (data.wa_url) setApercu({ id: row.id, message: data.message, url: null, wa_url: data.wa_url, client: row.client_nom })
     else toast.error(`${data.motif} Copiez le lien pour l'envoyer autrement.`)
     if (!row.ouvert) lire()
   }, "Le message n'a pas pu être préparé. Réessayez.")
@@ -166,7 +164,11 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
       <ApercuWhatsAppDialog apercu={apercu} titre={`Envoyer le lien à ${apercu?.client ?? ''}`}
         description="Rien n'est encore envoyé : relisez le message, puis envoyez-le vous-même dans WhatsApp."
         libelleAnnuler="Ne pas envoyer" onFermer={() => setApercu(null)}
-        onOuvrir={() => { window.open(apercu.wa_url, '_blank', 'noopener'); setApercu(null) }} />
+        onOuvrir={() => {
+          window.open(apercu.wa_url, '_blank', 'noopener'); setApercu(null)
+          // La demande du client n'attend plus personne ; un échec la laisse en tête de liste.
+          portailApi.admin.liensEnvoyes.remettreSuivi(apercu.id, true).then(lire).catch(() => {})
+        }} />
     </div>
   )
 }

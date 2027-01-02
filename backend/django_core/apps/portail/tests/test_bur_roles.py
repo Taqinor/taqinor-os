@@ -10,6 +10,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from apps.installations.demande_lien import RESUME_TACHE
 from apps.installations.models import Installation, Intervention
 from apps.portail import avis_virement
 from apps.portail.models import ComptePortailClient, DemandeTicketPortail, DocumentClientPortail
@@ -181,6 +182,50 @@ class BureauPortailTests(TestCase):
         ailleurs.force_authenticate(CustomUser.objects.create_user(
             username='bur-c', password='x', company=make_company('bur-c', 'BURC'), role_legacy='admin'))
         self.assertEqual(ailleurs.get(P + 'virements-annonces/').json(), [])
+
+    def test_matin1_ce_qui_attend_le_bureau_selon_le_role(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.portail.models import InvitationPortail
+        from apps.sav.signalement_client import signaler_panne
+        contrat = _contrat('a_traiter.json')['exemple']
+        avis = avis_virement.annoncer(self.facture, date.today(), Decimal('100'))
+        signaler_panne(self.chantier, 'Voyant rouge')
+        demande = Activity.objects.create(company=self.co, content_object=self.chantier, summary=RESUME_TACHE)
+        autre = make_company('bur-autre', 'AUT')
+        ailleurs = ComptePortailClient.objects.create(
+            company=autre, client=make_client(autre, 'Ailleurs'), token_acces='bur-ailleurs')
+        for compte, mail, jours in ((self.compte, 'a@exemple.ma', 7), (self.compte, 'b@exemple.ma', -1),
+                                    (ailleurs, 'c@exemple.ma', 7)):
+            InvitationPortail.objects.create(
+                company=compte.company, compte_portail_client=compte, email=mail, token_invitation=mail,
+                expire_le=timezone.now() + timedelta(days=jours))
+        lu = self._api('Directeur').get(f'{P}a-traiter/').json()
+        self.assertEqual([v['id'] for v in lu['virements']], [avis.pk])
+        self.assertEqual([x['type'] for x in lu['liens']], ['suivi'])
+        self.assertEqual([p['texte'] for p in lu['pannes']], ['Rien ne marche', 'Voyant rouge'])
+        self.assertEqual({i['email']: i['etat'] for i in lu['invites']},
+                         {'a@exemple.ma': 'en_attente', 'b@exemple.ma': 'expiree'})
+        for partie in ('pannes', 'invites'):
+            self.assertEqual(set(lu[partie][0]), set(contrat[partie][0]))
+        # Lire le lien ne clôt rien ; le copier ou partir l'envoyer, si.
+        remettre = f'{P}liens-envoyes/suivi/{self.pose.pk}/'
+        for corps, clos in (({}, False), ({'remis': True}, True)):
+            self.assertEqual(self._api('Commercial responsable').post(remettre, corps, format='json').status_code, 200)
+            demande.refresh_from_db()
+            self.assertEqual(demande.done, clos)
+        self.assertEqual(self._api('Directeur').get(f'{P}a-traiter/').json()['liens'], [])
+        # Vérifié, réglé : plus rien n'attend.
+        Activity.objects.filter(pk=avis.tache_id).update(done=True)
+        self.assertEqual(self._api('Directeur').get(f'{P}a-traiter/').json()['virements'], [])
+        # Un droit qui manque : la partie est tue, jamais dite vide. La commerciale n'a pas cet écran.
+        technicien = self._api('Technicien responsable').get(f'{P}a-traiter/').json()
+        self.assertEqual({k: v is None for k, v in technicien.items()},
+                         {'virements': True, 'liens': True, 'pannes': False, 'invites': True})
+        for nom in ('Commercial', 'Technicien', 'Viewer'):
+            self.assertEqual(self._api(nom).get(f'{P}a-traiter/').status_code, 403, nom)
 
     def test_bur6_la_panne_signalee_par_le_lien_selon_le_role(self):
         """La panne que le client signale par son lien : les responsables la

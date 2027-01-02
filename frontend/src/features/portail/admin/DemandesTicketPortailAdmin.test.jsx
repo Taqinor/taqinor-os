@@ -10,7 +10,7 @@ import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
    vient de la réponse serveur, jamais un ticket fictif côté client. */
 
 vi.mock('../../../api/portailApi', () => ({
-  default: { admin: { comptes: { liste: vi.fn(() => Promise.resolve({ data: { count: 0, next: null, previous: null, results: [] } })) }, demandesTicket: { liste: vi.fn(), prendreEnCharge: vi.fn(), lierTicket: vi.fn() } } },
+  default: { admin: { aTraiter: { lire: vi.fn(() => new Promise(() => {})) }, comptes: { liste: vi.fn(() => Promise.resolve({ data: { count: 0, next: null, previous: null, results: [] } })) }, demandesTicket: { liste: vi.fn(), prendreEnCharge: vi.fn(), lierTicket: vi.fn() } } },
 }))
 vi.mock('../../../api/savApi', () => ({ default: { getTickets: vi.fn() } }))
 
@@ -158,9 +158,9 @@ describe('PortailAdminPage — l’onglet de la notification (NT-10)', () => {
     await waitFor(() => expect(portailApi.admin.demandesTicket.liste).toHaveBeenCalled())
   })
 
-  it('un onglet inconnu retombe sur les comptes', () => {
+  it('un onglet inconnu retombe sur « À traiter »', () => {
     ouvrir('/portail/administration?onglet=inconnu')
-    expect(screen.getByRole('tab', { name: "Comptes d'accès" })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'À traiter' })).toHaveAttribute('aria-selected', 'true')
   })
 })
 

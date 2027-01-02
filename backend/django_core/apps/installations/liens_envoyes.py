@@ -28,15 +28,18 @@ def noter_ouverture(intervention):
         logger.warning('Ouverture du lien non notée (intervention %s)', intervention.pk, exc_info=True)
 
 
-def _demandes(company):
-    """``{chantier: jour}`` des demandes de nouveau lien pas encore closes."""
+def _demandes_ouvertes(company):
     from apps.records.models import Activity
 
     from .demande_lien import RESUME_TACHE
-    return {pk: le.date() for pk, le in Activity.objects.filter(
+    return Activity.objects.filter(
         company=company, done=False, summary=RESUME_TACHE,
-        content_type=ContentType.objects.get_for_model(Installation),
-    ).values_list('object_id', 'created_at')}
+        content_type=ContentType.objects.get_for_model(Installation))
+
+
+def _demandes(company):
+    """``{chantier: jour}`` des demandes de nouveau lien pas encore closes."""
+    return {pk: le.date() for pk, le in _demandes_ouvertes(company).values_list('object_id', 'created_at')}
 
 
 def _lire_jours_de_pose(company, interventions):
@@ -96,11 +99,12 @@ def couper(company, clients, intervention_id, user):
     return interv
 
 
-def a_remettre(company, clients, intervention_id, user, request=None):
+def a_remettre(company, clients, intervention_id, user, request=None, remis=False):
     """BUR-3 — l'adresse du lien de suivi et son message prêt, pour qui tient cet écran
     (la route de l'intervention demande un droit de chantier que le Commercial
     responsable n'a pas). Un lien fermé en rend un neuf. ``None`` : introuvable.
-    ``ConflitEtat`` : annulé, ou client opposé au contact."""
+    ``ConflitEtat`` : annulé, ou client opposé au contact. ``remis`` : la personne le copie ou
+    part l'envoyer, la demande du client n'attend plus personne (comme « Votre dossier »)."""
     from apps.portail.selectors import message_arabe_du_suivi
     from core.conflit_etat import ConflitEtat
 
@@ -120,4 +124,7 @@ def a_remettre(company, clients, intervention_id, user, request=None):
     message = message_arabe_du_suivi(chantier, url) or (
         f'{_bonjour(chantier)} voici votre page de suivi pour votre installation solaire : {url}')
     wa_url, motif = _lien_ou_motif(chantier, message)
+    if remis:
+        _demandes_ouvertes(company).filter(object_id=chantier.pk).update(
+            done=True, done_at=timezone.now(), done_by=user)
     return {'url': url, 'message': message, 'wa_url': wa_url, 'motif': motif}

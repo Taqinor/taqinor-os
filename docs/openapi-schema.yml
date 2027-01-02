@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5717, operations: 8625, components: 4524}
+counts: {paths: 5719, operations: 8627, components: 4526}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2689,6 +2689,7 @@ operations:
 - put /api/django/parametres/update/ -> django_parametres_update_update
 - post /api/django/parametres/upload-logo/ -> django_parametres_upload_logo_create
 - post /api/django/parametres/upload-signature/ -> django_parametres_upload_signature_create
+- get /api/django/portail/a-traiter/ -> django_portail_a_traiter_retrieve
 - get /api/django/portail/acceptations-devis-portail/ -> django_portail_acceptations_devis_portail_list
 - get /api/django/portail/acceptations-devis-portail/{id}/ -> django_portail_acceptations_devis_portail_retrieve
 - get /api/django/portail/activite-clients/ -> django_portail_activite_clients_list
@@ -7053,6 +7054,7 @@ operations:
 - put /api/v1/parametres/update/ -> v1_parametres_update_update
 - post /api/v1/parametres/upload-logo/ -> v1_parametres_upload_logo_create
 - post /api/v1/parametres/upload-signature/ -> v1_parametres_upload_signature_create
+- get /api/v1/portail/a-traiter/ -> v1_portail_a_traiter_retrieve
 - get /api/v1/portail/acceptations-devis-portail/ -> v1_portail_acceptations_devis_portail_list
 - get /api/v1/portail/acceptations-devis-portail/{id}/ -> v1_portail_acceptations_devis_portail_retrieve
 - get /api/v1/portail/activite-clients/ -> v1_portail_activite_clients_list
@@ -13477,6 +13479,7 @@ components:
 - PompeGardeeEnum
 - PompeHmtSourceEnum
 - PompeSurVariateurRequest
+- PortailATraiter
 - PortailClientConsommationPoint
 - PortailClientMaConsommation
 - PortailClientProchainJalon
@@ -13894,6 +13897,7 @@ components:
 - RemiseEncaissement
 - RemiseEncaissementRequest
 - RemiseEncaissementStatutEnum
+- RemiseLienRequeteRequest
 - RendezVousTransporteur
 - RendezVousTransporteurRequest
 - RendezVousTransporteurStatutEnum

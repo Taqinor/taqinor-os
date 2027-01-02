@@ -132,6 +132,24 @@ def pannes_signalees_par_lien(company, client_id):
         type=Ticket.Type.CORRECTIF, created_by__isnull=True).order_by('-date_creation', '-pk')]
 
 
+def pannes_ouvertes_du_bureau(company, clients):
+    """MATIN-1 — les pannes que les ``clients`` (queryset) ont dites par leur lien et qui ne
+    sont pas réglées, pour l'écran « À traiter » du portail."""
+    from apps.installations.nom_client import nom_affiche_client
+    mots = TicketActivity.objects.filter(ticket=OuterRef('pk'), field=CHAMP_CLIENT)
+    lignes = []
+    for t in Ticket.objects.filter(
+            Exists(mots), company=company, client__in=clients, annule=False, created_by__isnull=True,
+            type=Ticket.Type.CORRECTIF, statut__in=Ticket.OPEN_STATUTS,
+    ).select_related('client', 'technicien_responsable'):
+        tech = t.technicien_responsable
+        lignes.append({
+            'ticket_id': t.pk, 'client_nom': nom_affiche_client(t.client.prenom, t.client.nom),
+            'objet': t.reference, 'texte': t.description or '', 'etat': t.get_statut_display(),
+            'confie_a': (tech.get_full_name() or tech.username) if tech else None, 'depuis': t.date_creation})
+    return lignes
+
+
 def ticket_du_jeton(token):
     """Le ticket que désigne le jeton public (le jeton EST l'autorisation), ou None."""
     if not token:

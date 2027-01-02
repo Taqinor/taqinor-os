@@ -11,7 +11,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.facturation.models import Facture, Paiement
-from apps.portail.avis_virement import RESUME_TACHE
+from apps.portail.avis_virement import RESUME_TACHE, corrections
 from apps.portail.models import AvisVirementPortail, PaiementFacturePortail
 from apps.portail.tests.test_ntprt11_mes_factures import (
     make_client, make_company, make_facture, make_portal_user,
@@ -118,12 +118,17 @@ class VirementEffectueTests(TestCase):
         self.assertIn('Corrigé par le client', tache.note)
         self.assertIn('il avait dit', tache.note)
         self.assertEqual(self._ligne()['montant_du'], '1200.00')
+        # Corrigée une seconde fois : le bureau relit les deux, la première d'abord.
+        self.assertEqual(self._annoncer(date=hier, montant='950', corrige='true').status_code, 201)
+        tache.refresh_from_db()
+        dites = corrections(tache)
+        self.assertEqual([('1\u202f200,00' in d, '900,00' in d) for d in dites], [(True, False), (False, True)], dites)
         # Vérifiée par le bureau : plus de correction, rien n'est écrit.
         Activity.objects.filter(pk=tache.pk).update(done=True)
         r = self._annoncer(montant='800', corrige='true')
         self.assertEqual(r.status_code, 409)
         self.assertIn('déjà vérifié', r.json()['detail'])
-        self.assertEqual(AvisVirementPortail.objects.get().montant, Decimal('900'))
+        self.assertEqual(AvisVirementPortail.objects.get().montant, Decimal('950'))
 
     def test_vir1_la_facture_reglee_ferme_la_tache_et_elle_seule(self):
         from apps.ventes.services import enregistrer_paiement, marquer_facture_soldee

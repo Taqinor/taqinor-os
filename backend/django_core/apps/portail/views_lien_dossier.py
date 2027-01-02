@@ -124,6 +124,11 @@ _LIEN_A_REMETTRE = inline_serializer('LienSuiviARemettre', {
 _REFUS_LIEN = inline_serializer('LienSuiviRefuse', {'detail': serializers.CharField()})
 
 
+class RemiseLienRequete(serializers.Serializer):
+    #: Vrai : la personne copie le lien ou part l'envoyer, la demande du client est close.
+    remis = serializers.BooleanField(required=False, default=False)
+
+
 class CouperLienSuiviView(APIView):
     """PT-44, BUR-3 — ``POST|DELETE portail/liens-envoyes/suivi/<intervention>/`` : le lien
     et son message prêt (contrat ``lien_suivi_a_remettre.json``), ou sa coupure."""
@@ -133,11 +138,13 @@ class CouperLienSuiviView(APIView):
         classes = _AVEC_LA_COMMERCIALE if self.request.method == 'POST' else LienDossierClientView.permission_classes
         return [classe() for classe in classes]
 
-    @extend_schema(request=None, responses={200: _LIEN_A_REMETTRE, 409: _REFUS_LIEN})
+    @extend_schema(request=RemiseLienRequete, responses={200: _LIEN_A_REMETTRE, 409: _REFUS_LIEN})
     def post(self, request, intervention_id):
         from apps.installations.liens_envoyes import a_remettre
+        corps = RemiseLienRequete(data=request.data)
+        corps.is_valid(raise_exception=True)
         lien = a_remettre(request.user.company, _clients_visibles(request.user),
-                          intervention_id, request.user, request)
+                          intervention_id, request.user, request, corps.validated_data['remis'])
         if lien is None:
             raise NotFound('Lien de suivi introuvable.')
         return Response(lien)
@@ -160,8 +167,10 @@ _VIREMENT_ANNONCE = inline_serializer('VirementAnnonceBureau', {
     'montant': serializers.DecimalField(max_digits=14, decimal_places=2),
     'reste_du': serializers.DecimalField(max_digits=14, decimal_places=2),
     'recu_joint': serializers.BooleanField(),
+    'recu': serializers.CharField(allow_null=True),
     'annonce_le': serializers.DateTimeField(),
-    'a_verifier': serializers.BooleanField()}, many=True)
+    'a_verifier': serializers.BooleanField(),
+    'corrections': serializers.ListField(child=serializers.CharField())}, many=True)
 
 
 class VirementsAnnoncesView(APIView):
@@ -199,3 +208,26 @@ class ActiviteClientsView(APIView):
         from .activite import du_bureau
         sav = HasPermissionOrLegacy('sav_voir')().has_permission(request, self)
         return Response(du_bureau(request.user.company, _clients_visibles(request.user), sav=sav))
+
+
+_A_TRAITER = inline_serializer('PortailATraiter', {
+    'virements': serializers.ListField(child=serializers.DictField(), allow_null=True),
+    'liens': serializers.ListField(child=serializers.DictField(), allow_null=True),
+    'pannes': serializers.ListField(child=serializers.DictField(), allow_null=True),
+    'invites': serializers.ListField(child=serializers.DictField(), allow_null=True)})
+
+
+class ATraiterView(APIView):
+    """MATIN-1 — ``GET portail/a-traiter/`` : ce qui attend le bureau (contrat ``a_traiter.json``).
+    Chaque partie suit le droit de l'écran où elle vit ; lecture seule."""
+    permission_classes = [IsAdminOrResponsableTier]
+
+    @extend_schema(responses=_A_TRAITER)
+    def get(self, request):
+        from .a_traiter import du_bureau
+
+        def peut(code):
+            return HasPermissionOrLegacy(code)().has_permission(request, self)
+        return Response(du_bureau(
+            request.user.company, _clients_visibles(request.user),
+            ventes=peut('ventes_voir'), sav=peut('sav_voir'), crm=peut('crm_voir')))

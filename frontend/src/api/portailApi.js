@@ -200,7 +200,7 @@ const portailApi = {
     // PT-44 — les liens remis aux clients ; l'adresse n'y est jamais (AUD141).
     liensEnvoyes: {
       liste: () => api.get('/portail/liens-envoyes/'),
-      remettreSuivi: (interventionId) => api.post(`/portail/liens-envoyes/suivi/${interventionId}/`, {}),
+      remettreSuivi: (interventionId, remis = false) => api.post(`/portail/liens-envoyes/suivi/${interventionId}/`, { remis }),
       couperSuivi: (interventionId) => api.delete(`/portail/liens-envoyes/suivi/${interventionId}/`),
     },
     comptes: {
@@ -224,6 +224,8 @@ const portailApi = {
     },
     // ACT-1 — ce que les clients font par leurs liens.
     activiteClients: { liste: () => api.get('/portail/activite-clients/') },
+    // MATIN-1 — tout ce qui attend le bureau dans le portail.
+    aTraiter: { lire: () => api.get('/portail/a-traiter/') },
     // BUR-5 — les virements que les clients disent avoir faits.
     virementsAnnonces: { liste: () => api.get('/portail/virements-annonces/') },
     paiementsFacture: {
