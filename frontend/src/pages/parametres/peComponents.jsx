@@ -58,7 +58,7 @@ export function SelectTypeChamp({ value, onValueChange }) {
   return (
     <div className="w-[120px]">
       <Select value={value} onValueChange={onValueChange}>
-        <SelectTrigger><SelectValue /></SelectTrigger>
+        <SelectTrigger aria-label="Type du champ"><SelectValue /></SelectTrigger>
         <SelectContent>
           <SelectItem value="text">Texte</SelectItem>
           <SelectItem value="number">Nombre</SelectItem>
@@ -181,7 +181,7 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
   const handleDrop = (e) => { e.preventDefault(); setDrag(false); handleFile(e.dataTransfer.files[0]) }
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="pe-depot flex flex-col gap-2.5">
       <p className="text-xs font-medium text-foreground">{label}</p>
 
       {/* ── Aperçu de l'image courante ── */}
@@ -205,7 +205,7 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
           {/* Bouton supprimer */}
           <button
             type="button" onClick={() => { setImgErr(false); onDelete() }} disabled={uploading}
-            title="Supprimer"
+            title="Supprimer" aria-label={`Supprimer : ${label}`}
             className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full border-2 border-card bg-destructive text-destructive-foreground shadow-ui-sm disabled:opacity-60"
           >
             <X className="size-3" aria-hidden="true" />
@@ -213,8 +213,9 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
         </div>
       )}
 
-      {/* ── Dropzone ── */}
+      {/* ── Dropzone ── (le champ fichier, juste après, tient le clavier) */}
       <div
+        data-depot=""
         onClick={() => !uploading && inputRef.current?.click()}
         onDragOver={e => { e.preventDefault(); setDrag(true) }}
         onDragLeave={() => setDrag(false)}
@@ -241,7 +242,8 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
         )}
       </div>
 
-      <input ref={inputRef} type="file" accept={ACCEPTED.join(',')} className="sr-only"
+      <input ref={inputRef} type="file" accept={ACCEPTED.join(',')} aria-label={`Choisir un fichier : ${label}`}
+        className="sr-only"
         onChange={e => handleFile(e.target.files[0])}/>
       {err && <p className="text-[11.5px] text-destructive">{err}</p>}
     </div>
@@ -303,7 +305,7 @@ export function ReferentielBlock({
 
   return (
     <ErreursChamps.Provider value={refus}>
-    <Card>
+    <Card role="group" aria-label={title}>
       <CardContent className="pt-4 sm:pt-5">
         <SectionTitle label={title} icon={icon}/>
 
@@ -316,7 +318,7 @@ export function ReferentielBlock({
             />
           )}
           {items.map(item => (
-            <div key={item.id}>
+            <div key={item.id} role="group" aria-label={item.nom}>
             <div className="flex items-center gap-1.5">
               {editId === item.id ? (
                 <>
@@ -333,7 +335,7 @@ export function ReferentielBlock({
                       {busy ? '…' : 'Enregistrer'}
                     </Button>
                   )}
-                  <Button type="button" size="sm" variant="outline" onClick={() => setEditId(null)}>
+                  <Button type="button" size="sm" variant="outline" aria-label="Annuler" onClick={() => setEditId(null)}>
                     <X className="size-3.5" aria-hidden="true" />
                   </Button>
                 </>
@@ -371,7 +373,7 @@ export function ReferentielBlock({
             <Button type="button" size="sm" disabled={busy || !newName.trim()} onClick={doCreate}>
               {busy ? '…' : 'Ajouter'}
             </Button>
-            <Button type="button" size="sm" variant="outline"
+            <Button type="button" size="sm" variant="outline" aria-label="Annuler"
               onClick={() => { setCreating(false); setNewName('') }}>
               <X className="size-3.5" aria-hidden="true" />
             </Button>

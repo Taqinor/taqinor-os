@@ -71,7 +71,7 @@ export default function StockSection({
           </p>
           <EchecLecture erreur={echecs.marques} onRetry={relire.marques} />
           {marques.map(m => (
-            <div key={m.id} className="mb-1.5 flex items-center gap-1.5">
+            <div key={m.id} role="group" aria-label={m.nom} className="mb-1.5 flex items-center gap-1.5">
               <Input className="flex-1" defaultValue={m.nom} readOnly />
               {stockSupprimer && <IconButton size="md" variant="outline" label="Supprimer la marque"
                           className="text-destructive hover:text-destructive disabled:text-muted-foreground"
@@ -87,7 +87,7 @@ export default function StockSection({
             <Input className="flex-1" placeholder="Nouvelle marque" value={newMarque}
                    onChange={e => setNewMarque(e.target.value)}
                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addMarque() } }} />
-            <Button type="button" onClick={addMarque}><Plus className="size-4" aria-hidden="true" /></Button>
+            <Button type="button" onClick={addMarque} aria-label="Ajouter la marque"><Plus className="size-4" aria-hidden="true" /></Button>
           </div>}
       </CarteSection>
       <div className="pe-grid-2">

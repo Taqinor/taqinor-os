@@ -105,15 +105,15 @@ export default function ShotListSection() {
               description="Ajoutez votre premier créneau de shot list ci-dessous." className="py-6" />
           )}
           {slots.map((s, i) => (
-            <div key={s.id} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2">
+            <div key={s.id} role="group" aria-label={s.libelle} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2">
               <ChampLigne ligne={s} champ="libelle" nom="Libellé du créneau"
                 classeBoite="min-w-[140px] flex-[1_1_140px]"
                 className={s.actif ? '' : 'opacity-50'}
                 relire={relire(s.id)}
                 ecrire={(c) => installationsApi.saveShotlistSlot(s.id, c).then(load)} />
-              <div className="w-[120px]">
+              <div className="w-[9rem]">
                 <Select value={s.phase} onValueChange={(v) => setPhase(s, v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Moment de la photo"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {PHASES.map(([v, lbl]) => (
                       <SelectItem key={v} value={v}>{lbl}</SelectItem>
@@ -122,6 +122,7 @@ export default function ShotListSection() {
                 </Select>
               </div>
               <Button type="button" size="sm"
+                aria-pressed={!!s.obligatoire}
                 variant={s.obligatoire ? 'default' : 'outline'}
                 title="Photo requise pour passer à « Terminée »"
                 onClick={() => toggleObligatoire(s)}>
@@ -138,9 +139,9 @@ export default function ShotListSection() {
           <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Nouveau créneau (ex. Toiture après pose)"
             value={newLibelle} onChange={(e) => { creation.effacer(); setNewLibelle(e.target.value) }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
-          <div className="w-[140px]">
+          <div className="w-[9rem]">
             <Select value={newPhase} onValueChange={setNewPhase}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Moment de la nouvelle photo"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {PHASES.map(([v]) => (
                   <SelectItem key={v} value={v}>{PHASE_LABELS[v]}</SelectItem>

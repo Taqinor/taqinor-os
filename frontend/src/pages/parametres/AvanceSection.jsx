@@ -395,8 +395,8 @@ export default function AvanceSection({
         </p>
         <EchecLecture erreur={echecs.typesItv} onRetry={relire.typesItv} />
         {typesItv.map(t => (
-          <div key={t.id} className="mb-1.5 flex items-center gap-1.5">
-            <ChampLigne {...nomType(t)} classeBoite="flex-1" />
+          <div key={t.id} role="group" aria-label={t.libelle} className="mb-1.5 flex items-center gap-1.5">
+            <ChampLigne {...nomType(t)} aria-label="Nom du type" classeBoite="flex-1" />
             {t.protege
               ? <Badge tone="info">système</Badge>
               : (
@@ -413,7 +413,7 @@ export default function AvanceSection({
           <Input className="flex-1" placeholder="Nouveau type" value={newType}
                  onChange={e => setNewType(e.target.value)}
                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addType() } }} />
-          <Button type="button" onClick={addType}><Plus className="size-4" aria-hidden="true" /></Button>
+          <Button type="button" onClick={addType} aria-label="Ajouter le type"><Plus className="size-4" aria-hidden="true" /></Button>
         </div>
       </CarteContenu>
 
@@ -463,7 +463,7 @@ export default function AvanceSection({
           <div className="w-[140px]">
             <Select value={cfModule}
                     onValueChange={v => { setCfModule(v); loadCfDefs(v); closeCfDist() }}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Fiches qui portent les champs"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {/* WIR67 — tous les modules enregistrés (plus seulement
                     lead/client/produit). */}
@@ -489,7 +489,7 @@ export default function AvanceSection({
         ) : cfDefs.map((d, idx) => (
           cfEditId === d.id ? (
             // L809 — éditeur inline (libellé/type/options/obligatoire/visible).
-            <div key={d.id} className="mb-2 rounded-md border border-border p-2">
+            <div key={d.id} role="group" aria-label={d.libelle} className="mb-2 rounded-md border border-border p-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Input className="min-w-[140px] flex-[1_1_140px]"
                        placeholder="Libellé du champ" value={cfEdit?.libelle ?? ''}
@@ -529,7 +529,7 @@ export default function AvanceSection({
               </div>
             </div>
           ) : (
-            <div key={d.id}
+            <div key={d.id} role="group" aria-label={d.libelle}
                  className={`mb-1.5 flex flex-wrap items-center gap-1.5 ${d.actif ? '' : 'opacity-50'}`}>
               {/* L813 — réordonner (haut/bas). */}
               <div className="flex flex-col">
@@ -586,7 +586,7 @@ export default function AvanceSection({
                       onCheckedChange={v => setNewCf(c => ({ ...c, visible_liste: !!v }))} />
             Visible en liste
           </label>
-          <Button type="button" onClick={addCf}><Plus className="size-4" aria-hidden="true" /></Button>
+          <Button type="button" onClick={addCf} aria-label="Ajouter le champ"><Plus className="size-4" aria-hidden="true" /></Button>
         </div>
 
         {/* WIR101 — panneau de répartition d'un champ listable (group-by FG94). */}

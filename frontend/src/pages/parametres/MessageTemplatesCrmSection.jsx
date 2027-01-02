@@ -151,7 +151,7 @@ export default function MessageTemplatesCrmSection() {
                        } else oublier(t.id, ['nom'])
                      }} />
               <Select value={t.langue} onValueChange={(v) => patchTemplate(t, { langue: v })}>
-                <SelectTrigger className="w-[130px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Langue du modèle" className="w-[130px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {LANGUES.map((l) => (
                     <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>

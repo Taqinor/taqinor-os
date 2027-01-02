@@ -34,7 +34,7 @@ export function PageReglages({ titre, sousTitre, actions = null, children }) {
   // Cet écran se quitte par une route : la saisie serait perdue sans question.
   useNavigationGuard(isAnyFormDirty)
   return (
-    <div className="page">
+    <div className="page pe-ecran">
       <div className="page-header">
         <h1 className="page-title">{titre}</h1>
         <div className="page-subtitle">{sousTitre}</div>

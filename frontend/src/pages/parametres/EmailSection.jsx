@@ -229,7 +229,7 @@ export default function EmailSection() {
           {peutModifier && <PhrasePortee section="messages" />}
           {templates.map(t => (
             <ErreursChamps.Provider key={t.cle} value={refus.cle === t.cle ? refus.champs : null}>
-            <div className="mt-2.5 border-t border-border pt-2.5">
+            <div role="group" aria-label={t.label} className="mt-2.5 border-t border-border pt-2.5">
               <div className="mb-1 text-xs font-semibold text-foreground">
                 {t.label}
                 {t.placeholders?.length > 0 && (

@@ -238,7 +238,7 @@ export default function DocumentsSection() {
       </div>
 
       {/* Validité de l'offre */}
-      <CarteSection className="space-y-3 pt-4 sm:pt-5">
+      <CarteSection role="group" aria-label="Validité de l’offre" className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Validité de l’offre"
             icon={<><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>} />
           <OuImprime>
@@ -252,7 +252,7 @@ export default function DocumentsSection() {
       </CarteSection>
 
       {/* Conditions générales */}
-      <CarteSection className="space-y-3 pt-4 sm:pt-5">
+      <CarteSection role="group" aria-label="Conditions générales du devis" className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Conditions générales du devis"
             icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></>} />
           <OuImprime>tous les devis, sauf un marché qui a ses propres conditions plus bas.</OuImprime>
@@ -272,7 +272,7 @@ export default function DocumentsSection() {
                   <Input className="flex-1" value={b}
                     aria-label={`Puce ${i + 1}`}
                     onChange={e => setBullet(i, e.target.value)} />
-                  <IconButton size="sm" variant="ghost" label="Supprimer cette puce"
+                  <IconButton size="sm" variant="ghost" label={`Supprimer la puce ${i + 1}`}
                     onClick={() => removeBullet(i)}>
                     <Trash2 className="size-3.5" aria-hidden="true" />
                   </IconButton>
@@ -300,7 +300,7 @@ export default function DocumentsSection() {
       </CarteSection>
 
       {/* Garanties */}
-      <CarteSection className="space-y-3 pt-4 sm:pt-5">
+      <CarteSection role="group" aria-label="Garanties" className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Garanties"
             icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></>} />
           <OuImprime>
@@ -314,7 +314,7 @@ export default function DocumentsSection() {
       </CarteSection>
 
       {/* Bon pour accord + tampon d'acceptation */}
-      <CarteSection className="space-y-3 pt-4 sm:pt-5">
+      <CarteSection role="group" aria-label="Signature & acceptation" className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Signature & acceptation"
             icon={<><path d="M12 19l7-7 3 3-7 7-3-3z" /><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" /><path d="M2 2l7.586 7.586" /></>} />
           <OuImprime>

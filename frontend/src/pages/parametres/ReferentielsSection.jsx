@@ -76,7 +76,7 @@ function TauxTvaList() {
   return (
     <div className="space-y-2" data-testid="ref-tva">
       {rows.map(row => (
-        <div key={row.id} className="flex items-center gap-3 border rounded-md px-3 py-2">
+        <div key={row.id} role="group" aria-label={row.libelle} className="flex items-center gap-3 border rounded-md px-3 py-2">
           <div className="flex-1">
             <div className="font-medium flex items-center gap-2">
               {row.libelle}
@@ -165,7 +165,7 @@ function ConditionsList() {
   return (
     <div className="space-y-2" data-testid="ref-conditions">
       {rows.map(row => (
-        <div key={row.id} className="flex items-center gap-3 border rounded-md px-3 py-2">
+        <div key={row.id} role="group" aria-label={row.libelle} className="flex items-center gap-3 border rounded-md px-3 py-2">
           <div className="flex-1">
             <div className="font-medium">{row.libelle} {!row.actif && <Badge>Inactif</Badge>}</div>
             <div className="text-sm text-muted-foreground">
@@ -253,7 +253,7 @@ function UnitesList() {
   return (
     <div className="space-y-2" data-testid="ref-unites">
       {rows.map(row => (
-        <div key={row.id} className="flex items-center gap-3 border rounded-md px-3 py-2">
+        <div key={row.id} role="group" aria-label={row.libelle} className="flex items-center gap-3 border rounded-md px-3 py-2">
           <div className="flex-1">
             <div className="font-medium">{row.libelle} {!row.actif && <Badge>Inactif</Badge>}</div>
             <div className="text-sm text-muted-foreground">{row.code}</div>
@@ -311,7 +311,7 @@ export default function ReferentielsSection({ onOuvrirTvaDefaut, profil, onOuvri
   return (
     <div className="space-y-6">
       {!reglages && <PhraseLectureSeule />}
-      <Card>
+      <Card role="group" aria-label="Taux de TVA">
         <CardContent className="space-y-3 pt-4">
           <SectionTitle icon={REF_ICON} label="Taux de TVA" />
           <p className="text-sm text-muted-foreground">
@@ -327,13 +327,13 @@ export default function ReferentielsSection({ onOuvrirTvaDefaut, profil, onOuvri
           <TauxTvaList />
         </CardContent>
       </Card>
-      <Card>
+      <Card role="group" aria-label="Conditions de paiement">
         <CardContent className="space-y-3 pt-4">
           <SectionTitle icon={REF_ICON} label="Conditions de paiement" />
           <ConditionsList />
         </CardContent>
       </Card>
-      <Card>
+      <Card role="group" aria-label="Unités de mesure">
         <CardContent className="space-y-3 pt-4">
           <SectionTitle icon={REF_ICON} label="Unités de mesure" />
           <UnitesList />
@@ -342,7 +342,7 @@ export default function ReferentielsSection({ onOuvrirTvaDefaut, profil, onOuvri
       {/* MRY28 — éditeur des trois cadences de relance (contact / après devis /
           réveil). Les fenêtres d'appel de la société vivent dans l'onglet
           « Leads » (LeadsSection) ; TP-27 les montre ici en lecture. */}
-      <Card>
+      <Card role="group" aria-label="Cadences de relance">
         <CardContent className="space-y-3 pt-4">
           <SectionTitle icon={REF_ICON} label="Cadences de relance" />
           <p className="text-sm text-muted-foreground">

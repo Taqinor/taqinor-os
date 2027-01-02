@@ -132,7 +132,7 @@ export default function SecuriteTerrainSection() {
                 description="Ajoutez votre première consigne ci-dessous." className="py-6" />
             )}
             {slots.map((s, i) => (
-              <div key={s.id} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2">
+              <div key={s.id} role="group" aria-label={s.libelle} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2">
                 <ChampLigne ligne={s} champ="libelle" nom="Libellé de la consigne"
                   classeBoite="min-w-[200px] flex-[1_1_200px]"
                   className={s.actif ? '' : 'opacity-50'}

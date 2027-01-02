@@ -192,7 +192,7 @@ export default function ChecklistSection() {
               description="Ajoutez votre premier modèle de checklist ci-dessous." className="py-6" />
           )}
           {templates.map((t, ti) => (
-            <div key={t.id} className="rounded-lg border border-border p-3">
+            <div key={t.id} role="group" aria-label={t.nom} className="rounded-lg border border-border p-3">
               {/* En-tête du modèle */}
               <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
                 <ChampLigne ligne={t} champ="nom" nom="Nom du modèle"
@@ -206,7 +206,7 @@ export default function ChecklistSection() {
                   <div className="w-[180px]">
                     <Select value={t.type_installation || '__none__'}
                       onValueChange={v => setTemplateType(t, v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger aria-label="Type d'installation du modèle"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {TYPE_CHOICES.map(([v, lbl]) => (
                           <SelectItem key={v} value={v}>{lbl}</SelectItem>
@@ -247,7 +247,7 @@ export default function ChecklistSection() {
 
               {/* Étapes du modèle */}
               {(t.etapes ?? []).map((et, ei) => (
-                <div key={et.id} className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                <div key={et.id} role="group" aria-label={et.libelle} className="mb-1.5 flex flex-wrap items-center gap-1.5">
                   <ChampLigne ligne={et} champ="libelle" nom="Libellé de l'étape"
                     classeBoite="min-w-[120px] flex-[1_1_120px]"
                     className={et.actif ? '' : 'opacity-50'}
@@ -301,7 +301,7 @@ export default function ChecklistSection() {
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTemplate() } }} />
           <div className="w-[200px]">
             <Select value={newType} onValueChange={setNewType}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Type d'installation du nouveau modèle"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {TYPE_CHOICES.map(([v, lbl]) => (
                   <SelectItem key={v} value={v}>{lbl}</SelectItem>

@@ -107,7 +107,7 @@ function RoutingRulesPanel() {
   }
 
   return (
-    <Card className="mb-4"><CardContent className="pt-4 sm:pt-5">
+    <Card role="group" aria-label="Qui reçoit quoi" className="mb-4"><CardContent className="pt-4 sm:pt-5">
       <h3 {...ancre('Qui reçoit quoi')} className="mb-3 text-lg font-semibold">Qui reçoit quoi</h3>
       <p className="mb-3 text-sm text-muted-foreground">
         Le groupe prévenu quand une notification n’a pas de destinataire désigné.
@@ -152,7 +152,7 @@ function RoutingRulesPanel() {
                 <span className="text-muted-foreground">→ {nomDuNiveau(r)}</span>
                 {!r.enabled && <Badge tone="neutral">désactivée</Badge>}
               </span>
-              <IconButton size="md" variant="ghost" label="Supprimer"
+              <IconButton size="md" variant="ghost" label={`Supprimer : ${r.event_label || r.event_type}, ${nomDuNiveau(r)}`}
                           className="text-destructive hover:text-destructive"
                           onClick={() => supprimer(r)}>
                 <Trash2 className="size-4" />
@@ -239,7 +239,7 @@ function CalendrierPanel() {
   if (loading || !wh) return <Card className="mb-4"><CardContent className="pt-4 sm:pt-5"><Spinner /></CardContent></Card>
 
   return (
-    <Card className="mb-4"><CardContent className="pt-4 sm:pt-5">
+    <Card role="group" aria-label="Calendrier ouvré &amp; jours fériés" className="mb-4"><CardContent className="pt-4 sm:pt-5">
       <h3 className="mb-3 text-lg font-semibold">Calendrier ouvré &amp; jours fériés</h3>
       <ErreursChamps.Provider value={erreurs}>
       <div className="mb-3 flex flex-wrap gap-2">
@@ -308,7 +308,7 @@ function CalendrierPanel() {
           {holidays.map((h) => (
             <li key={h.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
               <span>{formatDate(h.date)}{h.nom && `, ${h.nom}`}{h.recurrent_annuel ? ' (chaque année)' : ''}</span>
-              <IconButton size="md" variant="ghost" label="Supprimer"
+              <IconButton size="md" variant="ghost" label={`Supprimer : ${h.nom || formatDate(h.date)}`}
                           className="text-destructive hover:text-destructive"
                           onClick={() => supprimerFerie(h)}>
                 <Trash2 className="size-4" />
@@ -367,7 +367,7 @@ function AnnoncesPanel() {
   }
 
   return (
-    <Card className="mb-4"><CardContent className="pt-4 sm:pt-5">
+    <Card role="group" aria-label="Annonces internes" className="mb-4"><CardContent className="pt-4 sm:pt-5">
       <h3 className="mb-3 text-lg font-semibold">Annonces internes</h3>
       <ErreursChamps.Provider value={erreurs}>
       <div className="mb-4 grid justify-items-start gap-3">
@@ -410,7 +410,7 @@ function AnnoncesPanel() {
                     <Send className="size-3.5" /> Publier
                   </Button>
                 )}
-                <IconButton size="md" variant="ghost" label="Supprimer"
+                <IconButton size="md" variant="ghost" label={`Supprimer : ${a.titre}`}
                             className="text-destructive hover:text-destructive"
                             onClick={() => supprimer(a)}>
                   <Trash2 className="size-4" />
@@ -474,7 +474,7 @@ function WhatsAppTemplatesPanel() {
   }
 
   return (
-    <Card className="mb-4"><CardContent className="pt-4 sm:pt-5">
+    <Card role="group" aria-label="Modèles de messages WhatsApp" className="mb-4"><CardContent className="pt-4 sm:pt-5">
       <h3 {...ancre('Modèles de messages WhatsApp')} className="mb-3 text-lg font-semibold">Modèles de messages WhatsApp</h3>
       <ErreursChamps.Provider value={erreurs}>
       <div className="mb-3 flex flex-wrap items-end gap-2">
@@ -519,7 +519,7 @@ function WhatsAppTemplatesPanel() {
                     </Button>
                   </>
                 )}
-                <IconButton size="md" variant="ghost" label="Supprimer"
+                <IconButton size="md" variant="ghost" label={`Supprimer : ${t.name}`}
                             className="text-destructive hover:text-destructive"
                             onClick={() => supprimer(t)}>
                   <Trash2 className="size-4" />

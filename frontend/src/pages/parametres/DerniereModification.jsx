@@ -33,7 +33,7 @@ export default function DerniereModification({ onglet }) {
         Dernière modification : {derniere.qui ? `${derniere.qui}, ` : ''}
         {jourParle(derniere.timestamp)}
       </span>
-      <Link to={`/parametres/journal?onglet=${onglet}`} className="text-primary underline">
+      <Link to={`/parametres/journal?onglet=${onglet}`} className="pe-lien-tactile text-primary underline">
         Voir l&apos;historique
       </Link>
     </p>

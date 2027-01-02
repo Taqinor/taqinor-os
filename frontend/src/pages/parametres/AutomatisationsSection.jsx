@@ -180,7 +180,7 @@ function IncomingWebhookPanel({ rules }) {
         )}
         <div className="flex flex-col gap-2">
           {hooks.map((h) => (
-            <div key={h.id} className="rounded-lg border border-border p-3 text-xs">
+            <div key={h.id} role="group" aria-label={h.rule_nom ?? `Règle #${h.rule}`} className="rounded-lg border border-border p-3 text-xs">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium">{h.rule_nom ?? `Règle #${h.rule}`}</span>
                 <Badge tone={h.enabled ? 'success' : 'neutral'}>
@@ -394,7 +394,7 @@ export default function AutomatisationsSection() {
                 description="Ajoutez votre première automatisation ci-dessous." className="py-6" />
             )}
             {rules.map((r) => (
-              <div key={r.id} className="rounded-lg border border-border p-3">
+              <div key={r.id} role="group" aria-label={r.nom} className="rounded-lg border border-border p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className={['min-w-[140px] flex-[1_1_140px] font-medium text-sm',
                     r.enabled ? '' : 'opacity-50'].join(' ')}>{r.nom}</span>
@@ -454,7 +454,7 @@ export default function AutomatisationsSection() {
                     <div className="min-w-[180px] flex-1">
                       <Select value={aiDraft.trigger_type}
                         onValueChange={(v) => setAiDraft((d) => ({ ...d, trigger_type: v, trigger_config: '' }))}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectTrigger aria-label="Quand"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           {TRIGGERS_PROPOSES.map((t) => (
                             <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>
@@ -465,7 +465,7 @@ export default function AutomatisationsSection() {
                     <div className="min-w-[180px] flex-1">
                       <Select value={aiDraft.action_type}
                         onValueChange={(v) => setAiDraft((d) => ({ ...d, action_type: v, action_config: '' }))}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectTrigger aria-label="Alors"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           {ACTIONS.map((a) => (
                             <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>
@@ -551,7 +551,7 @@ export default function AutomatisationsSection() {
                 <div className="min-w-[180px] flex-1">
                   <Select value={draft.trigger_type}
                     onValueChange={(v) => setDraft((d) => ({ ...d, trigger_type: v, trigger_config: '' }))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label="Quand"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {TRIGGERS_PROPOSES.map((t) => (
                         <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>
@@ -562,7 +562,7 @@ export default function AutomatisationsSection() {
                 <div className="min-w-[180px] flex-1">
                   <Select value={draft.action_type}
                     onValueChange={(v) => setDraft((d) => ({ ...d, action_type: v, action_config: '' }))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label="Alors"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {ACTIONS.map((a) => (
                         <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>

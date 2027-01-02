@@ -240,7 +240,7 @@ export default function ModelesBrandesSection() {
                 </p>
                 <div className="flex flex-col gap-1.5">
                   {groupe.items.map((row) => (
-                    <div key={row.id} data-testid={`modele-brande-${row.kind}-${row.code}`}
+                    <div key={row.id} role="group" aria-label={row.nom || row.code} data-testid={`modele-brande-${row.kind}-${row.code}`}
                       className={['flex flex-wrap items-center gap-1.5 rounded-lg border p-3',
                         row.id === selectedId ? 'border-primary' : 'border-border'].join(' ')}>
                       <button type="button"

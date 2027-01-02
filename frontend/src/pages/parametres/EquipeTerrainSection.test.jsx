@@ -250,7 +250,7 @@ describe('EquipeSection — Organisation', () => {
     const user = userEvent.setup()
     monterOrg()
     const manque = await screen.findByTestId('org-a-completer')
-    await user.click(within(manque).getByRole('button', { name: 'Compléter' }))
+    await user.click(within(manque).getByRole('button', { name: /^Compléter/ }))
     expect(await screen.findByText('/admin/users?compte=9')).toBeInTheDocument()
     expect(apiPatch).not.toHaveBeenCalled()
   })
@@ -322,7 +322,7 @@ describe('EquipeSection — Organisation', () => {
     await screen.findByTestId('org-direction')
     expect(screen.queryByRole('button', { name: /Modifier/ })).toBeNull()
     expect(screen.queryByRole('button', { name: '+ Équipe' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Compléter' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Compléter/ })).toBeNull()
     expect(rolesMock.getRoles).not.toHaveBeenCalled()
   })
 

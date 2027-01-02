@@ -845,7 +845,7 @@ function RemplacementComposant() {
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-48 flex-1">
           <Select value={ancien || '__none'} onValueChange={(v) => { setAncien(v === '__none' ? '' : v); setPreview(null) }}>
-            <SelectTrigger><SelectValue placeholder="— Produit remplacé —" /></SelectTrigger>
+            <SelectTrigger aria-label="Produit remplacé"><SelectValue placeholder="— Produit remplacé —" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__none">— Produit remplacé —</SelectItem>
               {produits.map((p) => (
@@ -856,7 +856,7 @@ function RemplacementComposant() {
         </div>
         <div className="min-w-48 flex-1">
           <Select value={nouveau || '__none'} onValueChange={(v) => { setNouveau(v === '__none' ? '' : v); setPreview(null) }}>
-            <SelectTrigger><SelectValue placeholder="— Produit de remplacement —" /></SelectTrigger>
+            <SelectTrigger aria-label="Produit de remplacement"><SelectValue placeholder="— Produit de remplacement —" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__none">— Produit de remplacement —</SelectItem>
               {produits.filter((p) => String(p.id) !== ancien).map((p) => (

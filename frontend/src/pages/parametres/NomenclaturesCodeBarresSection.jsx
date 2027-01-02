@@ -87,7 +87,7 @@ function ReglesTable({ nomenclature, onChanged }) {
         <p className="text-xs text-muted-foreground">Aucune règle. Sans règle, cette nomenclature ne route rien.</p>
       )}
       {regles.map((r) => (
-        <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
+        <div key={r.id} role="group" aria-label={r.motif} className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-mono text-xs">{r.motif}</span>
           <Badge tone="neutral">{r.est_regex ? 'Regex' : 'Préfixe'}</Badge>
           <Badge tone="primary">{ENCODES.find((e) => e.value === r.encode)?.label ?? r.encode}</Badge>
@@ -105,7 +105,7 @@ function ReglesTable({ nomenclature, onChanged }) {
                value={nouvelle.motif}
                onChange={(e) => { creation.effacer(); setNouvelle((n) => ({ ...n, motif: e.target.value })) }} />
         <Select value={nouvelle.encode} onValueChange={(v) => setNouvelle((n) => ({ ...n, encode: v }))}>
-          <SelectTrigger className="h-8 w-36 text-sm"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Type de la règle" className="h-8 w-36 text-sm"><SelectValue /></SelectTrigger>
           <SelectContent>
             {ENCODES.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
           </SelectContent>
@@ -113,7 +113,7 @@ function ReglesTable({ nomenclature, onChanged }) {
         <Input type="number" className="h-8 w-20 text-sm" placeholder="Priorité"
                value={nouvelle.priorite}
                onChange={(e) => { creation.effacer(); setNouvelle((n) => ({ ...n, priorite: e.target.value })) }} />
-        <Button type="button" size="sm" disabled={busy} onClick={ajouter}>
+        <Button type="button" size="sm" disabled={busy} onClick={ajouter} aria-label="Ajouter la règle">
           <Plus className="size-3.5" /> Ajouter
         </Button>
       </div>}
@@ -196,7 +196,7 @@ export default function NomenclaturesCodeBarresSection() {
         ) : (
           <div className="mb-3 flex flex-col gap-3">
             {items.map((item) => (
-              <div key={item.id} className="rounded-lg border border-border p-3">
+              <div key={item.id} role="group" aria-label={item.nom} className="rounded-lg border border-border p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <Barcode className="size-4 text-muted-foreground" />
                   <span className="font-medium">{item.nom}</span>
@@ -226,11 +226,11 @@ export default function NomenclaturesCodeBarresSection() {
         )}
 
         {peutEcrire && <div className="flex flex-wrap items-center gap-1.5">
-          <Input className="h-9 flex-1" placeholder="Nom de la nomenclature"
+          <Input className="h-9 min-w-[10rem] flex-1" placeholder="Nom de la nomenclature"
                  value={nouveauNom} onChange={(e) => { creation.effacer(); setNouveauNom(e.target.value) }}
                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); creer() } }} />
           <Select value={nouveauType} onValueChange={setNouveauType}>
-            <SelectTrigger className="h-9 w-40"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Type de la nomenclature" className="h-9 w-40"><SelectValue /></SelectTrigger>
             <SelectContent>
               {TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
             </SelectContent>

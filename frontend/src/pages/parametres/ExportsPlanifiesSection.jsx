@@ -183,7 +183,7 @@ export default function ExportsPlanifiesSection() {
               const statut = row.dernier_statut || ''
               const jamais = !statut
               return (
-                <div key={row.id} data-testid={`export-planifie-${row.id}`}
+                <div key={row.id} role="group" aria-label={row.titre} data-testid={`export-planifie-${row.id}`}
                   className="rounded-lg border border-border p-3">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className={['min-w-[140px] flex-[1_1_140px] font-medium text-sm',

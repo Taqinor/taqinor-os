@@ -129,7 +129,7 @@ function DomaineList({ domaine, label, hint, icon }) {
   }
 
   return (
-    <Card>
+    <Card role="group" aria-label={label}>
       <CardContent className="pt-4 sm:pt-5">
         <SectionTitle label={label} icon={icon} />
         <p className="mb-3.5 text-[11.5px] text-muted-foreground">{hint}</p>
@@ -142,7 +142,7 @@ function DomaineList({ domaine, label, hint, icon }) {
           <>
             <div className="mb-3 flex flex-col gap-1.5">
               {rows.map((r, i) => (
-                <div key={r.cle} className="flex flex-wrap items-center justify-end gap-1.5 sm:flex-nowrap">
+                <div key={r.cle} role="group" aria-label={r.libelle} className="flex flex-wrap items-center justify-end gap-1.5 sm:flex-nowrap">
                   {/* Réordonnancement */}
                   <div className="flex flex-col">
                     <IconButton size="sm" variant="ghost" label="Monter"

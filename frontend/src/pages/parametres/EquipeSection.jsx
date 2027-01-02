@@ -339,7 +339,7 @@ function ACompleter({ liste, h }) {
               {(p.manque ?? []).map((m) => MANQUE_LABEL[m] ?? m).join(' · ')}
             </span>
             {h.canEdit && (
-              <Button variant="outline" size="sm" className="ml-auto" onClick={() => h.editPersonne(p)}>
+              <Button variant="outline" size="sm" className="ml-auto" aria-label={`Compléter : ${p.nom}`} onClick={() => h.editPersonne(p)}>
                 Compléter
               </Button>
             )}

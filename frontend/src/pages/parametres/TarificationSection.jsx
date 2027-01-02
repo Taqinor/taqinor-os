@@ -256,7 +256,7 @@ export default function TarificationSection() {
               <span className="w-8" />
             </div>
             {tiers.map((t, i) => (
-              <div key={i} className="flex items-center gap-2">
+              <div key={i} role="group" aria-label={`Ligne ${i + 1}`} className="flex items-center gap-2">
                 <Input className="flex-1" type="number" step="any"
                   placeholder="∞ (palier ouvert)"
                   aria-label={`Borne palier ${i + 1}`}
@@ -1003,7 +1003,7 @@ function ReglagesLot5({
           </p>
           <div id="tarif-taxes" tabIndex={-1} className="flex flex-col gap-2">
             {lot5.taxes.map((t, i) => (
-              <div key={i} className="grid items-center gap-2 sm:grid-cols-[1fr_7rem_10rem_1.5fr_auto]">
+              <div key={i} role="group" aria-label={`Ligne ${i + 1}`} className="grid items-center gap-2 sm:grid-cols-[1fr_7rem_10rem_1.5fr_auto]">
                 <Input sanitize="off" aria-label={`Libellé de la taxe ${i + 1}`}
                   value={t.libelle} onChange={e => setTaxe(i, 'libelle', e.target.value)} />
                 <Input type="number" step="any" aria-label={`Taux de la taxe ${i + 1} (%)`}
@@ -1211,7 +1211,7 @@ function ReglagesPompage({
         </p>
         <div id="tarif-charges_pompage_solaire" tabIndex={-1} className="flex flex-col gap-2">
           {pompage.charges.map((c, i) => (
-            <div key={i} className="grid items-center gap-2 sm:grid-cols-[1.5fr_8rem_1.5fr_auto]">
+            <div key={i} role="group" aria-label={`Ligne ${i + 1}`} className="grid items-center gap-2 sm:grid-cols-[1.5fr_8rem_1.5fr_auto]">
               <Input sanitize="off" aria-label={`Libellé de la charge ${i + 1}`}
                 value={c.libelle} onChange={e => setCharge(i, 'libelle', e.target.value)} />
               <Input type="number" step="any" aria-label={`Montant de la charge ${i + 1} (MAD/an)`}
@@ -1349,7 +1349,7 @@ function ReglagesCi({ ci, erreurs, setScenario, addScenario, removeScenario, set
         )}
         <div id="tarif-sensibilites_ci" tabIndex={-1} className="flex flex-col gap-2">
           {ci.scenarios.map((x, i) => (
-            <div key={i} className="grid items-center gap-2 sm:grid-cols-[1.2fr_8rem_1.5fr_auto]">
+            <div key={i} role="group" aria-label={`Ligne ${i + 1}`} className="grid items-center gap-2 sm:grid-cols-[1.2fr_8rem_1.5fr_auto]">
               <select aria-label={`Paramètre du scénario ${i + 1}`} className={selectCls}
                 value={x.cle} onChange={e => setScenario(i, 'cle', e.target.value)}>
                 {SENSIBILITES_CI_CLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}

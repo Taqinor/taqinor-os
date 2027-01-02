@@ -329,7 +329,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
       {/* TP-42 — lecture seule : tout est figé, les onglets restent ouverts. */}
       <fieldset disabled={lectureSeule} className="contents">
       {rows.map(row => (
-        <div key={row.id} onInput={() => setLigneEnregistree(null)}
+        <div key={row.id} role="group" aria-label={`Étape ${row.ordre} : ${row.libelle}`} onInput={() => setLigneEnregistree(null)}
              className="flex flex-wrap items-end gap-2 border rounded-md px-3 py-2">
           {ligneEnregistree === row.id && (
             <div className="w-full"><EtatEnregistrement resultat={{ ok: true }} /></div>

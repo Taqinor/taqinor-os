@@ -142,7 +142,7 @@ export default function EtapesChantierSection() {
       ) : (
         <div className="space-y-2">
           {stages.map((s, idx) => (
-            <Card key={s.id} className={s.actif ? '' : 'opacity-60'}>
+            <Card key={s.id} role="group" aria-label={s.libelle} className={s.actif ? '' : 'opacity-60'}>
               <CardContent className="py-3 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs text-muted-foreground w-6">{idx + 1}</span>
@@ -189,6 +189,7 @@ export default function EtapesChantierSection() {
                       <button
                         key={key}
                         type="button"
+                        aria-pressed={!!s[key]}
                         disabled={!canEdit}
                         onClick={() => canEdit && toggleExigence(s, key)}
                         className={`text-xs px-2 py-1 rounded border ${

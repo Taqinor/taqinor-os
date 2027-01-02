@@ -193,6 +193,7 @@ export default function DevisSection({
                 ))}
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="button" variant="outline" size="sm"
+                          aria-label={`Ajouter un jalon, ${libelleMode}`}
                           onClick={() => ajouterJalon(mode)}>
                     Ajouter un jalon
                   </Button>
@@ -278,7 +279,7 @@ export default function DevisSection({
               const r = reperes[cle] || {}
               const jours = joursDepuisReleve(r.releve_le)
               return (
-                <div key={cle} className="pe-grid-2" data-testid={`repere-${cle}`}>
+                <div key={cle} role="group" aria-label={`Repère : ${libelle}`} className="pe-grid-2" data-testid={`repere-${cle}`}>
                   <Field label={libelle} htmlFor={`pe-repere-${cle}-valeur`}>
                     <Input id={`pe-repere-${cle}-valeur`} type="number" step="any"
                            value={r.valeur ?? ''}
@@ -411,7 +412,7 @@ export default function DevisSection({
                   <Label className="text-[10.5px] font-normal text-muted-foreground">Réinitialisation</Label>
                   <Select value={form.doc_numbering?.[k]?.reset ?? 'monthly'}
                           onValueChange={v => setNumbering(k, 'reset', v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label={`Réinitialisation, ${lbl}`}><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="monthly">Mensuelle</SelectItem>
                       <SelectItem value="yearly">Annuelle</SelectItem>

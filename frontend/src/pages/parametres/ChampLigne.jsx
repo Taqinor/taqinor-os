@@ -68,7 +68,7 @@ export default function ChampLigne({
 
   return (
     <div className={['flex flex-col gap-1', classeBoite].filter(Boolean).join(' ')}>
-      <Input {...props} value={brouillon?.texte ?? ligne?.[champ] ?? ''}
+      <Input aria-label={props.id ? undefined : nom} {...props} value={brouillon?.texte ?? ligne?.[champ] ?? ''}
         aria-invalid={refus ? true : undefined}
         aria-describedby={refus ? idErreur : undefined}
         onChange={(e) => taper(e.target.value)}

@@ -357,7 +357,7 @@ export default function LeadsSection({
           <EchecLecture erreur={echecs.tags} onRetry={relire.tags} />
           <ListState loading={refLoading.tags} empty={!echecs.tags && tags.length === 0}>
             {tags.map(t => (
-              <div key={t.id}
+              <div key={t.id} role="group" aria-label={t.nom}
                    className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      t.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* L781 — couleur de l'étiquette (color-picker persistant). */}
@@ -366,7 +366,7 @@ export default function LeadsSection({
                        value={t.couleur || '#6b7280'}
                        onChange={e => setTagColor(t, e.target.value)}
                        className="size-8 shrink-0 cursor-pointer rounded-md border border-input bg-card p-[3px]" />
-                <ChampLigne {...nomTag(t)} classeBoite="min-w-[10rem] flex-1" disabled={!admin} />
+                <ChampLigne {...nomTag(t)} aria-label="Nom de l’étiquette" classeBoite="min-w-[10rem] flex-1" disabled={!admin} />
                 {/* L780 — compteur d'usage (suppression bloquée si > 0). */}
                 {t.en_usage > 0 && <Badge tone="neutral">{t.en_usage} lead(s)</Badge>}
                 {/* L778 — archiver/réactiver. */}
@@ -398,17 +398,17 @@ export default function LeadsSection({
               <Input className="flex-1" placeholder="Nouvelle étiquette" value={newTag}
                      onChange={e => setNewTag(e.target.value)}
                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }} />
-              <Button type="button" onClick={addTag}><Plus className="size-4" aria-hidden="true" /></Button>
+              <Button type="button" onClick={addTag} aria-label="Ajouter l’étiquette"><Plus className="size-4" aria-hidden="true" /></Button>
             </div>
           )}
           <Label className="mb-1 block">Motifs de perte</Label>
           <EchecLecture erreur={echecs.motifs} onRetry={relire.motifs} />
           <ListState loading={refLoading.motifs} empty={!echecs.motifs && motifs.length === 0}>
             {motifs.map(m => (
-              <div key={m.id}
+              <div key={m.id} role="group" aria-label={m.nom}
                    className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      m.archived ? 'opacity-50' : ''].join(' ')}>
-                <ChampLigne {...nomMotif(m)} classeBoite="min-w-[10rem] flex-1" disabled={!admin} />
+                <ChampLigne {...nomMotif(m)} aria-label="Nom du motif" classeBoite="min-w-[10rem] flex-1" disabled={!admin} />
                 {/* L779 — compteur d'usage (suppression bloquée si > 0). */}
                 {m.en_usage > 0 && <Badge tone="neutral">{m.en_usage} lead(s)</Badge>}
                 {/* L778 — archiver/réactiver. */}
@@ -440,7 +440,7 @@ export default function LeadsSection({
               <Input className="flex-1" placeholder="Nouveau motif" value={newMotif}
                      onChange={e => setNewMotif(e.target.value)}
                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addMotif() } }} />
-              <Button type="button" onClick={addMotif}><Plus className="size-4" aria-hidden="true" /></Button>
+              <Button type="button" onClick={addMotif} aria-label="Ajouter le motif"><Plus className="size-4" aria-hidden="true" /></Button>
             </div>
           )}
         </CardContent>
@@ -459,12 +459,12 @@ export default function LeadsSection({
           <EchecLecture erreur={echecs.canaux} onRetry={relire.canaux} />
           <ListState loading={refLoading.canaux} empty={!echecs.canaux && canaux.length === 0}>
             {canaux.map(c => (
-              <div key={c.id}
+              <div key={c.id} role="group" aria-label={c.libelle}
                    className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      c.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* L783 — un canal protégé est en lecture seule avec indice. */}
                 <div className="relative min-w-[10rem] flex-1">
-                  <ChampLigne {...nomCanal(c)} className="w-full" readOnly={c.protege} disabled={!admin}
+                  <ChampLigne {...nomCanal(c)} aria-label="Nom du canal" className="w-full" readOnly={c.protege} disabled={!admin}
                               title={c.protege ? 'protégé (webhook site)' : undefined} />
                 </div>
                 {/* L782 — compte de leads en_usage en badge. */}
@@ -502,7 +502,7 @@ export default function LeadsSection({
               <Input className="flex-1" placeholder="Nouveau canal" value={newCanal}
                      onChange={e => setNewCanal(e.target.value)}
                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCanal() } }} />
-              <Button type="button" onClick={addCanal}><Plus className="size-4" aria-hidden="true" /></Button>
+              <Button type="button" onClick={addCanal} aria-label="Ajouter le canal"><Plus className="size-4" aria-hidden="true" /></Button>
             </div>
           )}
         </CardContent>

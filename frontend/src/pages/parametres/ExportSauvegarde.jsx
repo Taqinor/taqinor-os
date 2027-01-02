@@ -246,7 +246,7 @@ export default function ExportSauvegarde() {
   const formatOptions = formats.map((f) => ({ value: f.key, label: f.label }))
 
   return (
-    <div className="p-4 sm:p-6">
+    <div className="pe-ecran p-4 sm:p-6">
       <PageHeader
         title="Export & sauvegarde"
         subtitle={
@@ -290,7 +290,7 @@ export default function ExportSauvegarde() {
               Tout sélectionner
             </label>
             {objects.map((o) => (
-              <div key={o.key} className="flex items-center gap-3 px-3 py-2">
+              <div key={o.key} role="group" aria-label={o.label} className="flex items-center gap-3 px-3 py-2">
                 <Checkbox
                   checked={selected.has(o.key)}
                   onCheckedChange={() => toggle(o.key)}

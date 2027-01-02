@@ -157,7 +157,7 @@ export default function KitsSection() {
               description="Ajoutez votre premier kit d'outillage ci-dessous." className="py-6" />
           )}
           {kits.map((k, ki) => (
-            <div key={k.id} className="rounded-lg border border-border p-3">
+            <div key={k.id} role="group" aria-label={k.nom} className="rounded-lg border border-border p-3">
               {/* En-tête du kit */}
               <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
                 <ChampLigne ligne={k} champ="nom" nom="Nom du kit"
@@ -168,7 +168,7 @@ export default function KitsSection() {
                   ecrire={(c) => outillageApi.saveKit(k.id, c).then(load)} />
                 <div className="w-[200px]">
                   <Select value={k.type_intervention || NONE} onValueChange={(v) => setKitType(k, v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label="Type d'intervention du kit"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value={NONE}>Tout type d'intervention</SelectItem>
                       {types.map((t) => (
@@ -205,7 +205,7 @@ export default function KitsSection() {
                 <p className="mb-1.5 text-[12px] text-muted-foreground">Aucun outil dans ce kit.</p>
               )}
               {(k.items ?? []).map((it, ii) => (
-                <div key={it.id} className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                <div key={it.id} role="group" aria-label={it.outil_nom ?? outilNom(it.outil)} className="mb-1.5 flex flex-wrap items-center gap-1.5">
                   <span className="min-w-[120px] flex-[1_1_120px] text-sm">{it.outil_nom ?? outilNom(it.outil)}</span>
                   <IconButton size="sm" variant="ghost" label="Monter l'outil"
                     disabled={ii === 0} onClick={() => moveItem(k, ii, -1)}>
@@ -227,7 +227,7 @@ export default function KitsSection() {
                 <div className="min-w-[160px] flex-1">
                   <Select value={newItem[k.id] ? String(newItem[k.id]) : ''}
                     onValueChange={(v) => setNewItem((p) => ({ ...p, [k.id]: v }))}>
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Outil à ajouter au kit">
                       <SelectValue placeholder={outils.length ? 'Ajouter un outil…' : 'Aucun outil au catalogue'} />
                     </SelectTrigger>
                     <SelectContent>
@@ -255,7 +255,7 @@ export default function KitsSection() {
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addKit() } }} />
           <div className="w-[200px]">
             <Select value={newType} onValueChange={setNewType}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Type d'intervention du nouveau kit"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value={NONE}>Tout type d'intervention</SelectItem>
                 {types.map((t) => (

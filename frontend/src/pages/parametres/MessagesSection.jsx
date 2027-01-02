@@ -67,7 +67,7 @@ export default function MessagesSection({
           </p>
           <EchecLecture erreur={echecs.niveaux} onRetry={relire.niveaux} />
           {niveaux.map(n => (
-            <div key={n.id} className="mb-3 rounded-lg border border-border p-3">
+            <div key={n.id} role="group" aria-label={n.nom} className="mb-3 rounded-lg border border-border p-3">
               <div className="pe-grid-relance mb-2">
                 <Field label={`Niveau ${n.ordre}`} htmlFor={`pe-niv-nom-${n.id}`} champ={`niveau-${n.id}-nom`}>
                   <Input id={`pe-niv-nom-${n.id}`} value={n.nom}
@@ -144,7 +144,7 @@ export default function MessagesSection({
           </p>
           {peutModifier && <PhrasePortee section="messages" />}
           {messages.map(m => (
-            <div key={m.cle} className="mt-2.5 border-t border-border pt-2.5">
+            <div key={m.cle} role="group" aria-label={m.label} className="mt-2.5 border-t border-border pt-2.5">
               <div className="mb-1 text-xs font-semibold text-foreground">
                 {m.label}
                 {m.placeholders?.length > 0 && (

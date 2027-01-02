@@ -104,7 +104,7 @@ export default function FicheInterventionModelesSection() {
           <Input className="flex-1" placeholder="Type d'intervention" value={newType}
             onChange={(e) => { creation.effacer(); setNewType(e.target.value) }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTemplate() } }} />
-          <Button type="button" onClick={addTemplate}><Plus className="size-4" aria-hidden="true" /></Button>
+          <Button type="button" onClick={addTemplate} aria-label="Ajouter le modèle"><Plus className="size-4" aria-hidden="true" /></Button>
         </div>
         <RefusSousChamp champ="nom" phrase={creation.refus.nom} />
         <RefusSousChamp champ="type_intervention" phrase={creation.refus.type_intervention} />

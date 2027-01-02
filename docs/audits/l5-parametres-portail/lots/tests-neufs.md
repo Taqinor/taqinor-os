@@ -105,3 +105,4 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 - [x] TP-RECH-CHAMP — ouvrir un réglage met le curseur sur son champ. Nouveau fichier car : aucun module ne couvrait `viserChamp` : `frontend/src/pages/parametres/viserChamp.test.js`.
 - [x] TP-LIMITES-ECRAN — la limite de chaque réglage se lit avant le refus, le refus sous le champ. Nouveau fichier car : la même règle se joue sur quatre familles : `frontend/src/pages/parametres/limites.test.jsx`.
 - [x] TP-LIMITES-SERVEUR — chaque réglage chiffré refuse hors limite et dit laquelle. Nouveau fichier car : la table `bornes.py` est neuve : `backend/django_core/apps/parametres/tests_bornes_reglages.py`.
+- [x] TP-ACCES-NOMS — chaque contrôle des réglages a un nom, unique dans son groupe. Nouveau fichier car : aucun test ne parcourait toutes les rubriques : `frontend/src/pages/parametres/accessibilite.test.jsx`.

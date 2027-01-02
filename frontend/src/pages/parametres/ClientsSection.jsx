@@ -119,7 +119,7 @@ export default function ClientsSection() {
         ) : (
           <div className="mb-2">
             {defs.map((d) => (
-              <div key={d.id}
+              <div key={d.id} role="group" aria-label={d.libelle}
                    className={`mb-1.5 flex items-center gap-1.5 ${d.actif ? '' : 'opacity-50'}`}>
                 <span className="flex-1 text-sm text-foreground">
                   {d.libelle}{d.obligatoire ? ' *' : ''}
@@ -172,7 +172,7 @@ export default function ClientsSection() {
               Visible en liste
             </label>
             <Button type="button" loading={busy} disabled={busy || !draft.libelle.trim()}
-                    onClick={addCf}>
+                    onClick={addCf} aria-label="Ajouter le champ">
               <Plus className="size-4" aria-hidden="true" />
             </Button>
           </div>

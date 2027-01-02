@@ -186,14 +186,14 @@ export default function PlansCommissionPage() {
 
   if (loading) {
     return (
-      <div className="page flex items-center gap-2 text-muted-foreground">
+      <div className="page pe-ecran flex items-center gap-2 text-muted-foreground">
         <Spinner className="size-4" /> Chargement des plans de commission…
       </div>
     )
   }
 
   return (
-    <div className="page flex flex-col gap-4">
+    <div className="page pe-ecran flex flex-col gap-4">
       <div>
         <h1 className="page-title flex items-center gap-2">
           <Percent className="size-5" aria-hidden="true" />
