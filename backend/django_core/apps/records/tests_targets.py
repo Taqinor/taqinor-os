@@ -427,7 +427,8 @@ class CorbeilleDesPiecesTests(TestCase):
         with mock.patch('apps.records.views.store_attachment', return_value=({
                 'file_key': 'attachments/x.jpg', 'filename': 'IMG_1234.jpg', 'size': 3, 'mime': 'image/jpeg'}, None)):
             depot = self._api(auteur).post(base, {
-                'model': 'crm.lead', 'id': self.lead.pk, 'file': SimpleUploadedFile('IMG_1234.jpg', b'x')}, format='multipart')
+                'model': 'crm.lead', 'id': self.lead.pk,
+                'file': SimpleUploadedFile('IMG_1234.jpg', b'x')}, format='multipart')
         self.assertEqual((depot.status_code, depot.data.get('filename')), (201, 'IMG_1234.jpg'), depot.data)
         self.assertIn(self.lead.nom, depot.data['fiche_nom'])
         url = f"{base}{depot.data['id']}/renommer/"

@@ -9,11 +9,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.records.openapi import CibleQuerySerializer
-from authentication.permissions import IsAdminOrResponsableTier, IsAnyRole, IsResponsableOrAdmin
+from authentication.permissions import IsAdminOrResponsableTier, IsAnyRole
 from core.conflit_etat import ConflitEtat
 
 from . import openapi as oa
 from .demandes_pieces import annuler_demande, demander_une_piece, demandes_de_la_fiche
+from .garde_ecriture import gardes_d_un_lien_client
 from .models import DEMANDE_DOC_EN_ATTENTE, DemandeDocument
 from .serializers import voit_le_secret
 from .vues_pieces import fiche_demandee, fiche_lisible
@@ -43,7 +44,7 @@ class DemandesDePieces(APIView):
     def get_permissions(self):
         if self.request.method in SAFE_METHODS:
             return [IsAnyRole()]
-        return [IsResponsableOrAdmin(), IsAdminOrResponsableTier()]
+        return gardes_d_un_lien_client('create')
 
     @extend_schema(parameters=[CibleQuerySerializer], responses=oa.DemandeDePiece(many=True))
     def get(self, request):

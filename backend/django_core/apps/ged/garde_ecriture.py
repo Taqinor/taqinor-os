@@ -41,8 +41,9 @@ class LienEcritureMixin:
 
 def gardes_d_un_lien_client(action):
     """DT-40 (D-PP-20) — un lien qui sort de la société (partage, dépôt) part
-    d'un responsable ou de la direction ; son auteur peut aussi le couper."""
-    from authentication.permissions import IsAdminOrResponsableTier, IsResponsableOrAdmin
+    d'un responsable ou de la direction ; son auteur peut aussi le couper. Dans tous
+    les cas il faut le droit « gérer les documents » de la grille des rôles."""
+    from authentication.permissions import HasPermissionOrLegacy, IsAdminOrResponsableTier
 
     class AuteurOuResponsable(IsAdminOrResponsableTier):
         """Le palier responsable, ou la personne qui a créé CE lien."""
@@ -55,8 +56,8 @@ def gardes_d_un_lien_client(action):
             return lien.created_by_id == request.user.pk or super().has_permission(request, view)
 
     if action in ('create', 'update', 'partial_update'):
-        return [IsResponsableOrAdmin(), IsAdminOrResponsableTier()]
-    return [IsResponsableOrAdmin(), AuteurOuResponsable()]
+        return [HasPermissionOrLegacy('ged_gerer')(), IsAdminOrResponsableTier()]
+    return [HasPermissionOrLegacy('ged_gerer')(), AuteurOuResponsable()]
 
 
 class PartageEcritureMixin:

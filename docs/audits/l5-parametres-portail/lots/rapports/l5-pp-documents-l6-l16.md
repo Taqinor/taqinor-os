@@ -63,7 +63,7 @@ Réponses du fondateur du 02/01/2027 : DT-16, nom caché avant le mot de passe, 
 - DT-29 : ailleurs (devis, facture, produit…), retirer efface le fichier pour de bon ; le geste y reste à l'administrateur.
 - DT-31 : au-delà de six fichiers à la suite, le serveur web freine la page de dépôt ; les fichiers en trop disent d'attendre une minute puis « Réessayer ».
 - Photos de chantier : la limite affichée était 20 Mo, le serveur en accepte 10 ; l'écran dit maintenant 10.
-- **DT-40 change un droit d'aujourd'hui** : le rôle « Commercial » (et « Technicien ») pouvait créer un partage ou un lien de dépôt ; il ne le peut plus. Il peut encore couper un lien qu'il a créé. La maquette « Partage » montre une commerciale qui partage : D-PP-20, plus récente, a été suivie à la lettre.
+- **DT-40 change un droit d'aujourd'hui** : le rôle « Commercial » (et « Technicien ») pouvait créer un partage ou un lien de dépôt ; il ne le peut plus. Il peut encore couper un lien qu'il a créé. Créer ou couper demande aussi la case « gérer les documents » de l'éditeur de rôles (avant : n'importe quel droit d'écriture du module). La maquette « Partage » montre une commerciale qui partage : D-PP-20, plus récente, a été suivie à la lettre.
 - DT-35 : ne sont pas dans la liste les photos d'intervention, les PDF de devis (calculés, non rangés) et les tickets SAV du client ; 200 fiches liées au plus par module.
 - DT-39 : 200 résultats au plus, le total est dit.
 - DT-51 : chaque téléchargement compte une ouverture ; les liens d'avant le 02/01/2027 gardent leur compte, sans date.
