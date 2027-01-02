@@ -14,6 +14,7 @@ from rest_framework.test import APIClient
 
 from apps.crm.models import Client
 from apps.ventes.domain.cycle_vie import accept_devis
+from apps.ventes.domain.revision import reviser_devis
 from apps.ventes.models import (
     Avoir, BonCommande, Devis, DevisActivity, DevisSignature, Facture, LigneDevis, Paiement, ShareLink)
 from apps.ventes.selectors_a_faire import LIGNES_MAX
@@ -135,7 +136,7 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
         devis = self._devis(lead=lead)
         ligne = self._lire()['devis_sans_suite']['lignes'][0]
         self.assertEqual((ligne['nombre_vues'], ligne['derniere_vue']), (0, None))
-        self.assertFalse(ligne['relancable'])
+        self.assertEqual(ligne['relance_bloquee'], 'Ne plus contacter')
         ShareLink.objects.create(
             company=self.company, devis=devis, view_count=5, last_viewed_at=timezone.now())
         ligne = self._lire()['devis_sans_suite']['lignes'][0]
@@ -170,11 +171,9 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
         self.assertEqual(self._a_facturer()[0], {})
 
     def test_deux_ventes_facturees_par_une_consolidee_quittent_la_page(self):
-        pose = django_apps.get_model('stock', 'Produit').objects.create(
-            company=self.company, nom='Pose', sku='POSE-AF', prix_vente=Decimal('1000'), quantite_stock=1)
         ventes = [self._devis(statut=Devis.Statut.ACCEPTE, prix=p, date_acceptation=self.today)
                   for p in ('10000', '20000')]
-        LigneDevis.objects.filter(devis__in=ventes).update(produit=pose)
+        self._avec_produit(*ventes)
         reponse = self.api.post('/api/django/ventes/factures/consolider/',
                                 {'devis_ids': [d.pk for d in ventes]}, format='json')
         self.assertEqual(reponse.status_code, 201, reponse.content)
@@ -207,6 +206,34 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
         self.assertEqual({x['id']: x['signee_par_client'] for x in groupe['lignes']},
                          {signe.pk: True, saisi.pk: False})
         self.assertEqual(groupe['lignes'][0]['date_acceptation'], self.today.isoformat())
+
+    def _avec_produit(self, *devis):
+        pose = django_apps.get_model('stock', 'Produit').objects.create(
+            company=self.company, nom='Pose', sku='POSE-AF', prix_vente=Decimal('1000'), quantite_stock=1)
+        LigneDevis.objects.filter(devis__in=devis).update(produit=pose)
+
+    def _facturer(self, devis):
+        reponse = self.api.post(
+            f'/api/django/ventes/devis/{devis.pk}/facturer/',
+            {'nature': 'complete', 'emettre': False, 'remplacer_brouillons': True}, format='json')
+        return reponse.status_code, reponse.json().get('code')
+
+    def test_une_version_remplacee_quitte_la_page_et_sa_remplacante_acceptee_y_entre(self):
+        temoin, ancienne = self._accepte(prix='1000'), self._accepte(prix='10000')
+        nouvelle = reviser_devis(ancienne, user=self.user)
+        ancienne.refresh_from_db()
+        self.assertEqual((ancienne.statut, ancienne.is_active), ('accepte', False))
+        self.assertEqual(self._facturer(ancienne), (409, 'version_remplacee'))
+        lignes, groupe = self._a_facturer()
+        self.assertEqual(list(lignes), [temoin.pk])
+        self.assertEqual((groupe['count'], groupe['total']), (1, '1200.00'))
+        Devis.objects.filter(pk=nouvelle.pk).update(statut=Devis.Statut.ENVOYE, date_envoi=timezone.now())
+        nouvelle.refresh_from_db()
+        accept_devis(devis=nouvelle, user=self.user, nom='Karim Tazi', canal='interne')
+        lignes = self._a_facturer()[0]
+        self.assertEqual(sorted(lignes), sorted([temoin.pk, nouvelle.pk]))
+        self._avec_produit(nouvelle)
+        self.assertEqual(self._facturer(nouvelle), (201, None))  # elle, se facture
 
     # ── Chantiers à facturer ─────────────────────────────────────────────────
 
@@ -262,6 +289,18 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
         cloture = self._chantier(statut='cloture')
         self.assertEqual(list(self._chantiers()), [cloture.pk])
 
+    def test_chantier_d_une_version_remplacee_absent_sa_facture_en_retard_reste_due(self):
+        devis, archive = self._accepte(prix='10000'), self._accepte(prix='10000')
+        self._chantier(devis), self._chantier(archive)
+        facture = self._facture(devis=devis)
+        reviser_devis(devis, user=self.user)
+        Devis.objects.filter(pk=archive.pk).update(is_active=False)
+        self.assertEqual(self._facturer(devis), (409, 'version_remplacee'))
+        corps = self._lire()
+        self.assertEqual((corps['chantiers_a_facturer']['count'], corps['devis_a_facturer']['count']), (0, 0))
+        self.assertEqual([x['id'] for x in corps['factures_en_retard']['lignes']], [facture.pk])
+        self.assertEqual(corps['total'], 1)
+
     def test_memes_chantiers_que_l_ecran_aujourd_hui(self):
         """La page et « Aujourd'hui » des Chantiers disent « à facturer » des mêmes."""
         fini, autre = self._chantier(), self._accepte(prix='10000')
@@ -302,6 +341,35 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
         facture.save(update_fields=['retenue_liberee_le'])
         ligne = self._lire()['factures_en_retard']['lignes'][0]
         self.assertEqual((ligne['montant_du'], ligne['retenue_garantie']), ('12000.00', None))
+
+    def _relance(self, groupe, pk, adresse, corps):
+        """(ce que la page dit du blocage, ce que le serveur répond au geste)."""
+        ligne = next(x for x in self._lire()[groupe]['lignes'] if x['id'] == pk)
+        reponse = self.api.post(f'/api/django/ventes/{adresse}/', corps, format='json')
+        return ligne['relance_bloquee'], reponse.status_code
+
+    def test_une_relance_qui_serait_refusee_est_dite_avant_le_clic(self):
+        sans_numero = Client.objects.create(company=self.company, nom='Sans', telephone='0612')
+        for client, motif, code in ((self.client_obj, None, 200),
+                                    (sans_numero, 'Numéro de téléphone invalide', 409)):
+            facture, devis = self._facture(client=client), self._devis(client=client)
+            self.assertEqual(self._relance(
+                'factures_en_retard', facture.pk, f'factures/{facture.pk}/whatsapp', {'modele': 'relance'}),
+                (motif, code))
+            self.assertEqual(self._relance(
+                'devis_sans_suite', devis.pk, f'devis/{devis.pk}/whatsapp-preview', {}), (motif, code))
+
+    def test_remise_non_approuvee_et_lead_perdu_bloquent_aussi_la_relance(self):
+        profil = django_apps.get_model('parametres', 'CompanyProfile')
+        profil.objects.update_or_create(
+            company=self.company, defaults={'discount_approval_threshold': Decimal('5')})
+        remise = self._devis(remise_globale=Decimal('20'))
+        perdu = self._devis(lead=self._lead())
+        type(perdu.lead).objects.filter(pk=perdu.lead_id).update(perdu=True, telephone='+212600000018')
+        for devis, motif, code in ((remise, "Remise à faire approuver avant l'envoi", 400),
+                                   (perdu, 'Lead perdu ou archivé', 409)):
+            self.assertEqual(self._relance(
+                'devis_sans_suite', devis.pk, f'devis/{devis.pk}/whatsapp-preview', {}), (motif, code))
 
     def test_rappel_prepare_puis_confirme_par_les_gestes_existants(self):
         facture = self._facture()

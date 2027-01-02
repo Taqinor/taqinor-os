@@ -26,8 +26,17 @@
 - Une vente n'a qu'une ligne : chantier terminé, elle quitte « Devis acceptés à facturer ».
 - « Refusés sans motif » n'est pas repris : le motif est facultatif (D-VENTES-5).
 
+## Corrections après la relecture à l'écran (02/01/2027)
+
+- [ ] L5V-611 (G1) Les groupes « Devis acceptés à facturer » et « Chantiers à facturer » ne montrent que la version courante d'un devis, la seule que « Facturer » accepte. Une version acceptée puis remplacée restait servie tant que la suivante n'était pas acceptée. Les deux autres groupes : « Devis sans suite » n'avait déjà que la version courante ; une facture en retard reste due, même si son devis a été révisé.
+- [ ] L5V-612 (M1) « Relancer » n'est plus proposé quand le serveur refuserait le message : numéro invalide, personne opposée, lead perdu ou archivé, remise à approuver. La ligne dit pourquoi (`relance_bloquee`, qui remplace `relancable`). Un refus ne s'affiche plus qu'une fois, pour tous les gestes WhatsApp de la page et pour « Il a dit non ».
+- [ ] L5V-613 (M2) Au téléphone : la référence du document sur chaque ligne, le montant du groupe sous son titre. « Devis sans suite prévue » dit aussi son montant, à toutes les largeurs.
+- (G2) « Masquer après 30 jours » ne concerne pas cette page. D-VENTES-3 : « Un brouillon de devis non touché depuis 30 jours quitte la liste par défaut. » Il s'agit des BROUILLONS de la liste des devis (lot 7). « Devis sans suite prévue » ne montre que des devis ENVOYÉS, sans limite d'âge. Rien de changé.
+- Une vente dont la révision est encore en brouillon ou envoyée n'a donc pas de ligne « à facturer » : aucune de ses versions ne se facture avant l'accord sur la nouvelle.
+- Onglet WhatsApp resté blanc : rejoué. Si `wa.me` répond, l'onglet y arrive. S'il ne répond jamais (réseau filtré), l'onglet reste blanc alors que nos appels ont répondu 200. Ce n'est pas un défaut de la page.
+
 ## Vu en passant, hors de ce lot
 
 - L'onglet « Acceptés à facturer » du lot 7 et le rappel `devis_a_facturer` lisent `_ventes_sans_facture_active` : un acompte en brouillon y cache la vente, une consolidée émise l'y laisse.
 - `docs/audits/sondes/AMSG/C-AMSG-002.py` plante (`Lead` factice sans `exemple`), donc l'étape AMSG2 s'arrête avant l'écran.
-- `factures/consolider/` répond 500 si une ligne de devis n'a pas de produit.
+- `factures/consolider/` répond 500 si une ligne de devis n'a pas de produit ; `devis/<id>/facturer/` en « totalité » aussi.

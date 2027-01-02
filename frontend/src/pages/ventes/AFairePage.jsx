@@ -40,14 +40,15 @@ function Groupe({ titre, resume, groupe, seul, children }) {
   const caches = groupe.count - groupe.lignes.length
   return (
     <section className="mb-3" aria-label={titre}>
-      <div className="flex min-h-12 items-center gap-2 md:min-h-10">
+      {/* Au téléphone, le montant du groupe passe sous le titre ; « La liste » reste à droite. */}
+      <div className="grid min-h-12 grid-cols-[auto_auto_1fr] items-center gap-x-2 md:flex md:min-h-10">
         <h2 className="m-0 font-sans text-sm font-medium">{titre}</h2>
         <span className="rounded-full bg-muted px-2 text-[13px] font-medium leading-5 text-muted-foreground">
           {groupe.count}
         </span>
-        <span className="hidden text-[13px] text-muted-foreground md:inline">{resume}</span>
+        <span className="col-span-2 row-start-2 pb-1 text-[13px] text-muted-foreground md:pb-0">{resume}</span>
         <Link to={seul ? ROUTE_A_FAIRE : groupe.lien}
-          className="focus-ring ml-auto inline-flex h-12 items-center rounded-md px-2 text-sm font-medium text-info md:h-10">
+          className="focus-ring row-span-2 ml-auto inline-flex h-12 items-center rounded-md px-2 text-sm font-medium text-info md:h-10">
           {seul ? 'Tout afficher' : (
             <><span className="hidden md:inline">Voir la liste</span><span className="md:hidden">La liste</span></>
           )}
@@ -125,7 +126,7 @@ function Groupes({ donnees, recharger, seul }) {
   // Un seul bouton doré : la première confirmation qui attend.
   const factureEnOr = jourPrepare(factures)
   const devisEnOr = factureEnOr === undefined ? jourPrepare(oublies) : undefined
-  const refaire = (genre, l) => (peutRelancer && l.message_prepare_le
+  const refaire = (genre, l) => (peutRelancer && l.message_prepare_le && !l.relance_bloquee
     ? [{ texte: 'Rouvrir le message', faire: () => relances.relancer(genre, l) }] : [])
 
   return (
@@ -186,15 +187,16 @@ function Groupes({ donnees, recharger, seul }) {
         ))}
       </Groupe>
 
-      <Groupe titre="Devis sans suite prévue" groupe={oublies} seul={seul} resume="rien dans la file du CRM">
+      <Groupe titre="Devis sans suite prévue" groupe={oublies} seul={seul} 
+        resume={`${entier(oublies.total)}, rien dans la file du CRM`}>
         {oublies.lignes.map((d) => (
           <LigneAFaire key={d.id} ligne={d} montant={d.total_ttc}
             pastille={etatDevisEnvoye(d, jour)} suivi={suiviDevis(d, jour)}
             ouvrir={{ texte: 'Ouvrir le devis', vers: `/ventes/devis?devis=${d.id}` }}
-            extras={d.relancable ? refaire('devis', d) : []}
+            extras={refaire('devis', d)}
             actions={(
               <>
-                {peutRelancer && d.relancable && (
+                {peutRelancer && (
                   <BoutonRelance ligne={d} genre="devis" relances={relances} enOr={d.id === devisEnOr} />
                 )}
                 {peutRefuser && (

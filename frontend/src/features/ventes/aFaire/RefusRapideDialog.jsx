@@ -8,6 +8,7 @@ import { cn } from '../../../lib/cn'
 import { formatMAD } from '../../../lib/format'
 import { errorMessageFrom } from '../../../lib/toast'
 import { lireToutesLesPages } from '../../../utils/fetchAllPages'
+import { ERREUR_DITE_ICI } from './useRelances'
 import { corpsRefus } from '../../../pages/ventes/devisList/devisListHelpers'
 
 const JE_NE_SAIS_PAS = 'inconnu'
@@ -54,7 +55,7 @@ function Corps({ devis, onFerme, onRefuse }) {
   const noter = async () => {
     setEnvoi(true)
     try {
-      await ventesApi.refuserDevis(devis.id, corpsRefus({ motifsPerte: motifs, motifId }))
+      await ventesApi.refuserDevis(devis.id, corpsRefus({ motifsPerte: motifs, motifId }), ERREUR_DITE_ICI)
       toast.success(`Refus noté : ${devis.client_nom || devis.reference}.`)
       onFerme()
       onRefuse()

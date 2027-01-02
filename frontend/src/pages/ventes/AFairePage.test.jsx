@@ -7,7 +7,9 @@ import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
+import api from '../../api/axios'
 import ventesApi from '../../api/ventesApi'
+import { toast } from '../../ui'
 import crmApi from '../../api/crmApi'
 import { suiviDevis } from '../../features/ventes/aFaire/textesAFaire'
 import { chargerAFaire, reinitialiserAFaire } from '../../features/ventes/aFaire/useAFaire'
@@ -27,6 +29,9 @@ const MOTIFS = [
   { id: 4, nom: 'Trop cher', archived: false, est_junk: false, en_usage: 30 },
   { id: 5, nom: 'Vieux motif', archived: true, est_junk: false, en_usage: 50 },
 ]
+
+// La page dit l'erreur : sans cette option, `api/axios.js` l'affiche une deuxième fois.
+const UNE_FOIS = { suppressErrorToast: true }
 
 const monter = (auth = {}, adresse = '/ventes/a-faire') => render(
   <Provider store={configureStore({
@@ -56,12 +61,12 @@ describe('À faire — les quatre états', () => {
       ['Factures en retard', '3', /107.150 MAD à recevoir/, '/ventes/a-faire?groupe=factures_en_retard'],
       ['Devis acceptés à facturer', '2', /241.200 MAD à facturer/, '/ventes/a-faire?groupe=devis_a_facturer'],
       ['Chantiers à facturer', '2', /52.300 MAD à facturer/, '/ventes/a-faire?groupe=chantiers_a_facturer'],
-      ['Devis sans suite prévue', '4', /rien dans la file du CRM/, '/ventes/a-faire?groupe=devis_sans_suite'],
+      ['Devis sans suite prévue', '4', /312.500 MAD, rien dans la file du CRM/, '/ventes/a-faire?groupe=devis_sans_suite'],
     ]
     for (const [titre, compte, resume, lien] of attendu) {
       const zone = screen.getByRole('region', { name: titre })
       expect(within(zone).getByText(compte)).toBeInTheDocument()
-      expect(within(zone).getByText(resume)).toBeInTheDocument()
+      expect(within(zone).getByText(resume)).not.toHaveClass('hidden') // 390 px aussi
       expect(within(zone).getByRole('link')).toHaveAttribute('href', lien)
     }
     expect(ventesApi.getAFaire).toHaveBeenCalledTimes(1)
@@ -72,14 +77,14 @@ describe('À faire — les quatre états', () => {
     const attendu = {
       'Riad Zitoun': ['En retard de 17 jours', 'Message préparé le 12/01. Envoyé ?', /déjà payé 40.000/],
       'Salma Idrissi': ['En retard de 9 jours', 'Dernière relance le 09/01', /^Hors 2.750 MAD de retenue de garantie$/],
-      'Karim Tazi': ['En retard de 1 jour', 'Jamais relancée'],
+      'Karim Tazi': ['En retard de 1 jour', 'Jamais relancée', 'Pas de relance WhatsApp : numéro de téléphone invalide'],
       'Villa Anfa': ['Accepté le 12/01', 'Signé par le client', /^Facture de 44.400 MAD en brouillon, pas encore émise$/],
       'Hind Bennis': ['Accepté le 13/01', "Accord saisi par l'équipe"],
       'Hicham Lahlou': ['Réceptionné le 18/12', 'Pas encore facturé : Solde', /^Facture de 9.300 MAD en brouillon, pas encore émise$/],
       'Sara Benjelloun': ['Clôturé', 'Pas encore facturé : Matériel, Solde'],
       'Omar Alaoui': ['Envoyé le 08/01', 'Ouvert 1 fois, le 09/01. A lu : économies, options'],
       'Nadia Fassi': ['Expire dans 6 jours', "Pas d'ouverture vue. Relancé le 05/01"],
-      'Leila Berrada': ['Envoyé le 10/01', "Pas d'ouverture vue"],
+      'Leila Berrada': ['Envoyé le 10/01', "Pas d'ouverture vue", 'Pas de relance WhatsApp : ne plus contacter'],
     }
     for (const [nom, textes] of Object.entries(attendu)) {
       const zone = await ligne(nom)
@@ -123,6 +128,30 @@ describe('À faire — les quatre états', () => {
     const opposee = await ligne('Leila Berrada')
     expect(within(opposee).queryByRole('button', { name: 'Relancer' })).toBeNull()
     expect(bouton(opposee, 'Il a dit non')).toBeInTheDocument()
+    const sansNumero = await ligne('Karim Tazi')
+    expect(within(sansNumero).queryByRole('button', { name: 'Relancer' })).toBeNull()
+    expect(bouton(sansNumero, 'Déjà payée')).toBeInTheDocument()
+  })
+
+  it('remplie : la référence du document se lit aussi au téléphone', async () => {
+    monter()
+    await ligne('Riad Zitoun')
+    for (const groupe of ['factures_en_retard', 'devis_a_facturer', 'chantiers_a_facturer', 'devis_sans_suite']) {
+      for (const l of PLEINE[groupe].lignes) expect(screen.getByText(l.reference)).not.toHaveClass('hidden')
+    }
+  })
+
+  it('message préparé puis numéro effacé : « Oui, envoyé » reste, rouvrir le message non', async () => {
+    const [prete, ...autres] = PLEINE.factures_en_retard.lignes
+    ventesApi.getAFaire.mockResolvedValue({ data: { ...PLEINE, factures_en_retard: {
+      ...PLEINE.factures_en_retard,
+      lignes: [{ ...prete, relance_bloquee: 'Numéro de téléphone invalide' }, ...autres] } } })
+    monter()
+    const zone = await ligne('Riad Zitoun')
+    expect(bouton(zone, 'Oui, envoyé')).toBeInTheDocument()
+    await userEvent.click(bouton(zone, 'Autres actions pour Riad Zitoun'))
+    expect(await screen.findByRole('menuitem', { name: 'Ouvrir la facture' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Rouvrir le message' })).toBeNull()
   })
 
   it('vide : tout est réglé, et où continuer', async () => {
@@ -165,10 +194,10 @@ describe('À faire — chaque ligne se règle en deux clics', () => {
     monter()
     await userEvent.click(bouton(await ligne('Salma Idrissi'), 'Relancer'))
     await waitFor(() => expect(onglet.location.href).toBe('https://wa.me/212600000001?text=x'))
-    expect(ventesApi.whatsappFacture).toHaveBeenCalledWith(12, { modele: 'relance' })
+    expect(ventesApi.whatsappFacture).toHaveBeenCalledWith(12, { modele: 'relance' }, UNE_FOIS)
     expect(ventesApi.relancerFacture).not.toHaveBeenCalled() // ouvrir n'est pas envoyer
     await userEvent.click(bouton(await ligne('Riad Zitoun'), 'Oui, envoyé'))
-    await waitFor(() => expect(ventesApi.relancerFacture).toHaveBeenCalledWith(11, {}))
+    await waitFor(() => expect(ventesApi.relancerFacture).toHaveBeenCalledWith(11, {}, UNE_FOIS))
     await waitFor(() => expect(ventesApi.getAFaire).toHaveBeenCalledTimes(3))
   })
 
@@ -181,10 +210,10 @@ describe('À faire — chaque ligne se règle en deux clics', () => {
     await userEvent.click(bouton(await ligne('Omar Alaoui'), 'Relancer'))
     await waitFor(() => expect(onglet.location.href).toMatch(/^https:\/\/wa\.me\/212600000002\?text=Bonjour/))
     expect(ventesApi.noterDevis.mock.calls).toEqual(
-      [[31, 'Relance du devis DEV-202701-0001 préparée par WhatsApp.']])
+      [[31, 'Relance du devis DEV-202701-0001 préparée par WhatsApp.', UNE_FOIS]])
     await userEvent.click(bouton(await ligne('Youssef Amrani'), 'Oui, envoyé'))
     await waitFor(() => expect(ventesApi.noterDevis).toHaveBeenLastCalledWith(
-      33, 'Relance du devis DEV-202701-0002 envoyée par WhatsApp.'))
+      33, 'Relance du devis DEV-202701-0002 envoyée par WhatsApp.', UNE_FOIS))
   })
 
   it('relance refusée par le serveur : l’onglet se ferme, aucune trace', async () => {
@@ -195,6 +224,23 @@ describe('À faire — chaque ligne se règle en deux clics', () => {
     await userEvent.click(bouton(await ligne('Omar Alaoui'), 'Relancer'))
     await waitFor(() => expect(onglet.close).toHaveBeenCalled())
     expect(ventesApi.noterDevis).not.toHaveBeenCalled()
+  })
+
+  it('relance de facture refusée : UN seul message, celui du serveur', async () => {
+    const adaptateur = api.defaults.adapter
+    api.defaults.adapter = (config) => Promise.reject(Object.assign(new Error('409'), {
+      config, isAxiosError: true,
+      response: { status: 409, data: { detail: 'Numéro de téléphone invalide.' }, config, headers: {} } }))
+    const erreurs = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    try {
+      monter()
+      await userEvent.click(bouton(await ligne('Salma Idrissi'), 'Relancer'))
+      await waitFor(() => expect(onglet.close).toHaveBeenCalled())
+      await waitFor(() => expect(erreurs).toHaveBeenCalled())
+      expect(erreurs.mock.calls.map(([texte]) => texte)).toEqual(['Numéro de téléphone invalide.'])
+    } finally {
+      api.defaults.adapter = adaptateur
+    }
   })
 
   it('« Déjà payée » : le montant dû est prérempli, le second clic enregistre', async () => {
@@ -242,7 +288,7 @@ describe('À faire — « Il a dit non »', () => {
     const fenetre = await ouvrir()
     expect(fenetre).toHaveTextContent(/Omar Alaoui, 84.000 MAD/)
     await userEvent.click(within(fenetre).getByRole('button', { name: 'Noter le refus' }))
-    await waitFor(() => expect(ventesApi.refuserDevis).toHaveBeenCalledWith(31, {}))
+    await waitFor(() => expect(ventesApi.refuserDevis).toHaveBeenCalledWith(31, {}, UNE_FOIS))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
@@ -251,7 +297,7 @@ describe('À faire — « Il a dit non »', () => {
     await userEvent.click(await within(fenetre).findByRole('radio', { name: 'Trop cher' }))
     expect(within(fenetre).queryByRole('radio', { name: 'Vieux motif' })).toBeNull()
     await userEvent.click(within(fenetre).getByRole('button', { name: 'Noter le refus' }))
-    await waitFor(() => expect(ventesApi.refuserDevis).toHaveBeenCalledWith(31, { motif: 'Trop cher' }))
+    await waitFor(() => expect(ventesApi.refuserDevis).toHaveBeenCalledWith(31, { motif: 'Trop cher' }, UNE_FOIS))
   })
 
   it('cinq motifs d’abord, les plus utilisés ; « Tous les motifs » montre le reste', async () => {
@@ -268,7 +314,7 @@ describe('À faire — « Il a dit non »', () => {
     const fenetre = await ouvrir()
     await userEvent.click(within(fenetre).getByRole('radio', { name: 'Je ne sais pas' }))
     await userEvent.click(within(fenetre).getByRole('button', { name: 'Noter le refus' }))
-    await waitFor(() => expect(ventesApi.refuserDevis).toHaveBeenCalledWith(31, {}))
+    await waitFor(() => expect(ventesApi.refuserDevis).toHaveBeenCalledWith(31, {}, UNE_FOIS))
   })
 })
 

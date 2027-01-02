@@ -14,6 +14,8 @@ class AFaireFactureSerializer(serializers.Serializer):
     derniere_relance = serializers.DateField(allow_null=True)
     message_prepare_le = serializers.DateField(
         allow_null=True, help_text="Rappel préparé, pas encore confirmé envoyé.")
+    relance_bloquee = serializers.CharField(
+        allow_null=True, help_text='Pourquoi WhatsApp ne peut pas être préparé ; nul si la relance est possible.')
 
 
 class AFaireDevisAccepteSerializer(serializers.Serializer):
@@ -59,8 +61,8 @@ class AFaireDevisSansSuiteSerializer(serializers.Serializer):
         child=serializers.CharField(), help_text="La plus lue d'abord ; vide sans mesure.")
     derniere_relance = serializers.DateField(allow_null=True)
     message_prepare_le = serializers.DateField(allow_null=True)
-    relancable = serializers.BooleanField(
-        help_text='Faux : lead opposé, perdu ou archivé.')
+    relance_bloquee = serializers.CharField(
+        allow_null=True, help_text='Pourquoi WhatsApp ne peut pas être préparé ; nul si la relance est possible.')
 
 
 class _GroupeSerializer(serializers.Serializer):

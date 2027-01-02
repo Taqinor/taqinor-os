@@ -31,6 +31,10 @@ const quand = (iso, aujourdhui) => {
 
 const prepare = (iso, jour) => `Message préparé le ${dateCourte(iso, jour)}. Envoyé ?`
 
+/** Le motif servi par le serveur, dans la ligne. */
+export const relanceBloquee = (motif) =>
+  `Pas de relance WhatsApp : ${motif.charAt(0).toLowerCase()}${motif.slice(1)}`
+
 /** Ce que l'on sait de la relance d'une facture. */
 export function suiviFacture(f, jour) {
   if (f.message_prepare_le) return prepare(f.message_prepare_le, jour)

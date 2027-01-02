@@ -9,20 +9,23 @@ import { buildRelanceWaUrl } from '../../../pages/ventes/devisList/devisListHelp
    2. « Oui, envoyé » note la relance envoyée, parce que la personne le dit.
    Mêmes gestes serveur que les listes ; WhatsApp n'envoie jamais rien tout seul. */
 
+/** La page dit elle-même l'erreur : sans cela, `api/axios.js` l'affiche une deuxième fois. */
+export const ERREUR_DITE_ICI = { suppressErrorToast: true }
+
 /** `etat` : « préparée » (WhatsApp ouvert) ou « envoyée » (la personne l'a dit). */
-export const noterRelanceDevis = (d, etat) =>
-  ventesApi.noterDevis(d.id, `Relance du devis ${d.reference} ${etat} par WhatsApp.`)
+export const noterRelanceDevis = (d, etat, config) =>
+  ventesApi.noterDevis(d.id, `Relance du devis ${d.reference} ${etat} par WhatsApp.`, ...(config ? [config] : []))
 
 const GESTES = {
   facture: {
-    lien: async (f) => (await ventesApi.whatsappFacture(f.id, { modele: 'relance' })).data?.wa_url,
+    lien: async (f) => (await ventesApi.whatsappFacture(f.id, { modele: 'relance' }, ERREUR_DITE_ICI)).data?.wa_url,
     tracer: null, // `factures/<id>/whatsapp/` pose lui-même la note du rappel préparé
-    confirmer: (f) => ventesApi.relancerFacture(f.id, {}),
+    confirmer: (f) => ventesApi.relancerFacture(f.id, {}, ERREUR_DITE_ICI),
   },
   devis: {
     lien: async (d) => buildRelanceWaUrl((await ventesApi.whatsappPreviewDevis(d.id)).data),
-    tracer: (d) => noterRelanceDevis(d, 'préparée'),
-    confirmer: (d) => noterRelanceDevis(d, 'envoyée'),
+    tracer: (d) => noterRelanceDevis(d, 'préparée', ERREUR_DITE_ICI),
+    confirmer: (d) => noterRelanceDevis(d, 'envoyée', ERREUR_DITE_ICI),
   },
 }
 

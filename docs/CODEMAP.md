@@ -464,7 +464,7 @@ commercial section above). Both JWT-protected, both no-op without their key.
 
 ### ventes — Page « À faire » (Ventes L5, 01/2027)
 
-- `GET ventes/a-faire/` (`views/a_faire.py`, `selectors_a_faire.py`, `serializers_a_faire.py`, contrat `contract_samples/ventes_a_faire.json`) : factures en retard, devis acceptés à facturer, devis envoyés sans touche À FAIRE dans la file du CRM ; par groupe : compte, total, 20 lignes, lien ; `?groupe=` sert toutes les lignes d'un groupe (« Voir la liste »). « À facturer » = vente dont aucune facture n'est ÉMISE (`plan_facturation`, brouillon non compté). Front : `pages/ventes/AFairePage.jsx`, `features/ventes/aFaire/` (`useAFaire` : lecture partagée avec la pastille du menu). Menu : un item `plus: true` d'un `module.config.jsx` se range sous « Plus » (`Sidebar`, `BottomTabBar`).
+- `GET ventes/a-faire/` (`views/a_faire.py`, `selectors_a_faire.py`, `serializers_a_faire.py`, contrat `contract_samples/ventes_a_faire.json`) : factures en retard, devis acceptés à facturer, devis envoyés sans touche À FAIRE dans la file du CRM ; par groupe : compte, total, 20 lignes, lien ; `?groupe=` sert toutes les lignes d'un groupe (« Voir la liste »). « À facturer » = vente dont aucune facture n'est ÉMISE (`plan_facturation`, brouillon non compté), version COURANTE du devis seulement. `relance_bloquee` = pourquoi le serveur refuserait le WhatsApp. Front : `pages/ventes/AFairePage.jsx`, `features/ventes/aFaire/` (`useAFaire` : lecture partagée avec la pastille du menu). Menu : un item `plus: true` d'un `module.config.jsx` se range sous « Plus » (`Sidebar`, `BottomTabBar`).
 
 ### audit / documents / facturation / ventes / installations — Passe-outre du directeur (03/12/2026)
 

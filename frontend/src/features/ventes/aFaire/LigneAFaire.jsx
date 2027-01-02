@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import { Badge, Button, DropdownMenuItem } from '../../../ui'
 import MenuActionsLigne from '../../../ui/MenuActionsLigne'
 import { formatMAD } from '../../../lib/format'
+import { relanceBloquee } from './textesAFaire'
 
 // Cibles tactiles : 48 px au téléphone, 40 px sur ordinateur.
 export const CIBLE = 'h-12 md:h-10'
 
-/** « Relancer », ou « Oui, envoyé » quand un message préparé attend sa confirmation. */
+/** « Relancer », ou « Oui, envoyé » quand un message préparé attend sa confirmation.
+    Rien quand le serveur refuserait le message : la ligne dit alors pourquoi. */
 export function BoutonRelance({ ligne, genre, relances, enOr }) {
   const loading = relances.occupe === `${genre}-${ligne.id}`
   if (ligne.message_prepare_le) {
@@ -18,6 +20,7 @@ export function BoutonRelance({ ligne, genre, relances, enOr }) {
       </Button>
     )
   }
+  if (ligne.relance_bloquee) return null
   return (
     <Button className={CIBLE} variant="outline" loading={loading} onClick={() => relances.relancer(genre, ligne)}>
       <MessageCircle aria-hidden="true" />Relancer
@@ -35,7 +38,7 @@ export default function LigneAFaire({
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-border px-4 py-3 last:border-b-0 xl:min-h-[60px] xl:grid-cols-[216px_minmax(0,1fr)_128px_320px] xl:py-2">
       <div className="min-w-0">
         <div className="truncate text-sm font-medium" title={nom}>{nom}</div>
-        <div className="hidden text-[13px] text-muted-foreground md:block">{ligne.reference}</div>
+        <div className="truncate text-[13px] text-muted-foreground">{ligne.reference}</div>
       </div>
       <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 xl:col-span-1 xl:row-start-auto">
         <Badge tone={pastille.ton} className="h-6 gap-2 px-2 text-[13px]">
@@ -47,6 +50,9 @@ export default function LigneAFaire({
           <span className="md:hidden">{suivi.replace('. Envoyé ?', '')}</span>
         </span>
         {precision && <span className="text-[13px] text-muted-foreground">{precision}</span>}
+        {ligne.relance_bloquee && (
+          <span className="text-[13px] text-muted-foreground">{relanceBloquee(ligne.relance_bloquee)}</span>
+        )}
       </div>
       <div className="text-right tabular-nums">
         <div className="whitespace-nowrap text-sm font-medium">{formatMAD(montant, { decimals: 0 })}</div>

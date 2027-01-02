@@ -10,7 +10,7 @@ from core.money import quantize_mad
 from core.scoping import scope_queryset
 
 from .activity import DEBUT_RAPPEL_PREPARE
-from .selectors_cadence import _CHAMPS_PORTEE, _lead_refuse
+from .selectors_cadence import _CHAMPS_PORTEE
 from .vente_facturation import STATUTS_EMIS, plan_facturation, ventes_prechargees
 
 #: Les groupes, dans l'ordre de la page ; ``?groupe=`` rend toutes les lignes de l'un.
@@ -77,6 +77,11 @@ def _dernieres_notes(modele, champ, ids, debut):
     return {getattr(n, champ): n for n in notes}
 
 
+def _numero_bloque(telephone):
+    from .utils.phone import normalize_phone_e164
+    return None if normalize_phone_e164(telephone) else 'Numéro de téléphone invalide'
+
+
 # ── Factures en retard ───────────────────────────────────────────────────────
 
 def _factures_en_retard(user):
@@ -106,6 +111,7 @@ def _lignes_factures(factures):
             'retenue_garantie': str(f.retenue_non_liberee) if f.retenue_non_liberee else None,
             'derniere_relance': _iso(relance),
             'message_prepare_le': _iso(prepare),
+            'relance_bloquee': _numero_bloque(f.client.telephone if f.client_id else ''),
         })
     return lignes
 
@@ -135,20 +141,27 @@ def _avec_reste(devis):
     return [d for d in devis if d.reste_a_facturer > 0]
 
 
+def _ventes_facturables(company):
+    """Les ventes en vigueur qu'une personne peut FACTURER : la version courante du devis.
+    Une version acceptée puis remplacée reste « la vente » pour les comptes tant que la
+    suivante n'est pas acceptée, mais « Facturer » la refuse (409) et la liste la cache."""
+    from .selectors import devis_en_jeu, devis_signes_en_vigueur
+    return devis_en_jeu(devis_signes_en_vigueur(company))
+
+
 def _chantiers_a_facturer(user):
     """Ventes en vigueur dont le chantier est terminé et la facturation non finie, le
     chantier fini depuis le plus longtemps d'abord. Lesquelles : la lecture des
     Chantiers (``chantiers_termines_a_facturer``), jamais refaite ici."""
     from apps.installations.selectors_a_facturer import chantiers_termines_a_facturer
 
-    from .selectors import devis_signes_en_vigueur
-    visibles = scope_queryset(devis_signes_en_vigueur(user.company), user, _CHAMPS_PORTEE)
+    visibles = scope_queryset(_ventes_facturables(user.company), user, _CHAMPS_PORTEE)
     chantiers = {c['devis_id']: c for c in chantiers_termines_a_facturer(
         user.company, visibles.values('pk'), user)}
     if not chantiers:
         return []
     rows = _avec_reste(list(_pour_la_page(
-        devis_signes_en_vigueur(user.company).filter(pk__in=chantiers), user)))
+        _ventes_facturables(user.company).filter(pk__in=chantiers), user)))
     for d in rows:
         d.chantier_fini = chantiers[d.pk]
     return sorted(rows, key=lambda d: (
@@ -177,12 +190,11 @@ def _devis_a_facturer(user, deja_dits):
     from django.db.models import Exists, OuterRef
 
     from .models import Facture
-    from .selectors import devis_signes_en_vigueur
     # Une facture directe émise et sans avoir règle la question sans calcul.
     emises = Facture.objects.filter(
         devis=OuterRef('pk'), statut__in=STATUTS_EMIS, avoirs__isnull=True, montant_ttc__gt=0)
     candidats = list(_pour_la_page(
-        devis_signes_en_vigueur(user.company).exclude(Exists(emises)).exclude(pk__in=deja_dits), user))
+        _ventes_facturables(user.company).exclude(Exists(emises)).exclude(pk__in=deja_dits), user))
     rows = [d for d in _avec_reste(candidats) if d.emis_net <= 0]
     return sorted(rows, key=lambda d: (d.date_acceptation is None, d.date_acceptation or d.pk, d.pk))
 
@@ -220,7 +232,28 @@ def _devis_sans_suite(user, today):
                   key=lambda d: (d.date_envoi is None, d.date_envoi or d.pk, d.pk))
     for d in rows:
         d.derniere_note_relance = notes.get(d.pk)
+        d.relance_par = user
     return rows
+
+
+def _relance_bloquee(devis, seuil_remise):
+    """Pourquoi le serveur refuserait de préparer ce WhatsApp (``whatsapp-preview``),
+    avec ses propres règles ; ``None`` s'il l'accepte."""
+    from apps.crm.selectors import peut_contacter
+
+    from .domain.tarification import RemiseNonApprouvee, exiger_approbation_remise
+    from .utils.whatsapp import devis_recipient_phone
+    lead = devis.lead if devis.lead_id else None
+    if not peut_contacter(devis):
+        return 'Ne plus contacter'
+    if lead is not None and (lead.perdu or lead.is_archived):
+        return 'Lead perdu ou archivé'
+    if seuil_remise is not None:
+        try:
+            exiger_approbation_remise(devis, devis.relance_par, enregistrer=False)
+        except RemiseNonApprouvee:
+            return "Remise à faire approuver avant l'envoi"
+    return _numero_bloque(devis_recipient_phone(devis))
 
 
 def _parties_lues(lien):
@@ -233,8 +266,10 @@ def _parties_lues(lien):
 
 
 def _lignes_sans_suite(devis):
+    from .domain.tarification import seuil_approbation_remise
     from .serializers import DevisSerializer
     lecteur = DevisSerializer()
+    seuil = seuil_approbation_remise(devis[0].company) if devis else None
     lignes = []
     for d in devis:
         lien, note = lecteur._active_share_link(d), d.derniere_note_relance
@@ -248,6 +283,6 @@ def _lignes_sans_suite(devis):
             'parties_lues': _parties_lues(lien),
             'derniere_relance': None if preparee else _iso(le),
             'message_prepare_le': _iso(le) if preparee else None,
-            'relancable': not _lead_refuse(d),
+            'relance_bloquee': _relance_bloquee(d, seuil),
         })
     return lignes
