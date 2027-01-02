@@ -1,4 +1,4 @@
-"""TR-36, TR-37 et TR-68 — les gestes urgents sur le compte d'une autre personne.
+"""TR-27, TR-36, TR-37 et TR-68 — les gestes urgents sur le compte d'une autre personne.
 
 Mêmes gardes que la gestion d'un compte (``views.UserViewSet``) : droit « Gérer
 les utilisateurs », société, rang de la cible. Chaque geste est tracé."""
@@ -8,11 +8,14 @@ from rest_framework.response import Response
 
 from .corps_requetes import ID_COMPTE
 from .journal_comptes import tracer
+from .lien_mot_de_passe import base_des_liens, envoyer_par_un_gerant
 from .models import CustomUser
 from .password_policy import debloquer
 from .selectors import revoke_user_sessions
 from .serializers import UserSerializer
-from .services import exiger_deconnexion, retirer_double_verification
+from .services import (
+    exiger_deconnexion, exiger_reinitialisation, retirer_double_verification,
+)
 from .views import IsAdminOrResponsableTier, PeutGererComptes, UserViewSet
 
 
@@ -64,3 +67,20 @@ class GestesUrgentsViewSet(GesteCompteViewSet):
             tracer(request.user, cible, 'Double vérification retirée', 'retirée',
                    champ='double_verification')
         return Response(UserSerializer(cible, context={'request': request}).data)
+
+    @extend_schema(request=None, parameters=ID_COMPTE, responses=inline_serializer(
+        'LienMotDePasseEnvoye', {'envoye_a': serializers.EmailField()}))
+    def reinitialiser_mot_de_passe(self, request, pk=None):
+        """TR-27 — un lien à l'adresse du compte ; un mot de passe tapé est refusé."""
+        cible = self.get_object()
+        refus = self._refus_rang(cible)
+        if refus is not None:
+            return refus
+        exiger_reinitialisation(request.user, cible)
+        if isinstance(request.data, dict) and 'password' in request.data:
+            raise serializers.ValidationError({'password': [
+                "On ne choisit pas le mot de passe d'un autre : envoyez-lui un lien."]})
+        envoyer_par_un_gerant(request.user, cible, base_des_liens(request))
+        tracer(request.user, cible, 'Lien de mot de passe envoyé', cible.email,
+               champ='lien_mot_de_passe')
+        return Response({'envoye_a': cible.email})

@@ -33,7 +33,7 @@ const porteLeDirecteur = (compte) => {
     : compte.role_legacy === 'admin'
 }
 
-/* D-CHL5-73 — le mot de passe d'un Directeur ne se réinitialise que par un Directeur.
+/* D-CHL5-73 — un lien de mot de passe ne part à un Directeur que d'un Directeur.
    Règle serveur : `authentication/services.py::exiger_reinitialisation` (403 `role_directeur`). */
 export const motDePasseReserve = (compte, estDirecteur) => !estDirecteur && !!compte && porteLeDirecteur(compte)
 
@@ -42,7 +42,7 @@ export const motDePasseReserve = (compte, estDirecteur) => !estDirecteur && !!co
 export const RAISON_RETRAIT_RESERVE = 'Seul un Directeur peut retirer le rôle « Directeur » : demandez à un Directeur.'
 
 export const RAISON_COURRIEL_RESERVE = 'Seul un Directeur change l\'adresse e-mail d\'un Directeur : demandez à un autre Directeur.'
-export const RAISON_MOT_DE_PASSE_RESERVE = 'Seul un Directeur réinitialise le mot de passe d\'un Directeur : demandez à un autre Directeur.'
+export const RAISON_MOT_DE_PASSE_RESERVE = 'Mot de passe oublié : un Directeur demande lui-même son lien à l\'écran de connexion, ou un autre Directeur le lui envoie.'
 
 /* D-CHL5-95 — un compte de Directeur ne sort (désactivé, supprimé) que par un Directeur, et le dernier
    Directeur actif jamais. Règle serveur : `authentication/services.py::exiger_sortie_directeur`

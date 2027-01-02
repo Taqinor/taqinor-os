@@ -190,8 +190,7 @@ class RangCibleTests(TestCase):
         base = f'/api/django/users/{self.cresp.id}/'
         portes = [
             ('reinit', lambda: api.post(
-                base + 'reinitialiser-mot-de-passe/',
-                {'password': 'Qz7#wLp2!vR9-mK4@tH6'}, format='json')),
+                base + 'reinitialiser-mot-de-passe/')),
             ('email', lambda: api.patch(
                 base, {'email': 'pirate@x.ma'}, format='json')),
             ('avatar', lambda: api.post(

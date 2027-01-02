@@ -325,53 +325,6 @@ def exiger_fin_acces(acteur, cible, jusquau):
         _exiger_directeur_ou_soi(acteur, cible, REFUS_SORTIE_DIRECTEUR)
 
 
-# ── ASEC3 — Réinitialisation du mot de passe par un gérant ───────────────────
-def reinitialiser_mot_de_passe(acteur, cible, nouveau):
-    """SEULE voie d'écriture du hash d'un AUTRE compte par l'API.
-
-    Applique la politique (``validate_new_password``), pose le hash, force la
-    rotation à la prochaine connexion, révoque TOUTES les sessions de la cible
-    et journalise (acteur, cible — jamais la valeur). La garde de rang
-    (``role_tiers.peut_gerer``) est appliquée par l'appelant ; celle du
-    Directeur (D-CHL5-73) l'est ici, pour tout appelant.
-
-    Retourne la liste des erreurs de politique (vide = réinitialisé)."""
-    from authentication.password_policy import validate_new_password
-    from authentication.selectors import revoke_user_sessions
-
-    exiger_reinitialisation(acteur, cible)
-    errors = validate_new_password(
-        nouveau, getattr(cible, 'company', None), user=cible)
-    if errors:
-        return errors
-    cible.set_password(nouveau)
-    cible.must_change_password = True
-    cible.password_changed_at = timezone.now()
-    cible.save(update_fields=[
-        'password', 'must_change_password', 'password_changed_at'])
-    revoke_user_sessions(cible)
-    try:  # AMSG82 — NTSEC30 : la personne concernée est TOUJOURS avertie
-        from apps.notifications.services import notify_security_change
-        notify_security_change(cible, 'Mot de passe réinitialisé', (
-            "Le mot de passe de votre compte a été réinitialisé par un administrateur ; "
-            "choisissez-en un nouveau à la prochaine connexion. Si vous n'êtes pas à "
-            "l'origine de cette demande, contactez immédiatement votre administrateur."))
-    except Exception:
-        logger.exception('AMSG82 : avertissement de réinitialisation non émis')
-    try:
-        from apps.parametres.models import SettingsAuditLog
-        SettingsAuditLog.log_change(
-            company=getattr(acteur, 'company', None), user=acteur,
-            section='utilisateurs',
-            field=f'user:{cible.username}:mot_de_passe',
-            field_label='Mot de passe réinitialisé',
-            old=None, new='réinitialisé',
-        )
-    except Exception:
-        logger.exception('ASEC3 : journal de réinitialisation non écrit')
-    return []
-
-
 def prevenir_changement_de_role(cible, ancien, nouveau):
     """TR-49 — la personne dont le rôle change est prévenue (best-effort)."""
     try:

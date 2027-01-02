@@ -288,19 +288,14 @@ class JetonsEtLiensTests(_Societe):
             self.assertEqual(appel(api), 401, cookie)
 
     def test_les_jetons_de_seance_finissent_avec_le_mot_de_passe_ou_le_compte(self):
-        """Gérant qui réinitialise, lien utilisé, compte désactivé puis rouvert."""
-        def reinitialise():
-            self.assertEqual(self.chef.post(
-                f'{A}users/{self.cible.pk}/reinitialiser-mot-de-passe/',
-                {'password': self.NEUF}, format='json').status_code, 200)
-
+        """Lien utilisé, compte désactivé puis rouvert."""
         def par_lien():
             self.assertEqual(self._choisir(self._lien(self.cible)), 200)
 
         def desactive_puis_rouvert():
             for actif in (False, True):
                 self._modifier(self.cible, is_active=actif)
-        for geste in (reinitialise, par_lien, desactive_puis_rouvert):
+        for geste in (par_lien, desactive_puis_rouvert):
             with self.subTest(geste=geste.__name__):
                 repere = transaction.savepoint()
                 api = self._entrer(self.cible)
@@ -340,11 +335,6 @@ class JetonsEtLiensTests(_Societe):
                 {'current_password': MDP, 'new_password': self.NEUF},
                 format='json').status_code, 200)
 
-        def reinitialise_par_un_gerant():
-            self.assertEqual(self.chef.post(
-                f'{A}users/{self.cible.pk}/reinitialiser-mot-de-passe/',
-                {'password': self.NEUF}, format='json').status_code, 200)
-
         def autre_lien_utilise():
             self.assertEqual(self._choisir(self._lien(self.cible)), 200)
 
@@ -375,7 +365,6 @@ class JetonsEtLiensTests(_Societe):
             self.co.save()
         for geste, oubli, invitation in (
                 (change_par_la_personne, 'expire', 'expire'),
-                (reinitialise_par_un_gerant, 'expire', 'expire'),
                 (autre_lien_utilise, 'expire', 'expire'), (adresse_changee, 'expire', 'expire'),
                 (desactive, 'inconnu', 'inconnu'), (desactive_puis_rouvert, 'expire', 'expire'),
                 (ferme_hors_de_l_ecran, 'expire', 'expire'),
@@ -415,11 +404,6 @@ class JetonsEtLiensTests(_Societe):
                 {'current_password': MDP, 'new_password': self.NEUF},
                 format='json').status_code, 200)
 
-        def par_un_gerant():
-            self.assertEqual(self.chef.post(
-                f'{A}users/{self.cible.pk}/reinitialiser-mot-de-passe/',
-                {'password': self.NEUF}, format='json').status_code, 200)
-
         def par_un_lien():
             self.assertEqual(self._choisir(self._lien(self.cible)), 200)
 
@@ -430,7 +414,7 @@ class JetonsEtLiensTests(_Societe):
         def desactive():
             self._modifier(self.cible, is_active=False)
         self.assertEqual(DUREE_CONFIANCE_JOURS, 30)
-        for geste, restants in ((par_la_personne, ['ici']), (par_un_gerant, []), (par_un_lien, []),
+        for geste, restants in ((par_la_personne, ['ici']), (par_un_lien, []),
                                 (appareils_fermes, []), (desactive, [])):
             with self.subTest(geste=geste.__name__):
                 repere = transaction.savepoint()

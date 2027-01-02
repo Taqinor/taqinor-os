@@ -119,18 +119,6 @@ class TestEmployeeAdmin(TestCase):
         self.assertEqual(
             self.api.get('/api/django/users/?page_size=1').status_code, 200)
 
-    def test_admin_can_set_new_password(self):
-        # ASEC3 — le mot de passe passe désormais par l'action dédiée (le PATCH
-        # générique le refuse : tests_asec3_reinit_mdp).
-        resp = self.api.post(
-            f'/api/django/users/{self.employee.id}/reinitialiser-mot-de-passe/',
-            {'password': 'brandnew-12345'}, format='json')
-        self.assertEqual(resp.status_code, 200, resp.data)
-        self.employee.refresh_from_db()
-        self.assertTrue(self.employee.check_password('brandnew-12345'))
-        # Le mot de passe n'est jamais renvoyé en clair.
-        self.assertNotIn('password', resp.data)
-
     def test_avatar_key_not_writable_via_patch(self):
         resp = self.api.patch(
             f'/api/django/users/{self.employee.id}/',

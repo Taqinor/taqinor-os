@@ -139,6 +139,9 @@ urlpatterns = [
          name='users-journal'),
     path('users/<int:pk>/journal/export/', JournalCompteViewSet.as_view(
         {'get': 'exporter'}), name='users-journal-export'),
+    # TR-27 — envoyer un lien pour choisir un nouveau mot de passe.
+    path('users/<int:pk>/reinitialiser-mot-de-passe/', GestesUrgentsViewSet.as_view(
+        {'post': 'reinitialiser_mot_de_passe'}), name='users-reinitialiser-mot-de-passe'),
     # TR-36 et TR-37 — débloquer un compte ; fermer tous ses appareils.
     path('users/<int:pk>/debloquer/', GestesUrgentsViewSet.as_view(
         {'post': 'debloquer'}), name='users-debloquer'),

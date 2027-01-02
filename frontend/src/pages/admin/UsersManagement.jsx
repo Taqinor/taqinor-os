@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { UserPlus, Users, Pencil, Trash2, ShieldCheck, UserCheck, UserX, AlertTriangle, Link2, LockOpen, MonitorX, Smartphone, Send } from 'lucide-react'
+import { UserPlus, Users, Pencil, Trash2, KeyRound, ShieldCheck, UserCheck, UserX, AlertTriangle, Link2, LockOpen, MonitorX, Smartphone, Send } from 'lucide-react'
 import api from '../../api/axios'
 import rolesApi from '../../api/rolesApi'
 import fetchAllPages from '../../utils/fetchAllPages'
@@ -35,7 +35,10 @@ import {
   nomDe, raisonCompteGarde, raisonSelectionGardee, roleOptionLabel, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
 import { compteDesPersonnes, derniereConnexion, etatDuCompte, peutSeConnecter, sorteExterne } from './etatCompte'
-import { debloquerCompte, fermerAppareils, peutFermerAppareils, peutRetirerDoubleVerification, retirerDoubleVerification } from './gestesCompte'
+import {
+  debloquerCompte, envoyerLienMotDePasse, fermerAppareils, peutEnvoyerLien, peutFermerAppareils,
+  peutRetirerDoubleVerification, retirerDoubleVerification,
+} from './gestesCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
 import { nomDuRole } from '../../lib/nomDuRole'
 
@@ -121,6 +124,7 @@ export default function UsersManagement() {
   const [formOuvert, setShowForm] = useState(false)
   const [inviter, setInviter] = useState(false)
   const [lienDe, setLienDe] = useState(null) // TR-25 — compte dont on copie le lien
+  const [suiteDuLien, setSuiteDuLien] = useState(null) // « Nouvel employé » : où aller une fois le lien copié
   // « Nouvel employé » (écrans « Prise en main ») : le formulaire seul, ouvert, rôle demandé d'abord.
   const [params, setParams] = useSearchParams()
   const priseActive = useModuleActif('prise_en_main')
@@ -129,7 +133,7 @@ export default function UsersManagement() {
   // VX104 — `supervisor` réglable dès la création (auparavant seul
   // EquipeSection.jsx le permettait, après coup — hiérarchie oubliée en
   // silence). '' = aucun superviseur choisi.
-  const [form, setForm] = useState({ first_name: '', last_name: '', username: '', email: '', phone_number: '', password: '', role: '', fonction: '', supervisor: '', must_change_password: false })
+  const [form, setForm] = useState({ first_name: '', last_name: '', username: '', email: '', phone_number: '', role: '', fonction: '', supervisor: '' })
   const [saving, setSaving] = useState(false)
   const [createError, setCreateError] = useState(null)
   // PEM44 — compte déjà créé dont l'accord a échoué : on réessaie l'accord, jamais la création.
@@ -150,13 +154,11 @@ export default function UsersManagement() {
   const equipe = users.filter((u) => !isPortalUser(u))
   const externes = users.filter(isPortalUser)
   const surExternes = voirExternes && externes.length > 0
-  const ficheEnregistree = async ({ coupe, rouvert, motDePasse }) => {
+  const ficheEnregistree = async ({ coupe, rouvert }) => {
     setFicheId(null)
     if (coupe) direEtat(phraseDesactive(fiche))
     else if (rouvert) direReactives([fiche])
-    else if (!motDePasse) toast.success('Utilisateur enregistré.')
-    // F4 — posé à la main : l'application ne l'envoie à personne.
-    if (motDePasse) toast.success('Mot de passe changé. Il n\'a pas été envoyé : donnez-le vous-même à la personne.', { duration: 10000 })
+    else toast.success('Utilisateur enregistré.')
     await load()
   }
 
@@ -195,8 +197,7 @@ export default function UsersManagement() {
 
   const viderFormulaire = () => {
     setForm({
-      first_name: '', last_name: '', username: '', email: '', phone_number: '', password: '',
-      role: '', fonction: '', supervisor: '', must_change_password: false,
+      first_name: '', last_name: '', username: '', email: '', phone_number: '', role: '', fonction: '', supervisor: '',
     })
     setCompteCree(null)
     setChoixAccord({})
@@ -256,19 +257,26 @@ export default function UsersManagement() {
         supervisor: form.supervisor ? Number(form.supervisor) : null,
         fonction: form.fonction ? Number(form.fonction) : undefined,
       }
-      const { data: compte } = await api.post('/users/', payload)
+      // TR-27 — jamais de mot de passe tapé pour un autre : la personne choisit le sien par un lien.
+      const { data: { compte, courriel_parti: parti } } = await api.post('/users/inviter/', payload)
+      if (!parti) setLienDe(compte)
       if (!(await accorder(compte))) {
         await load()
         return
       }
       const hadSupervisor = !!form.supervisor
+      const cree = parti ? `Utilisateur créé. Son lien est parti à ${compte.email}.` : 'Utilisateur créé.'
       const accorde = !!accord?.corps.accorde
       viderFormulaire()
-      if (pourEmploye) navigate(accorde ? `/prises-en-main/${compte.id}` : '/prises-en-main')
+      if (pourEmploye) {
+        const suite = accorde ? `/prises-en-main/${compte.id}` : '/prises-en-main'
+        if (parti) navigate(suite)
+        else setSuiteDuLien(suite)
+      }
       if (hadSupervisor) {
-        toast.success('Utilisateur créé.')
+        toast.success(cree)
       } else {
-        toast.message('Utilisateur créé.', {
+        toast.message(cree, {
           description: 'Pensez à définir son responsable direct.',
           action: {
             label: 'Ouvrir sa fiche',
@@ -384,6 +392,8 @@ export default function UsersManagement() {
       && { id: 'appareils', label: 'Fermer tous ses appareils', icon: MonitorX, onClick: () => fermerAppareils(u, askConfirm) },
     peutRetirerDoubleVerification(u, { soi: currentUsername, estDirecteur })
       && { id: 'telephone-perdu', label: 'Téléphone perdu', icon: Smartphone, onClick: () => retirerCode(u) },
+    peutEnvoyerLien(u, { soi: currentUsername, estDirecteur })
+      && { id: 'lien-mot-de-passe', label: 'Envoyer un lien de mot de passe', icon: KeyRound, onClick: () => envoyerLienMotDePasse(u, askConfirm) },
   ].filter(Boolean)
 
   // TR-24 — renvoyer remplace l'ancien lien ; annuler retire le compte jamais ouvert.
@@ -399,7 +409,7 @@ export default function UsersManagement() {
   }
   const annulerInvitation = async (u) => {
     const ok = await askConfirm({
-      title: `Annuler l'invitation ${de(u.email)} ?`,
+      title: `Annuler l'invitation ${de(u.email || nomDe(u))} ?`,
       description: 'Son lien ne sert plus et son compte, jamais ouvert, est retiré.',
       confirmLabel: 'Annuler l\'invitation',
       cancelLabel: 'Garder l\'invitation',
@@ -649,7 +659,7 @@ export default function UsersManagement() {
           <InviterPersonne roles={roles} postes={postes} estDirecteur={estDirecteur}
             onFermer={() => setInviter(false)} onInvitee={load} />
         )}
-        {lienDe && <FenetreLien compte={lienDe} onFermer={() => setLienDe(null)} />}
+        {lienDe && <FenetreLien compte={lienDe} onFermer={() => { setLienDe(null); setSuiteDuLien(null); if (suiteDuLien) navigate(suiteDuLien) }} />}
 
         {/* ── Formulaire de création ── */}
         {showForm && (
@@ -677,7 +687,8 @@ export default function UsersManagement() {
                     className="flex h-[var(--control-h)] w-full rounded-md border border-input bg-card px-[var(--control-px)] text-base text-foreground shadow-ui-xs transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
                   />
                 </FormField>
-                <FormField label="Email" htmlFor="new-email" error={erreursChamps.email}>
+                <FormField label="Email" htmlFor="new-email" error={erreursChamps.email}
+                  hint="La personne y reçoit un lien pour choisir son mot de passe. Sans adresse, vous copiez ce lien.">
                   <Input
                     id="new-email"
                     type="email"
@@ -687,16 +698,6 @@ export default function UsersManagement() {
                 </FormField>
                 <FormField label="Téléphone" htmlFor="new-phone" error={erreursChamps.phone_number}>
                   <Input id="new-phone" type="tel" value={form.phone_number} onChange={e => setForm(f => ({ ...f, phone_number: e.target.value }))} />
-                </FormField>
-                <FormField label="Mot de passe" required htmlFor="new-password" error={erreursChamps.password}>
-                  <Input
-                    id="new-password"
-                    type="password"
-                    required
-                    autoComplete="new-password"
-                    value={form.password}
-                    onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                  />
                 </FormField>
                 {postes.length > 0 && (
                   <FormField label="Fonction" htmlFor="new-fonction" required error={erreursChamps.fonction}
@@ -740,20 +741,6 @@ export default function UsersManagement() {
                       ))}
                     </SelectContent>
                   </Select>
-                </FormField>
-                {/* FG21 — onboarding : forcer le changement de mot de passe à
-                    la première connexion (case décochée par défaut). */}
-                <FormField label="Sécurité" htmlFor="new-must-change">
-                  <div className="flex items-center gap-2.5">
-                    <Switch
-                      id="new-must-change"
-                      checked={form.must_change_password}
-                      onCheckedChange={v => setForm(f => ({ ...f, must_change_password: v }))}
-                    />
-                    <Label htmlFor="new-must-change" className="text-sm font-normal text-muted-foreground">
-                      Demander un changement de mot de passe à la première connexion
-                    </Label>
-                  </div>
                 </FormField>
               </FormSection>
               {accord ? (
@@ -834,7 +821,7 @@ export default function UsersManagement() {
         {fiche && peutGerer && (
           <FichePersonne key={fiche.id} compte={fiche} comptes={users} roles={roles} postes={postes}
             soi={currentUsername} estDirecteur={estDirecteur} confirmerDesactivation={confirmerDesactivation}
-            onEnregistre={ficheEnregistree} onPartiel={load} gestes={gestesUrgents(fiche)} onFermer={() => setFicheId(null)}
+            onEnregistre={ficheEnregistree} gestes={gestesUrgents(fiche)} onFermer={() => setFicheId(null)}
             onInviter={() => { setFicheId(null); setInviter(true) }}
             onAvatar={(photo) => setUsers((list) => list.map((u) => (u.id === fiche.id ? { ...u, ...photo } : u)))} />
         )}

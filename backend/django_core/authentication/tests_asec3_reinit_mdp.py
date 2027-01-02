@@ -1,8 +1,7 @@
-"""ASEC3 — le mot de passe d'un compte se réinitialise par une action dédiée.
+"""ASEC3, TR-27 — personne ne tape le mot de passe d'un autre.
 
-``POST /users/<id>/reinitialiser-mot-de-passe/`` : politique de mot de passe,
-révocation de toutes les sessions de la cible, rotation forcée, journal (jamais
-la valeur). Le PATCH/PUT générique refuse ``password`` (400
+``POST /users/<id>/reinitialiser-mot-de-passe/`` envoie un lien à l'adresse du
+compte (décidé le 02/01/2027). Le PATCH/PUT générique refuse ``password`` (400
 ``password_via_reinitialisation``) ; la création sans mot de passe rend 400 (et
 non plus un 500).
 """
@@ -59,10 +58,8 @@ class DirecteurSansBaseTests(SimpleTestCase):
         return mock.patch('apps.identity.selectors.retrouvera_role_directeur', return_value=suspendu)
 
     def _reinitialiser(self, acteur, cible, suspendu=False):
-        """Le mot de passe s'arrête à la politique : rien n'est écrit."""
-        with self._suspendu(suspendu), mock.patch(
-                'authentication.password_policy.validate_new_password', return_value=['politique']):
-            return services.reinitialiser_mot_de_passe(acteur, cible, '')
+        with self._suspendu(suspendu):
+            return services.exiger_reinitialisation(acteur, cible)
 
     def test_mot_de_passe_refus_d_un_administrateur(self):
         for cible in (self.directeur, self.proprietaire):
@@ -74,13 +71,13 @@ class DirecteurSansBaseTests(SimpleTestCase):
     def test_directeur_suspendu_par_un_acces_d_urgence(self):
         with self.assertRaises(PermissionDenied):
             self._reinitialiser(self.admin, self.commercial, suspendu=True)
-        self.assertEqual(self._reinitialiser(self.commercial, self.commercial, suspendu=True), ['politique'])
+        self._reinitialiser(self.commercial, self.commercial, suspendu=True)
 
     def test_les_autres_gestes_restent(self):
         for acteur, cible in ((self.directeur, self.second), (self.proprietaire, self.directeur),
                               (self.directeur, self.admin), (self.admin, self.commercial),
                               (self.admin, self.admin)):
-            self.assertEqual(self._reinitialiser(acteur, cible), ['politique'])
+            self._reinitialiser(acteur, cible)
 
     def test_adresse_d_un_directeur(self):
         with self._suspendu(False):
@@ -94,8 +91,11 @@ class DirecteurSansBaseTests(SimpleTestCase):
             exiger_courriel(self.directeur, self.directeur, 'neuf@x.ma')
 
 
+@override_settings(ANYMAIL={'SENDINBLUE_API_KEY': 'cle-de-test'},
+                   PUBLIC_BASE_URL='https://erp.exemple.ma')
 class ReinitialisationMotDePasseTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.company = Company.objects.create(nom='ASEC3 Co', slug='asec3-co')
         self.r_dir = Role.objects.create(
             company=self.company, nom='Directeur',
@@ -104,18 +104,13 @@ class ReinitialisationMotDePasseTests(TestCase):
             company=self.company, nom='Commercial',
             permissions=list(COMMERCIAL_PERMISSIONS), est_systeme=True)
         self.directeur = User.objects.create_user(
-            username='asec3_dir', password='Dir-mdp-123!', role=self.r_dir,
+            username='asec3_dir', password='Dir-mdp-123!', role=self.r_dir, email='dir@x.ma',
             company=self.company)
         self.cible = User.objects.create_user(
-            username='asec3_com', password='Ancien-mdp-123!', role=self.r_com,
+            username='asec3_com', password='Ancien-mdp-123!', role=self.r_com, email='com@x.ma',
             company=self.company)
         self.api = APIClient()
         self.api.force_authenticate(self.directeur)
-
-    def test_corps_non_objet_400(self):
-        # api-fuzz-full 41773314544 : `-1.5` en corps levait AttributeError (500).
-        r = self.api.post(_URL.format(self.cible.pk), -1.5, format='json')
-        self.assertEqual(r.status_code, 400, r.data)
 
     def _session_active(self, user):
         refresh = RefreshToken.for_user(user)
@@ -127,90 +122,65 @@ class ReinitialisationMotDePasseTests(TestCase):
         api.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
         return api
 
-    def test_action_dediee_applique_politique(self):
-        resp = self.api.post(
-            _URL.format(self.cible.id), {'password': 'a'}, format='json')
-        self.assertEqual(resp.status_code, 400, resp.data)
-        self.assertIn('password', resp.data)
+    def _envoyer(self, cible=None, api=None, corps=None):
+        return (api or self.api).post(_URL.format((cible or self.cible).pk), corps, format='json')
+
+    def test_un_gerant_envoie_un_lien_et_ne_tape_rien(self):
+        """TR-27 — le lien part à l'adresse du compte ; le gérant ne le voit pas ;
+        le mot de passe actuel sert jusqu'au choix, qui ferme les séances."""
+        api_cible = self._session_active(self.cible)
+        resp = self._envoyer()
+        self.assertEqual((resp.status_code, resp.data), (200, {'envoye_a': 'com@x.ma'}))
+        courriel = mail.outbox[-1]
+        self.assertEqual(courriel.to, ['com@x.ma'])
+        self.assertIn('asec3_dir vous envoie ce lien', courriel.body)
+        jeton = re.search(r'/nouveau-mot-de-passe#(\S+)', courriel.body).group(1)
         self.cible.refresh_from_db()
         self.assertTrue(self.cible.check_password('Ancien-mdp-123!'))
-
-        resp = self.api.post(
-            _URL.format(self.cible.id), {'password': 'Nouveau-mdp-456!'},
-            format='json')
-        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(api_cible.get('/api/django/auth/me/').status_code, 200)
+        ligne = SettingsAuditLog.objects.get(field='user:asec3_com:lien_mot_de_passe')
+        self.assertEqual((ligne.user_id, ligne.new_value), (self.directeur.pk, 'com@x.ma'))
+        self.assertFalse(SettingsAuditLog.objects.filter(new_value__contains=jeton).exists())
+        self.assertEqual(APIClient().post(f'{_OUBLI}choisir/', {
+            'jeton': jeton, 'mot_de_passe': 'Nouveau-mdp-456!'}, format='json').status_code, 200)
         self.cible.refresh_from_db()
         self.assertTrue(self.cible.check_password('Nouveau-mdp-456!'))
-        self.assertTrue(self.cible.must_change_password)
-
-    def test_cible_avertie_par_notification_securite(self):
-        """AMSG82 — réinitialisation réussie : 1 notification SECURITY_CHANGE à
-        la cible, sans le mot de passe ; refus de politique : aucune."""
-        from apps.notifications.models import Notification
-        from apps.notifications.types_evenements import EventType
-
-        def avertissements():
-            return Notification.objects.filter(recipient=self.cible, event_type=EventType.SECURITY_CHANGE)
-        resp = self.api.post(_URL.format(self.cible.id), {'password': 'a'}, format='json')
-        self.assertEqual(resp.status_code, 400, resp.data)
-        self.assertEqual(avertissements().count(), 0)
-        with self.captureOnCommitCallbacks(execute=True):
-            resp = self.api.post(_URL.format(self.cible.id), {'password': 'Nouveau-mdp-456!'}, format='json')
-        self.assertEqual(resp.status_code, 200, resp.data)
-        avis = avertissements().get()
-        self.assertEqual(avis.company_id, self.company.id)
-        self.assertNotIn('Nouveau-mdp-456!', avis.title + avis.body)
-        self.assertFalse(Notification.objects.filter(
-            recipient=self.directeur, event_type=EventType.SECURITY_CHANGE).exists())
-
-    def test_action_dediee_revoque_sessions_cible(self):
-        api_cible = self._session_active(self.cible)
-        self.assertEqual(api_cible.get('/api/django/auth/me/').status_code, 200)
-        resp = self.api.post(
-            _URL.format(self.cible.id), {'password': 'Nouveau-mdp-456!'},
-            format='json')
-        self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertFalse(
-            UserSession.objects.filter(user=self.cible, revoked=False).exists())
         self.assertEqual(api_cible.get('/api/django/auth/me/').status_code, 401)
 
-    def test_action_dediee_journalise(self):
-        resp = self.api.post(
-            _URL.format(self.cible.id), {'password': 'Nouveau-mdp-456!'},
-            format='json')
-        self.assertEqual(resp.status_code, 200, resp.data)
-        lignes = SettingsAuditLog.objects.filter(
-            company=self.company, section='utilisateurs',
-            field=f'user:{self.cible.username}:mot_de_passe')
-        self.assertEqual(lignes.count(), 1)
-        ligne = lignes.get()
-        self.assertEqual(ligne.user_id, self.directeur.id)
-        self.assertNotIn('Nouveau-mdp-456!', ligne.new_value)
-        self.assertNotIn('Nouveau-mdp-456!', ligne.old_value)
-        # Une relecture ne duplique rien.
-        self.api.get(f'/api/django/users/{self.cible.id}/')
-        self.assertEqual(lignes.count(), 1)
-
-    def test_forme_400_politique_409(self):
-        # ENF11 : forme publiée (< 8 car., tout numérique) = 400 ; refus de
-        # politique que le schéma ne dit pas (trop courant) = 409.
-        for mdp, attendu in (('a', 400), ('12345678901', 400),
-                             ('password123', 409)):
-            resp = self.api.post(
-                _URL.format(self.cible.id), {'password': mdp}, format='json')
-            self.assertEqual(resp.status_code, attendu, (mdp, resp.data))
-            self.assertIn('password', resp.data)
-
-    def test_password_non_texte_400(self):
-        # api-fuzz-pr 30/10 : `{"password": [null, null]}` atteignait
-        # `password.lower()` des validateurs Django (AttributeError, 500).
-        for mdp in ([None, None], {'a': 1}, 12345678):
-            resp = self.api.post(
-                _URL.format(self.cible.id), {'password': mdp}, format='json')
-            self.assertEqual(resp.status_code, 400, (mdp, resp.data))
-            self.assertIn('password', resp.data)
+    def test_un_mot_de_passe_tape_est_refuse(self):
+        for valeur in ('Nouveau-mdp-456!', '', None, [None], {'a': 1}):
+            with self.subTest(valeur=valeur):
+                resp = self._envoyer(corps={'password': valeur})
+                self.assertEqual(resp.status_code, 400, resp.data)
+                self.assertIn('envoyez-lui un lien', str(resp.data['password']))
+        self.assertEqual(mail.outbox, [])
         self.cible.refresh_from_db()
         self.assertTrue(self.cible.check_password('Ancien-mdp-123!'))
+
+    def test_le_lien_qui_ne_peut_pas_partir_dit_pourquoi(self):
+        def compte(**champs):
+            User.objects.filter(pk=self.cible.pk).update(**champs)
+        for champs, code in (({'email': ''}, 'sans_adresse'), ({'email': 'com@x.ma', 'is_active': False}, 'lien_sans_objet')):
+            with self.subTest(code=code):
+                compte(**champs)
+                resp = self._envoyer()
+                self.assertEqual((resp.status_code, resp.data['code']), (409, code))
+        compte(is_active=True)
+        with override_settings(ANYMAIL={}), mock.patch.dict('os.environ', {}, clear=False):
+            resp = self._envoyer()
+            self.assertEqual((resp.status_code, resp.data['code']), (409, 'courriel_non_regle'))
+        with mock.patch('django.core.mail.send_mail', side_effect=OSError('panne')):
+            self.assertEqual(self._envoyer().status_code, 503)
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(SettingsAuditLog.objects.filter(field__endswith=':lien_mot_de_passe').exists())
+
+    def test_deux_liens_de_suite_attendent(self):
+        """La pause du gérant ne se compte pas avec celle de la personne."""
+        self.assertEqual(self._envoyer().status_code, 200)
+        self.assertEqual(self._envoyer().status_code, 429)
+        self.assertEqual(self._envoyer(self.directeur).status_code, 200)
+        self.assertTrue(lien_mot_de_passe.reserver_envoi('asec3_com')[0])
+        self.assertEqual(len(mail.outbox), 2)
 
     def test_password_refuse_dans_patch(self):
         for methode in ('patch', 'put'):
@@ -245,9 +215,7 @@ class ReinitialisationMotDePasseTests(TestCase):
     def test_rang_inferieur_ne_reinitialise_pas_un_directeur(self):
         api = APIClient()
         api.force_authenticate(self.cible)
-        resp = api.post(
-            _URL.format(self.directeur.id), {'password': 'Nouveau-mdp-456!'},
-            format='json')
+        resp = self._envoyer(self.directeur, api)
         self.assertEqual(resp.status_code, 403)
         self.directeur.refresh_from_db()
         self.assertTrue(self.directeur.check_password('Dir-mdp-123!'))
@@ -257,30 +225,31 @@ class ReinitialisationMotDePasseTests(TestCase):
                                    permissions=list(ADMIN_PERMISSIONS), est_systeme=True)
         api = APIClient()
         api.force_authenticate(User.objects.create_user(
-            username='asec3_adm', password='Adm-mdp-123!', role=role, company=self.company))
+            username='asec3_adm', password='Adm-mdp-123!', role=role, company=self.company,
+            email='adm@x.ma'))
         return api
 
     def test_administrateur_refuse_sur_un_directeur(self):
         """D-CHL5-73 — prendre le mot de passe du Directeur prenait ses droits."""
-        api, corps = self._administrateur(), {'password': 'Nouveau-mdp-456!'}
-        resp = api.post(_URL.format(self.directeur.id), corps, format='json')
+        api = self._administrateur()
+        resp = self._envoyer(self.directeur, api)
         self.assertEqual(resp.status_code, 403, resp.data)
         self.assertEqual(resp.data['code'], 'role_directeur')
         self.directeur.refresh_from_db()
         self.assertTrue(self.directeur.check_password('Dir-mdp-123!'))
-        self.assertEqual(api.post(_URL.format(self.cible.id), corps, format='json').status_code, 200)
+        self.assertEqual(self._envoyer(self.cible, api).status_code, 200)
 
     def test_directeur_retrograde_pendant_un_acces_d_urgence(self):
         """D-CHL5-73 — protégé tant que la révocation peut lui rendre son rôle."""
-        api, corps = self._administrateur(), {'password': 'Nouveau-mdp-456!'}
+        api = self._administrateur()
         octroi = BreakGlassGrant.objects.create(
             company=self.company, user=self.directeur, motif='x', role_id_avant=str(self.r_dir.pk),
             active_jusqu_a=timezone.now() - timedelta(minutes=1))
         User.objects.filter(pk=self.directeur.pk).update(role=self.r_com)
-        self.assertEqual(api.post(_URL.format(self.directeur.id), corps, format='json').status_code, 403)
+        self.assertEqual(self._envoyer(self.directeur, api).status_code, 403)
         octroi.revoque_le = timezone.now()
         octroi.save(update_fields=['revoque_le'])
-        self.assertEqual(api.post(_URL.format(self.directeur.id), corps, format='json').status_code, 200)
+        self.assertEqual(self._envoyer(self.directeur, api).status_code, 200)
 
     def test_corps_publie_de_modification_sans_password(self):
         """CI #997 api-fuzz : le corps PUT/PATCH du schéma ne promet pas un
@@ -289,17 +258,6 @@ class ReinitialisationMotDePasseTests(TestCase):
             UserModificationSerializer, UserSerializer)
         self.assertIn('password', UserSerializer().fields)
         self.assertNotIn('password', UserModificationSerializer().fields)
-
-    def test_corps_publie_minlength_8_et_motif_non_numerique(self):
-        """ENF11 : le champ déclaré porte ``min_length=8`` (publié ``minLength``)
-        et le motif « pas entièrement numérique » (publié ``pattern``)."""
-        from authentication.corps_requetes import MotDePasseReinit
-        champ = MotDePasseReinit()
-        self.assertEqual(champ.min_length, 8)
-        champ.run_validation('abcdefg1')
-        for mauvais in (':', '1234567890'):
-            with self.assertRaises(Exception):
-                champ.run_validation(mauvais)
 
 
 _OUBLI = '/api/django/auth/mot-de-passe-oublie/'

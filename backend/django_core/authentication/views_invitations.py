@@ -21,16 +21,21 @@ from .views_gestes_compte import GesteCompteViewSet
 
 
 class InvitationSerializer(UserSerializer):
-    """Une adresse et un rôle ; le reste est facultatif, et rien d'autre."""
+    """Un rôle, et une adresse ou un identifiant (sans adresse, le lien se
+    copie) ; le reste est facultatif."""
     password = None
-    email = serializers.EmailField(max_length=254)
+    email = serializers.EmailField(max_length=254, required=False, allow_blank=True)
 
     class Meta(UserSerializer.Meta):
-        fields = ('email', 'role', 'fonction', 'first_name', 'last_name')
+        fields = ('email', 'role', 'fonction', 'first_name', 'last_name',
+                  'username', 'phone_number', 'supervisor')
         read_only_fields = ()
+        extra_kwargs = {'username': {'required': False}}
 
     def validate_email(self, value):
         value = value.strip()
+        if not value:
+            return value
         societe = self.context['request'].user.company
         deja = CustomUser.objects.filter(
             company=societe, email__iexact=value).first()
@@ -41,6 +46,9 @@ class InvitationSerializer(UserSerializer):
 
     def _exiger_mot_de_passe(self, attrs):
         """Aucun mot de passe : la personne choisit le sien avec son lien."""
+        if not attrs.get('email') and not attrs.get('username'):
+            raise serializers.ValidationError({'email': [
+                "Donnez une adresse e-mail ou un nom d'utilisateur."]})
         self._exiger_fonction(attrs)
         if attrs.get('role') is None:
             raise serializers.ValidationError({'role': ['Choisissez un rôle.']})
@@ -86,8 +94,8 @@ class InvitationViewSet(GesteCompteViewSet):
         with transaction.atomic():
             cible = demande.save(
                 company=request.user.company,
-                username=invitations.identifiant_pour(
-                    demande.validated_data['email']))
+                username=demande.validated_data.get('username')
+                or invitations.identifiant_pour(demande.validated_data['email']))
             if local_password_login_blocked(cible):
                 raise ConflitEtat({
                     'detail': "Votre entreprise se connecte par son annuaire : "
@@ -95,7 +103,7 @@ class InvitationViewSet(GesteCompteViewSet):
                     'code': 'connexion_par_annuaire'})
         parti = invitations.envoyer(cible, base_des_liens(request), request.user)
         tracer(request.user, cible, 'Personne invitée',
-               f'{cible.email} (rôle {cible.role.nom})')
+               f'{cible.email or cible.username} (rôle {cible.role.nom})')
         return self._reponse(cible, parti, status.HTTP_201_CREATED)
 
     @extend_schema(request=None, parameters=ID_COMPTE, responses=_ENVOI)
@@ -104,7 +112,7 @@ class InvitationViewSet(GesteCompteViewSet):
         if refus is not None:
             return refus
         parti = invitations.envoyer(cible, base_des_liens(request), request.user)
-        tracer(request.user, cible, 'Invitation renvoyée', cible.email)
+        tracer(request.user, cible, 'Invitation renvoyée', cible.email or cible.username)
         return self._reponse(cible, parti, status.HTTP_200_OK)
 
     @extend_schema(
@@ -117,7 +125,7 @@ class InvitationViewSet(GesteCompteViewSet):
         if refus is not None:
             return refus
         lien = invitations.nouveau_lien(cible, base_des_liens(request))
-        tracer(request.user, cible, "Lien d'invitation copié", cible.email)
+        tracer(request.user, cible, "Lien d'invitation copié", cible.email or cible.username)
         return Response({
             'lien': lien,
             'expire_le': invitations.invitation_en_attente(cible)['expire_le']})

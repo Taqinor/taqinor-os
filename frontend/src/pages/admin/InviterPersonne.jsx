@@ -11,7 +11,7 @@ import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { frenchError } from '../../lib/frenchError'
 import { formatDate } from '../../lib/format'
 import { phraseDuRole, rolePlusLimite } from './droitsParDomaine'
-import { roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
+import { nomDe, roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
 import { nomDuRole } from '../../lib/nomDuRole'
 
 /* TR-26 — boîtes lues à plusieurs : chacun pourrait y prendre le lien. */
@@ -78,7 +78,7 @@ function LienACopier({ compte }) {
 export function FenetreLien({ compte, onFermer }) {
   return (
     <ResponsiveDialog open onOpenChange={(o) => { if (!o) onFermer() }}
-      title={`Inviter ${compte.email}`} className="max-w-lg">
+      title={`Inviter ${compte.email || nomDe(compte)}`} className="max-w-lg">
       <LienACopier compte={compte} />
     </ResponsiveDialog>
   )

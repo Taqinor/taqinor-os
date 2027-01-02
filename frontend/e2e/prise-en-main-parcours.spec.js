@@ -104,7 +104,6 @@ test.describe('Prise en main — parcours de bout en bout (PEM48)', () => {
     await page.goto('/admin/users')
     await page.getByRole('button', { name: '+ Nouvel utilisateur' }).first().click()
     await page.locator('#new-username').fill(username)
-    await page.locator('#new-password').fill(MDP)
     if (await page.locator('#new-fonction').count()) {
       await page.locator('#new-fonction').click()
       await page.getByRole('option').first().click()
@@ -132,6 +131,11 @@ test.describe('Prise en main — parcours de bout en bout (PEM48)', () => {
     }
     await expect.poll(compteCree).toBeTruthy()
     const cree = { ...(await compteCree()), password: MDP }
+    // La personne choisit son mot de passe par son lien ; personne ne le tape pour elle.
+    const { lien } = await ok(await m.api.post(`/api/django/users/${cree.id}/invitation/lien/`), 'lien')
+    await ok(await m.api.post('/api/django/auth/mot-de-passe-oublie/choisir/', {
+      data: { jeton: lien.split('#')[1], mot_de_passe: MDP },
+    }), 'choisir son mot de passe')
     crees.push(cree)
     const commerciale = await m.session(cree)
     const moi = await ok(await commerciale.requete.get(`${PE}/moi/`), 'moi')

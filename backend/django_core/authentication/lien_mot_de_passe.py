@@ -6,8 +6,9 @@ Règles tenues ici :
   travail dans la requête (tout le reste se fait dans la tâche d'envoi) ;
 * le lien sert une fois, pendant ``DUREE`` ; seule son empreinte est gardée ;
 * choisir un mot de passe suit la politique de la société, ferme toutes les
-  séances, avertit la personne et laisse une trace, comme la réinitialisation
-  par un gérant (``services.reinitialiser_mot_de_passe``).
+  séances, avertit la personne et laisse une trace ;
+* un gérant envoie ce même lien à l'adresse du compte et ne le voit jamais :
+  personne ne tape le mot de passe d'un autre (décidé le 02/01/2027).
 """
 import hashlib
 import logging
@@ -18,6 +19,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
+from rest_framework.exceptions import APIException, Throttled
 
 from .journal_comptes import tracer
 from .models import CustomUser, LienMotDePasse
@@ -37,6 +39,14 @@ VALIDE, EXPIRE, UTILISE, INCONNU = 'valide', 'expire', 'utilise', 'inconnu'
 def _empreinte(jeton):
     return salted_hmac('authentication.lien_mot_de_passe', jeton,
                        algorithm='sha256').hexdigest()
+
+
+class EnvoiIndisponible(APIException):
+    """L'envoi ne répond pas ; en public, même réponse pour tout le monde."""
+    status_code = 503
+    default_detail = ("L'envoi du courriel ne marche pas pour le moment. "
+                      'Réessayez dans quelques minutes.')
+    default_code = 'envoi_indisponible'
 
 
 # ── La demande ───────────────────────────────────────────────────────────────
@@ -138,7 +148,12 @@ def envoyer_lien(identifiant, base):
         logger.error("TR-15 : aucun envoi de courriel configuré, lien de mot "
                      "de passe non envoyé")
         return False
-    from django.core.mail import send_mail
+    return _envoyer(user, base, "Si vous n'avez rien demandé, ne faites rien : "
+                                'votre mot de passe ne change pas.')
+
+
+def _envoyer(user, base, fin, delai=None):
+    from django.core.mail import get_connection, send_mail
     lien = f'{base}/nouveau-mot-de-passe#{creer_lien(user)}'
     minutes = int(DUREE.total_seconds() // 60)
     return bool(send_mail(
@@ -149,10 +164,53 @@ def envoyer_lien(identifiant, base):
             f'{lien}\n\n'
             f'Il sert une seule fois, pendant {minutes} minutes.\n'
             f'Votre identifiant : {user.username}\n\n'
-            "Si vous n'avez rien demandé, ne faites rien : votre mot de passe "
-            'ne change pas.\n'),
+            f'{fin}\n'),
         from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
-        recipient_list=[user.email.strip()]))
+        recipient_list=[user.email.strip()],
+        connection=get_connection(timeout=delai) if delai else None))
+
+
+def envoyer_par_un_gerant(acteur, cible, base):
+    """TR-27 — le lien part à l'adresse du compte, dans la requête : le gérant
+    sait s'il est parti, jamais ce qu'il contient. Le mot de passe actuel sert
+    jusqu'au choix du nouveau."""
+    from core.conflit_etat import ConflitEtat
+
+    from .invitations import DELAI_ENVOI_S, est_en_attente
+    if est_en_attente(cible):
+        raise ConflitEtat({
+            'detail': "Cette personne n'a pas encore choisi son premier mot de "
+                      "passe : renvoyez-lui son invitation.",
+            'code': 'invitation_en_attente'})
+    if not (cible.email or '').strip():
+        raise ConflitEtat({
+            'detail': "Ce compte n'a pas d'adresse e-mail : ajoutez-la sur sa "
+                      'fiche, puis envoyez le lien.',
+            'code': 'sans_adresse'})
+    if not compte_servi(cible):
+        raise ConflitEtat({
+            'detail': 'Ce compte est fermé, ou se connecte par l\'annuaire de '
+                      "l'entreprise : aucun mot de passe à choisir.",
+            'code': 'lien_sans_objet'})
+    if not base or not courriel_possible():
+        raise ConflitEtat({
+            'detail': "L'envoi de courriels n'est pas réglé : aucun lien n'est "
+                      'parti.',
+            'code': 'courriel_non_regle'})
+    # « \0 » ne se tape pas : compteur à part de celui des demandes publiques.
+    accepte, attente = reserver_envoi(f'\0gerant:{cible.pk}')
+    if not accepte:
+        raise Throttled(wait=attente)
+    qui = acteur.get_full_name() or acteur.username
+    try:
+        parti = _envoyer(cible, base, (
+            f'{qui} vous envoie ce lien. Votre mot de passe actuel marche tant '
+            "que vous n'en avez pas choisi un autre."), DELAI_ENVOI_S)
+    except Exception as exc:
+        logger.exception('TR-27 : lien de mot de passe non envoyé')
+        raise EnvoiIndisponible() from exc
+    if not parti:
+        raise EnvoiIndisponible()
 
 
 # ── Le lien ouvert ───────────────────────────────────────────────────────────

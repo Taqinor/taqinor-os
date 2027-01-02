@@ -18,8 +18,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 from .corps_requetes import (
     CalendrierHegirienRequete, LangueInterfaceRequete, MobileHomeRouteRequete,
-    REPONSES_AVATAR_REFUS, REPONSES_REINIT, REQUETE_AVATAR, REQUETE_REINIT,
-    mot_de_passe_du_corps, statut_refus_avatar, statut_refus_mot_de_passe,
+    REPONSES_AVATAR_REFUS, REQUETE_AVATAR,
+    statut_refus_avatar,
     ID_COMPTE, REPONSE_400_COMPTE, SCHEMA_PATCH_HEGIRIEN, SCHEMA_PATCH_LANGUE, SwitchCompanyRequete,
     TwoFactorDisableRequete, TwoFactorEnableRequete, nom_requetable, role_demande,
 )
@@ -1093,7 +1093,6 @@ class PeutGererComptes(permissions.BasePermission):
 
 _ACTIONS_ECRITURE_COMPTES = frozenset({
     'create', 'update', 'partial_update', 'destroy', 'avatar',
-    'reinitialiser_mot_de_passe',
 })
 
 
@@ -1261,26 +1260,6 @@ class UserViewSet(viewsets.ModelViewSet):
         target.save(update_fields=['avatar_key'])
         return Response(
             UserSerializer(target, context={'request': request}).data)
-
-    @extend_schema(
-        request=REQUETE_REINIT, parameters=ID_COMPTE, responses=REPONSES_REINIT)
-    @action(detail=True, methods=['post'],
-            url_path='reinitialiser-mot-de-passe')
-    def reinitialiser_mot_de_passe(self, request, pk=None):
-        """ASEC3 — réinitialisation du mot de passe d'un compte par un gérant
-        de rang égal ou supérieur : politique de mot de passe, révocation des
-        sessions de la cible, rotation forcée, journal (jamais la valeur)."""
-        from .services import reinitialiser_mot_de_passe
-        target = self.get_object()
-        refus = self._refus_rang(target)
-        if refus is not None:
-            return refus
-        brut = mot_de_passe_du_corps(request)  # corps non objet → 400, jamais 500
-        if errors := reinitialiser_mot_de_passe(request.user, target, brut):
-            # ENF11 : forme publiée → 400 ; politique → 409 (corps_requetes).
-            return Response({'password': errors},
-                            status=statut_refus_mot_de_passe(brut))
-        return Response({'detail': 'Mot de passe réinitialisé.'})
 
     @extend_schema(
         parameters=[OpenApiParameter('key', OpenApiTypes.STR, required=True)],

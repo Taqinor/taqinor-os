@@ -284,6 +284,27 @@ class InvitationTests(TestCase):
         self.assertEqual(self._etat(self._jeton()), 'utilise')
         self.assertIsNone(self.gerant.get(f'{self.URL}{cible.pk}/').data['invitation'])
 
+    def test_nouvel_utilisateur_sans_adresse_recoit_un_lien_a_copier(self):
+        """Le formulaire complet passe par l'invitation : aucun mot de passe tapé."""
+        chef = User.objects.get(username='tr23_chef')
+        resp = self._inviter(
+            email='', username='karim', phone_number='0600000000', supervisor=chef.pk)
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertFalse(resp.data['courriel_parti'])
+        cible = User.objects.get(username='karim')
+        self.assertEqual((cible.phone_number, cible.supervisor_id), ('0600000000', chef.pk))
+        self.assertFalse(cible.has_usable_password())
+        lien = self._lien(cible).data['lien']
+        self.assertEqual(self._choisir(lien.split('#')[1]).status_code, 200)
+        self.assertEqual(self._connexion('karim'), 200)
+
+    def test_ni_adresse_ni_identifiant_ou_identifiant_pris(self):
+        resp = self._inviter(email='')
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertIn('email', resp.data)
+        resp = self._inviter(username='TR23_chef')
+        self.assertEqual((resp.status_code, resp.data['detail']), (409, "Ce nom d'utilisateur est déjà pris."))
+
     def test_le_lien_dure_sept_jours(self):
         from datetime import timedelta
         from unittest import mock
@@ -545,8 +566,7 @@ class GestesUrgentsTests(TestCase):
         self.assertEqual((rep.status_code, rep.data['bloque_jusqua']), (200, None))
         for geste in ('fermer-appareils', 'retirer-double-verification', 'reinitialiser-mot-de-passe'):
             with self.subTest(geste=geste):
-                rep = api.post(f'{self.URL}{self.directeur.pk}/{geste}/',
-                               {'password': self.MDP}, format='json')
+                rep = api.post(f'{self.URL}{self.directeur.pk}/{geste}/')
                 self.assertEqual((rep.status_code, rep.json().get('code')), (403, 'role_directeur'))
         self.directeur.refresh_from_db()
         self.assertEqual((self.directeur.locked_until, self.directeur.password), (None, empreinte))

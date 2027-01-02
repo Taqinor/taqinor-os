@@ -10,6 +10,7 @@ from unittest import mock
 import pyotp
 from django.core.management import call_command
 from django.db import transaction
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -76,19 +77,21 @@ class JournalDesGestesTests(_Societe):
             self.assertNotIn(secret, texte)
 
     # ── Sur le compte d'un autre ─────────────────────────────────────────────
+    @override_settings(ANYMAIL={'SENDINBLUE_API_KEY': 'cle-de-test'}, PUBLIC_BASE_URL='https://erp.exemple.ma')
     def test_les_gestes_d_un_gerant(self):
         magasin = self.ids['magasin']
-        CustomUser.objects.filter(pk=self.cible.pk).update(totp_enabled=True, totp_secret='SECRETTOTP')
+        CustomUser.objects.filter(pk=self.cible.pk).update(
+            email='cible@x.ma', totp_enabled=True, totp_secret='SECRETTOTP')
         fiche = f'users/{self.cible.pk}/'
         for champ, methode, adresse, corps, avant, apres in [
                 ('role', 'patch', fiche, {'role': magasin, 'motif_role': 'congé'}, 'cible', 'Magasin'),
                 ('motif_role', 'patch', fiche, {'role': magasin, 'motif_role': 'congé'}, '', 'congé'),
                 ('actif', 'patch', fiche, {'is_active': False}, 'actif', 'désactivé'),
-                ('courriel', 'patch', fiche, {'email': 'neuve@x.ma'}, '', 'neuve@x.ma'),
+                ('courriel', 'patch', fiche, {'email': 'neuve@x.ma'}, 'cible@x.ma', 'neuve@x.ma'),
                 ('superviseur', 'patch', fiche, {'supervisor': self.second.pk}, 'personne', 'second'),
                 ('acces_jusquau', 'patch', fiche, {'acces_jusquau': '2099-01-31'}, 'sans fin', '31/01/2099'),
-                ('mot_de_passe', 'post', fiche + 'reinitialiser-mot-de-passe/', {'password': NEUF},
-                 '', 'réinitialisé'),
+                ('lien_mot_de_passe', 'post', fiche + 'reinitialiser-mot-de-passe/', None,
+                 '', 'cible@x.ma'),
                 ('verrou', 'post', fiche + 'debloquer/', None, '', 'débloqué'),
                 ('appareils', 'post', fiche + 'fermer-appareils/', None, '', '1'),
                 ('double_verification', 'post', fiche + 'retirer-double-verification/', None,
