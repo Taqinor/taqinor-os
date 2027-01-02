@@ -1,5 +1,7 @@
 # Ventes L5, lot 6 : « À faire » et le menu
 
+Les tâches suivies sont dans les plans des propriétaires ; la liste est dans `taches-ecrites.md`. Les numéros L5V ci-dessous restent privés.
+
 - [ ] L5V-601 Serveur, `GET ventes/a-faire/` : trois groupes en un appel (quatre depuis L5V-610). Nouveau fichier car : `backend/django_core/apps/ventes/tests/test_a_faire.py` ; le sélecteur et la vue sont des modules neufs. Exclusion : un devis dont le lead a une touche À FAIRE dans la file du CRM.
 - [ ] L5V-602 Page « À faire », quatre états, gestes existants. Nouveau fichier car : `frontend/src/pages/ventes/AFairePage.test.jsx` ; l'écran est neuf, les tests des écrans remplacés partent avec eux.
 - [ ] L5V-603 « Il a dit non » depuis la page : motif facultatif, les cinq plus utilisés d'abord, « Je ne sais pas » (D-VENTES-5). Testé dans le fichier de L5V-602.
