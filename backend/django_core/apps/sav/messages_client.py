@@ -1,8 +1,9 @@
 """D1 + D18 (L5 SAV) — messages au client, écrits par la société.
 
 Rien ne part tout seul : un message est un BROUILLON ``wa.me`` qu'une personne
-ouvre d'un clic. Les textes vivent dans ``SavSlaSettings.textes_client``, vides
-par défaut : aucun texte n'est proposé tant que la société ne l'a pas écrit.
+ouvre d'un clic. Les textes vivent dans ``SavSlaSettings.textes_client``. Seule
+« demande reçue » a un texte par défaut, choisi par le fondateur ; les autres
+ne sont pas proposés tant que la société ne les a pas écrits.
 
 Pas de message la nuit : la fenêtre est celle des messages de la société
 (``notifications.selectors.fenetre_notifications`` : jours ouvrés, jours fériés
@@ -47,6 +48,13 @@ CAS_LIBELLES = {
 }
 VARIABLES = ('reference', 'date', 'ancienne_date', 'societe', 'lien')
 LONGUEUR_MAX = 1000
+#: Texte choisi par le fondateur (D1, 02/01/2027) ; aucun délai promis. Vaut
+#: tant que la société n'a rien écrit ; un texte vidé à la main éteint le message.
+TEXTES_PAR_DEFAUT = {
+    'recue': (
+        'Bonjour, nous avons bien reçu votre demande. Votre numéro de suivi : '
+        '{reference}. Vous pouvez suivre son avancement ici : {lien}. {societe}'),
+}
 #: Ancien modèle XSAV4 → cas qui le remplace.
 _ANCIENNES_CLES = {'ticket_recu': 'rouverte', 'ticket_planifie': 'rdv_pose'}
 #: Marque de la trace dans l'historique (``TicketActivity.field``).
@@ -90,6 +98,9 @@ def _verifier_texte(cle, texte):
 class TextesClientField(serializers.JSONField):
     """Les cinq textes ; une variable inconnue est refusée et nommée."""
 
+    def get_attribute(self, instance):
+        return textes_effectifs(instance)
+
     def to_internal_value(self, data):
         if not isinstance(data, dict):
             raise serializers.ValidationError('Objet de textes attendu.')
@@ -100,9 +111,13 @@ class TextesClientField(serializers.JSONField):
         return {cle: _verifier_texte(cle, texte) for cle, texte in data.items()}
 
 
+def textes_effectifs(sla):
+    saisis = sla.textes_client if isinstance(sla.textes_client, dict) else {}
+    return {**TEXTES_PAR_DEFAUT, **saisis}
+
+
 def texte_regle(sla, cas):
-    textes = sla.textes_client if isinstance(sla.textes_client, dict) else {}
-    texte = textes.get(cas)
+    texte = textes_effectifs(sla).get(cas)
     return texte.strip() if isinstance(texte, str) else ''
 
 

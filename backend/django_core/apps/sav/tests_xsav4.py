@@ -25,6 +25,7 @@ from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.notifications.selectors import FenetreNotifications
+from apps.sav.messages_client import TEXTES_PAR_DEFAUT
 from apps.sav.models import SavSlaSettings, Ticket
 from apps.sav.notifications_client import notify_ticket_transition
 
@@ -274,11 +275,21 @@ class MessagesClientD1D18Test(TestCase):
             url, {'cas': cas, 'texte': 'Bonjour', **corps}, format='json')
 
     def test_texte_vide_par_defaut_aucun_brouillon(self):
-        for cas in ('recue', 'rouverte', 'rdv_pose', 'rdv_deplace',
-                    'rdv_annule'):
+        for cas in ('rouverte', 'rdv_pose', 'rdv_deplace', 'rdv_annule'):
             data = self._lire(cas)
             self.assertEqual(data['code'], 'texte_vide', cas)
             self.assertNotIn('lien_wa', data)
+
+    def test_demande_recue_texte_choisi_par_le_fondateur(self):
+        data = self._lire('recue')
+        self.ticket.refresh_from_db()
+        self.assertTrue(data['texte'].startswith(
+            'Bonjour, nous avons bien reçu votre demande. Votre numéro de '
+            'suivi : SAV-D1-1. Vous pouvez suivre son avancement ici : http'))
+        self.assertTrue(data['texte'].endswith(
+            f'/suivi/{self.ticket.share_token}. Soleil du Sud'))
+        self._textes(recue='')  # vidé à la main : plus rien n'est proposé
+        self.assertEqual(self._lire('recue')['code'], 'texte_vide')
 
     def test_brouillon_variables_remplies(self):
         self._textes(recue='{societe} : {reference} le {date}. {lien}')
@@ -360,7 +371,8 @@ class MessagesClientD1D18Test(TestCase):
 
     def test_reglage_variable_inconnue_refusee_et_nommee(self):
         url = '/api/django/sav/sla-settings/'
-        self.assertEqual(self.api.get(url).data['textes_client'], None)
+        self.assertEqual(
+            self.api.get(url).data['textes_client'], TEXTES_PAR_DEFAUT)
         r = self.api.post(url, {'textes_client': {'recue': 'Salut {prenom}'}},
                           format='json')
         self.assertEqual(r.status_code, 400, r.content)
