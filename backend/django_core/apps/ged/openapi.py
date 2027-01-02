@@ -391,6 +391,12 @@ class PieceFiche(s.Serializer):
 PIECES = PieceFiche(many=True)
 
 
+class CibleObligatoire(s.Serializer):
+    """DT-35 — la fiche dont on veut les pièces : les deux sont exigés."""
+    model = CibleModelField(help_text='Cible « app.modele ».')
+    id = s.IntegerField(help_text='Identifiant de la cible.')
+
+
 class CriteresDeRecherche(s.Serializer):
     """DT-42 — les filtres se cumulent ; aucun : aucun résultat."""
     q = s.CharField(required=False, allow_blank=True, max_length=200)
