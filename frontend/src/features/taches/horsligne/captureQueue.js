@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { Outbox, majAtomique } from '../../../lib/offlineOutbox'
 import { createModuleOutboxStore } from '../../../lib/offlineStore'
 import {
-  classerErreur, modifierPoint, planifierTache, saisieRapide, terminerTache,
+  classerErreur, modifierPoint, nouvelleCle, planifierTache, saisieRapide, terminerTache,
 } from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
 import { errorMessageFrom, toastError } from '../../../lib/toast'
@@ -243,10 +243,10 @@ if (typeof window !== 'undefined') {
   })
 }
 
-async function enfiler(type, donnees, cible, f = fileTaches()) {
+async function enfiler(type, donnees, cible, f = fileTaches(), cle = undefined) {
   if (!compte) throw new Error('Aucun compte connecté : l\'action ne peut pas être mise en file.')
   const payload = { type, ...donnees, userId: compte.userId, companyId: compte.companyId }
-  const id = await f.enqueue(type, payload, { target: cible, queuedAt: new Date().toISOString() })
+  const id = await f.enqueue(type, payload, { clientOpId: cle, target: cible, queuedAt: new Date().toISOString() })
   notifier()
   return id
 }
@@ -299,13 +299,13 @@ export async function cocherTache(tache, corps = {}) {
   return { data: { enFile: true, opId, tache: { ...tache, statut: 'fait' } } }
 }
 
-const pointsEnFile = async (f) => (await f.pending()).filter((op) => op.op_type === TYPES.POINT && !op.serverError
-  && op.payload.userId === compte?.userId)
+/** Les coches de points de ce compte, refusées comprises : la file les retente, un geste plus récent doit donc les retirer. */
+const pointsEnFile = async (f) => (await f.pending()).filter((op) => op.op_type === TYPES.POINT && op.payload.userId === compte?.userId)
 
 /** Les points cochés (ou décochés) ici et pas encore partis : `Map(id du point → fait)`. */
 export async function pointsEnAttente(f = fileTaches()) {
   const ops = compte ? await pointsEnFile(f).catch(() => []) : []
-  return new Map(ops.map((op) => [op.payload.pointId, op.payload.corps.fait]))
+  return new Map(ops.filter((op) => !op.serverError).map((op) => [op.payload.pointId, op.payload.corps.fait]))
 }
 
 /** Une check-list lue du serveur, avec ce qui attend encore de partir. */
@@ -320,11 +320,11 @@ async function oublierPoint(pointId, f = fileTaches()) {
 
 /** Fondateur, 02/01/2027 — cocher (ou décocher) un point sans réseau : le dernier état du même point gagne.
  *  `faits` : le nombre de points faits après ce geste (la ligne de la journée le montre en attendant). */
-export async function enfilerPoint(tache, point, { fait, faits }, f = fileTaches()) {
+export async function enfilerPoint(tache, point, { fait, faits, cle }, f = fileTaches()) {
   const avant = (await pointsEnFile(f)).filter((op) => op.payload.pointId === point.id)
   const id = await enfiler(TYPES.POINT, {
     tacheId: tache.id, titre: `${point.libelle} (${tache.titre})`, pointId: point.id, faits, corps: { fait },
-  }, `point:${point.id}`, f)
+  }, `point:${point.id}`, f, cle)
   for (const op of avant) await f.discard(op.client_op_id) // après la mise en file : jamais de coche perdue
   notifier()
   return id
@@ -332,17 +332,19 @@ export async function enfilerPoint(tache, point, { fait, faits }, f = fileTaches
 
 /** Cocher un point : en ligne, tout de suite ; sans réseau ou sans réponse, dans la file (un refus est relancé). */
 export async function cocherPoint(tache, point, fait, points = []) {
+  const cle = nouvelleCle() // la même si la réponse se perd : le serveur reconnaît la seconde demande
   if (estEnLigne()) {
-    // un état encore en file pour ce point est dépassé : il ne doit pas repasser par-dessus celui-ci
-    if (compte) await oublierPoint(point.id)
     try {
-      return await modifierPoint(point.id, { fait }, { cle: null, suppressErrorToast: true })
+      const reponse = await modifierPoint(point.id, { fait }, { cle, suppressErrorToast: true })
+      // un état encore en file pour ce point est dépassé, maintenant que celui-ci est écrit (un refus le garde)
+      if (compte) await oublierPoint(point.id)
+      return reponse
     } catch (err) {
       if (err?.response || !compte) throw err
     }
   }
   const faits = points.filter((p) => (p.id === point.id ? fait : p.fait)).length
-  const opId = await enfilerPoint(tache, point, { fait, faits })
+  const opId = await enfilerPoint(tache, point, { fait, faits, cle })
   proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: `${fait ? 'Fait' : 'Rouvert'} : ${point.libelle}` })
   return { data: { enFile: true, opId } }
 }

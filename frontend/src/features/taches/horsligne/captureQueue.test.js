@@ -112,6 +112,37 @@ describe('Fondateur, 02/01/2027 — un point de check-list se coche sans réseau
     api.modifierPoint.mockRejectedValueOnce(new Error('Network Error'))
     expect((await cocherPoint(tache, point, true)).data.enFile).toBe(true)
     expect(await file.count()).toBe(1)
+    await rejouerFile(file) // la réponse perdue avait peut-être abouti : même clé, le serveur ne compte qu'une fois
+    expect(api.modifierPoint.mock.calls.at(-1)[2].cle).toBe(api.modifierPoint.mock.calls.at(-2)[2].cle)
+  })
+
+  it('une coche que le serveur a refusée trois fois ne repasse jamais par-dessus un geste plus récent', async () => {
+    const etats = () => api.modifierPoint.mock.calls.map(([, corps]) => corps.fait)
+    for (const ensuiteEnLigne of [true, false]) {
+      api.modifierPoint.mockReset()
+      api.modifierPoint.mockRejectedValue(erreurHttp(503, {}))
+      enLigne(false)
+      await cocherPoint(tache, point, true)
+      enLigne(true)
+      for (let i = 0; i < 3; i += 1) await rejouerFile(file)
+      api.modifierPoint.mockReset()
+      api.modifierPoint.mockResolvedValue({ data: {} })
+      enLigne(ensuiteEnLigne)
+      await cocherPoint(tache, { ...point, fait: true }, false)
+      enLigne(true)
+      await rejouerFile(file)
+      expect(etats()).toEqual([false])
+      expect(await file.count()).toBe(0)
+    }
+  })
+
+  it('un refus en ligne garde la coche qui attendait', async () => {
+    enLigne(false)
+    await cocherPoint(tache, point, true)
+    enLigne(true)
+    api.modifierPoint.mockRejectedValueOnce(erreurHttp(503, {}))
+    await expect(cocherPoint(tache, { ...point, fait: true }, false)).rejects.toBeTruthy()
+    expect((await file.pending()).map((op) => op.payload.corps.fait)).toEqual([true])
   })
 })
 
