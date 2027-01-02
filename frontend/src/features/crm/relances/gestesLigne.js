@@ -3,13 +3,15 @@
 import { SEUIL_RETARD_FORT } from '../signes/PastilleRetard'
 import { estTache, typeEtape } from './parcours'
 
-const ORDRE_MENU = ['passer', 'sauter', 'noter', 'remarque', 'decision', 'paswa', 'confier', null, 'classer', 'arreter']
+const ORDRE_MENU = ['corriger', 'passer', 'sauter', 'noter', 'remarque', 'decision', 'numero', 'paswa', 'confier', null, 'classer', 'arreter']
 
 export function gestesDeLigne(etape, disponible = () => true, type = typeEtape(etape)) {
   let base
   if (estTache(type)) base = ['tache', null, null, 'reporter']
   else if (etape.canal === 'appel') base = ['appeler', 'pasjoint', 'repondu', 'reporter']
   else base = [etape.canal === 'email' ? 'email' : 'whatsapp', 'sansreponse', 'repondu', 'reporter']
+  // L5S-189 — numéro à corriger : « Appeler » n'est plus offert, sa colonne porte la correction.
+  if (base[0] === 'appeler' && !disponible('appeler') && disponible('corriger')) base[0] = 'corriger'
   const ligne = base.map((code) => (code && disponible(code) ? code : null))
   const remplaces = []
   // Très en retard : « Classer » et « Confier » prennent les deux colonnes du milieu.

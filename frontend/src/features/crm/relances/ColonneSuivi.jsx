@@ -1,4 +1,5 @@
 import { MarqueSuivi, PieceRepliee, lignesDuCadre, numeroLisible } from './marqueSuivi'
+import { numeroACorriger, useNumeroACorriger } from './numeroACorriger'
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, MessageCircle, Phone } from 'lucide-react'
@@ -55,7 +56,7 @@ function actionDeLigne(etape, onOuvrirMessage, onAppeler, dore, gestesLigne = nu
   return {
     titre: <>{VERBES[genre]} <bdi>{etape.lead_nom}</bdi></>,
     raison: etape.libelle || null,
-    numero: numero && !etape.lead_pii_masquee ? { affiche: numeroLisible(numero), tel: numero } : null,
+    numero: numero && !etape.lead_pii_masquee ? { affiche: numeroLisible(numero), tel: numero, aCorriger: numeroACorriger(etape) } : null,
     retard: retardDeLigne(etape),
     nePlusContacter: Boolean(etape.lead_ne_plus_contacter),
     gestePrincipal: (genre === 'message' && whatsapp && { ...whatsapp, dore })
@@ -173,6 +174,8 @@ export default function DispositionSuivi({
   // vide ne dit pas « Rien de prévu » quand d'autres relances restent.
   const suivie = aFaire(lignes).find((e) => e.id === marque) ?? aFaire(entiere)[0] ?? null
   const rang = suivie ? lignes.indexOf(suivie) : -1
+  // L5S-189 — le geste fait à l'instant barre aussi le numéro de « Prochaine action ».
+  useNumeroACorriger(suivie)
   const poserCadre = useCallback((noeud) => { cadre.current = noeud }, [])
 
   // Un seul doré à l'écran : il s'éteint dès qu'une ligne est ouverte (son panneau a le sien, un

@@ -25,6 +25,7 @@ import { PanneauFiche } from './RemarqueLigne'
 import { ReporterLigne } from './PanneauReporter'
 import { heureLisible } from './datesSuivi'
 import PanneauReponse from './PanneauReponse'
+import { numeroACorriger, useNumeroACorriger } from './numeroACorriger'
 import PanneauPasOuvert from './PanneauPasOuvert'
 import { CANAL_LABELS, motRetard } from './libellesSuivi'
 import { SIGNED_STAGE } from '../stages'
@@ -128,6 +129,7 @@ function catalogue(etape, type, props) {
   // La colonne « sans réponse » ne porte qu'une réponse qui le DIT : jamais « numéro invalide ».
   const sansReponse = reponses.find((r) => ['pas_de_reponse', 'sans_reponse'].includes(r.id))
   const surFiche = Boolean(etape.lead) && !etape.exemple
+  const aCorriger = numeroACorriger(etape)
   const horsWhatsApp = etape.canal === 'whatsapp' ? reponses.find((r) => r.id === 'pas_sur_whatsapp') : null
   // Étape à venir : « Fait » est verrouillé (sauf tâche, ou message déjà ouvert depuis l'ERP,
   // comme dans `RelanceEtapeRow`) — aucune réponse n'est alors offerte sur la ligne.
@@ -135,7 +137,11 @@ function catalogue(etape, type, props) {
     && !(['whatsapp', 'email'].includes(etape.canal) && heureTraite(etape.message_ouvert_le))
   const issue = (libelle, cible) => (verrou ? null : { libelle, chemin: cheminVers(reponses, cible) })
   return {
-    appeler: { libelle: table.appeler },
+    appeler: aCorriger ? null : { libelle: table.appeler },
+    // L5S-189 — le numéro se corrige sur la fiche ; le signaler ne propose jamais « Perdu ».
+    corriger: aCorriger && surFiche ? { libelle: 'Corriger le numéro' } : null,
+    numero: !aCorriger && surFiche && !estTache(type) && (etape.lead_telephone || etape.lead_whatsapp)
+      ? { libelle: 'Numéro à corriger', panneau: true } : null,
     whatsapp: etape.lead_ne_plus_contacter ? null : { libelle: CANAL_LABELS.whatsapp },
     email: { libelle: CANAL_LABELS.email },
     tache: reponses[0] ? issue(reponses[0].label, reponses[0]) : null,
@@ -205,6 +211,7 @@ export default function LigneSuivi(props) {
   const [refus, setRefus] = useState('')
   const telephone = useEstTelephone()
   const [retour, fermerRetour] = useRetourAppel(etape.id)
+  const aCorriger = useNumeroACorriger(etape)
   const racine = useRef(null)
   const dessous = useRef(null)
   // Geste activé au clavier : son bouton disparaît, le focus suit dans le panneau.
@@ -322,6 +329,13 @@ export default function LigneSuivi(props) {
     setAppel(false); setOuvert(false)
     racine.current?.querySelector('.cs-ligne__phrase')?.focus()
   }
+  // Depuis le menu ou « Prochaine action » : le même « Ouvrir la fiche » que le lien de la ligne.
+  const corrigerNumero = () => {
+    const page = `/crm/leads?lead=${etape.lead}`
+    if (disposition?.ouvrirFiche) disposition.ouvrirFiche(etape)
+    else if (props.navigate) props.navigate(page)
+    else window.location.assign(page)
+  }
   const faire = (code, clavier = false) => {
     focusRef.current = clavier
     // Une saisie laissée sur la ligne n'est jamais perdue : « Fait » se rouvre avec elle.
@@ -348,6 +362,7 @@ export default function LigneSuivi(props) {
       else ouvrirPanneau([offre.reporter.libelle])
     }
     else if (code === 'passer') disposition.passer(etape.id)
+    else if (code === 'corriger') corrigerNumero()
     else if (code === 'sauter') ouvrirPanneau([offre.sauter.libelle])
     else ouvrirPanneau(['Fait', ...offre[code].chemin])
   }
@@ -368,7 +383,7 @@ export default function LigneSuivi(props) {
 
   // L5S-155 — pendant l'appel : composer et noter, à droite en disposition large, sous le script sinon. Une étape à
   // venir et la fiche d'exemple gardent « Saisir l'issue de l'appel » dans leur panneau.
-  const avecIssues = actif && etape.canal === 'appel' && !estTache(type) && !etape.exemple && !props.enAvance
+  const avecIssues = actif && etape.canal === 'appel' && !estTache(type) && !etape.exemple && !props.enAvance && !aCorriger
   const numeroAppel = etape.lead_pii_masquee || etape.lead_ne_plus_contacter ? null : telHref(etape.lead_telephone)
   const issuesEtape = avecIssues ? ISSUES.map((id) => reponsesDeLEtape(type, etape).find((r) => r.id === id)).filter(Boolean) : []
   const actionsAppel = !avecIssues ? null : [
@@ -415,7 +430,7 @@ export default function LigneSuivi(props) {
     if (code && code !== 'appeler') faire(code, true)
     else if (ouvert) setSuite([offre.appeler.libelle])
     else faire('appeler', Boolean(code))
-  }, appelEnCours ? actionsAppel.map((a) => ({ ...a, onClick: () => agirAppel(a.code) })) : ligne.slice(1).filter(Boolean).map((code) => ({
+  }, appelEnCours ? actionsAppel.map((a) => ({ ...a, onClick: () => agirAppel(a.code) })) : ligne.slice(ligne[0] === 'corriger' ? 0 : 1).filter(Boolean).map((code) => ({
     code, libelle: offre[code].libelle, suite: !offre[code].panneau && offre[code].directe && offre[code].suite, onClick: () => faire(code),
   })), appelEnCours) : undefined))
 
@@ -441,11 +456,15 @@ export default function LigneSuivi(props) {
           <button type="button" className="cs-ligne__phrase" aria-expanded={ouvert} onClick={() => { rendreSaisie(); setSuite([]); setAppel(false); setOuvert((v) => !v) }}>
             <span className="cs-ligne__coupe">{etape.libelle}</span>
           </button>
+          {aCorriger && actif && <SigneEtat etat="regler">Numéro à corriger</SigneEtat>}
         </div>
         {actif && (
           <div className="cs-ligne__gestes">
             {gestesVisibles && ligne.map((code, i) => {
               if (!code) return <span key={i} />
+              if (code === 'corriger') {
+                return <LienFiche key={code} etape={etape} data-code={code} className="cs-geste cs-geste--un">{offre[code].libelle}</LienFiche>
+              }
               const Icone = ICONES[code]
               const lien = code === 'appeler' ? lienAppel : null
               const Geste = lien ? 'a' : 'button'
@@ -526,7 +545,8 @@ export default function LigneSuivi(props) {
           onEnvoyer={(reponse, note) => { fermerRetour(); envoyer(reponse, { note }) }}
         />
       )}
-      <LigneDepliee etape={etape} ouvert={ouvert} />
+      {/* L5S-189 — le numéro reste lisible, sans lien d'appel. */}
+      <LigneDepliee etape={aCorriger ? { ...etape, lead_ne_plus_contacter: true } : etape} ouvert={ouvert} />
       {ouvert && (
         <ul
           className="cs-ligne__dessous" data-dessous ref={dessous} tabIndex={-1}

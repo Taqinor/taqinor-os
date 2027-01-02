@@ -1,5 +1,5 @@
 // Nouveau fichier car : le choix des gestes de la ligne est un module neuf, sans essai existant.
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach , beforeEach } from 'vitest'
 import { render, screen, fireEvent, within, cleanup, waitFor } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import { MemoryRouter } from 'react-router-dom'
@@ -132,6 +132,8 @@ const etapeDeType = (id, canal) => {
 const NOTER = 'Noter (une note libre)'
 // L5S-188 — les deux signaux suivent « Noter » sous « ⋯ ».
 const SIGNAUX = ['Laisser une remarque', 'Demander une décision']
+// L5S-189 — « Numéro à corriger » se lit sous « ⋯ » de toute ligne d'appel ou de message.
+const NUM = 'Numéro à corriger'
 const AVEC_HORS_WHATSAPP = ['contact_message', 'suivi_message', 'reveil_message', 'generique']
 // Ce que l'écran montre : les quatre colonnes (null : vide) puis les boutons de « ⋯ ».
 const aLEcran = (etape) => {
@@ -158,14 +160,15 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
     expect(typeEtape(etape).id).toBe(id)
     // L5S-286 — un message WhatsApp dont la table a la réponse offre « Pas sur WhatsApp » sous « ⋯ ».
     const hors = canal === 'whatsapp' && AVEC_HORS_WHATSAPP.includes(id) ? ['Pas sur WhatsApp'] : []
-    const aLHeure = { colonnes, menu: [...menu, NOTER, ...SIGNAUX, ...hors, 'Confier', 'Classer'] }
+    const num = typeEtape(etape).tache ? [] : [NUM]
+    const aLHeure = { colonnes, menu: [...menu, NOTER, ...SIGNAUX, ...num, ...hors, 'Confier', 'Classer'] }
     expect(aLEcran(etape)).toEqual(aLHeure)
     // Quatre jours ouvrés : sous le seuil, rien ne bouge.
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 4 })).toEqual(aLHeure)
     // Vieux retard : « Classer » et « Confier » sur la ligne, les gestes remplacés en tête du menu.
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 5 })).toEqual({
       colonnes: [colonnes[0], 'Classer', 'Confier', 'Reporter'],
-      menu: [...(colonnes[1] ? [colonnes[1]] : []), ...(colonnes[2] ? [colonnes[2]] : []), ...menu, NOTER, ...SIGNAUX, ...hors],
+      menu: [...(colonnes[1] ? [colonnes[1]] : []), ...(colonnes[2] ? [colonnes[2]] : []), ...menu, NOTER, ...SIGNAUX, ...num, ...hors],
     })
   })
 
@@ -173,11 +176,11 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
     const etape = { ...etapeDeType('suivi_appel', 'appel'), appel_decision: true }
     expect(aLEcran(etape)).toEqual({
       colonnes: ['Appeler', 'Pas joint', 'Il a répondu', 'Reporter'],
-      menu: ['Sauter', NOTER, ...SIGNAUX, 'Confier', 'Classer'],
+      menu: ['Sauter', NOTER, ...SIGNAUX, NUM, 'Confier', 'Classer'],
     })
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 5 })).toEqual({
       colonnes: ['Appeler', 'Classer', 'Confier', 'Reporter'],
-      menu: ['Pas joint', 'Il a répondu', 'Sauter', NOTER, ...SIGNAUX],
+      menu: ['Pas joint', 'Il a répondu', 'Sauter', NOTER, ...SIGNAUX, NUM],
     })
   })
 
@@ -187,7 +190,7 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
     expect(document.querySelector('.cs-ligne')).toHaveAttribute('data-ouverte', 'oui')
     fireEvent.click(screen.getByRole('button', { name: 'Plus de gestes pour Client Test' }))
     const noms = [...screen.getByRole('group', { name: 'Plus de gestes' }).querySelectorAll('button')].map((b) => b.textContent)
-    expect(noms).toEqual(['Pas joint', 'Il a répondu', 'Sauter', NOTER, ...SIGNAUX])
+    expect(noms).toEqual(['Pas joint', 'Il a répondu', 'Sauter', NOTER, ...SIGNAUX, NUM])
     expect([...document.querySelectorAll('.cs-ligne__gestes > [data-code]')].map((b) => b.textContent)).toEqual(['Appeler', 'Classer', 'Confier', 'Reporter'])
     fireEvent.click(screen.getByRole('button', { name: 'Confier' }))
     expect(screen.getByRole('button', { name: 'Confier la fiche' })).toBeInTheDocument()
@@ -319,7 +322,7 @@ describe('LigneSuivi — L5S-291 « Noter » et « Confier » écrivent sur la f
   })
 
   it('L5S-139 une fiche signée ne se classe pas d’ici : le Froid dés-accepterait son devis', () => {
-    expect(aLEcran({ ...etapeDeType('suivi_appel', 'appel'), lead_stage: SIGNED_STAGE }).menu).toEqual(['Sauter', NOTER, ...SIGNAUX, 'Confier'])
+    expect(aLEcran({ ...etapeDeType('suivi_appel', 'appel'), lead_stage: SIGNED_STAGE }).menu).toEqual(['Sauter', NOTER, ...SIGNAUX, NUM, 'Confier'])
   })
 })
 
@@ -613,5 +616,91 @@ describe('LigneSuivi — L5S-286 les mots de la maquette sous « ⋯ »', () => 
     // La réponse de l'étape est choisie, sous « Autre réponse » : il reste à la confirmer.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Pas sur WhatsApp' })).toHaveAttribute('aria-pressed', 'true'))
     expect(onOuvrirMessage).not.toHaveBeenCalled()
+  })
+})
+
+describe('L5S-189 — « Numéro à corriger »', () => {
+  const menu = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Plus de gestes pour Client Test' }))
+    return screen.getByRole('group', { name: 'Plus de gestes' })
+  }
+  const formulaire = () => screen.getByTestId('panneau-numero')
+  const signaler = () => fireEvent.click(within(formulaire()).getByRole('button', { name: 'Signaler ce numéro' }))
+  beforeEach(() => window.sessionStorage.clear())
+  const espion = () => vi.spyOn(suiviApi, 'creerSignal').mockResolvedValue({ data: {} })
+
+  it.each([['appel'], ['whatsapp']])('menu d’une ligne %s : le corps exact, et jamais « Perdu »', async (canal) => {
+    const envoi = espion()
+    monter(canal === 'appel' ? {} : etapeDeType('contact_message', 'whatsapp'))
+    fireEvent.click(within(menu()).getByRole('button', { name: 'Numéro à corriger' }))
+    expect(formulaire()).toHaveTextContent('Rien ne part au client.')
+    expect(formulaire()).not.toHaveTextContent(/perdu|motif/i)
+    expect(within(formulaire()).queryAllByRole('checkbox')).toHaveLength(0)
+    fireEvent.change(within(formulaire()).getByRole('textbox'), { target: { value: ' Il manque un chiffre ' } })
+    signaler()
+    await waitFor(() => expect(screen.queryByTestId('panneau-numero')).toBeNull())
+    const { lead, id } = canal === 'appel' ? ETAPE : { ...ETAPE, ...etapeDeType('contact_message', 'whatsapp') }
+    expect(envoi.mock.calls).toEqual([[{ lead, etape: id, type: 'numero_a_corriger', texte: 'Il manque un chiffre' }]])
+    expect(gestes.onFait).not.toHaveBeenCalled()
+  })
+
+  it('le refus se lit sous le champ, le formulaire reste ; au-delà de 500 signes, rien ne part', async () => {
+    const envoi = vi.spyOn(suiviApi, 'creerSignal').mockRejectedValue({ response: { data: { texte: ['Texte refusé.'] } } })
+    monter()
+    fireEvent.click(within(menu()).getByRole('button', { name: 'Numéro à corriger' }))
+    fireEvent.change(within(formulaire()).getByRole('textbox'), { target: { value: 'x'.repeat(501) } })
+    signaler()
+    expect(within(formulaire()).getByRole('alert')).toHaveTextContent('500 caractères au plus')
+    expect(envoi).not.toHaveBeenCalled()
+    fireEvent.change(within(formulaire()).getByRole('textbox'), { target: { value: '' } })
+    signaler()
+    await waitFor(() => expect(within(formulaire()).getByRole('alert')).toHaveTextContent('Texte refusé.'))
+  })
+
+  it.each([['Pas joint'], ['Il a répondu']])('depuis « %s », sous les réponses du panneau', async (depart) => {
+    const envoi = espion()
+    monter(etapeDeType('contact_appel', 'appel'))
+    if (depart === 'Il a répondu') {
+      fireEvent.click(screen.getByRole('button', { name: 'Il a répondu' }))
+      fireEvent.click(within(screen.getByTestId('panneau-repondu')).getByRole('button', { name: 'Autre réponse' }))
+    } else {
+      fireEvent.click(document.querySelector('.cs-ligne__phrase'))
+      fireEvent.click(screen.getByRole('button', { name: 'Fait' }))
+    }
+    const groupe = await waitFor(() => screen.getByTestId(depart === 'Pas joint' ? 'groupe-pas_joint' : 'groupe-autre'))
+    if (groupe.getAttribute('aria-expanded') !== 'true') fireEvent.click(groupe)
+    fireEvent.click(screen.getByRole('button', { name: 'Numéro à corriger' }))
+    expect(formulaire()).not.toHaveTextContent(/perdu/i)
+    signaler()
+    await waitFor(() => expect(envoi).toHaveBeenCalledTimes(1))
+    expect(envoi.mock.calls[0][0]).toMatchObject({ type: 'numero_a_corriger', texte: '' })
+  })
+
+  it('marquée : « Appeler » absent, WhatsApp gardé ; corrigé : « Appeler » revient', () => {
+    const vue = monter({ numero_a_corriger: true, ...etapeDeType('contact_message', 'whatsapp') })
+    expect(screen.getByText('Numéro à corriger')).toBeInTheDocument()
+    expect(document.querySelector('[data-code="whatsapp"]')).not.toBeNull()
+    vue.unmount()
+    const appel = (numero) => (
+      <MemoryRouter><ul><LigneSuivi etape={{ ...ETAPE, numero_a_corriger: numero }} {...gestes} /></ul></MemoryRouter>
+    )
+    const { rerender } = render(appel(true))
+    expect(screen.queryByRole('button', { name: 'Appeler' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Corriger le numéro' })).toHaveAttribute('href', '/crm/leads?lead=30')
+    fireEvent.click(document.querySelector('.cs-ligne__phrase'))
+    expect(screen.queryByRole('button', { name: /Script d’appel|Appeler/ })).toBeNull()
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull()
+    rerender(appel(false))
+    expect(screen.getByRole('button', { name: 'Appeler' })).toBeInTheDocument()
+    expect(screen.queryByText('Numéro à corriger')).toBeNull()
+  })
+
+  it('juste après le geste, la ligne le dit et ne propose plus « Appeler »', async () => {
+    espion()
+    monter()
+    fireEvent.click(within(menu()).getByRole('button', { name: 'Numéro à corriger' }))
+    signaler()
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Corriger le numéro' })).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Appeler' })).toBeNull()
   })
 })

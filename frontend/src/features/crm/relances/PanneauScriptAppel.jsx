@@ -48,6 +48,9 @@ import { refusConflit } from '../../../lib/apiError'
 import BasculeReplie from './BasculeReplie'
 import { QuestionPosee, SectionQuestions } from './QuestionsAppel'
 import IssuesAppel from './IssuesAppel'
+import { useNumeroACorriger } from './numeroACorriger'
+import { useOuvertureScript } from './ouvertureScript'
+import { typeEtape } from './parcours'
 import { ecrireReponses, lireReponses, placeDe, questionsEnPlace, useFormeAppel } from './reponsesAppel'
 
 const PANNEAU_INDISPONIBLE = 'Questions indisponibles pour le moment — le '
@@ -65,7 +68,12 @@ const CHAMPS_FACTURE_PERIODE = Object.freeze(['facture_hiver', 'facture_ete'])
 
 const sansCle = (cle) => (objet) => Object.fromEntries(Object.entries(objet).filter(([k]) => k !== cle))
 
-export default function PanneauScriptAppel({
+// L5S-189 — sur un numéro à corriger, aucun script d'appel : rien à composer.
+export default function PanneauScriptAppel(props) {
+  return useNumeroACorriger(props.etape) ? null : <Panneau {...props} />
+}
+
+function Panneau({
   leadId,
   // La touche de la LIGNE d'où le panneau s'ouvre (`relance_etape_v2`) :
   // son script est lu tel quel, et sa phase prime (la frise peut ouvrir une
@@ -207,6 +215,11 @@ export default function PanneauScriptAppel({
     ? questionsEnPlace([...(g.enTete ? [g.enTete] : []), ...g.questions.filter((q) => q.champ !== g.enTete?.champ)], faites) : null
   const cleTouche = etape ? etape.template_cle : panneau?.touche?.template_cle
   const titreTouche = scriptTouche(cleTouche)?.titre ?? null
+  // L5S-190 — la clé du script lu : celle de la touche d'appel, à défaut son type d'étape.
+  useOuvertureScript({
+    lead: leadId, actif, place: etapeId ?? 'fiche',
+    scriptCle: etape ? ((etape.canal === 'appel' && etape.template_cle) || typeEtape(etape).id) : panneau?.touche?.template_cle,
+  })
   // CAD155 — la fenêtre RÉELLE du jour (servie, jamais recopiée) : elle vaut
   // pour tout appel, quel que soit le segment.
   const fenetre = panneau ? fenetreAppel(panneau) : null

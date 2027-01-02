@@ -8,6 +8,8 @@ import {
 import { Button } from '../../../ui'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import { gesteVisible } from './parcours'
+import LienFiche from './LienFiche'
+import { useNumeroACorriger } from './numeroACorriger'
 
 // Le type d'étape de la table qui porte un bouton de plus à côté de « Fait » :
 // « Créer le devis » (devis). Identifiant de `parcours_suivi.json`. « Planifier
@@ -23,6 +25,8 @@ export default function BarreGestes({
   // VISCAD6-B — l'étape de filet « devis parti » porte une action de plus
   // (« Créer le devis »).
   const estEtapeDevis = type.id === CLE_ETAPE_DEVIS
+  // L5S-189 — numéro à corriger : plus d'appel dessus, « Corriger le numéro » à sa place.
+  const numeroSignale = useNumeroACorriger(etape)
   // CAD82 — un bouton désactivé DIT pourquoi (règle fondateur du 08/09 : le
   // champ fautif, le message exact). Deux causes, jamais confondues : le
   // numéro est MASQUÉ par les droits du rôle (`lead_pii_masquee`, servi par le
@@ -44,13 +48,19 @@ export default function BarreGestes({
   return (
     <>
       <div className="mt-2 flex flex-wrap justify-end gap-1.5">
-        <Button
-          size="sm" variant="outline" disabled={busy || !etape.lead_telephone} hidden={double('appeler')}
-          onClick={ouvrirPanneauAppel} data-aide={ancre('noter-appel')}
-          title="Ouvre le script et les questions avant de composer le numéro."
-        >
-          <Phone className="size-3.5" /> Appeler
-        </Button>
+        {numeroSignale ? etape.lead && (
+          <Button asChild size="sm" variant="outline" hidden={double('corriger')}>
+            <LienFiche etape={etape}>Corriger le numéro</LienFiche>
+          </Button>
+        ) : (
+          <Button
+            size="sm" variant="outline" disabled={busy || !etape.lead_telephone} hidden={double('appeler')}
+            onClick={ouvrirPanneauAppel} data-aide={ancre('noter-appel')}
+            title="Ouvre le script et les questions avant de composer le numéro."
+          >
+            <Phone className="size-3.5" /> Appeler
+          </Button>
+        )}
         {/* CAD78 — une touche e-mail ne dit plus « WhatsApp » et n'ouvre plus
             la modale WhatsApp : son bouton déplie le texte de l'e-mail. */}
         {toucheEmail ? (
