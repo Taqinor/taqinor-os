@@ -402,3 +402,26 @@ describe('TT-95 — les raccourcis à une lettre se coupent', () => {
     window.removeEventListener('taqinor:taches:saisir', saisies)
   })
 })
+
+describe('TT-98 — la pastille : ce qu\'elle compte, et le point', () => {
+  afterEach(() => { window.localStorage.clear(); delete navigator.setAppBadge; delete navigator.clearAppBadge })
+
+  it('la phrase est à l\'écran ; le point se choisit, reste sur l\'appareil et repose l\'icône sans nombre', async () => {
+    navigator.setAppBadge = vi.fn().mockResolvedValue()
+    navigator.clearAppBadge = vi.fn().mockResolvedValue()
+    lireBadge.mockResolvedValue({ data: { n: 4, jour: '2026-11-19', a_trier: 2 } })
+    const premier = monter('/taches/reglages/avance')
+    expect(await screen.findByText('Elle compte tes tâches d\'aujourd\'hui gardées et pas encore faites. Jamais Proposé ni À trier.')).toBeInTheDocument()
+    const interrupteur = screen.getByRole('switch', { name: 'Un point au lieu du nombre' })
+    expect(interrupteur).not.toBeChecked()
+    await userEvent.click(interrupteur)
+    expect(interrupteur).toBeChecked()
+    await vi.waitFor(() => expect(navigator.setAppBadge.mock.lastCall).toEqual([]))
+    expect(modifierReglages).not.toHaveBeenCalled()
+    premier.unmount()
+    monter('/taches/reglages/avance')
+    expect(await screen.findByRole('switch', { name: 'Un point au lieu du nombre' })).toBeChecked()
+    await userEvent.click(screen.getByRole('switch', { name: 'Un point au lieu du nombre' }))
+    await vi.waitFor(() => expect(navigator.setAppBadge.mock.lastCall).toEqual([4]))
+  })
+})

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { lireAujourdhui, lireBadge } from '../../api/tachesApi'
 import { EVENEMENT_CREEES } from './lib/fiche'
+import { ecrireTexte, lireTexte } from './lib/stockage'
 
 /* ============================================================================
    TCH101 — Pastille de l'app Tâches. Deux nombres, jamais confondus :
@@ -40,14 +41,23 @@ if (typeof window !== 'undefined') {
   })
 }
 
-/** Pose le nombre sur l'icône de l'app : rien si le navigateur n'a pas l'API, effacé à 0. */
+/* TT-98 — « un point au lieu du nombre » : gardé sur l'appareil. Le service worker (push) pose encore le nombre. */
+const CLE_POINT = 'taqinor:taches:pastille-point'
+export const pastillePoint = () => lireTexte(CLE_POINT) === '1'
+
+export function choisirPastillePoint(point) {
+  ecrireTexte(CLE_POINT, point ? '1' : '')
+  return chargerBadgeTaches().then((b) => (b.erreur ? false : poserBadgeApp(b.n)))
+}
+
+/** Pose le nombre (ou le point : appel sans argument) sur l'icône de l'app : rien sans l'API, effacé à 0. */
 export async function poserBadgeApp(n, nav = typeof navigator === 'undefined' ? null : navigator) {
   if (!nav) return false
   const valide = Number.isInteger(n) && n > 0
   const geste = valide ? nav.setAppBadge : nav.clearAppBadge
   if (typeof geste !== 'function') return false
   try {
-    await (valide ? geste.call(nav, n) : geste.call(nav))
+    await (valide && !pastillePoint() ? geste.call(nav, n) : geste.call(nav))
     return true
   } catch {
     // refus du navigateur (app non installée, permission) : la pastille de l'icône est un plus
