@@ -7,6 +7,7 @@ import useDroitMetier from '../../features/sav/useDroitMetier'
 import useDirtyGuard, { isAnyFormDirty } from '../../ui/useDirtyGuard'
 import useEchecsLecture from './useEchecsLecture'
 import viserChamp from './viserChamp'
+import useListesParOnglet from './listesParOnglet'
 import DerniereModification from './DerniereModification'
 import { PhrasePortee, BarreEnregistrement, ResumeChangements } from './SectionEnregistrement'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
@@ -444,25 +445,22 @@ export default function ParametresEntreprise() {
   const loadAssignables = () => suivre('assignables', crmApi.getAssignableUsers()
     .then(r => setAssignables(r.data)))
 
-  useEffect(() => {
-    dispatch(fetchProfile())
-    dispatch(fetchCategories())
-    dispatch(fetchFournisseurs())
-    if (canListAssignables) loadAssignables()
-    if (peutLireVentes) loadNiveaux()
-    else refuserLecture('niveaux')
-    if (peutLireCrm) { loadTags(); loadMotifs(); loadCanaux() }
-    else ['tags', 'motifs', 'canaux'].forEach(refuserLecture)
-    loadMessages()
-    if (peutLireChantiers) { loadTypesItv(); loadChecklistEtapes() }
-    loadMarques()
-    loadCfDefs('lead')
-    loadNumberingPreview()
-    // mount-only: one-time load of every reference list; the `load*` helpers
-    // are recreated each render and read via closure, so listing them would
-    // re-run every fetch on every render instead of once at mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chargement unique au montage ; les helpers `load*` sont recréés à chaque rendu (D-ENF22)
-  }, [dispatch])
+  useEffect(() => { dispatch(fetchProfile()) }, [dispatch])
+  useListesParOnglet(tab, search, {
+    categories: () => dispatch(fetchCategories()),
+    fournisseurs: () => dispatch(fetchFournisseurs()),
+    assignables: canListAssignables ? loadAssignables : null,
+    niveaux: () => (peutLireVentes ? loadNiveaux() : refuserLecture('niveaux')),
+    tags: () => (peutLireCrm ? loadTags() : refuserLecture('tags')),
+    motifs: () => (peutLireCrm ? loadMotifs() : refuserLecture('motifs')),
+    canaux: () => (peutLireCrm ? loadCanaux() : refuserLecture('canaux')),
+    messages: loadMessages,
+    typesItv: peutLireChantiers ? loadTypesItv : null,
+    checklist: peutLireChantiers ? loadChecklistEtapes : null,
+    marques: loadMarques,
+    cf: () => loadCfDefs('lead'),
+    numerotation: loadNumberingPreview,
+  })
 
   const addCanal = async () => {
     const libelle = newCanal.trim()
