@@ -32,6 +32,26 @@
 | D-PP-26 | Portail client | « J'ai effectué le virement » : que remplit le client ? | **Date, montant, photo du reçu facultative** ; la facture reste due jusqu'à la confirmation du bureau. |
 | D-PP-27 | Portail client | Quel délai de réponse afficher ? | **Aucun**, tant que personne ne s'engage à le tenir. |
 | D-PP-28 | Portail client | Jusqu'où va l'arabe ? | **Les pages par lien seulement**, relues par une personne arabophone avant la mise en ligne. |
+| D-PP-29 | Tâches | Tâche née de l'ERP quand sa fiche avance seule ? | **Close par l'ERP** (un champ, migration additive). |
+| D-PP-30 | Tâches | « Reporter » au téléphone ? | **Dans la fiche de la tâche seulement.** |
+| D-PP-31 | Tâches | Compte de A qui travaille dans B : suggestions de B ? | **Oui.** |
+| D-PP-32 | Tâches | « tu » ou « vous » ? | **Garder « tu »** dans Tâches (réponse non recommandée choisie par le fondateur). |
+| D-PP-33 | Notifications | Classer toutes les vieilles lignes non lues avant la mise en ligne de la cloche ? | **Oui, toutes**, elles restent lisibles dans l'historique. |
+| D-PP-34 | Documents | Nom du document caché sur un lien à mot de passe ? | **Oui, caché.** |
+| D-PP-35 | Documents | « Numériser » au menu ? | **Le remettre au menu** (réponse non recommandée choisie). |
+| D-PP-36 | Paramètres / Ventes | Figer aussi les réglages encore lus en direct par un devis envoyé ? | **Tous** ; les devis d'avant novembre 2026 restent comme ils sont. À construire par Ventes (règle 4). |
+| D-PP-37 | Paramètres | Menu des paramètres ? | **Liste toujours à gauche.** |
+| D-PP-38 | Paramètres | « Enregistrer » et erreurs ? | **Bouton au premier changement, erreurs à l'enregistrement.** |
+| D-PP-39 | Paramètres | Messages impossibles à couper ? | **Le code de signature seul.** |
+| D-PP-40 | Paramètres | Parties jamais remplies ? | **Montrées seulement si le module est actif** ; rien n'est supprimé. |
+| D-PP-41 | Paramètres | Famille interdite à un rôle ? | **Cachée.** |
+| D-PP-42 | Paramètres | Réglages au téléphone ? | **Les petits réglages aussi.** |
+| D-PP-43 | Paramètres | RIB ou droits changés : qui est prévenu ? | **E-mail au Directeur pour les deux** (réponse non recommandée choisie), plus le journal. |
+| D-PP-44 | Paramètres | Un interrupteur par message automatique (une migration) ? | **Oui** : TP-48, 50, 52, 53, 54. |
+| D-PP-45 | Paramètres | E-mail de relance réglé à deux endroits ? | **Garder** (le texte du niveau passe avant) **et le dire à l'écran.** |
+| D-PP-46 | Paramètres | Équipes à trois endroits ? | **Tout dans Équipe** (réponse non recommandée choisie) ; Leads et Avancé montrent avec un lien. |
+| D-PP-47 | Paramètres | Texte de société avec `{lien}` ignoré ? | **Utiliser le texte de la société** ; une accolade seule est refusée à l'enregistrement. |
+| D-PP-48 | Paramètres | Accusé WhatsApp des publicités Meta ? | **Corriger la phrase** : il part seul une fois réglé. |
 
 ## Décisions encore à poser
 Chaque tri (`tri/<module>.md`, section des décisions) liste les siennes avec l'option conseillée. Elles se posent au DÉBUT

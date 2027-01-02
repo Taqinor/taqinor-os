@@ -27,6 +27,11 @@
   base `l5-pp/roles-lot1`). Rapport de chacune : `lots/rapports/<branche>.md` sur SA branche. Elles ne préviennent pas :
   regarder par `git fetch` + `git branch -r | grep l5-pp/`. Ordre de pliage en PR, une à la fois : #1828, puis
   roles-lot2, puis portail, puis les autres ; critique finale avant chaque merge.
+- **02/01/2027, 1 h** : #1831 MERGÉE (23 h 43 UTC) et déployée. **PR ouverte : #1832** (`l5-pp/pr3-lots`, cinq modules, 628 fichiers,
+  Auto-fix allumé, merge automatique PAS encore armé). Avant de l'armer : CI verte, puis rejeu en direct des deux correctifs
+  bloquants (DT-08 « Restaurer », NT-20 ligne reportée) sur la pile reconstruite. Non fusionné : `l5-pp/roles-lot2` après
+  bd887205de (conflit avec Paramètres sur `SecuriteCompteSection`, demandé à la session Rôles) → PR suivante, avec critique
+  finale. Reda dort : 20 décisions prises juste avant (D-PP-29 à 48), envoyées aux sessions ; plus de question avant son retour.
 - **01/01/2027, minuit** : #1828 EN LIGNE (déployée à 22 h 20 UTC, `dernier_demarrage.sha` = 2ec2f39288). #1831 (Rôles lot 2)
   sortie de brouillon, merge automatique armé, critique finale et revue en direct faites (aucun bloquant). **PR suivante déjà
   assemblée : branche `l5-pp/pr3-lots`** (main + Portail + Documents + Paramètres + Notifications + Tâches, worktree
