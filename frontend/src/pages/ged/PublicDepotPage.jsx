@@ -15,11 +15,12 @@ import SuiviEnvois from '../../components/SuiviEnvois'
 import { useLanguePublique } from '../../features/ged/public/langue'
 import useEnvois from '../../hooks/useEnvois'
 import { photoAEnvoyer } from '../../lib/photoAEnvoyer'
-import { Button, Input } from '../../ui'
+import { Button } from '../../ui/Button'
+import { Input } from '../../ui/Input'
 import { estHeic, estPhoto } from '../../ui/file-utils'
-import { errMessage } from '../../features/ged/advanced/shared.js'
+import { errMessage } from '../../features/ged/messageErreur'
 import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
-import { estPanne } from './panneReseau'
+import { etatDePanne, PANNES } from './panneReseau'
 
 const NOMS = {
   'application/pdf': ['PDF', /\.pdf$/i], 'image/png': ['PNG', /\.png$/i],
@@ -130,16 +131,17 @@ function Formulaire({ token, info, langue }) {
 
 export default function PublicDepotPage() {
   const { token } = useParams()
-  const langue = useLanguePublique()
-  const { t } = langue
   const [status, setStatus] = useState('loading') // loading | panne | valid | invalid
   const [info, setInfo] = useState(null)
+  const langue = useLanguePublique(info?.langue)
+  const { t } = langue
   const [error, setError] = useState(null)
 
   const lire = useCallback(() => gedApi.getDepotPublic(token)
     .then((res) => { setInfo(res.data || {}); setStatus('valid') })
     .catch((err) => {
-      if (estPanne(err)) { setStatus('panne'); return }
+      const panne = etatDePanne(err)
+      if (panne) { setStatus(panne); return }
       setError(errMessage(err, 'Ce lien de dépôt est introuvable ou a expiré.'))
       setStatus('invalid')
     }), [token])
@@ -151,7 +153,7 @@ export default function PublicDepotPage() {
   return (
     <PagePublique langue={langue} titre={titre} telephone={info?.telephone}>
       {status === 'loading' && <p role="status">{t('Chargement…')}</p>}
-      {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); lire() }} />}
+      {PANNES.includes(status) && <PanneReseau etat={status} onReessayer={() => { setStatus('loading'); lire() }} />}
       {status === 'invalid' && <LienMort raison={error} />}
       {status === 'valid' && (
         <Carte>

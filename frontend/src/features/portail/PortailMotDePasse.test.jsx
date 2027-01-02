@@ -66,6 +66,13 @@ describe('PortailMotDePasse — ADOC119', () => {
     },
   )
 
+  it('trop d’essais : dit combien de temps attendre', async () => {
+    renderPour('portail_client')
+    serveur.post.mockRejectedValueOnce({ response: { status: 429, headers: { 'retry-after': '720' }, data: { detail: 'Request was throttled.' } } })
+    soumettre()
+    expect(await screen.findByText('Trop d’essais en peu de temps. Recommencez dans 12 minutes.')).toBeTruthy()
+  })
+
   it('F4 — ne prétend pas que le mot de passe est venu par e-mail', () => {
     renderPour('portail_client')
     expect(screen.getByText(/Le mot de passe que vous avez reçu est temporaire/)).toBeTruthy()

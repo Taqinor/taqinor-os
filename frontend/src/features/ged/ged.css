@@ -1,0 +1,5 @@
+/* Au téléphone, le titre de la barre du haut se lit en entier sur Documents : l'emblème
+   (« Apps » est dans la barre du bas) et les deux lettres de la langue lui cèdent la place. */
+@media (max-width: 640px) {
+  body:has([data-app="ged"]) :is(.header-brand, .header-lang-code) { display: none; }
+}

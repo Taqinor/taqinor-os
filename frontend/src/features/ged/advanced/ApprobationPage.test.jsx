@@ -245,7 +245,7 @@ describe('ADOC63 ApprobationPage — lien de signature', () => {
     gedApi.getLotsEnvoi.mockResolvedValue({ data: [] })
     renderPage()
     await userEvent.click(await screen.findByRole('tab', { name: 'Signatures' }))
-    await userEvent.click((await screen.findAllByRole('button', { name: /Nouvelle demande/i }))[0])
+    await userEvent.click((await screen.findAllByRole('button', { name: /Faire signer un document/i }))[0])
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByText('Choisir un document…').closest('button'))
     await userEvent.click(within(await screen.findByRole('listbox')).getByText('Bail.pdf'))
@@ -276,7 +276,7 @@ describe('F7 ApprobationPage — choix du document sans document', () => {
     gedApi.getLotsEnvoi.mockResolvedValue({ data: [] })
     renderPage()
     await userEvent.click(await screen.findByRole('tab', { name: 'Signatures' }))
-    await userEvent.click((await screen.findAllByRole('button', { name: /Nouvelle demande/i }))[0])
+    await userEvent.click((await screen.findAllByRole('button', { name: /Faire signer un document/i }))[0])
     return within(await screen.findByRole('dialog'))
   }
 
@@ -454,5 +454,26 @@ describe('SIG-3 — le bureau sait où en est chaque signature', () => {
     const ligne = await voir(demande)
     expect(within(ligne).getByText(phrase)).toBeInTheDocument()
     expect(within(ligne).getByText({ refuse: 'Refusée', en_attente: 'En attente' }[demande.statut])).toBeInTheDocument()
+  })
+})
+
+describe('FR-3 — arriver sur les signatures depuis Documents', () => {
+  it('ouvre l’onglet et la demande, document déjà choisi, une seule fois', async () => {
+    gedApi.getDocumentsList.mockResolvedValue({ data: [{ id: 8, nom: 'contrat.pdf' }] })
+    gedApi.createDemandeSignature.mockResolvedValue({ data: { id: 4 } })
+    const user = userEvent.setup()
+    renderGedPage(ApprobationPage, '/ged/approbation?onglet=signatures&signer=8')
+    const fenetre = await screen.findByRole('dialog', { name: 'Faire signer' })
+    expect(await within(fenetre).findByText('contrat.pdf')).toBeInTheDocument()
+    const [nom, email] = within(fenetre).getAllByRole('textbox')
+    await user.type(nom, 'Karim Alami')
+    await user.type(email, 'karim@exemple.ma')
+    await user.click(within(fenetre).getByRole('button', { name: 'Créer la demande' }))
+    await waitFor(() => expect(gedApi.createDemandeSignature).toHaveBeenCalledWith({
+      document: 8, signataire_nom: 'Karim Alami', signataire_email: 'karim@exemple.ma',
+    }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('tab', { name: 'Signatures' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'Faire signer un document' })).toBeInTheDocument()
   })
 })

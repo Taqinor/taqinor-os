@@ -12,7 +12,7 @@
 // traduit par un toast d'erreur, comme partout dans l'ERP.
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
-  Folder, FolderOpen, FolderPlus, FileText, Loader2, Inbox, RefreshCw, Plus, Pencil, Upload, MoveRight,
+  FileSignature, Folder, FolderOpen, FolderPlus, FileText, Loader2, Inbox, RefreshCw, Plus, Pencil, Upload, MoveRight,
   Trash2, Link2, Share2, X, Download, Tag as TagIcon, FileUp, MessageCircleQuestion,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -22,6 +22,7 @@ import {
 } from './listesGed'
 // APX32 (e) — en-tête UNIQUE de l'app (VX28), fin du 4ᵉ idiome.
 import EnteteGed from './EnteteGed'
+import { ADRESSE_SIGNATURES } from './advanced/useArriveeSignature'
 import { PiedFermer } from './Fenetre'
 
 import { downloadBlobInGesture, filenameFromResponse } from '../../utils/downloadBlob'
@@ -388,6 +389,9 @@ export default function GedNavigator() {
         )}
         {peutGerer && <Button variant="secondary" className="max-md:min-h-11" asChild>
           <Link to="/ged/a-classer"><Inbox className="size-4" aria-hidden="true" /> À classer</Link>
+        </Button>}
+        {peutEnvoyer && <Button variant="secondary" className="max-md:min-h-11" asChild>
+          <Link to={ADRESSE_SIGNATURES}><FileSignature className="size-4" aria-hidden="true" /> Signatures</Link>
         </Button>}
         {peutGerer && <IconButton variant="secondary" className="max-md:min-w-11" label="Nouvelle armoire" onClick={() => setCabinetDlg(true)}>
           <FolderPlus />

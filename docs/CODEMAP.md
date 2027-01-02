@@ -538,7 +538,7 @@ Core routes are declared in `router/index.jsx`; every module's routes come from 
 | `adminops` | `/admin/sante`, `/admin/sandbox`, `/admin/config-packages`, `/admin/adoption`, `/admin/diagnostic`, `/admin/licences`, `/admin/reglages-admin` |
 | `entites` | `/parametres/entites`, `/admin/groupe` |
 | `offlinesync` | `/mobile/commercial`, `/mobile/cockpit`, `/mobile/equipe-terrain`, `/mobile/equipe-commerciale`, `/synchro/conflits` |
-| `portail` | `/portail/administration` |
+| `portail` | `/portail/administration`, `/portail/liens-envoyes` (commerciale : ses clients, envoyer et copier le lien de suivi, jamais couper) |
 | `core` | `/donnees/explorateur`, `/parametres/fiabilite-reglages` |
 | `tiers` | `/tiers` |
 | `ia` | `/ia` |

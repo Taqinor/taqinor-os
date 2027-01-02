@@ -10,6 +10,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from apps.installations.demande_lien import RESUME_TACHE
 from apps.installations.models import Installation, Intervention
 from apps.portail import avis_virement
 from apps.portail.models import ComptePortailClient, DemandeTicketPortail, DocumentClientPortail
@@ -71,8 +72,35 @@ class BureauPortailTests(TestCase):
         self.assertEqual(self._codes('Responsable'), [oui] * 9)
         # Le chantier n'est pas dans ses droits : l'écran ne montre pas l'onglet des jalons.
         self.assertEqual(self._codes('Commercial responsable'), [oui] * 7 + [non, oui])
-        for nom in ('Commercial', 'Technicien'):
+        # Question M : la commerciale lit « Liens envoyés », et rien d'autre ici.
+        self.assertEqual(self._codes('Commercial'), [non, oui] + [non] * 7)
+        for nom in ('Technicien', 'Viewer'):
             self.assertEqual(self._codes(nom), [non] * 9, nom)
+
+    def test_m_la_commerciale_lit_les_liens_de_ses_clients_sans_votre_dossier(self):
+        from apps.portail import lien_dossier
+        api = self._api('Commercial')
+        elle = CustomUser.objects.get(username='bur-commercial')
+        a_elle = make_client(self.co, 'Bennani')
+        type(a_elle).objects.filter(pk=a_elle.pk).update(created_by=elle)
+        pose = Intervention.objects.create(
+            company=self.co, type_intervention=Intervention.Type.POSE, date_prevue=date.today(),
+            installation=Installation.objects.create(company=self.co, client=a_elle, reference='CHT-BUR-2'))
+        pose.ensure_lien_client_token()
+        for client in (a_elle, self.client_a):
+            lien_dossier.ouvrir(self.co, client, None)
+        lus = [(x['type'], x['client']) for x in api.get(P + 'liens-envoyes/').json()]
+        self.assertEqual(lus, [('suivi', a_elle.pk)])
+        lus = self._api('Responsable').get(P + 'liens-envoyes/').json()
+        self.assertEqual(len(lus), 4)
+
+        # Question S — elle remet et renvoie le lien de suivi de SES clients, sans jamais le couper.
+        a_lui, a_autrui = (f'{P}liens-envoyes/suivi/{pk}/' for pk in (pose.pk, self.pose.pk))
+        self.assertEqual([api.post(a_lui).status_code, api.post(a_autrui).status_code,
+                          api.delete(a_lui).status_code], [200, 404, 403])
+        self.assertEqual(self._api('Technicien').post(a_autrui).status_code, 403)
+        pose.refresh_from_db()
+        self.assertTrue(pose.lien_client_token)
 
     def test_bur1_un_commercial_n_ecrit_rien_par_l_adresse(self):
         """L'écran lui est fermé ; le serveur répondait pourtant à ces gestes."""
@@ -81,7 +109,6 @@ class BureauPortailTests(TestCase):
             ('post', 'comptes-portail/', {'client': self.client_a.pk}),
             ('post', f'comptes-portail/{self.compte.pk}/provisionner-acces/', {}),
             ('delete', f'liens-envoyes/suivi/{self.pose.pk}/', None),
-            ('post', f'liens-envoyes/suivi/{self.pose.pk}/', {}),
             ('post', f'clients/{self.client_a.pk}/lien-dossier/', {}),
             ('delete', f'clients/{self.client_a.pk}/lien-dossier/', None),
             ('post', f'documents-client-portail/{self.document.pk}/marquer_traite/', {}),
@@ -155,6 +182,50 @@ class BureauPortailTests(TestCase):
         ailleurs.force_authenticate(CustomUser.objects.create_user(
             username='bur-c', password='x', company=make_company('bur-c', 'BURC'), role_legacy='admin'))
         self.assertEqual(ailleurs.get(P + 'virements-annonces/').json(), [])
+
+    def test_matin1_ce_qui_attend_le_bureau_selon_le_role(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.portail.models import InvitationPortail
+        from apps.sav.signalement_client import signaler_panne
+        contrat = _contrat('a_traiter.json')['exemple']
+        avis = avis_virement.annoncer(self.facture, date.today(), Decimal('100'))
+        signaler_panne(self.chantier, 'Voyant rouge')
+        demande = Activity.objects.create(company=self.co, content_object=self.chantier, summary=RESUME_TACHE)
+        autre = make_company('bur-autre', 'AUT')
+        ailleurs = ComptePortailClient.objects.create(
+            company=autre, client=make_client(autre, 'Ailleurs'), token_acces='bur-ailleurs')
+        for compte, mail, jours in ((self.compte, 'a@exemple.ma', 7), (self.compte, 'b@exemple.ma', -1),
+                                    (ailleurs, 'c@exemple.ma', 7)):
+            InvitationPortail.objects.create(
+                company=compte.company, compte_portail_client=compte, email=mail, token_invitation=mail,
+                expire_le=timezone.now() + timedelta(days=jours))
+        lu = self._api('Directeur').get(f'{P}a-traiter/').json()
+        self.assertEqual([v['id'] for v in lu['virements']], [avis.pk])
+        self.assertEqual([x['type'] for x in lu['liens']], ['suivi'])
+        self.assertEqual([p['texte'] for p in lu['pannes']], ['Rien ne marche', 'Voyant rouge'])
+        self.assertEqual({i['email']: i['etat'] for i in lu['invites']},
+                         {'a@exemple.ma': 'en_attente', 'b@exemple.ma': 'expiree'})
+        for partie in ('pannes', 'invites'):
+            self.assertEqual(set(lu[partie][0]), set(contrat[partie][0]))
+        # Lire le lien ne clôt rien ; le copier ou partir l'envoyer, si.
+        remettre = f'{P}liens-envoyes/suivi/{self.pose.pk}/'
+        for corps, clos in (({}, False), ({'remis': True}, True)):
+            self.assertEqual(self._api('Commercial responsable').post(remettre, corps, format='json').status_code, 200)
+            demande.refresh_from_db()
+            self.assertEqual(demande.done, clos)
+        self.assertEqual(self._api('Directeur').get(f'{P}a-traiter/').json()['liens'], [])
+        # Vérifié, réglé : plus rien n'attend.
+        Activity.objects.filter(pk=avis.tache_id).update(done=True)
+        self.assertEqual(self._api('Directeur').get(f'{P}a-traiter/').json()['virements'], [])
+        # Un droit qui manque : la partie est tue, jamais dite vide. La commerciale n'a pas cet écran.
+        technicien = self._api('Technicien responsable').get(f'{P}a-traiter/').json()
+        self.assertEqual({k: v is None for k, v in technicien.items()},
+                         {'virements': True, 'liens': True, 'pannes': False, 'invites': True})
+        for nom in ('Commercial', 'Technicien', 'Viewer'):
+            self.assertEqual(self._api(nom).get(f'{P}a-traiter/').status_code, 403, nom)
 
     def test_bur6_la_panne_signalee_par_le_lien_selon_le_role(self):
         """La panne que le client signale par son lien : les responsables la

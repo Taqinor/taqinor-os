@@ -12,6 +12,7 @@ import useLier from '../features/ged/useLier'
 import PartageDialog from '../features/ged/PartageDialog'
 import { Button, IconButton } from '../ui'
 import { FileUpload } from '../ui/FileUpload'
+import ZoneDeDepot from '../features/ged/ZoneDeDepot'
 import NomDeFichier from '../ui/NomDeFichier'
 import useEstTelephone from '../hooks/useEstTelephone'
 import { useAjoutPieces, useSuppressionPiece } from '../hooks/usePiecesJointes'
@@ -120,7 +121,7 @@ export default function VoletPieces({ model, id, onChange }) {
 
   return (
     <section aria-label="Pièces" className="flex flex-col gap-3">
-      {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} aria-label="Fichiers à joindre" tabIndex={-1} multiple busy={envois.enCours} />}
+      {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} aria-label="Fichiers à joindre" tabIndex={-1} multiple busy={envois.enCours}><ZoneDeDepot /></FileUpload>}
       <SuiviEnvois envois={envois} onRelier={peutLier ? (doc) => relier(doc, model, { id, label: 'cette fiche' }) : null} />
       <NomsProposes noms={noms} />
       {peutLier && (

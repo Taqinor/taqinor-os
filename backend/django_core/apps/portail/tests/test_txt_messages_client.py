@@ -2,6 +2,8 @@
 complet : aucun lien mort, le client nommé, une phrase juste, une date avec
 son année."""
 import re
+from datetime import date
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -15,7 +17,9 @@ from apps.notifications.services import pied_de_l_email
 from apps.notifications.types_evenements import POUR_LE_PORTAIL, EventType
 from apps.parametres.models_email import EmailTemplate
 from apps.portail.services import inviter_membre_portail, provisionner_compte_portail_client
-from authentication.models import Company
+from authentication.models import Company, CustomUser
+
+ARABE = re.compile('[\u0600-\u06ff]')
 
 
 @override_settings(
@@ -138,3 +142,65 @@ class MessagesAuClientTests(TestCase):
                         self.assertIsNone(re.search(r'[{}]|  |None', dit), dit)
         self.assertTrue(build_ticket_transition_message(
             ticket, 'ticket_recu')[1]['corps'].startswith('مرحبا Nadia Alaoui'))
+
+    def _quatre_messages(self):
+        """Les messages du portail à cette cliente : ses identifiants, l'invitation d'un
+        collègue, son lien « Votre dossier », son lien de suivi."""
+        from types import SimpleNamespace as Requete
+
+        from apps.installations.liens_envoyes import a_remettre
+        from apps.installations.models import Intervention
+        from apps.portail import lien_dossier
+        from apps.portail.views_lien_dossier import LienDossierClientView
+        mail.outbox = []
+        self._acces()
+        inviter_membre_portail(
+            self.co, self.cl.pk, 'collegue@example.invalid', 'lecture', base_url='https://erp.exemple.test/')
+        pose = Intervention.objects.create(
+            company=self.co, type_intervention=Intervention.Type.POSE, date_prevue=date.today(),
+            installation=Installation.objects.create(company=self.co, client=self.cl, reference='CHT-N-1'))
+        dossier = LienDossierClientView._servi(None, lien_dossier.ouvrir(self.co, self.cl, None))
+        suivi = a_remettre(self.co, Client.objects.all(), pose.pk, Requete(pk=None))
+        return [m.body for m in mail.outbox], [m.subject for m in mail.outbox], dossier, suivi
+
+    def test_n_l_arabe_est_eteint_et_s_allume_avec_les_pages(self):
+        from django.conf import settings
+
+        from apps.portail.messages_arabe import ARABE_RELU
+        pages = Path(settings.BASE_DIR).parents[1] / 'frontend/src/features/lien/langueLien.js'
+        allume = re.search(r'export const ARABE_RELU = (true|false)', pages.read_text(encoding='utf-8'))[1]
+        self.assertEqual(ARABE_RELU, allume == 'true', 'pages et messages arabes : les deux, ou aucun')
+        self.cl.langue_document = 'ar'
+        self.cl.save(update_fields=['langue_document'])
+        corps, sujets, dossier, suivi = self._quatre_messages()
+        if not ARABE_RELU:
+            for texte in (*corps, *sujets, dossier['message'], suivi['message']):
+                self.assertNotRegex(texte, ARABE)
+
+    def test_n_allume_le_client_regle_en_arabe_recoit_l_arabe_et_lui_seul(self):
+        with patch('apps.portail.messages_arabe.ARABE_RELU', True):
+            for langue, compte in (('fr', 0), ('ar', 6)):
+                self.cl.langue_document = langue
+                self.cl.save(update_fields=['langue_document'])
+                corps, sujets, dossier, suivi = self._quatre_messages()
+                textes = (*corps, *sujets, dossier['message'], suivi['message'])
+                with self.subTest(langue):
+                    self.assertEqual(sum(bool(ARABE.search(t)) for t in textes), compte, textes)
+                    self.assertFalse([t for t in textes if 'None' in t or '{' in t])
+                CustomUser.objects.filter(company=self.co).delete()
+                Installation.objects.filter(company=self.co).delete()
+        # Le message arabe ouvre la page en arabe ; l'adresse reste seule à toucher, en dernier.
+        for lien in (dossier, suivi):
+            self.assertTrue(lien['message'].endswith(f": {lien['url']}?langue=ar"), lien['message'])
+        self.assertIn('\u2068Nadia Alaoui\u2069', corps[0])
+
+    def test_n_allume_le_client_venu_d_un_lead_darija_lit_le_francais(self):
+        """Fondateur, 02/01/2027 : « Darija » ne met pas l'arabe d'office, le client a le bouton."""
+        from apps.crm.models import Lead
+        from apps.crm.services import resolve_client_for_lead
+        from apps.portail.messages_arabe import en_arabe
+        lead = Lead.objects.create(company=self.co, nom='Darija', telephone='0612345699', langue_preferee='darija')
+        client = resolve_client_for_lead(lead)
+        self.assertEqual(client.langue_document, 'ar')  # posé par le CRM, pas par une personne
+        with patch('apps.portail.messages_arabe.ARABE_RELU', True):
+            self.assertFalse(en_arabe(client))

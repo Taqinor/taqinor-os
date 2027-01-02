@@ -12,12 +12,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Download, FileText } from 'lucide-react'
 import gedApi from '../../api/gedApi'
-import { Button, Input } from '../../ui'
-import { errMessage } from '../../features/ged/advanced/shared.js'
+import { Button } from '../../ui/Button'
+import { Input } from '../../ui/Input'
+import { errMessage } from '../../features/ged/messageErreur'
 import { useLanguePublique, useTextes } from '../../features/ged/public/langue'
 import { downloadBlobInGesture, filenameFromResponse } from '../../utils/downloadBlob'
 import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
-import { estPanne } from './panneReseau'
+import { etatDePanne, PANNES } from './panneReseau'
 
 const PERDU = "Ce lien de partage est introuvable ou n'est plus disponible."
 // Même throttle CLIENT que PublicDepotPage (VX202) : pas de ré-essai en rafale.
@@ -57,11 +58,11 @@ function LesDocuments({ documents, occupe, onTelecharger }) {
 
 export default function PublicPartagePage() {
   const { token } = useParams()
-  const langue = useLanguePublique()
-  const { t } = langue
   // loading | panne | invalid | pret
   const [status, setStatus] = useState('loading')
   const [infos, setInfos] = useState(null)
+  const langue = useLanguePublique(infos?.langue)
+  const { t } = langue
   const [error, setError] = useState(null)
   const [password, setPassword] = useState('')
   // repos | envoi | panne | fini
@@ -77,7 +78,8 @@ export default function PublicPartagePage() {
   const lire = useCallback(() => gedApi.getPartagePublic(token)
     .then((res) => { setInfos(res.data); setStatus('pret') })
     .catch((err) => {
-      if (estPanne(err)) { setStatus('panne'); return }
+      const panne = etatDePanne(err)
+      if (panne) { setStatus(panne); return }
       setError(errMessage(err, PERDU))
       setStatus('invalid')
     }), [token])
@@ -106,7 +108,8 @@ export default function PublicPartagePage() {
       setFichier('fini')
     } catch (err) {
       sortie.win?.close()
-      if (estPanne(err)) { setFichier('panne'); return }
+      const panne = etatDePanne(err)
+      if (panne) { setFichier(panne); return }
       setFichier('repos')
       refuser(err, protege ? 'Mot de passe incorrect pour ce document.' : PERDU)
     }
@@ -118,7 +121,7 @@ export default function PublicPartagePage() {
   return (
     <PagePublique langue={langue} titre={titre} societe={infos?.societe} telephone={infos?.telephone}>
       {status === 'loading' && <p role="status">{t('Chargement…')}</p>}
-      {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); lire() }} />}
+      {PANNES.includes(status) && <PanneReseau etat={status} onReessayer={() => { setStatus('loading'); lire() }} />}
       {status === 'invalid' && <LienMort raison={error} />}
 
       {status === 'pret' && (
@@ -156,7 +159,7 @@ export default function PublicPartagePage() {
           </form>
         </Carte>
       )}
-      {status === 'pret' && fichier === 'panne' && <PanneReseau onReessayer={() => telecharger()} occupe={throttled} />}
+      {status === 'pret' && PANNES.includes(fichier) && <PanneReseau etat={fichier} onReessayer={() => telecharger()} occupe={throttled} />}
     </PagePublique>
   )
 }

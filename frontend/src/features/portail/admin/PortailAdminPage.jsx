@@ -13,6 +13,7 @@ import { useSearchParams } from 'react-router-dom'
 import {
   EmptyState, TooltipProvider, Tabs, TabsList, TabsTrigger, TabsContent,
 } from '../../../ui'
+import ATraiterPortail from './ATraiterPortail'
 import ComptesPortailAdmin from './ComptesPortailAdmin'
 import AcceptationsDevisPortailAdmin from './AcceptationsDevisPortailAdmin'
 import PaiementsFacturePortailAdmin from './PaiementsFacturePortailAdmin'
@@ -24,6 +25,7 @@ import ActiviteClientsAdmin from './ActiviteClientsAdmin'
 import { ongletsPermis } from './ongletsPermis'
 
 const ONGLETS = {
+  'a-traiter': { nom: 'À traiter', Ecran: ATraiterPortail },
   comptes: { nom: "Comptes d'accès", Ecran: ComptesPortailAdmin },
   'liens-envoyes': { nom: 'Liens envoyés', Ecran: LiensEnvoyesAdmin },
   activite: { nom: 'Activité des clients', Ecran: ActiviteClientsAdmin },

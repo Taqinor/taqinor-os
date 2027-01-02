@@ -1,9 +1,10 @@
 import { createContext, useContext } from 'react'
 
 /* PT-41, PT-42 (D-PP-28) — l'arabe des pages par lien, et d'elles seules.
-   Tant que les phrases d'`arabe.js` n'ont pas été relues par une personne arabophone,
+   tant que le fondateur n'a pas rendu `arabe-a-relire-portail.md`,
    ARABE_RELU reste faux : aucun client ne voit l'arabe ni le bouton. La personne qui relit
-   ouvre n'importe quel lien en ajoutant « ?langue=ar » à la fin de l'adresse. */
+   ouvre n'importe quel lien en ajoutant « ?langue=ar » à la fin de l'adresse. Question N — allumé avec
+   `ARABE_RELU` des messages (`apps/portail/messages_arabe.py`) ; un test refuse l'un sans l'autre. */
 export const ARABE_RELU = false
 
 const francais = (phrase) => phrase

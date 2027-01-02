@@ -315,6 +315,9 @@ const gedApi = {
   getDocumentDejaLa: (empreinte) => api.get('/ged/pieces/deja-la/', { params: { empreinte }, suppressErrorToast: true }),
   // DT-54 — documents sans fiche, chacun avec trois fiches proposées au plus.
   getDocumentsAClasser: () => api.get('/ged/pieces/a-classer/'),
+  // « Ne concerne aucune fiche », et son annulation.
+  neConcerneAucuneFiche: (id) => api.post(`/ged/pieces/a-classer/${id}/aucune-fiche/`),
+  remettreAClasser: (id) => api.delete(`/ged/pieces/a-classer/${id}/aucune-fiche/`),
   // GED6 — Liens polymorphes document↔objet métier. `params` : { document } OU
   // reverse lookup { model, id } (ex. model='ventes.devis').
   getLiens: (params) => api.get('/ged/liens/', { params }),

@@ -286,7 +286,7 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
     gedApi.getDocumentDejaLa.mockResolvedValueOnce(DEJA)
     const { container } = render(<VoletPieces model="crm.client" id={4} />)
     choisir(container, 'cin.pdf')
-    expect(await screen.findByText('Déjà là : « CIN Benzorgati.pdf », sur lead Benzorgati.')).toBeInTheDocument()
+    expect(await screen.findByText('Déjà là : « CIN Benzorgati.pdf », sur la fiche lead Benzorgati.')).toBeInTheDocument()
     expect(gedApi.getDocumentDejaLa).toHaveBeenCalledWith(expect.stringMatching(/^[0-9a-f]{64}$/))
     expect(api.post).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: 'Relier l’existant : CIN Benzorgati.pdf' }))

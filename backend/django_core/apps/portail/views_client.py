@@ -36,12 +36,13 @@ from drf_spectacular.utils import (
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
-from rest_framework.throttling import UserRateThrottle
 
 from apps.roles.permissions import IsPortalClientUser, portal_scope_id
 from core.champs_stricts import entier_ou_400
 
 from . import renvois, services
+from .pannes_par_lien import MaPanneParLienSerializer, pannes_par_lien
+from .plafonds import PlafondDemandesSav, PlafondInvitations
 from .serializers import (
     AccepterDevisPortailReponseSerializer,
     AccepterDevisPortailRequeteSerializer,
@@ -190,7 +191,8 @@ def tableau_de_bord_client(request):
     EXCLUSIVEMENT du compte portail connecté (``_scope``), jamais d'un
     paramètre de requête. Chaque carte lit le sélecteur PROPRIÉTAIRE de son
     domaine (``ventes``/``installations``) ; ASOC45 — ``tickets_ouverts`` =
-    les demandes non closes de « Mes demandes » (la liste qu'ouvre la carte).
+    les demandes non closes de « Mes demandes » (la liste qu'ouvre la carte), et
+    les pannes ouvertes qu'il a signalées par son lien (question J).
 
     NTPRT37 — sélecteur de site (multi-chantiers B2B) : ``?chantier=<id>``
     est un filtre ADDITIF, aucune donnée nouvelle. SEUL ``prochain_jalon``
@@ -209,7 +211,8 @@ def tableau_de_bord_client(request):
     company, client_id = _scope(request)
     resume = resume_portail_client(company, client_id)
     resume['tickets_ouverts'] = MesDemandesSavPortailViewSet()._mes_demandes(request).filter(
-        statut__in=(Demande.Statut.SOUMISE, Demande.Statut.PRISE_EN_CHARGE)).count()
+        statut__in=(Demande.Statut.SOUMISE, Demande.Statut.PRISE_EN_CHARGE)).count() + sum(
+            p['ouverte'] for p in pannes_par_lien(*_scope(request), request.user))
     chantier_id = request.query_params.get('chantier')
     jalon = None
     if chantier_id:
@@ -1134,10 +1137,12 @@ class MesDemandesSavPortailViewSet(viewsets.ViewSet):
             fields={
                 'results': serializers.ListField(
                     child=MesDemandesSavPortailLigneSerializer()),
+                'pannes': MaPanneParLienSerializer(many=True),
             }))
     def list(self, request):
         return Response({
-            'results': [self._ligne(d) for d in self._mes_demandes(request)]})
+            'results': [self._ligne(d) for d in self._mes_demandes(request)],
+            'pannes': pannes_par_lien(*_scope(request), request.user)})
 
     @extend_schema(parameters=[_ID_DEMANDE_SAV])
     def retrieve(self, request, pk=None):
@@ -1533,22 +1538,6 @@ _ID_INVITATION = OpenApiParameter(
     name='id', type=OpenApiTypes.INT, location=OpenApiParameter.PATH,
     description="Identifiant de l'invitation/membre d'équipe portail.",
 )
-
-
-class _PlafondEcriture(UserRateThrottle):
-    """SEC-10 — par compte : chaque invitation part en e-mail au nom de la société, chaque
-    demande prévient le bureau. Large pour une personne, étroit pour une boucle."""
-
-    def get_rate(self):
-        return self.taux
-
-
-class PlafondInvitations(_PlafondEcriture):
-    scope, taux = 'portail_invitations', '20/hour'
-
-
-class PlafondDemandesSav(_PlafondEcriture):
-    scope, taux = 'portail_demandes_sav', '30/hour'
 
 
 class MonEquipePortailViewSet(viewsets.ViewSet):

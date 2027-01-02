@@ -9,7 +9,7 @@ const MODULE = {
     || ['intervention_gerer', 'technicien_assign', 'approuver_demande_achat'].includes(c),
 }
 const ONGLETS = {
-  comptes: 'crm', 'liens-envoyes': 'ventes', activite: 'ventes', 'acceptations-devis': 'ventes', 'paiements-facture': 'ventes',
+  'a-traiter': null, comptes: 'crm', 'liens-envoyes': 'ventes', activite: 'ventes', 'acceptations-devis': 'ventes', 'paiements-facture': 'ventes',
   'documents-client': 'crm', 'jalons-chantier': 'installations', 'demandes-ticket': 'sav',
 }
 
@@ -17,6 +17,9 @@ const ONGLETS = {
 export function ongletsPermis(auth) {
   const permissions = auth?.permissions ?? []
   const tout = auth?.role === 'admin' || (!auth?.role_nom && permissions.length === 0)
-  return Object.keys(ONGLETS).filter((o) => tout
-    || (permissions.some(MODULE[ONGLETS[o]]) && (!['liens-envoyes', 'activite'].includes(o) || permissions.includes('ventes_voir'))))
+  // MATIN-1 — « À traiter » tait ce qu'on ne peut pas lire : il suffit d'en lire une partie.
+  const lit = (o) => (o === 'a-traiter'
+    ? ['ventes_voir', 'sav_voir', 'crm_voir'].some((c) => permissions.includes(c))
+    : permissions.some(MODULE[ONGLETS[o]]) && (!['liens-envoyes', 'activite'].includes(o) || permissions.includes('ventes_voir')))
+  return Object.keys(ONGLETS).filter((o) => tout || lit(o))
 }

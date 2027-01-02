@@ -20,12 +20,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { FileText } from 'lucide-react'
 import gedApi from '../../api/gedApi'
-import { Button } from '../../ui'
-import { errMessage } from '../../features/ged/advanced/shared.js'
+import { Button } from '../../ui/Button'
+import { errMessage } from '../../features/ged/messageErreur'
 import { useLanguePublique, useTextes } from '../../features/ged/public/langue'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
-import { estPanne } from './panneReseau'
+import { etatDePanne, PANNES } from './panneReseau'
 
 /** Ce que ce destinataire ne peut pas faire, dit AVANT qu'il ne remplisse la
     page : le serveur refuserait sa signature. */
@@ -44,13 +44,13 @@ const CHAMP_SAISIE = new Set(['texte', 'date', 'case'])
 
 export default function PublicSignaturePage({ mode = 'signature' }) {
   const { token } = useParams()
-  const langue = useLanguePublique()
-  const { t } = langue
   const signataireMode = mode === 'signataire'
 
   // loading | panne | valid | invalid | done (« merci » : signé ou refusé, et seulement cela)
   const [status, setStatus] = useState('loading')
   const [demande, setDemande] = useState(null)
+  const langue = useLanguePublique(demande?.langue)
+  const { t } = langue
   const [error, setError] = useState(null)
 
   // Consentement + saisies.
@@ -93,7 +93,8 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
         setStatus('valid')
       }
     } catch (err) {
-      if (estPanne(err)) { setStatus('panne'); return }
+      const panne = etatDePanne(err)
+      if (panne) { setStatus(panne); return }
       if (finDuLien(err)) return
       setError(errMessage(err, 'Ce lien de signature est introuvable ou a expiré.'))
       setStatus('invalid')
@@ -216,7 +217,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
 
       {status === 'loading' && <p role="status">{t('Chargement…')}</p>}
 
-      {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); consulter() }} />}
+      {PANNES.includes(status) && <PanneReseau etat={status} onReessayer={() => { setStatus('loading'); consulter() }} />}
 
       {status === 'invalid' && <LienMort raison={error} />}
 

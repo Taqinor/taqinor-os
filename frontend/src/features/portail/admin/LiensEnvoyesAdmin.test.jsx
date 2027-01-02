@@ -15,9 +15,9 @@ import { toast } from '../../../ui'
 import LiensEnvoyesAdmin from './LiensEnvoyesAdmin'
 
 const { exemple: suivi, exemple_dossier: dossier } = contrat
-const ouvrir = (lignes) => {
+const ouvrir = (lignes, props) => {
   portailApi.admin.liensEnvoyes.liste.mockResolvedValue({ data: lignes })
-  render(<MemoryRouter><ThemeProvider><ConfirmProvider><LiensEnvoyesAdmin /></ConfirmProvider></ThemeProvider></MemoryRouter>)
+  render(<MemoryRouter><ThemeProvider><ConfirmProvider><LiensEnvoyesAdmin {...props} /></ConfirmProvider></ThemeProvider></MemoryRouter>)
 }
 const bouton = async (nom) => (await screen.findAllByRole('button', { name: nom }))[0]
 
@@ -47,6 +47,16 @@ describe('PT-44 — les liens envoyés', () => {
     vi.unstubAllGlobals()
   })
 
+  it('questions M et S — la commerciale envoie et copie le lien de ses clients, sans pouvoir le couper', async () => {
+    ouvrir([suivi, { ...suivi, id: 99, annule: true }], { commerciale: true })
+    expect((await screen.findAllByText('Chantier annulé')).length).toBeGreaterThan(0)
+    expect(await bouton(/^Envoyer à Nadia Alaoui/)).toBeInTheDocument()
+    expect(await bouton(/^Copier/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Couper/ })).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getByText(/demandez à un responsable/)).toBeInTheDocument()
+  })
+
   it('MAQ-4 — trois vues comptées : tous, redemandés, pas encore ouverts', async () => {
     ouvrir([suivi, { ...dossier, client_nom: 'Omar Tazi' }])
     fireEvent.click(await screen.findByRole('button', { name: 'Nouveau lien demandé · 1' }))
@@ -68,6 +78,8 @@ describe('PT-44 — les liens envoyés', () => {
     expect(fenetre).not.toHaveBeenCalled()
     fireEvent.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
     expect(fenetre).toHaveBeenCalledWith(remise.exemple.wa_url, '_blank', 'noopener')
+    // La demande du client est close par l'envoi, pas par la lecture du message.
+    expect(portailApi.admin.liensEnvoyes.remettreSuivi.mock.calls).toEqual([[31], [31, true]])
   })
 
   it('BUR-3 — client sans numéro : aucun WhatsApp vide, la raison est dite', async () => {

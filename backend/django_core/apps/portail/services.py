@@ -282,12 +282,13 @@ def _envoyer_identifiants_portail(
         societe = (marque_portail(company).get('nom_affichage')
                    or 'votre prestataire')
         adresse = adresse or adresse_portail(portee_libelle)
-        from .courriels import a_l_espace, corps_identifiants, nom_du_client
+        from .courriels import corps_identifiants, en_arabe, nom_du_client, sujet_identifiants
+        ar = en_arabe(company, user.portail_client_id)
         return bool(send_mail(
-            subject=f'Votre accès {a_l_espace(portee_libelle)} {societe}',
+            subject=sujet_identifiants(portee_libelle, societe, ar),
             message=corps_identifiants(
                 nom_du_client(company, user.portail_client_id), portee_libelle,
-                societe, adresse, user.username, mot_de_passe),
+                societe, adresse, user.username, mot_de_passe, ar),
             from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
             recipient_list=[user.email],
             fail_silently=False,
@@ -443,7 +444,7 @@ def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
 
     from apps.crm.selectors import get_company_client
     from authentication.journal_comptes import COURANT, tracer
-    from authentication.selectors import fermer_liens, revoke_user_sessions
+    from authentication.selectors import fermer_liens, peut_se_connecter, revoke_user_sessions
 
     client = get_company_client(company, client_id) if company and client_id else None
     user = None if client is None else _titulaires_portail_client().filter(
@@ -452,6 +453,8 @@ def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
         raise RenvoiImpossible("Aucun accès n'est ouvert pour ce client.")
     if not user.is_active:
         raise RenvoiImpossible("L'accès de ce client est révoqué : rouvrez-le d'abord.")
+    if not peut_se_connecter(user):
+        raise RenvoiImpossible("Le dernier jour d'accès de ce client est passé : changez-le d'abord.")
     email = (getattr(client, 'email', '') or '').strip()
     if not email:
         raise RenvoiImpossible(MESSAGE_PROVISIONNEMENT_SANS_EMAIL)
@@ -708,7 +711,7 @@ def effacer_identites_portail(company, client_id):
             portail_client_id=client_id).values_list('pk', flat=True):
         CustomUser.objects.filter(pk=pk).update(
             username=f'portail-efface-{pk}', email='', first_name='', last_name='',
-            phone_number=None, address=None)
+            phone_number=None, address=None, avatar_key='')
     InvitationPortail.objects.filter(
         company=company, compte_portail_client__client_id=client_id).update(email='')
 
@@ -789,16 +792,17 @@ def _envoyer_invitation_portail(invitation, company, base_url=None):
         from django.core.mail import send_mail
 
         from .branding import marque_portail
-        from .courriels import corps_invitation, nom_du_client
+        from .courriels import corps_invitation, en_arabe, nom_du_client, sujet_invitation
+        ar = en_arabe(company, invitation.compte_portail_client.client_id)
         societe = (marque_portail(company).get('nom_affichage')
                    or 'votre prestataire')
         lien = (f'{base}/portail/invitation/accepter'
                 f'#token={invitation.token_invitation}')  # SEC-2 : jamais envoyé au serveur ni journalisé
         return bool(send_mail(
-            subject=f"Invitation à l'espace client {societe}",
+            subject=sujet_invitation(societe, ar),
             message=corps_invitation(
                 nom_du_client(company, invitation.compte_portail_client.client_id),
-                societe, lien, f'{base}{PAGE_PORTAIL["client"]}', invitation.expire_le),
+                societe, lien, f'{base}{PAGE_PORTAIL["client"]}', invitation.expire_le, ar),
             from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
             recipient_list=[invitation.email],
             fail_silently=False,

@@ -125,11 +125,12 @@ export default function PortailClientEquipe() {
 
       {peutGerer && (
         <Card className="p-4">
-          <form onSubmit={inviter} className="flex flex-col gap-3">
+          <form noValidate onSubmit={inviter} className="flex flex-col gap-3">
             <h2 className="font-medium">Inviter un collègue</h2>
+            <p className="text-xs text-muted-foreground"><span aria-hidden="true" className="text-destructive">*</span> obligatoire : l’invitation part à cette adresse.</p>
             <label className="flex flex-col gap-1.5 text-sm">
-              E-mail
-              <Input type="email" value={email}
+              <span>E-mail <span aria-hidden="true" className="text-destructive">*</span></span>
+              <Input type="email" value={email} required autoComplete="off"
                      onChange={(e) => setEmail(e.target.value)} />
             </label>
             <label className="flex flex-col gap-1.5 text-sm">

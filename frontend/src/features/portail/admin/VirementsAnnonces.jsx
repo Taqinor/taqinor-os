@@ -14,10 +14,23 @@ const COLONNES = [
     id: 'facture', header: 'Facture', width: 170, exportValue: (r) => r.facture_reference, accessor: (r) => r.facture_reference,
     cell: (_v, r) => <Link className="font-medium underline" to={`/ventes/factures?facture=${r.facture}`}>{r.facture_reference}</Link>,
   },
-  { id: 'montant', header: 'Montant annoncé', width: 150, accessor: (r) => formatMAD(r.montant) },
+  {
+    // Question P — ce que le client avait dit avant de corriger se lit sous le montant.
+    id: 'montant', header: 'Montant annoncé', width: 230, accessor: (r) => formatMAD(r.montant),
+    exportValue: (r) => [formatMAD(r.montant), ...r.corrections].join(' — '),
+    cell: (_v, r) => (
+      <span className="flex flex-col whitespace-normal">
+        <span>{formatMAD(r.montant)}</span>
+        {r.corrections.map((dite) => <span key={dite} className="text-xs text-muted-foreground">{dite}</span>)}
+      </span>
+    ),
+  },
   { id: 'reste', header: 'Reste dû', width: 140, accessor: (r) => formatMAD(r.reste_du) },
   { id: 'date', header: 'Viré le', width: 110, accessor: (r) => formatDate(r.date_virement) },
-  { id: 'recu', header: 'Reçu', width: 150, accessor: (r) => (r.recu_joint ? 'Joint à la facture' : 'Non joint') },
+  {
+    id: 'recu', header: 'Reçu', width: 150, accessor: (r) => (r.recu_joint ? 'Joint à la facture' : 'Non joint'),
+    cell: (_v, r) => (r.recu ? <a className="font-medium underline" href={r.recu} target="_blank" rel="noreferrer">Voir le reçu</a> : 'Non joint'),
+  },
   {
     id: 'etat', header: 'État', width: 180, sortable: false, exportValue: etat,
     cell: (_v, r) => <StatusPill tone={r.a_verifier ? 'warning' : 'success'} label={etat(r)} />,

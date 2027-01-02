@@ -94,6 +94,13 @@ class AccesClientTests(TestCase):
         r = self._post('renvoyer-identifiants')
         self.assertEqual(r.status_code, 409)
         self.assertIn('révoqué', r.json()['detail'])
+        # Dernier jour d'accès passé : un nouveau mot de passe n'ouvrirait rien.
+        mail.outbox = []
+        CustomUser.objects.filter(portail_client_id=self.client_crm.pk).update(
+            is_active=True, acces_jusquau=timezone.localdate() - timedelta(days=1))
+        r = self._post('renvoyer-identifiants')
+        self.assertEqual((r.status_code, mail.outbox), (409, []))
+        self.assertIn("dernier jour d'accès", r.json()['detail'])
         autre = Company.objects.create(nom='Autre', slug='pt-autre')
         etranger = ComptePortailClient.objects.create(
             company=autre, client=Client.objects.create(company=autre, nom='X', email='x@example.invalid'),

@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 
 from core.conflit_etat import ConflitEtat
 
-from . import activite, avis_virement, demande_dossier, lien_dossier, services
+from . import activite, avis_virement, demande_dossier, lien_dossier
 from .public_views import ThemePortailPublicThrottle
 from .views_avis_virement import VirementEffectueReponse, VirementEffectueRequete
 
@@ -195,16 +195,12 @@ class DossierVirementView(_PageDuLien):
         try:
             avis = avis_virement.annoncer(
                 facture, corps.validated_data['date'], corps.validated_data['montant'],
-                corps.validated_data.get('recu'))
+                corps.validated_data.get('recu'), corps.validated_data['corrige'])
         except avis_virement.AvisRefuse as refus:
             if refus.champ:
                 raise ValidationError({refus.champ: str(refus)})
             raise ConflitEtat({'detail': str(refus)})
-        if not getattr(avis, 'rejoue', False):  # RES-3 — un renvoi ne prévient pas deux fois
-            services.notifier_demande_client(
-                self.lien.company, self.lien.client_id, 'virement annoncé',
-                f'Facture {facture.reference} : à vérifier en banque. Elle reste due.',
-                lien=f'/ventes/factures?facture={facture.pk}')
+        avis_virement.prevenir(avis, self.lien.company, self.lien.client_id)
         return Response({'virement_annonce': avis_virement.servi(avis)},
                         status=status.HTTP_201_CREATED)
 
