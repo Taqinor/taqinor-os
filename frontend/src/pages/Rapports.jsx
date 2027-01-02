@@ -487,7 +487,8 @@ export function Component() {
   // ADRG138 — attribution (crm), revenu récurrent (sav), analytics (ventes) : IsResponsableOrAdmin + lecture du module.
   const droitCrm = useDroitMetier('crm_voir'), droitSav = useDroitMetier('sav_voir')
   const peutAttribution = estAdmin || (palierResp && droitCrm)
-  const peutRecurrent = estAdmin || (palierResp && droitSav)
+  const voitPrixVente = useDroitMetier('prix_vente_voir') // D-ACAL-165 — le revenu récurrent montre les prix des contrats
+  const peutRecurrent = voitPrixVente && (estAdmin || (palierResp && droitSav))
   const peutAnalytics = estAdmin || (palierResp && peutVentes)
 
   const setCardStatus = useCallback((key, value) => {

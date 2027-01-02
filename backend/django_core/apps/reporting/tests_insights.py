@@ -84,6 +84,49 @@ class TestRecurringRevenue(InsightsBase):
         body = b''.join(x.streaming_content) if x.streaming else x.content
         self.assertTrue(body.startswith(b'PK'))
 
+    def _lire_comme(self, nom, suffixe='', permissions=None):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        role, _ = Role.objects.get_or_create(
+            company=self.company, nom=nom, defaults={'permissions': list(
+                permissions or dict(CANONICAL_SYSTEM_ROLES)[nom])})
+        user, _ = User.objects.get_or_create(
+            username=f'recurrent-{nom}',
+            defaults={'company': self.company, 'role': role})
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api.get(f'{BASE}/recurring-revenue/{suffixe}')
+
+    def test_sans_droit_aux_prix_de_vente_refuse(self):
+        """D-ACAL-165 — le prix d'un contrat est un prix de VENTE : sans
+        `prix_vente_voir`, 403 au JSON et au classeur, même avec le droit
+        d'export ; les rôles qui voient les prix gardent le rapport."""
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        client = Client.objects.create(company=self.company, nom='C-SECRET')
+        ContratMaintenance.objects.create(
+            company=self.company, client=client, periodicite='mensuel',
+            date_debut=date.today(), prix=Decimal('1234'), actif=True)
+        tr = list(dict(CANONICAL_SYSTEM_ROLES)['Technicien responsable'])
+        exportateur = tr + ['reporting_export']
+        for nom, droits in (('Technicien', None),
+                            ('Technicien responsable', None),
+                            ('Technicien exportateur', exportateur)):
+            for suffixe in ('', '?export=xlsx', '?export=xlsx&sortie=donnees'):
+                with self.subTest(role=nom, suffixe=suffixe):
+                    resp = self._lire_comme(nom, suffixe, droits)
+                    self.assertEqual(resp.status_code, 403,
+                                     getattr(resp, 'data', resp))
+                    self.assertNotIn(b'1234', resp.content)
+                    self.assertNotIn(b'C-SECRET', resp.content)
+        for nom in ('Directeur', 'Commercial responsable', 'Commercial'):
+            with self.subTest(role=nom):
+                resp = self._lire_comme(nom)
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(
+                    Decimal(resp.data['contracts'][0]['prix']),
+                    Decimal('1234'))
+
 
 class TestAuditLog(InsightsBase):
     def setUp(self):

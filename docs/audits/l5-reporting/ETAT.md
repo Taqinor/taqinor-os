@@ -106,7 +106,16 @@ La question de la fusion des envois programmés (migration `0030`) attend encore
 - Notes de débit : dans le journal du comptable, pas dans « CA facturé ». Rien n'a été décidé ; l'avoir qui annule une note de débit est donc hors du CA.
 - « Mes équipes » (CRM) lit encore cible et réalisé en TTC jusqu'à L5F958.
 - Un rapport croisé quotidien ou hebdomadaire ne se filtre pas au jour : l'e-mail le dit (« situation au … »).
-- Tâches ouvertes chez leurs propriétaires : L5F953 (analyse), L5F954 (deploy), L5F957 (deploy, écrite sur la branche de 7e), L5F955 (paramètres), L5F956 (devis), L5F958 (lead), L5F959 (facturation).
+- Tâches ouvertes chez leurs propriétaires : L5F953 (analyse), L5F954 (deploy), L5F957 (deploy, écrite sur la branche de 7e), L5F955 (paramètres), L5F956 (devis), L5F958 (lead), L5F959 (facturation), L5F960 (deploy).
+
+**Revenu récurrent des contrats (02/01/2027, constat de la campagne SAV, transmis par le bureau) : REPRODUIT, puis corrigé.**
+- Avant : `GET /reporting/insights/recurring-revenue/` répondait 200 au Technicien et au Technicien responsable livrés, avec le client et le prix de chaque
+  contrat ; `?export=xlsx` répondait aussi 200 au Technicien responsable. La route exigeait la lecture du SAV, jamais `prix_vente_voir` (D-ACAL-165). `main` porte la même garde.
+- Après : 403 (`gardes_lecture.VoitPrixVente`) en JSON et en classeur, même avec `reporting_export` ; filtre société inchangé. La carte de `/rapports` n'est ni
+  demandée ni rendue sans ce droit. Un compte hérité sans rôle fin garde l'accès, comme partout.
+- Test : `tests_insights.TestRecurringRevenue.test_sans_droit_aux_prix_de_vente_refuse`, rouge sur l'ancien code. `ADRG71` (`tests_reports_field`) attendait 200 pour le Technicien responsable : corrigé.
+- Autres sorties des mêmes prix, sondées avec les deux rôles : métrique `mrr`, explorateur `sav_contrats`, recherche, calendrier — aucun prix servi. Aucun envoi programmé
+  n'a ce rapport pour cible ; un tableau ou une requête bâtis sur `sav_contrats` passent par le masque du moteur (lu dans le code, pas rejoué).
 
 ### Le dossier (tout sous `docs/audits/l5-reporting/`)
 | Fichier | Contenu |
@@ -223,3 +232,4 @@ Voir la dernière ligne du journal ci-dessous.
   sur la migration `0030` ; la fusion de 7e attend encore sa confirmation dans cette session.
 - 02/01/2027 — critique indépendante : 11 points relus dans le code, tous justes ; corrigés avec tests, trois questions écrites pour Reda.
 - 02/01/2027 — test `semantic test_ca_net_d_avoirs` aligné sur D3 (encours TTC).
+- 02/01/2027 — revenu récurrent : refus 403 sans `prix_vente_voir`, constat SAV reproduit puis corrigé.

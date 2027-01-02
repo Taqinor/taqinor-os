@@ -143,7 +143,7 @@ describe('Rapports — cartes selon le droit de leur route', () => {
     expect(screen.queryByText('Ventes & pipeline', { selector: 'h3,h2,h4' })).toBeNull()
   })
 
-  it('Admin RH : ni attribution ni insights ; Technicien responsable : ni attribution ni analytics', async () => {
+  it('Admin RH : ni attribution ni insights ; Technicien responsable : ni attribution, ni analytics, ni revenu récurrent (prix de vente)', async () => {
     monter({ role: 'responsable', role_nom: 'Admin RH', permissions: ['rh_voir'] })
     await waitFor(() => expect(reporting.integriteInsight).toHaveBeenCalled())
     expect(crmApi.getAttributionLeads).not.toHaveBeenCalled()
@@ -151,13 +151,16 @@ describe('Rapports — cartes selon le droit de leur route', () => {
     expect(reporting.analytics).not.toHaveBeenCalled()
     cleanup(); vi.clearAllMocks()
     monter({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['installation_voir', 'sav_voir'] })
-    await waitFor(() => expect(reporting.recurringRevenue).toHaveBeenCalled())
+    await waitFor(() => expect(reporting.integriteInsight).toHaveBeenCalled())
+    expect(reporting.recurringRevenue).not.toHaveBeenCalled()
+    await ouvrir('Insights')
+    expect(screen.queryByText('Revenu récurrent (contrats de maintenance)')).toBeNull()
     expect(crmApi.getAttributionLeads).not.toHaveBeenCalled()
     expect(reporting.analytics).not.toHaveBeenCalled()
   })
 
   it('Directeur : attribution, revenu récurrent et analytics demandés', async () => {
-    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir'] })
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir', 'prix_vente_voir'] })
     await waitFor(() => expect(reporting.analytics).toHaveBeenCalled())
     expect(crmApi.getAttributionLeads).toHaveBeenCalled()
     expect(reporting.recurringRevenue).toHaveBeenCalled()
@@ -206,7 +209,7 @@ describe('Rapports — cartes selon le droit de leur route', () => {
 
 describe('Rapports — un export raté le dit (S4)', () => {
   const MESSAGE = "L'export n'a pas pu être fait. Réessayez."
-  const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir', 'stock_voir'] }
+  const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir', 'stock_voir', 'prix_vente_voir'] }
 
   it('carte de rapport : message exact', async () => {
     apiGet.mockImplementation((url, config) => (
@@ -259,7 +262,7 @@ describe('Rapports — la période posée est écrite (S2)', () => {
 })
 
 describe('Rapports — la période sur Insights (S2)', () => {
-  const ADMIN = { role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir'] }
+  const ADMIN = { role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir', 'prix_vente_voir'] }
 
   it('commissions et rentabilité suivent la période, leur export aussi', async () => {
     reporting.commissions.mockResolvedValue({ data: { enabled: true, rows: [], total: '0', base_label: 'HT signé' } })
@@ -267,7 +270,7 @@ describe('Rapports — la période sur Insights (S2)', () => {
       rows: [{ segment_value: 'residentiel', count: 1, revenue_ht: '0', margin: '0', margin_pct: 0 }],
     } })
     reporting.insightXlsx.mockRejectedValue(new Error('500'))
-    monter({ ...ADMIN, permissions: ['journal_activite_voir'] })
+    monter({ ...ADMIN, permissions: ['journal_activite_voir', 'prix_vente_voir'] })
     await userEvent.setup().type(screen.getByLabelText('Du'), '2026-03-01')
     const periode = { from: '2026-03-01' }
     await waitFor(() => expect(reporting.commissions).toHaveBeenLastCalledWith(periode))

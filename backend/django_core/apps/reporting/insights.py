@@ -21,7 +21,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from authentication.permissions import IsAdminRole, IsResponsableOrAdmin
-from .gardes_lecture import lecture_source  # ADRG70
+from .gardes_lecture import VoitPrixVente, lecture_source  # ADRG70
 from .services import borner_portee  # ALEC22 — portée du rôle
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50
 from apps.audit.views import CanViewActivityLog  # ADRG69
@@ -109,6 +109,7 @@ _INSIGHTS_RECURRING_REVENUE_REPONSE = inline_serializer('InsightsRecurringRevenu
                (200, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'): OpenApiTypes.BINARY})
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('sav'),
+                     VoitPrixVente,  # D-ACAL-165 — prix des contrats
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
 @valider_sortie
 def recurring_revenue(request):
