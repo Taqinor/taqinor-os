@@ -24,13 +24,9 @@ Tout le reste est en lecture seule ou fermé : aucun champ ni bouton d'écriture
 | « Chaque bloc s'enregistre avec son propre bouton » sur des écrans sans bouton | « Un bloc qui se modifie s'enregistre avec son propre bouton » |
 | L'adresse d'une rubrique fermée ouvrait l'accueil sans un mot | « « API & Webhooks » n'est pas proposé à votre compte » |
 
-## Demandes à Sécurité
+## Exports planifiés
 
-| Fichier | Demande |
-|---|---|
-| `core/views.py`, `ScheduledExportViewSet` | un responsable crée et lance un export récurrent vers un serveur extérieur, alors que l'export complet est réservé au Directeur. Réserver aussi celui-ci au Directeur ? |
-| même vue | `POST core/scheduled-exports/ {"titre":"t","dataset":"x"}` → 201 : un jeu de données inconnu devrait être refusé (400) |
-| `features/auth/AccesRefuse.jsx` | la page dit à un responsable « réservée aux responsables et aux administrateurs » alors que l'export est au Directeur seul |
+Décision du fondateur (02/01/2027) : Directeur seul. Construit par la session Rôles, avec la phrase de la page de refus.
 
 ## Contrôles
 
