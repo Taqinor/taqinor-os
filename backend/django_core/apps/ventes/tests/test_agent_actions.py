@@ -688,8 +688,8 @@ class CatalogueAssistantTest(TestCase):
     def test_batterie_5_kwh_unique_et_jamais_d_achat_meme_superuser(self):
         resp = self._get(self.admin, genre='batterie', kwh=5)
         self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertEqual(set(resp.data), {'q', 'genre', 'total', 'limite',
-                                          'statut', 'raison', 'lignes'})
+        self.assertEqual(set(resp.data), {'q', 'genre', 'total', 'limite', 'statut',
+                                          'raison', 'lignes', 'nombre', 'prix_ttc_total'})
         self.assertEqual(resp.data['statut'], 'unique')
         self.assertEqual([li['produit_id'] for li in resp.data['lignes']],
                          [self.batterie.pk])
@@ -1734,10 +1734,20 @@ class LignesAssistantEcritureTest(_BaseVenteAssistant):
         panneau = self.lignes[0]
         resp = self._post('supprimer', {'ligne': panneau.pk, 'variante': 'sans'})
         self.assertEqual(resp.status_code, 200, resp.data)
+        self._commune_retiree_de_sans(resp)
         # La ligne commune reste celle de l'option « avec » seulement.
         restantes = self.devis.lignes.filter(produit=panneau.produit)
         self.assertEqual(list(restantes.values_list('variante', 'quantite')),
                          [('avec', Decimal('6'))])
+        restantes.update(variante='')  # de nouveau commune : même règle pour « remplacer »
+        resp = self._post('remplacer', {'ligne': panneau.pk, 'produit': self.acier.pk, 'variante': 'sans'})
+        self._commune_retiree_de_sans(resp)
+
+    def _commune_retiree_de_sans(self, resp):
+        li = resp.data['lignes_touchees'][0]
+        self.assertEqual((li['ligne_id'], li['etat'], Decimal(str(li['quantite'])), li['variante']),
+                         (self.lignes[0].pk, 'retiree', Decimal('6'), 'sans'))
+        self.assertIn('ligne_separee', [a['code'] for a in resp.data['alertes']])
 
     def test_remplacer_la_pergola_par_la_structure_acier(self):
         resp = self._post('remplacer', {'ligne': self.pergola_sans.pk,
@@ -1958,6 +1968,20 @@ class DevisChercherAssistantTest(TestCase):
             with self.subTest(params=params):
                 self.assertEqual(
                     auth(self.moi).get(self.URL, params).status_code, 400)
+
+    def test_entier_unicode_400_partout(self):
+        api, v, d = auth(self.collegue), '/api/django/ventes/', self.du_collegue.pk
+        api.raise_request_exception = False
+        for url in (f'{v}assistant/catalogue/?limite=²', f'{v}assistant/impayes/?client=²',
+                    f'{v}assistant/factures/?client=²', f'{self.URL}?limite=²',
+                    f'{v}devis/{d}/assistant-taille/apercu/?nb_panneaux=²', f'{v}devis/?auteurs=²'):
+            with self.subTest(url=url):
+                resp = api.get(url)
+                self.assertEqual(resp.status_code, 400, resp.content[:200])
+        with self.subTest('panier'):
+            url = f'{v}prix-applicable/?produit={self.produit.pk}&panier=²:1'
+            self.assertIn(api.get(url).status_code, (200, 400))  # ignoré ou refusé, jamais 500
+        self.assertEqual(api.get(self.URL, {'limite': '٣'}).data.get('limite'), 3)
 
     def test_action_declaree_comme_la_route(self):
         from apps.agent.registry import LOT_COPILOTE
