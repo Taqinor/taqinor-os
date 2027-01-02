@@ -34,7 +34,7 @@ Généré par `python scripts/check_on_delete.py --financial`. Ce tableau recens
 | `backend/django_core/apps/automation/models.py::ApprovalDelegation.company` | backend/django_core/apps/automation/models.py:740 | authentication.Company | CASCADE |
 | `backend/django_core/apps/automation/models.py::IncomingWebhookTrigger.company` | backend/django_core/apps/automation/models.py:816 | authentication.Company | CASCADE |
 | `backend/django_core/apps/calepinage/models.py::Calepinage.devis` | backend/django_core/apps/calepinage/models.py:70 | ventes.Devis | SET_NULL |
-| `backend/django_core/apps/calepinage/models.py::CalepinageVariante.devis` | backend/django_core/apps/calepinage/models.py:399 | ventes.Devis | SET_NULL |
+| `backend/django_core/apps/calepinage/models.py::CalepinageVariante.devis` | backend/django_core/apps/calepinage/models.py:404 | ventes.Devis | SET_NULL |
 | `backend/django_core/apps/crm/models.py::Lead.company` | backend/django_core/apps/crm/models.py:563 | authentication.Company | CASCADE |
 | `backend/django_core/apps/crm/models.py::Lead.structure_produit` | backend/django_core/apps/crm/models.py:1101 | stock.Produit | SET_NULL |
 | `backend/django_core/apps/crm/models_activite.py::LeadActivity.company` | backend/django_core/apps/crm/models_activite.py:56 | authentication.Company | CASCADE |

@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5700, operations: 8608, components: 4510}
+counts: {paths: 5708, operations: 8616, components: 4519}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2908,10 +2908,14 @@ operations:
 - patch /api/django/records/tags/{id}/ -> django_records_tags_partial_update
 - put /api/django/records/tags/{id}/ -> django_records_tags_update
 - post /api/django/register/ -> django_register_create
+- get /api/django/reporting/a-traiter/ -> django_reporting_a_traiter_retrieve
 - get /api/django/reporting/approbations-en-attente/ -> django_reporting_approbations_en_attente_retrieve
+- post /api/django/reporting/approbations-en-attente/complement/ -> django_reporting_approbations_en_attente_complement_create
 - post /api/django/reporting/approbations-en-attente/decider-en-masse/ -> django_reporting_approbations_en_attente_decider_en_masse_create
 - post /api/django/reporting/approbations-en-attente/decider-push/ -> django_reporting_approbations_en_attente_decider_push_create
 - post /api/django/reporting/approbations-en-attente/decider/ -> django_reporting_approbations_en_attente_decider_create
+- get /api/django/reporting/approbations-en-attente/demande_libre/{id}/pieces/{piece}/ -> django_reporting_approbations_en_attente_demande_libre_pieces_piece
+- get /api/django/reporting/approbations-en-attente/{source}/{id}/ -> django_reporting_approbations_en_attente_fiche
 - get /api/django/reporting/archive/chantier/{id}/ -> django_reporting_archive_chantier_retrieve
 - get /api/django/reporting/archive/client/{id}/ -> django_reporting_archive_client_retrieve
 - get /api/django/reporting/assistant/ca/ -> django_reporting_assistant_ca_retrieve
@@ -7209,10 +7213,14 @@ operations:
 - patch /api/v1/records/tags/{id}/ -> v1_records_tags_partial_update
 - put /api/v1/records/tags/{id}/ -> v1_records_tags_update
 - post /api/v1/register/ -> v1_register_create
+- get /api/v1/reporting/a-traiter/ -> v1_reporting_a_traiter_retrieve
 - get /api/v1/reporting/approbations-en-attente/ -> v1_reporting_approbations_en_attente_retrieve
+- post /api/v1/reporting/approbations-en-attente/complement/ -> v1_reporting_approbations_en_attente_complement_create
 - post /api/v1/reporting/approbations-en-attente/decider-en-masse/ -> v1_reporting_approbations_en_attente_decider_en_masse_create
 - post /api/v1/reporting/approbations-en-attente/decider-push/ -> v1_reporting_approbations_en_attente_decider_push_create
 - post /api/v1/reporting/approbations-en-attente/decider/ -> v1_reporting_approbations_en_attente_decider_create
+- get /api/v1/reporting/approbations-en-attente/demande_libre/{id}/pieces/{piece}/ -> v1_reporting_approbations_en_attente_demande_libre_pieces_piece
+- get /api/v1/reporting/approbations-en-attente/{source}/{id}/ -> v1_reporting_approbations_en_attente_fiche
 - get /api/v1/reporting/archive/chantier/{id}/ -> v1_reporting_archive_chantier_retrieve
 - get /api/v1/reporting/archive/client/{id}/ -> v1_reporting_archive_client_retrieve
 - get /api/v1/reporting/assistant/ca/ -> v1_reporting_assistant_ca_retrieve
@@ -9189,7 +9197,7 @@ query_params:
   get /api/django/records/followers/: id mine model ordering page page_size search
   get /api/django/records/tagged-items/: id model ordering page page_size search
   get /api/django/records/tags/: ordering page page_size q search
-  get /api/django/reporting/approbations-en-attente/: categorie priorite source trier
+  get /api/django/reporting/approbations-en-attente/: categorie priorite source trier vue
   get /api/django/reporting/archive/chantier/{id}/: export sortie
   get /api/django/reporting/archive/client/{id}/: export sortie
   get /api/django/reporting/assistant/ca/: au du
@@ -10088,7 +10096,7 @@ query_params:
   get /api/v1/records/followers/: id mine model ordering page page_size search
   get /api/v1/records/tagged-items/: id model ordering page page_size search
   get /api/v1/records/tags/: ordering page page_size q search
-  get /api/v1/reporting/approbations-en-attente/: categorie priorite source trier
+  get /api/v1/reporting/approbations-en-attente/: categorie priorite source trier vue
   get /api/v1/reporting/archive/chantier/{id}/: export sortie
   get /api/v1/reporting/archive/client/{id}/: export sortie
   get /api/v1/reporting/assistant/ca/: au du
@@ -10689,9 +10697,12 @@ components:
 - ApprobationGroupeeRequestRequest
 - ApprobationGroupeeResponse
 - ApprobationsApprobationsEnAttenteReponse
+- ApprobationsComplementReponse
 - ApprobationsDeciderApprobationReponse
 - ApprobationsDeciderApprobationViaPushReponse
 - ApprobationsDeciderEnMasseReponse
+- ApprobationsFicheIntrouvable
+- ApprobationsFicheReponse
 - ApprovalDelegation
 - ApprovalDelegationRequest
 - ApprovalRequest
@@ -11207,6 +11218,7 @@ components:
 - CompetitorAdObservationRequest
 - CompetitorPage
 - CompetitorPageRequest
+- ComplementRequest
 - ComponentSerial
 - ComponentStatusLog
 - ComponentStatusPublic
@@ -12481,6 +12493,7 @@ components:
 - MonitoringSlaDisponibiliteEcart
 - MonitoringSyncNow
 - MotRequest
+- MotifDecisionRequest
 - MotifPerte
 - MotifPerteRequest
 - MotifRebutEnum
@@ -13880,6 +13893,9 @@ components:
 - ReponseType
 - ReponseTypeRequest
 - ReportEnum
+- ReportingATraiterLigne
+- ReportingATraiterLigneCleEnum
+- ReportingATraiterReponse
 - ReportingKpiP2p
 - ReportingP2pBudgetDepartement
 - ReportingProbabilitesEtapeReponse
@@ -14157,6 +14173,7 @@ components:
 - SortieGroupeeServie
 - SoumettreDemandeRequest
 - SourceApprobationEnum
+- SourceBoiteApprobationsEnum
 - SourceEauEnum
 - SourceIrradianceEnum
 - SourcePertesEnum

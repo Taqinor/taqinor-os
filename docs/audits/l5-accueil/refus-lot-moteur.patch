@@ -1,0 +1,67 @@
+diff --git a/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py b/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
+index 742e3a25bd..45ee3cdd7d 100644
+--- a/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
++++ b/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
+@@ -247,6 +247,28 @@ class ApprobationGroupeeApiTests(TenantAPITestCase):
+         self.assertEqual(r.json()['approuves'], [], r.content)
+         self.assertIn('seule', r.json()['exclusions'][0]['motif'])
+ 
++    def test_le_refus_nomme_le_role_que_demande_chaque_etape(self):
++        """R4-2 — jamais « palier Responsable ou Admin » pour une étape
++        réservée à un autre rôle ; sans rôle demandé, le palier."""
++        client = self.client_as(role=CustomUser.ROLE_NORMAL)
++        for roles in (('Magasinier',), ('Magasinier', 'Commercial'), ('',)):
++            steps = []
++            for role in roles:
++                (step,) = self._steps(
++                    self.company, f'api-role-{len(roles)}-{role}', nb=1)
++                step.step_def.role_requis = role
++                step.step_def.save()
++                steps.append(step)
++            r = client.post(
++                URL_MASSE, {'step_ids': [s.pk for s in steps]}, format='json')
++            with self.subTest(roles=roles):
++                self.assertEqual(r.status_code, 403, r.content)
++                detail = r.json()['detail']
++                for role in filter(None, roles):
++                    self.assertIn(f'rôle « {role} »', detail)
++                self.assertEqual('Responsable ou Admin' in detail,
++                                 roles == ('',))
++
+     def test_etape_dune_autre_societe_introuvable(self):
+         autres = self._steps(self.other_company, 'api-autre')
+         r = self.client_as(role=CustomUser.ROLE_ADMIN).post(
+diff --git a/backend/django_core/core/workflow.py b/backend/django_core/core/workflow.py
+index ba62ceb6d7..0f0c2dfa6b 100644
+--- a/backend/django_core/core/workflow.py
++++ b/backend/django_core/core/workflow.py
+@@ -66,6 +66,7 @@ import json
+ import re
+ 
+ from django.contrib.contenttypes.models import ContentType
++from django.core.exceptions import PermissionDenied
+ from django.db import transaction
+ from django.utils import timezone
+ 
+@@ -804,8 +805,6 @@ def verifier_decideur(
+     palier du délégant. ``user=None`` (système) passe toujours. APAR76 —
+     refuse aussi le ``demandeur`` qui déciderait sa propre étape. L5 G1 —
+     avec ``step``, c'est ``peut_decider_etape`` qui répond."""
+-    from django.core.exceptions import PermissionDenied
+-
+     if user is None:
+         return
+     if decide_sa_propre_demande(user, demandeur):
+@@ -923,8 +922,10 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
+     moment = _resolve_now(now)
+     selection = list(steps)
+     # APAR46 — avant tout : qui ne peut en décider aucune est refusé.
+-    if not any(peut_decider_etape(user, s) for s in selection):
+-        verifier_decideur(user)
++    if user and selection and not any(
++            peut_decider_etape(user, s) for s in selection):
++        raise PermissionDenied(' '.join(
++            dict.fromkeys(motif_refus_etape(s) for s in selection)))
+     if not selection:
+         raise ValueError("Aucune étape sélectionnée.")
+ 

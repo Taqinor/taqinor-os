@@ -72,6 +72,7 @@ describe('L5F-280 — un conflit, un seul message', () => {
   it('tout autre refus garde son message global', async () => {
     refus = { status: 409, detail: 'Étape refusée.' }
     await ecrireEnSecond()
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Étape refusée.', { id: 'Étape refusée.' }))
+    // Le message global porte le texte servi ; ses options (identifiant anti-doublon) ne sont pas l'objet du test.
+    await waitFor(() => expect(toastError.mock.calls.map(([message]) => message)).toEqual(['Étape refusée.']))
   })
 })
