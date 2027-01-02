@@ -37,6 +37,9 @@ function messageErreur(err) {
     || "La demande n'a pas abouti."
 }
 
+// Un ticket clôturé ne reçoit plus de réponse (`peut_repondre`, apps/sav/signalement_client.py).
+const lienDuSuivi = (p) => (p.statut === 'cloture' ? 'Lire le suivi' : 'Lire le suivi et répondre')
+
 export default function PortailClientSav() {
   const [rows, setRows] = useState([])
   const [pannes, setPannes] = useState([]) // question J — signalées depuis le lien de suivi
@@ -172,7 +175,7 @@ export default function PortailClientSav() {
                 </div>
                 {p.suivi ? (
                   <Link to={p.suivi} className="self-start text-sm font-medium underline"
-                        aria-label={`Lire le suivi et répondre : ${p.reference}`}>Lire le suivi et répondre</Link>
+                        aria-label={`${lienDuSuivi(p)} : ${p.reference}`}>{lienDuSuivi(p)}</Link>
                 ) : null}
               </Card>
             ))}

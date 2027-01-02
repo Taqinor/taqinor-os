@@ -2,18 +2,14 @@
 
 Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune PR, rien en ligne. Aucune dépendance. Migrations : voir « Après les réponses ».
 
-## Questions au fondateur encore ouvertes (regroupées, 02/01/2027)
-| | Question | Options | Conseillé |
-|---|---|---|---|
-| I | Le bureau peut-il choisir la raison d'une date dépassée (météo, matériel, client absent) ? | 1. non, la phrase neutre suffit (fait) ; 2. oui, liste courte | **1** pour commencer |
-| J | Le portail à onglets doit-il montrer les pannes signalées par lien ? | 1. oui, dans le compteur et l'onglet SAV ; 2. non, retirer le compteur ; 3. laisser | **1** : sinon le client lit « 0 » alors que sa panne est ouverte |
-| K | Un contact du client qui ne doit pas voir les montants : que lui donne-t-on ? | 1. seulement le lien de suivi ; 2. un rôle « sans montants » dans le portail à onglets | **1** : il existe déjà |
-| L | Chantier annulé, facture non réglée : que voit le client ? | 1. la facture reste due jusqu'à l'avoir, et le bureau est prévenu ; 2. elle disparaît tout de suite | **1** : seule une décision du bureau change ce qui est dû |
-| M | Qui voit « Liens envoyés » ? | 1. responsables et Directeur (fait) ; 2. aussi la commerciale, pour ses clients | **2**, sans les liens « Votre dossier » (D-PP-20) |
-| N | Un client réglé en arabe reçoit-il ses messages en arabe ? | 1. oui, relus avec les pages arabes puis allumés ensemble ; 2. non | **1** : sinon un message français ouvre une page arabe |
-| O | Une seule page de suivi pour le client ? | 1. oui, celle de l'ERP, ouverte aussi par le devis signé ; 2. garder les deux | **1** : c'est là qu'il signale une panne. « Votre dossier » y mène déjà (PAR-4) |
+## Questions au fondateur
+I à O : **répondues le 02/01/2027**, construites (section « Réponses I à O »). R : répondue, rien à changer.
 
-Aucune question nouvelle à ce tour.
+| | Encore ouverte | Options | Conseillé |
+|---|---|---|---|
+| P | Le client annonce un virement plus grand que la facture, puis ne peut plus corriger. | 1. il corrige tant que le bureau n'a pas vérifié ; 2. refuser au-dessus du reste dû ; 3. laisser | **1** |
+| Q | Un collègue invité par quelqu'un dont le compte est ensuite désactivé : l'invitation reste valable. | 1. oui, le client la voit et peut la retirer ; 2. non, elle se ferme | **1** |
+| S | La commerciale lit « Liens envoyés ». Peut-elle aussi renvoyer le lien de suivi à ses clients ? Aujourd'hui non : une demande de nouveau lien attend un responsable. | 1. oui, envoyer et copier, jamais couper ; 2. non, lecture seule (fait) | **1** : le client attend moins |
 
 | Tâche | État | SHA | Preuve |
 |---|---|---|---|
@@ -734,6 +730,38 @@ const sansFenetre = { ...suivi(null), prochain_passage: { ...CONTRAT.exemple.pro
 | R | La page d'invitation montre déjà son arabe, jamais relu (avant la règle D-PP-28). | 1. cacher le bouton jusqu'à la relecture ; 2. laisser | **1**, par cohérence |
 
 **R, réponse du fondateur (02/01/2027) : laisser le bouton visible.** Aucun code à changer ; la relecture de cette page reste à faire.
+
+## Réponses I à O, et la demande de Rôles (02/01/2027)
+| | Décision | Ce qui est vrai maintenant | SHA | Essai |
+|---|---|---|---|---|
+| I | phrase neutre | rien à construire | | |
+| J | pannes du lien dans le portail à onglets | comptées au tableau de bord tant qu'elles sont ouvertes, listées dans l'onglet SAV avec leur suivi ; jamais deux fois la même ; un compte en lecture seule n'a pas l'adresse où l'on répond ; clôturée : « Lire le suivi », sans « répondre » | efb03a12b7, 209749ff07 | `test_j_pannes_par_lien.py` (3), `PortailClientSav.test.jsx` |
+| K | pas de rôle « sans montants » | l'écran « Comptes d'accès » dit que l'espace montre les montants, et que le lien de suivi suffit aux autres, avant et pendant l'ouverture d'un accès | 32a10fbff7 | `ComptesPortailAdmin.test.jsx` |
+| L | la facture reste due jusqu'à l'avoir | déjà vrai, tenu par un test ; l'alerte au bureau : **pas construite**, demandée à Ventes | 30f05647d5 | `test_l_…` |
+| M | la commerciale lit ses liens | page `/portail/liens-envoyes`, ses clients seulement, sans « Votre dossier », sans geste (le serveur refuse aussi) | 6942b7347c | `test_m_…`, `LiensEnvoyesAdmin.test.jsx` |
+| N | messages en arabe, éteints | identifiants, invitation, « Votre dossier », lien de suivi ; un test refuse d'allumer les messages sans les pages. Phrases ajoutées à la liste à relire | 598550005a | `test_n_…` (2) |
+| O | une seule page de suivi | la page se trouve depuis un devis ; **le devis signé n'y mène pas encore** : reste à Ventes et au Site | 30f05647d5 | `test_o_…` |
+| Anonymisation | compte fermé, nom et e-mail effacés | existait ici ; la photo est maintenant vidée aussi | 4bb239a5a6 | `test_securite_liens.py`, rouge sur l'ancien code |
+
+**Demande de Rôles faite** (`demandes-peut-se-connecter/portail.md`), SHA 4bb239a5a6 : la tâche d'un virement annoncé ne va plus à une personne dont le dernier jour d'accès est passé ; le renvoi d'identifiants est refusé, avec la raison, pour un client dans ce cas ; après trop d'essais, l'écran du mot de passe dit combien de temps attendre. Les trois essais sont rouges sur l'ancien code.
+
+### Demandes écrites
+- `demande-ventes-chantier-annule-facture.md` (L), `demande-ventes-web-suivi-unique.md` (O), `demande-chantiers-messages-arabes.md` (N), `demande-roles-crm-client-anonymise.md` (ne pas construire deux fois).
+
+### Fichiers touchés hors de mes dossiers
+`apps/sav/signalement_client.py` et `apps/installations/suivi_client.py` (une fonction de lecture ajoutée dans chacun) ; `apps/installations/liens_envoyes.py` (`a_remettre` prendra le message arabe quand il sera allumé) ; `docs/CODEMAP.md` et `docs/openapi-schema.yml`.
+
+### Sortie réelle
+- Django : `apps.portail`, liens et suivi des chantiers, panne par lien : 792 tests, verts. 23 frontières entre modules tenues.
+- Front : portail, pages par lien et routeur, 348 verts.
+- Navigateur, base locale : commerciale et client, à 1440 et 390 px ; aucun débordement, aucun refus du serveur. Technicien : page « pas ouverte à votre rôle ».
+- Schéma de l'API régénéré (il manquait la forme des pannes par lien).
+- `check_test_determinism` est rouge pour `frontend/e2e/taches-agenda.spec.js:71`, fichier du module Tâches, pas le mien.
+
+### Non vérifié
+- La suite entière de `apps.installations` n'a pas été rejouée après ce tour, seulement ses tests de liens et de suivi.
+- Les messages arabes : aucune personne arabophone ne les a lus.
+- Les relances automatiques d'une facture dont le chantier est annulé.
 
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.

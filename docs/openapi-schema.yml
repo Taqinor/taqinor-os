@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5717, operations: 8625, components: 4522}
+counts: {paths: 5717, operations: 8625, components: 4523}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -12348,6 +12348,7 @@ components:
 - LotPrelevement
 - LotPrelevementRequest
 - LotSortirCorpsRequest
+- MaPanneParLien
 - MaintenanceBasculeRequestRequest
 - MaintenanceChecklistItem
 - MaintenanceChecklistItemRequest
