@@ -116,7 +116,7 @@ class MesSauvegardesEndpointTest(TestCase):
     def setUp(self):
         self.company = Company.objects.create(nom='Acme', slug='acme-ntobs5b')
         self.user = User.objects.create_user(
-            'u1', password='x', company=self.company)
+            'u1', password='x', company=self.company, role_legacy='responsable')
         self.client = APIClient()
         self.client.force_authenticate(self.user)
 

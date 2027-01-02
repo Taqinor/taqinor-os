@@ -114,7 +114,7 @@ class BrandedTemplateViewSetTests(TestCase):
         BrandedTemplate.objects.create(
             company=self.other, kind='email', code='x', nom='Secret')
         req = self.factory.get('/branded-templates/')
-        force_authenticate(req, user=self.user)
+        force_authenticate(req, user=self.admin)
         resp = BrandedTemplateViewSet.as_view({'get': 'list'})(req)
         noms = {row['nom'] for row in resp.data}
         self.assertNotIn('Secret', noms)

@@ -568,16 +568,16 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/auth/token/refresh/` | CookieTokenRefreshView | AllowAny | — |
 | `api/django/automation/` | APIRootView | IsAuthenticatedInterne | — |
 | `api/django/automation/<drf_format_suffix:format>` | APIRootView | IsAuthenticatedInterne | — |
-| `api/django/automation/^approval-delegations/$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/automation/^approval-delegations/(?P<pk>[^/.]+)/$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/django/automation/^approval-delegations/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/django/automation/^approval-delegations\.(?P<format>[a-z0-9]+)/?$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/automation/^approval-request-types/$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/automation/^approval-request-types/(?P<pk>[^/.]+)/$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/django/automation/^approval-request-types/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/django/automation/^approval-request-types\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/automation/^approval-requests/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/automation/^approval-requests/(?P<pk>[^/.]+)/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
+| `api/django/automation/^approval-delegations/$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/automation/^approval-delegations/(?P<pk>[^/.]+)/$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/django/automation/^approval-delegations/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/django/automation/^approval-delegations\.(?P<format>[a-z0-9]+)/?$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/automation/^approval-request-types/$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/automation/^approval-request-types/(?P<pk>[^/.]+)/$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/django/automation/^approval-request-types/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/django/automation/^approval-request-types\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/automation/^approval-requests/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/automation/^approval-requests/(?P<pk>[^/.]+)/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/django/automation/^approval-requests/(?P<pk>[^/.]+)/approve/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | post |
 | `api/django/automation/^approval-requests/(?P<pk>[^/.]+)/approve\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | post |
 | `api/django/automation/^approval-requests/(?P<pk>[^/.]+)/demande-info/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | post |
@@ -586,43 +586,43 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/automation/^approval-requests/(?P<pk>[^/.]+)/reject\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | post |
 | `api/django/automation/^approval-requests/(?P<pk>[^/.]+)/resoumettre/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | post |
 | `api/django/automation/^approval-requests/(?P<pk>[^/.]+)/resoumettre\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | post |
-| `api/django/automation/^approval-requests/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/django/automation/^approval-requests\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/automation/^approvals/$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | get |
-| `api/django/automation/^approvals/(?P<pk>[^/.]+)/$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | get |
-| `api/django/automation/^approvals/(?P<pk>[^/.]+)/approve/$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | post |
-| `api/django/automation/^approvals/(?P<pk>[^/.]+)/approve\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | post |
-| `api/django/automation/^approvals/(?P<pk>[^/.]+)/reject/$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | post |
-| `api/django/automation/^approvals/(?P<pk>[^/.]+)/reject\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | post |
-| `api/django/automation/^approvals/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | get |
-| `api/django/automation/^approvals\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | get |
-| `api/django/automation/^incoming-webhooks/$` | IncomingWebhookTriggerViewSet | IsAdminRole | get, head, post |
-| `api/django/automation/^incoming-webhooks/(?P<pk>[^/.]+)/$` | IncomingWebhookTriggerViewSet | IsAdminRole | delete, get, head, patch, put |
+| `api/django/automation/^approval-requests/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/django/automation/^approval-requests\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/automation/^approvals/$` | AutomationApprovalViewSet | IsAuthenticatedInterne | get |
+| `api/django/automation/^approvals/(?P<pk>[^/.]+)/$` | AutomationApprovalViewSet | IsAuthenticatedInterne | get |
+| `api/django/automation/^approvals/(?P<pk>[^/.]+)/approve/$` | AutomationApprovalViewSet | IsAuthenticatedInterne | post |
+| `api/django/automation/^approvals/(?P<pk>[^/.]+)/approve\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAuthenticatedInterne | post |
+| `api/django/automation/^approvals/(?P<pk>[^/.]+)/reject/$` | AutomationApprovalViewSet | IsAuthenticatedInterne | post |
+| `api/django/automation/^approvals/(?P<pk>[^/.]+)/reject\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAuthenticatedInterne | post |
+| `api/django/automation/^approvals/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAuthenticatedInterne | get |
+| `api/django/automation/^approvals\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAuthenticatedInterne | get |
+| `api/django/automation/^incoming-webhooks/$` | IncomingWebhookTriggerViewSet | IsAdminRole | get, post |
+| `api/django/automation/^incoming-webhooks/(?P<pk>[^/.]+)/$` | IncomingWebhookTriggerViewSet | IsAdminRole | delete, get, patch, put |
 | `api/django/automation/^incoming-webhooks/(?P<pk>[^/.]+)/rotate/$` | IncomingWebhookTriggerViewSet | IsAdminRole | post |
 | `api/django/automation/^incoming-webhooks/(?P<pk>[^/.]+)/rotate\.(?P<format>[a-z0-9]+)/?$` | IncomingWebhookTriggerViewSet | IsAdminRole | post |
-| `api/django/automation/^incoming-webhooks/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | IncomingWebhookTriggerViewSet | IsAdminRole | delete, get, head, patch, put |
-| `api/django/automation/^incoming-webhooks\.(?P<format>[a-z0-9]+)/?$` | IncomingWebhookTriggerViewSet | IsAdminRole | get, head, post |
-| `api/django/automation/^rule-versions/$` | AutomationRuleVersionViewSet | IsAdminRole | get, head |
-| `api/django/automation/^rule-versions/(?P<pk>[^/.]+)/$` | AutomationRuleVersionViewSet | IsAdminRole | get, head |
+| `api/django/automation/^incoming-webhooks/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | IncomingWebhookTriggerViewSet | IsAdminRole | delete, get, patch, put |
+| `api/django/automation/^incoming-webhooks\.(?P<format>[a-z0-9]+)/?$` | IncomingWebhookTriggerViewSet | IsAdminRole | get, post |
+| `api/django/automation/^rule-versions/$` | AutomationRuleVersionViewSet | IsAdminRole | get |
+| `api/django/automation/^rule-versions/(?P<pk>[^/.]+)/$` | AutomationRuleVersionViewSet | IsAdminRole | get |
 | `api/django/automation/^rule-versions/(?P<pk>[^/.]+)/restaurer/$` | AutomationRuleVersionViewSet | IsAdminRole | post |
 | `api/django/automation/^rule-versions/(?P<pk>[^/.]+)/restaurer\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleVersionViewSet | IsAdminRole | post |
-| `api/django/automation/^rule-versions/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleVersionViewSet | IsAdminRole | get, head |
-| `api/django/automation/^rule-versions\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleVersionViewSet | IsAdminRole | get, head |
-| `api/django/automation/^rules/$` | AutomationRuleViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/automation/^rules/(?P<pk>[^/.]+)/$` | AutomationRuleViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
+| `api/django/automation/^rule-versions/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleVersionViewSet | IsAdminRole | get |
+| `api/django/automation/^rule-versions\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleVersionViewSet | IsAdminRole | get |
+| `api/django/automation/^rules/$` | AutomationRuleViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/automation/^rules/(?P<pk>[^/.]+)/$` | AutomationRuleViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/django/automation/^rules/(?P<pk>[^/.]+)/simuler/$` | AutomationRuleViewSet | IsAuthenticatedInterne | post |
 | `api/django/automation/^rules/(?P<pk>[^/.]+)/simuler\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleViewSet | IsAuthenticatedInterne | post |
 | `api/django/automation/^rules/(?P<pk>[^/.]+)/toggle/$` | AutomationRuleViewSet | IsAuthenticatedInterne | post |
 | `api/django/automation/^rules/(?P<pk>[^/.]+)/toggle\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleViewSet | IsAuthenticatedInterne | post |
-| `api/django/automation/^rules/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/django/automation/^rules\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/automation/^runs/$` | AutomationRunViewSet | IsAdminOrResponsableTier | get, head |
+| `api/django/automation/^rules/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/django/automation/^rules\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/automation/^runs/$` | AutomationRunViewSet | IsAdminOrResponsableTier | get |
 | `api/django/automation/^runs/(?P<pk>[^/.]+)/$` | AutomationRunViewSet | IsAdminOrResponsableTier | get |
 | `api/django/automation/^runs/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationRunViewSet | IsAdminOrResponsableTier | get |
-| `api/django/automation/^runs\.(?P<format>[a-z0-9]+)/?$` | AutomationRunViewSet | IsAdminOrResponsableTier | get, head |
+| `api/django/automation/^runs\.(?P<format>[a-z0-9]+)/?$` | AutomationRunViewSet | IsAdminOrResponsableTier | get |
 | `api/django/automation/modeles-catalogue/` | modeles_catalogue | IsAnyRole | — |
 | `api/django/automation/modeles-catalogue/installer/<slug:code>/` | installer_modele_catalogue | IsAdminRole | — |
-| `api/django/automation/templates/` | automation_templates | IsAnyRole | — |
+| `api/django/automation/templates/` | automation_templates | IsAdminOrResponsableTier | — |
 | `api/django/calepinage/^calepinages/$` | CalepinageViewSet | ScopedPermission | get, post |
 | `api/django/calepinage/^calepinages/(?P<pk>[^/.]+)/$` | CalepinageViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/calepinage/^calepinages/(?P<pk>[^/.]+)/apercu-devis/$` | CalepinageViewSet | ScopedPermission | get |
@@ -762,7 +762,7 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/calepinage/^calepinages/profil-depart/$` | CalepinageViewSet | ScopedPermission | delete, get, post |
 | `api/django/calepinage/^calepinages/systemes-fixation/$` | CalepinageViewSet | ScopedPermission | get, post |
 | `api/django/calepinage/^calepinages/systemes-fixation/(?P<systeme_id>[0-9]+)/$` | CalepinageViewSet | ScopedPermission | delete, get, patch |
-| `api/django/calepinage/^gabarits-dossiers/$` | GabaritDossierViewSet | PeutGererCalepinage | get, head, post |
+| `api/django/calepinage/^gabarits-dossiers/$` | GabaritDossierViewSet | PeutGererCalepinage | get, post |
 | `api/django/calepinage/^gabarits-dossiers/(?P<pk>[^/.]+)/$` | GabaritDossierViewSet | PeutGererCalepinage | delete, get, patch, put |
 | `api/django/calepinage/moteur/calculer/` | MoteurCalculerView | ScopedPermission | — |
 | `api/django/calepinage/moteur/pose/` | MoteurPoseView | ScopedPermission | — |
@@ -922,8 +922,8 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/core/^scheduled-exports\.(?P<format>[a-z0-9]+)/?$` | ScheduledExportViewSet | IsAdminOrResponsableTier | get, post |
 | `api/django/core/^status/$` | SystemStatusViewSet | IsAuthenticated | get |
 | `api/django/core/^status\.(?P<format>[a-z0-9]+)/?$` | SystemStatusViewSet | IsAuthenticated | get |
-| `api/django/core/^theme/courant/$` | TenantThemeViewSet | IsAuthenticatedInterne | get, head, patch, put |
-| `api/django/core/^theme/courant\.(?P<format>[a-z0-9]+)/?$` | TenantThemeViewSet | IsAuthenticatedInterne | get, head, patch, put |
+| `api/django/core/^theme/courant/$` | TenantThemeViewSet | IsAuthenticatedInterne | get, patch, put |
+| `api/django/core/^theme/courant\.(?P<format>[a-z0-9]+)/?$` | TenantThemeViewSet | IsAuthenticatedInterne | get, patch, put |
 | `api/django/core/^ui-boutons/$` | UiActionBoutonViewSet | ScopedPermission | get, post |
 | `api/django/core/^ui-boutons/(?P<pk>[^/.]+)/$` | UiActionBoutonViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/core/^ui-boutons/(?P<pk>[^/.]+)/declencher/$` | UiActionBoutonViewSet | ScopedPermission | post |
@@ -1083,7 +1083,7 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/crm/^forecast-entries/(?P<pk>[^/.]+)/$` | ForecastEntryViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/crm/^forecast-entries/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ForecastEntryViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/crm/^forecast-entries\.(?P<format>[a-z0-9]+)/?$` | ForecastEntryViewSet | ScopedPermission | get, post |
-| `api/django/crm/^leads/$` | LeadViewSet | ScopedPermission | get, head, post |
+| `api/django/crm/^leads/$` | LeadViewSet | ScopedPermission | get, post |
 | `api/django/crm/^leads/(?P<pk>[^/.]+)/$` | LeadViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/crm/^leads/(?P<pk>[^/.]+)/activites/(?P<activite_id>[^/.]+)/desepingler/$` | LeadViewSet | ScopedPermission | post |
 | `api/django/crm/^leads/(?P<pk>[^/.]+)/activites/(?P<activite_id>[^/.]+)/desepingler\.(?P<format>[a-z0-9]+)/?$` | LeadViewSet | ScopedPermission | post |
@@ -1188,7 +1188,7 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/crm/^leads/sla-breach\.(?P<format>[a-z0-9]+)/?$` | LeadViewSet | ScopedPermission | get |
 | `api/django/crm/^leads/ville-statut/$` | LeadViewSet | ScopedPermission | post |
 | `api/django/crm/^leads/ville-statut\.(?P<format>[a-z0-9]+)/?$` | LeadViewSet | ScopedPermission | post |
-| `api/django/crm/^leads\.(?P<format>[a-z0-9]+)/?$` | LeadViewSet | ScopedPermission | get, head, post |
+| `api/django/crm/^leads\.(?P<format>[a-z0-9]+)/?$` | LeadViewSet | ScopedPermission | get, post |
 | `api/django/crm/^message-templates/$` | MessageTemplateViewSet | ScopedPermission | get, post |
 | `api/django/crm/^message-templates/(?P<pk>[^/.]+)/$` | MessageTemplateViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/crm/^message-templates/(?P<pk>[^/.]+)/render/$` | MessageTemplateViewSet | ScopedPermission | post |
@@ -1763,12 +1763,12 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/ged/^journal-acces/(?P<pk>[^/.]+)/$` | JournalAccesViewSet | IsAuthenticatedInterne | get |
 | `api/django/ged/^journal-acces/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | JournalAccesViewSet | IsAuthenticatedInterne | get |
 | `api/django/ged/^journal-acces\.(?P<format>[a-z0-9]+)/?$` | JournalAccesViewSet | IsAuthenticatedInterne | get |
-| `api/django/ged/^legal-holds/$` | LegalHoldViewSet | IsAuthenticatedInterne | get, head, post |
+| `api/django/ged/^legal-holds/$` | LegalHoldViewSet | IsAuthenticatedInterne | get, post |
 | `api/django/ged/^legal-holds/(?P<pk>[^/.]+)/$` | LegalHoldViewSet | IsAuthenticatedInterne | get |
 | `api/django/ged/^legal-holds/(?P<pk>[^/.]+)/lever/$` | LegalHoldViewSet | IsAuthenticatedInterne | post |
 | `api/django/ged/^legal-holds/(?P<pk>[^/.]+)/lever\.(?P<format>[a-z0-9]+)/?$` | LegalHoldViewSet | IsAuthenticatedInterne | post |
 | `api/django/ged/^legal-holds/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | LegalHoldViewSet | IsAuthenticatedInterne | get |
-| `api/django/ged/^legal-holds\.(?P<format>[a-z0-9]+)/?$` | LegalHoldViewSet | IsAuthenticatedInterne | get, head, post |
+| `api/django/ged/^legal-holds\.(?P<format>[a-z0-9]+)/?$` | LegalHoldViewSet | IsAuthenticatedInterne | get, post |
 | `api/django/ged/^liens/$` | DocumentLienViewSet | IsAuthenticatedInterne | get, post |
 | `api/django/ged/^liens/(?P<pk>[^/.]+)/$` | DocumentLienViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/django/ged/^liens/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | DocumentLienViewSet | IsAuthenticatedInterne | delete, get, patch, put |
@@ -1902,14 +1902,14 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/identity/^providers/(?P<pk>[^/.]+)/$` | IdentityProviderViewSet | IsAdminRole | delete, get, patch, put |
 | `api/django/identity/^providers/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | IdentityProviderViewSet | IsAdminRole | delete, get, patch, put |
 | `api/django/identity/^providers\.(?P<format>[a-z0-9]+)/?$` | IdentityProviderViewSet | IsAdminRole | get, post |
-| `api/django/identity/^service-accounts/$` | ServiceAccountViewSet | IsAdminRole | get, head, post |
+| `api/django/identity/^service-accounts/$` | ServiceAccountViewSet | IsAdminRole | get, post |
 | `api/django/identity/^service-accounts/(?P<pk>[^/.]+)/$` | ServiceAccountViewSet | IsAdminRole | delete, get, patch, put |
 | `api/django/identity/^service-accounts/(?P<pk>[^/.]+)/revoke/$` | ServiceAccountViewSet | IsAdminRole | post |
 | `api/django/identity/^service-accounts/(?P<pk>[^/.]+)/revoke\.(?P<format>[a-z0-9]+)/?$` | ServiceAccountViewSet | IsAdminRole | post |
 | `api/django/identity/^service-accounts/(?P<pk>[^/.]+)/rotate/$` | ServiceAccountViewSet | IsAdminRole | post |
 | `api/django/identity/^service-accounts/(?P<pk>[^/.]+)/rotate\.(?P<format>[a-z0-9]+)/?$` | ServiceAccountViewSet | IsAdminRole | post |
 | `api/django/identity/^service-accounts/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ServiceAccountViewSet | IsAdminRole | delete, get, patch, put |
-| `api/django/identity/^service-accounts\.(?P<format>[a-z0-9]+)/?$` | ServiceAccountViewSet | IsAdminRole | get, head, post |
+| `api/django/identity/^service-accounts\.(?P<format>[a-z0-9]+)/?$` | ServiceAccountViewSet | IsAdminRole | get, post |
 | `api/django/identity/^trusted-devices/$` | TrustedDeviceViewSet | IsAuthenticated | get |
 | `api/django/identity/^trusted-devices/(?P<pk>[^/.]+)/$` | TrustedDeviceViewSet | IsAuthenticated | delete |
 | `api/django/identity/^trusted-devices/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | TrustedDeviceViewSet | IsAuthenticated | delete |
@@ -2757,30 +2757,30 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/monitoring/^warranties\.(?P<format>[a-z0-9]+)/?$` | ProductionWarrantyViewSet | IsAuthenticatedInterne | get, post |
 | `api/django/notifications/` | APIRootView | IsAuthenticatedInterne | — |
 | `api/django/notifications/<drf_format_suffix:format>` | APIRootView | IsAuthenticatedInterne | — |
-| `api/django/notifications/^annonces/$` | AnnonceViewSet | IsAuthenticatedInterne | get, head, post |
+| `api/django/notifications/^annonces/$` | AnnonceViewSet | IsAuthenticatedInterne | get, post |
 | `api/django/notifications/^annonces/(?P<pk>[^/.]+)/$` | AnnonceViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/django/notifications/^annonces/(?P<pk>[^/.]+)/accuser-lecture/$` | AnnonceViewSet | IsAuthenticatedInterne | post |
 | `api/django/notifications/^annonces/(?P<pk>[^/.]+)/accuser-lecture\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | post |
-| `api/django/notifications/^annonces/(?P<pk>[^/.]+)/conformite/$` | AnnonceViewSet | IsAuthenticatedInterne | get, head |
-| `api/django/notifications/^annonces/(?P<pk>[^/.]+)/conformite\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | get, head |
+| `api/django/notifications/^annonces/(?P<pk>[^/.]+)/conformite/$` | AnnonceViewSet | IsAuthenticatedInterne | get |
+| `api/django/notifications/^annonces/(?P<pk>[^/.]+)/conformite\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | get |
 | `api/django/notifications/^annonces/(?P<pk>[^/.]+)/publier/$` | AnnonceViewSet | IsAuthenticatedInterne | post |
 | `api/django/notifications/^annonces/(?P<pk>[^/.]+)/publier\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | post |
 | `api/django/notifications/^annonces/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | delete, get, patch, put |
-| `api/django/notifications/^annonces\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/notifications/^holidays/$` | HolidayViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/notifications/^holidays/(?P<pk>[^/.]+)/$` | HolidayViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/django/notifications/^holidays/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | HolidayViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/django/notifications/^holidays\.(?P<format>[a-z0-9]+)/?$` | HolidayViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/notifications/^messages-accueil/$` | MessageAccueilViewSet | ScopedPermission | get, head, post |
-| `api/django/notifications/^messages-accueil/(?P<pk>[^/.]+)/$` | MessageAccueilViewSet | ScopedPermission | delete, get, head, patch, put |
+| `api/django/notifications/^annonces\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/notifications/^holidays/$` | HolidayViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/notifications/^holidays/(?P<pk>[^/.]+)/$` | HolidayViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/django/notifications/^holidays/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | HolidayViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/django/notifications/^holidays\.(?P<format>[a-z0-9]+)/?$` | HolidayViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/notifications/^messages-accueil/$` | MessageAccueilViewSet | ScopedPermission | get, post |
+| `api/django/notifications/^messages-accueil/(?P<pk>[^/.]+)/$` | MessageAccueilViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/notifications/^messages-accueil/(?P<pk>[^/.]+)/lu/$` | MessageAccueilViewSet | ScopedPermission | post |
 | `api/django/notifications/^messages-accueil/(?P<pk>[^/.]+)/lu\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | post |
-| `api/django/notifications/^messages-accueil/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | delete, get, head, patch, put |
-| `api/django/notifications/^messages-accueil/a-lire/$` | MessageAccueilViewSet | ScopedPermission | get, head |
-| `api/django/notifications/^messages-accueil/a-lire\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | get, head |
-| `api/django/notifications/^messages-accueil\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | get, head, post |
-| `api/django/notifications/^notifications/$` | NotificationViewSet | IsAnyRole | get, head |
-| `api/django/notifications/^notifications/(?P<pk>[^/.]+)/$` | NotificationViewSet | IsAnyRole | get, head |
+| `api/django/notifications/^messages-accueil/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | delete, get, patch, put |
+| `api/django/notifications/^messages-accueil/a-lire/$` | MessageAccueilViewSet | ScopedPermission | get |
+| `api/django/notifications/^messages-accueil/a-lire\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | get |
+| `api/django/notifications/^messages-accueil\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | get, post |
+| `api/django/notifications/^notifications/$` | NotificationViewSet | IsAnyRole | get |
+| `api/django/notifications/^notifications/(?P<pk>[^/.]+)/$` | NotificationViewSet | IsAnyRole | get |
 | `api/django/notifications/^notifications/(?P<pk>[^/.]+)/read/$` | NotificationViewSet | IsAnyRole | post |
 | `api/django/notifications/^notifications/(?P<pk>[^/.]+)/read\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | post |
 | `api/django/notifications/^notifications/(?P<pk>[^/.]+)/reporter/$` | NotificationViewSet | IsAnyRole | post |
@@ -2791,40 +2791,40 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/notifications/^notifications/(?P<pk>[^/.]+)/terminer\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | post |
 | `api/django/notifications/^notifications/(?P<pk>[^/.]+)/unread/$` | NotificationViewSet | IsAnyRole | post |
 | `api/django/notifications/^notifications/(?P<pk>[^/.]+)/unread\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | post |
-| `api/django/notifications/^notifications/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get, head |
+| `api/django/notifications/^notifications/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get |
 | `api/django/notifications/^notifications/choix-de-report/$` | NotificationViewSet | IsAnyRole | get |
 | `api/django/notifications/^notifications/choix-de-report\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get |
 | `api/django/notifications/^notifications/encore-dues/$` | NotificationViewSet | IsAnyRole | post |
 | `api/django/notifications/^notifications/encore-dues\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | post |
 | `api/django/notifications/^notifications/read-all/$` | NotificationViewSet | IsAnyRole | post |
 | `api/django/notifications/^notifications/read-all\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | post |
-| `api/django/notifications/^notifications/unread-count/$` | NotificationViewSet | IsAnyRole | get, head |
-| `api/django/notifications/^notifications/unread-count\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get, head |
+| `api/django/notifications/^notifications/unread-count/$` | NotificationViewSet | IsAnyRole | get |
+| `api/django/notifications/^notifications/unread-count\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get |
 | `api/django/notifications/^notifications/vues/$` | NotificationViewSet | IsAnyRole | post |
 | `api/django/notifications/^notifications/vues\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | post |
-| `api/django/notifications/^notifications\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get, head |
-| `api/django/notifications/^preferences/$` | NotificationPreferenceViewSet | IsAnyRole | get, head |
+| `api/django/notifications/^notifications\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get |
+| `api/django/notifications/^preferences/$` | NotificationPreferenceViewSet | IsAnyRole | get |
 | `api/django/notifications/^preferences/(?P<pk>[^/.]+)/$` | NotificationPreferenceViewSet | IsAnyRole | patch, put |
 | `api/django/notifications/^preferences/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | NotificationPreferenceViewSet | IsAnyRole | patch, put |
 | `api/django/notifications/^preferences/lot/$` | NotificationPreferenceViewSet | IsAnyRole | post |
 | `api/django/notifications/^preferences/lot\.(?P<format>[a-z0-9]+)/?$` | NotificationPreferenceViewSet | IsAnyRole | post |
-| `api/django/notifications/^preferences\.(?P<format>[a-z0-9]+)/?$` | NotificationPreferenceViewSet | IsAnyRole | get, head |
-| `api/django/notifications/^routing-rules/$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/notifications/^routing-rules/(?P<pk>[^/.]+)/$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/django/notifications/^routing-rules/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/django/notifications/^routing-rules\.(?P<format>[a-z0-9]+)/?$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/notifications/^whatsapp-templates/$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | get, head, post |
+| `api/django/notifications/^preferences\.(?P<format>[a-z0-9]+)/?$` | NotificationPreferenceViewSet | IsAnyRole | get |
+| `api/django/notifications/^routing-rules/$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/notifications/^routing-rules/(?P<pk>[^/.]+)/$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/django/notifications/^routing-rules/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/django/notifications/^routing-rules\.(?P<format>[a-z0-9]+)/?$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/notifications/^whatsapp-templates/$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | get, post |
 | `api/django/notifications/^whatsapp-templates/(?P<pk>[^/.]+)/$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/django/notifications/^whatsapp-templates/(?P<pk>[^/.]+)/decision/$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | post |
 | `api/django/notifications/^whatsapp-templates/(?P<pk>[^/.]+)/decision\.(?P<format>[a-z0-9]+)/?$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | post |
 | `api/django/notifications/^whatsapp-templates/(?P<pk>[^/.]+)/submit/$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | post |
 | `api/django/notifications/^whatsapp-templates/(?P<pk>[^/.]+)/submit\.(?P<format>[a-z0-9]+)/?$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | post |
 | `api/django/notifications/^whatsapp-templates/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | delete, get, patch, put |
-| `api/django/notifications/^whatsapp-templates\.(?P<format>[a-z0-9]+)/?$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/django/notifications/^working-hours/$` | WorkingHoursConfigViewSet | IsAnyRole | get, head |
+| `api/django/notifications/^whatsapp-templates\.(?P<format>[a-z0-9]+)/?$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | get, post |
+| `api/django/notifications/^working-hours/$` | WorkingHoursConfigViewSet | IsAnyRole | get |
 | `api/django/notifications/^working-hours/(?P<pk>[^/.]+)/$` | WorkingHoursConfigViewSet | IsAnyRole | patch, put |
 | `api/django/notifications/^working-hours/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | WorkingHoursConfigViewSet | IsAnyRole | patch, put |
-| `api/django/notifications/^working-hours\.(?P<format>[a-z0-9]+)/?$` | WorkingHoursConfigViewSet | IsAnyRole | get, head |
+| `api/django/notifications/^working-hours\.(?P<format>[a-z0-9]+)/?$` | WorkingHoursConfigViewSet | IsAnyRole | get |
 | `api/django/notifications/approbations-a-moi/` | approbations_a_moi | IsAnyRole | — |
 | `api/django/notifications/attention-summary/` | attention_summary | IsAnyRole | — |
 | `api/django/notifications/calendar/check/` | calendar_check | IsAnyRole | — |
@@ -3163,7 +3163,7 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/publicapi/docs/` | DocsView | HasPermissionOrLegacy_integrations_gerer, IsAdminOrResponsableTier | — |
 | `api/django/publicapi/monitoring/` | MonitoringView | HasPermissionOrLegacy_integrations_gerer, IsAdminOrResponsableTier | — |
 | `api/django/publicapi/ocr-to-crm/` | OcrToCrmView | HasPermissionOrLegacy_integrations_gerer, IsAdminOrResponsableTier | — |
-| `api/django/publicapi/plan/` | ApiUsagePlanView | IsAdminOrResponsableTier | — |
+| `api/django/publicapi/plan/` | ApiUsagePlanView | HasPermissionOrLegacy_integrations_gerer, IsAdminOrResponsableTier | — |
 | `api/django/publicapi/sandbox/try/` | SandboxTryView | HasPermissionOrLegacy_integrations_gerer, IsAdminOrResponsableTier | — |
 | `api/django/records/` | APIRootView | IsAuthenticatedInterne | — |
 | `api/django/records/<drf_format_suffix:format>` | APIRootView | IsAuthenticatedInterne | — |
@@ -3174,8 +3174,8 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/records/^activities/(?P<pk>[^/.]+)/snooze/$` | ActivityViewSet | IsAuthenticatedInterne | post |
 | `api/django/records/^activities/(?P<pk>[^/.]+)/snooze\.(?P<format>[a-z0-9]+)/?$` | ActivityViewSet | IsAuthenticatedInterne | post |
 | `api/django/records/^activities/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ActivityViewSet | IsAuthenticatedInterne | delete, get, patch, put |
-| `api/django/records/^activities/ma-file/$` | ActivityViewSet | IsAuthenticatedInterne | get, head |
-| `api/django/records/^activities/ma-file\.(?P<format>[a-z0-9]+)/?$` | ActivityViewSet | IsAuthenticatedInterne | get, head |
+| `api/django/records/^activities/ma-file/$` | ActivityViewSet | IsAuthenticatedInterne | get |
+| `api/django/records/^activities/ma-file\.(?P<format>[a-z0-9]+)/?$` | ActivityViewSet | IsAuthenticatedInterne | get |
 | `api/django/records/^activities/mine/$` | ActivityViewSet | IsAuthenticatedInterne | get |
 | `api/django/records/^activities/mine\.(?P<format>[a-z0-9]+)/?$` | ActivityViewSet | IsAuthenticatedInterne | get |
 | `api/django/records/^activities/snooze-approbation/$` | ActivityViewSet | IsAuthenticatedInterne | post |
@@ -3207,10 +3207,10 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/records/^tagged-items/(?P<pk>[^/.]+)/$` | TaggedItemViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/django/records/^tagged-items/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | TaggedItemViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/django/records/^tagged-items\.(?P<format>[a-z0-9]+)/?$` | TaggedItemViewSet | IsAuthenticatedInterne | get, post |
-| `api/django/records/^tags/$` | TagViewSet | IsAuthenticatedInterne | get, head, post |
+| `api/django/records/^tags/$` | TagViewSet | IsAuthenticatedInterne | get, post |
 | `api/django/records/^tags/(?P<pk>[^/.]+)/$` | TagViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/django/records/^tags/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | TagViewSet | IsAuthenticatedInterne | delete, get, patch, put |
-| `api/django/records/^tags\.(?P<format>[a-z0-9]+)/?$` | TagViewSet | IsAuthenticatedInterne | get, head, post |
+| `api/django/records/^tags\.(?P<format>[a-z0-9]+)/?$` | TagViewSet | IsAuthenticatedInterne | get, post |
 | `api/django/records/attachments-count/` | attachments_count | IsAnyRole | — |
 | `api/django/records/attachments/all/` | attachments_all | IsAnyRole | — |
 | `api/django/register/` | RegisterView | IsAdminRole | — |
@@ -3437,7 +3437,7 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/sav/^sla-settings/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | SavSlaSettingsViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/sav/^sla-settings\.(?P<format>[a-z0-9]+)/?$` | SavSlaSettingsViewSet | ScopedPermission | get, post |
 | `api/django/sav/^tickets/$` | TicketViewSet | ScopedPermission | get, post |
-| `api/django/sav/^tickets/(?P<pk>[^/.]+)/$` | TicketViewSet | ScopedPermission | delete, get, head, patch, put |
+| `api/django/sav/^tickets/(?P<pk>[^/.]+)/$` | TicketViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/sav/^tickets/(?P<pk>[^/.]+)/activites/$` | TicketViewSet | ScopedPermission | get, post |
 | `api/django/sav/^tickets/(?P<pk>[^/.]+)/activites/(?P<activite_id>[^/.]+)/cocher/$` | TicketViewSet | ScopedPermission | post |
 | `api/django/sav/^tickets/(?P<pk>[^/.]+)/activites/(?P<activite_id>[^/.]+)/cocher\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | post |
@@ -3518,7 +3518,7 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/sav/^tickets/(?P<pk>[^/.]+)/triage-ia\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | get |
 | `api/django/sav/^tickets/(?P<pk>[^/.]+)/worksheet/$` | TicketViewSet | ScopedPermission | get, patch, post |
 | `api/django/sav/^tickets/(?P<pk>[^/.]+)/worksheet\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | get, patch, post |
-| `api/django/sav/^tickets/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | delete, get, head, patch, put |
+| `api/django/sav/^tickets/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/sav/^tickets/actions-groupees/$` | TicketViewSet | ScopedPermission | post |
 | `api/django/sav/^tickets/actions-groupees\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | post |
 | `api/django/sav/^tickets\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | get, post |
@@ -3857,10 +3857,10 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/stock/^lots-entrepot/fefo/$` | LotEntrepotViewSet | IsAuthenticatedInterne | get |
 | `api/django/stock/^lots-entrepot/fefo\.(?P<format>[a-z0-9]+)/?$` | LotEntrepotViewSet | IsAuthenticatedInterne | get |
 | `api/django/stock/^lots-entrepot\.(?P<format>[a-z0-9]+)/?$` | LotEntrepotViewSet | IsAuthenticatedInterne | get |
-| `api/django/stock/^marques/$` | MarqueViewSet | ScopedPermission | get, head, post |
-| `api/django/stock/^marques/(?P<pk>[^/.]+)/$` | MarqueViewSet | ScopedPermission | delete, get, head, patch, put |
-| `api/django/stock/^marques/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | MarqueViewSet | ScopedPermission | delete, get, head, patch, put |
-| `api/django/stock/^marques\.(?P<format>[a-z0-9]+)/?$` | MarqueViewSet | ScopedPermission | get, head, post |
+| `api/django/stock/^marques/$` | MarqueViewSet | ScopedPermission | get, post |
+| `api/django/stock/^marques/(?P<pk>[^/.]+)/$` | MarqueViewSet | ScopedPermission | delete, get, patch, put |
+| `api/django/stock/^marques/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | MarqueViewSet | ScopedPermission | delete, get, patch, put |
+| `api/django/stock/^marques\.(?P<format>[a-z0-9]+)/?$` | MarqueViewSet | ScopedPermission | get, post |
 | `api/django/stock/^modeles-bcf/$` | ModeleBonCommandeFournisseurViewSet | ScopedPermission | get, post |
 | `api/django/stock/^modeles-bcf/(?P<pk>[^/.]+)/$` | ModeleBonCommandeFournisseurViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/stock/^modeles-bcf/(?P<pk>[^/.]+)/generer/$` | ModeleBonCommandeFournisseurViewSet | ScopedPermission | post |
@@ -4085,12 +4085,12 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/stock/^retours-fournisseur/(?P<pk>[^/.]+)/valider\.(?P<format>[a-z0-9]+)/?$` | RetourFournisseurViewSet | ScopedPermission | post |
 | `api/django/stock/^retours-fournisseur/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | RetourFournisseurViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/stock/^retours-fournisseur\.(?P<format>[a-z0-9]+)/?$` | RetourFournisseurViewSet | ScopedPermission | get, post |
-| `api/django/stock/^revalorisations-stock/$` | RevalorisationStockViewSet | IsAdminRole | get, head, post |
+| `api/django/stock/^revalorisations-stock/$` | RevalorisationStockViewSet | IsAdminRole | get, post |
 | `api/django/stock/^revalorisations-stock/(?P<pk>[^/.]+)/$` | RevalorisationStockViewSet | IsAdminRole | delete, get, patch, put |
 | `api/django/stock/^revalorisations-stock/(?P<pk>[^/.]+)/valider/$` | RevalorisationStockViewSet | IsAdminRole | post |
 | `api/django/stock/^revalorisations-stock/(?P<pk>[^/.]+)/valider\.(?P<format>[a-z0-9]+)/?$` | RevalorisationStockViewSet | IsAdminRole | post |
 | `api/django/stock/^revalorisations-stock/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | RevalorisationStockViewSet | IsAdminRole | delete, get, patch, put |
-| `api/django/stock/^revalorisations-stock\.(?P<format>[a-z0-9]+)/?$` | RevalorisationStockViewSet | IsAdminRole | get, head, post |
+| `api/django/stock/^revalorisations-stock\.(?P<format>[a-z0-9]+)/?$` | RevalorisationStockViewSet | IsAdminRole | get, post |
 | `api/django/stock/^seuils-reappro-casier/$` | SeuilReapproCasierViewSet | ScopedPermission | get, post |
 | `api/django/stock/^seuils-reappro-casier/(?P<pk>[^/.]+)/$` | SeuilReapproCasierViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/stock/^seuils-reappro-casier/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | SeuilReapproCasierViewSet | ScopedPermission | delete, get, patch, put |
@@ -4304,28 +4304,28 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/django/trash/^corbeille\.(?P<format>[a-z0-9]+)/?$` | CorbeilleViewSet | ScopedPermission | get, post |
 | `api/django/uxviews/` | APIRootView | IsAuthenticatedInterne | — |
 | `api/django/uxviews/<drf_format_suffix:format>` | APIRootView | IsAuthenticatedInterne | — |
-| `api/django/uxviews/^favoris/$` | FavoriUtilisateurViewSet | ScopedPermission | get, head, post |
-| `api/django/uxviews/^favoris/(?P<pk>[^/.]+)/$` | FavoriUtilisateurViewSet | ScopedPermission | delete, get, head, patch, put |
+| `api/django/uxviews/^favoris/$` | FavoriUtilisateurViewSet | ScopedPermission | get, post |
+| `api/django/uxviews/^favoris/(?P<pk>[^/.]+)/$` | FavoriUtilisateurViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/uxviews/^favoris/(?P<pk>[^/.]+)/reordonner/$` | FavoriUtilisateurViewSet | ScopedPermission | post |
 | `api/django/uxviews/^favoris/(?P<pk>[^/.]+)/reordonner\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | post |
-| `api/django/uxviews/^favoris/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | delete, get, head, patch, put |
-| `api/django/uxviews/^favoris/export-csv/$` | FavoriUtilisateurViewSet | ScopedPermission | get, head |
-| `api/django/uxviews/^favoris/export-csv\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | get, head |
+| `api/django/uxviews/^favoris/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | delete, get, patch, put |
+| `api/django/uxviews/^favoris/export-csv/$` | FavoriUtilisateurViewSet | ScopedPermission | get |
+| `api/django/uxviews/^favoris/export-csv\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | get |
 | `api/django/uxviews/^favoris/importer/$` | FavoriUtilisateurViewSet | ScopedPermission | post |
 | `api/django/uxviews/^favoris/importer\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | post |
-| `api/django/uxviews/^favoris\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | get, head, post |
-| `api/django/uxviews/^saved-views/$` | SavedViewViewSet | ScopedPermission | get, head, post |
-| `api/django/uxviews/^saved-views/(?P<pk>[^/.]+)/$` | SavedViewViewSet | ScopedPermission | delete, get, head, patch, put |
+| `api/django/uxviews/^favoris\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | get, post |
+| `api/django/uxviews/^saved-views/$` | SavedViewViewSet | ScopedPermission | get, post |
+| `api/django/uxviews/^saved-views/(?P<pk>[^/.]+)/$` | SavedViewViewSet | ScopedPermission | delete, get, patch, put |
 | `api/django/uxviews/^saved-views/(?P<pk>[^/.]+)/definir-par-defaut-role/$` | SavedViewViewSet | ScopedPermission | post |
 | `api/django/uxviews/^saved-views/(?P<pk>[^/.]+)/definir-par-defaut-role\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | post |
-| `api/django/uxviews/^saved-views/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | delete, get, head, patch, put |
-| `api/django/uxviews/^saved-views/export-xlsx/$` | SavedViewViewSet | ScopedPermission | get, head |
-| `api/django/uxviews/^saved-views/export-xlsx\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | get, head |
+| `api/django/uxviews/^saved-views/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | delete, get, patch, put |
+| `api/django/uxviews/^saved-views/export-xlsx/$` | SavedViewViewSet | ScopedPermission | get |
+| `api/django/uxviews/^saved-views/export-xlsx\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | get |
 | `api/django/uxviews/^saved-views/importer/$` | SavedViewViewSet | ScopedPermission | post |
 | `api/django/uxviews/^saved-views/importer\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | post |
-| `api/django/uxviews/^saved-views/toutes-company/$` | SavedViewViewSet | ScopedPermission | get, head |
-| `api/django/uxviews/^saved-views/toutes-company\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | get, head |
-| `api/django/uxviews/^saved-views\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | get, head, post |
+| `api/django/uxviews/^saved-views/toutes-company/$` | SavedViewViewSet | ScopedPermission | get |
+| `api/django/uxviews/^saved-views/toutes-company\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | get |
+| `api/django/uxviews/^saved-views\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | get, post |
 | `api/django/uxviews/parametres/` | UxParametresView | IsAuthenticatedInterne | — |
 | `api/django/ventes/` | APIRootView | IsAuthenticatedInterne | — |
 | `api/django/ventes/<drf_format_suffix:format>` | APIRootView | IsAuthenticatedInterne | — |
@@ -5473,16 +5473,16 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/auth/token/refresh/` | CookieTokenRefreshView | AllowAny | — |
 | `api/v1/automation/` | APIRootView | IsAuthenticatedInterne | — |
 | `api/v1/automation/<drf_format_suffix:format>` | APIRootView | IsAuthenticatedInterne | — |
-| `api/v1/automation/^approval-delegations/$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/automation/^approval-delegations/(?P<pk>[^/.]+)/$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/v1/automation/^approval-delegations/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/v1/automation/^approval-delegations\.(?P<format>[a-z0-9]+)/?$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/automation/^approval-request-types/$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/automation/^approval-request-types/(?P<pk>[^/.]+)/$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/v1/automation/^approval-request-types/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/v1/automation/^approval-request-types\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/automation/^approval-requests/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/automation/^approval-requests/(?P<pk>[^/.]+)/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
+| `api/v1/automation/^approval-delegations/$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/automation/^approval-delegations/(?P<pk>[^/.]+)/$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/v1/automation/^approval-delegations/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/v1/automation/^approval-delegations\.(?P<format>[a-z0-9]+)/?$` | ApprovalDelegationViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/automation/^approval-request-types/$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/automation/^approval-request-types/(?P<pk>[^/.]+)/$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/v1/automation/^approval-request-types/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/v1/automation/^approval-request-types\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestTypeViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/automation/^approval-requests/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/automation/^approval-requests/(?P<pk>[^/.]+)/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/v1/automation/^approval-requests/(?P<pk>[^/.]+)/approve/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | post |
 | `api/v1/automation/^approval-requests/(?P<pk>[^/.]+)/approve\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | post |
 | `api/v1/automation/^approval-requests/(?P<pk>[^/.]+)/demande-info/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | post |
@@ -5491,43 +5491,43 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/automation/^approval-requests/(?P<pk>[^/.]+)/reject\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | post |
 | `api/v1/automation/^approval-requests/(?P<pk>[^/.]+)/resoumettre/$` | ApprovalRequestViewSet | IsAuthenticatedInterne | post |
 | `api/v1/automation/^approval-requests/(?P<pk>[^/.]+)/resoumettre\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | post |
-| `api/v1/automation/^approval-requests/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/v1/automation/^approval-requests\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/automation/^approvals/$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | get |
-| `api/v1/automation/^approvals/(?P<pk>[^/.]+)/$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | get |
-| `api/v1/automation/^approvals/(?P<pk>[^/.]+)/approve/$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | post |
-| `api/v1/automation/^approvals/(?P<pk>[^/.]+)/approve\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | post |
-| `api/v1/automation/^approvals/(?P<pk>[^/.]+)/reject/$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | post |
-| `api/v1/automation/^approvals/(?P<pk>[^/.]+)/reject\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | post |
-| `api/v1/automation/^approvals/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | get |
-| `api/v1/automation/^approvals\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAdminOrResponsableTier | get |
-| `api/v1/automation/^incoming-webhooks/$` | IncomingWebhookTriggerViewSet | IsAdminRole | get, head, post |
-| `api/v1/automation/^incoming-webhooks/(?P<pk>[^/.]+)/$` | IncomingWebhookTriggerViewSet | IsAdminRole | delete, get, head, patch, put |
+| `api/v1/automation/^approval-requests/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/v1/automation/^approval-requests\.(?P<format>[a-z0-9]+)/?$` | ApprovalRequestViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/automation/^approvals/$` | AutomationApprovalViewSet | IsAuthenticatedInterne | get |
+| `api/v1/automation/^approvals/(?P<pk>[^/.]+)/$` | AutomationApprovalViewSet | IsAuthenticatedInterne | get |
+| `api/v1/automation/^approvals/(?P<pk>[^/.]+)/approve/$` | AutomationApprovalViewSet | IsAuthenticatedInterne | post |
+| `api/v1/automation/^approvals/(?P<pk>[^/.]+)/approve\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAuthenticatedInterne | post |
+| `api/v1/automation/^approvals/(?P<pk>[^/.]+)/reject/$` | AutomationApprovalViewSet | IsAuthenticatedInterne | post |
+| `api/v1/automation/^approvals/(?P<pk>[^/.]+)/reject\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAuthenticatedInterne | post |
+| `api/v1/automation/^approvals/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAuthenticatedInterne | get |
+| `api/v1/automation/^approvals\.(?P<format>[a-z0-9]+)/?$` | AutomationApprovalViewSet | IsAuthenticatedInterne | get |
+| `api/v1/automation/^incoming-webhooks/$` | IncomingWebhookTriggerViewSet | IsAdminRole | get, post |
+| `api/v1/automation/^incoming-webhooks/(?P<pk>[^/.]+)/$` | IncomingWebhookTriggerViewSet | IsAdminRole | delete, get, patch, put |
 | `api/v1/automation/^incoming-webhooks/(?P<pk>[^/.]+)/rotate/$` | IncomingWebhookTriggerViewSet | IsAdminRole | post |
 | `api/v1/automation/^incoming-webhooks/(?P<pk>[^/.]+)/rotate\.(?P<format>[a-z0-9]+)/?$` | IncomingWebhookTriggerViewSet | IsAdminRole | post |
-| `api/v1/automation/^incoming-webhooks/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | IncomingWebhookTriggerViewSet | IsAdminRole | delete, get, head, patch, put |
-| `api/v1/automation/^incoming-webhooks\.(?P<format>[a-z0-9]+)/?$` | IncomingWebhookTriggerViewSet | IsAdminRole | get, head, post |
-| `api/v1/automation/^rule-versions/$` | AutomationRuleVersionViewSet | IsAdminRole | get, head |
-| `api/v1/automation/^rule-versions/(?P<pk>[^/.]+)/$` | AutomationRuleVersionViewSet | IsAdminRole | get, head |
+| `api/v1/automation/^incoming-webhooks/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | IncomingWebhookTriggerViewSet | IsAdminRole | delete, get, patch, put |
+| `api/v1/automation/^incoming-webhooks\.(?P<format>[a-z0-9]+)/?$` | IncomingWebhookTriggerViewSet | IsAdminRole | get, post |
+| `api/v1/automation/^rule-versions/$` | AutomationRuleVersionViewSet | IsAdminRole | get |
+| `api/v1/automation/^rule-versions/(?P<pk>[^/.]+)/$` | AutomationRuleVersionViewSet | IsAdminRole | get |
 | `api/v1/automation/^rule-versions/(?P<pk>[^/.]+)/restaurer/$` | AutomationRuleVersionViewSet | IsAdminRole | post |
 | `api/v1/automation/^rule-versions/(?P<pk>[^/.]+)/restaurer\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleVersionViewSet | IsAdminRole | post |
-| `api/v1/automation/^rule-versions/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleVersionViewSet | IsAdminRole | get, head |
-| `api/v1/automation/^rule-versions\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleVersionViewSet | IsAdminRole | get, head |
-| `api/v1/automation/^rules/$` | AutomationRuleViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/automation/^rules/(?P<pk>[^/.]+)/$` | AutomationRuleViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
+| `api/v1/automation/^rule-versions/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleVersionViewSet | IsAdminRole | get |
+| `api/v1/automation/^rule-versions\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleVersionViewSet | IsAdminRole | get |
+| `api/v1/automation/^rules/$` | AutomationRuleViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/automation/^rules/(?P<pk>[^/.]+)/$` | AutomationRuleViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/v1/automation/^rules/(?P<pk>[^/.]+)/simuler/$` | AutomationRuleViewSet | IsAuthenticatedInterne | post |
 | `api/v1/automation/^rules/(?P<pk>[^/.]+)/simuler\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleViewSet | IsAuthenticatedInterne | post |
 | `api/v1/automation/^rules/(?P<pk>[^/.]+)/toggle/$` | AutomationRuleViewSet | IsAuthenticatedInterne | post |
 | `api/v1/automation/^rules/(?P<pk>[^/.]+)/toggle\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleViewSet | IsAuthenticatedInterne | post |
-| `api/v1/automation/^rules/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/v1/automation/^rules\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/automation/^runs/$` | AutomationRunViewSet | IsAdminOrResponsableTier | get, head |
+| `api/v1/automation/^rules/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/v1/automation/^rules\.(?P<format>[a-z0-9]+)/?$` | AutomationRuleViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/automation/^runs/$` | AutomationRunViewSet | IsAdminOrResponsableTier | get |
 | `api/v1/automation/^runs/(?P<pk>[^/.]+)/$` | AutomationRunViewSet | IsAdminOrResponsableTier | get |
 | `api/v1/automation/^runs/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AutomationRunViewSet | IsAdminOrResponsableTier | get |
-| `api/v1/automation/^runs\.(?P<format>[a-z0-9]+)/?$` | AutomationRunViewSet | IsAdminOrResponsableTier | get, head |
+| `api/v1/automation/^runs\.(?P<format>[a-z0-9]+)/?$` | AutomationRunViewSet | IsAdminOrResponsableTier | get |
 | `api/v1/automation/modeles-catalogue/` | modeles_catalogue | IsAnyRole | — |
 | `api/v1/automation/modeles-catalogue/installer/<slug:code>/` | installer_modele_catalogue | IsAdminRole | — |
-| `api/v1/automation/templates/` | automation_templates | IsAnyRole | — |
+| `api/v1/automation/templates/` | automation_templates | IsAdminOrResponsableTier | — |
 | `api/v1/calepinage/^calepinages/$` | CalepinageViewSet | ScopedPermission | get, post |
 | `api/v1/calepinage/^calepinages/(?P<pk>[^/.]+)/$` | CalepinageViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/calepinage/^calepinages/(?P<pk>[^/.]+)/apercu-devis/$` | CalepinageViewSet | ScopedPermission | get |
@@ -5667,7 +5667,7 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/calepinage/^calepinages/profil-depart/$` | CalepinageViewSet | ScopedPermission | delete, get, post |
 | `api/v1/calepinage/^calepinages/systemes-fixation/$` | CalepinageViewSet | ScopedPermission | get, post |
 | `api/v1/calepinage/^calepinages/systemes-fixation/(?P<systeme_id>[0-9]+)/$` | CalepinageViewSet | ScopedPermission | delete, get, patch |
-| `api/v1/calepinage/^gabarits-dossiers/$` | GabaritDossierViewSet | PeutGererCalepinage | get, head, post |
+| `api/v1/calepinage/^gabarits-dossiers/$` | GabaritDossierViewSet | PeutGererCalepinage | get, post |
 | `api/v1/calepinage/^gabarits-dossiers/(?P<pk>[^/.]+)/$` | GabaritDossierViewSet | PeutGererCalepinage | delete, get, patch, put |
 | `api/v1/calepinage/moteur/calculer/` | MoteurCalculerView | ScopedPermission | — |
 | `api/v1/calepinage/moteur/pose/` | MoteurPoseView | ScopedPermission | — |
@@ -5827,8 +5827,8 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/core/^scheduled-exports\.(?P<format>[a-z0-9]+)/?$` | ScheduledExportViewSet | IsAdminOrResponsableTier | get, post |
 | `api/v1/core/^status/$` | SystemStatusViewSet | IsAuthenticated | get |
 | `api/v1/core/^status\.(?P<format>[a-z0-9]+)/?$` | SystemStatusViewSet | IsAuthenticated | get |
-| `api/v1/core/^theme/courant/$` | TenantThemeViewSet | IsAuthenticatedInterne | get, head, patch, put |
-| `api/v1/core/^theme/courant\.(?P<format>[a-z0-9]+)/?$` | TenantThemeViewSet | IsAuthenticatedInterne | get, head, patch, put |
+| `api/v1/core/^theme/courant/$` | TenantThemeViewSet | IsAuthenticatedInterne | get, patch, put |
+| `api/v1/core/^theme/courant\.(?P<format>[a-z0-9]+)/?$` | TenantThemeViewSet | IsAuthenticatedInterne | get, patch, put |
 | `api/v1/core/^ui-boutons/$` | UiActionBoutonViewSet | ScopedPermission | get, post |
 | `api/v1/core/^ui-boutons/(?P<pk>[^/.]+)/$` | UiActionBoutonViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/core/^ui-boutons/(?P<pk>[^/.]+)/declencher/$` | UiActionBoutonViewSet | ScopedPermission | post |
@@ -5988,7 +5988,7 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/crm/^forecast-entries/(?P<pk>[^/.]+)/$` | ForecastEntryViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/crm/^forecast-entries/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ForecastEntryViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/crm/^forecast-entries\.(?P<format>[a-z0-9]+)/?$` | ForecastEntryViewSet | ScopedPermission | get, post |
-| `api/v1/crm/^leads/$` | LeadViewSet | ScopedPermission | get, head, post |
+| `api/v1/crm/^leads/$` | LeadViewSet | ScopedPermission | get, post |
 | `api/v1/crm/^leads/(?P<pk>[^/.]+)/$` | LeadViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/crm/^leads/(?P<pk>[^/.]+)/activites/(?P<activite_id>[^/.]+)/desepingler/$` | LeadViewSet | ScopedPermission | post |
 | `api/v1/crm/^leads/(?P<pk>[^/.]+)/activites/(?P<activite_id>[^/.]+)/desepingler\.(?P<format>[a-z0-9]+)/?$` | LeadViewSet | ScopedPermission | post |
@@ -6093,7 +6093,7 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/crm/^leads/sla-breach\.(?P<format>[a-z0-9]+)/?$` | LeadViewSet | ScopedPermission | get |
 | `api/v1/crm/^leads/ville-statut/$` | LeadViewSet | ScopedPermission | post |
 | `api/v1/crm/^leads/ville-statut\.(?P<format>[a-z0-9]+)/?$` | LeadViewSet | ScopedPermission | post |
-| `api/v1/crm/^leads\.(?P<format>[a-z0-9]+)/?$` | LeadViewSet | ScopedPermission | get, head, post |
+| `api/v1/crm/^leads\.(?P<format>[a-z0-9]+)/?$` | LeadViewSet | ScopedPermission | get, post |
 | `api/v1/crm/^message-templates/$` | MessageTemplateViewSet | ScopedPermission | get, post |
 | `api/v1/crm/^message-templates/(?P<pk>[^/.]+)/$` | MessageTemplateViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/crm/^message-templates/(?P<pk>[^/.]+)/render/$` | MessageTemplateViewSet | ScopedPermission | post |
@@ -6668,12 +6668,12 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/ged/^journal-acces/(?P<pk>[^/.]+)/$` | JournalAccesViewSet | IsAuthenticatedInterne | get |
 | `api/v1/ged/^journal-acces/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | JournalAccesViewSet | IsAuthenticatedInterne | get |
 | `api/v1/ged/^journal-acces\.(?P<format>[a-z0-9]+)/?$` | JournalAccesViewSet | IsAuthenticatedInterne | get |
-| `api/v1/ged/^legal-holds/$` | LegalHoldViewSet | IsAuthenticatedInterne | get, head, post |
+| `api/v1/ged/^legal-holds/$` | LegalHoldViewSet | IsAuthenticatedInterne | get, post |
 | `api/v1/ged/^legal-holds/(?P<pk>[^/.]+)/$` | LegalHoldViewSet | IsAuthenticatedInterne | get |
 | `api/v1/ged/^legal-holds/(?P<pk>[^/.]+)/lever/$` | LegalHoldViewSet | IsAuthenticatedInterne | post |
 | `api/v1/ged/^legal-holds/(?P<pk>[^/.]+)/lever\.(?P<format>[a-z0-9]+)/?$` | LegalHoldViewSet | IsAuthenticatedInterne | post |
 | `api/v1/ged/^legal-holds/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | LegalHoldViewSet | IsAuthenticatedInterne | get |
-| `api/v1/ged/^legal-holds\.(?P<format>[a-z0-9]+)/?$` | LegalHoldViewSet | IsAuthenticatedInterne | get, head, post |
+| `api/v1/ged/^legal-holds\.(?P<format>[a-z0-9]+)/?$` | LegalHoldViewSet | IsAuthenticatedInterne | get, post |
 | `api/v1/ged/^liens/$` | DocumentLienViewSet | IsAuthenticatedInterne | get, post |
 | `api/v1/ged/^liens/(?P<pk>[^/.]+)/$` | DocumentLienViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/v1/ged/^liens/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | DocumentLienViewSet | IsAuthenticatedInterne | delete, get, patch, put |
@@ -6807,14 +6807,14 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/identity/^providers/(?P<pk>[^/.]+)/$` | IdentityProviderViewSet | IsAdminRole | delete, get, patch, put |
 | `api/v1/identity/^providers/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | IdentityProviderViewSet | IsAdminRole | delete, get, patch, put |
 | `api/v1/identity/^providers\.(?P<format>[a-z0-9]+)/?$` | IdentityProviderViewSet | IsAdminRole | get, post |
-| `api/v1/identity/^service-accounts/$` | ServiceAccountViewSet | IsAdminRole | get, head, post |
+| `api/v1/identity/^service-accounts/$` | ServiceAccountViewSet | IsAdminRole | get, post |
 | `api/v1/identity/^service-accounts/(?P<pk>[^/.]+)/$` | ServiceAccountViewSet | IsAdminRole | delete, get, patch, put |
 | `api/v1/identity/^service-accounts/(?P<pk>[^/.]+)/revoke/$` | ServiceAccountViewSet | IsAdminRole | post |
 | `api/v1/identity/^service-accounts/(?P<pk>[^/.]+)/revoke\.(?P<format>[a-z0-9]+)/?$` | ServiceAccountViewSet | IsAdminRole | post |
 | `api/v1/identity/^service-accounts/(?P<pk>[^/.]+)/rotate/$` | ServiceAccountViewSet | IsAdminRole | post |
 | `api/v1/identity/^service-accounts/(?P<pk>[^/.]+)/rotate\.(?P<format>[a-z0-9]+)/?$` | ServiceAccountViewSet | IsAdminRole | post |
 | `api/v1/identity/^service-accounts/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ServiceAccountViewSet | IsAdminRole | delete, get, patch, put |
-| `api/v1/identity/^service-accounts\.(?P<format>[a-z0-9]+)/?$` | ServiceAccountViewSet | IsAdminRole | get, head, post |
+| `api/v1/identity/^service-accounts\.(?P<format>[a-z0-9]+)/?$` | ServiceAccountViewSet | IsAdminRole | get, post |
 | `api/v1/identity/^trusted-devices/$` | TrustedDeviceViewSet | IsAuthenticated | get |
 | `api/v1/identity/^trusted-devices/(?P<pk>[^/.]+)/$` | TrustedDeviceViewSet | IsAuthenticated | delete |
 | `api/v1/identity/^trusted-devices/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | TrustedDeviceViewSet | IsAuthenticated | delete |
@@ -7662,30 +7662,30 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/monitoring/^warranties\.(?P<format>[a-z0-9]+)/?$` | ProductionWarrantyViewSet | IsAuthenticatedInterne | get, post |
 | `api/v1/notifications/` | APIRootView | IsAuthenticatedInterne | — |
 | `api/v1/notifications/<drf_format_suffix:format>` | APIRootView | IsAuthenticatedInterne | — |
-| `api/v1/notifications/^annonces/$` | AnnonceViewSet | IsAuthenticatedInterne | get, head, post |
+| `api/v1/notifications/^annonces/$` | AnnonceViewSet | IsAuthenticatedInterne | get, post |
 | `api/v1/notifications/^annonces/(?P<pk>[^/.]+)/$` | AnnonceViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/v1/notifications/^annonces/(?P<pk>[^/.]+)/accuser-lecture/$` | AnnonceViewSet | IsAuthenticatedInterne | post |
 | `api/v1/notifications/^annonces/(?P<pk>[^/.]+)/accuser-lecture\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | post |
-| `api/v1/notifications/^annonces/(?P<pk>[^/.]+)/conformite/$` | AnnonceViewSet | IsAuthenticatedInterne | get, head |
-| `api/v1/notifications/^annonces/(?P<pk>[^/.]+)/conformite\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | get, head |
+| `api/v1/notifications/^annonces/(?P<pk>[^/.]+)/conformite/$` | AnnonceViewSet | IsAuthenticatedInterne | get |
+| `api/v1/notifications/^annonces/(?P<pk>[^/.]+)/conformite\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | get |
 | `api/v1/notifications/^annonces/(?P<pk>[^/.]+)/publier/$` | AnnonceViewSet | IsAuthenticatedInterne | post |
 | `api/v1/notifications/^annonces/(?P<pk>[^/.]+)/publier\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | post |
 | `api/v1/notifications/^annonces/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | delete, get, patch, put |
-| `api/v1/notifications/^annonces\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/notifications/^holidays/$` | HolidayViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/notifications/^holidays/(?P<pk>[^/.]+)/$` | HolidayViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/v1/notifications/^holidays/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | HolidayViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/v1/notifications/^holidays\.(?P<format>[a-z0-9]+)/?$` | HolidayViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/notifications/^messages-accueil/$` | MessageAccueilViewSet | ScopedPermission | get, head, post |
-| `api/v1/notifications/^messages-accueil/(?P<pk>[^/.]+)/$` | MessageAccueilViewSet | ScopedPermission | delete, get, head, patch, put |
+| `api/v1/notifications/^annonces\.(?P<format>[a-z0-9]+)/?$` | AnnonceViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/notifications/^holidays/$` | HolidayViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/notifications/^holidays/(?P<pk>[^/.]+)/$` | HolidayViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/v1/notifications/^holidays/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | HolidayViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/v1/notifications/^holidays\.(?P<format>[a-z0-9]+)/?$` | HolidayViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/notifications/^messages-accueil/$` | MessageAccueilViewSet | ScopedPermission | get, post |
+| `api/v1/notifications/^messages-accueil/(?P<pk>[^/.]+)/$` | MessageAccueilViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/notifications/^messages-accueil/(?P<pk>[^/.]+)/lu/$` | MessageAccueilViewSet | ScopedPermission | post |
 | `api/v1/notifications/^messages-accueil/(?P<pk>[^/.]+)/lu\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | post |
-| `api/v1/notifications/^messages-accueil/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | delete, get, head, patch, put |
-| `api/v1/notifications/^messages-accueil/a-lire/$` | MessageAccueilViewSet | ScopedPermission | get, head |
-| `api/v1/notifications/^messages-accueil/a-lire\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | get, head |
-| `api/v1/notifications/^messages-accueil\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | get, head, post |
-| `api/v1/notifications/^notifications/$` | NotificationViewSet | IsAnyRole | get, head |
-| `api/v1/notifications/^notifications/(?P<pk>[^/.]+)/$` | NotificationViewSet | IsAnyRole | get, head |
+| `api/v1/notifications/^messages-accueil/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | delete, get, patch, put |
+| `api/v1/notifications/^messages-accueil/a-lire/$` | MessageAccueilViewSet | ScopedPermission | get |
+| `api/v1/notifications/^messages-accueil/a-lire\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | get |
+| `api/v1/notifications/^messages-accueil\.(?P<format>[a-z0-9]+)/?$` | MessageAccueilViewSet | ScopedPermission | get, post |
+| `api/v1/notifications/^notifications/$` | NotificationViewSet | IsAnyRole | get |
+| `api/v1/notifications/^notifications/(?P<pk>[^/.]+)/$` | NotificationViewSet | IsAnyRole | get |
 | `api/v1/notifications/^notifications/(?P<pk>[^/.]+)/read/$` | NotificationViewSet | IsAnyRole | post |
 | `api/v1/notifications/^notifications/(?P<pk>[^/.]+)/read\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | post |
 | `api/v1/notifications/^notifications/(?P<pk>[^/.]+)/reporter/$` | NotificationViewSet | IsAnyRole | post |
@@ -7696,40 +7696,40 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/notifications/^notifications/(?P<pk>[^/.]+)/terminer\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | post |
 | `api/v1/notifications/^notifications/(?P<pk>[^/.]+)/unread/$` | NotificationViewSet | IsAnyRole | post |
 | `api/v1/notifications/^notifications/(?P<pk>[^/.]+)/unread\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | post |
-| `api/v1/notifications/^notifications/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get, head |
+| `api/v1/notifications/^notifications/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get |
 | `api/v1/notifications/^notifications/choix-de-report/$` | NotificationViewSet | IsAnyRole | get |
 | `api/v1/notifications/^notifications/choix-de-report\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get |
 | `api/v1/notifications/^notifications/encore-dues/$` | NotificationViewSet | IsAnyRole | post |
 | `api/v1/notifications/^notifications/encore-dues\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | post |
 | `api/v1/notifications/^notifications/read-all/$` | NotificationViewSet | IsAnyRole | post |
 | `api/v1/notifications/^notifications/read-all\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | post |
-| `api/v1/notifications/^notifications/unread-count/$` | NotificationViewSet | IsAnyRole | get, head |
-| `api/v1/notifications/^notifications/unread-count\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get, head |
+| `api/v1/notifications/^notifications/unread-count/$` | NotificationViewSet | IsAnyRole | get |
+| `api/v1/notifications/^notifications/unread-count\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get |
 | `api/v1/notifications/^notifications/vues/$` | NotificationViewSet | IsAnyRole | post |
 | `api/v1/notifications/^notifications/vues\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | post |
-| `api/v1/notifications/^notifications\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get, head |
-| `api/v1/notifications/^preferences/$` | NotificationPreferenceViewSet | IsAnyRole | get, head |
+| `api/v1/notifications/^notifications\.(?P<format>[a-z0-9]+)/?$` | NotificationViewSet | IsAnyRole | get |
+| `api/v1/notifications/^preferences/$` | NotificationPreferenceViewSet | IsAnyRole | get |
 | `api/v1/notifications/^preferences/(?P<pk>[^/.]+)/$` | NotificationPreferenceViewSet | IsAnyRole | patch, put |
 | `api/v1/notifications/^preferences/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | NotificationPreferenceViewSet | IsAnyRole | patch, put |
 | `api/v1/notifications/^preferences/lot/$` | NotificationPreferenceViewSet | IsAnyRole | post |
 | `api/v1/notifications/^preferences/lot\.(?P<format>[a-z0-9]+)/?$` | NotificationPreferenceViewSet | IsAnyRole | post |
-| `api/v1/notifications/^preferences\.(?P<format>[a-z0-9]+)/?$` | NotificationPreferenceViewSet | IsAnyRole | get, head |
-| `api/v1/notifications/^routing-rules/$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/notifications/^routing-rules/(?P<pk>[^/.]+)/$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/v1/notifications/^routing-rules/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | delete, get, head, patch, put |
-| `api/v1/notifications/^routing-rules\.(?P<format>[a-z0-9]+)/?$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/notifications/^whatsapp-templates/$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | get, head, post |
+| `api/v1/notifications/^preferences\.(?P<format>[a-z0-9]+)/?$` | NotificationPreferenceViewSet | IsAnyRole | get |
+| `api/v1/notifications/^routing-rules/$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/notifications/^routing-rules/(?P<pk>[^/.]+)/$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/v1/notifications/^routing-rules/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | delete, get, patch, put |
+| `api/v1/notifications/^routing-rules\.(?P<format>[a-z0-9]+)/?$` | NotificationRoutingRuleViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/notifications/^whatsapp-templates/$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | get, post |
 | `api/v1/notifications/^whatsapp-templates/(?P<pk>[^/.]+)/$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/v1/notifications/^whatsapp-templates/(?P<pk>[^/.]+)/decision/$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | post |
 | `api/v1/notifications/^whatsapp-templates/(?P<pk>[^/.]+)/decision\.(?P<format>[a-z0-9]+)/?$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | post |
 | `api/v1/notifications/^whatsapp-templates/(?P<pk>[^/.]+)/submit/$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | post |
 | `api/v1/notifications/^whatsapp-templates/(?P<pk>[^/.]+)/submit\.(?P<format>[a-z0-9]+)/?$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | post |
 | `api/v1/notifications/^whatsapp-templates/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | delete, get, patch, put |
-| `api/v1/notifications/^whatsapp-templates\.(?P<format>[a-z0-9]+)/?$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | get, head, post |
-| `api/v1/notifications/^working-hours/$` | WorkingHoursConfigViewSet | IsAnyRole | get, head |
+| `api/v1/notifications/^whatsapp-templates\.(?P<format>[a-z0-9]+)/?$` | WhatsAppTemplateViewSet | IsAuthenticatedInterne | get, post |
+| `api/v1/notifications/^working-hours/$` | WorkingHoursConfigViewSet | IsAnyRole | get |
 | `api/v1/notifications/^working-hours/(?P<pk>[^/.]+)/$` | WorkingHoursConfigViewSet | IsAnyRole | patch, put |
 | `api/v1/notifications/^working-hours/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | WorkingHoursConfigViewSet | IsAnyRole | patch, put |
-| `api/v1/notifications/^working-hours\.(?P<format>[a-z0-9]+)/?$` | WorkingHoursConfigViewSet | IsAnyRole | get, head |
+| `api/v1/notifications/^working-hours\.(?P<format>[a-z0-9]+)/?$` | WorkingHoursConfigViewSet | IsAnyRole | get |
 | `api/v1/notifications/approbations-a-moi/` | approbations_a_moi | IsAnyRole | — |
 | `api/v1/notifications/attention-summary/` | attention_summary | IsAnyRole | — |
 | `api/v1/notifications/calendar/check/` | calendar_check | IsAnyRole | — |
@@ -8021,7 +8021,7 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/publicapi/docs/` | DocsView | HasPermissionOrLegacy_integrations_gerer, IsAdminOrResponsableTier | — |
 | `api/v1/publicapi/monitoring/` | MonitoringView | HasPermissionOrLegacy_integrations_gerer, IsAdminOrResponsableTier | — |
 | `api/v1/publicapi/ocr-to-crm/` | OcrToCrmView | HasPermissionOrLegacy_integrations_gerer, IsAdminOrResponsableTier | — |
-| `api/v1/publicapi/plan/` | ApiUsagePlanView | IsAdminOrResponsableTier | — |
+| `api/v1/publicapi/plan/` | ApiUsagePlanView | HasPermissionOrLegacy_integrations_gerer, IsAdminOrResponsableTier | — |
 | `api/v1/publicapi/sandbox/try/` | SandboxTryView | HasPermissionOrLegacy_integrations_gerer, IsAdminOrResponsableTier | — |
 | `api/v1/records/` | APIRootView | IsAuthenticatedInterne | — |
 | `api/v1/records/<drf_format_suffix:format>` | APIRootView | IsAuthenticatedInterne | — |
@@ -8032,8 +8032,8 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/records/^activities/(?P<pk>[^/.]+)/snooze/$` | ActivityViewSet | IsAuthenticatedInterne | post |
 | `api/v1/records/^activities/(?P<pk>[^/.]+)/snooze\.(?P<format>[a-z0-9]+)/?$` | ActivityViewSet | IsAuthenticatedInterne | post |
 | `api/v1/records/^activities/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | ActivityViewSet | IsAuthenticatedInterne | delete, get, patch, put |
-| `api/v1/records/^activities/ma-file/$` | ActivityViewSet | IsAuthenticatedInterne | get, head |
-| `api/v1/records/^activities/ma-file\.(?P<format>[a-z0-9]+)/?$` | ActivityViewSet | IsAuthenticatedInterne | get, head |
+| `api/v1/records/^activities/ma-file/$` | ActivityViewSet | IsAuthenticatedInterne | get |
+| `api/v1/records/^activities/ma-file\.(?P<format>[a-z0-9]+)/?$` | ActivityViewSet | IsAuthenticatedInterne | get |
 | `api/v1/records/^activities/mine/$` | ActivityViewSet | IsAuthenticatedInterne | get |
 | `api/v1/records/^activities/mine\.(?P<format>[a-z0-9]+)/?$` | ActivityViewSet | IsAuthenticatedInterne | get |
 | `api/v1/records/^activities/snooze-approbation/$` | ActivityViewSet | IsAuthenticatedInterne | post |
@@ -8065,10 +8065,10 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/records/^tagged-items/(?P<pk>[^/.]+)/$` | TaggedItemViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/v1/records/^tagged-items/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | TaggedItemViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/v1/records/^tagged-items\.(?P<format>[a-z0-9]+)/?$` | TaggedItemViewSet | IsAuthenticatedInterne | get, post |
-| `api/v1/records/^tags/$` | TagViewSet | IsAuthenticatedInterne | get, head, post |
+| `api/v1/records/^tags/$` | TagViewSet | IsAuthenticatedInterne | get, post |
 | `api/v1/records/^tags/(?P<pk>[^/.]+)/$` | TagViewSet | IsAuthenticatedInterne | delete, get, patch, put |
 | `api/v1/records/^tags/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | TagViewSet | IsAuthenticatedInterne | delete, get, patch, put |
-| `api/v1/records/^tags\.(?P<format>[a-z0-9]+)/?$` | TagViewSet | IsAuthenticatedInterne | get, head, post |
+| `api/v1/records/^tags\.(?P<format>[a-z0-9]+)/?$` | TagViewSet | IsAuthenticatedInterne | get, post |
 | `api/v1/records/attachments-count/` | attachments_count | IsAnyRole | — |
 | `api/v1/records/attachments/all/` | attachments_all | IsAnyRole | — |
 | `api/v1/register/` | RegisterView | IsAdminRole | — |
@@ -8295,7 +8295,7 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/sav/^sla-settings/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | SavSlaSettingsViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/sav/^sla-settings\.(?P<format>[a-z0-9]+)/?$` | SavSlaSettingsViewSet | ScopedPermission | get, post |
 | `api/v1/sav/^tickets/$` | TicketViewSet | ScopedPermission | get, post |
-| `api/v1/sav/^tickets/(?P<pk>[^/.]+)/$` | TicketViewSet | ScopedPermission | delete, get, head, patch, put |
+| `api/v1/sav/^tickets/(?P<pk>[^/.]+)/$` | TicketViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/sav/^tickets/(?P<pk>[^/.]+)/activites/$` | TicketViewSet | ScopedPermission | get, post |
 | `api/v1/sav/^tickets/(?P<pk>[^/.]+)/activites/(?P<activite_id>[^/.]+)/cocher/$` | TicketViewSet | ScopedPermission | post |
 | `api/v1/sav/^tickets/(?P<pk>[^/.]+)/activites/(?P<activite_id>[^/.]+)/cocher\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | post |
@@ -8376,7 +8376,7 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/sav/^tickets/(?P<pk>[^/.]+)/triage-ia\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | get |
 | `api/v1/sav/^tickets/(?P<pk>[^/.]+)/worksheet/$` | TicketViewSet | ScopedPermission | get, patch, post |
 | `api/v1/sav/^tickets/(?P<pk>[^/.]+)/worksheet\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | get, patch, post |
-| `api/v1/sav/^tickets/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | delete, get, head, patch, put |
+| `api/v1/sav/^tickets/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/sav/^tickets/actions-groupees/$` | TicketViewSet | ScopedPermission | post |
 | `api/v1/sav/^tickets/actions-groupees\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | post |
 | `api/v1/sav/^tickets\.(?P<format>[a-z0-9]+)/?$` | TicketViewSet | ScopedPermission | get, post |
@@ -8715,10 +8715,10 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/stock/^lots-entrepot/fefo/$` | LotEntrepotViewSet | IsAuthenticatedInterne | get |
 | `api/v1/stock/^lots-entrepot/fefo\.(?P<format>[a-z0-9]+)/?$` | LotEntrepotViewSet | IsAuthenticatedInterne | get |
 | `api/v1/stock/^lots-entrepot\.(?P<format>[a-z0-9]+)/?$` | LotEntrepotViewSet | IsAuthenticatedInterne | get |
-| `api/v1/stock/^marques/$` | MarqueViewSet | ScopedPermission | get, head, post |
-| `api/v1/stock/^marques/(?P<pk>[^/.]+)/$` | MarqueViewSet | ScopedPermission | delete, get, head, patch, put |
-| `api/v1/stock/^marques/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | MarqueViewSet | ScopedPermission | delete, get, head, patch, put |
-| `api/v1/stock/^marques\.(?P<format>[a-z0-9]+)/?$` | MarqueViewSet | ScopedPermission | get, head, post |
+| `api/v1/stock/^marques/$` | MarqueViewSet | ScopedPermission | get, post |
+| `api/v1/stock/^marques/(?P<pk>[^/.]+)/$` | MarqueViewSet | ScopedPermission | delete, get, patch, put |
+| `api/v1/stock/^marques/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | MarqueViewSet | ScopedPermission | delete, get, patch, put |
+| `api/v1/stock/^marques\.(?P<format>[a-z0-9]+)/?$` | MarqueViewSet | ScopedPermission | get, post |
 | `api/v1/stock/^modeles-bcf/$` | ModeleBonCommandeFournisseurViewSet | ScopedPermission | get, post |
 | `api/v1/stock/^modeles-bcf/(?P<pk>[^/.]+)/$` | ModeleBonCommandeFournisseurViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/stock/^modeles-bcf/(?P<pk>[^/.]+)/generer/$` | ModeleBonCommandeFournisseurViewSet | ScopedPermission | post |
@@ -8943,12 +8943,12 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/stock/^retours-fournisseur/(?P<pk>[^/.]+)/valider\.(?P<format>[a-z0-9]+)/?$` | RetourFournisseurViewSet | ScopedPermission | post |
 | `api/v1/stock/^retours-fournisseur/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | RetourFournisseurViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/stock/^retours-fournisseur\.(?P<format>[a-z0-9]+)/?$` | RetourFournisseurViewSet | ScopedPermission | get, post |
-| `api/v1/stock/^revalorisations-stock/$` | RevalorisationStockViewSet | IsAdminRole | get, head, post |
+| `api/v1/stock/^revalorisations-stock/$` | RevalorisationStockViewSet | IsAdminRole | get, post |
 | `api/v1/stock/^revalorisations-stock/(?P<pk>[^/.]+)/$` | RevalorisationStockViewSet | IsAdminRole | delete, get, patch, put |
 | `api/v1/stock/^revalorisations-stock/(?P<pk>[^/.]+)/valider/$` | RevalorisationStockViewSet | IsAdminRole | post |
 | `api/v1/stock/^revalorisations-stock/(?P<pk>[^/.]+)/valider\.(?P<format>[a-z0-9]+)/?$` | RevalorisationStockViewSet | IsAdminRole | post |
 | `api/v1/stock/^revalorisations-stock/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | RevalorisationStockViewSet | IsAdminRole | delete, get, patch, put |
-| `api/v1/stock/^revalorisations-stock\.(?P<format>[a-z0-9]+)/?$` | RevalorisationStockViewSet | IsAdminRole | get, head, post |
+| `api/v1/stock/^revalorisations-stock\.(?P<format>[a-z0-9]+)/?$` | RevalorisationStockViewSet | IsAdminRole | get, post |
 | `api/v1/stock/^seuils-reappro-casier/$` | SeuilReapproCasierViewSet | ScopedPermission | get, post |
 | `api/v1/stock/^seuils-reappro-casier/(?P<pk>[^/.]+)/$` | SeuilReapproCasierViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/stock/^seuils-reappro-casier/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | SeuilReapproCasierViewSet | ScopedPermission | delete, get, patch, put |
@@ -9159,28 +9159,28 @@ Ne pas éditer à la main : lancer le test pour rafraîchir.
 | `api/v1/trash/^corbeille\.(?P<format>[a-z0-9]+)/?$` | CorbeilleViewSet | ScopedPermission | get, post |
 | `api/v1/uxviews/` | APIRootView | IsAuthenticatedInterne | — |
 | `api/v1/uxviews/<drf_format_suffix:format>` | APIRootView | IsAuthenticatedInterne | — |
-| `api/v1/uxviews/^favoris/$` | FavoriUtilisateurViewSet | ScopedPermission | get, head, post |
-| `api/v1/uxviews/^favoris/(?P<pk>[^/.]+)/$` | FavoriUtilisateurViewSet | ScopedPermission | delete, get, head, patch, put |
+| `api/v1/uxviews/^favoris/$` | FavoriUtilisateurViewSet | ScopedPermission | get, post |
+| `api/v1/uxviews/^favoris/(?P<pk>[^/.]+)/$` | FavoriUtilisateurViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/uxviews/^favoris/(?P<pk>[^/.]+)/reordonner/$` | FavoriUtilisateurViewSet | ScopedPermission | post |
 | `api/v1/uxviews/^favoris/(?P<pk>[^/.]+)/reordonner\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | post |
-| `api/v1/uxviews/^favoris/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | delete, get, head, patch, put |
-| `api/v1/uxviews/^favoris/export-csv/$` | FavoriUtilisateurViewSet | ScopedPermission | get, head |
-| `api/v1/uxviews/^favoris/export-csv\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | get, head |
+| `api/v1/uxviews/^favoris/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | delete, get, patch, put |
+| `api/v1/uxviews/^favoris/export-csv/$` | FavoriUtilisateurViewSet | ScopedPermission | get |
+| `api/v1/uxviews/^favoris/export-csv\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | get |
 | `api/v1/uxviews/^favoris/importer/$` | FavoriUtilisateurViewSet | ScopedPermission | post |
 | `api/v1/uxviews/^favoris/importer\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | post |
-| `api/v1/uxviews/^favoris\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | get, head, post |
-| `api/v1/uxviews/^saved-views/$` | SavedViewViewSet | ScopedPermission | get, head, post |
-| `api/v1/uxviews/^saved-views/(?P<pk>[^/.]+)/$` | SavedViewViewSet | ScopedPermission | delete, get, head, patch, put |
+| `api/v1/uxviews/^favoris\.(?P<format>[a-z0-9]+)/?$` | FavoriUtilisateurViewSet | ScopedPermission | get, post |
+| `api/v1/uxviews/^saved-views/$` | SavedViewViewSet | ScopedPermission | get, post |
+| `api/v1/uxviews/^saved-views/(?P<pk>[^/.]+)/$` | SavedViewViewSet | ScopedPermission | delete, get, patch, put |
 | `api/v1/uxviews/^saved-views/(?P<pk>[^/.]+)/definir-par-defaut-role/$` | SavedViewViewSet | ScopedPermission | post |
 | `api/v1/uxviews/^saved-views/(?P<pk>[^/.]+)/definir-par-defaut-role\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | post |
-| `api/v1/uxviews/^saved-views/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | delete, get, head, patch, put |
-| `api/v1/uxviews/^saved-views/export-xlsx/$` | SavedViewViewSet | ScopedPermission | get, head |
-| `api/v1/uxviews/^saved-views/export-xlsx\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | get, head |
+| `api/v1/uxviews/^saved-views/(?P<pk>[^/.]+)\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | delete, get, patch, put |
+| `api/v1/uxviews/^saved-views/export-xlsx/$` | SavedViewViewSet | ScopedPermission | get |
+| `api/v1/uxviews/^saved-views/export-xlsx\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | get |
 | `api/v1/uxviews/^saved-views/importer/$` | SavedViewViewSet | ScopedPermission | post |
 | `api/v1/uxviews/^saved-views/importer\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | post |
-| `api/v1/uxviews/^saved-views/toutes-company/$` | SavedViewViewSet | ScopedPermission | get, head |
-| `api/v1/uxviews/^saved-views/toutes-company\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | get, head |
-| `api/v1/uxviews/^saved-views\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | get, head, post |
+| `api/v1/uxviews/^saved-views/toutes-company/$` | SavedViewViewSet | ScopedPermission | get |
+| `api/v1/uxviews/^saved-views/toutes-company\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | get |
+| `api/v1/uxviews/^saved-views\.(?P<format>[a-z0-9]+)/?$` | SavedViewViewSet | ScopedPermission | get, post |
 | `api/v1/uxviews/parametres/` | UxParametresView | IsAuthenticatedInterne | — |
 | `api/v1/ventes/` | APIRootView | IsAuthenticatedInterne | — |
 | `api/v1/ventes/<drf_format_suffix:format>` | APIRootView | IsAuthenticatedInterne | — |

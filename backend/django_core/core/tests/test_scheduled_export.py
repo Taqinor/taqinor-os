@@ -122,7 +122,7 @@ class ScheduledExportViewSetTests(TestCase):
         ScheduledExport.objects.create(
             company=self.other, titre='Autre', dataset='x', destination='s3')
         req = self.factory.get('/scheduled-exports/')
-        force_authenticate(req, user=self.user)
+        force_authenticate(req, user=self.admin)
         resp = ScheduledExportViewSet.as_view({'get': 'list'})(req)
         titres = {row['titre'] for row in resp.data}
         self.assertNotIn('Autre', titres)

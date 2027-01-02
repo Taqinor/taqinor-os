@@ -139,7 +139,8 @@ class DumpDatabaseOffsiteTests(TestCase):
 
         from authentication.models import Company
         company = Company.objects.create(nom='Acme', slug='acme-adcg31')
-        user = get_user_model().objects.create_user('adcg31', password='x', company=company)
+        user = get_user_model().objects.create_user(
+            'adcg31', password='x', company=company, role_legacy='responsable')
         client = APIClient()
         client.force_authenticate(user)
         fake_minio = mock.Mock()
