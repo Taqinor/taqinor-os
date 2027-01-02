@@ -103,6 +103,9 @@ api.interceptors.request.use((config) => {
 })
 
 // ── Reponse : refresh silencieux sur 401 ──────────────────────
+// Un écran qui lit dix listes sans le droit ne dit le même refus qu'une fois.
+const direLeRefusUneFois = (refus) => toastError(refus, { id: `refus:${refus}` })
+
 api.interceptors.response.use(
   (response) => {
     noterDansTampon(response.config, response)
@@ -260,13 +263,8 @@ api.interceptors.response.use(
         if ((typeof Blob !== 'undefined' && corps instanceof Blob) || corps?.erreurs) {
           return apiErrorMessageServi(error).then((m) => { toastError(m); return Promise.reject(error) })
         }
-        // Un écran qui lit dix listes sans le droit ne dit le même refus qu'une fois.
-        if (status === 403) {
-          const refus = errorMessageFrom(error)
-          toastError(refus, { id: `refus:${refus}` })
-          return Promise.reject(error)
-        }
-        toastError(errorMessageFrom(error))
+        if (status !== 403) toastError(errorMessageFrom(error))
+        else direLeRefusUneFois(errorMessageFrom(error))
       }
     }
     return Promise.reject(error)

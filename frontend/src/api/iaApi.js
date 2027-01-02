@@ -6,7 +6,8 @@ import { originFrom } from './origin'
 // Ré-authentification gracieuse partagée avec le client principal (axios.js) :
 // on émet l'événement « session expirée » plutôt que de recharger durement la
 // page, ce qui préserve l'état des formulaires OCR/agent en cours.
-import { emitSessionExpired, sessionEstActive, signalerArret } from '../providers/session-bridge'
+import { emitSessionExpired, sessionEstActive } from '../providers/session-bridge'
+import { signalerArret } from '../providers/session-bridge'
 // VX161 — refresh 401 partagé avec axios.js (une seule promesse en vol,
 // jamais un POST /token/refresh/ par requête en échec).
 import {

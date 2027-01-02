@@ -451,6 +451,7 @@ class GestesUrgentsTests(TestCase):
         from datetime import timedelta
         from unittest import mock
         from django.utils import timezone
+        debut = timezone.now()
         self.assertIsNone(self._bloque())
         with mock.patch('authentication.throttles.LoginRateThrottle.allow_request',
                         return_value=True):
@@ -458,7 +459,7 @@ class GestesUrgentsTests(TestCase):
                 self.assertEqual(self._connexion('faux'), 401)
             self.assertEqual(self._connexion(self.MDP), 401)
             fin = self._bloque()
-            self.assertGreater(fin, timezone.now() + timedelta(minutes=10))
+            self.assertGreater(fin, debut + timedelta(minutes=10))
             # Le verrou de la société (compte entier) se montre de la même façon.
             User.objects.filter(pk=self.cible.pk).update(
                 locked_until=timezone.now() + timedelta(hours=2))

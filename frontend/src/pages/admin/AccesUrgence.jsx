@@ -41,7 +41,9 @@ export default function AccesUrgence() {
   const [erreur, setErreur] = useState(null)
 
   const lire = useCallback(() => Promise.all([
-    fetchAllPages(() => identityApi.breakGlass.list().then((r) => r.data)), // le serveur sert les 100 derniers
+    // Le serveur sert les 100 derniers, sans pagination.
+    fetchAllPages((page, { page_size: pageSize } = {}) =>
+      identityApi.breakGlass.list({ page, page_size: pageSize }).then((r) => r.data)),
     fetchAllPages((page, o) => api.get('/users/', { params: { page, ...o } }).then((r) => r.data)),
   ]).then(([octrois, comptes]) => setLecture({ etat: 'lu', octrois, comptes }))
     .catch(() => setLecture({ etat: 'echec' })), [])
