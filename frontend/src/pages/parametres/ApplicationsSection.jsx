@@ -29,7 +29,7 @@
 // Distinct aussi de WR12 (4 autres flags métier, pas les modules).
 import { useEffect, useMemo, useState } from 'react'
 import { useIsAdmin } from '../../hooks/useHasPermission'
-import {
+import { ChevronRight,
   Lock, Package, Users, Truck, Wrench, Settings, Shield, HardHat,
   AlertTriangle, ShoppingCart, BarChart3, Wallet, ScrollText, MessageSquare, Key,
   Search,
@@ -411,8 +411,16 @@ export default function ApplicationsSection() {
                         aria-label={`${mod.actif ? 'Désactiver' : 'Activer'} le module ${mod.label}`}
                       />
                     </div>
+                    {/* Repliée : toutes les descriptions ouvertes allongeaient la liste. */}
                     {mod.description && (
-                      <p className="mt-2 text-xs text-muted-foreground">{mod.description}</p>
+                      <details className="group text-xs text-muted-foreground">
+                        <summary aria-label={`À quoi sert ${mod.label}`}
+                          className="flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
+                          <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />
+                          À quoi ça sert
+                        </summary>
+                        <p>{mod.description}</p>
+                      </details>
                     )}
                     {requis.length > 0 && (
                       <p className="mt-1.5 text-xs text-muted-foreground">

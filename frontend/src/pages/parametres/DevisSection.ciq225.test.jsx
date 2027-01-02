@@ -99,6 +99,15 @@ describe('CIQ225 — échéancier société à N jalons', () => {
 describe('Échéancier au téléphone', () => {
   it('la colonne des jalons ne dépasse pas la largeur de l’écran', () => {
     rendre({ industriel: INDUSTRIEL })
-    expect(screen.getByTestId('echeancier-industriel')).toHaveClass('grid-cols-1')
+    const bloc = screen.getByTestId('echeancier-industriel')
+    expect(bloc.querySelector('details > div')).toHaveClass('grid-cols-1')
+  })
+
+  it('chaque marché tient sur une ligne qui dit ses jalons, et s’ouvre d’un toucher', () => {
+    rendre({ industriel: [{ jalon: 'livraison_materiel', pct: 60 }, { jalon: 'solde', pct: 40 }] })
+    const bloc = screen.getByTestId('echeancier-industriel')
+    expect(bloc.querySelector('details').open).toBe(false)
+    expect(bloc.querySelector('summary').textContent)
+      .toBe('IndustrielLivraison du matériel 60 %, Solde 40 %')
   })
 })

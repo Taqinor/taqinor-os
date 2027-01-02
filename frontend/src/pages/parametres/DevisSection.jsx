@@ -3,6 +3,7 @@
 // design (@/ui) ; champs, libellés et comportement identiques.
 import { ancre } from './ancres'
 import { useEffect, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import {
   Button, Card, CardContent, Input, Label, Switch,
@@ -41,6 +42,9 @@ const MODES_ECHEANCIER = [
   ['residentiel', 'Résidentiel'], ['agricole', 'Agricole'],
   ['industriel', 'Industriel'], ['commercial', 'Commercial'],
 ]
+const NOMS_JALONS = {
+  ...Object.fromEntries(JALONS_SOCIETE), livraison_materiel: 'Livraison du matériel',
+}
 const messageServeur = (erreur, champ) => {
   const m = erreur && typeof erreur === 'object' ? erreur[champ] : null
   return Array.isArray(m) ? m.join(' ') : (typeof m === 'string' ? m : '')
@@ -158,10 +162,20 @@ export default function DevisSection({
             const jalons = jalonsDe(mode)
             const somme = sommeJalons(jalons)
             return (
-              <div key={mode} className="mb-3 grid grid-cols-1 gap-1.5" data-testid={`echeancier-${mode}`}>
-                <div className="text-xs font-semibold text-foreground">{libelleMode}</div>
+              <div key={mode} className="border-t border-border" data-testid={`echeancier-${mode}`}>
+                <details className="group">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="text-sm font-medium text-foreground">{libelleMode}</span>
+                    <span className="block text-[11.5px] text-muted-foreground group-open:hidden">
+                      {jalons.map(j => `${NOMS_JALONS[j.jalon] ?? j.jalon} ${j.pct} %`).join(', ')}
+                    </span>
+                  </span>
+                </summary>
+                <div className="grid grid-cols-1 gap-3 pb-3 sm:gap-1.5">
                 {jalons.map((j, i) => (
-                  <div key={i} className="flex flex-wrap items-end gap-2">
+                  <div key={i} className="sm:flex sm:items-end sm:gap-2">
                     <div className="flex min-w-0 max-w-full flex-col gap-1">
                       <Label className="text-[10.5px] font-normal text-muted-foreground">Jalon</Label>
                       <select aria-label={`Jalon ${i + 1} — ${libelleMode}`}
@@ -171,13 +185,13 @@ export default function DevisSection({
                         {JALONS_SOCIETE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                       </select>
                     </div>
-                    <div className="flex flex-col gap-1">
-                      <Label className="text-[10.5px] font-normal text-muted-foreground">%</Label>
-                      <Input type="number" step="any"
+                    {/* Sur téléphone, le pourcentage et ses boutons tiennent sur une ligne. */}
+                    <div className="mt-1 flex items-center gap-1 sm:mt-0">
+                      <Input type="number" step="any" className="w-24"
                              aria-label={`Pourcentage ${i + 1} — ${libelleMode}`}
                              value={j.pct}
                              onChange={e => majJalon(mode, i, 'pct', e.target.value)} />
-                    </div>
+                      <span className="mr-1 text-sm text-muted-foreground" aria-hidden="true">%</span>
                     <Button type="button" variant="ghost" size="sm"
                             aria-label={`Monter le jalon ${i + 1} — ${libelleMode}`}
                             disabled={i === 0} onClick={() => deplacerJalon(mode, i, -1)}>↑</Button>
@@ -189,6 +203,7 @@ export default function DevisSection({
                             aria-label={`Retirer le jalon ${i + 1} — ${libelleMode}`}
                             disabled={jalons.length <= 1}
                             onClick={() => retirerJalon(mode, i)}>×</Button>
+                    </div>
                   </div>
                 ))}
                 <div className="flex flex-wrap items-center gap-3">
@@ -200,8 +215,10 @@ export default function DevisSection({
                   <span className="text-xs text-muted-foreground"
                         data-testid={`echeancier-${mode}-somme`}>Total : {somme} %</span>
                 </div>
+                </div>
+                </details>
                 {jalons.length > 0 && somme !== 100 && (
-                  <p role="alert" className="text-xs text-destructive">
+                  <p role="alert" className="pb-3 text-xs text-destructive">
                     Les jalons de « {libelleMode} » doivent totaliser 100 % (total {somme} %).
                   </p>
                 )}
