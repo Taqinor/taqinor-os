@@ -129,6 +129,7 @@ function CreateRegleAclDialog({ roles, onClose, onDone }) {
   const submit = async () => {
     if (!nom.trim()) { toast.error('Nom requis.'); return }
     if (!champ) { toast.error('Indiquez sur quoi porte la règle.'); return }
+    if (operateur !== 'exists' && !valeur.trim()) { toast.error('Indiquez la valeur attendue : vide, la règle viserait tous les documents.'); return }
     if (!roleId) { toast.error('Choisissez un rôle cible.'); return }
     setSaving(true)
     try {

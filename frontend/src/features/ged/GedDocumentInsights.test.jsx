@@ -174,7 +174,7 @@ describe('WIR70 GedDocumentInsights', () => {
     const avant = H.createAcl.mock.calls.length
     await user.click(screen.getByRole('button', { name: 'Ajouter' }))
     const avis = await screen.findByRole('alertdialog', { name: 'Réserver ce document ?' })
-    expect(avis).toHaveTextContent('Ne le verront plus : Nora.')
+    expect(avis).toHaveTextContent('ces personnes ne le verront plus : Nora.')
     await user.click(within(avis).getByRole('button', { name: choix }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(H.createAcl.mock.calls.length - avant).toBe(ajouts)

@@ -179,6 +179,7 @@ function CreateRegleDialog({ dossiers, tags, users, onClose, onDone }) {
     if (!folderId) { toast.error('Choisissez un dossier.'); return }
     if (!nom.trim()) { toast.error('Nom requis.'); return }
     if (!champ) { toast.error('Indiquez sur quoi porte la règle.'); return }
+    if (operateur !== 'exists' && !valeur.trim()) { toast.error('Indiquez la valeur attendue : vide, la règle viserait tous les documents.'); return }
     if (!actions.length) { toast.error('Ajoutez au moins une action : sans action, la règle ne fait rien.'); return }
     setSaving(true)
     try {

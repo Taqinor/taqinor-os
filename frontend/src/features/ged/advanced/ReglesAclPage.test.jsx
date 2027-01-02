@@ -19,6 +19,7 @@ import ReglesAclPage from './ReglesAclPage.jsx'
 vi.mock('../../../api/gedApi', () => ({
   default: {
     getReglesAclMetadonnee: vi.fn(),
+    getTags: vi.fn(() => Promise.resolve({ data: [{ id: 2, nom: 'Pièce RH', slug: 'piece-rh' }] })),
     createRegleAclMetadonnee: vi.fn(() => Promise.resolve({ data: { id: 9 } })),
     updateRegleAclMetadonnee: vi.fn(() => Promise.resolve({ data: {} })),
     deleteRegleAclMetadonnee: vi.fn(() => Promise.resolve({ data: {} })),
@@ -88,6 +89,33 @@ describe('PACT133 ReglesAclPage', () => {
       })
       expect(toast.success).toHaveBeenCalledWith('Règle créée.')
     })
+  })
+
+  it('une étiquette se choisit dans la liste ; sans valeur, rien ne part', async () => {
+    renderPage()
+    await screen.findAllByText('Contrats confidentiels')
+    await userEvent.click(screen.getAllByRole('button', { name: /Nouvelle règle/i })[0])
+    const dialog = await screen.findByRole('dialog')
+    const choisir = async (champ, option) => {
+      await userEvent.click(within(dialog).getByRole('combobox', { name: champ }))
+      await userEvent.click(within(await screen.findByRole('listbox')).getByText(option))
+    }
+    await userEvent.type(within(dialog).getByLabelText('Nom de la règle'), 'RH')
+    await choisir('Champ de la condition', 'Description')
+    // « Est renseigné » serait vrai de tout document : réservé aux informations ajoutées.
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Comparaison' }))
+    expect(within(await screen.findByRole('listbox')).queryByText('est renseigné')).toBeNull()
+    await userEvent.keyboard('{Escape}')
+    await choisir('Champ de la condition', 'Étiquettes')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Créer' }))
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Indiquez la valeur attendue/))
+    expect(gedApi.createRegleAclMetadonnee).not.toHaveBeenCalled()
+
+    await choisir('Étiquette de la condition', 'Pièce RH')
+    await choisir('Choisir un rôle cible', 'Commercial')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Créer' }))
+    await waitFor(() => expect(gedApi.createRegleAclMetadonnee).toHaveBeenCalledWith(expect.objectContaining({
+      condition_group: { op: 'and', conditions: [{ field: 'tags', operator: 'contains', value: 'piece-rh' }] } })))
   })
 
   it('désactive une règle active', async () => {

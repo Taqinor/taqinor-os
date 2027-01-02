@@ -61,6 +61,8 @@ vi.mock('../../../api/gedApi', () => ({
     getUsers: vi.fn(() => Promise.resolve({ data: [
       { id: 4, username: 'vendeur', first_name: 'Samir', last_name: 'Essai', is_active: true },
       { id: 5, username: 'ancien', is_active: false },
+      { id: 6, username: 'portail', is_active: true, portee: 'portail_client' },
+      { id: 7, username: 'termine', is_active: true, portee: 'interne', acces_jusquau: '2020-01-01' },
     ] })),
     getValidationsOcr: vi.fn(() => Promise.resolve({ data: [] })),
     getTamponsSociete: vi.fn(() => Promise.resolve({ data: [] })),
@@ -329,11 +331,11 @@ describe('ChecklistPage — à qui demander la pièce', () => {
   }
   const creer = (dialog) => userEvent.click(within(dialog).getByRole('button', { name: 'Créer' }))
 
-  it('une personne de la société part comme compte, jamais un compte fermé', async () => {
+  it('une personne de la société part comme compte, jamais un compte fermé, terminé ou de portail', async () => {
     const dialog = await ouvrir()
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Personne' }))
     const liste = await screen.findByRole('listbox')
-    expect(within(liste).queryByText('ancien')).toBeNull()
+    expect(within(liste).getAllByRole('option').map((o) => o.textContent)).toEqual(['Samir Essai'])
     await userEvent.click(within(liste).getByText('Samir Essai'))
     await creer(dialog)
     await waitFor(() => expect(gedApi.createDemandeDocument).toHaveBeenCalledWith({

@@ -100,9 +100,10 @@ export default function GedDocumentInsights({ document, onClose }) {
     // sans ce droit, `users/` et `roles/` répondraient 403.
     if (!peutGouverner) return
     // Toutes les pages : /users/ et /roles/ sont paginés (50), jamais la page 1 seule.
-    toutesLesPages(gedApi.getUsers).then((r) => setUsers(r.data))
+    toutesLesPages(gedApi.getUsers).then((r) => setUsers(r.data.filter((u) => (u.portee ?? 'interne') === 'interne')))
       .catch(() => setUsers([]))
-    toutesLesPages(rolesApi.getRoles).then((r) => setRoles(r.data))
+    // Les rôles de portail n'ouvrent jamais la bibliothèque.
+    toutesLesPages(rolesApi.getRoles).then((r) => setRoles(r.data.filter((x) => !(x.est_systeme && x.nom.startsWith('Portail ')))))
       .catch(() => setRoles([]))
   }, [document, reloadAcl, peutGouverner])
 
@@ -116,7 +117,7 @@ export default function GedDocumentInsights({ document, onClose }) {
     const sansRegle = (acl ?? []).filter((l) => l.voit && !l.niveau && (parRole || String(l.id) !== draft.principalId))
     if (sansRegle.length && !await confirm({
       title: 'Réserver ce document ?',
-      description: `Aujourd’hui il est ouvert à tous ceux qui lisent les documents. Avec ce droit, il se ferme ${parRole ? 'à ceux qui n’ont pas ce rôle' : 'aux autres'}, sauf aux administrateurs. ${parRole ? 'Le voient aujourd’hui' : 'Ne le verront plus'} : ${sansRegle.map((l) => l.label).join(', ')}.`,
+      description: `Ce document n’a pas encore de droit posé. Avec celui-ci, ${parRole ? 'ces personnes ne le verront plus, sauf celles qui ont ce rôle' : 'ces personnes ne le verront plus'} : ${sansRegle.map((l) => l.label).join(', ')}.`,
       confirmLabel: 'Réserver',
     })) return
     try {

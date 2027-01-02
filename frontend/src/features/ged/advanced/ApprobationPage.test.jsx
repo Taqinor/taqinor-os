@@ -561,11 +561,11 @@ describe('ApprobationPage — gestes acceptés par le serveur', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByLabelText('Nom du modèle'), 'Attestation')
     await userEvent.click(within(dialog).getByLabelText('Texte du document'))
-    await userEvent.paste('Bonjour [Nom du client] <merci>\n\nFait le [date], [Nom & prénom], [الاسم] [&]{x}')
+    await userEvent.paste('Bonjour [Nom du client] <merci>\n\nFait le [date], [Nom & prénom], [تاريخ الإصدار] [&]{x}')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Créer' }))
     await waitFor(() => expect(gedApi.createModeleDocument).toHaveBeenCalledWith({
       nom: 'Attestation', categorie: '',
-      corps_html: '<p>Bonjour {{ nom_du_client }} &lt;merci&gt;</p><p>Fait le {{ date }}, {{ nom_prenom }}, {{ الاسم }} [&amp;]&#123;x}</p>',
+      corps_html: '<p>Bonjour {{ nom_du_client }} &lt;merci&gt;</p><p>Fait le {{ date }}, {{ nom_prenom }}, {{ تاريخ_الإصدار }} [&amp;]&#123;x}</p>',
     }))
   })
 })

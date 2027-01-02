@@ -641,7 +641,7 @@ function corpsDepuisTexte(texte) {
   const echappe = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/\{/g, '&#123;')
   const champ = (nom) => {
-    const cle = nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    const cle = nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/\p{M}/gu, '').toLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '')
     return cle ? `{{ ${cle} }}` : echappe(`[${nom}]`)
   }
@@ -784,7 +784,7 @@ function DocumentGenereDialog({ genere, onClose }) {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <ContenuFenetre>
         <DialogHeader>
-          <DialogTitle>{genere.created ? 'Document généré' : 'Document déjà généré'}</DialogTitle>
+          <DialogTitle>{genere.created ? 'Document généré' : 'Document à jour'}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-1 text-sm">
           <p className="break-words font-medium">{genere.document_nom}</p>

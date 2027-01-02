@@ -9,7 +9,7 @@ import {
   Checkbox, Tabs, TabsList, TabsTrigger, TabsContent, Badge, EmptyState,
   Spinner, StatusPill, toast,
 } from '../../../ui'
-import { formatDateTime, formatNumber } from '../../../lib/format'
+import { formatDateTime, formatNumber, todayLocalIso } from '../../../lib/format'
 import gedApi from '../../../api/gedApi'
 import { downloadBlobInGesture, filenameFromResponse } from '../../../utils/downloadBlob'
 import { errMessage, toutesLesPages } from './shared.js'
@@ -414,12 +414,15 @@ function ExigenceDialog({ cabinets, folders, onClose, onDone }) {
 
 const nomPersonne = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || u.email
 
-// Comptes ouverts de la société (les seuls qu'une relance peut prévenir).
+// Comptes ouverts du bureau, jamais un portail : les seuls qu'une relance peut prévenir.
+const peutEtrePrevenu = (u) => u.is_active !== false && (u.portee ?? 'interne') === 'interne'
+  && (!u.acces_jusquau || u.acces_jusquau >= todayLocalIso())
+
 function usePersonnes() {
   const [personnes, setPersonnes] = useState([])
   useEffect(() => {
     toutesLesPages(gedApi.getUsers)
-      .then((r) => setPersonnes(r.data.filter((u) => u.is_active !== false)))
+      .then((r) => setPersonnes(r.data.filter(peutEtrePrevenu)))
       .catch((err) => toastSiMuet(err, 'Impossible de lire la liste des personnes.'))
   }, [])
   return personnes

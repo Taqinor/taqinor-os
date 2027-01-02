@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import gedApi from '../../../api/gedApi'
 import { Label, Input, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../../ui'
-import { resumeCondition } from './shared.js'
+import { resumeCondition, toutesLesPages } from './shared.js'
 
 /* Condition d'une règle : sur quoi elle porte, la comparaison et la valeur.
    Partagée par les règles d'accès (ReglesAclPage) et les règles de dossier
@@ -43,10 +44,18 @@ export default function ConditionOperateurValeur({
 }) {
   const [sujet, setSujet] = useState('')
   const [nomPerso, setNomPerso] = useState('')
+  const [etiquettes, setEtiquettes] = useState([])
+  useEffect(() => {
+    if (sujet !== 'tags') return
+    toutesLesPages(gedApi.getTags).then((r) => setEtiquettes(r.data)).catch(() => setEtiquettes([]))
+  }, [sujet])
+  // « Est renseigné » n'a de sens que pour une information ajoutée : les autres existent toujours.
+  const comparaisons = operateurs.filter((o) => o.value !== 'exists' || sujet === 'custom_data')
 
   const choisirSujet = (v) => {
     setSujet(v)
     setNomPerso('')
+    setValeur('')
     setChamp(v === 'custom_data' ? '' : v)
     setOperateur(v === 'tags' ? 'contains' : 'eq')
   }
@@ -73,27 +82,33 @@ export default function ConditionOperateurValeur({
             <Input id="regle-info" value={nomPerso} onChange={(e) => nommer(e.target.value)} className="w-56" />
           </div>
         )}
-        <div>
+        {sujet !== 'tags' && <div>
           <Label>Comparaison</Label>
           <Select value={operateur} onValueChange={setOperateur}>
             <SelectTrigger className="w-56" aria-label="Comparaison"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {operateurs.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+              {comparaisons.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
             </SelectContent>
           </Select>
-        </div>
-        {operateur !== 'exists' && (
+        </div>}
+        {operateur !== 'exists' && sujet !== 'tags' && (
           <div>
             <Label>Valeur</Label>
             <Input aria-label="Valeur de la condition" value={valeur} onChange={(e) => setValeur(e.target.value)} className="w-40" />
           </div>
         )}
+        {sujet === 'tags' && (
+          <div>
+            <Label>Le document porte</Label>
+            <Select value={valeur} onValueChange={setValeur}>
+              <SelectTrigger className="w-56" aria-label="Étiquette de la condition"><SelectValue placeholder="Choisir une étiquette…" /></SelectTrigger>
+              <SelectContent>
+                {etiquettes.map((t) => <SelectItem key={t.id} value={t.slug}>{t.chemin || t.nom}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </div>
-      {sujet === 'tags' && (
-        <p className="text-xs text-muted-foreground">
-          Écrivez l’étiquette en minuscules, sans accents, avec des tirets à la place des espaces.
-        </p>
-      )}
     </>
   )
 }
