@@ -897,6 +897,27 @@ describe('TCH82 — feuille de saisie', () => {
       expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent(/^Ajoutée/)
     })
 
+    it.each([
+      ['10:00', 'Ajoutée à mar. 5, 10:00'],
+      [null, /^Ajoutée à mar\. 5(?!,)/],
+    ])('TT-53 — un ajout daté d\'un autre jour dit où est la tâche (heure %s)', async (heureDebut, message) => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2027-01-02T10:00:00Z'))
+      try {
+        const creee = { ...creation.creees[0], jour_prevu: '2027-01-05', heure_debut: heureDebut }
+        mocks.saisieRapide.mockImplementation((corps) => Promise.resolve({
+          data: corps.apercu ? apercu : { ...creation, creees: [creee] },
+        }))
+        const user = userEvent.setup()
+        monter()
+        await user.type(champ(), 'Rappeler mardi')
+        await user.click(screen.getByRole('button', { name: 'Ajouter' }))
+        expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent(message)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('ailleurs dans Tâches (un projet, À trier) : aucun jour de départ', () => {
       window.history.pushState({}, '', '/taches/a-trier')
       monter()

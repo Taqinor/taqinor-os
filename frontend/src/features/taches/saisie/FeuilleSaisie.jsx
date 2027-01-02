@@ -10,7 +10,7 @@ import {
 import { MESSAGE_EN_FILE, avecContexte, enfilerAjout, enfilerPhrase } from '../horsligne/captureQueue'
 import { estEnLigne, useEnLigne } from '../lib/enLigne'
 import { proposerAnnuler } from '../lib/gestes'
-import { aujourdhuiIso, jourCourt } from '../lib/textes'
+import { aujourdhuiIso, heure, jourCourt, jourNomme } from '../lib/textes'
 import ChampSaisie, { jetonProjet, jetonProjetExistant } from '../ui/ChampSaisie'
 import FeuilleACrans from '../ui/FeuilleACrans'
 import SelecteurProjet from '../ui/SelecteurProjet'
@@ -167,6 +167,14 @@ function couperTitre(titre) {
 
 /** R2-002 — toast d'une tâche ajoutée depuis Aujourd'hui et posée aujourd'hui. */
 const TOAST_AJOUTEE_AUJOURDHUI = "Ajoutée à Aujourd'hui"
+
+/** TT-53 — ajoutée un autre jour, le toast dit où est la tâche : « Ajoutée à sam. 2, 10:00 ». */
+function toastAjoutee(tache) {
+  const jour = tache?.jour_prevu
+  if (!jour || jour === aujourdhuiIso()) return 'Ajoutée'
+  const h = heure(tache.heure_debut)
+  return `Ajoutée à ${jourNomme(jour)}${h ? `, ${h}` : ''}`
+}
 
 /** L'écran Aujourd'hui (`/taches` y mène) : lu à la demande, la feuille se monte aussi hors d'un routeur. */
 const surAujourdhui = () => /^\/taches(\/aujourdhui)?\/?$/.test(window.location.pathname)
@@ -571,7 +579,7 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
     r.envois += 1
     r.n += n
     if (geste) r.gestes.push(geste)
-    r.message = n > 1 ? `${n} tâches créées` : aujourdhui ? TOAST_AJOUTEE_AUJOURDHUI : 'Ajoutée'
+    r.message = n > 1 ? `${n} tâches créées` : aujourdhui ? TOAST_AJOUTEE_AUJOURDHUI : toastAjoutee(data?.creees?.[0] ?? lignes[0])
   }
 
   /** R3-046 — un envoi est revenu ; le dernier de la rafale dit ce qui a été créé, en UN toast (« 5 tâches ajoutées »),

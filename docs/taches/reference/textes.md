@@ -443,7 +443,7 @@ les agendas sont dans Mon iPhone depuis A18-M4, IT21).
 | Plus tard | « Plus tard · Annuler » ; lot « {n} pour plus tard · Annuler » |
 | Abandonner | « Abandonnée · Annuler » |
 | Supprimer | « Supprimée · Annuler » ; projet « « {projet} » et ses {n} tâches supprimés · Annuler » |
-| Création | « Ajoutée · Annuler » (depuis Aujourd'hui, une tâche du jour : « Ajoutée à Aujourd'hui ») ; liste « {n} tâches créées · Annuler » ; plusieurs envois à la suite (phrases tapées en rafale) : UN seul toast « {n} tâches ajoutées · Annuler » à la fin, qui défait toute la rafale (R3-046) ; rangée « Ajoutée pour {jour} · Annuler » |
+| Création | « Ajoutée · Annuler » (depuis Aujourd'hui, une tâche du jour : « Ajoutée à Aujourd'hui » ; une tâche datée d'un autre jour : « Ajoutée à sam. 2, 10:00 », sans l'heure si elle n'en a pas) ; liste « {n} tâches créées · Annuler » ; plusieurs envois à la suite (phrases tapées en rafale) : UN seul toast « {n} tâches ajoutées · Annuler » à la fin, qui défait toute la rafale (R3-046) ; rangée « Ajoutée pour {jour} · Annuler » |
 | Lier une tâche | « Tâche liée à l'activité · Annuler » |
 | Alléger | « {n} retournées aux projets · Annuler » |
 | Retour d'absence | « {n} remises dans Proposé · Annuler » |
