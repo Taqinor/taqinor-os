@@ -31,7 +31,7 @@ import { useConfirmerRecul } from '../confirmRecul'
 import { useLeadDraft, rememberVille } from './useLeadDraft'
 import useHistoriqueLead from './useHistoriqueLead'
 import { schedulePrefetch } from './leadPrefetch'
-import { getField, leadOppose, usersAvecResponsable } from './draftCore'
+import { dirtyKeys, getField, leadOppose, usersAvecResponsable } from './draftCore'
 import { contactDuLead, refusWhatsApp } from './contactLead'
 import { jumpToField } from './jumpToField'
 import fieldLabels, { libelleSection, libelleChamp } from './fieldLabels'
@@ -169,6 +169,14 @@ function Fiche({
   const {
     state, field, setField, saveState, leaveGuard, changeStage, loadFresh,
   } = draft
+  // D5 — un champ revenu à la valeur enregistrée (GPS vidé) n'a plus d'erreur, même si un autre reste refusé.
+  const salesRef = useRef([])
+  useEffect(() => {
+    if (mode !== 'edit') return
+    const sales = dirtyKeys(state)
+    salesRef.current.filter((k) => !sales.includes(k)).forEach(clearField)
+    salesRef.current = sales
+  }, [mode, state, clearField])
   // L5F-212 — numéros et doublons en direct : une fois pour toute la fiche
   // (rail, section contact, barre-pouce).
   const contact = contactDuLead(state)

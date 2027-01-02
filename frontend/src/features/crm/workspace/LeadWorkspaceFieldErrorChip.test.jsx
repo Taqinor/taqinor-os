@@ -160,6 +160,38 @@ describe('RÈGLE FONDATEUR 08/09/2026 — le chip d’échec d’autosauvegarde 
     expect(document.querySelector('#lf-email').value).toBe('a@b')
   })
 
+  // D5 — un champ vidé redevient propre : ni erreur, ni « Non enregistré », ni nouvel envoi.
+  it('latitude refusée puis vidée : l’erreur et « Non enregistré » partent', async () => {
+    crmApi.updateLead.mockRejectedValueOnce(refus({ gps_lat: [LAT_FAUSSE] }))
+    // Le serveur sert `null` pour un GPS jamais saisi.
+    const lead = { ...LEAD_A, gps_lat: null, gps_lng: null }
+    crmApi.getLead.mockResolvedValue({ data: lead })
+    renderEdit({ lead }, { permissions: ['crm_modifier'] })
+    await settled()
+    await saisirEtLaisserPartir('#lf-gps-lat', '999')
+    await screen.findByText('1 champ à corriger')
+    await saisirEtLaisserPartir('#lf-gps-lat', '')
+    await waitFor(() => expect(screen.queryByText(/champs? à corriger/)).toBeNull())
+    expect(screen.queryByText(/Non enregistré/)).toBeNull()
+    expect(document.querySelector('#lf-gps-lat')).not.toHaveAttribute('aria-invalid', 'true')
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+  })
+
+  it('latitude vidée pendant qu’un autre champ reste refusé : seule son erreur part', async () => {
+    crmApi.updateLead
+      .mockRejectedValueOnce(refus({ email: [EMAIL_FAUX] }))
+      .mockRejectedValueOnce(refus({ gps_lat: [LAT_FAUSSE] }))
+    renderEdit({}, { permissions: ['crm_modifier'] })
+    await settled()
+    await saisirEtLaisserPartir('#lf-email', 'a@b')
+    await saisirEtLaisserPartir('#lf-gps-lat', '999')
+    await screen.findByText('2 champs à corriger')
+    await saisirEtLaisserPartir('#lf-gps-lat', '')
+    expect(await screen.findByText('1 champ à corriger')).toBeInTheDocument()
+    expect(document.querySelector('#lf-gps-lat')).not.toHaveAttribute('aria-invalid', 'true')
+    expect(document.getElementById('lf-email-error')).toHaveTextContent(EMAIL_FAUX)
+  })
+
   it('un échec SANS champ exploitable (réseau) garde le chip générique historique « Non enregistré — Réessayer »', async () => {
     await echecReseauAutosaveVille(LEAD_A)
     // Un seul bouton (pas de second « Réessayer » séparé) — comportement
