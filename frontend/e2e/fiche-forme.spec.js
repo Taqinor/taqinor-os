@@ -1164,8 +1164,11 @@ test.describe('la carte « Conception » d’un lead signé', () => {
     await creer(`ventes/devis/${signe.devis_id}/accepter/`, { nom: 'Client E2E', option: 'sans_batterie' }, 'signature')
     await lireJson(await api.patch(`${API_DJANGO}/crm/leads/${lead.id}/`, { data: { facture_hiver: '3000' } }), 'facture')
     await creer('ventes/devis/auto/', { lead: lead.id }, 'brouillon plus récent')
-    const { conception } = await lireJson(await api.get(`${API_DJANGO}/crm/leads/${lead.id}/`), 'lecture du lead')
+    const { conception, devis } = await lireJson(await api.get(`${API_DJANGO}/crm/leads/${lead.id}/`), 'lecture du lead')
     expect(conception.devis).toMatchObject({ id: signe.devis_id, statut: 'accepte' })
+    // Le montant de la carte : celui du devis signé, jamais celui du brouillon plus récent.
+    const enChiffres = (texte) => texte.replace(/\D/g, '')
+    const montantSigne = String(Math.round(Number(devis.find((d) => d.id === signe.devis_id).total_ttc)))
     const puissance = String(Number(conception.devis.kwc.toFixed(2))).replace('.', ',')
 
     await page.goto(`/crm/leads/${lead.id}`)
@@ -1173,7 +1176,9 @@ test.describe('la carte « Conception » d’un lead signé', () => {
     const carte = page.locator(`${CORPS} [data-testid="carte-conception-signee"]`)
     await expect(carte).toContainText(signe.reference)
     await expect(carte).toContainText(new RegExp(`${puissance}0?\\s*kWc`))
-    await expect(carte).not.toContainText(/retenue|batterie|MAD/)
+    await expect(carte).not.toContainText(/retenue|batterie/)
+    const montantDit = enChiffres((await carte.textContent()).split('Montant')[1] ?? '')
+    expect(montantDit).toBe(montantSigne)
     await expect(page.locator(`${CORPS} [data-testid="carte-conception"]`)).toHaveCount(0)
     await expect(page.locator(`${CORPS} [data-testid="chiffre-puissance"]`)).toContainText(new RegExp(`${puissance}0?\\s*kWc`))
   })
