@@ -495,6 +495,12 @@ def _activite_de_cloture(etape, *, debut, fin):
             .order_by('created_at', 'pk').first())
 
 
+#: Le corps de la ligne d'historique qui ramène l'étape d'une fiche en arrière
+#: quand on annule un geste. Écrit ici seul, relu par l'ancienneté d'étape (la
+#: fiche) sur des lignes déjà en base : ce texte ne change plus.
+CORPS_ANNULATION_AVANCE = 'annulation d’un geste — avance automatique défaite'
+
+
 def _defaire_avance_funnel(lead, user, mouvements, *, debut, fin, cloture):
     """RLC1 — défait l'avance d'étape produite par la clôture qu'on annule.
 
@@ -537,7 +543,7 @@ def _defaire_avance_funnel(lead, user, mouvements, *, debut, fin, cloture):
         field='stage', field_label='Étape',
         old_value=stages.STAGE_LABELS.get(ancien, ancien),
         new_value=stages.STAGE_LABELS.get(cible, cible),
-        body='annulation d’un geste — avance automatique défaite')
+        body=CORPS_ANNULATION_AVANCE)
     return ancien, cible
 
 
