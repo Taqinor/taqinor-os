@@ -3,6 +3,10 @@
 Lue DEPUIS le lien : la fiche du client, ou la fiche (devis, chantier, ticket…)
 qui mène à lui. Le français si rien ne désigne un client, ou si le lien en
 touche plusieurs qui n'ont pas la même langue.
+
+Un prospect marqué « Darija » parle arabe, il ne le lit pas forcément : le CRM
+pose l'arabe sur sa fiche client à la création, mais ses liens arrivent en
+français tant que personne n'a choisi cette langue (fondateur, 02/01/2027).
 """
 from django.apps import apps
 
@@ -39,6 +43,14 @@ def _clients(documents, fiches):
     return clients
 
 
+def _arabe_pose_par_la_darija(clients):
+    """Ceux dont la langue vient du seul prospect « Darija », jamais changée à la main."""
+    choisie = apps.get_model('crm', 'LeadActivity').objects.filter(
+        field='client_langue_document', lead__client__in=clients).values('lead__client')
+    return apps.get_model('crm', 'Lead').objects.filter(
+        client__in=clients, langue_preferee='darija').exclude(client__in=choisie).values_list('client', flat=True)
+
+
 def langue_du_lien(lien):
     """« ar » ou « fr » pour un partage, un dépôt ou une demande de signature."""
     if lien._meta.model_name == 'depotpublic':
@@ -46,7 +58,8 @@ def langue_du_lien(lien):
     else:
         documents = ([lien.document] if lien._meta.model_name != 'partageged' else documents_du_partage(lien))
         fiches = list(DocumentLien.objects.filter(document__in=documents).select_related('content_type'))
-    langues = set(apps.get_model('crm', 'Client').objects.filter(
-        pk__in=_clients(documents, fiches), company=lien.company,
-    ).values_list('langue_document', flat=True))
+    clients = _clients(documents, fiches)
+    darija = set(_arabe_pose_par_la_darija(clients))
+    langues = {FRANCAIS if pk in darija else langue for pk, langue in apps.get_model('crm', 'Client').objects.filter(
+        pk__in=clients, company=lien.company).values_list('pk', 'langue_document')}
     return langues.pop() if len(langues) == 1 else FRANCAIS
