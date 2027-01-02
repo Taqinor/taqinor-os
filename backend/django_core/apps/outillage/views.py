@@ -12,7 +12,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from authentication.mixins import TenantMixin
-from authentication.permissions import IsAnyRole, IsResponsableOrAdmin, IsAdminRole
+from authentication.permissions import LectureDuModule, IsResponsableOrAdmin, IsAdminRole
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
 from core.champs_stricts import entier_ou_400
 from core.parametres_requete import choix_ou_400
@@ -64,9 +64,9 @@ def seed_kits_outillage(company):
 )
 class OutillageViewSet(UsageGuardedDestroyMixin, TenantMixin,
                        viewsets.ModelViewSet):
-    """Catalogue d'outillage durable (F1). Lecture tout rôle ; écriture
-    responsable/admin. Filtrable par statut et emplacement, recherche par
-    nom / asset tag / n° de série. JAMAIS de stock vendable."""
+    """Catalogue d'outillage durable (F1). Lecture : un droit du module
+    chantiers (TR-11, règle D-APFS-4) ; écriture responsable/admin.
+    Filtrable par statut et emplacement, recherche par nom / asset tag / n° de série. JAMAIS de stock vendable."""
     parser_classes = PARSEURS_JSON  # ENF11 — D2 : vue sans fichier = JSON seul
     queryset = Outillage.objects.select_related('emplacement').all()
     serializer_class = OutillageSerializer
@@ -80,7 +80,7 @@ class OutillageViewSet(UsageGuardedDestroyMixin, TenantMixin,
 
     def get_permissions(self):
         if self.action in READ_ACTIONS:
-            return [IsAnyRole()]
+            return [LectureDuModule()]
         if self.action in ['calibrer']:
             return [IsResponsableOrAdmin()]
         return [IsResponsableOrAdmin()]
@@ -197,7 +197,7 @@ class OutillageViewSet(UsageGuardedDestroyMixin, TenantMixin,
     destroy=extend_schema(responses={204: None, 409: _Suppression409}),
 )
 class KitOutillageViewSet(UsageGuardedDestroyMixin, TenantMixin, viewsets.ModelViewSet):
-    """Kits d'outillage (F2), gérés dans Paramètres. Lecture tout rôle ;
+    """Kits d'outillage (F2), gérés dans Paramètres. Lecture comme les outils ;
     écriture admin. Les 3 kits par défaut sont semés à la première liste.
     VX241(b) — AUCUN garde ni ligne AuditLog n'existait avant sur ce
     `destroy()` (un kit encore sélectionné par une préparation d'intervention
@@ -205,12 +205,13 @@ class KitOutillageViewSet(UsageGuardedDestroyMixin, TenantMixin, viewsets.ModelV
     QUI a supprimé quel kit) : UsageGuardedDestroyMixin bloque un kit en
     usage (409 FR) et journalise la suppression effective."""
     parser_classes = PARSEURS_JSON  # ENF11 — D2 : vue sans fichier = JSON seul
+    permission_module = 'installations'  # TR-11 — lu comme les outils
     queryset = KitOutillage.objects.prefetch_related('items__outil').all()
     serializer_class = KitOutillageSerializer
 
     def get_permissions(self):
         if self.action in READ_ACTIONS:
-            return [IsAnyRole()]
+            return [LectureDuModule()]
         return [IsAdminRole()]
 
     def list(self, request, *args, **kwargs):
@@ -238,12 +239,13 @@ class KitOutillageItemViewSet(TenantMixin, viewsets.ModelViewSet):
     """Outils d'un kit (F2). Company posée côté serveur depuis le kit parent ;
     écriture admin. Filtrable par kit."""
     parser_classes = PARSEURS_JSON  # ENF11 — D2 : vue sans fichier = JSON seul
+    permission_module = 'installations'  # TR-11 — lu comme les outils
     queryset = KitOutillageItem.objects.select_related('outil', 'kit').all()
     serializer_class = KitOutillageItemSerializer
 
     def get_permissions(self):
         if self.action in READ_ACTIONS:
-            return [IsAnyRole()]
+            return [LectureDuModule()]
         return [IsAdminRole()]
 
     def get_queryset(self):

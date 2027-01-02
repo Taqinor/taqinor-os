@@ -85,6 +85,9 @@ PUBLIC_ALLOWLIST_PREFIXES = (
     "api/django/auth/token",                  # obtention/refresh/verify JWT (auth.urls)
     # inscription société (onboarding) — ASEC13 : parquée (TENANT_SIGNUP_ENABLED off → 404)
     "api/django/auth/register-company",
+    # TR-15 — mot de passe oublié : même réponse que le compte existe ou non,
+    # débit limité, lien à usage unique qui expire ; le jeton voyage dans le corps.
+    "api/django/auth/mot-de-passe-oublie",
     # Sondes/metrics montées sous core/ (déplacées depuis /health) :
     "api/django/core/health",                 # sondes liveness/readiness
     "api/django/core/metrics",                # métriques (probe monitoring)
