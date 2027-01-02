@@ -9,7 +9,7 @@ import {
   Check, SkipForward, Clock3, Ban, MapPin,
 } from 'lucide-react'
 import crmApi from '../../../../api/crmApi'
-import { lireEtapesLead, lireVisitesLead } from '../lecturesFiche'
+import { lecturesApi } from '../lecturesFiche'
 import { Spinner, Badge } from '../../../../ui'
 import { formatDate } from '../../../../lib/format'
 import { fuseauMaroc, jourEcheanceSociete } from '../../../../lib/dateLocale'
@@ -152,7 +152,7 @@ export default function CadenceFrise({
     if (!leadId) return undefined
     let active = true
     queueMicrotask(() => { if (active) { setLoading(true); setErreur(false) } })
-    lireEtapesLead(leadId)
+    lecturesApi.etapes(leadId)
       .then((r) => {
         if (active) { leadLuOkRef.current = leadId; setEtapes(r.data?.results ?? []); setLeadLu(leadId) }
       })
@@ -190,7 +190,7 @@ export default function CadenceFrise({
     let active = true
     // VISCAD1 — appel INDÉPENDANT des touches ci-dessus : ni bloquant, ni
     // fatal pour la frise (repli silencieux sur une panne).
-    lireVisitesLead(leadId)
+    lecturesApi.visites(leadId)
       .then((r) => { if (active) setVisites(r.data?.visites ?? []) })
       .catch(() => { if (active) setVisites([]) })
     return () => { active = false }

@@ -4,7 +4,7 @@ import NonCharge from '../NonCharge'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import useDroitMetier from '../../../sav/useDroitMetier' // ADRG20 — code fin, sinon palier
 import crmApi from '../../../../api/crmApi'
-import { lireEtapesLead } from '../lecturesFiche'
+import { lecturesApi } from '../lecturesFiche'
 import ventesApi from '../../../../api/ventesApi'
 import { toast } from '../../../../ui/confirm'
 import { todayLocalIso } from '../../../../lib/dateLocale'
@@ -142,7 +142,7 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
   useEffect(() => {
     if (state.leadId == null) return undefined
     let actif = true
-    lireEtapesLead(state.leadId)
+    lecturesApi.etapes(state.leadId)
       .then((r) => {
         if (!actif) return
         const etapes = r.data?.results ?? r.data ?? []

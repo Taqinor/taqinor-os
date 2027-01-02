@@ -15,7 +15,7 @@ import {
 } from '../../../../ui'
 import { formatDate } from '../../../../lib/format'
 import { getField, leadOppose } from '../draftCore'
-import { lireVisitesLead } from '../lecturesFiche'
+import { lecturesApi } from '../lecturesFiche'
 import NonCharge from '../NonCharge'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
 import { montrerDateDeVisite } from '../../../onboarding/priseEnMain/viser'
@@ -74,7 +74,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
     if (!leadId) return
     setLoading(true)
     setErreur(false)
-    lireVisitesLead(leadId)
+    lecturesApi.visites(leadId)
       .then((r) => {
         setVisites(r.data?.visites ?? [])
         setAvertissement({

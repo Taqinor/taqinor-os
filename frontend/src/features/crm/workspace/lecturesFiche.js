@@ -16,8 +16,8 @@ function partager(cle, appel) {
   return enCours.get(cle)
 }
 
-export const lireEtapesLead = (leadId) => partager(
-  `etapes:${leadId}`, () => crmApi.getRelanceEtapesLead(leadId))
-
-export const lireVisitesLead = (leadId) => partager(
-  `visites:${leadId}`, () => crmApi.getLeadVisites(leadId))
+// Un objet « …Api » : les gardes CI y reconnaissent un appel au serveur.
+export const lecturesApi = {
+  etapes: (leadId) => partager(`etapes:${leadId}`, () => crmApi.getRelanceEtapesLead(leadId)),
+  visites: (leadId) => partager(`visites:${leadId}`, () => crmApi.getLeadVisites(leadId)),
+}
