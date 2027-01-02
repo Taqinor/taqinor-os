@@ -8,6 +8,7 @@ import {
 } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { frenchError } from '../../lib/frenchError'
+import CeQuePeutFaire from './CeQuePeutFaire'
 import EcartDeDroits from './EcartDeDroits'
 import { derniereConnexion, heureDuBlocage } from './etatCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
@@ -56,6 +57,7 @@ export default function FichePersonne({
     password: '',
     password2: '',
   })
+  const [voirDroits, setVoirDroits] = useState(false)
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState(null)
   const [erreurMotDePasse, setErreurMotDePasse] = useState(null)
@@ -162,13 +164,12 @@ export default function FichePersonne({
           <p className="text-muted-foreground">
             Dernière connexion : {derniereConnexion(compte).texte}. Double vérification : {compte.totp_enabled ? 'oui' : 'non'}.
           </p>
-          {gestes.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {gestes.map((g) => (
-                <Button key={g.id} type="button" size="sm" variant="outline" onClick={g.onClick}><g.icon /> {g.label}</Button>
-              ))}
-            </div>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {gestes.map((g) => (
+              <Button key={g.id} type="button" size="sm" variant="outline" onClick={g.onClick}><g.icon /> {g.label}</Button>
+            ))}
+            <Button type="button" size="sm" variant="outline" onClick={() => setVoirDroits(true)}>Ce que cette personne peut faire</Button>
+          </div>
         </div>
 
         <FormSection>
@@ -304,6 +305,13 @@ export default function FichePersonne({
           <Button type="submit" loading={envoi}>{roleChange && roleApres ? 'Enregistrer et donner ce rôle' : 'Enregistrer'}</Button>
         </div>
       </Form>
+      {voirDroits && (
+        <ResponsiveDialog open onOpenChange={setVoirDroits} className="max-w-3xl" title={`Ce que ${nomDe(compte)} peut faire`}>
+          <div className="max-h-[70vh] overflow-y-auto">
+            <CeQuePeutFaire permissions={compte.permissions ?? []} roleNom={compte.role_nom ?? roleAvant?.nom} />
+          </div>
+        </ResponsiveDialog>
+      )}
     </ResponsiveDialog>
   )
 }

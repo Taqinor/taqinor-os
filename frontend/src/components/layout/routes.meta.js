@@ -54,6 +54,7 @@ const BASE_PAGE_TITLES = [
   ['/activites', 'Mes activités'],
   ['/calendrier', 'Calendrier'],
   ['/mes-appareils', 'Mes appareils'],
+  ['/mes-droits', 'Mes droits'],
 
   // Ventes
   ['/ventes/devis/nouveau', 'Nouveau devis solaire'],

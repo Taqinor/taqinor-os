@@ -40,6 +40,8 @@ export default function MonCompte() {
       <MotDePasse sobre />
 
       <DoubleAuthentification sobre>
+        <Lien vers="/mes-droits" titre="Mes droits"
+              aide="Ce que je vois et fais dans l'application" />
         <Lien vers="/parametres/notifications" titre="Mes notifications"
               aide="Choisir ce que je reçois, sur ce téléphone" />
         {/* D-PP-18 — la seule liste des appareils est « Mes appareils ». */}

@@ -433,6 +433,21 @@ class GestesUrgentsTests(TestCase):
         self.assertIn(f'« Magasin » (avant : « {ancien} »)', recu.body)
         self.assertEqual(recu.link, '/mon-compte')
 
+    def test_qui_ouvre_un_droit(self):
+        """TR-59 — les administrateurs actifs de SA société, sauf soi."""
+        autre = Company.objects.create(nom='TR59 B', slug='tr59-b')
+        self._compte('tr59_dehors', ['roles_gerer'], company=autre)
+        adresse = '/api/django/auth/qui-ouvre/'
+        resp = self._api(self.sans).get(adresse)
+        self.assertEqual((resp.status_code, resp.data), (200, [
+            {'nom': self.directeur.get_full_name() or self.directeur.username,
+             'role': self.directeur.role.nom}]))
+        self.assertEqual(self._api(self.directeur).get(adresse).data, [])
+        self.assertEqual(APIClient().get(adresse).status_code, 401)
+        portail = self._compte('tr59_portail', ['portail_client_acces'])
+        portail.portee = 'portail_client'
+        self.assertEqual(self._api(portail).get(adresse).status_code, 403)
+
     def test_gardes_des_gestes_urgents(self):
         autre = Company.objects.create(nom='TR36 B', slug='tr36-b')
         dehors = self._compte('tr36_dehors', ['crm_voir'], company=autre)

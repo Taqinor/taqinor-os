@@ -30,6 +30,7 @@ from .views_mot_de_passe_oublie import (
     ChoisirMotDePasseView, DemanderLienView, EtatDuLienView,
 )
 from .views_telephone import MonTelephoneView
+from .views_acces import QuiOuvreView
 from .views_console import (
     TenantConsoleListView,
     TenantConsoleStatutView,
@@ -80,6 +81,7 @@ urlpatterns = [
     path('auth/2fa/disable/', TwoFactorDisableView.as_view(), name='auth_2fa_disable'),
     # Sessions actives & révocation + rotation du mot de passe (N96).
     # D-PP-18 — « Mes appareils » : les séances ouvertes, en clair.
+    path('auth/qui-ouvre/', QuiOuvreView.as_view(), name='auth_qui_ouvre'),
     path('auth/mes-appareils/', MesAppareilsView.as_view(),
          name='auth_mes_appareils'),
     path('auth/sessions/', SessionListView.as_view(), name='auth_sessions'),

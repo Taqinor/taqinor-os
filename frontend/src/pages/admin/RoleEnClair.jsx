@@ -22,12 +22,23 @@ function Liste({ titre, phrases, icone, teinte, fond }) {
   )
 }
 
+/** Les trois colonnes : voit, fait, ne fait jamais. */
+export function Resume({ permissions }) {
+  const { voit, fait, jamais } = roleEnClair({ permissions })
+  return (
+    <div className="grid gap-3 md:grid-cols-3">
+      <Liste titre="Voit" phrases={voit} icone={Search} teinte="text-foreground" fond="bg-muted/50" />
+      <Liste titre="Fait" phrases={fait} icone={Check} teinte="text-success" fond="bg-success/10" />
+      <Liste titre="Ne fait jamais" phrases={jamais} icone={X} teinte="text-destructive" fond="bg-destructive/10" />
+    </div>
+  )
+}
+
 const raisonLecture = (role) => role.refus_gestion
   || (role.est_systeme ? "Rôle livré avec l'application : il se lit et se copie, il ne se modifie pas." : null)
 
 /** TR-42, TR-44 — un rôle en une page : ce qu'il voit, fait, ne fait jamais, puis le détail. */
 export default function RoleEnClair({ role, groupes, onRetour, onPorteurs, onCopier, onComparer, onModifier, onSupprimer }) {
-  const { voit, fait, jamais } = roleEnClair(role)
   const lecture = raisonLecture(role)
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -63,11 +74,7 @@ export default function RoleEnClair({ role, groupes, onRetour, onPorteurs, onCop
           <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {lecture}
         </p>
       )}
-      <div className="grid gap-3 md:grid-cols-3">
-        <Liste titre="Voit" phrases={voit} icone={Search} teinte="text-foreground" fond="bg-muted/50" />
-        <Liste titre="Fait" phrases={fait} icone={Check} teinte="text-success" fond="bg-success/10" />
-        <Liste titre="Ne fait jamais" phrases={jamais} icone={X} teinte="text-destructive" fond="bg-destructive/10" />
-      </div>
+      <Resume permissions={role.permissions} />
       <DroitsDuRole key={role.id} groupes={groupes} permissions={role.permissions} />
     </div>
   )
