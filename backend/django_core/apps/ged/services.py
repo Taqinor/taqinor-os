@@ -2859,14 +2859,13 @@ def rendre_modele(modele, contexte):
     (rule #4). On n'importe ni ne route jamais par le moteur premium.
 
     ARC12 — la plomberie WeasyPrint (import paresseux + ``write_pdf()``) est
-    déléguée au service partagé ``core.pdf.render_pdf`` ; le GABARIT HTML de
-    `_modele_html_document` reste STRICTEMENT identique, donc le rendu est
-    inchangé à l'octet près.
+    déléguée au service partagé ``core.pdf.render_pdf``. Le modèle est écrit par
+    un utilisateur : ce qui chargerait un fichier ou une adresse en est retiré.
 
     Renvoie les octets du PDF (commençant par ``%PDF``).
     """
-    html_str = _modele_html_document(modele, contexte)
-    return render_pdf(html=html_str)
+    from .html_sans_ressource import html_sans_ressource
+    return render_pdf(html=html_sans_ressource(_modele_html_document(modele, contexte)))
 
 
 def resoudre_classement(modele, contexte, *, cabinet_defaut='Modèles',
