@@ -63,6 +63,7 @@ import {
 import ProduitPicker from '../../components/ProduitPicker'
 import OwnerChain from '../../components/OwnerChain'
 import AttestationsChantier from '../../features/installations/fiche/AttestationsChantier'
+import DossierRemise from '../../features/installations/fiche/DossierRemise'
 import DocumentsDuChantier from '../../features/installations/fiche/DocumentsDuChantier'
 import ChantierChecklist from './ChantierChecklist'
 // Revue chantier 26/10/2026 — onglet « Matériel & BC » : besoin, commandes,
@@ -1939,10 +1940,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   <PenLine className="size-4" aria-hidden="true" />
                   {current.signe_le ? 'Signature de réception (signé)' : 'Signer la réception'}
                 </Button>}
-                <Button size="sm" variant="outline" disabled={!pvReady} title={pvTooltip}
-                        onClick={() => openDocument('dossierRemise', `dossier-remise-${current.reference}.pdf`, 'Dossier de remise')}>
-                  Dossier de remise
-                </Button>
+                <DossierRemise installation={current} pret={pvReady} motif={pvTooltip} ouvrirApercu={openPreview} />
                 <Button size="sm" variant="outline" disabled={!pvReady} title={pvTooltip}
                         onClick={openFicheRemise}>
                   Fiche de remise / garantie

@@ -1370,6 +1370,10 @@ de travaux). Ces PDF ne contiennent jamais de prix d'achat ni de marge.
    télécharger ou imprimer.
 3. Certains boutons peuvent être grisés tant que le chantier n'a pas atteint
    l'étape nécessaire (une info-bulle explique pourquoi).
+4. **Dossier de remise** : une fenêtre liste ce qu'il peut contenir (garanties,
+   matériel posé, accès au suivi, conseils, puis le PV, le bon de livraison et les
+   attestations déjà signés ou établis). Tout est coché ; décochez ce que vous ne
+   remettez pas, puis **Ouvrir le dossier** : un seul PDF.
 
 L'ensemble des documents d'un chantier peut aussi être consulté en lecture seule
 depuis son **archive documentaire** (bouton dédié sur la fiche chantier).
