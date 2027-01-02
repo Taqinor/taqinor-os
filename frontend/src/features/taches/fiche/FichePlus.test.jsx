@@ -306,6 +306,10 @@ describe('TCH85 — fiche → Plus', () => {
     expect(alerte).toHaveClass('erreur-champ')
     expect(screen.getAllByText('Erreur du serveur.')).toHaveLength(1)
     expect(api.rechercher).toHaveBeenCalledWith({ q: 'p', limite: 8 }, { suppressErrorToast: true })
+    // la recherche suivante réussit : l'erreur d'avant s'en va
+    api.rechercher.mockResolvedValue({ data: { taches: [] } })
+    await user.type(screen.getByRole('searchbox', { name: 'Chercher une tâche' }), 'o')
+    await waitFor(() => expect(screen.queryByText('Erreur du serveur.')).toBeNull())
   })
 
   it('en attente d\'une autre tâche : cherche, choisit, écrit bloquee_par_id', async () => {

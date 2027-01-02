@@ -271,6 +271,7 @@ function Attente({ tache, ecrire, patcher, erreur }) {
       // TT-59 — dit sous le champ : le toast commun ne le redit pas
       const { data } = await rechercher({ q: texte, limite: 8 }, { suppressErrorToast: true })
       setResultats((data.taches ?? []).filter((t) => t.id !== tache.id))
+      erreur('attente', '')
     } catch (err) {
       erreur('attente', frenchError(err))
     }
