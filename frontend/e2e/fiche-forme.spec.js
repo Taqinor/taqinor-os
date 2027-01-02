@@ -338,7 +338,7 @@ for (const taille of BUREAUX) {
         expect(hauteurs.every((n) => n === 1), `étape ${i} : ${hauteurs}`).toBe(true)
       }
       const gestes = page.locator('.lw-chiffres-geste')
-      await expect(gestes).toHaveText(['Devis auto', 'Calepinage'])
+      await expect(gestes).toHaveText(['Devis automatique', 'Calepinage'])
       await expect(gestes.locator('svg, img, i')).toHaveCount(0)
       for (let i = 0; i < 2; i += 1) {
         for (const pseudo of ['::before', '::after']) {

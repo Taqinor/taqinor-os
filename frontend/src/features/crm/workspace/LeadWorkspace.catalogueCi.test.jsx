@@ -32,9 +32,13 @@ describe('Devis automatique bloqué par des prix manquants', () => {
   it.each([
     ['administrateur', { role: 'admin' }],
     ['directeur', { role: 'responsable', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'crm_modifier'] }],
-  ])('%s : dit où régler, avec les liens', async (_, auth) => {
+  ])('%s : dit où régler, avec les liens, en une seule phrase', async (_, auth) => {
     const rail = await ouvrir(auth)
-    await waitFor(() => expect(rail).toHaveTextContent('2 postes sans prix — à régler dans Paramètres ou Produits'))
+    await waitFor(() => expect(rail).toHaveTextContent(
+      '2 postes sans prix — à régler dans Paramètres (prestations) ou Produits (articles).',
+    ))
+    // Le réglage n’est dit qu’une fois, jamais sur une seconde ligne.
+    expect(rail.textContent.match(/à régler|Régler dans/gi)).toHaveLength(1)
     expect(rail).not.toHaveTextContent('par l’administrateur')
     expect(rail).not.toHaveTextContent('par l\'administrateur')
     expect(within(rail).getByRole('link', { name: 'Paramètres' })).toHaveAttribute('href', '/parametres')

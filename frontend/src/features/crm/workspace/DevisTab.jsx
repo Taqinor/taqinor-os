@@ -32,7 +32,7 @@ import { getField, leadOppose } from './draftCore'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import {
   DEVIS_MINI_TRACK, devisTrackCurrent, waArmed, devisIntent, lectureClientLabel,
-  catalogueCiBloque, raisonCatalogueCi, noteDemandeCatalogueCi,
+  catalogueCiBloque, raisonCatalogueCi, constatCatalogueCi, noteDemandeCatalogueCi,
 } from './devisTabLogique'
 import useRegleReglages from './useRegleReglages'
 import LiensReglagesCi from './LiensReglagesCi'
@@ -126,7 +126,8 @@ function BoutonReviser({ devis, onRefresh }) {
 function BlocCatalogueCi({ devisAuto, leadId }) {
   const [demande, setDemande] = useState('idle') // idle | envoi | ok | erreur
   const postes = devisAuto.catalogue_ci?.manquants ?? []
-  const motif = raisonCatalogueCi(devisAuto, useRegleReglages())
+  const regle = useRegleReglages()
+  const motif = raisonCatalogueCi(devisAuto, regle)
   const demander = () => {
     if (!leadId || demande === 'envoi') return
     setDemande('envoi')
@@ -146,13 +147,14 @@ function BlocCatalogueCi({ devisAuto, leadId }) {
       >
         <Zap size={14} aria-hidden="true" /> Devis automatique
       </Button>
-      <p className="gen-hint" role="status">{motif}</p>
+      {/* Une seule phrase « à régler » : à qui règle lui-même, le motif porte les liens. */}
+      <p className="gen-hint" role="status">
+        {regle ? <>{constatCatalogueCi(devisAuto)} — à régler dans <LiensReglagesCi />.</> : motif}
+      </p>
       <ul className="lw-context-missing-list">
         {postes.map((p) => <li key={p}>{p}</li>)}
       </ul>
-      <p className="gen-hint">
-        À régler dans <LiensReglagesCi />.
-      </p>
+      {!regle && <p className="gen-hint">Prix attendus dans <LiensReglagesCi />.</p>}
       <Button
         type="button" size="sm" variant="outline"
         data-testid="lw-devis-demander-responsable"
