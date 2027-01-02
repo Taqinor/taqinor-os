@@ -109,7 +109,7 @@ class PaquetTests(PaquetBase):
                             start='2026-12-01', end='2026-12-31')
         self.assertEqual(tableau['factures']['montant_encaisse'], encaisse['ttc'])
         self.assertEqual([(r['cle'], r['conforme'], r['ecart']) for r in corps['rapprochements']],
-                         [('journal_tva', True, '0.00'), ('encaissements', True, '0.00')])
+                         [('journal_tva', True, '0.00')])
         self.assertIn('à confirmer', corps['regime_tva'])
         self.assertEqual([f['reference'] for f in corps['factures_sans_pdf']], [simple.reference])
         self.assertFalse(self.piece(corps, 'factures_pdf')['controle']['conforme'])
@@ -151,16 +151,16 @@ class PaquetTests(PaquetBase):
 
     def test_ecart_dit_avec_son_montant(self):
         self.mois_rempli()
-        from apps.reporting.chiffres_periode import Lecture
-        vrai = Lecture.encaisse
+        from apps.reporting import paquet_comptable as paquet
+        vrai = paquet._piece_tva
 
-        def decale(lecture, du, au):
-            chiffre = vrai(lecture, du, au)
-            chiffre.montant += Decimal('12000')
-            return chiffre
-        with mock.patch.object(Lecture, 'encaisse', decale):
-            rapprochement = self.apercu()['rapprochements'][1]
-        self.assertEqual((rapprochement['conforme'], rapprochement['ecart']), (False, '-12000.00'))
+        def decale(lignes, mois):
+            piece = vrai(lignes, mois)
+            piece.ttc -= Decimal('12000')
+            return piece
+        with mock.patch.object(paquet, '_piece_tva', decale):
+            rapprochement = self.apercu()['rapprochements'][0]
+        self.assertEqual((rapprochement['conforme'], rapprochement['ecart']), (False, '12000.00'))
         self.assertIn('Ne pas envoyer', rapprochement['phrase'])
 
     def test_texte_client_ne_devient_pas_une_formule(self):

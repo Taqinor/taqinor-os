@@ -394,11 +394,7 @@ def construire(user, debut, fin, aujourdhui, archive=None):
         'pieces': [p.json() for p in pieces],
         'rapprochements': [
             _rapprochement('journal_tva', 'Total du journal = résumé de TVA',
-                           'Journal', journal.ttc, 'Résumé de TVA', tva.ttc),
-            _rapprochement(
-                'encaissements',
-                'Total des encaissements = écran Encaissements',
-                'Fichier', encaisse.ttc, 'Écran', chiffre.montant)],
+                           'Journal', journal.ttc, 'Résumé de TVA', tva.ttc)],
         'factures_sans_pdf': manquantes,
     }
     return corps, pieces

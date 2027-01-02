@@ -85,7 +85,7 @@ export default function CommercialDashboard() {
           <KpiCard icon={<Clock className="size-4" />} label="Vélocité moyenne"
             value={jours(dash.sales_velocity?.avg_days)}
             periode={devisAcceptes}
-            definition="Moyenne des jours entre la création du lead et l'acceptation du devis (délais de 0 à 730 jours)." />
+            definition="Moyenne des jours entre le premier contact noté sur le lead et la signature du devis. Un devis dont le lead n'a pas de premier contact noté n'y entre pas." />
         </div>
       )}
 
@@ -165,11 +165,16 @@ export default function CommercialDashboard() {
                     Vélocité de vente
                   </CardTitle>
                   <p className="text-sm text-muted-foreground">
-                    {devisAcceptes}. Délai moyen lead → devis accepté :
+                    {devisAcceptes}. Délai moyen premier contact → signature :
                     <strong className="ml-1.5 text-foreground">{jours(dash.sales_velocity?.avg_days)}</strong>
                     {dash.sales_velocity?.sample_count > 0 && (
                       <span className="ml-2 text-muted-foreground">
                         ({dash.sales_velocity.sample_count} devis)
+                      </span>
+                    )}
+                    {dash.sales_velocity?.non_mesures > 0 && (
+                      <span className="ml-2">
+                        {`Sans premier contact noté : ${dash.sales_velocity.non_mesures} devis, non mesurés.`}
                       </span>
                     )}
                   </p>

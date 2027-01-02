@@ -36,6 +36,23 @@ class MesChiffresTests(BaseChiffres):
         self.assertEqual((mien['nombre'], mien['montant']), (3, '6500.00'))
         self.assertEqual((sien['nombre'], sien['montant']), (1, '1000.00'))
 
+    def test_meme_population_que_le_regard_du_matin(self):
+        """Le devis que j'écris sur le lead d'un collègue est à lui, ici
+        comme sur ma page du matin ; les parts s'additionnent."""
+        a_lui = Lead.objects.create(company=self.co, nom='B', owner=self.collegue)
+        self.devis('1000', statut='accepte', envoi=DEBUT, signe=FIN,
+                   auteur=self.commercial, lead=a_lui)
+        self.devis('50000', statut='accepte', envoi=DEBUT, signe=FIN,
+                   auteur=self.commercial)
+        for user, attendu in ((self.commercial, '50000.00'),
+                              (self.collegue, '1000.00'),
+                              (self.direction, '51000.00')):
+            matin = {c['cle']: c for c in self.lire(user, **PERIODE)['chiffres']}
+            for cle in ('devis_signes', 'devis_envoyes'):
+                self.assertEqual(matin[cle]['montant'], attendu, (user, cle))
+                if user != self.direction:
+                    self.assertEqual(self.cartes(user)[cle]['montant'], attendu)
+
     def test_taux_numerateur_et_signes(self):
         """Le signé se compte à la signature ; le taux, sur les envoyés."""
         from apps.ventes.selectors import taux_acceptation_periode

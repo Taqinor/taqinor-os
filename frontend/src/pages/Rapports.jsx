@@ -982,10 +982,17 @@ export function Component() {
               ) : analytics ? (
                 <>
                   <p className="text-sm">
-                    Délai moyen lead → signature : <strong className="tabular-nums">{analytics.avg_days_lead_to_signature ?? '—'} j</strong>
+                    Délai moyen premier contact → signature : <strong className="tabular-nums">{analytics.avg_days_lead_to_signature ?? '—'} j</strong>
+                    {analytics.lead_to_signature_non_mesures > 0
+                      && ` (${analytics.lead_to_signature_non_mesures} devis sans premier contact noté, non mesurés)`}
                     {' · '}signature → mise en service : <strong className="tabular-nums">{analytics.avg_days_signature_to_commissioning ?? '—'} j</strong>
                   </p>
-                  <Subhead>kWc installés par mois</Subhead>
+                  <Subhead>kWc installés par mois de fin de chantier</Subhead>
+                  {analytics.kwc_en_cours?.nombre > 0 && (
+                    <p className="mb-2 text-sm text-muted-foreground">
+                      {`À part, chantiers pas finis : ${fmt(analytics.kwc_en_cours.kwc)} kWc (${analytics.kwc_en_cours.nombre}).`}
+                    </p>
+                  )}
                   {analytics.kwc_by_month.length > 0 ? (
                     <BarArrondie
                       data={analytics.kwc_by_month.map(m => ({ mois: m.mois, kwc: Number(m.kwc) }))}

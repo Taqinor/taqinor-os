@@ -25,7 +25,9 @@ from rest_framework.exceptions import APIException, ValidationError
 from core.dates import aujourd_hui_local
 
 from .query_params import date_param, valeur_unique
-from .services import borner_portee, devis_signes_de_la_fenetre, portee_du_role
+from .services import (
+    borner_portee, devis_signes_de_la_fenetre, portee_du_role, q_au_compte_de,
+)
 
 CENTIME = Decimal('0.01')
 ZERO = Decimal('0')
@@ -240,15 +242,23 @@ class Lecture:
             return 'societe'
         return 'equipe' if len(self.visibles) > 1 else 'soi'
 
+    def _devis_du_compte(self, devis):
+        """Les devis de la portée, attribués comme dans « Mes chiffres »
+        (``q_au_compte_de``) : les deux pages disent le même chiffre."""
+        devis = borner_portee(devis, self.user, 'devis')
+        if self.visibles is None:
+            return devis
+        return devis.filter(q_au_compte_de(self.visibles))
+
     # — chiffres d'une période —
 
     def devis_signes(self, du, au):
-        return chiffre_signes(borner_portee(
-            devis_signes_qs(self.company, du, au), self.user, 'devis'))
+        return chiffre_signes(
+            self._devis_du_compte(devis_signes_qs(self.company, du, au)))
 
     def devis_envoyes(self, du, au):
-        return chiffre_envoyes(borner_portee(
-            devis_envoyes_qs(self.company, du, au), self.user, 'devis'))
+        return chiffre_envoyes(
+            self._devis_du_compte(devis_envoyes_qs(self.company, du, au)))
 
     def ca_facture(self, du, au):
         """Part HT nette d'avoirs de chaque facture émise dans la période : les
@@ -294,8 +304,8 @@ class Lecture:
         from apps.ventes.utils.expiry import q_expiration
         devis = devis_envoyes_en_attente(self.company).filter(
             q_expiration(self.company, **bornes))
-        return devis_avec_totaux(borner_portee(
-            devis, self.user, 'devis').select_related('client', 'company'))
+        return devis_avec_totaux(
+            self._devis_du_compte(devis).select_related('client', 'company'))
 
     def pipeline(self):
         return chiffre_de('pipeline', 'TTC', [

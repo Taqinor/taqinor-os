@@ -13,7 +13,7 @@ import { periodeEnPhrase } from '../../features/reporting/socle/periodes'
 import { useChargementRapport } from './useChargementRapport'
 
 /* WR8 — Cohortes / saisonnalité (FG98). Leads groupés par mois d'acquisition :
-   taux de signature + délai moyen lead→signé, depuis
+   taux de signature (devis signés ÷ envoyés) + délai premier contact → signature, depuis
    GET /reporting/insights/cohorts/ (?group_by=canal optionnel). Lecture seule,
    réservé responsable/admin (gate route). */
 
@@ -36,9 +36,10 @@ export default function CohortsPage() {
 
   const cohorts = useMemo(() => data?.cohorts ?? [], [data])
 
-  const chartData = useMemo(() => cohorts.map((c) => ({
+  // Une cohorte sans devis envoyé n'a pas de taux : hors du graphique, jamais 0 %.
+  const chartData = useMemo(() => cohorts.filter((c) => c.taux_signature != null).map((c) => ({
     label: c.cohorte,
-    value: Number(c.taux_signature) || 0,
+    value: Number(c.taux_signature),
   })), [cohorts])
 
   const columns = useMemo(() => [
@@ -48,13 +49,17 @@ export default function CohortsPage() {
       accessor: (r) => Number(r.nb_leads) || 0,
     },
     {
-      id: 'nb_signes', header: 'Signés', width: 100, align: 'right',
-      accessor: (r) => Number(r.nb_signes) || 0,
+      id: 'devis_envoyes', header: 'Devis envoyés', width: 130, align: 'right',
+      accessor: (r) => Number(r.devis_envoyes) || 0,
+    },
+    {
+      id: 'devis_signes', header: 'Dont signés', width: 120, align: 'right',
+      accessor: (r) => Number(r.devis_signes) || 0,
     },
     {
       id: 'taux_signature', header: 'Taux signature', width: 150, align: 'right',
-      accessor: (r) => Number(r.taux_signature) || 0,
-      cell: (v, r) => formatPercent(r.taux_signature, { decimals: 1 }),
+      accessor: (r) => (r.taux_signature == null ? -1 : Number(r.taux_signature)),
+      cell: (v, r) => (r.taux_signature == null ? '—' : formatPercent(r.taux_signature, { decimals: 1 })),
     },
     {
       id: 'avg_days_to_sign', header: 'Délai moyen', width: 140, align: 'right',
@@ -72,8 +77,8 @@ export default function CohortsPage() {
 
       <SelecteurPeriode periode={fenetre} saisie={periode} libelleTout="12 derniers mois" onChange={changer} />
       <p className="mb-4 text-sm text-muted-foreground">
-        Taux : leads signés divisés par les leads non perdus de la cohorte (« Leads » compte aussi
-        les perdus). Délai : de la création à la dernière modification du lead signé (approximation).
+        Taux : devis signés divisés par les devis envoyés aux leads de la cohorte. Délai : du premier
+        contact noté sur le lead à la signature ; un lead sans premier contact noté n’y entre pas.
       </p>
 
       <div className="mb-4 flex items-center justify-between gap-3">

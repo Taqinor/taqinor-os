@@ -7,7 +7,7 @@ auteur (règle de ``services.build_leaderboard``)."""
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers as s
@@ -29,6 +29,7 @@ from .regard_matin import (
 from .schemas_chiffres import (
     DETAIL, ERREURS, PARAMS_PERIODE, absents_schema, montant, periode_schema,
 )
+from .services import q_au_compte_de
 
 CHIFFRES = ('devis_envoyes', 'devis_signes', 'taux_signature')
 DETAILS = ('devis_envoyes', 'devis_signes', 'envoyes_signes')
@@ -72,9 +73,7 @@ def _commerciaux(lecture):
 
 
 def _a_son_compte(devis, personne):
-    return devis.filter(
-        Q(lead__owner=personne)
-        | Q(created_by=personne, lead__owner__isnull=True))
+    return devis.filter(q_au_compte_de([personne.pk]))
 
 
 class _Personnels:

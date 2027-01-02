@@ -134,6 +134,8 @@ function PipelineSection() {
           <strong className="text-foreground tabular-nums">{mad(p.prevision_ponderee)}</strong>
           {' · '}Gagnés : <strong className="text-foreground tabular-nums">{formatNumber(p.gagnes.count)}</strong>{' '}
           ({mad(p.gagnes.valeur)} TTC)
+          {p.gagnes.sans_devis_signe > 0
+            && ` · dont ${formatNumber(p.gagnes.sans_devis_signe)} sans devis signé, comptés sans valeur`}
         </CardDescription>
       </CardHeader>
       <CardContent>

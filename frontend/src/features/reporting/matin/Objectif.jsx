@@ -36,7 +36,7 @@ export default function Objectif({ objectif, personne, periode, className }) {
   return (
     <Bloc titre={titre} className={className}>
       <p className="text-xs text-muted-foreground">
-        {`CA signé ${base}, ${intervalle(objectif)}. L'objectif vient du CRM : la cible se saisit en ${base}.`}
+        {`CA signé ${base}, ${intervalle(objectif)}. L'objectif vient du CRM : la cible se saisit en ${base}. Le réalisé compte les devis signés des leads dont la personne est responsable ; un devis sans lead n'y entre pas.`}
       </p>
       <VoirEnTableau titre="Objectif" rows={lignes} columns={[
         { key: 'nom', header: '' },

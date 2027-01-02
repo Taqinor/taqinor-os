@@ -501,6 +501,7 @@ _INSIGHTS_JOB_COSTING_REPONSE = inline_serializer('InsightsJobCostingReponse', {
     'nb_cout_manquant': drf_serializers.IntegerField(),
     'chantiers': drf_serializers.JSONField(allow_null=True),
     'margin_by_month': drf_serializers.JSONField(allow_null=True),
+    'en_cours': drf_serializers.JSONField(),
 })
 
 
@@ -547,6 +548,8 @@ def job_costing(request):
                                    'complets': 0, 'manquants': 0})
     total_invoiced = Decimal('0')
     total_cost = Decimal('0')
+    en_cours = {'invoiced': Decimal('0'), 'cost': Decimal('0'),
+                'nombre': 0, 'complets': 0, 'manquants': 0}
 
     for ch in chantiers:
         invoiced = _facture_ht_vente(ch.devis)
@@ -554,18 +557,18 @@ def job_costing(request):
         if cost is not None:
             total_invoiced += invoiced
             total_cost += cost
-        # Mois de rattachement : réception/clôture/signature/création.
-        ref_date = (ch.date_reception or ch.date_cloture
-                    or ch.date_signature
-                    or (ch.date_creation.date() if ch.date_creation else None))
-        if ref_date:
-            mois = monthly[ref_date.strftime('%Y-%m')]
-            if cost is None:
-                mois['manquants'] += 1
-            else:
-                mois['complets'] += 1
-                mois['invoiced'] += invoiced
-                mois['cost'] += cost
+        # D22 — mois de FIN du chantier ; un chantier pas fini n'est dans
+        # aucun mois, il est compté à part (mois + en cours = total).
+        fin = fin_du_chantier(ch)
+        if fin is None:
+            en_cours['nombre'] += 1
+        mois = monthly[fin.strftime('%Y-%m')] if fin else en_cours
+        if cost is None:
+            mois['manquants'] += 1
+        else:
+            mois['complets'] += 1
+            mois['invoiced'] += invoiced
+            mois['cost'] += cost
         rows.append(_ligne_chantier(ch, invoiced, cost))
 
     margin_by_month = [
@@ -605,10 +608,23 @@ def job_costing(request):
         'nb_cout_manquant': sum(1 for r in rows if r['cout_manquant']),
         'chantiers': rows,
         'margin_by_month': margin_by_month,
+        'en_cours': {
+            'nombre': en_cours['nombre'],
+            'invoiced': str(en_cours['invoiced']),
+            'cost': str(en_cours['cost']),
+            'margin': str(en_cours['invoiced'] - en_cours['cost']),
+            'nb_cout_manquant': en_cours['manquants'],
+        },
     })
 
 
 # ── N80 — analytics métier ──
+def fin_du_chantier(chantier):
+    """D22 — la fin d'un chantier : réception, sinon clôture ; ``None`` : pas
+    fini. Jamais sa date de signature à la place."""
+    return chantier.date_reception or chantier.date_cloture
+
+
 def _days_between(d1, d2):
     """Jours entre deux dates (None si l'une manque)."""
     if not d1 or not d2:
@@ -622,6 +638,8 @@ _INSIGHTS_ANALYTICS_REPONSE = inline_serializer('InsightsAnalyticsReponse', {
     'avg_days_signature_to_commissioning': drf_serializers.JSONField(allow_null=True),
     'signature_to_commissioning_count': drf_serializers.JSONField(allow_null=True),
     'kwc_by_month': drf_serializers.JSONField(allow_null=True),
+    'lead_to_signature_non_mesures': drf_serializers.IntegerField(),
+    'kwc_en_cours': drf_serializers.JSONField(),
 })
 
 
@@ -635,11 +653,12 @@ _INSIGHTS_ANALYTICS_REPONSE = inline_serializer('InsightsAnalyticsReponse', {
 def analytics(request):
     """N80 — analytics lecture seule.
 
-    - délai moyen lead→signature (Lead.date_creation → date d'acceptation du
-      devis accepté lié au lead) ;
+    - délai moyen premier contact → signature (D3 : ``first_contacted_at`` →
+      date d'acceptation du devis signé lié au lead) ;
     - délai moyen signature→mise en service (date d'acceptation → chantier
       réceptionné/clôturé) ;
-    - kWc installés par mois (somme de Installation.puissance_installee_kwc).
+    - kWc installés par mois de FIN de chantier ; ceux des chantiers pas finis
+      sont comptés à part (D22).
     """
     co = _co(request.user)
     if co is None:
@@ -649,17 +668,13 @@ def analytics(request):
     # ── lead → signature : devis acceptés portant un lead ──
     # AANA19 — devis signés = acceptés ACTIFS (helper unique du reporting).
     from apps.reporting.pipeline import _devis_signes
+    from apps.reporting.services import delai_contact_signature
     devis_acceptes = (borner_portee(_devis_signes(co), request.user, 'devis')  # ALEC22
                       .exclude(lead__isnull=True)
                       .select_related('lead'))
-    lead_to_sign_days = []
-    for d in devis_acceptes:
-        signed = d.date_acceptation
-        created = d.lead.date_creation.date() if (
-            d.lead_id and d.lead.date_creation) else None
-        days = _days_between(created, signed)
-        if days is not None and days >= 0:
-            lead_to_sign_days.append(days)
+    delais = [delai_contact_signature(d.lead, d.date_acceptation)
+              for d in devis_acceptes]
+    lead_to_sign_days = [j for j in delais if j is not None]
 
     # ── signature → mise en service : chantiers réceptionnés/clôturés issus
     #    d'un devis accepté (date d'acceptation → date de réception/clôture) ──
@@ -667,22 +682,22 @@ def analytics(request):
                                request.user, 'chantiers').select_related('devis'))
     sign_to_commission_days = []
     kwc_par_mois = defaultdict(Decimal)
+    kwc_en_cours = {'nombre': 0, 'kwc': Decimal('0')}
     for ch in chantiers:
-        commission = ch.date_reception or ch.date_cloture
+        commission = fin_du_chantier(ch)
         sign = ch.date_signature
         if sign is None and ch.devis_id and ch.devis:
             sign = ch.devis.date_acceptation
         days = _days_between(sign, commission)
         if days is not None and days >= 0:
             sign_to_commission_days.append(days)
-        # kWc installés par mois : on impute à la date de réception (sinon
-        # clôture, sinon signature) — un système est « installé » à sa pose.
+        # D22 — « installé » = chantier fini ; les autres sont comptés à part.
         kwc = ch.puissance_installee_kwc
-        if kwc:
-            ref_date = (ch.date_reception or ch.date_cloture
-                        or ch.date_signature)
-            if ref_date:
-                kwc_par_mois[ref_date.strftime('%Y-%m')] += Decimal(kwc)
+        if kwc and commission:
+            kwc_par_mois[commission.strftime('%Y-%m')] += Decimal(kwc)
+        elif kwc:
+            kwc_en_cours['nombre'] += 1
+            kwc_en_cours['kwc'] += Decimal(kwc)
 
     def _avg(xs):
         return round(sum(xs) / len(xs), 1) if xs else None
@@ -702,9 +717,11 @@ def analytics(request):
     return Response({
         'avg_days_lead_to_signature': _avg(lead_to_sign_days),
         'lead_to_signature_count': len(lead_to_sign_days),
+        'lead_to_signature_non_mesures': len(delais) - len(lead_to_sign_days),
         'avg_days_signature_to_commissioning': _avg(sign_to_commission_days),
         'signature_to_commissioning_count': len(sign_to_commission_days),
         'kwc_by_month': kwc_series,
+        'kwc_en_cours': {**kwc_en_cours, 'kwc': str(kwc_en_cours['kwc'])},
     })
 
 
@@ -1096,9 +1113,11 @@ def cohorts(request):
 
     Retourne pour chaque mois d'acquisition :
       - nb_leads           : leads entrants dans la cohorte
-      - nb_signes          : signés à terme (toute date de signature)
-      - taux_signature     : %
-      - avg_days_to_sign   : durée moyenne lead→SIGNED (en jours)
+      - devis_envoyes      : devis envoyés à ces leads (toute date d'envoi)
+      - devis_signes       : ceux d'entre eux qui sont signés en vigueur
+      - taux_signature     : devis signés ÷ devis envoyés, % (D3) ; ``None``
+        sans envoi
+      - avg_days_to_sign   : premier contact → signature, en jours (D3)
 
     Les données sont company-scopées côté serveur.
     """
@@ -1132,14 +1151,29 @@ def cohorts(request):
 
     # Buckets par mois d'acquisition.
     cohort_map: dict = defaultdict(lambda: {
-        'leads': [], 'actifs': 0, 'signes': 0, 'durees': []
+        'leads': 0, 'envoyes': 0, 'signes': 0, 'durees': []
     })
-    # AANA21 / D-AANA-1 — « signé » = SIGNED non perdu ; le taux de la cohorte
-    # est LE taux de gain partagé (gagnés ÷ leads non perdus).
-    from apps.reporting.services import est_lead_gagne
+    # D3 — le taux est celui de « Mes chiffres » : signés ÷ envoyés, sur les
+    # DEVIS des leads de la cohorte ; un lead ne compte pas comme un devis.
+    from apps.reporting.services import delai_contact_signature
+    from apps.ventes.selectors import (
+        devis_envoyes_periode, devis_signes_en_vigueur)
+    leads = list(qs.only(
+        'id', 'company', 'date_creation', 'canal', 'first_contacted_at'))
+    ids = [lead.pk for lead in leads]
+    signatures = defaultdict(dict)
+    for lead_id, pk, signe_le in devis_signes_en_vigueur(
+            co.get('company'), lead_ids=ids).values_list(
+                'lead_id', 'pk', 'date_acceptation'):
+        signatures[lead_id][pk] = signe_le
+    envois = defaultdict(set)
+    for societe in {lead.company_id for lead in leads}:
+        for lead_id, pk in devis_envoyes_periode(
+                societe, en_vigueur=True).filter(
+                    lead_id__in=ids).values_list('lead_id', 'pk'):
+            envois[lead_id].add(pk)
 
-    for lead in qs.only('id', 'stage', 'perdu', 'date_creation', 'canal',
-                        'date_modification').iterator():
+    for lead in leads:
         # CRX26/AUD836 — le mois de cohorte se lit dans le fuseau MÉTIER : un
         # `.strftime()` direct sur le datetime chargé (UTC, tel que renvoyé
         # par le driver DB) peut le ranger dans le mois PRÉCÉDENT autour de
@@ -1151,32 +1185,27 @@ def cohorts(request):
             canal = getattr(lead, 'canal', '') or ''
             dim_key = f'{month_key}/{canal or "—"}'
 
-        cohort_map[dim_key]['leads'].append(lead.id)
-        if not lead.perdu:
-            cohort_map[dim_key]['actifs'] += 1
-        if est_lead_gagne(lead):
-            cohort_map[dim_key]['signes'] += 1
-            # Proxy : date_modification ≈ date de signature (auto_now).
-            if lead.date_modification and lead.date_creation:
-                sig_date = lead.date_modification.date()
-                created_date = lead.date_creation.date()
-                delta = (sig_date - created_date).days
-                if delta >= 0:
-                    cohort_map[dim_key]['durees'].append(delta)
+        bucket = cohort_map[dim_key]
+        bucket['leads'] += 1
+        bucket['envoyes'] += len(envois[lead.pk])
+        bucket['signes'] += len(envois[lead.pk] & signatures[lead.pk].keys())
+        bucket['durees'] += [
+            jours for jours in (delai_contact_signature(lead, signe_le)
+                                for signe_le in signatures[lead.pk].values())
+            if jours is not None]
 
     result = []
     for key in sorted(cohort_map.keys()):
         bucket = cohort_map[key]
-        nb = len(bucket['leads'])
-        signes = bucket['signes']
+        signes, envoyes = bucket['signes'], bucket['envoyes']
         durees = bucket['durees']
-        actifs = bucket['actifs']
-        taux = round(signes / actifs * 100, 1) if actifs > 0 else 0.0
+        taux = round(signes / envoyes * 100, 1) if envoyes else None
         avg_days = round(sum(durees) / len(durees), 1) if durees else None
         entry = {
             'cohorte': key,
-            'nb_leads': nb,
-            'nb_signes': signes,
+            'nb_leads': bucket['leads'],
+            'devis_envoyes': envoyes,
+            'devis_signes': signes,
             'taux_signature': taux,
             'avg_days_to_sign': avg_days,
         }
@@ -1184,8 +1213,9 @@ def cohorts(request):
 
     x = _maybe_xlsx(
         request, 'cohortes.xlsx',
-        ['Cohorte', 'Leads', 'Signés', 'Taux (%)', 'Délai moyen (j)'],
-        [[r['cohorte'], r['nb_leads'], r['nb_signes'],
+        ['Cohorte', 'Leads', 'Devis envoyés', 'Dont signés',
+         'Taux de signature (%)', 'Premier contact → signature (j)'],
+        [[r['cohorte'], r['nb_leads'], r['devis_envoyes'], r['devis_signes'],
           r['taux_signature'], r['avg_days_to_sign']]
          for r in result],
         'Cohortes', **_filtres_cohortes(request, start, end))

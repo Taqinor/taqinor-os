@@ -47,6 +47,8 @@ exigent la branche 7e). « Joué ici » = vu sur la base de démonstration, pres
 | 6 | commerciale | Ouvrir `/reporting/mes-chiffres` | Ses chiffres seulement, aucune commission ; cible absente : l'écran le dit | compte directeur |
 | 7 | commerciale, puis technicien | Ouvrir `/reporting/matin` | Seulement les chiffres permis par leurs droits | par test |
 | 8 | directeur | `/reporting/paquet-comptable`, mois clos, « Préparer le paquet » | Une archive : journal, encaissements, TVA, balance, factures PDF, LISEZ-MOI ; « Régime de TVA … à confirmer » ; les montants ouverts dans Excel = ceux de l'écran | oui, sans facture |
+| 8b | directeur | `/reporting/cohortes`, `/rapports` (Analytics), `/reporting/commercial` | « Devis envoyés », « Dont signés », taux sur les devis ; « premier contact → signature » et le nombre non mesuré ; kWc des chantiers pas finis « à part » | par test |
+| 8c | directeur, puis commerciale | « Devis signés » sur `/reporting/matin` et `/reporting/mes-chiffres`, mêmes dates | La commerciale lit le MÊME montant HT aux deux endroits | par test |
 | 9 | directeur | `/reporting/commercial` et le menu Analyse | Plus d'onglet « Classement » ; plus de réglage des tableaux de bord au menu | onglet oui |
 | 10 | directeur | `/reporting/envois-programmes`, « Programmer un envoi », mensuel | L'aperçu annonce la date et la période AVANT d'enregistrer | oui |
 | 11 | directeur | « Envoyer maintenant », puis l'historique | Période et résultat écrits ; sans clé d'envoi : « Canal non configuré », jamais « envoyé » | oui |
@@ -60,13 +62,42 @@ directeur modifiable par un compte borné, qui s'en envoyait les chiffres de la 
 sans droit d'export ; double envoi d'une même adresse ; envoi repris le lendemain sur le mauvais mois ; premier envoi annoncé
 à une heure sans passage ; lien WhatsApp sans sa période. Non corrigé, à trancher par le bureau : les deux points qui suivent.
 
+**Critique indépendante du 02/01/2027 (11 points, transmise par le bureau) — chaque point relu dans le code.** `campagne` NE DOIT PAS
+être fusionnée sans 7e : les points 7 et 11 n'existent que là.
+| # | Verdict | Ce qui est fait |
+|---|---|---|
+| 1 Délai de signature | juste | Un seul calcul, `services.py::delai_contact_signature` : premier contact noté → signature. Cohortes, analytics (`/rapports`) et Tableau commercial le lisent. Sans premier contact noté, le devis n'est pas mesuré ; analytics et Tableau commercial disent combien |
+| 2 kWc et marge du mois | juste | Mois de FIN du chantier (réception, sinon clôture) ; un chantier pas fini n'est dans aucun mois : `kwc_en_cours` (affiché), `en_cours` (marge ; la marge par mois n'a pas d'écran, seulement l'API) |
+| 3 Taux des cohortes | juste | Devis signés ÷ devis envoyés des leads de la cohorte (10 leads, 5 envoyés, 2 signés : 40 %) ; sans envoi, aucun taux. Colonnes « Devis envoyés », « Dont signés » |
+| 4 « Mes chiffres » | juste | Cartes et regard du matin : une seule population (`services.py::q_au_compte_de`, responsable du lead, sinon auteur), HT, parts additives. Objectif NON converti : la cible est TTC par conception (question A) ; l'écran dit sa base et sa population |
+| 5 Lead signé sans devis signé | juste | Aucune valeur, ni dernier devis ni estimation ; « dont N sans devis signé, comptés sans valeur » à l'écran. Le CRM lit la même valeur : ses totaux de pipeline suivent |
+| 6 Contrôle des encaissements | juste | Affirmation retirée (aucun second calcul n'est exposé à Reporting, voir 9). Le rapprochement journal / TVA reste |
+| 7 Envois | juste | Sur 7e, voir sa ligne |
+| 8 Avoir d'un mois passé | juste | Question B |
+| 9 « Encaissé » recalculé | juste, pas déplaçable ici | `ventes/selectors.py` n'expose aucun encaissé par période, l'import du module interne est interdit (VNT9) et ce fichier est hors périmètre : tâche L5F956, plan devis. La règle écrite dans `CLAUDE.md` exempte `reporting` ; les imports de modèles de Reporting ne sont donc pas une faute de garde (23 contrats tenus) |
+| 10 Escompte dans « Encaissé » | juste | Question C |
+| 11 Table « Créances » | juste | Sur 7e, voir sa ligne |
+
+Un test par chiffre, rouge sur l'ancien code (7 échecs sur `ca7e9f2bb1`), vert ici. « Taux de victoire » du Tableau commercial (leads signés ÷ leads non
+perdus) garde son nom et sa définition : il ne s'appelle pas « taux de signature ».
+
+**Questions pour Reda (rien n'est décidé ici).**
+- **A. Objectif en TTC ou en HT ?** La cible du CRM se saisit en « CA signé (MAD TTC) » (`crm/models_clients.py`, métrique `ca_signe`), son réalisé
+  est TTC et ne compte que les devis des leads dont la personne est responsable ; « Mes équipes » lit le même. « Signé » est HT partout
+  ailleurs. Choix : (1) passer cible et réalisé en HT, et ressaisir les cibles déjà posées ; (2) garder l'objectif en TTC, écrit TTC.
+- **B. Un avoir baisse le CA de quel mois ?** Aujourd'hui le CA d'un mois baisse quand un avoir touche une de ses factures, même des mois
+  plus tard ; le journal du comptable, lui, range l'avoir dans SON mois. Exemple : facture de novembre, avoir en décembre : le CA baisse en
+  novembre, le journal en décembre. Choix : (1) mois de l'avoir, comme le comptable : un mois clos ne bouge plus ; (2) mois de la facture.
+- **C. L'escompte compte-t-il dans « Encaissé » ?** Les anciens paiements portent l'escompte (`escompte_montant`) et l'« Encaissé » l'ajoute ; les nouveaux
+  passent par un avoir et ne l'ajoutent plus. Sur la base de démonstration : 0 paiement concerné sur 1 ; le bureau compte sur la copie avec
+  `Paiement.objects.filter(escompte_montant__gt=0).count()`. Choix : (1) ne compter que l'argent reçu ; (2) garder l'ajout des anciens.
+
 **Écarts à connaître.**
 - « Encaissé » n'est PAS lu dans un sélecteur de Ventes : la façade n'en expose aucun par période et la règle de couches interdit le
   module interne. `chiffres_periode.py::Lecture.encaisse` additionne les mêmes paiements ; un test tient l'égalité au centime avec le
   tableau Ventes. Tâche L5F956 (propriétaire : devis) pour exposer la lecture.
 - Ce même « encaissé » comprend l'escompte accordé, comme celui de Ventes : un paiement de 9 800 avec 200 d'escompte compte 10 000, la
   banque en montre 9 800. Le changer doit se faire des deux côtés à la fois.
-- « kWc installés par mois » impute un chantier sans date de réception ni de clôture à sa date de signature (règle d'origine).
 - Un rapport croisé quotidien ou hebdomadaire ne se filtre pas au jour : l'e-mail le dit (« situation au … »).
 - Tâches ouvertes chez leurs propriétaires : L5F953 (analyse), L5F954 (deploy), L5F957 (deploy, écrite sur la branche de 7e), L5F955 (paramètres), L5F956 (devis).
 
@@ -154,7 +185,7 @@ vrai serveur de courrier ; le PDF réel des tableaux envoyés ; toute donnée r�
    `maquettes/VERDICT.md` s'il existe, sinon il reste à faire par un agent qui n'a pas écrit les maquettes.
 
 ### Ce qui attend le FONDATEUR
-Plus aucune question de définition : réponses reçues le 01/01/2027. Restent son accord sur la migration additive `0030` de 7e, son régime
+Trois questions de définition (A, B, C, plus haut), son accord sur la migration additive `0030` de 7e, son régime
 de TVA (le paquet écrit « à confirmer »), et son accord ÉCRIT avant de retirer un ancien écran (D13).
 
 ### Limites de cette session (voulues, non contournées)
@@ -183,4 +214,5 @@ Voir la dernière ligne du journal ci-dessous.
 - 01/01/2027 — décisions D1 à D23 reçues par le bureau ; lot 7 construit, relu par un agent neuf, corrigé ; 7e tenu sur sa branche.
 - 02/01/2027 — `origin/main` fusionné dans la campagne et dans 7e, tests rejoués ; gestes d'écran écrits pour le bureau. Le bureau rapporte l'accord de Reda
   sur la migration `0030` ; la fusion de 7e attend encore sa confirmation dans cette session.
+- 02/01/2027 — critique indépendante : 11 points relus dans le code, tous justes ; corrigés avec tests, trois questions écrites pour Reda.
 - 02/01/2027 — test `semantic test_ca_net_d_avoirs` aligné sur D3 (encours TTC).

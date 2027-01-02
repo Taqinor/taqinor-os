@@ -16,7 +16,7 @@ reportingApi.kpiFederes.mockResolvedValue({ data: { tuiles: [] } })
 reportingApi.getPipeline.mockResolvedValue({
   data: {
     prevision_ponderee: '1000',
-    gagnes: ligne,
+    gagnes: { ...ligne, sans_devis_signe: 1 },
     par_etape: [{ stage: 'a', label: 'A', ...ligne }],
     devis_par_statut: [{ statut: 'envoye', label: 'Envoyé', ...ligne }],
     perdus_par_motif: [{ motif: 'Prix', ...ligne }],
@@ -48,6 +48,7 @@ describe('Reporting — unités, bases et en-têtes', () => {
   it('écrit MAD, jamais DH, et titre les colonnes', async () => {
     const { container } = monter()
     const pertes = await screen.findByRole('table', { name: 'Pertes par motif' })
+    expect(screen.getByText(/dont 1 sans devis signé, comptés sans valeur/)).toBeInTheDocument()
     for (const nom of ['Motif', 'Leads', 'Valeur TTC']) {
       expect(within(pertes).getByRole('columnheader', { name: nom })).toBeInTheDocument()
     }

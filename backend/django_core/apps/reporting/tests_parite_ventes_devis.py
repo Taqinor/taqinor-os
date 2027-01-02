@@ -266,7 +266,8 @@ class GoldenReportingTests(JeuParite, TestCase):
                                   SIGNE: (2, '15600.00', 66.7)},
                        'win_rate_pct': 66.7,
                        'time_in_stage': sans_historique,
-                       'sales_velocity': {'avg_days': 14.0, 'sample_count': 2},
+                       'sales_velocity': {
+                           'avg_days': None, 'sample_count': 0, 'non_mesures': 2},
                        'leaderboard': [
                            alice,
                            (BILAL, '3000.00', 1, '3000.0', '0', 50.0)],
@@ -278,7 +279,8 @@ class GoldenReportingTests(JeuParite, TestCase):
                        'funnel': {SIGNE: (1, '12000.00', 100.0)},
                        'win_rate_pct': 100.0,
                        'time_in_stage': sans_historique,
-                       'sales_velocity': {'avg_days': 20.0, 'sample_count': 1},
+                       'sales_velocity': {
+                           'avg_days': None, 'sample_count': 0, 'non_mesures': 1},
                        'leaderboard': [
                            alice, (BILAL, None, None, None, None, None)],
                        'time_to_first_touch': sans_contact,

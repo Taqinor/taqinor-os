@@ -18,8 +18,9 @@ vi.mock('../../api/reportingApi', () => ({
       data: {
         from: '2025-07-01', to: '2026-06-30', group_by: null,
         cohorts: [
-          { cohorte: '2026-04', nb_leads: 20, nb_signes: 6, taux_signature: 30.0, avg_days_to_sign: 18.5 },
-          { cohorte: '2026-05', nb_leads: 15, nb_signes: 9, taux_signature: 60.0, avg_days_to_sign: 12.0 },
+          { cohorte: '2026-04', nb_leads: 20, devis_envoyes: 10, devis_signes: 3, taux_signature: 30.0, avg_days_to_sign: 18.5 },
+          { cohorte: '2026-06', nb_leads: 4, devis_envoyes: 0, devis_signes: 0, taux_signature: null, avg_days_to_sign: null },
+          { cohorte: '2026-05', nb_leads: 15, devis_envoyes: 10, devis_signes: 6, taux_signature: 60.0, avg_days_to_sign: 12.0 },
         ],
       },
     })),
@@ -67,5 +68,7 @@ describe('CohortsPage — le graphique se lit en tableau', () => {
     const tableau = screen.getByRole('table', { name: 'Taux de signature par cohorte' })
     expect(tableau).toHaveTextContent('2026-05')
     expect(tableau).toHaveTextContent(/60[,.]0/)
+    // Aucun devis envoyé : pas de taux, jamais « 0 % ».
+    expect(tableau).not.toHaveTextContent('2026-06')
   })
 })
