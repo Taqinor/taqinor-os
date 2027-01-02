@@ -2,6 +2,7 @@
 // réponses viennent du serveur ; l'écran n'en déduit aucune. Posé HORS des
 // formulaires de la fiche (la décision a le sien).
 import { useId, useState } from 'react'
+import { AlertTriangle } from 'lucide-react'
 import savApi from '../../api/savApi'
 import {
   Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -188,6 +189,12 @@ export default function QuiPaie({ cible, id }) {
       <ul aria-label={titre}>
         {donnees.lignes.map((l) => <Ligne key={l.ligne} ligne={l} ticket={ticket} />)}
       </ul>
+      {donnees.avertissement && (
+        <p role="alert" className="mt-2 flex items-start gap-2 text-sm">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+          <span>{donnees.avertissement}</span>
+        </p>
+      )}
       {enAttente && (
         <p className="mt-2 text-sm">Tant que ce n’est pas décidé, n’annoncez rien de payant au client.</p>
       )}

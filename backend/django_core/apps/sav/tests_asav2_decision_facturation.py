@@ -239,6 +239,38 @@ class DecisionFacturationTests(TestCase):
         ticket.refresh_from_db()
         self.assertIsNone(ticket.facture_id_ext)
 
+    def test_decision_contraire_a_une_facture_deja_faite(self):
+        """La décision est gardée, la réponse avertit, la facture ne bouge
+        pas : brouillon, émise, à 0 DH, annulée, ou sans contradiction."""
+        garantie = {'couverture': Ticket.Couverture.GARANTIE}
+        for i, (statut, verdict, attendus, kw) in enumerate((
+                ('brouillon', 'couvert',
+                 ('facture en brouillon existe déjà', 'fait payer le matériel'), {}),
+                ('emise', 'couvert', ('FAC-D3-1', "n'est pas corrigée"), {}),
+                ('emise', 'payant', ('FAC-D3-2', 'ne fait pas payer le matériel'),
+                 garantie),
+                ('emise', 'payant', (), {}),
+                ('emise', 'couvert', (), garantie),
+                ('annulee', 'couvert', (), {}))):
+            ticket = self._ticket(f'SAV-D3-F{i}', **kw)
+            r = self.api.post(
+                f'{BASE}/{ticket.pk}/facturer/', {}, format='json')
+            self.assertEqual(r.status_code, 201, r.content)
+            facture = Facture.objects.filter(pk=r.data['facture_id'])
+            if statut != 'brouillon':
+                facture.update(statut=statut, reference=f'FAC-D3-{i}')
+            prix = self._prix_lignes(ticket)
+            avant = facture.values().get()
+            r = self._decider(ticket, materiel=verdict)
+            if attendus:
+                for attendu in attendus:
+                    self.assertIn(attendu, r.data['avertissement'])
+            else:
+                self.assertEqual(r.data['avertissement'], '')
+            self.assertEqual(r.data['lignes'][0]['verdict'], verdict)
+            self.assertEqual(facture.values().get(), avant)
+            self.assertEqual(self._prix_lignes(ticket), prix)
+
     def test_creer_devis_refuse_si_contrat(self):
         self._contrat()
         ticket = self._ticket('SAV-A2-9')

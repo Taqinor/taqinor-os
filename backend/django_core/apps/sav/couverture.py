@@ -23,11 +23,13 @@ from authentication.scoping import scope_queryset
 from .activity import log_note
 from .droits_contrat import droits_restants
 from .models import Ticket
-from .pieces_ticket import pieces_facturables
+from .pieces_ticket import MAIN_OEUVRE, pieces_facturables
 
 LIGNES = ('materiel', 'main_oeuvre', 'deplacement')
 LIBELLES = {'materiel': 'Matériel', 'main_oeuvre': "Main-d'œuvre",
             'deplacement': 'Déplacement'}
+ARTICLES = {'materiel': 'le matériel', 'main_oeuvre': "la main-d'œuvre",
+            'deplacement': 'le déplacement'}
 COUVERT, PAYANT, A_CONFIRMER = 'couvert', 'payant', 'a_confirmer'
 
 _RIEN_ECRIT = "Rien d'écrit au dossier"
@@ -340,3 +342,37 @@ def refus_cloture(ticket, user):
         return (f'{refus} La facture automatique ne porte pas le '
                 'déplacement : ajoutez-le dans Ventes.')
     return refus
+
+
+def _nature(designation):
+    """La ligne de couverture dont relève une ligne de facture."""
+    if designation.startswith(MAIN_OEUVRE):
+        return 'main_oeuvre'
+    if designation.lower().startswith('déplacement'):
+        return 'deplacement'
+    return 'materiel'
+
+
+def avertissement_facture(ticket, ligne, verdict):
+    """La facture du ticket existe déjà et dit l'inverse de la décision : la
+    phrase à montrer, sinon ``''``. Lecture seule, la facture n'est jamais
+    modifiée ; aucun montant dans la phrase."""
+    from apps.ventes.selectors import get_facture_scoped
+
+    facture = ticket.facture_id_ext and get_facture_scoped(
+        ticket.company, ticket.facture_id_ext)
+    if not facture or facture.statut == 'annulee':
+        return ''
+    fait_payer = any(li.total_ht > 0 for li in facture.lignes.all()
+                     if _nature(li.designation) == ligne)
+    if fait_payer == (verdict == PAYANT):
+        return ''
+    if facture.statut == 'brouillon':
+        sujet = 'Une facture en brouillon'
+        suite = "corrigez-la dans Ventes avant de l'envoyer"
+    else:
+        sujet = f'La facture {facture.reference}'
+        suite = 'voyez avec la personne qui suit les factures'
+    return (f"{sujet} existe déjà sur ce ticket et "
+            f"{'fait' if fait_payer else 'ne fait pas'} payer {ARTICLES[ligne]}. "
+            f"Elle n'est pas corrigée par cette décision : {suite}.")
