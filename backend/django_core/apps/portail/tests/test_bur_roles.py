@@ -156,6 +156,8 @@ class BureauPortailTests(TestCase):
         self.assertIsNone(lien['wa_url'])
         with patch('apps.crm.selectors.peut_contacter', return_value=False):
             self.assertEqual(api.post(url).status_code, 409)
+        # Le refus reste écrit dans le journal du chantier.
+        self.assertTrue(self.chantier.activites.filter(body__startswith='Lien de suivi non envoyé').exists())
         Installation.objects.filter(pk=self.chantier.pk).update(annule=True)
         self.assertEqual(api.post(url).status_code, 409)
         ailleurs = APIClient()

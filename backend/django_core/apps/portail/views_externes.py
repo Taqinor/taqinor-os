@@ -177,7 +177,7 @@ class MesBcfPortailFournisseurViewSet(viewsets.ViewSet):
 
         # F10 — une date déjà passée n'est pas une promesse de livraison.
         try:
-            proposee = parse_date(str(request.data.get('date_confirmee') or ''))
+            proposee = parse_date(str(request.data.get('date_confirmee') or '').strip())
         except ValueError:
             proposee = None  # illisible : le cœur stock la refuse avec sa phrase
         if proposee and proposee < timezone.localdate():

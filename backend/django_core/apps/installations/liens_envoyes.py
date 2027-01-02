@@ -151,7 +151,6 @@ def coupure_a_lire(interv, numero=None):
             f"{timezone.localtime(coupe['le']):%d/%m/%Y à %H:%M}. Relisez la liste, puis confirmez.")
 
 
-@transaction.atomic
 def a_remettre(company, clients, intervention_id, user, request=None, remis=False, coupure=None):
     """BUR-3 — l'adresse du lien de suivi et son message prêt, pour qui tient cet écran
     (la route de l'intervention demande un droit de chantier que le Commercial
@@ -165,20 +164,24 @@ def a_remettre(company, clients, intervention_id, user, request=None, remis=Fals
 
     from . import field_services
     from .whatsapp_client import DETAILS_REFUS, _bonjour, _lien_ou_motif, refuser_envoi
-    # Verrou : deux envois, ou un envoi et une coupure, au même instant se suivent.
-    interv = (Intervention.objects.select_for_update(of=('self',)).select_related(
-        'installation__client', 'installation__lead').filter(
-        company=company, pk=intervention_id, installation__client__in=clients).first())
-    if interv is None:
-        return None
-    chantier = interv.installation
-    if interv.annulee or chantier.annule:
-        raise ConflitEtat('Ce chantier est annulé : aucun lien de suivi à envoyer.')
-    refus = refuser_envoi(chantier, user, 'Lien de suivi')
+    with transaction.atomic():
+        # Verrou : deux envois, ou un envoi et une coupure, au même instant se suivent.
+        interv = (Intervention.objects.select_for_update(of=('self',)).select_related(
+            'installation__client', 'installation__lead').filter(
+            company=company, pk=intervention_id, installation__client__in=clients).first())
+        if interv is None:
+            return None
+        chantier = interv.installation
+        if interv.annulee or chantier.annule:
+            raise ConflitEtat('Ce chantier est annulé : aucun lien de suivi à envoyer.')
+        refus = refuser_envoi(chantier, user, 'Lien de suivi')
+        if not refus:
+            coupure_a_lire(interv, coupure)
+            interv.ensure_lien_client_token()
+    # Après la transaction : la note du refus, écrite sur le chantier, reste.
     if refus:
         raise ConflitEtat(DETAILS_REFUS[refus])
-    coupure_a_lire(interv, coupure)
-    url = field_services.url_page_client(f'/intervention/{interv.ensure_lien_client_token()}', request)
+    url = field_services.url_page_client(f'/intervention/{interv.lien_client_token}', request)
     message = message_arabe_du_suivi(chantier, url) or (
         f'{_bonjour(chantier)} voici votre page de suivi pour votre installation solaire : {url}')
     wa_url, motif = _lien_ou_motif(chantier, message)

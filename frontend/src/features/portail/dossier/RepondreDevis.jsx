@@ -85,10 +85,11 @@ function Reponse({ devis, type, envoyer, onFermer }) {
 export default function RepondreDevis({ devis: d, envoyer, avant, children }) {
   const t = useT()
   const [dite, setDite] = useState(null)
-  const reponse = dite ?? d.reponse
+  // Accepté depuis : ce qu'il avait répondu avant ne se dit plus.
+  const reponse = d.statut === 'accepte' ? null : dite ?? d.reponse
   const [type, setType] = useState(() => (d.repondable
     && ['modifier', 'refuser'].find((ty) => d.reponse?.type !== ty && brouillonEnAttente(cleDe(d, ty)))) || null)
-  const zone = useSuivreFocus(type ?? reponse?.type ?? 'lecture')
+  const zone = useSuivreFocus(type ? `forme-${type}` : reponse?.type ?? 'lecture')
   const partir = async (corps) => {
     setDite(await envoyer(corps))
     setType(null)

@@ -211,11 +211,10 @@ class MesBcfConfirmationTests(TestCase):
         self.assertIn('date_confirmee_fournisseur', res.data)
 
     def test_une_date_passee_est_refusee_sans_rien_ecrire(self):
-        res = self.api.post(
-            url_confirmer(self.bcf_a.id), {'date_confirmee': '2020-01-01'}, format='json')
-        self.assertEqual(res.status_code, 400, res.data)
         contrat = json.loads(CONTRAT.read_text(encoding='utf-8'))['exemple_date_passee']
-        self.assertEqual(res.data, contrat)
+        for passee in ('2020-01-01', ' 2020-01-01 '):
+            res = self.api.post(url_confirmer(self.bcf_a.id), {'date_confirmee': passee}, format='json')
+            self.assertEqual((res.status_code, res.data), (400, contrat), passee)
         self.bcf_a.refresh_from_db()
         self.assertIsNone(self.bcf_a.date_confirmee_fournisseur)
 
