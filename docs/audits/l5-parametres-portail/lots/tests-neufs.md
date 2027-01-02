@@ -18,6 +18,10 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 - [x] PT-40 — qui envoie cette page. Nouveau fichier car : composant neuf `CoordonneesSociete` partagé par les pages par lien : `frontend/src/features/lien/CoordonneesSociete.test.jsx`.
 - [x] PT-41 — PT-41 et PT-42, l'arabe des pages par lien. Nouveau fichier car : la traduction traverse le suivi et le dossier et n'appartient au module d'aucune des deux pages : `frontend/src/features/lien/PageBilingue.test.jsx`.
 - [x] PT-44 — PT-44 et PT-45, l'écran « Liens envoyés ». Nouveau fichier car : écran et route neufs, qui réunissent les liens de suivi et de dossier : `backend/django_core/apps/portail/tests/test_pt44_liens_envoyes.py`, `frontend/src/features/portail/admin/LiensEnvoyesAdmin.test.jsx`.
+- [x] RES-6 — une réponse perdue, renvoyée par le client, n'écrit qu'une fois. Nouveau fichier car : la même demande rejouée deux fois sur trois routes du portail à onglets n'avait pas de module : `backend/django_core/apps/portail/tests/test_res6_envoi_refait.py`.
+- [x] VC-9 — un lien public qui contient un caractère nul rend 404. Nouveau fichier car : la règle vaut pour toutes les pages publiques de toutes les applications, aucun module d'une seule application ne peut la porter : `backend/django_core/core/tests/test_vc9_caractere_nul.py`.
+- [x] A11Y-1 — A11Y-1 à A11Y-5, pages du client au clavier et au lecteur d'écran. Nouveau fichier car : les mêmes contrôles sont joués sur des pages de trois dossiers (suivi, dossier, virement), aucun module d'une page ne les rassemble : `frontend/src/features/lien/accessibilite.test.jsx`.
+- [x] RES-1 — RES-1 à RES-5, réseau lent ou coupé sur les gestes du client. Nouveau fichier car : panne, virement et réponse au devis partagent la même règle (rien de perdu, rien d'envoyé deux fois), testée ensemble : `frontend/src/features/lien/envoi.test.jsx`.
 
 ## Mon compte et appareils
 
