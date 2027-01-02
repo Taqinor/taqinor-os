@@ -127,8 +127,11 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
 
 ### 1.6 Assembler (dérivations, dans cet ordre)
 
-1. `recurrence` présente → `jour_prevu` = `premiere_occurrence(regle)` (prime sur tout jeton `jour`, qui reste texte
-   avec `deux_jour`) ; `date_debut` = J.
+1. `recurrence` présente → `jour_prevu` = `premiere_occurrence(regle)` ; `date_debut` = J. Un jeton
+   `jour` ≥ J est le DÉPART de la série : `date_debut` = cette date (`jour_prevu` = 1re occurrence à partir d'elle),
+   sans `deux_jour` ; « à partir du / de, dès (le), from, starting » collé devant quitte le titre avec lui ; un
+   mensuel sans quantième écrit et un hebdo sans jour de semaine écrit prennent ceux de la date. Une date < J reste du
+   texte avec `deux_jour`.
 2. `heure` sans jour : J si heure > maintenant (strictement), sinon J+1 + alerte `heure_passee` ; si le moment
    commence par ce/cet/this/tonight : J, et `heure_passee` si l'heure est passée. Avec un jour venu d'une
    récurrence ou d'un jeton : le jour ne bouge pas ; `heure_passee` si jour = J et heure ≤ maintenant.
@@ -322,6 +325,12 @@ Prio · Autre. Repère §0. Les lignes **en gras** sont corrigées par rapport �
 | D13 | Rapport pour vendredi à 9h du soir | Rapport | | | 20/11 21:00 | | 0 | |
 | D14 | Appeler Ali rappelle-moi à 9h du soir | Appeler Ali | 17/11 | | | | 0 | rappel 17/11 21:00 |
 | D15 | Call Ali tomorrow remind me at 9h du soir | Call Ali | 18/11 | | | | 0 | rappel 21:00 sur le jour prévu |
+| D7 | Anniversaire Karim chaque année le 15 mars | Anniversaire Karim | 15/03/2027 | | | | 0 | annuel, départ dit |
+| D7a | Rapport chaque lundi à partir du 4 janvier | Rapport | 04/01/2027 | | | | 0 | hebdo lundi |
+| D7b | Payer loyer chaque mois dès le 4 janvier | Payer loyer | 04/01/2027 | | | | 0 | mensuel J=4 |
+| D7c | Payer loyer chaque mois le 10 from january 4 | Payer loyer | 10/01/2027 | | | | 0 | mensuel J=10 |
+| D7d | Arroser chaque semaine à partir du 4 janvier | Arroser | 04/01/2027 | | | | 0 | hebdo lundi |
+| D7e | Bilan chaque année le 15 mars 2020 | Bilan le 15 mars 2020 | 17/11 | | | | 0 | date passée : `deux_jour`, `date_passee` |
 | D8 | Sauvegarde ce soir à 1h | Sauvegarde | 18/11 | 01:00 · matin | | | 0 | la nuit qui suit, sans `heure_passee` |
 | D9 | Sauvegarde ce soir à 0h30 | Sauvegarde | 18/11 | 00:30 · matin | | | 0 | |
 | D9a | Sauvegarde lundi soir à 1h | Sauvegarde | 24/11 | 01:00 · matin | | | 0 | la nuit de lundi à mardi |

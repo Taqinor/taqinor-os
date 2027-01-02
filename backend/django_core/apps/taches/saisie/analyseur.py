@@ -23,7 +23,7 @@ from apps.taches.saisie.grammaire import (
     CONVERTISSEURS, JOURS_SEMAINE, MOTIFS, TYPES_CAPTURE, Candidat, ContexteSaisie, HeureLue, Lu,
     Motif, _heure_apres, candidats, choisir, composer_echeances, filtrer_contexte, libelle_jour,
     masquer_guillemets, moment_de)
-from apps.taches.saisie.normalisation import cle_nom
+from apps.taches.saisie.normalisation import cle_nom, normaliser
 
 TITRE_MAX = 280
 MESSAGE_TITRE_VIDE = 'Le titre est vide une fois la date et le projet retirés.'
@@ -369,6 +369,22 @@ def projets_nommes_en_entier(masque, texte, ctx):
     return trouves
 
 
+# ------------------------------------------- départ d'une série (ATCH35)
+
+_PREFIXE_DEPART = re.compile(
+    r'(?<!\w)(?:a\s+partir\s+(?:du|de)|des|from|starting(?:\s+(?:on|from))?)\s+$')
+_QUANTIEME_ECRIT = re.compile(r'(?<!\w)(?:le|on|the)\s+(?:\d|dernier|last)')
+
+
+def _avec_prefixe_depart(cands, masque):
+    """« à partir du / de, dès (le), from, starting » collé devant une date part avec elle."""
+    lus = []
+    for c in cands:
+        m = _PREFIXE_DEPART.search(masque, 0, c.debut) if c.type == 'jour' else None
+        lus.append(c if m is None else replace(c, debut=m.start()))
+    return lus
+
+
 # --------------------------------------------------------------------- lecture
 
 def types_permis(porte):
@@ -416,6 +432,8 @@ def lire(texte, ctx):
         en_tete = projet_en_tete(masque, texte, ctx)
         bases += [en_tete] if en_tete is not None else []
     bases += projets_nommes_en_entier(masque, texte, ctx)
+    if any(c.type == 'recurrence' for c in retirer_ignores(bases, ctx.ignorer, texte)):
+        bases = _avec_prefixe_depart(bases, masque)
     bases = filtrer_contexte(retirer_ignores(bases, ctx.ignorer, texte), masque)
     retenus, doubles = choisir(bases + _composes(masque, texte, bases, ctx))
     alertes = list(rejets) + doubles
@@ -450,7 +468,7 @@ def _poser_recurrence(champs, alertes, par_type, ctx):
 
 def _poser_jour(champs, alertes, par_type, ctx):
     jour = par_type.get('jour')
-    if jour is not None:
+    if jour is not None and 'recurrence' not in champs:  # sinon il est le départ de la série
         champs['jour_prevu'] = jour.valeur.isoformat()
 
 
@@ -587,20 +605,35 @@ POSEURS = (
     _poser_quelque_jour)
 
 
-def _ecarter_jours_si_recurrence(retenus, alertes):
-    """La récurrence prime : un jeton `jour` reste du texte, avec `deux_jour` (§1.6.1)."""
-    if not any(c.type == 'recurrence' for c in retenus):
+def _partir_du_jour_dit(retenus, alertes, ctx, texte):
+    """§1.6.1 — la date dite avec une récurrence est le départ de la série ; passée, elle reste du texte."""
+    rec = next((c for c in retenus if c.type == 'recurrence'), None)
+    jour = next((c for c in retenus if c.type == 'jour'), None)
+    if rec is None or jour is None:
         return retenus
-    jours = [c for c in retenus if c.type == 'jour']
-    if jours:
+    if jour.valeur < ctx.aujourdhui:
         alertes.append('deux_jour')
-    return [c for c in retenus if c.type != 'jour']
+        return [c for c in retenus if c is not jour]
+    regle = _regle_au_depart(rec.valeur, jour.valeur, normaliser(texte[rec.debut:rec.fin]))
+    depart = replace(rec, valeur=regle, libelle=libelle_regle(regle))
+    return [depart if c is rec else c for c in retenus]
 
 
-def assembler(retenus, ctx):
+def _regle_au_depart(regle, jour, source):
+    """Ce que la phrase ne dit pas (jour de semaine, quantième) vient de la date de départ."""
+    champs = {'date_debut': jour}
+    if regle.frequence == Frequence.HEBDO.value and '1' not in _masque_jours(source):
+        champs['jours_semaine'] = ''.join('1' if i == jour.weekday() else '0' for i in range(7))
+    mensuel_au_quantieme = regle.frequence == Frequence.MENSUEL.value and (regle.jour_du_mois or 0) > 0
+    if mensuel_au_quantieme and not _QUANTIEME_ECRIT.search(source):
+        champs['jour_du_mois'] = jour.day
+    return replace(regle, **champs)
+
+
+def assembler(retenus, ctx, texte):
     """Dérivations de §1.6 dans l'ordre : `(retenus, champs, alertes)` finaux."""
     alertes = []
-    retenus = _ecarter_jours_si_recurrence(retenus, alertes)
+    retenus = _partir_du_jour_dit(retenus, alertes, ctx, texte)
     par_type = {}
     for c in retenus:
         par_type.setdefault(c.type, c)
@@ -696,7 +729,7 @@ def analyser(texte, aujourdhui, maintenant, projets=(), sections=(), etiquettes=
         projets=tuple(projets), sections=tuple(sections), etiquettes=tuple(etiquettes),
         ignorer=tuple(ignorer), est_ouvre=est_ouvre)
     retenus, alertes_lecture = lire(texte, ctx)
-    retenus, champs, alertes = assembler(retenus, ctx)
+    retenus, champs, alertes = assembler(retenus, ctx, texte)
     titre = titre_de(texte, retenus)
     return Analyse(
         titre=titre, jetons=tuple(jeton_public(c, texte) for c in retenus), champs=champs,

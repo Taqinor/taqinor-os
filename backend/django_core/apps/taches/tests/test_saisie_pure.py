@@ -213,6 +213,23 @@ LIGNES = [
     ('D6', 'Dîner 9h du soir', 'Dîner',
      {'jour_prevu': j(17), 'heure_debut': '21:00', 'moment': 'soir'}),
     # ATCH36 — une heure de 0 à 4 h après « soir » est la nuit qui suit
+    # ATCH35 — la date dite avec une récurrence est le départ de la série
+    ('D7', 'Anniversaire Karim chaque année le 15 mars', 'Anniversaire Karim',
+     {'jour_prevu': j(15, 3, 2027), 'recurrence': {**rec('annuel'), 'date_debut': j(15, 3, 2027)}}),
+    ('D7a', 'Rapport chaque lundi à partir du 4 janvier', 'Rapport',
+     {'jour_prevu': j(4, 1, 2027),
+      'recurrence': {**rec('hebdo', 1, '1000000'), 'date_debut': j(4, 1, 2027)}}),
+    ('D7b', 'Payer loyer chaque mois dès le 4 janvier', 'Payer loyer',
+     {'jour_prevu': j(4, 1, 2027),
+      'recurrence': {**rec('mensuel', jour_du_mois=4), 'date_debut': j(4, 1, 2027)}}),
+    ('D7c', 'Payer loyer chaque mois le 10 from january 4', 'Payer loyer',
+     {'jour_prevu': j(10, 1, 2027),
+      'recurrence': {**rec('mensuel', jour_du_mois=10), 'date_debut': j(4, 1, 2027)}}),
+    ('D7d', 'Arroser chaque semaine à partir du 4 janvier', 'Arroser',
+     {'jour_prevu': j(4, 1, 2027),
+      'recurrence': {**rec('hebdo', 1, '1000000'), 'date_debut': j(4, 1, 2027)}}),
+    ('D7e', 'Bilan chaque année le 15 mars 2020', 'Bilan le 15 mars 2020',
+     {'jour_prevu': j(17), 'recurrence': rec('annuel')}, ('deux_jour', 'date_passee')),
     ('D8', 'Sauvegarde ce soir à 1h', 'Sauvegarde',
      {'jour_prevu': j(18), 'heure_debut': '01:00', 'moment': 'matin'}),
     ('D9', 'Sauvegarde ce soir à 0h30', 'Sauvegarde',
@@ -433,9 +450,15 @@ class SortieEtOptionsTests(unittest.TestCase):
     def test_recurrence_prime_sur_le_jour(self):
         a = lire('Appeler demain chaque lundi')
         self.assertEqual(a.champs['jour_prevu'], j(23))
-        self.assertEqual(a.titre, 'Appeler demain')
-        self.assertEqual(a.alertes, ('deux_jour',))
-        self.assertEqual([t['type'] for t in a.jetons], ['recurrence'])
+        self.assertEqual(a.titre, 'Appeler')
+        self.assertEqual(a.alertes, ())
+        self.assertEqual([t['type'] for t in a.jetons], ['jour', 'recurrence'])
+        self.assertEqual(a.champs['recurrence']['date_debut'], j(18))
+
+    def test_ignorer_la_recurrence_laisse_le_prefixe_de_depart(self):
+        a = lire('Rapport à partir du 4 janvier chaque lundi',
+                 ignorer=[{'type': 'recurrence', 'source': 'chaque lundi'}])
+        self.assertEqual(a.titre, 'Rapport à partir du chaque lundi')
 
     def test_recurrence_jours_ouvres_lit_est_ouvre_injecte(self):
         def ferie_aujourdhui(d):
