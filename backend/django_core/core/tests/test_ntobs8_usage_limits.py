@@ -122,7 +122,7 @@ class UsageLimitesEndpointTest(TestCase):
     def setUp(self):
         self.company = Company.objects.create(nom='Acme', slug='acme-ntobs8e')
         self.user = User.objects.create_user(
-            'u1', password='x', company=self.company, role_legacy='responsable')
+            'u1', password='x', company=self.company)
         self.client = APIClient()
         self.client.force_authenticate(self.user)
 

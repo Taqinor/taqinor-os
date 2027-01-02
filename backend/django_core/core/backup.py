@@ -42,7 +42,7 @@ from psycopg2 import sql
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers as drf_serializers
 from rest_framework.decorators import api_view, permission_classes
-from authentication.permissions import IsAdminOrResponsableTier
+from authentication.permissions import IsAuthenticatedInterne
 from rest_framework.response import Response
 
 from . import data_explorer
@@ -1088,7 +1088,7 @@ _RUN_RESUME_SHAPE = inline_serializer('BackupRunResume', {
     'copie_distante': drf_serializers.DictField(allow_null=True),
 }))
 @api_view(['GET'])
-@permission_classes([IsAdminOrResponsableTier])  # même palier que /parametres/sauvegardes
+@permission_classes([IsAuthenticatedInterne])
 def mes_sauvegardes_view(request):
     """GET /api/django/core/mes-sauvegardes/ — scopé société de l'appelant."""
     donnees = resume_sauvegardes(request.user.company)

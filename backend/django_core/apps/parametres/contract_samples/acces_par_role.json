@@ -488,10 +488,13 @@
     "nom": "Modèles brandés",
     "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
     "routes": {
-      "get /api/django/core/branded-templates/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "get /api/django/core/branded-templates/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
       "post /api/django/core/branded-templates/": ["Directeur"],
       "patch /api/django/core/branded-templates/999999/": ["Directeur"],
       "delete /api/django/core/branded-templates/999999/": ["Directeur"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/core/branded-templates/": "lecture à fermer dans core, demandée à Sécurité (rapport « Demandes »)"
     }
   },
   {
@@ -500,13 +503,14 @@
     "acces": {"Directeur": "modifie", "Commercial responsable": "modifie", "Technicien responsable": "modifie", "Commercial": "cache", "Technicien": "cache"},
     "routes": {
       "get /api/django/core/saved-queries/datasets/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
-      "get /api/django/core/scheduled-exports/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "get /api/django/core/scheduled-exports/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
       "post /api/django/core/scheduled-exports/": ["Directeur", "Commercial responsable", "Technicien responsable"],
       "patch /api/django/core/scheduled-exports/999999/": ["Directeur", "Commercial responsable", "Technicien responsable"],
       "delete /api/django/core/scheduled-exports/999999/": ["Directeur", "Commercial responsable", "Technicien responsable"]
     },
     "ouvert_ailleurs": {
-      "get /api/django/core/saved-queries/datasets/": "requêtes enregistrées"
+      "get /api/django/core/saved-queries/datasets/": "requêtes enregistrées",
+      "get /api/django/core/scheduled-exports/": "lecture à fermer dans core, demandée à Sécurité (rapport « Demandes »)"
     }
   },
   {
@@ -692,7 +696,10 @@
     "nom": "Sauvegardes",
     "acces": {"Directeur": "voit", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
     "routes": {
-      "get /api/django/core/mes-sauvegardes/": ["Directeur", "Commercial responsable", "Technicien responsable"]
+      "get /api/django/core/mes-sauvegardes/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/core/mes-sauvegardes/": "lecture à fermer dans core, demandée à Sécurité (rapport « Demandes »)"
     }
   },
   {
@@ -710,7 +717,10 @@
     "nom": "Limites & usage",
     "acces": {"Directeur": "voit", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
     "routes": {
-      "get /api/django/core/usage-limites/": ["Directeur", "Commercial responsable", "Technicien responsable"]
+      "get /api/django/core/usage-limites/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"]
+    },
+    "ouvert_ailleurs": {
+      "get /api/django/core/usage-limites/": "lecture à fermer dans core, demandée à Sécurité (rapport « Demandes »)"
     }
   },
   {
