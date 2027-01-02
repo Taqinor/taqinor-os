@@ -188,6 +188,10 @@ class D21RegleADistanceTest(TestCase):
             f'/api/django/sav/tickets/{ticket.pk}/resoudre/',
             {'canal_resolution': 'sur_site'}, format='json')
         self.assertEqual(resp.status_code, 409, resp.data)
+        # Dit quoi faire, sans code technique.
+        self.assertIn('démarrez-le', str(resp.data))
+        self.assertIn('« À distance »', str(resp.data))
+        self.assertNotIn('→', str(resp.data))
         ticket.refresh_from_db()
         self.assertEqual(ticket.statut, Ticket.Statut.NOUVEAU)
 
