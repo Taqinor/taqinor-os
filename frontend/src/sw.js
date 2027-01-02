@@ -128,7 +128,7 @@ self.addEventListener('push', (event) => {
     // les jetons d'approbation en un geste (si cette notification en porte).
     // `renotify: true` remplace tag identique SANS perdre `data` (chaque
     // `showNotification` reçoit son propre `data`, jamais fusionné).
-    data: { link: data.link || '/', approval: data.approval || null },
+    data: { link: data.link || '/', approval: data.approval || null, id: data.id },
   }
   // NTMOB7 — actions natives « Approuver »/« Refuser » (Notification API
   // `actions`), UNIQUEMENT quand le serveur en a posé (catégorie approbation
@@ -142,8 +142,18 @@ self.addEventListener('push', (event) => {
   // TCH120 — pastille de l'icône de l'app : le serveur envoie `badge` (un NOMBRE) seulement
   // quand l'appelant le fournit (rappels et messages de l'app Tâches). Absent : rien ne change.
   const pastille = typeof data.badge === 'number' ? appliquerBadgeApp(data.badge) : undefined
-  event.waitUntil(Promise.all([self.registration.showNotification(title, options), pastille]))
+  const affichee = self.registration.showNotification(title, options)
+  // NT-43 — l'essai demandé depuis les réglages : la page apprend qu'il est arrivé ici.
+  event.waitUntil(Promise.all([
+    data.essai ? affichee.then(() => prevenirLesPages({ type: 'ESSAI_ARRIVE' })) : affichee,
+    pastille,
+  ]))
 })
+
+function prevenirLesPages(message) {
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((pages) => pages.forEach((page) => page.postMessage(message)))
+}
 
 // TCH120 — `navigator.setAppBadge(n)` (n > 0) ou `clearAppBadge()` (0), seulement si le navigateur
 // l'offre dans le service worker ; un refus ne casse jamais la notification. Ce qu'iOS en fait

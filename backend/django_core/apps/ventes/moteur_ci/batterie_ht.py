@@ -145,12 +145,10 @@ def grappes_de(banque):
 
 
 #: HT24 — les accessoires d'une GRAPPE, UN jeu par grappe : (rôle C&I,
-#: désignation de ligne, clé d'hypothèse, code d'alerte quand l'article manque).
+#: désignation de ligne, clé d'hypothèse).
 ACCESSOIRES_GRAPPE = (
-    ('boitier_batterie_ht', 'Boîtier de contrôle haute tension', 'boitier_controle_haute_tension',
-     'BOITIER_HAUTE_TENSION_A_VERIFIER'),
-    ('rack_batterie_ht', 'Rack et câblage de puissance', 'rack_haute_tension',
-     'RACK_HAUTE_TENSION_A_VERIFIER'),
+    ('boitier_batterie_ht', 'Boîtier de contrôle haute tension', 'boitier_controle_haute_tension'),
+    ('rack_batterie_ht', 'Rack et câblage de puissance', 'rack_haute_tension'),
 )
 ROLES_ACCESSOIRES = tuple(role for role, *_reste in ACCESSOIRES_GRAPPE)
 #: Fiche Deye « C&I ESS SOLUTION BOS-B Pro-A3 », p. 2 (accessoire BOS-B-PDU-2-A).
@@ -166,18 +164,18 @@ def lignes_accessoires(banque):
     """HT24 — les lignes des accessoires de grappe de la banque : un par
     grappe, l'article du catalogue de chaque rôle (``banque['accessoires']``) ;
     ``[]`` hors grappe (basse tension : composition inchangée) ou sans article
-    (non composé, nommé par l'orchestrateur)."""
+    (non composé : « prix à renseigner » nommé par l'orchestrateur)."""
     from apps.ventes.moteur_ci.composition import ligne_accessoire_grappe
     k, articles = grappes_de(banque), (banque or {}).get('accessoires') or {}
     return [ligne_accessoire_grappe(role, articles[role], designation, k)
-            for role, designation, _cle, _code in ACCESSOIRES_GRAPPE if k and articles.get(role)]
+            for role, designation, _cle in ACCESSOIRES_GRAPPE if k and articles.get(role)]
 
 
 def accessoires_absents(banque):
-    """``[(rôle, désignation, code d'alerte)]`` des accessoires de grappe
-    qu'aucun article du catalogue ne porte."""
+    """``[(rôle, désignation)]`` des accessoires de grappe qu'aucun article du
+    catalogue ne porte."""
     articles = (banque or {}).get('accessoires') or {}
-    return [(role, designation, code) for role, designation, _cle, code in ACCESSOIRES_GRAPPE
+    return [(role, designation) for role, designation, _cle in ACCESSOIRES_GRAPPE
             if not articles.get(role)]
 
 
@@ -276,9 +274,9 @@ def _texte_port(hybride):
 def _hypotheses_accessoires(banque, k):
     """Chaque accessoire de grappe : composé en ligne (article au catalogue
     ; le rack dit que son prix est relevé pour une grappe de 6 modules), ou
-    non composé, à créer en Stock (aucun article : l'option est sous-chiffrée)."""
+    non composé, à créer en Stock (aucun article : prix à renseigner)."""
     articles, sortie = (banque or {}).get('accessoires') or {}, []
-    for role, designation, cle, _code in ACCESSOIRES_GRAPPE:
+    for role, designation, cle in ACCESSOIRES_GRAPPE:
         article = articles.get(role)
         if article is None:
             sortie.append({'cle': cle, 'valeur': k, 'statut': 'estimation', 'source': (

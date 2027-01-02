@@ -58,3 +58,36 @@ def closed_rule_catalogue():
             if v not in ACTIONS_INDISPONIBLES),
         'date_trigger_targets': date_targets,
     }
+
+
+def _ecrit_au_client(action_type, config):
+    """Vrai si l'action envoie un e-mail à la personne de la fiche, seule ou
+    dans une boucle. WhatsApp n'y est pas : il crée une tâche de l'équipe."""
+    from .models import ActionType
+    if action_type == ActionType.SEND_EMAIL:
+        return True
+    sous = (config or {}).get('sous_actions') if isinstance(config, dict) else None
+    return (action_type == ActionType.FOR_EACH and isinstance(sous, list)
+            and any(isinstance(s, dict)
+                    and (s.get('action_type') or '').strip() == ActionType.SEND_EMAIL
+                    for s in sous))
+
+
+def regles_qui_ecrivent_au_client(company):
+    """TP-55 — les règles ACTIVES de ``company`` qui envoient un e-mail au
+    client ou au prospect : ``[{id, nom, declencheur, avec_accord}]``. Quand une
+    règle a des étapes, elles remplacent son action unique (règle du moteur) ;
+    un déclencheur de module parqué ne part jamais, sa règle n'est pas listée."""
+    from .models import AutomationRule
+    regles = (AutomationRule.objects.filter(company=company, enabled=True)
+              .exclude(trigger_type__in=DECLENCHEURS_PARQUES)
+              .prefetch_related('steps'))
+    lignes = []
+    for regle in regles:
+        actions = [(e.action_type, e.action_config) for e in regle.steps.all()]
+        if any(_ecrit_au_client(*a) for a in
+               actions or [(regle.action_type, regle.action_config)]):
+            lignes.append({'id': regle.pk, 'nom': regle.nom,
+                           'declencheur': regle.get_trigger_type_display(),
+                           'avec_accord': regle.requires_approval})
+    return lignes

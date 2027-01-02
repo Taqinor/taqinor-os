@@ -11,6 +11,7 @@ export const authSuivi = { user: { id: 42 }, modulesDesactives: [] }
 
 vi.mock('../hooks/useHasPermission', () => ({
   useIsAdminOrResponsable: () => isAdminOrResponsableMock(),
+  useIsAdmin: () => isAdminOrResponsableMock(),
 }))
 vi.mock('react-redux', async () => ({
   useSelector: (sel) => sel({ auth: authSuivi }),

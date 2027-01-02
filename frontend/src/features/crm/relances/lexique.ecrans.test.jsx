@@ -17,8 +17,8 @@ import KpiRelancesPanel from '../../../pages/crm/KpiRelancesPanel'
 import crmApi from '../../../api/crmApi'
 import RelanceEtapeRow from './RelanceEtapeRow'
 import TABLE from './parcours_suivi.json'
-import { CONSIGNE_ISSUE, ISSUE_EN_AVANCE } from './appelGuidance'
-import { emploieMotInterdit } from './lexique'
+import { CONSIGNE_ISSUE, ISSUE_EN_AVANCE, MENTION_D7, NON_COMPTE_FUTURES_CHARGES, NON_COMPTE_TRANCHE_ONEE } from './appelGuidance'
+import { emploieMotInterdit, emploieSynonyme } from './lexique'
 
 /* Les ÉCRANS du suivi, montés avec les exemples committés du serveur : rien de
    ce qui se lit (texte, `aria-label`, `title`, `placeholder`) n'emploie un mot
@@ -34,6 +34,7 @@ vi.mock('../../../api/crmApi', async () => {
     getMesureCadence: sert('mesure_cadence'),
     getControleSuivi: sert('controle_suivi'),
     getCockpitEquipe: sert('cockpit_equipe', 'exemple'),
+    getPermanences: sert('dispatch_permanences'),
     getListeFroide: sert('liste_froide'),
     placerAnciensLeads: sert('placement_anciens_leads'),
     getKpiPremierContact: sert('kpi_premier_contact'),
@@ -58,12 +59,15 @@ function textesLus() {
   return lus.filter((t) => t.trim())
 }
 
+// Dérivées mot pour mot de `messages_meryem.md` : elles changent là-bas, pas ici.
+const DU_DOCUMENT_SOURCE = [MENTION_D7, NON_COMPTE_FUTURES_CHARGES, NON_COMPTE_TRANCHE_ONEE]
+
 /** `servis` : liste fermée de textes écrits par le SERVEUR, que l'écran affiche
     tels quels (il ne les réécrit pas). */
 function sansMotInterdit(ecran, servis = []) {
   const lus = textesLus()
   expect(lus.length, `${ecran} : écran vide`).toBeGreaterThan(3)
-  expect(lus.filter((t) => emploieMotInterdit(t) && !servis.includes(t)), ecran).toEqual([])
+  expect(lus.filter((t) => (emploieMotInterdit(t) || (emploieSynonyme(t) && !DU_DOCUMENT_SOURCE.includes(t))) && !servis.includes(t)), ecran).toEqual([])
 }
 
 const dans = (el) => render(<MemoryRouter><ConfirmProvider>{el}</ConfirmProvider></MemoryRouter>)
@@ -85,7 +89,7 @@ describe('lexique du suivi — les écrans', () => {
     }
   })
 
-  it('file du jour : liste, suivis échus, « Fait », « Reporter », « Sauter », arrêt du suivi', async () => {
+  it('file du jour : liste, suivis en retard, « Fait », « Reporter », « Sauter », arrêt du suivi', async () => {
     const file = async () => {
       cleanup()
       dans(<RelancesDuJourWidget />)

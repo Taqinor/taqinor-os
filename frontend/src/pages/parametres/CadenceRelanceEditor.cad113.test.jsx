@@ -159,3 +159,22 @@ describe('CAD113 — le champ fautif, le message exact', () => {
     expect(screen.queryByText(/ne programmera plus aucune relance/i)).toBeNull()
   })
 })
+
+describe('TP-39 cadence : le résultat se dit sur la ligne', () => {
+  it('réseau coupé : saisie intacte, phrase sous le champ', async () => {
+    parametresApi.updateCadenceRelanceEtape.mockRejectedValue(new Error('Network Error'))
+    await renderEditor()
+    await taperDelaiMinutes(7)
+    expect(await screen.findByText(/Non enregistré, votre saisie est gardée\./,
+      { selector: '#cre-min-52-err' })).toBeInTheDocument()
+    expect(document.getElementById('cre-min-52')).toHaveValue(7)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('succès : « Enregistré » paraît sur la ligne', async () => {
+    parametresApi.updateCadenceRelanceEtape.mockResolvedValue({ data: {} })
+    await renderEditor()
+    await taperDelaiMinutes(7)
+    expect(await screen.findByRole('status')).toHaveTextContent('Enregistré')
+  })
+})

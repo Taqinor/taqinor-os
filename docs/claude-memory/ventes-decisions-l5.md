@@ -29,3 +29,9 @@ Décidé par Reda le même jour, sur les maquettes (`docs/audits/l5-ventes/maque
   visible.
 
 Pas encore décidé par Reda (pris par la recommandation, réversible) : CPQ et Marketing non restaurés.
+
+## D-VENTES-8 à 10 (Reda, 01/01/2027, réponses au poste)
+- **D-VENTES-8** — la page « À faire » garde un groupe « Chantiers à facturer » (chantier terminé, facture finale non émise). « Refusés sans motif » disparaît : le motif de refus est facultatif (D-VENTES-5).
+- **D-VENTES-9** — « Avoirs » et « Import relevé bancaire » passent sous « Plus ». Rien n'est retiré.
+- **D-VENTES-10** — CPQ et Marketing restent parqués, hors menu. Rien n'est supprimé.
+- **D-VENTES-11** (Reda, 02/01/2027 : « Use today's catalogue ») — un devis envoyé ré-enregistré dont l'étude est recalculée prend le catalogue DU JOUR (fiche batterie comprise), pas les valeurs de l'envoi. Comportement actuel gardé ; un écart de quelques dirhams d'économie après une fiche modifiée n'est pas un défaut.

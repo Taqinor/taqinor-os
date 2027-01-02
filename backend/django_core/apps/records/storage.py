@@ -404,3 +404,8 @@ def presign_export_result(key, *, expires=900):
     except Exception:
         logger.warning("storage.presign_export_result : erreur ignorée (mode dégradé)", exc_info=True)
         return None
+
+
+def regles_de_fichier():
+    """Ce que ``store_attachment`` accepte, pour le dire AVANT l'envoi."""
+    return {'formats': list(_ALLOWED), 'taille_max_octets': _MAX_BYTES}

@@ -4,10 +4,11 @@ import { telHref } from '../../../lib/contactLinks'
 import { jourMoisCasablanca } from './brouillonTouche'
 import { numeroLisible } from './marqueSuivi'
 import { typeEtape } from './parcours'
+import { STAGE_LABELS } from '../stages'
 
 /* L5S-140 — ce que la ligne ouverte dit avant les gestes : le numéro et pourquoi elle est là. Seuls les
-   champs servis sont écrits : la file ne sert ni le montant du devis ni l'étape de la fiche, ils n'y
-   sont donc pas. */
+   champs servis sont écrits. L5S-293 — l'étape de la fiche se lit dès que la file la sert (`lead_stage`,
+   une clé de `STAGES.py`) ; une clé inconnue ne s'écrit pas. Le montant du devis attend L5S-072. */
 function Numero({ numero, sansContact }) {
   const [copie, setCopie] = useState(null)
   const affiche = numeroLisible(numero)
@@ -36,6 +37,7 @@ export default function LigneDepliee({ etape }) {
   const visite = typeEtape(etape).famille === 'Visite technique' ? null : jourMoisCasablanca(etape.visite_prevue_le)
   const raisons = [
     etape.lead_ne_plus_contacter && 'Ne plus contacter',
+    STAGE_LABELS[etape.lead_stage] && `Étape de la fiche : ${STAGE_LABELS[etape.lead_stage]}`,
     Number.isFinite(etape.lead_score) && `Score de qualité ${etape.lead_score}/100`,
     etape.nb_reports >= 1 && `Reporté ${etape.nb_reports} fois${origine ? `, prévu au départ le ${origine}` : ''}`,
     etape.devis_reference && <>Devis <bdi dir="ltr">{etape.devis_reference}</bdi></>,

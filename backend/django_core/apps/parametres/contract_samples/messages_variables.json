@@ -1,0 +1,30 @@
+{
+  "endpoint": "GET /api/django/parametres/messages/",
+  "forme_serveur": "partielle",
+  "pourquoi": "TP-13 : toutes les variables permises dans un message client (union des `placeholders` servis par clé). L'aperçu de Paramètres, Messages clients, doit donner une valeur d'exemple à chacune.",
+  "exemple": {
+    "variables": [
+      "{civilite}",
+      "{conseiller}",
+      "{date_validite}",
+      "{date_visite}",
+      "{lien_google}",
+      "{lien_preuve}",
+      "{lien_rdv}",
+      "{lien_video_preuve}",
+      "{lien}",
+      "{marque}",
+      "{mois_dossier}",
+      "{mois_preuve}",
+      "{nom}",
+      "{n}",
+      "{prenom}",
+      "{prescripteur}",
+      "{puissance_preuve}",
+      "{reference}",
+      "{societe}",
+      "{ville_preuve}",
+      "{ville}"
+    ]
+  }
+}

@@ -6,7 +6,6 @@ import { useCanModifierParametres } from '../../features/parametres/useCanModifi
 import {
   Button, Card, CardContent, Input, Label, Switch,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
-  toast,
 } from '../../ui'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import ventesApi from '../../api/ventesApi'
@@ -17,6 +16,9 @@ import {
   DOC_TYPES, REGLAGES_POMPAGE, REPERES_ENERGIE, joursDepuisReleve,
   sourceManquante, MSG_SOURCE,
 } from './peConstants'
+import EchecLecture from './EchecLecture'
+import { useResultatEnregistrement } from './enregistrement'
+import { EtatEnregistrement } from './SectionEnregistrement'
 
 /* WIR225/QG9 — Le « % de variation par défaut » des variantes de devis vivait
    sur `CompanyProfile.variante_pct` et n'était réglable NULLE PART : le seul
@@ -43,6 +45,7 @@ const messageServeur = (erreur, champ) => {
 }
 
 export default function DevisSection({
+  echecs = {}, relire = {},
   form, set, setForm, setPrefix, setNumbering, numberingPreview,
   canManageSensitive = false, profileError = null,
 }) {
@@ -103,6 +106,7 @@ export default function DevisSection({
   const accesMontant = useAccesMontant()
   const [variantePct, setVariantePct] = useState('')
   const [variantePctSaving, setVariantePctSaving] = useState(false)
+  const retourVariante = useResultatEnregistrement(variantePct)
 
   // CCAT101 — lien profond `#prestations-ci` (depuis le catalogue stock) :
   // amène le bloc « Prestations C&I » à l'écran au montage.
@@ -132,12 +136,11 @@ export default function DevisSection({
     setVariantePctSaving(true)
     try {
       await ventesApi.setVarianteConfig(variantePct)
-      toast.success('Pourcentage de variation enregistré.')
+      retourVariante.reussir()
     } catch (err) {
-      // Le serveur nomme la cause (403 de rôle, bornes 0–100) : on l'affiche
-      // tel quel plutôt qu'un message maison qui la masquerait.
-      toast.error(err?.response?.data?.detail
-        ?? 'Enregistrement du pourcentage impossible.')
+      // Le serveur nomme la cause (403 de rôle, bornes 0–100) : elle est reprise
+      // telle quelle dans la phrase.
+      retourVariante.echouer(err)
     } finally {
       setVariantePctSaving(false)
     }
@@ -159,14 +162,14 @@ export default function DevisSection({
             const jalons = jalonsDe(mode)
             const somme = sommeJalons(jalons)
             return (
-              <div key={mode} className="mb-3 grid gap-1.5" data-testid={`echeancier-${mode}`}>
+              <div key={mode} className="mb-3 grid grid-cols-1 gap-1.5" data-testid={`echeancier-${mode}`}>
                 <div className="text-xs font-semibold text-foreground">{libelleMode}</div>
                 {jalons.map((j, i) => (
                   <div key={i} className="flex flex-wrap items-end gap-2">
-                    <div className="flex flex-col gap-1">
+                    <div className="flex min-w-0 max-w-full flex-col gap-1">
                       <Label className="text-[10.5px] font-normal text-muted-foreground">Jalon</Label>
                       <select aria-label={`Jalon ${i + 1} — ${libelleMode}`}
-                              className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                              className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
                               value={j.jalon}
                               onChange={e => majJalon(mode, i, 'jalon', e.target.value)}>
                         {JALONS_SOCIETE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -229,6 +232,7 @@ export default function DevisSection({
                     Enregistrer
                   </Button>
                 )}
+                <EtatEnregistrement resultat={retourVariante.resultat} />
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Les trois variantes générées sont réduite (−p %), standard et
@@ -373,13 +377,13 @@ export default function DevisSection({
               de « (indicatif) ». Champ VIDÉ ⇒ le délai n'apparaît sur aucun
               document — jamais un forfait déguisé en donnée société. */}
           <div className="pe-grid-2 mt-2.5">
-            <Field label="Délai de visite technique (indicatif ; vide = non affiché)"
+            <Field label="Délai de visite technique" aide="Indicatif. Vide : non affiché."
                    htmlFor="pe-delai-visite">
               <Input id="pe-delai-visite" name="delai_visite_technique"
                      placeholder="48-72 h"
                      value={form.delai_visite_technique} onChange={set} />
             </Field>
-            <Field label="Délai d'installation (indicatif ; vide = non affiché)"
+            <Field label="Délai d’installation" aide="Indicatif. Vide : non affiché."
                    htmlFor="pe-delai-installation">
               <Input id="pe-delai-installation" name="delai_installation"
                      placeholder="7-14 jours ouvrés"
@@ -389,6 +393,8 @@ export default function DevisSection({
           <div className="mb-1 mt-3 text-xs font-semibold text-foreground">
             Numérotation des pièces
           </div>
+          <EchecLecture erreur={echecs.numerotation} onRetry={relire.numerotation}
+                        precision="L’aperçu montre seulement le format, pas le prochain numéro réel." />
           {DOC_TYPES.map(([k, lbl]) => (
             <div key={k} className="mb-2.5">
               <div className="mb-1 text-[11px] font-semibold text-muted-foreground">{lbl}</div>

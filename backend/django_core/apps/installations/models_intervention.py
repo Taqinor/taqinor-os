@@ -208,8 +208,8 @@ class Intervention(VerrouOptimisteMixin, models.Model):
     # ── XFSM7 — lien public « technicien en route » (suivi de visite) ───────
     # Jeton de partage public (même patron que ``sav.Ticket.share_token``
     # FG86) : nullable/blank, généré lazily via ``ensure_lien_client_token``,
-    # unique par intervention. Expire à ``date_prevue`` + 1 jour (au-delà, la
-    # visite du jour est passée — pas de sens de suivre "en route" plus tard).
+    # unique par intervention. Durée de vie : ``lien_suivi`` (D-PP-9,
+    # jusqu'au dossier complet).
     lien_client_token = models.CharField(
         max_length=64, unique=True, null=True, blank=True, editable=False,
         help_text="Jeton public du lien « technicien en route » (XFSM7).")
@@ -281,28 +281,32 @@ class Intervention(VerrouOptimisteMixin, models.Model):
     def ensure_lien_client_token(self):
         """XFSM7 — génère (lazily) et renvoie le jeton public du lien client.
 
-        Idempotent : si le jeton existe déjà, le retourne tel quel sans
-        écriture. Sinon génère un ``secrets.token_urlsafe(32)`` (même patron
-        que ``sav.Ticket.ensure_share_token``, FG86)."""
-        if self.lien_client_token:
+        Idempotent tant que le lien s'ouvre : même jeton, sans écriture.
+        PT-15 — quand il ne s'ouvre plus, un jeton NEUF qui s'ouvre
+        (``lien_suivi.DUREE_LIEN_REFAIT``) ; l'ancien ne s'ouvre jamais plus."""
+        expire = self.lien_client_expire
+        if self.lien_client_token and not expire:
             return self.lien_client_token
         import secrets
-        token = secrets.token_urlsafe(32)
+
+        from .lien_suivi import prefixe_lien_refait
+        token = (prefixe_lien_refait() if expire else '') + secrets.token_urlsafe(32)
         self.lien_client_token = token
         self.save(update_fields=['lien_client_token'])
         return self.lien_client_token
 
     @property
     def lien_client_expire(self):
-        """PC5-01 — le lien de suivi reste servi tant que le chantier n'est
-        pas réceptionné, puis un jour après le DERNIER jour utile (date de
-        l'intervention, dernier jour de pose, réception) :
+        """PC5-01, PT-15 (D-PP-9) — le lien de suivi reste servi jusqu'au
+        dossier complet, puis un jour après le DERNIER jour utile :
         ``lien_suivi.lien_de_suivi_expire``. Une POSE sans date prévue suit la
-        même règle : le client garde sa page jusqu'à la réception. APUB35 —
-        toute autre intervention sans date expire à la clôture."""
+        même règle. APUB35 — toute autre intervention sans date expire à sa
+        clôture. Un lien REFAIT par le bureau s'ouvre pendant sa durée."""
+        from .lien_suivi import lien_de_suivi_expire, lien_refait_ouvert
+        if lien_refait_ouvert(self.lien_client_token):
+            return False
         if not self.date_prevue and self.type_intervention != self.Type.POSE:
             return self.statut in (self.Statut.TERMINEE, self.Statut.VALIDEE)
-        from .lien_suivi import lien_de_suivi_expire
         return lien_de_suivi_expire(self)
 
     @property

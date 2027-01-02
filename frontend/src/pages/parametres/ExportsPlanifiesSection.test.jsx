@@ -117,3 +117,13 @@ describe('ExportsPlanifiesSection (PACT123)', () => {
       .toBeInTheDocument()
   })
 })
+
+describe('Exports planifiés à 320 px', () => {
+  it('les actions d’un export passent à la ligne', async () => {
+    mockGets()
+    renderAvecRole('admin')
+    const ligne = await screen.findByTestId('export-planifie-4')
+    expect(within(ligne).getByRole('button', { name: 'Exécuter maintenant' }).parentElement)
+      .toHaveClass('flex-wrap')
+  })
+})
