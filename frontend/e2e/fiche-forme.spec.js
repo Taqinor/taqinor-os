@@ -510,6 +510,26 @@ test.describe('le menu des étapes', () => {
   })
 })
 
+test.describe('la bulle « Passée de … à … »', () => {
+  test.use({ viewport: BUREAUX[1] })
+
+  test('le nom du lead s’écrit dans la couleur de la bulle, en clair comme en sombre (D8)', async ({ page }) => {
+    const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+      data: { nom: uniq('Bulle E2E'), telephone: telephoneMobileUnique() },
+    }), 'création du lead')
+    await page.goto(`/crm/leads/${lead.id}`)
+    await page.locator(`${CORPS} .lw-etapes__changer`).click()
+    await page.getByRole('menu').getByRole('menuitem').nth(1).click()
+    const bulle = page.locator('[data-sonner-toast].sg-annule')
+    const nom = bulle.locator('[data-description]')
+    await expect(nom).toContainText('Bulle E2E')
+    for (const sombre of [false, true]) {
+      await page.evaluate((s) => document.documentElement.classList.toggle('dark', s), sombre)
+      await expect.poll(async () => (await styles(nom, ['color'])).color).toBe((await styles(bulle, ['color'])).color)
+    }
+  })
+})
+
 // Le bas de la fiche à l'ordinateur : la carte « Énergie » et « Le reste de la fiche ».
 for (const taille of BUREAUX) {
   test.describe(`le bas à droite à ${taille.width}×${taille.height}`, () => {
