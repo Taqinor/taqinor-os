@@ -408,7 +408,11 @@ def est_sans_role(user):
 
 
 def _refuser_sans_role(user, vue, nom):
-    if (not settings.COMPTE_SANS_ROLE_REFUSE or nom in VUES_ADMISES_SANS_ROLE
+    # Éteint sous le lanceur d'essais seulement : des milliers d'essais d'avant
+    # les rôles créent leurs comptes avec l'ancien palier. Ceux de la règle
+    # l'allument ; aucun réglage de serveur ne le porte.
+    active = getattr(settings, 'COMPTE_SANS_ROLE_REFUSE', not settings.TESTING)
+    if (not active or nom in VUES_ADMISES_SANS_ROLE
             or not est_sans_role(user)):
         return
     from rest_framework.exceptions import PermissionDenied

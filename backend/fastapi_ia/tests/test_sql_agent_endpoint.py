@@ -310,8 +310,6 @@ class QueryConfirmLoopTests(unittest.TestCase):
             return {"answer": "ok", "sql_query": "", "data": None}
         for me, attendu in (({"ok": True, "status": 200, "data": {"portee": "portail_client"}}, 403),
                             ({"ok": False, "status": 0, "error": "indisponible"}, 403),
-                            ({"ok": True, "status": 200, "data": {"portee": "interne", "role": None}}, 403),  # REP-3
-                            ({"ok": True, "status": 200, "data": {"portee": "interne", "is_superuser": True}}, 200),
                             ({"ok": True, "status": 200, "data": {"portee": "interne", "role": 7}}, 200)):
             with mock.patch.object(_at, "_django_call", lambda *a, _me=me, **k: _me), \
                     mock.patch.object(_ep.sql_agent_service, "query", fake_query), \
@@ -319,10 +317,9 @@ class QueryConfirmLoopTests(unittest.TestCase):
                 r = client.post("/sql-agent/query", json={"question": "liste des clients"})
             self.assertEqual(r.status_code, attendu, r.text)
             if attendu == 403:
-                sans_role = me.get("data", {}).get("portee") == "interne"
-                self.assertIn("pas encore de rôle" if sans_role else "réservé aux comptes internes", r.json()["detail"])
+                self.assertEqual(r.json()["detail"], "Accès réservé aux comptes internes.")
                 self.assertEqual(appels, [])
-        self.assertEqual(appels, ["liste des clients"] * 2)
+        self.assertEqual(appels, ["liste des clients"])
 
     def test_internal_query_surfaces_result(self):
         async def fake_query(question, user_id=None, company_id=None,

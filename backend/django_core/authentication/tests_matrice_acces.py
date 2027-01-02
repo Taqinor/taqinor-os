@@ -355,18 +355,25 @@ class CompteSansRoleTests(_Societe):
         for resp, code in ((cree, 201), (retire, 200)):
             self.assertEqual((resp.status_code, resp.data['role_nom']), (code, 'Utilisateur'))
 
-    def test_allume_hors_des_essais_et_sans_variable_d_environnement(self):
+    def test_allume_hors_des_essais(self):
+        """Comme le serveur : réglages chargés sans lanceur d'essais, et une
+        variable d'environnement du même nom n'y change rien."""
         import os
         import subprocess
         import sys
 
         from django.conf import settings
         sortie = subprocess.run(
-            [sys.executable, '-c', 'from django.conf import settings; print(settings.COMPTE_SANS_ROLE_REFUSE)'],
+            [sys.executable, '-c', 'from django.conf import settings as s; '
+             'print(s.TESTING, hasattr(s, "COMPTE_SANS_ROLE_REFUSE"))'],
             capture_output=True, text=True, cwd=settings.BASE_DIR, timeout=120,
             env={c: v for c, v in os.environ.items() if c != 'PYTEST_CURRENT_TEST'}
             | {'COMPTE_SANS_ROLE_REFUSE': '0'})
-        self.assertEqual(sortie.stdout.strip().splitlines()[-1:], ['True'], sortie.stderr[-500:])
+        self.assertEqual(sortie.stdout.strip().splitlines()[-1:], ['False False'], sortie.stderr[-500:])
+        api = self._entrer(self._sans_role())
+        with self.settings(TESTING=False):
+            del settings.COMPTE_SANS_ROLE_REFUSE
+            self.assertEqual(self._lecture(api).status_code, 403)
 
 
 class JetonsEtLiensTests(_Societe):

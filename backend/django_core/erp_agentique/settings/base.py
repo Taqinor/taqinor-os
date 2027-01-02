@@ -1932,12 +1932,6 @@ if TESTING:
             'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
         }
     }
-# REP-3 — un compte de l'équipe SANS rôle ne voit rien (décidé le 02/01/2027).
-# Jamais réglable par l'environnement. Éteint sous le test runner seulement : des
-# milliers d'essais d'avant les rôles créent leurs comptes avec l'ancien palier
-# (``role_legacy``) ; ceux de la règle l'allument (``override_settings``).
-COMPTE_SANS_ROLE_REFUSE = not TESTING
-
 # N109 — auto-generate a VAPID keypair (persisted DB singleton) in production
 # when no keys are provided via env, so web push works out of the box. OFF under
 # the test runner so the "unconfigured => empty endpoint => no-op" contract holds.
