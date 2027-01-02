@@ -25,6 +25,29 @@ verts. Couches : 23 contrats tenus. Gardes : aucun rouge de plus que `main` ici.
 sur l'échantillon du contrat : aucun débordement, aucun défaut d'accessibilité. Envoi programmé créé puis lancé dans le navigateur
 sur une base de démonstration : période et motif justes ; aucun courrier réel (pas de clé d'envoi).
 
+**Fusion de `origin/main` le 02/01/2027** (`e9e648d01f`) : conflits seulement dans deux fichiers générés (empreinte CODEMAP, compteur du
+schéma d'API), régénérés. Rejoué ensuite sur la tête de 7e : 2 091 tests serveur, les deux mêmes échecs ; 241 tests d'écran verts ; couches et
+gardes comme avant ; les huit écrans ouverts dans le navigateur sur la base de démonstration, aucune erreur de console ni réponse 4xx/5xx.
+
+**Gestes à jouer à l'écran par le bureau** (ERP d'essai, 1440 et 390 px, clair et sombre ; une capture par point ; les points 10 à 14
+exigent la branche 7e). « Joué ici » = vu sur la base de démonstration, presque vide : le bureau les rejoue sur la copie anonymisée.
+| # | Compte | Geste | Ce qu'on doit voir | Joué ici |
+|---|---|---|---|---|
+| 1 | directeur | Ouvrir `/reporting/matin` | Sept chiffres puis « À traiter », une seule date, « comparé du 1er au … » sur les MÊMES jours du mois d'avant | oui |
+| 2 | directeur | « Mois dernier », puis « Voir… » sous CHAQUE chiffre | La liste s'ouvre ; son total = le chiffre, au centime | « Encaissé » seulement |
+| 3 | directeur | Cliquer chaque tranche de « Depuis quand attend-on l'argent ? » | Les factures de cette tranche ; puis « Voir la balance âgée » : mêmes montants | non (aucun impayé) |
+| 4 | directeur | Comparer « Encaissé » et `/ventes/dashboard/` sur le même mois | Égalité au centime | par test |
+| 5 | directeur | « Ancien écran » depuis le regard du matin et depuis « Mes chiffres » | L'ancien écran répond toujours (D13 : rien n'est retiré sans accord écrit) | matin seulement |
+| 6 | commerciale | Ouvrir `/reporting/mes-chiffres` | Ses chiffres seulement, aucune commission ; cible absente : l'écran le dit | compte directeur |
+| 7 | commerciale, puis technicien | Ouvrir `/reporting/matin` | Seulement les chiffres permis par leurs droits | par test |
+| 8 | directeur | `/reporting/paquet-comptable`, mois clos, « Préparer le paquet » | Une archive : journal, encaissements, TVA, balance, factures PDF, LISEZ-MOI ; « Régime de TVA … à confirmer » ; les montants ouverts dans Excel = ceux de l'écran | oui, sans facture |
+| 9 | directeur | `/reporting/commercial` et le menu Analyse | Plus d'onglet « Classement » ; plus de réglage des tableaux de bord au menu | onglet oui |
+| 10 | directeur | `/reporting/envois-programmes`, « Programmer un envoi », mensuel | L'aperçu annonce la date et la période AVANT d'enregistrer | oui |
+| 11 | directeur | « Envoyer maintenant », puis l'historique | Période et résultat écrits ; sans clé d'envoi : « Canal non configuré », jamais « envoyé » | oui |
+| 12 | commercial au périmètre « soi » avec droit d'export | Modifier l'envoi du directeur | Refus : « Seuls la personne qui a créé ce rapport et un administrateur peuvent le modifier. » | par test |
+| 13 | directeur | Destinataire qui consulte sans pouvoir exporter, puis envoyer | Aucun fichier pour lui, motif dans l'historique | par test |
+| 14 | directeur | « Mes rapports » au menu ; `/reporting` | Une seule entrée, deux onglets ; les créances en une ligne qui ouvre la balance âgée | oui |
+
 **Relecture adverse du lot 7** (agent neuf, constats exécutés) : 10 constats. Corrigés avec test : vente signée absente de la
 prévision ; chantiers annulés comptés dans les kWc installés ; avance répartie dite « sans facture » ; et sur 7e : rapport d'un
 directeur modifiable par un compte borné, qui s'en envoyait les chiffres de la société ; ancien abonnement d'un propriétaire
@@ -152,3 +175,5 @@ Voir la dernière ligne du journal ci-dessous.
 - 01/01/2027 — relecture adverse des lots 3 à 6 : 3 bloquants et 5 corrections, TOUS corrigés, avec tests (voir
   `critique-diff-serveur.md`). Écrans vus en vrai et finis. Carte CODEMAP : empreinte à jour.
 - 01/01/2027 — décisions D1 à D23 reçues par le bureau ; lot 7 construit, relu par un agent neuf, corrigé ; 7e tenu sur sa branche.
+- 02/01/2027 — `origin/main` fusionné dans la campagne et dans 7e, tests rejoués ; gestes d'écran écrits pour le bureau. Le bureau rapporte l'accord de Reda
+  sur la migration `0030` ; la fusion de 7e attend encore sa confirmation dans cette session.
