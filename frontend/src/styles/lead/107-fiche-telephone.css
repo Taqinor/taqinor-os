@@ -150,6 +150,10 @@
   .lw-fiche-ligne__nom { flex: 1; min-width: 0; }
   .lw-fiche-ligne__compte { color: var(--texte-2); font-size: var(--t-12); font-weight: var(--graisse-normale); text-align: right; font-variant-numeric: tabular-nums; }
   .lw-fiche-ligne[aria-expanded="true"] > .lw-fiche-ligne__chevron { transform: rotate(90deg); }
+
+  /* Essai 3, D7 — les gestes d'une activité passent sous son texte au lieu de sortir de la carte. */
+  .lw-root.crm-jetons .act-item:has(> .act-actions) { flex-wrap: wrap; }
+  .lw-root.crm-jetons .act-item > .act-actions { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-end; }
 }
 
 /* La page hôte fixe la taille de l'étoile de favori : la fiche lui rend sa cible tactile.
