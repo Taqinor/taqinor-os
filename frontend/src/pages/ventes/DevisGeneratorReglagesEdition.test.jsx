@@ -57,3 +57,12 @@ describe('QJR527 — Édition complète : réglages société chargés, prix cib
     expect(etude.consommation.kwh_annuel).toBe(60000)
   })
 })
+
+describe('Réglage prix_cible_kwc_defaut — il pré-remplit un devis neuf', () => {
+  it.each([9000, 7777])('prix cible d\'un devis neuf : %s, le réglage société', async (cible) => {
+    parametresApi.getProfile.mockResolvedValue({ data: { prix_cible_kwc_defaut: cible } })
+    renderRouteSortie(DevisGenerator, makeStore(), '/ventes/devis/nouveau', 'APRES')
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText('ex: 9000')).toHaveValue(String(cible)))
+  })
+})
