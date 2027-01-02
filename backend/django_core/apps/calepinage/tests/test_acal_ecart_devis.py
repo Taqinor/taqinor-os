@@ -464,7 +464,7 @@ class EcartDevisTest(BaseApiCalepinage):
 
     def test_l93k4_l_ecran_dit_l_economie_du_document_a_une_ou_deux_options(self):
         """L93K-4 — la même option « sans batterie » : seule, elle lit la simulation heure par heure du calepinage
-        (5 814 au PDF, l'éditeur disait 5 550) ; colonne d'un devis à deux options, elle garde ses journées types."""
+        (5 814 au PDF, l'éditeur disait 5 550) ; colonne d'un devis à deux options, elle la lit aussi (D-ACAL-416)."""
         from apps.calepinage.services import pose_pour_moteur
         from apps.stock.models import Produit
 
@@ -485,6 +485,7 @@ class EcartDevisTest(BaseApiCalepinage):
                      'export_reseau_kwh': m['production_kwh'] - m['autoconsomme_sans_kwh'] * 1.05,
                      'import_reseau_kwh': m['consommation_kwh'] - m['autoconsomme_sans_kwh'] * 1.05}
                     for m in apercu()['blocs']['etude_horaire']['mois']]
+            journees = lire()[0]['eco_s_ann']
             servi = {'perime': False, 'par_mois': mois, 'energie': {cle: sum(m[cle] for m in mois) for cle in (
                 'production_kwh', 'consommation_kwh', 'autoconsomme_kwh')}}
             with mock.patch('apps.ventes.selectors_calepinage.bilan_de_la_pose',
@@ -493,9 +494,8 @@ class EcartDevisTest(BaseApiCalepinage):
                     lue = apercu(**plus)
                     lues[nom] = round(lue['valeurs']['sans']['economies_annuelles']['valeur'])
                     self.assertNotIn('autoconsommation_journees_moyennes', [s['code'] for s in lue['suppositions']])
-            document = lire()[0]['eco_s_ann']
-        self.assertEqual(lues['colonne'], document)
-        self.assertGreater(lues['seule'], lues['colonne'])
+        self.assertEqual(lues['colonne'], lues['seule'])
+        self.assertGreater(lues['colonne'], journees)
 
     def test_l93f19_deux_tailles_la_production_du_calepinage_ne_recouvre_pas_celle_de_l_autre_option(self):
         """L93F-19 — « 8 · 5 panneaux » : la production venue du calepinage n'est pas une saisie qui vaut pour les

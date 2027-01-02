@@ -59,6 +59,7 @@ class PivotSansBase:
     """Le strict minimum d'un ``Calepinage`` que les écrivains lisent."""
 
     pk = None
+    chaines_a_la_pose = True  # D-ACAL-421 : né sous la règle, comme tout calepinage créé aujourd'hui
     devis_id = None
     company = None
     titre = 'Calepinage d essai'

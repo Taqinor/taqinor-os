@@ -53,7 +53,7 @@ from .chaine_pertes import (
     appliquer_chaine,
     bloc_serie_horaire, completude_de_la_chaine, decision_meteo,
 )
-from . import agregation_electrique as _agr, batterie_du_devis as _bat, consommation as _conso
+from . import agregation_electrique as _agr, batterie_du_devis as _bat, chaud_de_pose as _chaud, consommation as _conso
 from .etapes.autoconsommation import (CLE_TAUX_CONCEPTION, bloc_autoconsommation, taux_de_la_conception,
                                       motif_conso_de_la_conception_changee as conso_changee)
 from .etapes.batterie import bloc_batterie
@@ -588,7 +588,7 @@ def _signature_meteo_deposee(calepinage):
 PARTIES_EMPREINTE = (
     ('pose', ('document', 'azimut_de_face'), 'le plan de pose'),
     ('materiel', ('materiel', 'niveau_irradiance'), 'le matériel'),
-    ('electrique', ('entree', 'options', 'raccordement'),
+    ('electrique', ('entree', 'options', 'raccordement', 'chaines_a_la_pose'),
      'les saisies électriques'),
     ('pertes', ('postes',), 'les pertes saisies'),
     ('reglages', ('reglages', 'tou_heures'), 'un réglage de la société'),
@@ -726,6 +726,7 @@ def empreinte_et_parties(calepinage, *, document, donnees, materiel,
                    for cle in ENTREES_ELECTRIQUES_SIMULEES
                    if donnees.get(cle) is not None and donnees.get(cle) != []},
         'options': _options_entree(donnees),
+        **_chaud.marque_des_chaines(calepinage),
         'raccordement': _limites.saisie_pour_simulation(
             saisie_du_calepinage(calepinage)),
         'site': site,

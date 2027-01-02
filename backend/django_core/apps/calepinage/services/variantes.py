@@ -1097,6 +1097,7 @@ def dupliquer(calepinage, *, user=None, titre='', avec_variantes=True,
             client_id=client_cible,
             titre=(titre or '').strip() or _titre_de_copie(calepinage),
             statut=Calepinage.Statut.BROUILLON,
+            chaines_a_la_pose=True if autre_site else calepinage.chaines_a_la_pose,  # même toit, mêmes chaînes
             cree_par=user,
             **copies,
         )

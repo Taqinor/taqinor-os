@@ -163,7 +163,30 @@ def _en_memoire(devis):
     return not getattr(devis, 'pk', None) and hasattr(devis, ATTRIBUT_BILAN)
 
 
-def _hors_champ(devis, bloc):
+def _bloc_porteur_range(devis):
+    """Le bloc RANGÉ qui porte la colonne « sans batterie » du devis : ``etude_horaire_sans`` quand les deux options
+    n'ont pas la même taille, sinon ``etude_horaire``."""
+    sans = _params(devis).get('etude_horaire_sans')
+    return sans if isinstance(sans, dict) else _params(devis).get('etude_horaire')
+
+
+def _colonne_sans(devis, bloc, porte_sans=None):
+    """D-ACAL-416 (fondateur, 28/12/2026) — ce bloc AVEC batterie porte-t-il une colonne « sans batterie » qui lit la
+    simulation ? Oui pour un devis neuf ou un brouillon, sur le bloc de l'option « sans » (``porte_sans`` : dit par
+    le calcul ; ``None`` : lu sur les blocs rangés). Un devis sorti du brouillon garde ses chiffres : seulement s'il
+    est parti avec cette colonne déjà lue sur la simulation (sa trace est dans le bloc rangé)."""
+    range_ = _bloc_porteur_range(devis)
+    if porte_sans is None:
+        porte_sans = range_ is None or bloc is range_ or bloc == range_
+    if not porte_sans:
+        return False
+    if _en_memoire(devis) or _brouillon(devis):
+        return True
+    return isinstance(range_, dict) and bool(range_.get('batterie_kwh_utile')) \
+        and isinstance(range_.get(CLE_BLOC_SANS), dict)
+
+
+def _hors_champ(devis, bloc, porte_sans=None):
     """Motif pour lequel le bilan « sans batterie » ne concerne pas ce bloc ('' sinon)."""
     if devis is None or not (getattr(devis, 'pk', None) or _en_memoire(devis)):
         return 'devis non enregistré'
@@ -171,7 +194,7 @@ def _hors_champ(devis, bloc):
         return 'règles d’avant le 21/11'
     if getattr(devis, 'mode_installation', None) != 'residentiel':
         return 'marché non résidentiel'
-    if not isinstance(bloc, dict) or bloc.get('batterie_kwh_utile'):
+    if not isinstance(bloc, dict) or (bloc.get('batterie_kwh_utile') and not _colonne_sans(devis, bloc, porte_sans)):
         return 'étude avec batterie'
     return ''
 
@@ -193,16 +216,16 @@ def _params(devis):
 
 
 def _bilan_range(devis):
-    for range_ in (_dict(_params(devis).get('etude_horaire')).get(CLE_BLOC_SANS),
+    for range_ in (_dict(_bloc_porteur_range(devis)).get(CLE_BLOC_SANS),
                    _params(devis).get(CLE_SANS_ENVOI)):
         if isinstance(range_, dict) and isinstance(range_.get('par_mois'), list):
             return {cle: range_[cle] for cle in CLES_BILAN_SANS if cle in range_}, ''
     return None, 'aucun bilan sans batterie rangé à l’envoi'
 
 
-def _diagnostic(devis, bloc, *, lire_vivant=False):
+def _diagnostic(devis, bloc, *, lire_vivant=False, porte_sans=None):
     """``(bilan | None, motif, empreinte du bilan lu)``."""
-    motif = _hors_champ(devis, bloc)
+    motif = _hors_champ(devis, bloc, porte_sans)
     if motif:
         return None, motif, None
     if not _brouillon(devis) and not lire_vivant:
@@ -220,10 +243,10 @@ def _diagnostic(devis, bloc, *, lire_vivant=False):
     return bilan, motif, empreinte
 
 
-def bloc_sans_aligne_du_devis(devis, bloc, *, lire_vivant=False, tarifs=None):
+def bloc_sans_aligne_du_devis(devis, bloc, *, lire_vivant=False, tarifs=None, porte_sans=None):
     """``(bloc, motif, empreinte)`` — le bloc horaire sur le bilan du calepinage, ou le bloc
     tel quel et le motif qui l'en empêche."""
-    bilan, motif, empreinte = _diagnostic(devis, bloc, lire_vivant=lire_vivant)
+    bilan, motif, empreinte = _diagnostic(devis, bloc, lire_vivant=lire_vivant, porte_sans=porte_sans)
     if bilan is None:
         return bloc, motif, empreinte
     tranches, charges_fixes = tarifs if tarifs is not None else _tarifs(devis)
@@ -231,13 +254,15 @@ def bloc_sans_aligne_du_devis(devis, bloc, *, lire_vivant=False, tarifs=None):
     return (bloc, motif, empreinte) if aligne is None else (aligne, '', empreinte)
 
 
-def bilan_sans_unique(devis, bloc):
+def bilan_sans_unique(devis, bloc, *, porte_sans=True):
     """Le bloc horaire calculé par ``etude_horaire_pour_devis``, aligné (ou intact). Un bilan
-    servi mais refusé laisse son motif sous :data:`CLE_REFUS_SANS`, jamais un repli muet."""
-    if not isinstance(bloc, dict) or bloc.get('batterie_kwh_utile'):
+    servi mais refusé laisse son motif sous :data:`CLE_REFUS_SANS`, jamais un repli muet.
+    ``porte_sans`` (D-ACAL-416) : ce bloc porte la colonne « sans batterie » du devis (faux pour le bloc de l'option
+    « avec » d'un devis à deux tailles, dont l'option « sans » a son propre bloc)."""
+    if not isinstance(bloc, dict) or _hors_champ(devis, bloc, porte_sans):
         return bloc
-    sortie, motif, empreinte = bloc_sans_aligne_du_devis(devis, bloc)
-    if motif and motif != MOTIF_SANS_BILAN and _brouillon(devis) and not _hors_champ(devis, bloc):
+    sortie, motif, empreinte = bloc_sans_aligne_du_devis(devis, bloc, porte_sans=porte_sans)
+    if motif and motif != MOTIF_SANS_BILAN and _brouillon(devis):
         return dict(bloc, **{CLE_REFUS_SANS: {'motif': motif, 'empreinte': empreinte}})
     return sortie
 
@@ -286,7 +311,7 @@ def simulation_lue_par_le_devis(etude_params, blocs, economie):
 def bilan_sans_a_ranger_a_l_envoi(devis):
     """Le bilan que le BROUILLON imprime, lu AVANT la bascule de statut ; ``None`` sans bilan
     ou quand il n'est plus celui du calepinage."""
-    bloc = _params(devis).get('etude_horaire')
+    bloc = _bloc_porteur_range(devis)
     if not isinstance(bloc, dict) or not isinstance(bloc.get(CLE_BLOC_SANS), dict) \
             or not bilan_sans_a_jour(devis, bloc):
         return None
@@ -298,7 +323,6 @@ def supposition_journee_moyenne(resultat):
     tourne sur douze journées moyennes le DIT (``[supposition]``), ``[]`` sinon."""
     bloc = resultat.etude_params.get('etude_horaire')
     if resultat.marche != 'residentiel' or resultat.pose_a_produire is None or not isinstance(bloc, dict) \
-            or getattr(resultat, 'deux_options', False) \
             or bloc.get('batterie_kwh_utile') or isinstance(bloc.get(CLE_BLOC_SANS), dict):
         return []
     motif = _dict(bloc.get(CLE_REFUS_SANS)).get('motif') or 'aucune simulation à jour au calepinage'

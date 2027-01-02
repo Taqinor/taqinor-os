@@ -690,6 +690,7 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
         # modules hors chaîne) ; une conception valide reste celle d'avant.
         chaines_inegales_entre_entrees=True,
         tensions_organes_dc=tuple(tensions_organes_dc or ()),
+        temps_chaudes_par_pan=tuple(getattr(temperatures, 'composes_par_pan', ()) or ()),
     )
 
 
@@ -867,6 +868,7 @@ def _concevoir_par_module(pans, fiches_par_pan, module, onduleur,
             longueur_chaine_forcee=options.get('longueur_forcee'),
             dc_m=float(options.get('dc_m') or 0.0), zone_keraunique=bool(options.get('zone_keraunique')),
             tensions_organes_dc=tuple(options.get('tensions_organes_dc') or ()),
+            temps_chaudes_par_pan=tuple(getattr(temperatures, 'composes_par_pan', ()) or ()),
             chaines_inegales_entre_entrees=True)
         resultat = concevoir_chaines(entree)
         for repartition in resultat.repartitions:

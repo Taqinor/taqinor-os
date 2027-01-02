@@ -326,11 +326,43 @@ class SaisieRefusee(ValueError):
 def _pose_lue_une_fois():
     """L93K-1 — l'aperçu n'écrit rien : la simulation du calepinage et le productible qu'il en tire y sont lus une
     fois. Une taille autre que la pose (l'option à 5 panneaux d'une pose de 8) les relisait 27 fois."""
-    from apps.ventes.conception.porte_calepinage import une_publication_par_dossier
+    from apps.ventes.conception.porte_calepinage import pose_lue_une_fois, une_publication_par_dossier
     from apps.ventes.horaire.productible_pose import servi_lu_une_fois
 
-    with une_publication_par_dossier(), servi_lu_une_fois():
+    with une_publication_par_dossier(), servi_lu_une_fois(), pose_lue_une_fois():
         yield
+
+
+#: L93K-1 — l'état de la colonne « avec batterie » d'un aperçu à deux colonnes dont le calcul n'a pas abouti.
+ETAT_COLONNE_ECHEC, CODE_COLONNE_INDISPONIBLE = 'echec', 'colonne_avec_indisponible'
+MESSAGE_COLONNE_INDISPONIBLE = ("Le calcul de l'option avec batterie n'a pas abouti : les chiffres de l'option sans "
+                                "batterie restent affichés. Réessayez dans un instant.")
+
+
+@_pose_lue_une_fois()
+def apercu_des_deux_colonnes(lead, company, *, imposes_avec, **commun):
+    """L93K-1 — l'aperçu d'un devis à DEUX options de tailles différentes, en une réponse : la colonne « sans
+    batterie » (``commun['imposes']``) à la forme habituelle, et ``colonne_avec`` = l'aperçu de l'option « avec
+    batterie » (``imposes_avec``), même forme. L'écran les demandait en deux requêtes et n'affichait rien quand la
+    seconde échouait : ici l'échec de la colonne batterie (refus de saisie, pose en cours de simulation, erreur) se
+    range dans ``colonne_avec`` (``etat`` « echec », sa phrase) et la colonne « sans » est servie. La pose du
+    calepinage est lue une fois pour les deux. Rien n'est écrit."""
+    from apps.ventes.conception.porte_calepinage import SimulationEnCours
+
+    sortie, refus = apercu_conception(lead, company, deux_options=True, **commun)
+    if refus is not None or sortie.get('etat') != 'complet':
+        return sortie, refus
+    echec = {'etat': ETAT_COLONNE_ECHEC, 'code': CODE_COLONNE_INDISPONIBLE, 'detail': MESSAGE_COLONNE_INDISPONIBLE}
+    try:
+        avec = apercu_conception(lead, company, deux_options=True, **dict(commun, imposes=imposes_avec))[0]
+    except SaisieRefusee as exc:
+        avec = dict(echec, detail=str(exc), champ=exc.champ)
+    except SimulationEnCours as exc:
+        avec = dict(echec, detail=exc.message, champ=exc.field or 'calepinage')
+    except Exception:  # noqa: BLE001 — la colonne « sans » déjà calculée reste servie (D-ENF22-BLE001)
+        logger.exception("Aperçu à deux colonnes : la colonne « avec batterie » n'a pas abouti")
+        avec = echec
+    return dict(sortie, colonne_avec=avec), None
 
 
 @_pose_lue_une_fois()
@@ -347,8 +379,8 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
     lignes de l'écran, le prix du payback de chaque option (``valeurs._payback``).
     MAJEUR1i : ``devis`` = le devis ouvert ; la pose écartée par la saisie, le calcul se fait sur SA
     production (celle de son étude et de son document), pas sur le plan par défaut d'un toit supposé.
-    L93K-4 : ``deux_options`` = l'option imposée est la colonne d'un devis à deux options : « sans » y garde les
-    journées types de son document (D-ACAL-416 : plus tard)."""
+    L93K-4 : ``deux_options`` = l'option imposée est la colonne d'un devis à deux options. D-ACAL-416 : « sans »
+    y lit la simulation heure par heure du calepinage, comme son document et comme un devis sans batterie."""
     import copy
 
     from django.core.exceptions import ValidationError
@@ -388,6 +420,9 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
             raise SaisieRefusee('Valeur illisible pour « %s ».' % champ, champ)
     copie = _avec_la_consommation_de_l_apercu(copie, company, imposes)
     prix = _investissement_valide(investissement)
+    if devis is not None:  # L93K-1 : ses lignes, relues à chaque taille jugée (11 fois), lues une fois
+        from django.db.models import prefetch_related_objects
+        prefetch_related_objects([devis], 'lignes')
     # MAJEUR1 — un devis neuf ne nomme aucun calepinage : la pose du lead, celle que lit sa fiche ; un autre
     # matériel tapé : le calcul suit la saisie, sans la pose. Rejeu 25 — nommé : la même règle.
     lu, nomme = P.calepinage_lu(lead, company, calepinage), calepinage is not None
