@@ -661,6 +661,16 @@ Capture : `captures-parcours-0201/9-neuf-controles.jpg`.
 - **Cause 1, à moi, réparée** : le halo faisait 140 px de haut. Il suit maintenant la carte (`70-suivi-client.css`, `SuiviClient.jsx`). Les neuf captures avant et après sont identiques au pixel près : un client ne voyait rien.
 - **Cause 2, au test** : il pose l'heure d'arrivée à l'ancienne place. La page la lit dans `suivi_client.prochain_passage` depuis PC5-02. « entre … » attendu, « L'équipe de Hamza s'occupe de votre pose. » reçu.
 - Avec la ligne corrigée : 22 verts sur 22. Sans elle : encore 9 rouges, tous sur cette ligne.
+- **Rejoué le 02/01/2027 sur la version construite, après la fusion de `pr5-lots`** : 9 rouges, 12 verts. La capture montre les neuf tailles, avec la réponse de l'essai puis avec celle du serveur.
+
+| Mesure, aux neuf tailles | Attendu | Reçu |
+|---|---|---|
+| Plus grand dépassement d'un bloc (page confirmée, formulaire ouvert, équipe en route) | 0 px | 0 px |
+| Largeur de la page | celle de l'écran | 320, 360, 375, 390, 412, 430 : celle de l'écran |
+| « entre 9 h et 10 h », réponse du serveur | 1 ligne | 1 ligne, 106 px |
+| « entre 9 h et 10 h », réponse de l'essai | 1 ligne | la phrase n'existe pas : `Cannot read properties of undefined (reading 'firstChild')` |
+
+**Un client ne voit aucun défaut.** Il ne reste que la ligne de l'essai à changer.
 
 **Demande à Chantiers**, dans `frontend/e2e/installations-suivi-client-tailles.spec.js`, remplacer `const sansFenetre = suivi(null)` par :
 ```js
