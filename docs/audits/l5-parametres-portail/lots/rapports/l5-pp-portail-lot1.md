@@ -73,7 +73,7 @@ Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune P
 
 ## La vie d'un client, jouée au navigateur (02/01/2027)
 
-Vrai serveur, vraie base d'essai, cliente inventée (Nadia Alaoui), à 390 et 1440 px. Joué : accès reçu et première connexion ; suivi avant, en route, pendant et après la pose ; autre date proposée ; panne avec photo, puis réponse ; lien mort, nouveau lien demandé, refait par le bureau et rouvert ; facture et devis signé lus en PDF ; virement annoncé avec date, montant et reçu ; modification de devis demandée. Puis les mêmes pages relues en arabe (lecture seulement : les gestes n'ont pas été rejoués en arabe). Aucun débordement, aucune erreur de page. Captures : `captures-vie-client/`.
+Vrai serveur, vraie base d'essai, cliente inventée (Nadia Alaoui), à 390 et 1440 px. Joué : accès reçu et première connexion ; suivi avant, en route, pendant et après la pose ; autre date proposée ; panne avec photo, puis réponse ; lien mort, nouveau lien demandé, refait par le bureau et rouvert ; facture et devis signé lus en PDF ; virement annoncé avec date, montant et reçu ; modification de devis demandée. Puis en arabe, au téléphone : date proposée puis gardée, panne avec photo et réponse, virement avec reçu, modification de devis, lien mort et nouveau lien demandé ; tout passe et les réponses s'affichent en arabe. À 1440 px, l'arabe a été lu, sans rejouer les gestes. Aucun débordement, aucune erreur de page. Captures : `captures-vie-client/`.
 
 | N° | Constat | État | SHA |
 |---|---|---|---|
