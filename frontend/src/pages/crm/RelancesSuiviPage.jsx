@@ -565,9 +565,8 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     />
   )
 
-  // SE13 — la tête de file, comme au cockpit : le compte et les pastilles sur une rangée, les périodes
-  // et les réglages sur la suivante. Au téléphone : le compte et la date, les périodes, puis les
-  // pastilles ; les réglages passent sous la file. Le compte vient des lignes de la pastille « Tout » (`CompteFile`), jamais de
+  // SE13, L5S-286 — la tête de file, comme au cockpit : le compte et les pastilles, au-dessus de la pièce ; les
+  // périodes et les réglages en haut de la pièce. Au téléphone, les réglages passent sous la file. Le compte vient des lignes de la pastille « Tout » (`CompteFile`), jamais de
   // `resume`, qui couvre toute la fenêtre lue.
   const titre = (
     <div className="cs-suivi-titre">
@@ -589,7 +588,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   // L5S-173 — pas arrivée : les pastilles gardent leur place, et aucun nombre nulle part.
   const attente = loading || erreur || !donnees
   const pastilles = (attente || groupes.length > 0) && (
-    <div className="cs-file__filtres"><FiltresFile lignes={chargees} actif={filtre} onChoisir={setFiltre} attente={attente} /></div>
+    <FiltresFile lignes={chargees} actif={filtre} onChoisir={setFiltre} attente={attente} />
   )
   const periodes = (
     <Tabs value={onglet} onValueChange={setOnglet} className="cs-suivi-onglets">
@@ -645,6 +644,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   const contenu = (
     <div className="page">
       <DispositionSuivi
+        tete={titre} filtres={pastilles} telephone={telephone}
         lignes={loading || erreur ? [] : groupesMontres.flatMap(([, liste]) => liste)}
         // « Prochaine action » suit l'onglet entier : ni les cases de statut ni les pastilles ne la vident.
         entiere={loading || erreur || !donnees ? [] : visiblesPourOnglet(onglet, donnees.results, today)}
@@ -671,17 +671,8 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         resumeEquipe={`${equipe.lignes.length} ${equipe.lignes.length > 1 ? 'personnes' : 'personne'}`}
         file={(
           <div className="cs-suivi-pile">
-      {telephone ? (
-        <>
-          <div className="cs-suivi-tete">{titre}{periodes}</div>
-          {pastilles}
-        </>
-      ) : (
-        <>
-          <div className="cs-suivi-tete">{titre}{pastilles}</div>
-          <div className="cs-suivi-barre">{periodes}{reglages}</div>
-        </>
-      )}
+      {/* Les périodes restent (D-SUIVI, CAD44) mais dans la pièce : la tête porte le compte et les pastilles seuls. */}
+      {telephone ? periodes : <div className="cs-suivi-barre">{periodes}{reglages}</div>}
 
       {exempleRetire && (
         <p role="status" className="mt-3 text-sm font-medium">Votre fiche d’exemple est retirée</p>

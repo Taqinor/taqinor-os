@@ -139,7 +139,7 @@ function direPasse(passe, lignes) {
 export default function DispositionSuivi({
   file, lignes = [], entiere = lignes, illisible = false, chargement = false, onOuvrirMessage,
   avant = null, controle = null, equipe = null, resumeControle = null, resumeEquipe = null,
-  bandeau = null, mouvement = null, onFicheModifiee,
+  bandeau = null, mouvement = null, onFicheModifiee, tete = null, filtres = null, telephone = false,
 }) {
   const large = useSyncExternalStore(abonner, estLarge, () => false)
   const fiche = useFicheACote()
@@ -283,10 +283,15 @@ export default function DispositionSuivi({
     </MarqueSuivi.Provider>
   )
   const aCote = fiche.lead !== null && <FicheACote key="fiche" lead={fiche.lead} large={large} onModifiee={onFicheModifiee} onFermer={fiche.fermer} />
+  // L5S-286 — maquette : le compte et les pastilles au-dessus de la pièce blanche, pas dedans. Au téléphone, Contrôle
+  // et Équipe se glissent entre les deux.
+  const apresEtages = telephone && !large
+  const enTete = (tete || filtres) && <div key="tete" className="cs-suivi-tete">{tete}{!apresEtages && filtres}</div>
   const bloc = (contenu) => contenu && <Piece as="div" className="cs-bloc">{contenu}</Piece>
   return (
     <div className="cs-suivi" ref={racine} data-disposition={large ? 'large' : 'etroite'} data-dore={dore ? 'oui' : undefined} data-fiche={large && aCote ? 'oui' : undefined}>
       {large ? [
+        enTete,
         piece,
         // Cachée sous la fiche, jamais démontée : ses lectures restent faites.
         <div key="colonne" className="cs-colonne" hidden={Boolean(aCote)}>
@@ -302,13 +307,15 @@ export default function DispositionSuivi({
         aCote,
       ] : [
         avant && <div key="avant" className="cs-autour">{avant}</div>,
-        // L5S-286 — maquette : Contrôle et Équipe AU-DESSUS de la file, côte à côte sur une ligne chacun.
+        enTete,
+        // L5S-286 — maquette : Contrôle et Équipe sous le titre, AU-DESSUS de la file, sur une ligne chacun.
         (controle || equipe) && (
           <div key="etages" className="cs-autour cs-etages">
             {controle && <Replie titre="Contrôle" resume={resumeControle}>{controle}</Replie>}
             {equipe && <Replie titre="Équipe" resume={resumeEquipe}>{equipe}</Replie>}
           </div>
         ),
+        apresEtages && filtres && <div key="filtres" className="cs-suivi-filtres">{filtres}</div>,
         piece,
         aCote,
       ]}

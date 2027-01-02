@@ -397,6 +397,8 @@ span.cs-action__forme::before { content: none; }
 @media (min-width: 1600px) {
   .cs-suivi[data-disposition='large'] { grid-template-columns: minmax(0, 1fr) 430px; }
 }
+.cs-suivi[data-disposition='large']:has(> .cs-suivi-tete) { grid-template-rows: auto minmax(0, 1fr); }
+.cs-suivi[data-disposition='large'] > :is(.cs-colonne, .cs-fiche) { grid-row: 1 / -1; grid-column: 2; }
 .cs-file { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .cs-file__cadre { flex: 1 1 auto; min-height: 0; min-width: 0; padding: 12px; }
 .cs-suivi[data-disposition='large'] .cs-file__cadre { position: relative; overflow: auto; }
@@ -706,8 +708,6 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-file [data-testid='cad50-arreter'] > button,
 .cs-file [data-testid='cad50-controls'] > button { border-color: transparent; background: transparent; box-shadow: none; color: var(--texte-2); }
 
-.cs-file__filtres { min-width: 0; max-width: 100%; }
-.cs-file__filtres .cs-filtres { margin-bottom: 0; }
 
 .cs-aide {
   min-height: 44px;
@@ -849,7 +849,10 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-suivi-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-width: 0; }
 .cs-suivi-tete .cs-filtres { margin-bottom: 0; }
 .cs-suivi-titre { min-width: 0; }
-.cs-suivi-compte { margin: 0; font-size: var(--t-16); font-weight: 700; color: var(--texte-1); white-space: nowrap; }
+.cs-suivi-filtres { min-width: 0; }
+.cs-suivi-filtres .cs-filtres { margin-bottom: 0; padding-bottom: 0; }
+.cs-file__suite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
+.cs-suivi-compte { margin: 0; font-family: var(--police-titre); font-size: var(--t-24); line-height: 30px; font-weight: 700; color: var(--texte-1); white-space: nowrap; }
 .cs-suivi-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .cs-suivi-onglets { min-width: 0; max-width: 100%; }
 .cs-suivi-onglets [role='tablist'] { max-width: 100%; justify-content: flex-start; overflow-x: auto; }
@@ -878,9 +881,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-file [data-testid='suivi-pas-a-jour'] span { font-size: var(--t-12); line-height: 15px; }
 @media (max-width: 767px) {
   /* La file : le compte et la date sur leur rangée, les périodes dessous, pleine largeur. */
-  .cs-suivi-tete:has(> .cs-suivi-onglets) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; }
-  .cs-suivi-titre .lp-cb-title, .cs-file__entete .cs-suivi-compte__mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .cs-suivi-compte { font-size: var(--t-14); }
+  .cs-suivi-titre .lp-cb-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cs-suivi-titre .cs-suivi-compte { font-size: var(--t-24); line-height: 28px; white-space: normal; }
   .cs-suivi-date { margin: 0; font-size: var(--t-13); line-height: 16px; color: var(--texte-2); }
   /* L5S-294 — les périodes sur UNE rangée de quatre : libellés entiers (sur deux lignes au besoin), aucun
@@ -897,9 +898,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
      (quarante lettres y tiennent entières) ; la toucher montre le reste. */
   .cs-suivi[data-disposition='etroite'] .cs-ordre { height: 18px; overflow: visible; }
   .cs-suivi[data-disposition='etroite'] .cs-ordre:has(.cs-ordre__avis) { position: relative; z-index: 1; height: 44px; margin: 4px 0 -30px; }
-  .cs-suivi[data-disposition='etroite'] .cs-file__filtres .cs-filtres { margin-bottom: 0; }
   .cs-suivi[data-disposition='etroite'] .cs-ligne__texte:has(> .cs-ligne__phrase[aria-expanded='false']) .cs-ligne__nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-  .cs-suivi-pile > .cs-file__filtres .cs-filtres { padding-bottom: 0; }
   .cs-coque #suivi-liste { margin-top: 0; }
   .cs-coque .cs-suivi-pile > #suivi-liste > div { padding-top: 0; }
   .cs-suivi-outils > *, .cs-suivi-outils .cs-afficher > button { min-height: var(--cible); }
@@ -907,12 +906,6 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-coque #suivi-liste > div { padding-inline: 8px; }
   .cs-file [data-testid='suivi-pas-a-jour'] { gap: 0; margin-bottom: 0; }
   .cs-coque #suivi-liste:has([data-testid='suivi-pas-a-jour']) > div { padding-top: 0; }
-  /* Cockpit : le titre court et les périodes sur une rangée, les pastilles sur la suivante. */
-  .cs-file .cs-file__entete { padding: 4px 0; gap: 8px; }
-  .cs-file__entete .cs-filtres { margin-bottom: 4px; padding-bottom: 0; }
-  .cs-file__entete > [role='radiogroup'] { flex: 1 1 0; gap: 8px; padding: 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
-  .cs-file__entete > [role='radiogroup'] > button { flex: 1 0 auto; padding-inline: 6px; justify-content: center; white-space: nowrap; }
-  .cs-file__entete > .cs-file__filtres { flex: 1 1 100%; }
 }
 /* L5S-157 — la feuille du retour d'appel : tout tient sur un écran, sans défiler. */
 /* L5S-153/155 — l'appel sous la ligne : le script défile dans son cadre, le numéro et les issues ne bougent pas. */
@@ -982,7 +975,6 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 @media (min-width: 768px) {
   .cs-suivi [data-testid='cockpit-file'] > [class*='shadow-card'] > :first-child { padding-block: 4px 8px; }
   .cs-suivi[data-disposition='etroite'] [data-testid='cockpit-file'] > [class*='shadow-card'] > :first-child { padding-block: 0 4px; }
-  .cs-suivi [data-testid='cockpit-file'] .cs-file__reglages { margin-bottom: 4px; }
 }
 @media (min-width: 768px) { .cs-coque #suivi-liste { margin-top: 4px; } }
 .cs-coque #suivi-liste > div { padding-block: 4px 8px; }

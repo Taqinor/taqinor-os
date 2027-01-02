@@ -401,7 +401,7 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     expect(boutonAfficher()).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('la tête de file : le compte des lignes avec les pastilles, puis les périodes avec « Afficher »', async () => {
+  it('L5S-286 la tête de file, hors de la pièce : le compte et les pastilles ; les périodes et « Afficher » dedans', async () => {
     monterAvecUrl()
     activerOnglet('7 derniers jours')
     await waitFor(() => expect(document.querySelector('.cs-suivi-tete h2')).toHaveTextContent(/^2 relances$/))
@@ -412,7 +412,9 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     expect(barre).toContainElement(screen.getAllByRole('tab')[0])
     expect(barre).toContainElement(boutonAfficher())
     // Tête puis périodes, et la file juste après : aucune rangée de cases entre les deux.
-    expect(tete.nextElementSibling).toBe(barre)
+    const piece = document.querySelector('.cs-file')
+    expect(piece).not.toContainElement(tete)
+    expect(piece).toContainElement(barre)
     expect(barre.nextElementSibling).toBe(document.getElementById('suivi-liste'))
   })
 

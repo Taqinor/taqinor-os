@@ -286,28 +286,39 @@ describe('le suivi dans sa coque — titres, file et aide', () => {
   })
 })
 
-// SE13 — au téléphone, au-dessus de la file : le titre et les périodes, puis les pastilles ; rien d'autre.
+// SE13, L5S-286 — au téléphone, au-dessus de la pièce : le titre, puis les pastilles ; aucun onglet.
 describe('le suivi au téléphone — la tête de file', () => {
   const avant = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 
-  it('/crm/cockpit : les périodes à côté du titre court, les portes sous la file', async () => {
-    mockMatchMedia(true)
+  it.each([['téléphone', true], ['ordinateur', false]])('L5S-286 /crm/cockpit, %s : le titre et les pastilles hors de la pièce blanche ; périodes et portes sous la file', async (_, etroit) => {
+    mockMatchMedia(etroit)
     monter(CrmCockpit, '/crm/cockpit')
     const ligne = (await screen.findAllByTestId('relance-etape-row'))[0]
-    const entete = document.querySelector('.cs-file__entete')
-    expect(entete).toContainElement(screen.getByRole('radiogroup', { name: 'Période de la file' }))
-    expect(entete).toContainElement(screen.getByRole('group', { name: 'Filtrer par type' }))
-    expect(entete).toHaveTextContent('4 relances à faire')
-    expect(avant(ligne, screen.getByRole('link', { name: 'Voir le suivi' }))).toBe(true)
+    const piece = document.querySelector('.cs-file')
+    const titre = screen.getByRole('heading', { level: 2, name: '4 relances à faire' })
+    const pastilles = screen.getByRole('group', { name: 'Filtrer par type' })
+    const periodes = screen.getByRole('radiogroup', { name: 'Période de la file' })
+    for (const e of [titre, pastilles]) {
+      expect(piece).not.toContainElement(e)
+      expect(avant(e, piece)).toBe(true)
+    }
+    for (const e of [periodes, screen.getByRole('link', { name: 'Voir le suivi' })]) {
+      expect(piece).toContainElement(e)
+      expect(avant(ligne, e)).toBe(true)
+    }
+    // Ailleurs que « Maintenant », le titre dit la période : les onglets ne sont plus à côté de lui.
+    fireEvent.click(within(periodes).getByRole('radio', { name: /^Demain/ }))
+    expect(await screen.findByRole('heading', { level: 2, name: /à faire demain$/ })).toBeInTheDocument()
   })
 
-  it('/crm/relances : titre et périodes, puis les pastilles ; « Afficher » sous la file', async () => {
+  it('/crm/relances : le titre, puis les pastilles ; les périodes en tête de pièce, « Afficher » sous la file', async () => {
     mockMatchMedia(true)
     crmApi.getRelanceEtapesSuivi.mockResolvedValue(soixanteRelances())
     monter(RelancesSuiviPage, '/crm/relances')
     const ligne = (await screen.findAllByTestId('relance-etape-row'))[0]
     const tete = document.querySelector('.cs-suivi-tete')
-    expect(tete).toContainElement(screen.getByRole('tab', { name: '7 derniers jours' }))
+    expect(tete).not.toContainElement(screen.getByRole('tab', { name: '7 derniers jours' }))
+    expect(avant(screen.getByRole('tab', { name: '7 derniers jours' }), ligne)).toBe(true)
     expect(avant(tete, screen.getByRole('group', { name: 'Filtrer par type' }))).toBe(true)
     expect(avant(screen.getByRole('group', { name: 'Filtrer par type' }), ligne)).toBe(true)
     expect(avant(ligne, screen.getByRole('button', { name: /^Afficher :/ }))).toBe(true)

@@ -26,7 +26,7 @@ import useEstTelephone from '../../hooks/useEstTelephone'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { formatNumber } from '../../lib/format'
 import { dontRappelsManuels, nombre, pl } from './controleSuiviTexte'
-import { aujourdhuiCasa, heureCasa } from '../../features/crm/relances/datesSuivi'
+import { aujourdhuiCasa, heureCasa, jourTitre } from '../../features/crm/relances/datesSuivi'
 
 /* ============================================================================
    RELANCE FOUNDATION / MRY14 — panneau « Relances du jour » v2, aujourd'hui
@@ -108,6 +108,8 @@ const VIDE_SCOPE = {
   tomorrow: 'Rien de prévu pour demain.',
   week: 'Rien de prévu dans les 7 prochains jours.',
 }
+// Les périodes sont sous la file : le titre dit laquelle on lit.
+const QUAND_SCOPE = { tomorrow: ' demain', week: ' sous 7 jours' }
 const TITRE_VIDE = { tomorrow: 'Demain est libre', week: 'La semaine est libre' }
 
 // Casablanca EXPLICITE (jamais le fuseau du navigateur) — même trick que
@@ -340,7 +342,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   // bandeau dit déjà l'avancement : la jauge ne reste que pour les lecteurs d'écran.
   const restantes = file?.[SCOPES.find((s) => s.value === scope)?.cle]
   const titre = enCoque && Number.isInteger(restantes) && !illisible
-    ? `${formatNumber(restantes)} ${pl(restantes, 'relance', 'relances')} à faire`
+    ? `${formatNumber(restantes)} ${pl(restantes, 'relance', 'relances')} à faire${QUAND_SCOPE[scope] ?? ''}`
     : "À faire aujourd'hui"
   const porte = (
     <>
@@ -351,8 +353,9 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
       <BoutonDeleguerDossiers onDone={() => { charger(); signaler() }} />
     </>
   )
-  // Au téléphone, ces portes passent sous la file : au-dessus d'elle, le titre et les filtres seuls.
-  const porteEnBas = enCoque && telephone
+  // L5S-286 (maquette) — dans la coque, le titre et les pastilles sont au-dessus de la pièce blanche ; les périodes et
+  // ces portes, absentes de la maquette, passent sous la file.
+  const teteDehors = enCoque && Boolean(habiller)
   // L5S-173 — pas arrivée : les pastilles gardent leur place, sans aucun nombre.
   const filtres = <FiltresFile lignes={etapes} actif={filtre} onChoisir={setFiltre} attente={loading || illisible} />
   const periodes = (
@@ -391,31 +394,20 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
 
   const carte = (
     <Card data-testid="relances-du-jour-widget">
-      <CardHeader className={`flex-row flex-wrap items-center justify-between gap-2 space-y-0${porteEnBas ? ' cs-file__entete' : ''}`}>
-        <div>
-          <CardTitle className="flex items-center gap-2">
-            {/* Au téléphone, le titre court laisse la place aux périodes ; le mot reste lu. */}
-            {porteEnBas && Number.isInteger(restantes) && !illisible
-              ? <span className="cs-suivi-compte">{formatNumber(restantes)} <span className="cs-suivi-compte__mot">{pl(restantes, 'relance', 'relances')} </span>à faire</span>
-              : <><CalendarClock className="h-4 w-4" /> {titre}</>}
-          </CardTitle>
-          {!enCoque && <CardDescription>{AIDE_SCOPE[scope]}</CardDescription>}
-        </div>
-        {porteEnBas && periodes}
-        {/* MRY31 — porte vers l'écran « Suivi des relances » (tous jours,
-            tous statuts, filtre Responsable) — ce widget reste volontairement
-            limité à la file d'action. */}
-        {enCoque
-          ? (loading || illisible || etapes.length > 0) && <div className="cs-file__filtres">{filtres}</div>
-          : <div className="flex shrink-0 flex-col items-end gap-1">{porte}</div>}
-      </CardHeader>
-      <CardContent>
-        {!porteEnBas && (
-          <div className="cs-file__reglages mb-3 flex flex-wrap items-center justify-between gap-2">
-            {periodes}
-            {enCoque && <div className="flex flex-wrap items-center gap-3">{porte}</div>}
+      {!teteDehors && (
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+          <div>
+            <CardTitle className="flex items-center gap-2"><CalendarClock className="h-4 w-4" /> {titre}</CardTitle>
+            <CardDescription>{AIDE_SCOPE[scope]}</CardDescription>
           </div>
-        )}
+          {/* MRY31 — porte vers l'écran « Suivi des relances » (tous jours,
+              tous statuts, filtre Responsable) — ce widget reste volontairement
+              limité à la file d'action. */}
+          <div className="flex shrink-0 flex-col items-end gap-1">{porte}</div>
+        </CardHeader>
+      )}
+      <CardContent>
+        {!teteDehors && <div className="mb-3">{periodes}</div>}
         {enCoque ? <div className="sr-only"><Progression file={file} /></div> : <Progression file={file} />}
         {/* CAD99 — les cadences échues que personne n'a closes (CAD75),
             en lecture seule. */}
@@ -457,7 +449,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
           </EtatFile>
         ) : (
           <>
-            {!enCoque && filtres}
+            {!teteDehors && filtres}
             {/* A2-17 — listée, jamais comptée (K7) : on le dit. */}
             {etapes.some((e) => e.exemple) && (
               <p className="mb-2 text-xs text-muted-foreground">Plus votre fiche d’exemple, hors compteurs.</p>
@@ -492,7 +484,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
         {faites !== null && <FaitAujourdhui compte={faites} lueA={lueA} onAnnuler={annuler} />}
         {/* L5S-146 — seul, le widget porte « Dernier geste » ; dans la disposition, c'est le pied de la file. */}
         {!habiller && dernierGeste}
-        {porteEnBas && <div className="mt-3 flex flex-wrap items-center gap-3">{porte}</div>}
+        {teteDehors && <div className="cs-file__suite">{periodes}{porte}</div>}
       </CardContent>
       <ToucheMessageDialog
         etape={messageEtape}
@@ -511,7 +503,14 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   return habiller
     ? habiller({
       carte, lignes: loading ? [] : visibles, entiere: loading ? [] : etapes, illisible,
-      chargement: loading, ouvrirMessage: setMessageEtape, bandeau: dernierGeste, mouvement, relireLead,
+      chargement: loading, ouvrirMessage: setMessageEtape, bandeau: dernierGeste, mouvement, relireLead, telephone,
+      tete: teteDehors && (
+        <div className="cs-suivi-titre">
+          <h2 className="cs-suivi-compte">{titre}</h2>
+          {telephone && <p className="cs-suivi-date">{jourTitre(aujourdhuiCasa())}</p>}
+        </div>
+      ),
+      filtres: teteDehors && (loading || illisible || etapes.length > 0) && filtres,
     })
     : carte
 }

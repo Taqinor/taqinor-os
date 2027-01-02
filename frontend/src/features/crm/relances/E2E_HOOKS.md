@@ -352,9 +352,9 @@ agent neuf le 01/01/2027. « Ouverte » : visible après avoir déplié la ligne
 
 | Ancien geste, filtre ou lien | Où il est maintenant | État |
 |---|---|---|
-| « Maintenant », « Demain », « 7 jours » | les mêmes | là |
+| « Maintenant », « Demain », « 7 jours » | les mêmes, sous la file (la maquette ne les met pas en tête) | déplacé (L5S-286) |
 | Phrase d'aide de la période | nulle part dans le cockpit ; aucun geste perdu | retirée, décidé : aucune exigence ne la cite |
-| « Voir le suivi », « Déléguer mes fiches » | tête de file ; sous la file au téléphone | là |
+| « Voir le suivi », « Déléguer mes fiches » | sous la file | déplacé (L5S-286) |
 | « n traitées aujourd'hui », jauge | « Fait aujourd'hui », bandeau | déplacé (L5S-147) |
 | « n cadences échues à clore », seuil en jours | « n suivis en retard à clore », même seuil | renommé (L5S-239) |
 | Liste « Faite / Sautée » avec « Annuler » | « Dernier geste » et « Fait aujourd'hui » | déplacé (L5S-146, L5S-147) |
