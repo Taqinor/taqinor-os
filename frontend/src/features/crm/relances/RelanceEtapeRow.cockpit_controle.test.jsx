@@ -108,6 +108,16 @@ describe('F3 — badge « Tâche »', () => {
 })
 
 describe('F3 — badge « Reportée N× »', () => {
+  // Le jour est fixé : une échéance d'une AUTRE année s'écrit avec son année (essais rouges le 1er janvier 2027).
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-01T09:00:00Z') }) })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('une échéance d\'origine de l\'année passée porte son année', () => {
+    vi.setSystemTime(new Date('2027-01-04T09:00:00Z'))
+    monter({ ...APPEL, nb_reports: 2, due_initial_at: '2026-09-03T09:00:00Z' })
+    expect(screen.getByTestId('badge-reportee')).toHaveAttribute('title', 'Prévue à l\'origine le 03/09/2026')
+  })
+
   it('absent tant que l\'échéance n\'a jamais été repoussée (nb_reports = 0)', () => {
     expect(APPEL.nb_reports).toBe(0)
     monter(APPEL)

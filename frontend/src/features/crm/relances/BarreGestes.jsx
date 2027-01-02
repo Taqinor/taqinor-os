@@ -66,7 +66,7 @@ export default function BarreGestes({
         )}
         <Button
           size="sm" variant="outline" disabled={busy}
-          onClick={() => setPanel('reporter')} data-aide={ancre('fixer-rappel')}
+          onClick={() => setPanel('reporter')} data-aide={ancre('fixer-rappel')} data-geste="reporter"
         >
           <Clock3 className="size-3.5" /> Reporter
         </Button>
@@ -79,7 +79,7 @@ export default function BarreGestes({
         {gesteVisible('piece_recue', type) && (
           <Button
             size="sm" variant="outline" disabled={busy}
-            onClick={() => setPanel('piece')}
+            onClick={() => setPanel('piece')} data-geste="piece"
           >
             <Paperclip className="size-3.5" /> Pièce reçue
           </Button>
@@ -113,7 +113,7 @@ export default function BarreGestes({
         {!sauterVerrouille && (
           <Button
             size="sm" variant="outline" disabled={busy}
-            onClick={() => setPanel('sauter')}
+            onClick={() => setPanel('sauter')} data-geste="sauter"
           >
             <SkipForward className="size-3.5" /> Sauter
           </Button>
