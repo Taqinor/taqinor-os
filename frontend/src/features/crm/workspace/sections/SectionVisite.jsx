@@ -15,7 +15,7 @@ import {
 } from '../../../../ui'
 import { formatDate } from '../../../../lib/format'
 import { getField, leadOppose } from '../draftCore'
-import crmApi from '../../../../api/crmApi'
+import { lireVisitesLead } from '../lecturesFiche'
 import NonCharge from '../NonCharge'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
 import { montrerDateDeVisite } from '../../../onboarding/priseEnMain/viser'
@@ -74,15 +74,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
     if (!leadId) return
     setLoading(true)
     setErreur(false)
-    // Garde défensive — voir `CadenceFrise.jsx` (même raison) : plusieurs
-    // suites de tests existantes mockent `crmApi` sans encore connaître
-    // `getLeadVisites` ; un appel direct y lèverait une TypeError synchrone
-    // au montage de CETTE section, au lieu du même repli « indisponible »
-    // qu'un échec réseau.
-    const requete = typeof crmApi.getLeadVisites === 'function'
-      ? crmApi.getLeadVisites(leadId)
-      : Promise.reject(new Error('getLeadVisites indisponible'))
-    requete
+    lireVisitesLead(leadId)
       .then((r) => {
         setVisites(r.data?.visites ?? [])
         setAvertissement({

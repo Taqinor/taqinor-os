@@ -1,9 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useInRouterContext, useSearchParams } from 'react-router-dom'
 import { MessageCircle, Phone } from 'lucide-react'
-import crmApi from '../../../api/crmApi'
 import { normalizePhoneE164 } from '../../../lib/format'
-import { lireToutesLesPages } from '../../../utils/fetchAllPages'
+import { lireEtapesLead } from './lecturesFiche'
 import { Dialog, DialogContent, DialogTitle } from '../../../ui'
 import ProchaineAction from '../relances/ProchaineAction'
 import RelanceEtapeRow from '../relances/RelanceEtapeRow'
@@ -26,9 +25,9 @@ function useEtapes(leadId, jeton) {
   useEffect(() => {
     if (!leadId) return undefined
     let actif = true
-    Promise.resolve()
-      .then(() => lireToutesLesPages(() => crmApi.getRelanceEtapesLead(leadId)))
-      .then((etapes) => { if (actif) setLu({ leadId, etapes, erreur: false }) })
+    // La liste des touches d'un lead arrive entière (jamais paginée).
+    lireEtapesLead(leadId)
+      .then((r) => { if (actif) setLu({ leadId, etapes: Array.isArray(r.data) ? r.data : (r.data?.results ?? []), erreur: false }) })
       .catch(() => {
         if (actif) setLu((p) => ({ leadId, etapes: p.leadId === leadId ? p.etapes : [], erreur: true }))
       })

@@ -312,20 +312,17 @@ describe('LW37 — adversité du moteur (blueprint D2)', () => {
   // en mode édition) — avant le correctif, seul le compteur LOCAL de
   // SectionPipeline (ses propres boutons Relancer/Arrêter) la rechargeait.
   it('F4 — le raccourci « ⋯ » du rail recharge la frise de cadence (CadenceFrise)', async () => {
+    crmApi.getLeadVisites = vi.fn(() => Promise.resolve({ data: { visites: [] } }))
     renderEdit()
     await settled()
-    // CAD48 — l'assertion « appelé 1 fois » est PÉRIMÉE : depuis CAD48, le
-    // champ « Relance le » (SectionPipeline, en LECTURE SEULE) lit lui aussi
-    // `getRelanceEtapesLead` pour savoir si une cadence est encore active —
-    // en plus du chargement initial de CadenceFrise. Deux lecteurs, deux
-    // appels légitimes au montage, jamais une seule requête dupliquée.
-    await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(2))
+    // Les lecteurs des étapes (frise, champ « Relance le », ligne d'action)
+    // montent dans le même rendu : ils partagent UNE requête. Idem les visites.
+    await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(1))
+    expect(crmApi.getLeadVisites).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByText('rail-relance-cadence'))
     await waitFor(() => expect(crmApi.initialiserRelance).toHaveBeenCalledWith(1, { cadence: 'contact' }, { suppressErrorToast: true }))
-    // CAD48 — même raison : le raccourci bump `relanceVersion`, qui refait
-    // recalculer LES DEUX lecteurs (CadenceFrise ET le champ « Relance le »
-    // de SectionPipeline) — deux appels de plus après résolution.
-    await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(4))
+    // Le raccourci bump `relanceVersion` : une seule relecture, partagée.
+    await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(2))
   })
 })
 
