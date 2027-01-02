@@ -28,7 +28,7 @@ from django.utils import timezone
 
 from apps.records.selectors import a_faire_personnels_de, activite_ouverte_de
 from apps.records.services import cloturer_a_faire_personnel
-from apps.taches.choix import CibleLiable, LienEtat, Source, StatutSuggestion
+from apps.taches.choix import CibleLiable, LienEtat, Source, StatutSuggestion, StatutTache
 from apps.taches.models.erp import SuggestionTache
 from apps.taches.models.rythme import ReglagesRythme
 from apps.taches.models.taches import Tache
@@ -301,6 +301,26 @@ def retirer_suggestion(company_id, cle):
     maintenant = timezone.now()
     return (SuggestionTache.objects.filter(company_id=company_id, cle=cle, statut=StatutSuggestion.PROPOSEE)
             .update(statut=StatutSuggestion.RETIREE, decidee_le=maintenant, updated_at=maintenant))
+
+
+def fermer_taches(company_id, raison, filtre):
+    """TT-74 (regles.md §9 « Close par l'ERP ») : ferme les tâches OUVERTES nées des suggestions que `filtre` retient
+    → nombre fermé. Une tâche écrite à la main n'a pas de suggestion : elle ne bouge jamais."""
+    from apps.taches.auth_jeton import _poser_societe
+    from apps.taches.services.taches import fermer_par_erp
+
+    nees = (SuggestionTache.objects.filter(filtre, company_id=company_id, statut=StatutSuggestion.ACCEPTEE)
+            .values('tache_id'))
+    fermees = 0
+    with transaction.atomic():
+        for tache in (Tache.objects.select_for_update(of=('self',))
+                      .filter(pk__in=nees, company_id=company_id, source=Source.SUGGESTION)
+                      .exclude(statut__in=(StatutTache.FAIT, StatutTache.ANNULE))
+                      .select_related('proprietaire', 'company').order_by('pk')):
+            if _poser_societe(tache.proprietaire, tache):
+                fermer_par_erp(tache.proprietaire, tache, raison)
+                fermees += 1
+    return fermees
 
 
 # --- Routes des suggestions (TCH72, api.md §3.2, §4) --------------------------------------------

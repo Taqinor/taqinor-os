@@ -210,6 +210,7 @@ moyenne », « prévue aujourd'hui », « prévue ce soir », « prévue {jour p
 | Actions de répétition | Sauter cette fois · Arrêter de répéter · Appliquer à celle-ci aussi |
 | Puce de routine | « routine » |
 | Lien ERP | en haut de la fiche, sous le titre : « Lié à : {libellé} » ; `archive` « Élément archivé » · `introuvable` « Élément introuvable » · `inaccessible` « Hors de ta portée » · `efface` « Lead effacé » |
+| Close par l'ERP (TT-74) | « Close par l'ERP : {raison} » (devis accepté · devis refusé · devis expiré · chantier annulé), sous les puces ; bouton principal « Rouvrir » |
 | Repère Copilote | « Ajoutée par le Copilote » |
 | Avertissements | `prevue_apres_echeance` « Prévue après l'échéance. » · `jour_non_travaille` « {jour} n'est pas un jour travaillé. » · `hors_fenetre` « Hors des heures de travail : il sonnera quand même à {HH:MM}. » · `echeance_aujourdhui` « L'échéance reste aujourd'hui. » (R3-002) |
 

@@ -20,6 +20,7 @@ import {
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import {
   ETATS_LIEN, aujourdhuiIso, ecartJours, echeanceTexte, heure, heureDuConflit, jourCourt, jourNomme,
+  phraseCloseParErp,
 } from '../lib/textes'
 import BandeauConflit from '../ui/BandeauConflit'
 import FichePlus from './FichePlus'
@@ -523,7 +524,8 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
     try { await modifierReglages({ titres_notifications: oui }) } catch (err) { erreur('general', frenchError(err)) }
   }
 
-  const fait = tache?.statut === 'fait'
+  const closeParErp = phraseCloseParErp(tache?.clos_par_erp)
+  const fait = tache?.statut === 'fait' || Boolean(closeParErp) // TT-74 : fermée par l'ERP, elle se rouvre
   const rappelEnvoye = (tache?.rappels ?? []).find((r) => r.statut === 'envoye')
   const titre = saisie.titre ?? tache?.titre ?? ''
   const notes = saisie.notes ?? tache?.notes ?? ''
@@ -751,6 +753,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
                 />
               </div>
             ) : null}
+            {closeParErp ? <p className="apercu-note">{closeParErp}</p> : null}
             <Erreur id="fiche-err-quand" message={erreurs.quand} />
             {avertissements.map((a) => <p key={a.code} className="apercu-note">{a.message}</p>)}
 

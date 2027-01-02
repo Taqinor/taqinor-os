@@ -22,7 +22,8 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.taches.choix import (
-    CibleLiable, Frequence, LienEtat, ModeRecurrence, Priorite, Source, StatutRappel, StatutTache,
+    CibleLiable, Frequence, LienEtat, ModeRecurrence, Priorite, RaisonClotureErp, Source, StatutRappel,
+    StatutTache,
 )
 from apps.taches.confidentialite import ECRAN, est_confidentielle, nom_pour
 from apps.taches.entrees import MESSAGE_DATE, introuvable, jour_dans_bornes, refus_etat
@@ -531,7 +532,7 @@ MESSAGE_ATTENTE = 'En attente de : '
 MESSAGE_PAS_RECURRENTE = 'Cette tâche ne se répète pas.'
 MESSAGE_JOUR_REQUIS = 'Requis.'
 FENETRE_SUPPRESSION_GROUPEE = datetime.timedelta(seconds=5)
-CHAMPS_STATUT = ('statut', 'fait_le', 'annule_le', 'triee_le')
+CHAMPS_STATUT = ('statut', 'fait_le', 'annule_le', 'triee_le', 'clos_par_erp')
 
 
 def est_ouvre_de(user, aujourdhui):
@@ -542,13 +543,15 @@ def est_ouvre_de(user, aujourdhui):
     return lambda jour: (jour in travailles) if jour <= fin else jour.weekday() < 5
 
 
-def _poser_statut(t, statut, maintenant, ops):
+def _poser_statut(t, statut, maintenant, ops, *, clos_par_erp=''):
     """Pose `statut` (`fait` ⇔ `fait_le`, `annule` ⇔ `annule_le` : invariant 16) et ajoute les opérations ;
-    clore une tâche la sort d'À trier (`triee_le`, invariant 1)."""
+    clore une tâche la sort d'À trier (`triee_le`, invariant 1). Seul l'ERP donne `clos_par_erp` : tout geste
+    de la personne l'efface."""
     avant = {champ: getattr(t, champ) for champ in CHAMPS_STATUT}
     t.statut = statut
     t.fait_le = maintenant if statut == StatutTache.FAIT else None
     t.annule_le = maintenant if statut == StatutTache.ANNULE else None
+    t.clos_par_erp = clos_par_erp
     if t.triee_le is None and statut in (StatutTache.FAIT, StatutTache.ANNULE):
         t.triee_le = maintenant
     t.save(update_fields=[*CHAMPS_STATUT, 'updated_at'])
@@ -597,6 +600,15 @@ def _clore(user, t, statut, maintenant, ops, *, enfants):
         for enfant in taches_de(user).select_for_update().filter(parent=t, statut__in=OUVERTES):
             _poser_statut(enfant, statut, maintenant, ops)
             annuler_rappels(enfant, collecte=ops)
+
+
+def fermer_par_erp(user, t, raison, maintenant=None):
+    """TT-74 : l'ERP ferme `t` (verrouillée, ouverte) parce que sa fiche a avancé ; un geste annulable pour son
+    propriétaire. Une occurrence suivante ne naît pas : la raison de la série est tombée."""
+    ops = []
+    _poser_statut(t, StatutTache.ANNULE, maintenant or timezone.now(), ops, clos_par_erp=raison)
+    annuler_rappels(t, collecte=ops)
+    return enregistrer_geste(user, 'decision', f"Close par l'ERP : {RaisonClotureErp(raison).label}", ops)
 
 
 def _fin_de_serie(user, t, maintenant, aujourdhui, ops, *, apres_fait):

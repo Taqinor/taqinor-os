@@ -57,7 +57,7 @@ LISTE_BLANCHE = {
         'titre', 'notes', 'statut', 'fait_le', 'annule_le', 'priorite', 'jour_prevu', 'moment',
         'heure_debut', 'echeance', 'echeance_heure', 'quelque_jour', 'estimation_minutes', 'projet',
         'section', 'reports', 'reports_tranches', 'premier_jour_prevu', 'rang_projet', 'rang_jour',
-        'triee_le', 'en_attente_de', 'bloquee_par', 'jalon', 'confidentiel', 'lien'}),
+        'triee_le', 'en_attente_de', 'bloquee_par', 'jalon', 'confidentiel', 'lien', 'clos_par_erp'}),
     'projet': frozenset({
         'nom', 'objectif', 'icone', 'couleur', 'priorite', 'statut', 'statut_depuis', 'date_debut',
         'echeance', 'termine_le', 'issue', 'bilan', 'risque', 'domaine', 'planification_le', 'rang',

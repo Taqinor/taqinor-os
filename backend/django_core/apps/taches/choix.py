@@ -294,6 +294,14 @@ class FamilleSuggestion(models.TextChoices):
     VISITE_VALIDEE = 'visite_validee', 'Visite validée'  # éteinte
 
 
+class RaisonClotureErp(models.TextChoices):
+    """TT-74 : pourquoi l'ERP a fermé une tâche qu'il avait proposée (vide : il ne l'a pas fermée)."""
+    DEVIS_ACCEPTE = 'devis_accepte', 'devis accepté'
+    DEVIS_REFUSE = 'devis_refuse', 'devis refusé'
+    DEVIS_EXPIRE = 'devis_expire', 'devis expiré'
+    CHANTIER_ANNULE = 'chantier_annule', 'chantier annulé'
+
+
 class StatutSuggestion(models.TextChoices):
     PROPOSEE = 'proposee', 'Proposée'
     ACCEPTEE = 'acceptee', 'Acceptée'

@@ -184,6 +184,17 @@ describe('TCH84 — fiche d\'une tâche', () => {
     expect(screen.getByRole('button', { name: /Quand je la fais/ }).getAttribute('aria-describedby')).toBe(alerte.id)
   })
 
+  it('TT-74 : fermée par l\'ERP, la fiche dit pourquoi et propose « Rouvrir »', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'annule', clos_par_erp: 'devis_refuse' } })
+    const user = userEvent.setup()
+    monter()
+    expect(await screen.findByText('Close par l\'ERP : devis refusé')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fait' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Rouvrir' }))
+    expect(api.rouvrirTache).toHaveBeenCalledWith(20)
+    await waitFor(() => expect(screen.queryByText(/Close par l'ERP/)).toBeNull())
+  })
+
   it('Fait : la tâche est terminée, le bouton devient « Rouvrir », toast « Faite · Annuler »', async () => {
     const user = userEvent.setup()
     monter()
