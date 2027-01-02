@@ -280,6 +280,15 @@ class MessagesClientD1D18Test(TestCase):
             self.assertEqual(data['code'], 'texte_vide', cas)
             self.assertNotIn('lien_wa', data)
 
+    def test_les_textes_non_valides_restent_eteints(self):
+        """``docs/audits/l5-sav/textes-a-valider.md`` : rien avant l'accord de Reda."""
+        self.assertEqual(set(TEXTES_PAR_DEFAUT), {'recue'})
+        servis = self.api.get('/api/django/sav/sla-settings/').data['textes_client']
+        self.assertEqual(set(servis), {'recue'})
+        modeles = self.api.get('/api/django/sav/checklist-templates/').data['results']
+        self.assertEqual({(m['nom'], len(m['items'])) for m in modeles}, {
+            ('Entretien pompage solaire', 10), ('Entretien site professionnel', 10)})
+
     def test_demande_recue_texte_choisi_par_le_fondateur(self):
         data = self._lire('recue')
         self.ticket.refresh_from_db()

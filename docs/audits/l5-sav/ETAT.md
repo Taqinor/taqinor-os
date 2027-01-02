@@ -141,9 +141,8 @@ Joués ici sur la base de démonstration (captures `captures/lot3-*`) : R à 144
    - Public : la page `/e/:token` n'a pas la balise qui interdit l'indexation (l'en-tête du serveur l'a).
 
 ### Ce qui attend le fondateur
-- Les quatre autres textes « Messages au client » : rouverte, rendez-vous posé, déplacé, annulé.
+- Son accord sur `textes-a-valider.md` (« Claude drafts, I validate », 02/01) : quatre messages et deux fiches d'entretien, tout éteint d'ici là.
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (D4).
-- Les points de la fiche d'entretien, avec son technicien (D6).
 
 ### Où lire le reste
 `inventaire.md` · `tri.md` (A 1 · B 3 · C 0 · D 3 · E 5 · F 4 · G 0 · H 4 · I 0 · J 0) ·

@@ -63,4 +63,4 @@ ClotureTel, Equipement, D2, D17) et a transmis ses réponses ; elles n'ont pas �
 
 ## Ce que le fondateur seul peut fournir
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (Huawei, Deye, autres marques posées). Rien ne les remplace (D4).
-- Le texte des quatre autres messages : demande rouverte, rendez-vous posé, déplacé, annulé (D18).
+- Son accord, texte par texte, sur `textes-a-valider.md` : les quatre autres messages (D18) et les fiches d'entretien (D6). Réponse de Reda le 02/01/2027, dans la fenêtre du poste : « Claude drafts, I validate ». Rien n'est allumé avant.
