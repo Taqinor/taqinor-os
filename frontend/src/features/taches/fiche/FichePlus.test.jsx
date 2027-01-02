@@ -295,6 +295,19 @@ describe('TCH85 — fiche → Plus', () => {
     await waitFor(() => expect(api.attendreTache).toHaveBeenCalledWith(20, { en_attente_de: 'Lydec' }))
   })
 
+  it('recherche en échec : dite une fois, sous le champ, sans le toast commun', async () => {
+    const user = userEvent.setup()
+    api.rechercher.mockRejectedValue(erreurHttp({ detail: 'Erreur du serveur.' }, 500))
+    monter()
+    await ouvrirPlus(user)
+    await user.click(screen.getByRole('radio', { name: 'Une autre tâche' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Chercher une tâche' }), 'p')
+    const alerte = await screen.findByText('Erreur du serveur.')
+    expect(alerte).toHaveClass('erreur-champ')
+    expect(screen.getAllByText('Erreur du serveur.')).toHaveLength(1)
+    expect(api.rechercher).toHaveBeenCalledWith({ q: 'p', limite: 8 }, { suppressErrorToast: true })
+  })
+
   it('en attente d\'une autre tâche : cherche, choisit, écrit bloquee_par_id', async () => {
     const user = userEvent.setup()
     api.rechercher.mockResolvedValue({ data: { projets: [], taches: [{ ...tache, id: 43, titre: 'Obtenir le plan' }, { ...tache, id: 20 }] } })
