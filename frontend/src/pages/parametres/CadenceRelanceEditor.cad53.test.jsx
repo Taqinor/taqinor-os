@@ -39,7 +39,7 @@ const BARREAU_1 = {
 }
 const BARREAU_AJOUTE = {
   id: 99, cadence: 'contact', ordre: 2, delai_jours: 1, delai_minutes: 0,
-  heure_cible: null, canal: 'appel', libelle: 'Nouveau barreau',
+  heure_cible: null, canal: 'appel', libelle: 'Nouvelle relance',
   template_cle: '', dimanche_ok: false, actif: true,
 }
 
@@ -83,21 +83,21 @@ describe('CAD53 — ajout, suppression et case dimanche', () => {
       listeCourante = [BARREAU_1, BARREAU_AJOUTE]
       return { data: BARREAU_AJOUTE }
     })
-    await u.click(screen.getByRole('button', { name: /Ajouter un barreau/i }))
+    await u.click(screen.getByRole('button', { name: /Ajouter une relance/i }))
     await waitFor(() =>
       expect(parametresApi.createCadenceRelanceEtape).toHaveBeenCalledTimes(1))
     // Le rang n'est PAS inventé par l'écran : le serveur le calcule.
     const envoye = parametresApi.createCadenceRelanceEtape.mock.calls[0][0]
     expect(envoye.cadence).toBe('contact')
     expect(envoye).not.toHaveProperty('ordre')
-    expect(await screen.findByDisplayValue('Nouveau barreau')).toBeInTheDocument()
+    expect(await screen.findByDisplayValue('Nouvelle relance')).toBeInTheDocument()
   })
 
   it('supprime un barreau après confirmation, et rappelle la non-rétroactivité', async () => {
     listeCourante = [BARREAU_1, BARREAU_AJOUTE]
     await renderEditor()
     const u = await user()
-    await u.click(screen.getByRole('button', { name: 'Supprimer le barreau 2' }))
+    await u.click(screen.getByRole('button', { name: 'Supprimer la relance 2' }))
     // La confirmation redit ce qui ne bougera PAS : la phrase apparaît donc
     // DEUX fois — dans le panneau et dans la modale.
     await waitFor(() => expect(
@@ -112,17 +112,17 @@ describe('CAD53 — ajout, suppression et case dimanche', () => {
       expect(parametresApi.deleteCadenceRelanceEtape)
         .toHaveBeenCalledWith(BARREAU_AJOUTE.id))
     await waitFor(() =>
-      expect(screen.queryByDisplayValue('Nouveau barreau')).toBeNull())
+      expect(screen.queryByDisplayValue('Nouvelle relance')).toBeNull())
   })
 
   it('n’écrit QUE sur le gabarit — aucune touche de plan n’est modifiée', async () => {
     listeCourante = [BARREAU_1, BARREAU_AJOUTE]
     await renderEditor()
     const u = await user()
-    await u.click(screen.getByRole('button', { name: /Ajouter un barreau/i }))
+    await u.click(screen.getByRole('button', { name: /Ajouter une relance/i }))
     await waitFor(() =>
       expect(parametresApi.createCadenceRelanceEtape).toHaveBeenCalled())
-    await u.click(screen.getByRole('button', { name: 'Supprimer le barreau 2' }))
+    await u.click(screen.getByRole('button', { name: 'Supprimer la relance 2' }))
     await u.click(screen.getByRole('button', { name: 'Supprimer' }))
     await waitFor(() =>
       expect(parametresApi.deleteCadenceRelanceEtape).toHaveBeenCalled())
@@ -142,7 +142,7 @@ describe('CAD53 — ajout, suppression et case dimanche', () => {
     await renderEditor()
     const u = await user()
     await u.click(
-      screen.getByLabelText('Autorisée le dimanche (16 h-19 h) — étape 1'))
+      screen.getByLabelText('Autorisée le dimanche (16 h-19 h), relance 1'))
     await waitFor(() =>
       expect(parametresApi.updateCadenceRelanceEtape).toHaveBeenCalledWith(
         51, { dimanche_ok: true }))

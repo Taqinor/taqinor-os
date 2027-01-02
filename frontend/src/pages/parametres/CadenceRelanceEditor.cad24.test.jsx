@@ -65,12 +65,12 @@ describe('CAD24 — la case « dimanche » et la mention de la règle', () => {
       await renderEditor()
       const dominicale = LIGNES.find(l => l.dimanche_ok)
       const cochee = await screen.findByRole('switch', {
-        name: `Autorisée le dimanche (16 h-19 h) — étape ${dominicale.ordre}`,
+        name: `Autorisée le dimanche (16 h-19 h), relance ${dominicale.ordre}`,
       })
       expect(cochee).toBeChecked()
       const autre = LIGNES.find(l => !l.dimanche_ok)
       expect(screen.getByRole('switch', {
-        name: `Autorisée le dimanche (16 h-19 h) — étape ${autre.ordre}`,
+        name: `Autorisée le dimanche (16 h-19 h), relance ${autre.ordre}`,
       })).not.toBeChecked()
     })
 
@@ -78,7 +78,7 @@ describe('CAD24 — la case « dimanche » et la mention de la règle', () => {
     await renderEditor()
     const mention = await screen.findByTestId('cadence-regle-dimanche-contact')
     expect(mention).toHaveTextContent(
-      /Une seule touche par cadence peut être autorisée le dimanche/)
+      /Une seule relance par cadence peut être autorisée le dimanche/)
     expect(mention).toHaveTextContent(/entre 16 h et 19 h/)
     expect(mention).toHaveTextContent(/16 h 30/)
   })

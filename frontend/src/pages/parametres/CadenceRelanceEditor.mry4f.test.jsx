@@ -69,7 +69,7 @@ describe('MRY28 CadenceRelanceEditor', () => {
     await user.click(screen.getByRole('tab', { name: 'Après devis' }))
     await waitFor(() =>
       expect(parametresApi.getCadenceRelance).toHaveBeenCalledWith('apres_devis', expect.anything()))
-    expect(await screen.findByText('Aucune étape pour cette cadence.')).toBeInTheDocument()
+    expect(await screen.findByText('Aucune relance pour cette cadence.')).toBeInTheDocument()
   })
 
   it('modifie le délai en minutes et envoie le PATCH attendu', async () => {
@@ -92,7 +92,7 @@ describe('MRY28 CadenceRelanceEditor', () => {
     await screen.findByDisplayValue("Message d'identité")
     const { default: userEvent } = await import('@testing-library/user-event')
     const user = userEvent.setup()
-    await user.click(screen.getByLabelText('Active — étape 1'))
+    await user.click(screen.getByLabelText('Active, relance 1'))
     await waitFor(() =>
       expect(parametresApi.updateCadenceRelanceEtape).toHaveBeenCalledWith(
         51, { actif: false }))
@@ -137,13 +137,13 @@ describe('PARAM-CADENCE — onglet « Après l\'appel (avant devis) »', () => {
     // L'aide au-dessus de la table dit la règle du contrat (`notes.cle`),
     // jamais un chiffre inventé.
     expect(screen.getByTestId('cadence-aide-cle-apres_contact')).toHaveTextContent(
-      /défaut de la plateforme/)
+      /réglage d’origine/)
   })
 
-  it('D3 — n’affiche pas le bouton « Ajouter un barreau » (l’ajout à la main est refusé)', async () => {
+  it('D3 — n’affiche pas le bouton « Ajouter une relance » (l’ajout à la main est refusé)', async () => {
     await ouvrirOnglet()
     await screen.findByDisplayValue(DEVIS.libelle)
-    expect(screen.queryByRole('button', { name: /Ajouter un barreau/i }))
+    expect(screen.queryByRole('button', { name: /Ajouter une relance/i }))
       .not.toBeInTheDocument()
   })
 
@@ -167,15 +167,15 @@ describe('PARAM-CADENCE — onglet « Après l\'appel (avant devis) »', () => {
 
 // D3 — même garde-fou sur le second onglet à clé.
 describe('PARAM-CADENCE — onglet « Visite technique » (D3)', () => {
-  it('n’affiche pas non plus le bouton « Ajouter un barreau »', async () => {
+  it('n’affiche pas non plus le bouton « Ajouter une relance »', async () => {
     await renderEditor()
     const { default: userEvent } = await import('@testing-library/user-event')
     const user = userEvent.setup()
     await user.click(screen.getByRole('tab', { name: 'Visite technique' }))
     await waitFor(() =>
       expect(parametresApi.getCadenceRelance).toHaveBeenCalledWith('visite', expect.anything()))
-    await screen.findByText('Aucune étape pour cette cadence.')
-    expect(screen.queryByRole('button', { name: /Ajouter un barreau/i }))
+    await screen.findByText('Aucune relance pour cette cadence.')
+    expect(screen.queryByRole('button', { name: /Ajouter une relance/i }))
       .not.toBeInTheDocument()
   })
 })

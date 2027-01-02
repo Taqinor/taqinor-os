@@ -346,9 +346,9 @@ export default function ReferentielsSection({ onOuvrirTvaDefaut, profil, onOuvri
         <CardContent className="space-y-3 pt-4">
           <SectionTitle icon={REF_ICON} label="Cadences de relance" />
           <p className="text-sm text-muted-foreground">
-            Ordonnancement des touches automatiques du moteur de relances
-            (délai, canal, gabarit de message). Les lignes sont posées à
-            l'activation — cet écran modifie, n'ajoute ni ne supprime rien.
+            Les relances prévues pour chaque lead : quand, par quel canal et
+            avec quel message.
+            {reglages && ' Vous pouvez les modifier et les supprimer. Vous pouvez en ajouter dans « Contact », « Après devis » et « Réveil ».'}
           </p>
           {profil && <HeuresAppel profil={profil} onRegler={onOuvrirHeuresAppel} />}
           <CadenceRelanceEditor lectureSeule={!reglages} />

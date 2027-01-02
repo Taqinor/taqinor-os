@@ -23,8 +23,8 @@ describe('TP-15 — largeurs de l’éditeur de cadence', () => {
 
   it('délais, libellé et gabarit ont la place de leur valeur', async () => {
     await monterEditeur(CadenceRelanceEditor)
-    expect(screen.getByLabelText('Délai (min)')).toHaveClass('w-28')
-    expect(screen.getByLabelText('Délai (j)')).toHaveClass('w-28')
+    expect(screen.getByLabelText('Délai (min)')).toHaveClass('sm:w-28')
+    expect(screen.getByLabelText('Délai (j)')).toHaveClass('sm:w-28')
     const libelle = screen.getByLabelText('Libellé')
     expect(libelle).toHaveClass('w-full')
     expect(libelle.closest('.basis-full')).not.toBeNull()

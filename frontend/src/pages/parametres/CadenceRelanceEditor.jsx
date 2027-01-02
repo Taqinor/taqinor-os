@@ -15,8 +15,8 @@
 // `validate_libelle`…), donc `detail` était `undefined` et le message EXACT
 // était jeté. Le message s'affiche SOUS le champ fautif, avec un bandeau qui
 // le NOMME et y renvoie (règle fondateur du 08/09/2026).
-import { useEffect, useState } from 'react'
-import { Plus, Trash2, Info, AlertTriangle } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Plus, Trash2, Info, AlertTriangle, ChevronRight } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import {
@@ -59,10 +59,10 @@ const CADENCES_AVEC_CLE = new Set(['apres_contact', 'visite'])
 // « Confirmer la visite (veille) », `delai_jours` compte les jours AVANT la
 // visite (la veille = 1) — pas après, contrairement aux autres cadences.
 const AIDE_CADENCE_A_CLE = (
-  'Ces étapes suivent l’appel et la visite : renommer, décaler ou changer le canal est permis. '
-  + 'Un barreau à clé supprimé ou désactivé retombe sur le défaut de la plateforme pour les étapes pilier, '
-  + 'et saute le palier pour les paliers. Pour « Confirmer la visite (veille) », le délai est en '
-  + 'jours AVANT la visite.'
+  'Ces relances suivent l’appel et la visite. Vous pouvez changer leur nom, leur délai ou leur canal. '
+  + 'Si vous supprimez ou désactivez « appel après réponse », « message créneau » ou « dernier appel », '
+  + 'elle est simplement sautée. Pour les autres, le réglage d’origine s’applique. '
+  + 'Pour « Confirmer la visite (veille) », le délai compte les jours AVANT la visite.'
 )
 
 // D3 — un barreau ajouté à la main sur ces deux cadences n'a jamais de clé
@@ -116,13 +116,13 @@ const ID_LIMITE = 'cre-limite-delai'
 const LIMITE_DELAI = 'Un délai va de 0 à 3 650 jours, plus 0 à 1 439 minutes.'
 const AVERTISSEMENT_NON_RETROACTIF = (
   'Ces réglages ne s’appliquent qu’aux relances à venir : un plan déjà lancé '
-  + 'garde ses touches, ses libellés et ses dates.'
+  + 'garde ses relances, leurs noms et leurs dates.'
 )
 
 // CAD113 — une cadence dont TOUS les barreaux sont désactivés devient muette
 // sans un mot : plus aucune relance n'en naîtra. L'écran le dit.
 const AVERTISSEMENT_CADENCE_MUETTE = (
-  'Tous les barreaux de cette cadence sont désactivés : elle ne programmera '
+  'Toutes les relances de cette cadence sont désactivées : elle ne programmera '
   + 'plus aucune relance.'
 )
 
@@ -146,6 +146,37 @@ function ErreurChamp({ id, message }) {
   if (!message) return null
   return (
     <p id={id} role="alert" className="text-xs text-destructive">{message}</p>
+  )
+}
+
+// La ligne fermée : « J+2 à 16:00 » ; la veille d'une visite compte à rebours.
+function quand(row) {
+  const jours = row.cle === 'confirmation' ? `J-${row.delai_jours}` : `J+${row.delai_jours}`
+  const plus = row.delai_minutes ? ` + ${row.delai_minutes} min` : ''
+  const heure = row.heure_cible ? ` à ${row.heure_cible.slice(0, 5)}` : ''
+  return `${jours}${plus}${heure}`
+}
+
+// Une relance repliée. Un refus sur l'un de ses champs l'ouvre.
+function Relance({ row, erreurs, children }) {
+  const bloc = useRef(null)
+  const refusee = Object.keys(erreurs ?? {}).length > 0
+  useEffect(() => { if (refusee) bloc.current.open = true }, [refusee, erreurs])
+  return (
+    <details ref={bloc} className="group">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+        <span className="shrink-0 text-sm text-muted-foreground">#{row.ordre}</span>
+        <span className="min-w-0">
+          <span className="block text-sm font-medium text-foreground">{row.libelle}</span>
+          <span className="block text-xs text-muted-foreground group-open:hidden">
+            {[quand(row), CANAL_LABEL[row.canal] ?? row.canal, !row.actif && 'désactivée'].filter(Boolean).join(' · ')}
+          </span>
+          {refusee && <span className="block text-xs text-destructive group-open:hidden">Non enregistré, à corriger</span>}
+        </span>
+      </summary>
+      {children}
+    </details>
   )
 }
 
@@ -191,7 +222,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
       // `ordre` est calculé par le serveur (le seul à connaître la cadence
       // entière) ; le libellé est modifiable juste après, en place.
       await parametresApi.createCadenceRelanceEtape({
-        cadence, libelle: 'Nouveau barreau', delai_jours: 1,
+        cadence, libelle: 'Nouvelle relance', delai_jours: 1,
         delai_minutes: 0, canal: 'appel', template_cle: '',
         dimanche_ok: false, actif: true,
       })
@@ -297,7 +328,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
             sa place ici. */}
         {!avecCle && !lectureSeule && (
           <Button size="sm" variant="outline" onClick={ajouter} disabled={ajout}>
-            <Plus className="size-3.5" /> Ajouter un barreau
+            <Plus className="size-3.5" /> Ajouter une relance
           </Button>
         )}
       </div>
@@ -314,7 +345,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
     return (
       <div className="space-y-2" data-testid={`cadence-table-${cadence}`}>
         {entete}
-        <p className="py-2 text-xs text-muted-foreground">Aucune étape pour cette cadence.</p>
+        <p className="py-2 text-xs text-muted-foreground">Aucune relance pour cette cadence.</p>
       </div>
     )
   }
@@ -331,14 +362,13 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
       {/* TP-42 — lecture seule : tout est figé, les onglets restent ouverts. */}
       <fieldset disabled={lectureSeule} className="contents">
       {rows.map(row => (
-        <div key={row.id} role="group" aria-label={`Étape ${row.ordre} : ${row.libelle}`} onInput={() => setLigneEnregistree(null)}
-             className="flex flex-wrap items-end gap-2 border rounded-md px-3 py-2">
+        <div key={row.id} role="group" aria-label={`Relance ${row.ordre} : ${row.libelle}`} onInput={() => setLigneEnregistree(null)}
+             className="rounded-md border border-border">
+          <Relance row={row} erreurs={erreurs[row.id]}>
+          <div className="flex flex-wrap items-end gap-2 px-3 pb-2">
           {ligneEnregistree === row.id && (
             <div className="w-full"><EtatEnregistrement resultat={{ ok: true }} /></div>
           )}
-          <div className="w-8 shrink-0 pb-2 text-sm text-muted-foreground">
-            #{row.ordre}
-          </div>
           {/* PARAM-CADENCE — la clé du barreau (lecture seule : jamais posée
               par cet écran, jamais envoyée au PATCH). « Sans clé » ne peut
               plus venir que d'un barreau posé AVANT la clé (D3 : l'ajout à
@@ -371,9 +401,10 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
                    }} />
             <ErreurChamp id={`cre-lib-${row.id}-err`} message={erreurDe(row, 'libelle')} />
           </div>
+          <div className="grid basis-full grid-cols-2 items-end gap-2 sm:flex sm:basis-auto sm:flex-wrap">
           <div className="flex flex-col gap-1">
             <Label className="text-xs" htmlFor={`cre-jours-${row.id}`}>Délai (j)</Label>
-            <Input id={`cre-jours-${row.id}`} className="w-28" type="number" min="0" step="1"
+            <Input id={`cre-jours-${row.id}`} className="w-full sm:w-28" type="number" min="0" step="1"
                    defaultValue={row.delai_jours}
                    aria-invalid={!!erreurDe(row, 'delai_jours') || undefined}
                    aria-describedby={erreurDe(row, 'delai_jours') ? `cre-jours-${row.id}-err ${ID_LIMITE}` : ID_LIMITE}
@@ -386,7 +417,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
           </div>
           <div className="flex flex-col gap-1">
             <Label className="text-xs" htmlFor={`cre-min-${row.id}`}>Délai (min)</Label>
-            <Input id={`cre-min-${row.id}`} className="w-28" type="number" min="0" max="1439" step="1"
+            <Input id={`cre-min-${row.id}`} className="w-full sm:w-28" type="number" min="0" max="1439" step="1"
                    defaultValue={row.delai_minutes}
                    aria-invalid={!!erreurDe(row, 'delai_minutes') || undefined}
                    aria-describedby={erreurDe(row, 'delai_minutes') ? `cre-min-${row.id}-err ${ID_LIMITE}` : ID_LIMITE}
@@ -399,7 +430,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
           </div>
           <div className="flex flex-col gap-1">
             <Label className="text-xs" htmlFor={`cre-heure-${row.id}`}>Heure cible</Label>
-            <Input id={`cre-heure-${row.id}`} className="w-28" type="time"
+            <Input id={`cre-heure-${row.id}`} className="w-full sm:w-28" type="time"
                    defaultValue={row.heure_cible ? row.heure_cible.slice(0, 5) : ''}
                    aria-invalid={!!erreurDe(row, 'heure_cible') || undefined}
                    aria-describedby={erreurDe(row, 'heure_cible') ? `cre-heure-${row.id}-err` : undefined}
@@ -415,7 +446,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
           <div className="flex flex-col gap-1">
             <Label className="text-xs" id={`cre-canal-lbl-${row.id}`}>Canal</Label>
             <Select value={row.canal} onValueChange={v => patch(row, { canal: v })}>
-              <SelectTrigger className="w-32" aria-labelledby={`cre-canal-lbl-${row.id}`}>
+              <SelectTrigger className="w-full whitespace-nowrap sm:w-32" aria-labelledby={`cre-canal-lbl-${row.id}`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -434,6 +465,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
             </Select>
             <ErreurChamp id={`cre-canal-${row.id}-err`} message={erreurDe(row, 'canal')} />
           </div>
+          </div>
           <div className="flex basis-full flex-col gap-1">
             <Label className="text-xs" id={`cre-gab-lbl-${row.id}`}>Gabarit de message</Label>
             <Select value={row.template_cle || NONE}
@@ -450,46 +482,50 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
             </Select>
             <ErreurChamp id={`cre-gab-${row.id}-err`} message={erreurDe(row, 'template_cle')} />
           </div>
+          <div className="grid basis-full grid-cols-2 items-center gap-x-2 sm:flex sm:basis-auto sm:gap-3">
           {/* CAD53 — la case que le moteur lit déjà (`dimanche_ok`) : seule
               une touche marquée ainsi peut tomber un dimanche, dans la
               fenêtre 16 h-19 h du protocole v3. Elle était invisible ici. */}
-          <label className="flex items-center gap-1.5 pb-2 text-sm text-foreground">
+          <label className="flex min-h-11 items-center gap-1.5 text-sm text-foreground">
             <Switch checked={!!row.dimanche_ok}
                     onCheckedChange={v => patch(row, { dimanche_ok: v })}
-                    aria-label={`Autorisée le dimanche (16 h-19 h) — étape ${row.ordre}`} />
+                    aria-label={`Autorisée le dimanche (16 h-19 h), relance ${row.ordre}`} />
             Dimanche
           </label>
           {/* CAD43 — drapeau PAR TOUCHE, symétrique de `dimanche_ok` : ouvrir
               le samedi à CETTE touche seule (le message d'identité du lead
               arrivé le vendredi soir) sans ouvrir les six appels d'un coup.
               Décoché partout par défaut. */}
-          <label className="flex items-center gap-1.5 pb-2 text-sm text-foreground">
+          <label className="flex min-h-11 items-center gap-1.5 text-sm text-foreground">
             <Switch checked={!!row.samedi_ok}
                     onCheckedChange={v => patch(row, { samedi_ok: v })}
-                    aria-label={`Autorisée le samedi — étape ${row.ordre}`} />
+                    aria-label={`Autorisée le samedi, relance ${row.ordre}`} />
             Samedi
           </label>
-          <label className="flex items-center gap-1.5 pb-2 text-sm text-foreground">
+          <label className="flex min-h-11 items-center gap-1.5 text-sm text-foreground">
             <Switch checked={row.actif} onCheckedChange={v => patch(row, { actif: v })}
-                    aria-label={`Active — étape ${row.ordre}`} />
+                    aria-label={`Active, relance ${row.ordre}`} />
             Active
           </label>
           {!lectureSeule && (
-            <IconButton className="mb-1" variant="ghost" size="sm"
-                        aria-label={`Supprimer le barreau ${row.ordre}`}
+            <IconButton className="justify-self-start" variant="ghost" size="sm"
+                        aria-label={`Supprimer la relance ${row.ordre}`}
                         onClick={() => setASupprimer(row)}>
               <Trash2 className="size-4" />
             </IconButton>
           )}
+          </div>
           {row.samedi_ok && !CANAUX_SILENCIEUX.includes(row.canal) && (
             <p data-testid={`cre-samedi-appel-${row.id}`}
                className="w-full text-[12.5px] text-amber-700 dark:text-amber-300">
-              Cette touche est un {CANAL_LABEL[row.canal] || row.canal} :
+              Cette relance est un {CANAL_LABEL[row.canal] || row.canal} :
               ouvrir le samedi fera sonner le téléphone du prospect un jour de
               week-end. Le samedi est prévu pour les canaux silencieux
               (WhatsApp, e-mail).
             </p>
           )}
+          </div>
+          </Relance>
         </div>
       ))}
       </fieldset>
@@ -500,17 +536,17 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
           laquelle comptait. */}
       <p className="pt-1 text-xs text-muted-foreground"
          data-testid={`cadence-regle-dimanche-${cadence}`}>
-        Une seule touche par cadence peut être autorisée le dimanche, entre 16 h et 19 h —
-        c'est le rendez-vous réservé aux prospects qu'on ne trouve jamais en semaine.
-        Son heure cible n'est honorée que si elle tombe dans cette fenêtre ; sinon la touche
-        est posée à 16 h 30.
+        Une seule relance par cadence peut être autorisée le dimanche, entre 16 h et 19 h.
+        C'est le rendez-vous réservé aux prospects qu'on ne trouve jamais en semaine.
+        Son heure cible n'est respectée que si elle tombe entre ces heures. Sinon la relance
+        est prévue à 16 h 30.
       </p>
       <ConfirmDialog
         open={aSupprimer != null}
         onOpenChange={o => { if (!o) setASupprimer(null) }}
-        title="Supprimer ce barreau de la cadence ?"
+        title="Supprimer cette relance ?"
         description={
-          `« ${aSupprimer?.libelle ?? ''} » ne sera plus posé sur les futurs `
+          `« ${aSupprimer?.libelle ?? ''} » ne sera plus prévue pour les prochains `
           + `plans. ${AVERTISSEMENT_NON_RETROACTIF}`
         }
         confirmLabel="Supprimer"
@@ -548,13 +584,13 @@ function CadenceTableReadOnly({ cadence }) {
 
   if (rows === null) return <Spinner />
   if (rows.length === 0) {
-    return <p className="py-2 text-xs text-muted-foreground">Aucune étape pour cette cadence.</p>
+    return <p className="py-2 text-xs text-muted-foreground">Aucune relance pour cette cadence.</p>
   }
   return (
     <div className="space-y-2" data-testid={`cadence-table-${cadence}`}>
       {rows.map(row => (
         <div key={row.id}
-             className="flex flex-wrap items-center gap-4 border rounded-md px-3 py-2 text-sm text-muted-foreground">
+             className="flex flex-wrap items-center gap-4 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground">
           <span className="w-8 shrink-0">#{row.ordre}</span>
           <span className="text-foreground">{row.libelle}</span>
           <span>J+{row.delai_jours}</span>

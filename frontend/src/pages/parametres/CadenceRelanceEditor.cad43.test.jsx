@@ -52,11 +52,11 @@ describe('CAD43 — « Samedi » par touche', () => {
       rendre()
       await waitFor(() => {
         expect(screen.getByLabelText(
-          `Autorisée le samedi — étape ${LIGNES[0].ordre}`)).toBeInTheDocument()
+          `Autorisée le samedi, relance ${LIGNES[0].ordre}`)).toBeInTheDocument()
       })
       for (const ligne of LIGNES) {
         const bascule = screen.getByLabelText(
-          `Autorisée le samedi — étape ${ligne.ordre}`)
+          `Autorisée le samedi, relance ${ligne.ordre}`)
         expect(bascule).toHaveAttribute(
           'aria-checked', String(!!ligne.samedi_ok))
       }
@@ -67,7 +67,7 @@ describe('CAD43 — « Samedi » par touche', () => {
     rendre()
     const eteinte = LIGNES.find(l => !l.samedi_ok)
     const bascule = await screen.findByLabelText(
-      `Autorisée le samedi — étape ${eteinte.ordre}`)
+      `Autorisée le samedi, relance ${eteinte.ordre}`)
 
     await user.click(bascule)
 
@@ -84,7 +84,7 @@ describe('CAD43 — « Samedi » par touche', () => {
     expect(appel).toBeTruthy()
 
     const bascule = await screen.findByLabelText(
-      `Autorisée le samedi — étape ${appel.ordre}`)
+      `Autorisée le samedi, relance ${appel.ordre}`)
     expect(screen.queryByTestId(`cre-samedi-appel-${appel.id}`)).toBeNull()
 
     await user.click(bascule)
@@ -102,10 +102,10 @@ describe('CAD43 — « Samedi » par touche', () => {
       l => l.canal === 'whatsapp' && l.samedi_ok)
     expect(message).toBeTruthy()
     await screen.findByLabelText(
-      `Autorisée le samedi — étape ${message.ordre}`)
+      `Autorisée le samedi, relance ${message.ordre}`)
     expect(screen.queryByTestId(`cre-samedi-appel-${message.id}`)).toBeNull()
     await user.click(screen.getByLabelText(
-      `Autorisée le samedi — étape ${message.ordre}`))
+      `Autorisée le samedi, relance ${message.ordre}`))
     expect(screen.queryByTestId(`cre-samedi-appel-${message.id}`)).toBeNull()
   })
 })
