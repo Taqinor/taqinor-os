@@ -22,6 +22,7 @@ import LigneDepliee from './LigneDepliee'
 import LienFiche from './LienFiche'
 import NoterConfier from './NoterConfier'
 import { ReporterLigne } from './PanneauReporter'
+import { heureLisible } from './datesSuivi'
 import PanneauReponse from './PanneauReponse'
 import PanneauPasOuvert from './PanneauPasOuvert'
 import { CANAL_LABELS, motRetard } from './libellesSuivi'
@@ -37,7 +38,7 @@ import {
 // Un seul signal de retard par ligne. Rien n'est calculé ici : `jours_ouvres_retard` est servi ou absent.
 function Quand({ etape }) {
   if (etape.statut && etape.statut !== 'a_faire') {
-    const a = heureTraite(etape.traite_le)
+    const a = heureLisible(heureTraite(etape.traite_le))
     return (
       <span className="cs-ligne__quand">
         {etape.statut_libelle}
@@ -56,10 +57,18 @@ function Quand({ etape }) {
     )
   }
   if (etape.rappel_convenu_le) {
-    const h = heureTraite(etape.due_at)
-    return <span className="cs-ligne__quand">{h ? <>promis au client, <bdi dir="ltr">{h}</bdi></> : 'promis au client'}</span>
+    const h = heureLisible(heureTraite(etape.due_at))
+    if (!h) return <span className="cs-ligne__quand">promis au client</span>
+    // L5S-286 — le signe de la maquette : à régler une fois l'heure promise passée, à surveiller avant.
+    return (
+      <span className="cs-ligne__quand">
+        <SigneEtat etat={heureDue(etape) === 'maintenant' ? 'regler' : 'surveiller'}>
+          <span>promis au client, <bdi dir="ltr">{h}</bdi></span>
+        </SigneEtat>
+      </span>
+    )
   }
-  const h = heureDue(etape)
+  const h = heureLisible(heureDue(etape))
   return h ? <span className="cs-ligne__quand"><bdi dir="ltr">{h}</bdi></span> : null
 }
 
@@ -109,6 +118,7 @@ function catalogue(etape, type, props) {
   // La colonne « sans réponse » ne porte qu'une réponse qui le DIT : jamais « numéro invalide ».
   const sansReponse = reponses.find((r) => ['pas_de_reponse', 'sans_reponse'].includes(r.id))
   const surFiche = Boolean(etape.lead) && !etape.exemple
+  const horsWhatsApp = etape.canal === 'whatsapp' ? reponses.find((r) => r.id === 'pas_sur_whatsapp') : null
   // Étape à venir : « Fait » est verrouillé (sauf tâche, ou message déjà ouvert depuis l'ERP,
   // comme dans `RelanceEtapeRow`) — aucune réponse n'est alors offerte sur la ligne.
   const verrou = props.enAvance && !estTache(type)
@@ -144,12 +154,15 @@ function catalogue(etape, type, props) {
     // L5S-150 — les jours à toucher demandent `file.jours_ouvres` ; sans eux, les champs d'aujourd'hui.
     reporter: { libelle: table.reporter, panneau: Boolean(props.joursOuvres?.length) },
     // L5S-149 — aller à la ligne suivante, sans rien écrire : offert là où la file sait laquelle suit.
-    passer: props.onPasser ? { libelle: table.passer } : null,
+    // L5S-286 — `menu` : le mot entier de la maquette sous « ⋯ », à la place du mot court.
+    passer: props.onPasser ? { libelle: table.passer, menu: `${table.passer} à la suivante, sans rien écrire` } : null,
     // L5S-284 — ce geste CLÔT l'étape (« sautée ») : il porte le mot de la table, le même que le bouton de
     // la ligne ouverte.
     sauter: estTache(type) || props.enAvance ? null : { libelle: table.sauter },
     // L5S-291 — deux gestes sur la FICHE, offerts dès que l'étape en porte une (jamais sur l'exemple).
-    noter: surFiche ? { libelle: table.noter, panneau: true } : null,
+    noter: surFiche ? { libelle: table.noter, menu: `${table.noter} (une note libre)`, panneau: true } : null,
+    // L5S-286 — un message parti vers un numéro sans WhatsApp se note depuis le menu de sa ligne.
+    paswa: horsWhatsApp ? issue(horsWhatsApp.label, horsWhatsApp) : null,
     confier: surFiche ? { libelle: table.confier, panneau: true } : null,
   }
 }
@@ -418,7 +431,7 @@ export default function LigneSuivi(props) {
             })}
             <MenuPlus
               nom={etape.lead_nom}
-              entrees={(ouvert ? menuOuvert : menu).map((code) => (code ? { code, libelle: offre[code].libelle, onClick: (e) => faire(code, e.detail === 0) } : null))}
+              entrees={(ouvert ? menuOuvert : menu).map((code) => (code ? { code, libelle: offre[code].menu ?? offre[code].libelle, onClick: (e) => faire(code, e.detail === 0) } : null))}
             >
               {/* « Arrêter le suivi » n'est jamais l'action suivante : il ne porte pas le doré. */}
               <SansDore.Provider value>{pied}</SansDore.Provider>

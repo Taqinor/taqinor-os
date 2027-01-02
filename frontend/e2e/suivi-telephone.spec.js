@@ -349,7 +349,7 @@ const ETATS = [
   ['ligne ouverte', '/crm/relances', (page) => premiere(page).locator('.cs-ligne__phrase').click()],
   ['il a répondu', '/crm/relances', (page) => premiere(page).locator('.cs-geste[data-code="repondu"]').click()],
   ['reporter', '/crm/relances', (page) => premiere(page).locator('.cs-geste[data-code="reporter"]').click()],
-  ['noter', '/crm/relances', duMenu('Noter')],
+  ['noter', '/crm/relances', duMenu('Noter (une note libre)')],
   ['confier', '/crm/relances', duMenu('Confier')],
   ['classer', '/crm/relances', duMenu('Classer')],
   ['dernier geste', '/crm/relances', async (page) => {

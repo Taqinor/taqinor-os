@@ -129,6 +129,8 @@ const etapeDeType = (id, canal) => {
     lead_whatsapp: '+212500000001', lead: 30,
   }
 }
+const NOTER = 'Noter (une note libre)'
+const AVEC_HORS_WHATSAPP = ['contact_message', 'suivi_message', 'reveil_message', 'generique']
 // Ce que l'écran montre : les quatre colonnes (null : vide) puis les boutons de « ⋯ ».
 const aLEcran = (etape) => {
   monter(etape)
@@ -152,14 +154,16 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
   it.each(CAS)('L5S-291 %s (%s) : la ligne à l’heure, puis en vieux retard', (id, canal, colonnes, menu) => {
     const etape = etapeDeType(id, canal)
     expect(typeEtape(etape).id).toBe(id)
-    const aLHeure = { colonnes, menu: [...menu, 'Noter', 'Confier', 'Classer'] }
+    // L5S-286 — un message WhatsApp dont la table a la réponse offre « Pas sur WhatsApp » sous « ⋯ ».
+    const hors = canal === 'whatsapp' && AVEC_HORS_WHATSAPP.includes(id) ? ['Pas sur WhatsApp'] : []
+    const aLHeure = { colonnes, menu: [...menu, NOTER, ...hors, 'Confier', 'Classer'] }
     expect(aLEcran(etape)).toEqual(aLHeure)
     // Quatre jours ouvrés : sous le seuil, rien ne bouge.
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 4 })).toEqual(aLHeure)
     // Vieux retard : « Classer » et « Confier » sur la ligne, les gestes remplacés en tête du menu.
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 5 })).toEqual({
       colonnes: [colonnes[0], 'Classer', 'Confier', 'Reporter'],
-      menu: [...(colonnes[1] ? [colonnes[1]] : []), ...(colonnes[2] ? [colonnes[2]] : []), ...menu, 'Noter'],
+      menu: [...(colonnes[1] ? [colonnes[1]] : []), ...(colonnes[2] ? [colonnes[2]] : []), ...menu, NOTER, ...hors],
     })
   })
 
@@ -167,11 +171,11 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
     const etape = { ...etapeDeType('suivi_appel', 'appel'), appel_decision: true }
     expect(aLEcran(etape)).toEqual({
       colonnes: ['Appeler', 'Pas joint', 'Il a répondu', 'Reporter'],
-      menu: ['Sauter', 'Noter', 'Confier', 'Classer'],
+      menu: ['Sauter', NOTER, 'Confier', 'Classer'],
     })
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 5 })).toEqual({
       colonnes: ['Appeler', 'Classer', 'Confier', 'Reporter'],
-      menu: ['Pas joint', 'Il a répondu', 'Sauter', 'Noter'],
+      menu: ['Pas joint', 'Il a répondu', 'Sauter', NOTER],
     })
   })
 
@@ -181,7 +185,7 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
     expect(document.querySelector('.cs-ligne')).toHaveAttribute('data-ouverte', 'oui')
     fireEvent.click(screen.getByRole('button', { name: 'Plus de gestes pour Client Test' }))
     const noms = [...screen.getByRole('group', { name: 'Plus de gestes' }).querySelectorAll('button')].map((b) => b.textContent)
-    expect(noms).toEqual(['Pas joint', 'Il a répondu', 'Sauter', 'Noter', 'Confier', 'Classer'])
+    expect(noms).toEqual(['Pas joint', 'Il a répondu', 'Sauter', NOTER, 'Confier', 'Classer'])
     fireEvent.click(screen.getByRole('button', { name: 'Confier' }))
     expect(screen.getByRole('button', { name: 'Confier la fiche' })).toBeInTheDocument()
     expect(document.querySelector('.cs-ligne')).toHaveAttribute('data-ouverte', 'oui')
@@ -201,7 +205,7 @@ describe('LigneSuivi — L5S-291 « Noter » et « Confier » écrivent sur la f
   it('« Noter » : la note part sur la fiche, l’étape n’est pas touchée', async () => {
     const noter = vi.spyOn(crmApi, 'noterLead').mockResolvedValue({ data: {} })
     monter()
-    ouvrirGeste('Noter')
+    ouvrirGeste(NOTER)
     const bouton = screen.getByRole('button', { name: 'Écrire la note' })
     fireEvent.click(bouton)
     expect(screen.getByRole('alert')).toHaveTextContent('Écrivez la note avant de l’enregistrer.')
@@ -221,7 +225,7 @@ describe('LigneSuivi — L5S-291 « Noter » et « Confier » écrivent sur la f
   ])('N6 « Noter », %s : « Rien n’a été modifié » n’est dit que si le serveur a refusé', async (_cas, erreur, phrase) => {
     vi.spyOn(crmApi, 'noterLead').mockRejectedValue(erreur)
     monter()
-    ouvrirGeste('Noter')
+    ouvrirGeste(NOTER)
     fireEvent.change(screen.getByLabelText('Note pour la fiche'), { target: { value: 'Rappeler' } })
     fireEvent.click(screen.getByRole('button', { name: 'Écrire la note' }))
     const dit = await screen.findByRole('alert')
@@ -312,7 +316,7 @@ describe('LigneSuivi — L5S-291 « Noter » et « Confier » écrivent sur la f
   })
 
   it('L5S-139 une fiche signée ne se classe pas d’ici : le Froid dés-accepterait son devis', () => {
-    expect(aLEcran({ ...etapeDeType('suivi_appel', 'appel'), lead_stage: SIGNED_STAGE }).menu).toEqual(['Sauter', 'Noter', 'Confier'])
+    expect(aLEcran({ ...etapeDeType('suivi_appel', 'appel'), lead_stage: SIGNED_STAGE }).menu).toEqual(['Sauter', NOTER, 'Confier'])
   })
 })
 
@@ -593,5 +597,17 @@ describe('L5S-150 « Reporter » : des boutons datés', () => {
     monter({ note: 'Voir le toit' })
     fireEvent.click(document.querySelector('.cs-ligne__phrase'))
     expect(screen.getByText('Voir le toit')).toBeInTheDocument()
+  })
+})
+
+describe('LigneSuivi — L5S-286 les mots de la maquette sous « ⋯ »', () => {
+  it('« Pas sur WhatsApp » ouvre la réponse de l’étape, sans rien envoyer d’abord', async () => {
+    const onOuvrirMessage = vi.fn()
+    monter(etapeDeType('contact_message', 'whatsapp'), { onOuvrirMessage })
+    fireEvent.click(screen.getByRole('button', { name: 'Plus de gestes pour Client Test' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pas sur WhatsApp' }))
+    // La réponse de l'étape est choisie, sous « Autre réponse » : il reste à la confirmer.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Pas sur WhatsApp' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(onOuvrirMessage).not.toHaveBeenCalled()
   })
 })

@@ -759,7 +759,7 @@ describe('L5S-149 « Passer » et « Noter »', () => {
     await monterFileVivante()
     await auCalme()
     const compte = appels()
-    choisirAuMenu('Client Deux', 'Passer')
+    choisirAuMenu('Client Deux', 'Passer à la suivante, sans rien écrire')
     await waitFor(() => expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true'))
     expect(ligneDe('Client Trois').contains(document.activeElement)).toBe(true)
     await new Promise((r) => { setTimeout(r, 50) })
@@ -779,7 +779,7 @@ describe('L5S-149 « Passer » et « Noter »', () => {
     await screen.findByText('Composer le numéro')
     await auCalme()
     const compte = appels()
-    choisirAuMenu('Client Un', 'Passer')
+    choisirAuMenu('Client Un', 'Passer à la suivante, sans rien écrire')
     await waitFor(() => expect(ligneDe('Client Deux')).toHaveAttribute('aria-current', 'true'))
     expect(appels()).toBe(compte)
     expect(ligneDe('Client Un')).toHaveAttribute('data-ouverte', 'oui')
@@ -788,7 +788,7 @@ describe('L5S-149 « Passer » et « Noter »', () => {
 
   it('« Passer » sur la dernière ligne le dit, et la marque ne bouge pas', async () => {
     await monterFileVivante()
-    choisirAuMenu('Client Cinq', 'Passer')
+    choisirAuMenu('Client Cinq', 'Passer à la suivante, sans rien écrire')
     expect(screen.getByTestId('avis-file')).toHaveTextContent(/C’est la dernière ligne de la liste\.$/)
     expect(ligneDe('Client Cinq')).toHaveAttribute('aria-current', 'true')
   })
@@ -798,7 +798,7 @@ describe('L5S-149 « Passer » et « Noter »', () => {
     await monterFileVivante()
     const comptes = () => screen.getByRole('group', { name: 'Filtrer par type' }).textContent
     const avantNote = comptes()
-    choisirAuMenu('Client Deux', 'Noter')
+    choisirAuMenu('Client Deux', 'Noter (une note libre)')
     fireEvent.change(screen.getByLabelText('Note pour la fiche'), { target: { value: 'Toit en terrasse' } })
     fireEvent.click(screen.getByRole('button', { name: 'Écrire la note' }))
     await waitFor(() => expect(crmApi.noterLead).toHaveBeenCalledWith(CINQ[1].lead, 'Toit en terrasse'))
@@ -1110,13 +1110,13 @@ describe('« Fait aujourd\'hui »', () => {
 
   it('repliée : le compte du serveur, aucune lecture de plus ; ouverte : heure, nom et étape', async () => {
     monter()
-    expect(await titre()).toHaveTextContent("Fait aujourd'hui 2 étapes faites")
+    expect(await titre()).toHaveTextContent("Fait aujourd'hui 2 étapes faites, annulables pendant 24 h")
     expect(await titre()).toHaveAttribute('aria-expanded', 'false')
     expect(lecturesFaites()).toBe(0)
     await ouvrir()
     await waitFor(() => expect(lignes()).toHaveLength(2))
     expect(lignes()[0]).toHaveTextContent(`Client Un ${DEFAISABLE.libelle}, par agent`)
-    expect(lignes()[0]).toHaveTextContent(/\d\d:12/)
+    expect(lignes()[0]).toHaveTextContent(/\d{1,2}\sh\s12/)
   })
 
   it('L5S-147 recharger la page puis annuler marche ; la file et le contrôle sont relus', async () => {
