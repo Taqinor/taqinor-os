@@ -40,7 +40,23 @@ l'ouverture par l'adresse, demandes au moteur).
   morceaux (il part à 6,4 s alors qu'`auth/me` finit à 4,1 s ; gain estimé jusqu'à 2 s) ; au socle (`vite.config.js`) :
   `roof-tool` est importé statiquement par `index`, `ui`, `module.config`, `moduleRoutes`, `offlineOutbox`, `fieldOutbox`,
   `ecouteurOuverture` (gain non mesuré).
-- Bloquant 1 (fiche depuis le suivi) et parcours au téléphone : lane L encore en cours.
+- **Bloquant 1, fiche ouverte depuis le suivi : CORRIGÉ** (c06db8c9af). Cause : `styles/lead/29-workspace-lw.css`
+  ~405-449 réglait les colonnes de la fiche sur la largeur de la FENÊTRE, pas sur celle du panneau ; corrigé par une
+  requête de conteneur sur `.cs-fiche`. **`origin/main` n'a PAS ce défaut** (bâti et mesuré par la lane : une colonne,
+  champ de note 573 / 539 / 684 px) : il vient de ce lot. Avant → après à 1440 / 1366 / 1920 : carte de l'étape 73 / 69 /
+  184 → 573 / 539 / 684 px de large ; fil 57 / 57 / 168 → 573 / 539 / 684 ; champ de note 0 / 0 / 98 → 212 / 469 / 322.
+  Test de mise en page ajouté à `e2e/fiche-forme.spec.js` (minimums figés aux trois largeurs) ; captures regardées en
+  clair et en sombre par la lane.
+- **Point 7, ouvrir la fiche depuis le suivi au téléphone : c'était le produit, CORRIGÉ** (6375f0e287), test Playwright à
+  390 rouge puis vert. Cause : `styles/deploy/01-base.css:238` (`button:active` rétrécit) faisait rétrécir sous le doigt
+  la zone d'appui de la ligne (`.cs-ligne__phrase::after`, `46-suivi.css:825`) : l'appui sur le nom ne faisait rien.
+  Corrigé dans `46-suivi.css` (feuille du suivi, hors de mes fichiers : à faire relire par la campagne suivi). Le même
+  couple de règles est dans `origin/main` (lu, non mesuré).
+- **Adresse du suivi recollée sur `/crm/leads?...&file=suivi`** : fermer revient au suivi (f7db3bf228, `LeadWorkspace.jsx`).
+- Non traité : au téléphone, le retour de la fiche ouverte depuis le suivi s'appelle encore « Leads »
+  (`BandeauFiche.jsx:122`) ; il ramène bien au suivi.
+- **Refusion faite dans 317636fbbf** : liste 552508a6b9, moteur 4258d8aefc, serveur 32935e69c8, main ef56b63f1e (déjà
+  dedans) ; schéma OpenAPI et empreinte CODEMAP verts ; suite complète EN COURS sur 317636fbbf.
 
 ### Message précédent — tête pour essai 4 : d5f3337864
 
