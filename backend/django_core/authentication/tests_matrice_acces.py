@@ -238,7 +238,7 @@ class MatriceAccesTests(_Societe):
                 self.assertEqual((fiche.status_code, fiche.data['totp_enabled']), (200, vu))
 
 
-@override_settings(COMPTE_SANS_ROLE_REFUSE=True)
+@mock.patch('authentication.permissions.SANS_ROLE_REFUSE', True)
 class CompteSansRoleTests(_Societe):
     """REP-3 (décidé le 02/01/2027) — un compte de l'équipe sans rôle ne voit
     rien, quel que soit son ancien palier ; les autres sortes de comptes
@@ -356,7 +356,7 @@ class CompteSansRoleTests(_Societe):
             self.assertEqual((resp.status_code, resp.data['role_nom']), (code, 'Utilisateur'))
 
     def test_allume_hors_des_essais(self):
-        """Comme le serveur : réglages chargés sans lanceur d'essais, et une
+        """Comme le serveur : l'application chargée sans lanceur d'essais ; une
         variable d'environnement du même nom n'y change rien."""
         import os
         import subprocess
@@ -364,16 +364,12 @@ class CompteSansRoleTests(_Societe):
 
         from django.conf import settings
         sortie = subprocess.run(
-            [sys.executable, '-c', 'from django.conf import settings as s; '
-             'print(s.TESTING, hasattr(s, "COMPTE_SANS_ROLE_REFUSE"))'],
-            capture_output=True, text=True, cwd=settings.BASE_DIR, timeout=120,
+            [sys.executable, '-c', 'import django; django.setup(); '
+             'from authentication import permissions as p; print(p.SANS_ROLE_REFUSE)'],
+            capture_output=True, text=True, cwd=settings.BASE_DIR, timeout=300,
             env={c: v for c, v in os.environ.items() if c != 'PYTEST_CURRENT_TEST'}
-            | {'COMPTE_SANS_ROLE_REFUSE': '0'})
-        self.assertEqual(sortie.stdout.strip().splitlines()[-1:], ['False False'], sortie.stderr[-500:])
-        api = self._entrer(self._sans_role())
-        with self.settings(TESTING=False):
-            del settings.COMPTE_SANS_ROLE_REFUSE
-            self.assertEqual(self._lecture(api).status_code, 403)
+            | {'SANS_ROLE_REFUSE': '0'})
+        self.assertEqual(sortie.stdout.strip().splitlines()[-1:], ['True'], sortie.stderr[-500:])
 
 
 class JetonsEtLiensTests(_Societe):

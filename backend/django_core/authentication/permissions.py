@@ -400,6 +400,12 @@ MESSAGE_COMPTE_SANS_ROLE = (
     "Votre compte n'a pas encore de rôle : demandez-en un à un administrateur.")
 
 
+#: Éteint sous le lanceur d'essais seulement : des milliers d'essais d'avant les
+#: rôles créent leurs comptes avec l'ancien palier. Ceux de la règle l'allument ;
+#: aucun réglage de serveur ne le porte.
+SANS_ROLE_REFUSE = not settings.TESTING
+
+
 def est_sans_role(user):
     """REP-3 (décidé le 02/01/2027) — compte de l'équipe sans rôle : il ne voit
     rien, quel que soit son ancien palier (``role_legacy``). Ni un compte du
@@ -408,11 +414,7 @@ def est_sans_role(user):
 
 
 def _refuser_sans_role(user, vue, nom):
-    # Éteint sous le lanceur d'essais seulement : des milliers d'essais d'avant
-    # les rôles créent leurs comptes avec l'ancien palier. Ceux de la règle
-    # l'allument ; aucun réglage de serveur ne le porte.
-    active = getattr(settings, 'COMPTE_SANS_ROLE_REFUSE', not settings.TESTING)
-    if (not active or nom in VUES_ADMISES_SANS_ROLE
+    if (not SANS_ROLE_REFUSE or nom in VUES_ADMISES_SANS_ROLE
             or not est_sans_role(user)):
         return
     from rest_framework.exceptions import PermissionDenied
