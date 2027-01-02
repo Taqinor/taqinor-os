@@ -114,9 +114,9 @@ describe('ExportsPlanifiesSection (PACT123)', () => {
     expect(within(statut).getByText(/ne sont pas encore fournis/)).toBeInTheDocument()
   })
 
-  it("un rôle simple lit la liste mais n'a aucune commande d'écriture", async () => {
+  it("un compte qui n'est pas Directeur n'a aucune commande d'écriture", async () => {
     mockGets()
-    renderAvecRole('normal')
+    renderAvecRole('responsable')
 
     await screen.findByTestId('export-planifie-4')
     expect(screen.queryByRole('button', { name: /Exécuter maintenant/ })).toBeNull()

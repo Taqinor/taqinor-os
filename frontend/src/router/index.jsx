@@ -329,7 +329,8 @@ const roleLoader = (roles, perm, permRepliPalier, permModule) => async ({ reques
   const tier = role || 'normal'
   const allowed = estAutoriseEntree({ roles, perm, permRepliPalier, permModule }, tier, permissions, roleNom)
   const droit = perm || (permModule && `${permModule}_voir`)
-  return allowed ? null : redirect(droit ? `/403?droit=${droit}` : '/403')
+  const reserve = roles?.length > 0 && !roles.includes('normal') && !roles.includes('responsable')
+  return allowed ? null : redirect(droit ? `/403?droit=${droit}` : `/403${reserve ? '?niveau=admin' : ''}`)
 }
 
 // ODY3 — Garde de l'ENTRÉE `/`. Jusqu'ici `/` rendait Login SANS aucun loader :

@@ -744,21 +744,12 @@ sortie(ScheduledExport.objects.filter(company_id=${SOC}).count())`)
   await passe(await di.post(`${API}/core/scheduled-exports/`, corps('Directeur')), 'Directeur planifie', [201])
   await passe(await di.get(`${API}/reporting/rapport-definitions/${rapport}/export/?format=csv`, T), 'Directeur exporte', [200])
   await fermer(di)
-  // Écran Paramètres → Exports planifiés : le Responsable est refusé sur le jeu stock, rien de créé.
+  // REP-5 — la section est au Directeur seul : son adresse ouvre l'accueil des réglages au Responsable.
   const e = await ecranDe(page, suivi, testInfo, await compteDe('Responsable', 'adrg76re'))
-  suivi.attendre(/\/api\/django\/core\/scheduled-exports\/?$/, 403)
-  await ouvrir(e.p, '/parametres?onglet=exports_planifies', /\/core\/scheduled-exports\/?$/)
-  const titre = `Ecran ADRG76 ${m}`
-  await e.p.getByPlaceholder('Titre (ex. Ventes du mois vers le comptable)').fill(titre)
-  await e.p.getByPlaceholder('Jeu de données').fill('stock_produits')
-  await e.p.getByPlaceholder('Planification cron (ex. 0 6 * * 1)').fill('0 2 * * *')
-  const [rep] = await Promise.all([
-    e.p.waitForResponse((x) => /\/core\/scheduled-exports\/?$/.test(new URL(x.url()).pathname) && x.request().method() === 'POST', V),
-    bouton(e.p, /Créer l'export/).click(),
-  ])
-  expect(rep.status(), 'écran : création refusée').toBe(403)
-  await ouvrir(e.p, '/parametres?onglet=exports_planifies', /\/core\/scheduled-exports\/?$/)
-  await expect(e.p.getByText(titre), 'relu : aucun extrait à ce titre').toHaveCount(0)
+  await e.p.goto('/parametres?onglet=exports_planifies')
+  const menu = e.p.getByRole('navigation', { name: 'Sections des paramètres' })
+  await expect(menu.getByRole('button', { name: 'Accueil des réglages' })).toHaveAttribute('aria-current', 'page', V)
+  await expect(menu.getByRole('button', { name: 'Exports planifiés' })).toHaveCount(0)
   expect(await extraits(), 'extraits de la société : seul celui du Directeur ajouté').toBe(avant + 1)
   await fermer(e.ctx)
 })

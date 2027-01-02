@@ -14,14 +14,13 @@
 // une erreur, jamais un plantage, jamais un faux « ok ») — c'est le
 // comportement attendu tant que le fondateur n'a pas fourni les accès SFTP/S3.
 //
-// Sécurité : lecture ouverte à tout utilisateur authentifié, écriture réservée
-// au palier admin/responsable — le SERVEUR re-vérifie
-// (IsAdminOrResponsableTier). `company` n'est JAMAIS envoyée : imposée côté
+// Sécurité : lecture et écriture au Directeur seul (REP-5) — le SERVEUR décide
+// (`core/exports_directeur.py`). `company` n'est JAMAIS envoyée : imposée côté
 // serveur (TenantMixin).
 import { useEffect, useState } from 'react'
 import { CalendarClock, Play, Plus } from 'lucide-react'
 import api from '../../api/axios'
-import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
+import { useEstDirecteur } from '../../hooks/useHasPermission'
 import { useConfirmDialog } from '../../ui/confirm'
 import {
   Card, CardContent, Input, Button, Badge, EmptyState, Select, SelectTrigger,
@@ -60,7 +59,7 @@ const VIDE = {
 export default function ExportsPlanifiesSection() {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
   const { confirmDelete: confirmerSuppression } = useConfirmDialog()
-  const canManage = useIsAdminOrResponsable()
+  const canManage = useEstDirecteur()
 
   const [rows, setRows] = useState([])
   const [datasets, setDatasets] = useState([])

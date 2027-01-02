@@ -32,6 +32,13 @@ describe('Ce qu’un rôle ne peut pas ouvrir', () => {
     expect(screen.queryByText('Qui peut vous l\'ouvrir')).toBeNull()
   })
 
+  it('une page du Directeur et des administrateurs ne se dit jamais « réservée aux responsables »', () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: [] })
+    renderAvecAuth(<AccesRefuse />, { role: 'responsable', role_nom: 'Responsable', permissions: ['crm_voir'] }, { adresse: '/403?niveau=admin' })
+    expect(screen.getByText('Cette page est réservée au Directeur et aux administrateurs.')).toBeInTheDocument()
+    expect(screen.queryByText(/réservée aux responsables/)).toBeNull()
+  })
+
   it('TR-62 : « Mes droits » dit oui ou non, et la cause', async () => {
     const user = userEvent.setup()
     renderAvecAuth(<MesDroits />, TECHNICIEN, { adresse: '/mes-droits' })

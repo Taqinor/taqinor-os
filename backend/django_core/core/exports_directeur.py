@@ -1,0 +1,42 @@
+"""REP-5 (décidé le 02/01/2027) — les exports planifiés sont au Directeur SEUL.
+
+Un export planifié envoie les données de la société vers un serveur extérieur,
+à répétition : même réserve que l'export complet. Seul le compte que
+``core.passe_outre.est_directeur`` reconnaît les liste, les crée, les change,
+les lance ou les supprime. Le lancement automatique des exports déjà planifiés
+n'y passe pas : ils continuent."""
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import BasePermission
+
+from authentication.permissions import IsAuthenticatedInterne
+
+from . import data_explorer
+from .passe_outre import est_directeur
+
+
+class DirecteurSeul(BasePermission):
+    message = 'Les exports planifiés sont réservés au Directeur.'
+
+    def has_permission(self, request, view):
+        return est_directeur(request.user)
+
+
+class ExportsDuDirecteurMixin:
+    permission_classes = [IsAuthenticatedInterne, DirecteurSeul]
+
+    def perform_create(self, serializer):
+        _exiger_jeu_connu(serializer.validated_data['dataset'])
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer):
+        jeu = serializer.validated_data.get('dataset', serializer.instance.dataset)
+        if jeu != serializer.instance.dataset:
+            _exiger_jeu_connu(jeu)
+        super().perform_update(serializer)
+
+
+def _exiger_jeu_connu(jeu):
+    try:
+        data_explorer.get_dataset(jeu)
+    except data_explorer.DatasetInconnu:
+        raise ValidationError({'dataset': ["Ce jeu de données n'existe pas."]}) from None

@@ -138,6 +138,10 @@ class ExportIncrementalApiTests(TestCase):
             company=cls.company)
         cls.factory = APIRequestFactory()
 
+    def setUp(self):
+        data_explorer.register_dataset(
+            'changelog', 'Changelog', ['id', 'publie_le'], lambda company, user: ChangelogEntry.objects.none())
+
     def test_dernier_curseur_est_en_lecture_seule(self):
         body = {'titre': 'E', 'dataset': 'changelog', 'destination': 'sftp',
                 'mode': 'incremental', 'champ_curseur': 'publie_le',

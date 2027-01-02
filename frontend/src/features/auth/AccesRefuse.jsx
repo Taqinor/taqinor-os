@@ -36,13 +36,15 @@ function CeQuiSouvre() {
 }
 
 /** TR-59 — la page d'un refus : le droit qui manque, qui peut l'ouvrir, et un retour.
- *  `?droit=<code>` vient de la garde de la route ; sans lui, la page tient au niveau du compte. */
+ *  `?droit=<code>` vient de la garde de la route ; sans lui, la page tient au niveau du
+ *  compte, et `?niveau=admin` dit que les responsables n'y entrent pas non plus. */
 export default function AccesRefuse() {
   useDocumentTitle('Page non ouverte')
   const [params] = useSearchParams()
   const role = useSelector((s) => s.auth?.role_nom)
   const [personnes, setPersonnes] = useState([])
   const droit = nomDuDroit(params.get('droit'))
+  const reserveeAdmin = params.get('niveau') === 'admin'
 
   useEffect(() => {
     let vivant = true
@@ -63,7 +65,9 @@ export default function AccesRefuse() {
           <div className="flex flex-col gap-2 text-sm text-foreground">
             {role && <p>Votre rôle est <strong>{nomDuRole(role)}</strong>.</p>}
             <p>
-              {droit ? <>Il vous manque le droit <strong>{droit}</strong>.</> : 'Cette page est réservée aux responsables et aux administrateurs.'}
+              {droit ? <>Il vous manque le droit <strong>{droit}</strong>.</> : (reserveeAdmin
+                ? 'Cette page est réservée au Directeur et aux administrateurs.'
+                : 'Cette page est réservée aux responsables et aux administrateurs.')}
             </p>
             <p className="text-muted-foreground">Rien n&apos;est cassé, et vous n&apos;avez pas fait d&apos;erreur.</p>
           </div>

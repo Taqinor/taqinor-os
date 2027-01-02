@@ -4,14 +4,17 @@ Couvre :
   * rendu CSV depuis un dataset (FG382) ;
   * runner no-op propre quand la destination n'est pas configurée ;
   * connecteurs SFTP/S3 enregistrés + non configurés → aucun transfert ;
-  * écriture réservée admin/responsable ; lecture pour tout authentifié ;
+  * lecture et écriture au Directeur seul (REP-5) ;
   * company imposée côté serveur ; isolation société ;
   * découplage : dataset enregistré sur un modèle de FONDATION (Company).
 """
+from importlib import import_module
+
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework import status
-from rest_framework.test import APIRequestFactory, force_authenticate
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
 from authentication.models import Company
 from core import data_explorer, scheduled_export
@@ -74,6 +77,9 @@ class ScheduledExportViewSetTests(TestCase):
             company=cls.company)
         cls.factory = APIRequestFactory()
 
+    def setUp(self):
+        data_explorer.register_dataset('societes', 'Sociétés', ['id', 'nom'], _companies_dataset)
+
     def test_create_requires_admin_tier(self):
         body = {'titre': 'E', 'dataset': 'societes', 'destination': 'sftp'}
         req = self.factory.post('/scheduled-exports/', body, format='json')
@@ -118,11 +124,71 @@ class ScheduledExportViewSetTests(TestCase):
         exp.refresh_from_db()
         self.assertEqual(exp.champ_curseur, '')
 
+    def _appels(self, user, export):
+        """Le statut de chaque geste, par les vraies adresses."""
+        api, base = APIClient(), '/api/django/core/scheduled-exports/'
+        api.force_authenticate(user)
+        fiche = f'{base}{export.pk}/'
+        corps = {'titre': 'E', 'dataset': 'societes', 'destination': 'sftp'}
+        return {
+            'liste': api.get(base).status_code, 'fiche': api.get(fiche).status_code,
+            'creer': api.post(base, corps, format='json').status_code,
+            'remplacer': api.put(fiche, corps, format='json').status_code,
+            'changer': api.patch(fiche, {'actif': True}, format='json').status_code,
+            'lancer': api.post(f'{fiche}executer/').status_code,
+            'supprimer': api.delete(fiche).status_code}
+
+    def test_rep5_le_directeur_seul(self):
+        """Décidé le 02/01/2027 — ni Responsable, ni Administrateur, ni un droit d'export."""
+        Role = apps.get_model('roles', 'Role')
+        registre = import_module('apps.roles.permissions_registre')
+        for nom, palier, droits, ouvert in (
+                ('Directeur', 'admin', registre.DIRECTEUR_PERMISSIONS, True),
+                ('Administrateur', 'admin', registre.ADMIN_PERMISSIONS, False),
+                ('Commercial responsable', 'responsable', registre.COMMERCIAL_RESP_PERMISSIONS, False),
+                ('Responsable', 'responsable', registre.RESPONSABLE_PERMISSIONS, False),
+                ('Commercial', 'normal', registre.COMMERCIAL_PERMISSIONS, False)):
+            with self.subTest(role=nom):
+                role = Role.objects.create(company=self.company, nom=nom, permissions=list(droits))
+                compte = User.objects.create_user(
+                    username=f'rep5-{nom}', password='x', company=self.company, role=role, role_legacy=palier)
+                export = ScheduledExport.objects.create(
+                    company=self.company, titre='T', dataset='societes', destination='sftp', created_by=self.user)
+                obtenus = self._appels(compte, export)
+                attendus = (dict.fromkeys(obtenus, 200) | {'creer': 201, 'supprimer': 204}
+                            if ouvert else dict.fromkeys(obtenus, 403))
+                self.assertEqual(obtenus, attendus)
+                self.assertEqual(ScheduledExport.objects.filter(pk=export.pk).exists(), not ouvert)
+
+    def test_rep5_un_export_deja_planifie_continue_et_reste_visible(self):
+        """Créé par un compte qui n'y a plus accès : lancé, et montré au Directeur."""
+        ancien = ScheduledExport.objects.create(
+            company=self.company, titre='Ancien', dataset='societes', destination='sftp',
+            cron='* * * * *', created_by=self.user)
+        scheduled_export.executer(ancien)
+        ancien.refresh_from_db()
+        self.assertIsNotNone(ancien.derniere_execution_le)
+        api = APIClient()
+        api.force_authenticate(self.admin)
+        self.assertIn(ancien.pk, [e['id'] for e in api.get('/api/django/core/scheduled-exports/').data])
+
+    def test_rep5_un_jeu_inconnu_est_refuse(self):
+        api, base = APIClient(), '/api/django/core/scheduled-exports/'
+        api.force_authenticate(self.admin)
+        resp = api.post(base, {'titre': 'E', 'dataset': 'nimporte'}, format='json')
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertIn('dataset', resp.data)
+        self.assertFalse(ScheduledExport.objects.filter(dataset='nimporte').exists())
+        # Un ancien export dont le jeu n'existe plus se met encore en pause.
+        vieux = ScheduledExport.objects.create(company=self.company, titre='V', dataset='parti')
+        self.assertEqual(api.patch(f'{base}{vieux.pk}/', {'actif': False}, format='json').status_code, 200)
+        self.assertEqual(api.patch(f'{base}{vieux.pk}/', {'dataset': 'autre'}, format='json').status_code, 400)
+
     def test_company_isolation_on_list(self):
         ScheduledExport.objects.create(
             company=self.other, titre='Autre', dataset='x', destination='s3')
         req = self.factory.get('/scheduled-exports/')
-        force_authenticate(req, user=self.user)
+        force_authenticate(req, user=self.admin)
         resp = ScheduledExportViewSet.as_view({'get': 'list'})(req)
         titres = {row['titre'] for row in resp.data}
         self.assertNotIn('Autre', titres)

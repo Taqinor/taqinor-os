@@ -59,6 +59,7 @@ from . import workflow_templates
 from .views_periode import _PERIODE_OPTIONNELLE_TYPE, _RE_PERIODE, _periode_ou_400
 from .champs_stricts import ChaineStricte, EntierStrict
 from .conflit_etat import ConflitEtat
+from .exports_directeur import ExportsDuDirecteurMixin
 from .mixins import TenantMixin
 from .openapi_erreurs import EXTENSION_CONTENU_JSON, EXTENSION_CORPS_RESSERRE
 from .openapi_operations import mots_operation
@@ -1079,12 +1080,12 @@ class DataExplorerRunView(APIView):
         return Response({'dataset': dataset, 'nb': len(rows), 'rows': rows})
 
 
-class ScheduledExportViewSet(TenantMixin, viewsets.ModelViewSet):
+class ScheduledExportViewSet(ExportsDuDirecteurMixin, TenantMixin, viewsets.ModelViewSet):
     """FG383 — extraits planifiés vers SFTP/S3 (CRUD + run manuel, gated).
 
     Multi-tenant : ``TenantMixin`` filtre par société et impose ``company``.
-    L'écriture (création/planification) est réservée au palier admin/responsable
-    (une destination externe est sensible). Aucune importation d'app domaine :
+    Lecture comme écriture sont au Directeur SEUL (REP-5,
+    ``core.exports_directeur``). Aucune importation d'app domaine :
     données via ``core.data_explorer`` (datasets enregistrés), livraison via le
     runner ``core.scheduled_export`` (no-op propre si non configuré).
 
@@ -1095,11 +1096,6 @@ class ScheduledExportViewSet(TenantMixin, viewsets.ModelViewSet):
     serializer_class = ScheduledExportSerializer
     queryset = ScheduledExport.objects.all()
     pagination_class = None
-
-    def get_permissions(self):
-        if self.action in ('list', 'retrieve'):
-            return [IsAuthenticatedInterne()]
-        return [IsAdminOrResponsableTier()]
 
     @extend_schema(request=None, responses=ScheduledExportSerializer)
     @action(detail=True, methods=['post'])
