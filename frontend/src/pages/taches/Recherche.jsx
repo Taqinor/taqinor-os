@@ -558,7 +558,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
       </div>
 
       {vues.length > 0 ? (
-        <div className="puces" role="group" aria-label="Mes vues">
+        <div className="puces es-filtres" role="group" aria-label="Mes vues">
           {vues.map((vue) => (
             <NomModifiable key={vue.id} nom={vue.nom} max={60} onRenommer={(nom) => renommerVue(vue.id, nom)} onSupprimer={() => oublierVue(vue.id)}>
               <button type="button" className="puce" onClick={() => rouvrirVue(vue)}>{vue.nom}</button>
