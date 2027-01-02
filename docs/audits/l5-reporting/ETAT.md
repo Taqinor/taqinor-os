@@ -101,7 +101,7 @@ La question de la fusion des envois programmés (migration `0030`) attend encore
 - Notes de débit : dans le journal du comptable, pas dans « CA facturé ». Rien n'a été décidé ; l'avoir qui annule une note de débit est donc hors du CA.
 - « Mes équipes » (CRM) lit encore cible et réalisé en TTC jusqu'à L5F958.
 - Un rapport croisé quotidien ou hebdomadaire ne se filtre pas au jour : l'e-mail le dit (« situation au … »).
-- Tâches ouvertes chez leurs propriétaires : L5F953 (analyse), L5F954 (deploy), L5F957 (deploy, écrite sur la branche de 7e), L5F955 (paramètres), L5F956 (devis), L5F958 (CRM), L5F959 (facturation).
+- Tâches ouvertes chez leurs propriétaires : L5F953 (analyse), L5F954 (deploy), L5F957 (deploy, écrite sur la branche de 7e), L5F955 (paramètres), L5F956 (devis), L5F958 (lead), L5F959 (facturation).
 
 ### Le dossier (tout sous `docs/audits/l5-reporting/`)
 | Fichier | Contenu |
