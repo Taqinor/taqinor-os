@@ -1,5 +1,20 @@
 # Rapport du lot 3, serveur (branche `l5-crm-fiche/lot-3-serveur`)
 
+**correction option poussée : 4a1cb3744b**
+
+## Puissance du devis accepté, devis retenu, import Odoo (02/01/2027)
+
+| Point | État | Preuve |
+|---|---|---|
+| Option acceptée | la fiche du lead sert la puissance de l'option que le client a **acceptée** : 12 panneaux pour « sans », 16 pour « avec », sur un devis d'essai à deux options. Non accepté : l'option mise en avant, comme avant | `test_qjr410_chiffres_document.py::test_le_kwc_servi_au_crm_est_celui_de_l_option_acceptee`, rouge sans la correction (11,36 au lieu de 8,52) |
+| PDF et statuts | inchangés : l'option est passée par la fiche seule (`puissance_kwc_du_devis(devis, option=…)`). Le même test vérifie que la puissance du document ne bouge pas à l'acceptation | même test |
+| Limite | une taille **forcée** au registre du devis (`taille.kwc`, `taille.nb_panneaux`) prime toujours, acceptation comprise : c'est la règle D12, partagée avec le PDF | `domain/scenario.py` |
+| Autres lecteurs | contrôle de cohérence, assistant et kWc rangé lisent encore l'option mise en avant : non changés, car le kWc rangé nourrit le PDF | |
+| L5F-284 | une seule règle : `conception_pour_lead` appelle `crm.devis_retenu`. **Effet** : un devis refusé ou remplacé n'est plus servi ; sans devis retenu, `conception.devis` vaut `null` | `::test_le_devis_servi_suit_la_regle_unique_du_devis_retenu`, rouge sans la correction |
+| Signé → Froid par Odoo | **déjà refusé**, aucun code à changer. L'alignement n'écrit rien et range le désaccord dans les reculs ; l'import n'écrit jamais l'étape d'une fiche existante | `tests_odoo_sync.py::test_signe_jamais_ramene_au_froid`, `tests_import_odoo.py::test_import_ne_touche_pas_l_etape_d_une_fiche_signee` |
+
+Joués : 449 tests ciblés, dont tous les modules de test qui lisent cette puissance. 1 rouge connu de ce poste (PDF, rouge aussi sur `main`) et 1 test qui figeait la forme de l'appel, adapté puis vert. Gardes : les 7 rouges déjà listés. **La suite complète tourne ensuite ; résultat à ajouter ici.**
+
 État au 02/01/2027. Aucune PR, rien écrit dans `frontend/`. Dedans : `main` 3ce938e915 et l'assemblage de la fiche (`l5-crm-fiche/fiche`).
 
 ## Message à l'orchestrateur, suite du 02/01/2027
