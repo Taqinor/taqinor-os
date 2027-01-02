@@ -46,7 +46,7 @@ export default function ChecklistPage() {
   const [ocrEnAttente, setOcrEnAttente] = useState([])
   const [tampons, setTampons] = useState([])
   const [stampsDisponibles, setStampsDisponibles] = useState([])
-  const [documents, setDocuments] = useState([])
+  const [documents, setDocuments] = useState(null) // null : pas encore lus
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 

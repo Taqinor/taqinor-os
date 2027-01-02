@@ -18,7 +18,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
 from authentication.permissions import (
-    HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAnyRole,
+    HasPermissionOrLegacy, IsAdminOrResponsableTier,
 )
 from core.conflit_etat import ConflitEtat
 from .models import SettingsAuditLog
@@ -92,7 +92,7 @@ def _refuser_accolades(avant, apres):
 
 @extend_schema(responses=DocumentTemplatesSerializer)
 @api_view(['GET'])
-@permission_classes([IsAnyRole])
+@permission_classes([IsAdminOrResponsableTier])
 def get_document_templates(request):
     obj = _templates(request)
     return Response(DocumentTemplatesSerializer(obj).data)

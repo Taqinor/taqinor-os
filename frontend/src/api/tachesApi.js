@@ -233,7 +233,9 @@ export const terminerTache = (id, corps, options) => (options?.suppressErrorToas
 export const rouvrirTache = (id) => api.post(`/taches/taches/${id}/rouvrir/`, {})
 export const trancherTache = (id, corps) => api.post(`/taches/taches/${id}/trancher/`, corps)
 export const sauterTache = (id) => api.post(`/taches/taches/${id}/sauter/`, {})
-export const attendreTache = (id, corps) => api.post(`/taches/taches/${id}/attendre/`, corps)
+export const attendreTache = (id, corps) =>
+  // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
+  api.post(`/taches/taches/${id}/attendre/`, corps, { erreurSousLeChamp: true })
 export const recevoirTache = (id) => api.post(`/taches/taches/${id}/recu/`, {})
 export const reordonnerTache = (id, corps, options) =>
   // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)

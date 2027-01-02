@@ -1,5 +1,5 @@
 // NTUX27 — Réglages UX du module par tenant : écran /parametres/ux
-// (Directeur/Admin, reflète `IsAdminOrResponsableTier` côté serveur —
+// (lecture : palier responsable ; écriture : `parametres_modifier`, D-ADRG-5 —
 // backend `apps.uxviews.UxParametres` déjà complet, singleton par société).
 import { useEffect, useState } from 'react'
 import { Settings2 } from 'lucide-react'
@@ -12,6 +12,7 @@ import { toast } from '../../ui/confirm'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
 import toutesLesPages from './toutesLesPages'
 import useBrouillonGarde from './useBrouillonGarde'
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { LectureEchouee } from './SectionEnregistrement'
 import { useResultatEnregistrement } from './enregistrement'
 
@@ -28,6 +29,7 @@ export default function UxParametresPage() {
   const [form, setForm] = useState(emptyForm)
   const { resultat, reussir, refuser } = useResultatEnregistrement(form)
   const recaler = useBrouillonGarde(form) // TP-08
+  const peutModifier = useCanModifierParametres()
   const [roleOptions, setRoleOptions] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -91,7 +93,9 @@ export default function UxParametresPage() {
       }>
 
       {lectureEchouee ? <LectureEchouee onRetry={reessayer} /> : (
-      <FormulaireReglages onSubmit={submit} saving={saving} resultat={resultat}>
+      <FormulaireReglages onSubmit={submit} saving={saving} resultat={resultat}
+        lectureSeule={!peutModifier}>
+        <fieldset disabled={!peutModifier} className="contents">
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">
@@ -173,6 +177,7 @@ export default function UxParametresPage() {
           </CardContent>
         </Card>
 
+        </fieldset>
       </FormulaireReglages>
       )}
     </PageReglages>

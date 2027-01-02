@@ -489,15 +489,15 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         actor = getattr(request, 'user', None)
         if self.instance is not None and actor is not None:  # D-CHL5-89
             exiger_retrait_directeur(actor, self.instance, value)
+        if self.instance is not None and self.instance.est_externe:
+            from apps.roles.selectors import role_change_pour_externe
+            if role_change_pour_externe(self.instance, value):
+                raise serializers.ValidationError(
+                    "Ce compte est celui d'un client, d'un fournisseur ou d'un "
+                    "partenaire : il ne reçoit pas un rôle de l'équipe. Invitez "
+                    'la personne comme collègue.')
         if value is None:
             return value
-        if (self.instance is not None and self.instance.est_externe
-                and value.pk != self.instance.role_id
-                and not all(c.startswith('portail_') for c in value.permissions or [])):
-            raise serializers.ValidationError(
-                "Ce compte est celui d'un client, d'un fournisseur ou d'un "
-                "partenaire : il ne reçoit pas un rôle de l'équipe. Invitez "
-                'la personne comme collègue.')
         company = getattr(actor, 'company', None)
         # Multi-tenant : le rôle doit être de la société de l'assignateur.
         if company is not None and value.company_id != company.id:
@@ -569,6 +569,10 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             return value
         request = self.context.get('request')
         company = getattr(getattr(request, 'user', None), 'company', None)
+        if self.instance is not None and self.instance.est_externe:
+            raise serializers.ValidationError(
+                "Ce compte est celui d'un client, d'un fournisseur ou d'un "
+                "partenaire : il n'a pas de fonction dans l'équipe.")
         garde = self.instance is not None \
             and self.instance.fonction_id == value.pk
         if (company is not None and value.company_id != company.id) \
@@ -631,6 +635,10 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         if company is not None and value.company_id != company.id:
             raise serializers.ValidationError(
                 'Superviseur hors de votre entreprise.')
+        if value.est_externe and value.pk != getattr(self.instance, 'supervisor_id', None):
+            raise serializers.ValidationError(
+                "Ce compte est celui d'un client, d'un fournisseur ou d'un "
+                "partenaire : il ne dirige personne dans l'équipe.")
         # api-fuzz full 24/10 — soi-même / cycle : le corps est conforme (un
         # id de compte), c'est la CHAÎNE de supervision en base qui s'y
         # oppose — refus d'état, 409 (plus 400).

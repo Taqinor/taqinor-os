@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertCircle, Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, TriangleAlert } from 'lucide-react'
 import TaqinorMark from '../../ui/TaqinorMark'
 import './connexion.css'
 
@@ -65,7 +65,7 @@ export function MessageSousLeChamp({ id, message, courte = false }) {
     <div id={id} role="alert" className={`cnx-message${courte ? ' cnx-message--courte' : ''}`}>
       {message ? (
         <div>
-          <AlertCircle size={20} aria-hidden="true" />
+          <TriangleAlert size={20} aria-hidden="true" />
           <div>
             <p>{message.titre}</p>
             {message.suite ? <p>{message.suite}</p> : null}

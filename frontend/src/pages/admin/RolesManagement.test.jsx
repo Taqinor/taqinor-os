@@ -33,6 +33,7 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   }
 }
 
+import { comparerRoles } from './comparerDroits'
 import RolesManagement from './RolesManagement'
 import { ThemeProvider } from '../../design/ThemeProvider'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
@@ -147,13 +148,18 @@ describe('RolesManagement — comparer et prévenir (lot 6)', () => {
 
   it('TR-48 : deux rôles ne montrent que leurs différences', async () => {
     const user = await montrer()
-    await user.click(screen.getByRole('button', { name: 'Comparer' }))
+    await user.click(screen.getByRole('button', { name: 'Comparer à un autre rôle' }))
     expect(screen.queryByRole('table')).toBeNull()
     await user.click(screen.getByLabelText('Avec'))
     await user.click(await screen.findByRole('option', { name: 'Administrateur' }))
     const lignes = within(screen.getByRole('table')).getAllByRole('rowheader').map((c) => c.textContent)
     expect(lignes).toEqual(['Clients', 'Stock', 'Personnes et rôles'])
-    expect(screen.getByText('En plus : Supprimer un client')).toBeInTheDocument()
+    const gain = screen.getByText('En plus : Supprimer un client')
+    expect(within(gain.closest('td')).getByText('+ 1')).toBeInTheDocument()
+    // Le plus large des deux se dit, quel que soit son côté.
+    const voit = (...permissions) => ({ permissions })
+    expect(comparerRoles(voit('crm_voir'), voit('crm_voir', 'records_scope_soi')).plusLarge).toBe(0)
+    expect(comparerRoles(voit('crm_voir', 'records_scope_soi'), voit('crm_voir', 'records_scope_equipe')).plusLarge).toBe(1)
     expect(screen.getByText('2 droits sont identiques et cachés ici.')).toBeInTheDocument()
   })
 
@@ -318,7 +324,7 @@ describe('RolesManagement — qui porte ce rôle (TR-33)', () => {
     }] })
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('button', { name: '2 utilisateurs, 1 inactif' }))
+    await user.click(await screen.findByRole('button', { name: '3 personnes, dont 1 inactive' }))
     const fenetre = await screen.findByRole('dialog')
     expect(within(fenetre).getByText('Actifs (2)')).toBeInTheDocument()
     expect(within(fenetre).getByText('Inactifs (1)')).toBeInTheDocument()

@@ -72,7 +72,8 @@ const recordsApi = {
     fd.append('id', id)
     fd.append('file', file)
     if (phase) fd.append('phase', phase)
-    return api.post('/records/attachments/', fd, options)
+    // Un fichier lourd sur un réseau de chantier dépasse le délai ordinaire.
+    return api.post('/records/attachments/', fd, { timeout: 120000, ...options })
   },
   deleteAttachment: (id) => api.delete(`/records/attachments/${id}/`),
   // DT-08 — remet sur sa fiche une pièce retirée d'un lead ou d'un client.

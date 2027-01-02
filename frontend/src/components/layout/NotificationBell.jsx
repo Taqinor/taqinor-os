@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import { Bell, X, Check, Settings } from 'lucide-react'
+import { Bell, X, SlidersHorizontal } from 'lucide-react'
 // ODY27/ODY7 — visibilité « app installée ∩ rôle » (source unique ODY1) et
 // bascule de coquille sur les liens inter-apps.
 import { useAppVisibility, useCrossAppNavigate } from '../../lib/apps/ActiveAppContext'
@@ -25,7 +25,6 @@ import { useApprobationsCount } from '../../hooks/useApprobationsCount'
 import useVisibilityAwarePolling from '../../hooks/useVisibilityAwarePolling'
 import { ecouterNotificationsTraitees, signalerNotificationsRecues } from '../../lib/evenementsNotification'
 // VX217(a) — aperçu sans naviguer (survol desktop / appui long mobile).
-import AttentionPeek from '../../features/queue/AttentionPeek'
 // NTADM19 — onglet « Annonces » (nouveautés produit de l'éditeur, NTADM18).
 import adminopsApi from '../../api/adminopsApi'
 import AnnoncesTab from './AnnoncesTab'
@@ -136,7 +135,7 @@ export default function NotificationBell() {
   // personne vient d'agir, sa ligne reprend sa place tout de suite.
   const refreshFeed = (signaler = false, tout = false) => {
     Promise.all([
-      notificationsApi.list({ vue: 'a_faire' }), notificationsApi.list({ vue: 'info' }),
+      ...['a_faire', 'info'].map((v) => notificationsApi.list({ vue: v }, { suppressErrorToast: true })),
     ])
       .then(([aFaire, info]) => {
         const items = [...lignesDe(aFaire), ...lignesDe(info)]
@@ -232,17 +231,13 @@ export default function NotificationBell() {
     }
   }
 
-  // Marque une notification persistée comme lue, puis recharge le compteur.
-  // On ne met à jour l'UI QUE si le serveur a confirmé (succès) : un échec ne
-  // doit pas faire chuter le compteur faussement — le prochain poll fait foi.
-  const markOne = (id) => {
-    notificationsApi.markRead(id).then(() => basculer([id], true)).catch(() => {})
-  }
-
-  // VX208(c) — bouton « Marquer non-lu » : `mark_unread` (`views.py:68`,
-  // `notificationsApi.js:11`) existait déjà sans le moindre consommateur.
-  const markOneUnread = (id) => {
-    notificationsApi.markUnread(id).then(() => basculer([id], false)).catch(() => {})
+  // Une ligne réunit parfois plusieurs notifications du même dossier (`ids`) :
+  // elle passe entière. L'écran ne change qu'une fois le serveur d'accord.
+  const marquer = (n, lu) => {
+    const ids = (n.ids || [n.id]).filter((id) => feed.find((f) => f.id === id)?.read === !lu)
+    if (ids.length === 0) return
+    pourChacune(ids, lu ? notificationsApi.markRead : notificationsApi.markUnread).then(() => basculer(ids, lu))
+      .catch((err) => toastErreurNonAffichee(err, 'Le geste n’a pas été enregistré. Réessayez.'))
   }
 
   // VX208(c) — « Tout lu » cesse d'être irréversible : le backend renvoie
@@ -269,32 +264,6 @@ export default function NotificationBell() {
         },
       })
     }).catch(() => {})
-  }
-
-  // VX217(b) — « Tout marquer lu » sur un GROUPE plié (VX208 dédoublonnage
-  // par `link`, `n.ids` = les ids UNITAIRES sous-jacents). Boucle sur les
-  // mêmes mutations `markRead`/`markUnread` déjà existantes — aucune
-  // nouvelle mutation serveur — avec un `toastWithUndo` restaurant EXACTEMENT
-  // l'état d'avant (mêmes ids, jamais « tout »).
-  const markGroupRead = (n) => {
-    const idsToMark = (n.ids || [n.id]).filter((id) => {
-      const original = feed.find((f) => f.id === id)
-      return original && !original.read
-    })
-    if (idsToMark.length === 0) return
-    const prevFeed = feed
-    const prevCompte = compte
-    basculer(idsToMark, true)
-    idsToMark.forEach((id) => { notificationsApi.markRead(id).catch(() => {}) })
-    toastWithUndo({
-      message: `${idsToMark.length} notification${idsToMark.length > 1 ? 's' : ''} marquée${idsToMark.length > 1 ? 's' : ''} lue${idsToMark.length > 1 ? 's' : ''}.`,
-      onUndo: () => {
-        setFeed(prevFeed)
-        setCompte(prevCompte)
-        prevUnreadRef.current = prevCompte.unread
-        idsToMark.forEach((id) => { notificationsApi.markUnread(id).catch(() => {}) })
-      },
-    })
   }
 
   // NT-20 — `geste(id)` sur chaque notification de la ligne : elle part tout de
@@ -372,7 +341,8 @@ export default function NotificationBell() {
     const onDoc = (e) => {
       // « Annuler » vit dans le message, hors du panneau : il ne le ferme pas.
       if (e.target.closest?.('[data-sonner-toaster]')) return
-      if (ref.current && !ref.current.contains(e.target)) fermer()
+      // Le voile du téléphone est un pseudo-élément de `.nb-wrap` : sa cible est `.nb-wrap` même.
+      if (ref.current && (e.target === ref.current || !ref.current.contains(e.target))) fermer()
     }
     // NT-37 — Échap ferme aussi, et le focus revient sur la cloche.
     const onTouche = (e) => {
@@ -458,13 +428,13 @@ export default function NotificationBell() {
             <span className="nb-header-actions">
               {feedUnread > 0 && (
                 <button type="button" className="nb-link-btn" onClick={markAll}>
-                  <Check size={13} aria-hidden="true" /> Tout marquer lu
+                  Tout marquer lu
                 </button>
               )}
               <button type="button" className="nb-link-btn"
                       onClick={() => goto('/parametres/notifications')}
                       aria-label="Préférences de notifications">
-                <Settings size={16} aria-hidden="true" />
+                <SlidersHorizontal size={18} aria-hidden="true" />
               </button>
               <button type="button" className="nb-link-btn nb-fermer" aria-label="Fermer" onClick={fermer}>
                 <X size={18} aria-hidden="true" />
@@ -494,31 +464,20 @@ export default function NotificationBell() {
             <section key={titre} aria-label={titre}>
               <div className="nb-section">{titre}</div>
               {liste.map((n, i) => (
-                <AttentionPeek key={`peek-${n.id}`} item={n}
-                               onOpen={(it) => it.link && goto(it.link)}>
-                  <LigneNotification
-                    n={n}
-                    onOuvrir={(it) => { if (!it.read) markOne(it.id); if (it.link) goto(it.link) }}
-                    onRegler={(it) => goto(`/parametres/notifications#${it.event_type}`)}
-                    onLu={(it) => markOne(it.id)}
-                    onNonLu={(it) => markOneUnread(it.id)}
-                  >
-                    {vue === 'a_faire' && (
-                      <GestesNotification n={n} principale={i === 0 && !n.read}
-                                          onTerminer={terminer} onReporter={reporter}
-                                          onRepondre={repondre} />
-                    )}
-                  </LigneNotification>
-                  {/* VX217(b) — plusieurs notifications du même dossier. */}
-                  {n.count > 1 && !n.read && (
-                    <div className="nb-group-actions">
-                      <button type="button" className="nb-link-btn"
-                              onClick={(e) => { e.stopPropagation(); markGroupRead(n) }}>
-                        <Check size={12} aria-hidden="true" /> Tout marquer lu ({n.count})
-                      </button>
-                    </div>
+                <LigneNotification
+                  key={n.id}
+                  n={n}
+                  onOuvrir={(it) => { marquer(it, true); if (it.link) goto(it.link) }}
+                  onRegler={(it) => goto(`/parametres/notifications#${it.event_type}`)}
+                  onLu={(it) => marquer(it, true)}
+                  onNonLu={(it) => marquer(it, false)}
+                >
+                  {vue === 'a_faire' && (
+                    <GestesNotification n={n} principale={i === 0 && !n.read}
+                                        onTerminer={terminer} onReporter={reporter}
+                                        onRepondre={repondre} />
                   )}
-                </AttentionPeek>
+                </LigneNotification>
               ))}
             </section>
           ))}

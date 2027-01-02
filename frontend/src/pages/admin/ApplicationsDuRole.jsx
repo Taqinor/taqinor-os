@@ -61,7 +61,7 @@ export default function ApplicationsDuRole({ permissions, setPermissions }) {
           Toutes les applications
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[13px] text-muted-foreground">
         {appsRestreintes
           ? `Ce rôle n'ouvre que ${nbAppsVisibles} application(s) : les autres disparaissent de son menu d'accueil, de sa navigation et de son lanceur.`
           : 'Aucune restriction : ce rôle voit toutes les applications installées pour la société, y compris celles activées plus tard.'}

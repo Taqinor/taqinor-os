@@ -10,7 +10,7 @@ import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { frenchError } from '../../lib/frenchError'
 import CeQuePeutFaire from './CeQuePeutFaire'
 import EcartDeDroits from './EcartDeDroits'
-import { derniereConnexion, heureDuBlocage } from './etatCompte'
+import { derniereConnexion, heureDuBlocage, sorteExterne } from './etatCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
 import {
   isAdminRole, motDePasseReserve, nomDe, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE,
@@ -60,6 +60,7 @@ export default function FichePersonne({
     password: '',
     password2: '',
   })
+  const externe = sorteExterne(compte) // client, fournisseur ou partenaire : ni rôle de l'équipe, ni fonction, ni responsable
   const [voirDroits, setVoirDroits] = useState(false)
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState(null)
@@ -96,7 +97,7 @@ export default function FichePersonne({
     try {
       const { password, password2: _confirmation, ...champs } = form
       if (postes.length > 0) delete champs.poste // le serveur recopie l'intitulé de la fonction
-      await api.patch(`/users/${compte.id}/`, {
+      const corps = {
         ...champs,
         first_name: champs.first_name.trim(),
         last_name: champs.last_name.trim(),
@@ -104,7 +105,9 @@ export default function FichePersonne({
         acces_jusquau: champs.acces_jusquau || null,
         fonction: champs.fonction ? Number(champs.fonction) : null,
         supervisor: champs.supervisor ? Number(champs.supervisor) : null,
-      })
+      }
+      if (externe) for (const champ of ['role', 'motif_role', 'fonction', 'poste', 'supervisor']) delete corps[champ]
+      await api.patch(`/users/${compte.id}/`, corps)
       // TR-30 — le mot de passe en dernier : si le reste est refusé, il n'a pas
       // changé. ASEC3 : toujours par l'action dédiée, jamais dans le PATCH.
       if (password) {
@@ -144,7 +147,7 @@ export default function FichePersonne({
 
   return (
     <ResponsiveDialog open onOpenChange={(o) => { if (!o) onFermer() }}
-      title={`Employé — ${nomDe(compte)}`} className="max-w-xl">
+      title={`${externe ? `Accès ${externe.toLowerCase()}` : 'Employé'} — ${nomDe(compte)}`} className="max-w-xl">
       <Form onSubmit={enregistrer} className="gap-5">
         <div className="flex items-center gap-4">
           <Avatar name={nomDe(compte)} src={compte.avatar_url} size={64} />
@@ -154,7 +157,7 @@ export default function FichePersonne({
               <p className="text-sm font-medium text-foreground">
                 {photo ? 'Envoi…' : (compte.avatar_url ? 'Remplacer la photo' : 'Ajouter une photo')}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG ou WebP — max 2 Mo</p>
+              <p className="mt-1 text-[13px] text-muted-foreground">PNG, JPEG ou WebP — max 2 Mo</p>
             </FileUpload>
           </div>
         </div>
@@ -167,13 +170,13 @@ export default function FichePersonne({
           )}
           <p className="text-muted-foreground">
             Dernière connexion : {derniereConnexion(compte).texte}.
-            {compte.totp_enabled != null && ` Double vérification : ${compte.totp_enabled ? 'oui' : 'non'}.`}
+            {compte.totp_enabled != null && ` Double vérification : ${compte.totp_enabled ? 'active' : 'absente'}.`}
           </p>
           <div className="flex flex-wrap gap-2">
             {gestes.map((g) => (
               <Button key={g.id} type="button" size="sm" variant="outline" onClick={g.onClick}><g.icon /> {g.label}</Button>
             ))}
-            <Button type="button" size="sm" variant="outline" onClick={() => setVoirDroits(true)}>Ce que cette personne peut faire</Button>
+            {!externe && <Button type="button" size="sm" variant="outline" onClick={() => setVoirDroits(true)}>Ce que cette personne peut faire</Button>}
           </div>
         </div>
 
@@ -196,6 +199,13 @@ export default function FichePersonne({
           <FormField label="Téléphone" htmlFor="edit-phone">
             <Input id="edit-phone" type="tel" value={form.phone_number} onChange={(e) => poser({ phone_number: e.target.value })} />
           </FormField>
+          {externe && (
+            <p className="text-sm text-muted-foreground sm:col-span-2">
+              Cette personne n&apos;est pas de l&apos;équipe : elle ouvre seulement son espace {externe.toLowerCase()}.
+              Aucun rôle de l&apos;équipe ne se donne ici ; pour un collègue, créez un autre compte.
+            </p>
+          )}
+          {!externe && <>
           {/* TR-32 — un seul champ : le texte libre ne sert que si la société n'a défini aucune fonction. */}
           {postes.length === 0 ? (
             <FormField label="Fonction" htmlFor="edit-poste">
@@ -231,6 +241,7 @@ export default function FichePersonne({
             choix={comptes.filter((u) => u.id !== compte.id && !isPortalUser(u)
               && (u.is_active || u.id === compte.supervisor)).map((u) => [u.id, nomDe(u)])}
             onChange={(v) => poser({ supervisor: v })} />
+          </>}
         </FormSection>
 
         {roleChange && (
@@ -247,7 +258,7 @@ export default function FichePersonne({
           </div>
         )}
 
-        {autrePersonne(compte, form) && (
+        {!externe && autrePersonne(compte, form) && (
           <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-foreground">
             <span className="min-w-[14rem] flex-1">
               Une autre personne ? Ce compte garde tout ce que {nomDe(compte)} a fait. Invitez plutôt la nouvelle
@@ -258,7 +269,7 @@ export default function FichePersonne({
         )}
 
         {compte.is_protected && (
-          <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
+          <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-[13px] text-warning">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             <span>
               Propriétaire protégé : ce compte doit toujours conserver un rôle administrateur. Le rôle ne peut pas être
@@ -283,7 +294,7 @@ export default function FichePersonne({
         </FormField>
 
         <div className="rounded-lg border border-border bg-muted/30 p-3">
-          <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <p className="flex items-start gap-2 text-[13px] text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             <span>
               Mot de passe : on ne peut pas afficher l&apos;ancien (il est chiffré). Laissez vide pour ne pas le changer,

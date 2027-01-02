@@ -238,8 +238,6 @@ const coreApi = {
     registreTraitements: {
       list: (params) => api.get('/core/registre-traitements/', { params }),
       create: (data) => api.post('/core/registre-traitements/', data),
-      update: (id, data) => api.patch(`/core/registre-traitements/${id}/`, data),
-      remove: (id) => api.delete(`/core/registre-traitements/${id}/`),
       exportCsv: () =>
         api.get('/core/registre-traitements/export-csv/', { responseType: 'blob' }),
     },

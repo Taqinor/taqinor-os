@@ -27,6 +27,11 @@ from .models import (
 from .types_evenements import EventType
 
 
+def nom_de(compte):
+    """« Nadia Lahlou » ; l'identifiant à défaut, vide sans compte."""
+    return (compte.get_full_name() or compte.username) if compte else ''
+
+
 class NotificationSerializer(serializers.ModelSerializer):
     event_label = serializers.CharField(
         source='get_event_type_display', read_only=True)
@@ -39,8 +44,7 @@ class NotificationSerializer(serializers.ModelSerializer):
     is_action = serializers.SerializerMethodField()
     # VX212(a) — « pourquoi je reçois ça » : raison courte + libellé FR,
     # vide si non classée (comportement historique).
-    reason_label = serializers.CharField(
-        source='get_reason_display', read_only=True, default='')
+    reason_label = serializers.SerializerMethodField()
     # NT-08/NT-09 — la page qui s'ouvre vraiment (``liens.lien_a_ouvrir``).
     link = serializers.SerializerMethodField()
     # ENF8 — ``reason`` vaut '' quand non classée : pas une valeur d'énum.
@@ -70,6 +74,11 @@ class NotificationSerializer(serializers.ModelSerializer):
         ]
 
     @extend_schema_field(OpenApiTypes.STR)
+    def get_reason_label(self, obj):
+        from .gabarit import raison_de
+        return raison_de(obj.event_type, obj.reason)
+
+    @extend_schema_field(OpenApiTypes.STR)
     def get_body(self, obj):
         if obj.event_type != EventType.SECURITY_ALERT:
             return obj.body
@@ -78,8 +87,7 @@ class NotificationSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_auteur_nom(self, obj):
-        return obj.auteur.get_full_name() or obj.auteur.username \
-            if obj.auteur_id else ''
+        return nom_de(obj.auteur)
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_link(self, obj):
@@ -256,6 +264,7 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         source='get_cible_type_display', read_only=True)
     auteur_username = serializers.CharField(
         source='auteur.username', read_only=True, default='')
+    auteur_nom = serializers.SerializerMethodField()
     is_expiree = serializers.SerializerMethodField()
     lus_count = serializers.SerializerMethodField()
     # NT-52 — MON accusé de lecture, le même après rechargement.
@@ -274,7 +283,7 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         model = Annonce
         # company + auteur posés côté serveur — jamais acceptés du corps.
         fields = [
-            'id', 'titre', 'corps', 'auteur', 'auteur_username',
+            'id', 'titre', 'corps', 'auteur', 'auteur_username', 'auteur_nom',
             'cible_type', 'cible_type_label', 'cible_role',
             'cible_roles', 'cible_personnes', 'lu_par_moi',
             'cible_departement_nom', 'date_publication', 'date_expiration',
@@ -287,6 +296,10 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             'date_publication_effective', 'is_expiree', 'lus_count',
             'created_at', 'updated_at',
         ]
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_auteur_nom(self, obj):
+        return nom_de(obj.auteur)
 
     @extend_schema_field(OpenApiTypes.BOOL)
     def get_is_expiree(self, obj):

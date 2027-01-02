@@ -100,6 +100,8 @@ def remove_role_from_user(user, role_id, acteur=None) -> bool:
         return False
     if not role_id or str(user.role_id) != str(role_id):
         return False
+    if user.est_externe:
+        return False  # « Utilisateur » est un rôle de l'équipe : on ferme l'accès, on ne le change pas
     role = role_utilisateur(user.company)
     refus = refus_retrait_directeur(acteur, user, role)
     if refus:

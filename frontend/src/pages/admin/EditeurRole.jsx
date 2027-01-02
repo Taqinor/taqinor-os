@@ -167,7 +167,8 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
         <ApplicationsDuRole permissions={permissions} setPermissions={setPermissions} />
         <RoleVoisin voisin={voisin} />
         {erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>}
-        <FormActions>
+        {/* Collée au vrai bas de la zone qui défile : sans cela, la liste passait aussi dessous. */}
+        <FormActions className="-bottom-8 max-sm:flex-row-reverse max-sm:[&>[type=submit]]:flex-1 max-md:bottom-[calc(-64px-max(0.9rem,env(safe-area-inset-bottom)))]">
           <Button type="button" variant="ghost" onClick={onFermer}>Annuler</Button>
           <Button type="submit" loading={saving}>{role ? 'Enregistrer' : 'Créer le rôle'}</Button>
         </FormActions>

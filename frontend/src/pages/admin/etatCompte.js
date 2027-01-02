@@ -1,5 +1,12 @@
 /* Ce que la liste des comptes dit de chacun, sans ouvrir de fiche (TR-28, TR-36). */
 import { formatDate } from '../../lib/format'
+import { quandEnMots } from '../../features/auth/quandEnMots'
+import { PORTEE_CLIENT, PORTEE_FOURNISSEUR, PORTEE_PARTENAIRE, porteeDe } from '../../features/portail/portalScope'
+
+const SORTES_EXTERNES = { [PORTEE_CLIENT]: 'Client', [PORTEE_FOURNISSEUR]: 'Fournisseur', [PORTEE_PARTENAIRE]: 'Partenaire' }
+
+/** « Client », « Fournisseur », « Partenaire », ou `undefined` pour une personne de l'équipe. */
+export const sorteExterne = (compte) => SORTES_EXTERNES[porteeDe(compte)]
 
 /** Au-delà, un compte actif sans connexion se signale. */
 export const JOURS_SANS_CONNEXION = 90
@@ -18,7 +25,7 @@ export const heureDuBlocage = (fin, maintenant = new Date()) => {
 export const derniereConnexion = (compte, maintenant = Date.now()) => {
   if (!compte.last_login) return { texte: 'Jamais connecté', alerte: compte.is_active && !compte.invitation }
   const jours = Math.floor((maintenant - new Date(compte.last_login).getTime()) / JOUR)
-  const date = formatDate(compte.last_login)
+  const date = quandEnMots(compte.last_login, maintenant)
   if (jours < JOURS_SANS_CONNEXION) return { texte: date, alerte: false }
   return { texte: `${date}, il y a ${jours} jours`, alerte: compte.is_active }
 }
@@ -36,10 +43,20 @@ export const etatDuCompte = (compte) => {
   return { label: 'Actif', tone: 'success' }
 }
 
-/** TR-33 — « 11 utilisateurs, 1 inactif » : les actifs d'abord, les inactifs à part. */
+/** TR-33 — « 1 personne : Salma », « 11 personnes, dont 1 inactive ». */
 export const compteDesPorteurs = (role) => {
-  const inactifs = (role.users ?? []).filter((u) => u.actif === false).length
-  const actifs = role.users_count - inactifs
-  const base = `${actifs} utilisateur${actifs > 1 ? 's' : ''}`
-  return inactifs ? `${base}, ${inactifs} inactif${inactifs > 1 ? 's' : ''}` : base
+  const personnes = role.users ?? []
+  const n = role.users_count
+  const inactifs = personnes.filter((u) => u.actif === false).length
+  const base = `${n} personne${n > 1 ? 's' : ''}`
+  if (inactifs) return `${base}, dont ${inactifs} inactive${inactifs > 1 ? 's' : ''}`
+  return n <= 3 && personnes.length === n ? `${base} : ${personnes.map((u) => u.nom ?? u.username).join(', ')}` : base
+}
+
+/** Le pied de la liste : « 7 personnes, dont 1 invitée et 2 inactives. » */
+export const compteDesPersonnes = (comptes) => {
+  const invitees = comptes.filter((c) => c.is_active && c.invitation).length
+  const inactives = comptes.filter((c) => !c.is_active).length
+  const parts = [[invitees, 'invitée'], [inactives, 'inactive']].filter(([n]) => n).map(([n, mot]) => `${n} ${mot}${n > 1 ? 's' : ''}`)
+  return `${comptes.length} personne${comptes.length > 1 ? 's' : ''}${parts.length ? `, dont ${parts.join(' et ')}` : ''}.`
 }

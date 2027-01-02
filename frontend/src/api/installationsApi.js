@@ -881,7 +881,7 @@ const installationsApi = {
     api.post(`/public/installations/intervention/${token}/date-de-pose/`, corps, { suppressErrorToast: true }),
   // PT-35 — panne signalée par le client (FormData : description, photo facultative).
   signalerPannePublique: (token, corps) =>
-    api.post(`/public/installations/intervention/${token}/panne/`, corps, ENVOI_FICHIER),
+    api.post(`/public/installations/intervention/${token}/panne/`, corps, { suppressErrorToast: true, timeout: ENVOI_FICHIER.timeout }),
   // PT-18 — lien de suivi mort : demander un nouveau lien ; rien n'est saisi ni envoyé
   // d'autre que le jeton, et la réponse est la même que le dossier soit reconnu ou non.
   demanderNouveauLienPublic: (token) =>

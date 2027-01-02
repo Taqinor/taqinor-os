@@ -320,6 +320,8 @@ SURFACE_PUBLIQUE = (
     # R28-1 — la relance du lead remise en file (lue par calepinage, services/simulation_auto.py).
     "remettre_la_relance_en_file",
     "renouveler_devis",
+    "repondre_devis_client",
+    "reponse_devis_deja_recue",
     "request_esign_otp",
     "request_otp_lecture",
     "reserver_stock_devis_facture",

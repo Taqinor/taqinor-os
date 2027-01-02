@@ -157,15 +157,20 @@ CODE_DERNIER_DIRECTEUR = 'dernier_directeur'
 
 
 def directeurs_actifs(company_id):
-    """Les comptes ACTIFS de cette société qui comptent pour un Directeur : la
-    règle de ``core.passe_outre.est_directeur``, écrite en requête."""
+    """Les comptes ACTIFS de cette société sur qui compter comme Directeur : la
+    règle de ``core.passe_outre.est_directeur``, écrite en requête, donc jamais
+    un compte client, fournisseur ou partenaire. Ni un accès terminé ou qui a
+    une fin (TR-76, comme ``est_dernier_proprietaire``) : le jour venu, il ne
+    resterait personne."""
     from django.contrib.auth import get_user_model
     from django.db.models import Q
     from core.passe_outre import CODE_DROIT
-    return get_user_model().objects.filter(
-        Q(role__permissions__contains=[CODE_DROIT])
-        | Q(role__isnull=True, role_legacy=ROLE_ADMIN) | Q(is_superuser=True),
-        is_active=True, company_id=company_id)
+    User = get_user_model()
+    return User.objects.filter(
+        Q(is_superuser=True) | Q(portee=User.PORTEE_INTERNE) & (
+            Q(role__permissions__contains=[CODE_DROIT])
+            | Q(role__isnull=True, role_legacy=ROLE_ADMIN)),
+        is_active=True, acces_jusquau__isnull=True, company_id=company_id)
 
 
 def _reste_un_directeur(cible):
@@ -188,13 +193,15 @@ def _lever_dernier_directeur():
 def sans_le_dernier_directeur(company_id, comptes):
     """D-CHL5-95 — ``(comptes à désactiver, compte gardé ou None)`` : quand la
     liste emporterait tous les Directeurs actifs de la société, celui qui s'est
-    connecté le plus récemment (``derniere_activite``) reste."""
+    connecté le plus récemment (``derniere_activite``) reste, d'abord parmi
+    ceux dont l'accès n'a pas de fin."""
     from core.passe_outre import est_directeur
     directeurs = [c for c in comptes if est_directeur(c)]
     if not directeurs or directeurs_actifs(company_id).exclude(
             pk__in=[c.pk for c in directeurs]).exists():
         return comptes, None
     garde = max(directeurs, key=lambda c: (
+        c.acces_jusquau is None,
         c.derniere_activite is not None, c.derniere_activite, -c.pk))
     return [c for c in comptes if c.pk != garde.pk], garde
 

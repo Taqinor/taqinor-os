@@ -531,6 +531,26 @@ class GestesUrgentsTests(TestCase):
         self.chef.refresh_from_db()
         self.assertTrue(self.chef.totp_enabled)
 
+    def test_un_administrateur_debloque_un_directeur_sans_prendre_son_compte(self):
+        """Comportement actuel, pas une règle du fondateur : il débloque, mais ne
+        déconnecte pas, ne touche ni au code à 6 chiffres ni au mot de passe."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.roles.permissions_registre import ADMIN_PERMISSIONS
+        api = self._api(self._compte('tr36_admin', ADMIN_PERMISSIONS, nom='Administrateur'))
+        User.objects.filter(pk=self.directeur.pk).update(
+            locked_until=timezone.now() + timedelta(hours=2))
+        empreinte = self.directeur.password
+        rep = self._geste(self.directeur, 'debloquer', api)
+        self.assertEqual((rep.status_code, rep.data['bloque_jusqua']), (200, None))
+        for geste in ('fermer-appareils', 'retirer-double-verification', 'reinitialiser-mot-de-passe'):
+            with self.subTest(geste=geste):
+                rep = api.post(f'{self.URL}{self.directeur.pk}/{geste}/',
+                               {'password': self.MDP}, format='json')
+                self.assertEqual((rep.status_code, rep.json().get('code')), (403, 'role_directeur'))
+        self.directeur.refresh_from_db()
+        self.assertEqual((self.directeur.locked_until, self.directeur.password), (None, empreinte))
+
     def test_gardes_des_gestes_urgents(self):
         autre = Company.objects.create(nom='TR36 B', slug='tr36-b')
         dehors = self._compte('tr36_dehors', ['crm_voir'], company=autre)

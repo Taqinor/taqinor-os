@@ -37,6 +37,10 @@ _ALLOWED_AUDIO = {
 }
 
 
+# Photos d'iPhone et de certains Android : reconnues pour dire quoi faire.
+_MARQUES_HEIC = (b'heic', b'heix', b'hevc', b'heim', b'heis', b'mif1', b'msf1')
+
+
 def _detect(header: bytes, table=None):
     for mime, (ext, test) in (table or _ALLOWED).items():
         if test(header):
@@ -83,6 +87,9 @@ def store_attachment(file, *, audio=False, company=None):
         if audio:
             return None, ('Format audio non supporté '
                           '(WebM, Ogg, MP4/M4A, WAV ou MP3 uniquement).')
+        if header[4:8] == b'ftyp' and header[8:12] in _MARQUES_HEIC:
+            return None, ('Photo au format HEIC, que l’ERP ne lit pas : '
+                          'envoyez-la en JPEG.')
         return None, 'Format non supporté (PDF, PNG, JPEG ou WebP uniquement).'
 
     cid = _company_id(company)

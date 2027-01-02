@@ -114,7 +114,7 @@ def _heure_gardee(t, jour, moment, maintenant, aujourdhui):
     return heure
 
 
-def etat_minimal(tache):
+def _etat_minimal(tache):
     """État courant MINIMAL servi dans le 409 (sans titre ni notes) ; la vue le remplace par la
     forme TACHE complète (`exc.tache` porte l'instance relue)."""
     def iso(v):
@@ -131,7 +131,7 @@ def phrase_close(t):
 
 
 def _conflit(t, code, message):
-    exc = ConflitVersion({'detail': message, 'code': code, CHAMP_VERSION: t.lock_version, 'actuel': etat_minimal(t)})
+    exc = ConflitVersion({'detail': message, 'code': code, CHAMP_VERSION: t.lock_version, 'actuel': _etat_minimal(t)})
     exc.tache = t
     return exc
 
@@ -296,7 +296,8 @@ def planifier(tache, *, acteur, jour_prevu, moment='', heure_debut=NON_DONNEE, q
         _ecrire(t, jour, moment, heure, quelque_jour, maintenant, report)
         ops = [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()
                if getattr(t, champ) != valeur]
-        ops_rappels = recalculer_ancres(t)  # rappels ancrés sur le jour prévu (TCH35)
+        # rappels ancrés sur le jour prévu (TCH35)
+        ops_rappels = recalculer_ancres(t, ancienne_heure=avant['heure_debut'])
         ops += ops_rappels + taire_insistances(t, avant['jour_prevu'])
         _suivre_les_lignes_du_plan(t, avant['jour_prevu'], ops)
         geste = None

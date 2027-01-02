@@ -392,6 +392,18 @@ class MotDePasseOublieTests(TestCase):
         self._demander()
         self.assertNotIn(self._jeton(), str(LienMotDePasse.objects.values().get()))
 
+    def test_l_ancienne_version_cree_encore_un_lien_pendant_un_deploiement(self):
+        """La base remplit seule les colonnes ajoutées par la migration 0038 :
+        l'ancienne version écrit un lien sans les connaître."""
+        from django.db import connection
+        with connection.cursor() as cur:
+            table = LienMotDePasse._meta.db_table  # nom de table du modèle, jamais une saisie
+            cur.execute(
+                f'INSERT INTO {table} (company_id, user_id, token_hash, cree_le, expire_le) '  # nosec B608
+                'VALUES (%s, %s, %s, now(), now())', [self.salma.company_id, self.salma.pk, 'x' * 64])
+        lien = LienMotDePasse.objects.get(token_hash='x' * 64)
+        self.assertEqual((lien.nature, lien.adresse, lien.role_id), (LienMotDePasse.OUBLI, '', None))
+
     def test_sans_envoi_configure_aucun_lien_en_production(self):
         with override_settings(ANYMAIL={}), \
                 self.assertLogs('authentication.lien_mot_de_passe', 'ERROR') as journal:

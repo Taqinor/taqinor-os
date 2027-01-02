@@ -37,6 +37,7 @@ from rest_framework import authentication, exceptions
 
 from apps.taches.choix import UsageJeton
 from apps.taches.models.presence import JetonAcces
+from authentication.selectors import peut_se_connecter
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ def revoquer_jeton(jeton):
 
 def _compte_interne_actif(user):
     interne = getattr(type(user), 'PORTEE_INTERNE', 'interne')
-    return bool(user.is_active) and getattr(user, 'portee', interne) == interne
+    return peut_se_connecter(user) and getattr(user, 'portee', interne) == interne
 
 
 def _poser_societe(user, ligne):

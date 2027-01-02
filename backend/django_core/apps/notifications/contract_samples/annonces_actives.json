@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/notifications/annonces/",
-  "pourquoi": "Annonces internes (XKB5/XKB6) servies a l'ecran DESTINATAIRE `/annonces` (WIR177, frontend/src/features/notifications/AnnoncesPage.jsx). L'ecran appelle `getAnnonces({ active: 1 })` : `AnnonceViewSet.get_queryset` restreint alors aux annonces PUBLIEES, non expirees et adressees a la personne connectee (NT-52). Enveloppe paginee standard `count/next/previous/results` (core.pagination.StandardPagination, PAGE_SIZE=50) ; chaque element est un `AnnonceSerializer` complet. L'ecran lit `id`, `titre`, `corps`, `auteur_username`, `epinglee`, `lecture_obligatoire` et `date_publication_effective` (repli `created_at`) ; `lecture_obligatoire` decide seul de l'affichage du bouton « J'ai lu et compris » (POST .../accuser-lecture/, idempotent). `lu_par_moi` dit si la personne connectee a deja confirme (NT-52) : la confirmation tient apres rechargement.",
+  "pourquoi": "Annonces internes (XKB5/XKB6) servies a l'ecran DESTINATAIRE `/annonces` (WIR177, frontend/src/features/notifications/AnnoncesPage.jsx). L'ecran appelle `getAnnonces({ active: 1 })` : `AnnonceViewSet.get_queryset` restreint alors aux annonces PUBLIEES, non expirees et adressees a la personne connectee (NT-52). Enveloppe paginee standard `count/next/previous/results` (core.pagination.StandardPagination, PAGE_SIZE=50) ; chaque element est un `AnnonceSerializer` complet. L'ecran lit `id`, `titre`, `corps`, `auteur_nom`, `epinglee`, `lecture_obligatoire` et `date_publication_effective` (repli `created_at`) ; `lecture_obligatoire` decide seul de l'affichage du bouton « J'ai lu et compris » (POST .../accuser-lecture/, idempotent). `lu_par_moi` dit si la personne connectee a deja confirme (NT-52) : la confirmation tient apres rechargement.",
   "exemple": {
     "count": 2,
     "next": null,
@@ -12,6 +12,7 @@
         "corps": "Les bureaux sont fermés du 1er au 15 août.",
         "auteur": 3,
         "auteur_username": "reda",
+        "auteur_nom": "Nadia Lahlou",
         "cible_type": "tous",
         "cible_type_label": "Toute la société",
         "cible_role": "",
@@ -36,6 +37,7 @@
         "corps": "À appliquer dès lundi sur tous les chantiers.",
         "auteur": 3,
         "auteur_username": "reda",
+        "auteur_nom": "Nadia Lahlou",
         "cible_type": "tous",
         "cible_type_label": "Toute la société",
         "cible_role": "",

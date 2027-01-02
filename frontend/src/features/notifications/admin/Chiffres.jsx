@@ -58,7 +58,7 @@ export default function Chiffres() {
               ))}
             </ul>
             {(tout || tries.length > lignes.length) && (
-              <Button variant="ghost" className="mt-2 min-h-11" onClick={() => setTout(!tout)}>
+              <Button variant="ghost" className="mt-2 min-h-11 px-0 text-info" onClick={() => setTout(!tout)}>
                 {tout ? 'Seulement les plus envoyées' : `Voir les ${tries.length} types`}
               </Button>
             )}

@@ -29,7 +29,7 @@ export default function useListe({ vue, nonLues, recherche }) {
     vue, page_size: PAR_PAGE,
     ...(nonLues && { unread: 1 }), ...(recherche && { search: recherche }),
     ...(avant && { avant }),
-  }).then((r) => ({ lues: r.data?.results ?? [], reste: Boolean(r.data?.next) })),
+  }, { suppressErrorToast: !avant }).then((r) => ({ lues: r.data?.results ?? [], reste: Boolean(r.data?.next) })),
   [vue, nonLues, recherche])
 
   const charger = useCallback(() => {

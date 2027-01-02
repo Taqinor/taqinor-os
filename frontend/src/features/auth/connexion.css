@@ -37,7 +37,7 @@
   font-size: 20px; font-weight: 700;
 }
 .cnx-tuile--initiale { background: var(--login-azur); color: white; }
-.cnx-tuile--grande { width: 60px; height: 60px; border-radius: 18px; }
+.cnx-tuile--grande { width: 60px; height: 60px; margin-top: 20px; border-radius: 18px; }
 .cnx-nom { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
 .cnx h1 {
   margin: 36px 0 0; font-family: var(--font-display);

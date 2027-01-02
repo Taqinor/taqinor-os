@@ -98,6 +98,19 @@ class DormantAccountsTests(TestCase):
         self.assertFalse(ancien.is_active)
         self.assertTrue(recent.is_active)
 
+    def test_command_garde_un_directeur_qui_peut_encore_entrer(self):
+        """Le plus récemment connecté a un accès terminé : l'autre reste."""
+        CompanyProfile.objects.create(company=self.company, dormant_days=90)
+        vrai = UserFactory(company=self.company, username='dir_vrai', role_legacy='admin')
+        termine = UserFactory(company=self.company, username='dir_termine', role_legacy='admin',
+                              acces_jusquau=timezone.localdate() - timedelta(days=1))
+        self._session(vrai, 300)
+        self._session(termine, 120)
+        call_command('desactiver_comptes_dormants', '--company', str(self.company.id))
+        vrai.refresh_from_db()
+        termine.refresh_from_db()
+        self.assertEqual((vrai.is_active, termine.is_active), (True, False))
+
     def test_command_zero_threshold_noop(self):
         CompanyProfile.objects.create(company=self.company, dormant_days=0)
         u = UserFactory(company=self.company, username='keep')

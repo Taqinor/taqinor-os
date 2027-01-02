@@ -56,7 +56,7 @@ describe('TCH76 — ordre vertical et contenu des sections', () => {
     expect(reperes[0]).toBe('Essentiel')
     expect(reperes.slice(1, 3).every((t) => t.endsWith('Toute la journée'))).toBe(true)
     expect(reperes.slice(3)).toEqual([
-      'Prévu', 'Ce soir', "Proposé pour aujourd'hui", 'À revoir1', 'En attente1· Bloquées 1', 'Faites1', "Ailleurs dans l'ERP",
+      'Prévu', 'Ce soir', "Proposé pour aujourd'hui", 'À revoir1', 'En attente1· 1 à relancer · Bloquées 1', 'Faites1', "Ailleurs dans l'ERP",
     ])
   })
 
@@ -100,7 +100,9 @@ describe('TCH76 — ordre vertical et contenu des sections', () => {
   })
 
   it('les repliés se déplient au toucher et nomment leurs lignes', async () => {
-    servir(donnees())
+    const d = donnees()
+    d.en_attente[0].jour_prevu = '2026-11-20' // relance à venir : la section attend, repliée
+    servir(d)
     monter()
     await screen.findByText('Devis Settat')
     expect(screen.queryByText('Retour Lydec')).toBeNull()
@@ -432,6 +434,24 @@ describe('TCH76 — états : chargement, erreur, hors ligne, vide', () => {
     expect(container.querySelector('.bande-journee small')).toHaveTextContent('en retard, prévue le 14/11')
   })
 
+  it('le jour de la relance venu, « En attente » est ouverte et dit « à relancer »', async () => {
+    const d = donnees()
+    d.en_attente = [{ ...d.en_attente[0], titre: 'Facture du grossiste', statut: 'en_attente', en_attente_de: 'Karim', jour_prevu: d.jour }]
+    servir(d)
+    monter()
+    expect(await screen.findByRole('button', { name: /En attente.*1 à relancer/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('relancer Karim')).toBeInTheDocument()
+  })
+
+  it('« Faites » compte aussi les activités closes dans l\'ERP et dit où elles sont', async () => {
+    const d = donnees()
+    d.progression.detail.activites_closes = 1
+    servir(d)
+    monter()
+    await userEvent.click(await screen.findByRole('button', { name: /^Faites\s*2$/ }))
+    expect(screen.getByText(/1 activité faite dans/)).toBeInTheDocument()
+  })
+
   it('une tâche en attente dont l\'échéance est là le dit sur la section repliée', async () => {
     const d = donnees()
     d.en_attente = [{ ...d.en_attente[0], echeance: d.jour }]
@@ -493,14 +513,14 @@ describe('TCH76 — gestes optimistes', () => {
     const { jour } = donnees()
     fireEvent.change(within(feuille).getByLabelText('Quand relancer ?'), { target: { value: jour } })
     await userEvent.click(within(feuille).getByRole('button', { name: 'En attente' }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/attendre/', { en_attente_de: 'Lydec', relancer_le: jour, lock_version: 1 }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/attendre/', { en_attente_de: 'Lydec', relancer_le: jour, lock_version: 1 }, { erreurSousLeChamp: true }))
     const prevu = () => [...document.querySelectorAll('.section')].find((s) => s.textContent.startsWith('Prévu'))
     expect(prevu().querySelector('[data-ligne="tache:42"]')).toBeNull()
     expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('En attente de : Lydec')
     // R2-013 — la ligne PASSE dans « En attente » (compteur compris), sans relire la journée
     const enAttente = screen.getByRole('button', { name: /^En attente/ })
     expect(within(enAttente).getByText('2')).toBeInTheDocument()
-    await userEvent.click(enAttente)
+    expect(enAttente).toHaveAttribute('aria-expanded', 'true') // une relance est à faire : déjà ouverte
     expect(within(document.querySelector('.replies')).getByText('Timbres')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/gestes/88/annuler/', {}))
