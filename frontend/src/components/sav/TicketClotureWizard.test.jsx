@@ -133,6 +133,10 @@ describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
     await waitFor(() => expect(savApi.updateTicket).toHaveBeenCalledWith(9, {
       cause: 1, remede: 7, canal_resolution: 'a_distance',
     }))
+    // Le lieu est dit au serveur AVANT la clôture : il décide du déplacement à facturer.
+    expect(savApi.updateTicket.mock.calls[0]).toEqual([9, { canal_resolution: 'a_distance' }])
+    expect(savApi.updateTicket.mock.invocationCallOrder[0])
+      .toBeLessThan(savApi.cloturerTicket.mock.invocationCallOrder[0])
   })
 
   it('déclenche l\'enquête, affiche le lien client et le remet à la fiche', async () => {

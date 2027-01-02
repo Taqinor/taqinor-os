@@ -34,6 +34,8 @@ from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.sav.dateutils import add_months
 from apps.sav.models import ContratMaintenance, PieceConsommee, Ticket
+from apps.sav.tests_asav2_decision_facturation import (
+    A_PAYER, trancher)
 from apps.stock.models import Produit
 
 User = get_user_model()
@@ -111,6 +113,7 @@ class AUD502ExpirationContratMaintenanceTest(TestCase):
         ticket = self._ticket('SAV-AUD502-2')
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket, produit=self.piece, quantite=1)
+        trancher(ticket, **A_PAYER)
         resp = auth(self.admin).post(
             f'/api/django/sav/tickets/{ticket.pk}/facturer/')
         self.assertEqual(resp.status_code, 201, resp.data)

@@ -28,13 +28,14 @@ A_DISTANCE = Ticket.CanalResolution.A_DISTANCE
 
 def canal_de_la_transition(ticket, avant, cible, impose=None):
     """YSERV12 — pose le canal de résolution au passage à « Résolu » (jamais
-    écrasé), le vide à la réouverture. Un ticket rouvert n'est compté « à
-    distance » que si on le dit. Rend les champs à enregistrer."""
+    écrasé), le vide à la réouverture. « À distance » ne se devine pas : sans
+    visite terminée ni choix dit, le canal reste vide (il décide de ce que le
+    client lit et paie). Rend les champs à enregistrer."""
     if cible == Ticket.Statut.RESOLU and avant.statut != cible:
         if not ticket.canal_resolution:
             propose = impose or avant.canal_resolution_propose()
-            if impose or not (avant.reopen_count and propose == A_DISTANCE):
-                ticket.canal_resolution = propose
+            ticket.canal_resolution = (
+                propose if impose or propose != A_DISTANCE else None)
     elif (avant.statut not in Ticket.OPEN_STATUTS
           and ticket.statut in Ticket.OPEN_STATUTS):
         ticket.canal_resolution = None

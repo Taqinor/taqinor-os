@@ -144,8 +144,8 @@ def _sans_objet(ticket, cas, ancienne):
         return True  # résolu / clôturé : plus de demande ni de rendez-vous
     if cas == 'rouverte':
         return not ticket.reopen_count
-    if cas == 'recue':
-        return False
+    if cas == 'recue':  # visite préventive : le client n'a rien demandé
+        return ticket.type == Ticket.Type.PREVENTIF
     jour = ticket.date_tournee
     if jour is None or jour < timezone.localdate():
         return True

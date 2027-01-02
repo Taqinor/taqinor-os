@@ -82,8 +82,19 @@ class YSERV12CanalResolutionTest(TestCase):
             f'/api/django/sav/tickets/{ticket.pk}/resoudre/', {}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
         ticket.refresh_from_db()
+        # Ni visite terminée ni choix dit : « à distance » n'est pas deviné
+        # (ce canal décide de ce que le client lit et paie).
+        self.assertIsNone(ticket.canal_resolution)
+        ticket = self._ticket('SAV-YSERV12-3B')
+        Intervention.objects.create(
+            company=self.company, installation=self.inst, ticket=ticket,
+            type_intervention=Intervention.Type.DEPANNAGE,
+            statut=Intervention.Statut.TERMINEE, created_by=self.admin)
+        api.post(f'/api/django/sav/tickets/{ticket.pk}/resoudre/', {},
+                 format='json')
+        ticket.refresh_from_db()
         self.assertEqual(
-            ticket.canal_resolution, Ticket.CanalResolution.A_DISTANCE)
+            ticket.canal_resolution, Ticket.CanalResolution.SUR_SITE)
 
     def test_jamais_ecrase_si_pose_explicitement(self):
         ticket = self._ticket('SAV-YSERV12-4')
@@ -173,6 +184,19 @@ class D21RegleADistanceTest(TestCase):
             [(e['cle'], e['etat']) for e in resp.data['etapes']],
             [('recue', 'fait'), ('prise_en_charge', 'fait'),
              ('resolu', 'fait')])
+
+    def test_page_publique_garde_la_visite_reelle(self):
+        """Un ancien ticket marqué « à distance » par défaut, mais visité."""
+        ticket = self._ticket('SAV-D21-11', statut=Ticket.Statut.RESOLU)
+        Ticket.objects.filter(pk=ticket.pk).update(
+            canal_resolution='a_distance')
+        Intervention.objects.create(
+            company=self.company, installation=self.inst, ticket=ticket,
+            type_intervention=Intervention.Type.DEPANNAGE,
+            statut=Intervention.Statut.SUR_SITE, created_by=self.admin)
+        url = f'/api/django/public/sav/ticket/{ticket.ensure_share_token()}/'
+        self.assertIn('intervention', [
+            e['cle'] for e in APIClient().get(url).data['etapes']])
 
     def test_second_envoi_ne_resout_pas_deux_fois(self):
         ticket = self._ticket('SAV-D21-2', statut=Ticket.Statut.NOUVEAU)

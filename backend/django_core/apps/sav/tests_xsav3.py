@@ -26,6 +26,8 @@ from apps.installations.models import (
     ConsommationLigne, Installation, Intervention, MaterielConsommation)
 from apps.sav.models import Ticket, PieceConsommee
 from apps.sav.pieces_ticket import lignes_devis_reparation
+from apps.sav.tests_asav2_decision_facturation import (
+    A_PAYER, OFFERT, trancher)
 from apps.ventes.models import Devis
 
 User = get_user_model()
@@ -75,6 +77,7 @@ class XSAV3CreerDevisTest(TestCase):
         self.assertEqual(Devis.objects.filter(company=self.company).count(), 0)
 
     def test_creer_devis_hors_garantie(self):
+        trancher(self.ticket, **A_PAYER)
         resp = self.api.post(
             f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/',
             {}, format='json')
@@ -93,6 +96,7 @@ class XSAV3CreerDevisTest(TestCase):
     def test_second_appel_rend_le_devis_existant(self):
         """ACNC33 — un second « Créer un devis » rend le devis déjà lié (200,
         même id), sans second brouillon ni nouveau numéro."""
+        trancher(self.ticket, **A_PAYER)
         url = f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/'
         premier = self.api.post(url, {}, format='json')
         self.assertEqual(premier.status_code, 201, premier.content)
@@ -106,6 +110,7 @@ class XSAV3CreerDevisTest(TestCase):
         self.assertEqual(self.ticket.devis_id_ext, premier.data['devis_id'])
 
     def test_prefill_lignes_depuis_pieces_prix_vente(self):
+        trancher(self.ticket, **A_PAYER)
         PieceConsommee.objects.create(
             company=self.company, ticket=self.ticket, produit=self.produit,
             quantite=Decimal('2'), created_by=self.user)
@@ -126,6 +131,7 @@ class XSAV3CreerDevisTest(TestCase):
     def test_devis_reprend_les_pieces_de_la_facture(self):
         """ACSV53 — pièces du ticket ET de la fiche d'intervention ; une pièce
         sans prix de vente reste visible à 0, « (prix à compléter) »."""
+        trancher(self.ticket, **A_PAYER)
         cable = Produit.objects.create(
             company=self.company, nom='Câble', sku='CAB-XSAV3',
             prix_achat=Decimal('7'), prix_vente=Decimal('0'))
@@ -169,11 +175,13 @@ class XSAV3CreerDevisTest(TestCase):
         self.assertEqual(
             self.ticket.sous_garantie_calcule, Ticket.SousGarantie.OUI)
 
+        trancher(self.ticket, **OFFERT)
         resp = self.api.post(
             f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/',
             {}, format='json')
         # ENF11 : refus d'état (ticket couvert) = 409, pas 400.
         self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertIn('Ticket couvert', resp.data['detail'])
         self.ticket.refresh_from_db()
         self.assertIsNone(self.ticket.devis_id_ext)
 
@@ -182,6 +190,7 @@ class XSAV3CreerDevisTest(TestCase):
         négatif) rend 400 ``{lignes: {0: {champ: [msg]}}}`` avant le domaine
         ventes : aucun devis, ``devis_id_ext`` vide ; client inconnu : 404 ;
         lignes valides : 201. Mutant : retirer le contrôle ⇒ échec."""
+        trancher(self.ticket, **A_PAYER)
         url = f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/'
         for champ, valeur in (('quantite', 'abc'), ('prix_unitaire', '-5')):
             ligne = {'produit_id': self.produit.pk, 'quantite': '1',
@@ -212,6 +221,7 @@ class XSAV3CreerDevisTest(TestCase):
         self.assertEqual(resp.status_code, 404)
 
     def test_aucun_prix_achat_expose_dans_reponse(self):
+        trancher(self.ticket, **A_PAYER)
         PieceConsommee.objects.create(
             company=self.company, ticket=self.ticket, produit=self.produit,
             quantite=Decimal('1'), created_by=self.user)
@@ -259,6 +269,7 @@ class MainOeuvreAChiffrerTest(TestCase):
     def test_ligne_absente_du_devis_signalee_au_chatter(self):
         """Les ventes écartent encore une ligne sans article : jamais en
         silence, l'historique du ticket la réclame."""
+        trancher(self.ticket, **A_PAYER)
         self.ticket.heures_main_oeuvre = Decimal('2')
         self.ticket.save(update_fields=['heures_main_oeuvre'])
         resp = self.api.post(

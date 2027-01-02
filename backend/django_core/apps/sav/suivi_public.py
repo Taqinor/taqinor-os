@@ -8,6 +8,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from .couverture import regle_a_distance
 from .models import Ticket, TicketActivity
 
 # D2 — le lien s'éteint ce nombre de jours après la clôture.
@@ -78,7 +79,7 @@ def etapes(ticket):
         lignes.append({
             'cle': cle, 'etat': etat,
             'date': jour.isoformat() if jour and etat == 'fait' else None})
-    if rang > 2 and ticket.canal_resolution == 'a_distance':
+    if rang > 2 and regle_a_distance(ticket):
         lignes = [e for e in lignes if e['cle'] != 'intervention']
     return lignes
 

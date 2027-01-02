@@ -288,6 +288,9 @@ class MessagesClientD1D18Test(TestCase):
             'suivi : SAV-D1-1. Vous pouvez suivre son avancement ici : http'))
         self.assertTrue(data['texte'].endswith(
             f'/suivi/{self.ticket.share_token}. Soleil du Sud'))
+        Ticket.objects.filter(pk=self.ticket.pk).update(type='preventif')
+        self.assertEqual(self._lire('recue')['code'], 'sans_objet')
+        Ticket.objects.filter(pk=self.ticket.pk).update(type='correctif')
         self._textes(recue='')  # vidé à la main : plus rien n'est proposé
         self.assertEqual(self._lire('recue')['code'], 'texte_vide')
 

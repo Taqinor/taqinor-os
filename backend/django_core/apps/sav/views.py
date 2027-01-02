@@ -2314,6 +2314,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
             'facture_reference': _CharF(),
             'couverture': _CharF(),
             'sous_garantie': drf_serializers.BooleanField(),
+            'avertissement': _CharF(),
         })})
     @action(detail=True, methods=['post'], url_path='facturer',
             permission_classes=[HasPermissionOrLegacy('sav_gerer'),
@@ -2346,19 +2347,20 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
             return Response({'detail': decision['detail']},
                             status=decision['http'])
         couverture_retenue = decision['couverture']
-        sous_garantie = decision['couvert']
+        avertissement = decision.get('avertissement', '')  # D3 — déplacement
         facture = generer_facture_ticket_sav(
-            ticket=ticket, sous_garantie=sous_garantie,
+            ticket=ticket, sous_garantie=decision['couvert'],
             pieces=pieces_facturables(ticket), user=request.user)
         activity.log_note(
             ticket, request.user,
             f'Facture {facture.reference} générée depuis le ticket '
-            f'(couverture : {couverture_retenue}).')
+            f'(couverture : {couverture_retenue}). {avertissement}'.rstrip())
         return Response({
             'facture_id': facture.id,
             'facture_reference': facture.reference,
             'couverture': couverture_retenue,
-            'sous_garantie': sous_garantie,
+            'sous_garantie': decision['couvert'],
+            'avertissement': avertissement,
         }, status=201)
 
     @extend_schema(

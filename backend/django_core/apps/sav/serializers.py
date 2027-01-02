@@ -774,7 +774,8 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
     @extend_schema_field(serializers.CharField())
     def get_sous_garantie_effectif_display(self, obj):
         if obj.garantie_chantier_a_confirmer:  # ASAV117 (D-ASAV-2 a)
-            if obj.couverture_decisions:  # D3 — un responsable a tranché
+            if {'materiel', 'main_oeuvre'} <= {  # D3 — un responsable a tranché
+                    d.get('ligne') for d in obj.couverture_decisions or []}:
                 return 'Décidé, voir « Qui paie ? »'
             return 'À confirmer (garantie de chantier)'
         return dict(Ticket.SousGarantie.choices).get(

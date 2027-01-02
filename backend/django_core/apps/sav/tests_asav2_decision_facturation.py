@@ -16,15 +16,30 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
+from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
     TECHNICIEN_PERMISSIONS, TECHNICIEN_RESP_PERMISSIONS)
-from apps.sav.models import ContratMaintenance, PieceConsommee, Ticket
+from apps.sav.couverture_journal import ajouter_decision
+from apps.sav.models import (
+    ContratMaintenance, Equipement, PieceConsommee, Ticket)
 from apps.stock.models import Produit
 from apps.ventes.models import Devis, Facture
 
 User = get_user_model()
 BASE = '/api/django/sav/tickets'
+A_PAYER = {'materiel': 'payant', 'main_oeuvre': 'payant',
+           'deplacement': 'couvert'}
+OFFERT = {'materiel': 'couvert', 'main_oeuvre': 'couvert',
+          'deplacement': 'couvert'}
+
+
+def trancher(ticket, user=None, **verdicts):
+    """Un responsable décide, motif écrit, chaque ligne donnée."""
+    for ligne, verdict in verdicts.items():
+        ajouter_decision(ticket, user or ticket.created_by, ligne=ligne,
+                         verdict=verdict, motif='Accord écrit')
+    ticket.refresh_from_db()
 
 
 class DecisionFacturationTests(TestCase):
@@ -75,6 +90,7 @@ class DecisionFacturationTests(TestCase):
         for porte, ref in (('generer-facture', 'SAV-A2-1'),
                            ('facturer', 'SAV-A2-2')):
             ticket = self._ticket(ref)
+            trancher(ticket, **OFFERT)
             r = self.api.post(f'{BASE}/{ticket.pk}/{porte}/', {},
                               format='json')
             self.assertEqual(r.status_code, 201, r.content)
@@ -86,6 +102,7 @@ class DecisionFacturationTests(TestCase):
                            ('facturer', 'SAV-A2-4')):
             ticket = self._ticket(
                 ref, couverture=Ticket.Couverture.GARANTIE)
+            trancher(ticket, **OFFERT)
             r = self.api.post(f'{BASE}/{ticket.pk}/{porte}/', {},
                               format='json')
             self.assertEqual(r.status_code, 201, r.content)
@@ -97,6 +114,7 @@ class DecisionFacturationTests(TestCase):
                            ('creer-devis', 'SAV-A2-7')):
             ticket = self._ticket(ref, non_facturable=True,
                                   est_recidive=True)
+            trancher(ticket, **A_PAYER)
             r = self.api.post(f'{BASE}/{ticket.pk}/{porte}/', {},
                               format='json')
             self.assertEqual(r.status_code, 403, (porte, r.content))
@@ -108,6 +126,7 @@ class DecisionFacturationTests(TestCase):
         # Avec override responsable : la création est possible.
         ticket = self._ticket('SAV-A2-8', non_facturable=True,
                               est_recidive=True)
+        trancher(ticket, **A_PAYER)
         r = self.api.post(f'{BASE}/{ticket.pk}/facturer/',
                           {'override': True}, format='json')
         self.assertEqual(r.status_code, 201, r.content)
@@ -115,13 +134,12 @@ class DecisionFacturationTests(TestCase):
 
     def test_ligne_decidee_jamais_contredite(self):
         """D3 — une ligne décidée par un responsable arrête la facture ou le
-        devis automatique qui la contredirait ; accord ou silence : inchangé."""
-        from apps.sav.couverture_journal import ajouter_decision
-
+        devis automatique qui la contredirait ; accord : inchangé."""
         def cas(ref, porte, ligne, verdict, **kw):
             ticket = self._ticket(ref, **kw)
-            ajouter_decision(ticket, self.user, ligne=ligne, verdict=verdict,
-                             motif='Accord écrit')
+            # Les autres lignes vont dans le sens du ticket.
+            trancher(ticket, **(OFFERT if 'couverture' in kw else A_PAYER))
+            trancher(ticket, **{ligne: verdict})
             return ticket, self.api.post(
                 f'{BASE}/{ticket.pk}/{porte}/', {}, format='json')
 
@@ -200,7 +218,8 @@ class DecisionFacturationTests(TestCase):
         dit quoi faire, et le responsable clôt en écrivant pourquoi."""
         ticket = self._ticket('SAV-D3-M', statut=Ticket.Statut.RESOLU,
                               heures_main_oeuvre=Decimal('2'))
-        self._decider(ticket, materiel='couvert', main_oeuvre='payant')
+        self._decider(ticket, materiel='couvert', main_oeuvre='payant',
+                      deplacement='couvert')
         r = self.api.post(f'{BASE}/{ticket.pk}/facturer/', {}, format='json')
         self.assertEqual(r.status_code, 409, r.content)
         r = self._cloturer(ticket)
@@ -235,12 +254,73 @@ class DecisionFacturationTests(TestCase):
         automatique à 0 DH l'effacerait, elle est refusée."""
         ticket = self._ticket('SAV-D3-D',
                               couverture=Ticket.Couverture.GARANTIE)
-        self._decider(ticket, deplacement='payant')
+        self._decider(ticket, materiel='couvert', main_oeuvre='couvert',
+                      deplacement='payant')
         r = self.api.post(f'{BASE}/{ticket.pk}/facturer/', {}, format='json')
         self.assertEqual(r.status_code, 409, r.content)
         self.assertIn('Déplacement : décidé « payant »', r.data['detail'])
         ticket.refresh_from_db()
         self.assertIsNone(ticket.facture_id_ext)
+
+    def test_deplacement_payant_dit_a_la_facturation(self):
+        """Facturable : la facture part avec l'avertissement, gardé au fil ;
+        s'il n'y a que le déplacement à facturer, pas de facture vide."""
+        ticket = self._ticket('SAV-D3-E')
+        self._decider(ticket, materiel='payant', main_oeuvre='payant',
+                      deplacement='payant')
+        r = self.api.post(f'{BASE}/{ticket.pk}/facturer/', {}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        phrase = 'ne porte pas le déplacement'
+        self.assertIn(phrase, r.data['avertissement'])
+        self.assertTrue(ticket.activites.filter(body__contains=phrase).exists())
+        seul = self._ticket('SAV-D3-E2')
+        seul.pieces.all().delete()
+        self._decider(seul, materiel='payant', main_oeuvre='payant',
+                      deplacement='payant')
+        r = self.api.post(f'{BASE}/{seul.pk}/facturer/', {}, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('Seul le déplacement', r.data['detail'])
+
+    def test_ligne_a_confirmer_bloque_facture_et_devis(self):
+        """Tant qu'une ligne est « à confirmer », rien ne part, même pour un
+        administrateur ; appareil hors garantie (A) ou sous garantie (B)."""
+        profil = CompanyProfile.get(self.company)
+        profil.taux_horaire_sav = Decimal('300')
+        profil.save(update_fields=['taux_horaire_sav'])
+        for cas, jours, verdict, prix in (
+                ('A', -1, 'payant', ['300', '5000']),
+                ('B', 365, 'couvert', ['0', '0'])):
+            appareil = Equipement.objects.create(
+                company=self.company, produit=self.produit,
+                installation=self.inst, numero_serie=f'SN-D3-{cas}',
+                date_fin_garantie=self.today + timedelta(days=jours))
+            ticket = self._ticket(f'SAV-D3-N{cas}', equipement=appareil,
+                                  heures_main_oeuvre=Decimal('3'))
+            for porte in ('facturer', 'generer-facture', 'creer-devis'):
+                r = self.api.post(f'{BASE}/{ticket.pk}/{porte}/', {},
+                                  format='json')
+                self.assertEqual(r.status_code, 409, (cas, porte, r.content))
+                self.assertIn("Main-d'œuvre", r.data['detail'])
+                self.assertIn('responsable ou un administrateur',
+                              r.data['detail'])
+                ticket.refresh_from_db()
+                self.assertIsNone(ticket.facture_id_ext)
+                self.assertIsNone(ticket.devis_id_ext)
+            self.assertFalse(Facture.objects.filter(
+                pk=ticket.facture_id_ext).exists())
+            self._decider(ticket, main_oeuvre=verdict, deplacement='couvert')
+            r = self.api.post(
+                f'{BASE}/{ticket.pk}/facturer/', {}, format='json')
+            self.assertEqual(r.status_code, 201, (cas, r.content))
+            self.assertEqual(sorted(self._prix_lignes(ticket)),
+                             [Decimal(p) for p in prix])
+        # Réglé à distance : le déplacement seul indécis ne bloque rien.
+        ticket = self._ticket(
+            'SAV-D3-ND',
+            canal_resolution=Ticket.CanalResolution.A_DISTANCE)
+        self._decider(ticket, materiel='payant', main_oeuvre='payant')
+        r = self.api.post(f'{BASE}/{ticket.pk}/facturer/', {}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
 
     def test_decision_contraire_a_une_facture_deja_faite(self):
         """La décision est gardée, la réponse avertit, la facture ne bouge
@@ -256,6 +336,7 @@ class DecisionFacturationTests(TestCase):
                 ('emise', 'couvert', (), garantie),
                 ('annulee', 'couvert', (), {}))):
             ticket = self._ticket(f'SAV-D3-F{i}', **kw)
+            trancher(ticket, **(OFFERT if kw else A_PAYER))
             r = self.api.post(
                 f'{BASE}/{ticket.pk}/facturer/', {}, format='json')
             self.assertEqual(r.status_code, 201, r.content)
@@ -277,9 +358,11 @@ class DecisionFacturationTests(TestCase):
     def test_creer_devis_refuse_si_contrat(self):
         self._contrat()
         ticket = self._ticket('SAV-A2-9')
+        trancher(ticket, **OFFERT)
         r = self.api.post(f'{BASE}/{ticket.pk}/creer-devis/', {},
                           format='json')
         self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('Ticket couvert', r.data['detail'])
         ticket.refresh_from_db()
         self.assertIsNone(ticket.devis_id_ext)
         self.assertEqual(Devis.objects.filter(
@@ -312,6 +395,7 @@ class DecisionFacturationTests(TestCase):
             ticket = self._ticket(ref, non_facturable=True,
                                   est_recidive=True,
                                   technicien_responsable=tech)
+            trancher(ticket, **A_PAYER)
             r = api_tech.post(f'{BASE}/{ticket.pk}/{porte}/',
                               {'override': True}, format='json')
             self.assertEqual(r.status_code, 403, (porte, r.content))
@@ -331,6 +415,7 @@ class DecisionFacturationTests(TestCase):
         ticket = self._ticket('SAV-A104-4', non_facturable=True,
                               est_recidive=True,
                               technicien_responsable=resp)
+        trancher(ticket, **A_PAYER)
         r = api_resp.post(f'{BASE}/{ticket.pk}/facturer/',
                           {'override': True}, format='json')
         self.assertEqual(r.status_code, 201, r.content)

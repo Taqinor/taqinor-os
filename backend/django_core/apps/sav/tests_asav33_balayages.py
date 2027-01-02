@@ -176,6 +176,8 @@ class BalayagesSavTests(TestCase):
         from apps.installations.models import (
             ConsommationLigne, MaterielConsommation,
         )
+        from apps.sav.tests_asav2_decision_facturation import (
+            A_PAYER, trancher)
         from apps.stock.models import Produit
         fusible = Produit.objects.create(
             company=self.active, nom='Fusible ACSV111', sku='FUS-ACSV111',
@@ -215,6 +217,7 @@ class BalayagesSavTests(TestCase):
         t.refresh_from_db()
         self.assertEqual(t.statut, Ticket.Statut.RESOLU)
         self.assertFalse(t.facture_id_ext)
+        trancher(t, **A_PAYER)
         r = api.post(f'/api/django/sav/tickets/{t.pk}/facturer/')
         self.assertEqual(r.status_code, 201, r.content)
         r = api.post(f'/api/django/sav/tickets/{t.pk}/cloturer/', {},

@@ -23,6 +23,8 @@ from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
 from apps.sav.dateutils import add_months
 from apps.sav.models import (
     ContratMaintenance, Equipement, PieceConsommee, SavSlaSettings, Ticket)
+from apps.sav.tests_asav2_decision_facturation import (
+    OFFERT, trancher)
 from apps.stock.models import Produit
 from apps.ventes.models import Facture
 
@@ -96,7 +98,8 @@ class CouvertureDateOuvertureTests(TestCase):
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
         return api
 
-    def _facturer(self, api, ticket):
+    def _facturer(self, api, ticket, verdicts):
+        trancher(ticket, **verdicts)
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket,
             produit=ticket.equipement.produit, quantite=Decimal('1'),
@@ -119,7 +122,8 @@ class CouvertureDateOuvertureTests(TestCase):
             company=self.company, client=self.client_obj,
             installation=self.inst, actif=True, date_debut=self.today)
         ticket_a = self._ticket('SAV-A105-A', jours=60, equipement=eq)
-        couverture, prix, relu = self._facturer(api, ticket_a)
+        couverture, prix, relu = self._facturer(
+            api, ticket_a, {'main_oeuvre': 'payant', 'deplacement': 'couvert'})
         self.assertEqual(couverture, Ticket.Couverture.FACTURABLE)
         self.assertEqual(prix, [Decimal('5000')])
         self.assertEqual(relu.couverture_calculee(),
@@ -130,7 +134,7 @@ class CouvertureDateOuvertureTests(TestCase):
             installation=self.inst, actif=True,
             date_debut=self.today - timedelta(days=90))
         ticket_b = self._ticket('SAV-A105-B', jours=60, equipement=eq)
-        couverture, prix, relu = self._facturer(api, ticket_b)
+        couverture, prix, relu = self._facturer(api, ticket_b, OFFERT)
         self.assertEqual(couverture, Ticket.Couverture.CONTRAT)
         self.assertEqual(prix, [Decimal('0')])
         self.assertEqual(relu.couverture_calculee(),

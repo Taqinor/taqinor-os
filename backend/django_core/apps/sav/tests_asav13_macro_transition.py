@@ -102,7 +102,7 @@ class MacroTransitionTests(TestCase):
         t.refresh_from_db()
         self.assertEqual(t.statut, Ticket.Statut.RESOLU)
         self.assertFalse(t.sla_breach)
-        self.assertTrue(t.canal_resolution)
+        self.assertIsNone(t.canal_resolution)  # « à distance » ne se devine pas
         self.assertEqual(recus, [t.pk])
 
     def test_reouverture_comptee(self):

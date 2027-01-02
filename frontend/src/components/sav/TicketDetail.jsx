@@ -573,6 +573,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       const r = await savApi.facturerTicket(id, override)
       setOverrideRequis(false)
       toast.success(`Facture ${r.data?.facture_reference ?? ''} générée (${r.data?.couverture ?? ''})`)
+      if (r.data?.avertissement) toast.warning(r.data.avertissement)
       setCurrent((c) => ({ ...c, facture_id_ext: r.data?.facture_id }))
       loadHistorique()
       onSaved?.()

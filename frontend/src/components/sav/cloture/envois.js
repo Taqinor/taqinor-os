@@ -14,18 +14,30 @@ function envoiStatut({ ticket, saisie, cible }) {
   if (saisie.canal === 'a_distance' && AVANT_EN_COURS.includes(ticket.statut)) {
     return savApi.reglerADistanceTicket(ticket.id)
   }
-  return savApi.resoudreTicket(ticket.id)
+  return savApi.resoudreTicket(ticket.id, saisie.canal)
 }
 
 function envoisTicket(contexte) {
   const { ticket, saisie, cible, rapide } = contexte
   const id = ticket.id
-  const liste = [{
+  const liste = []
+  // À la clôture, passer à « À distance » (ou en revenir) part AVANT : le
+  // serveur s'en sert pour savoir si un déplacement payant reste à facturer.
+  const distance = (canal) => canal === 'a_distance'
+  if (cible !== 'resolu' && distance(saisie.canal) !== distance(ticket.canal_resolution)) {
+    liste.push({
+      cle: 'lieu',
+      bloquant: true,
+      libelle: 'À distance ou sur site',
+      envoyer: () => savApi.updateTicket(id, { canal_resolution: saisie.canal }),
+    })
+  }
+  liste.push({
     cle: 'statut',
     bloquant: true, // refus serveur : rien d'autre n'est écrit (ASAV42/54)
     libelle: cible === 'resolu' ? 'Ticket résolu' : 'Ticket clôturé',
     envoyer: () => envoiStatut(contexte),
-  }]
+  })
   const champs = champsDuTicket(ticket, saisie, rapide)
   if (champs) {
     liste.push({ cle: 'champs', libelle: 'Cause, remède et lieu', envoyer: () => savApi.updateTicket(id, champs) })

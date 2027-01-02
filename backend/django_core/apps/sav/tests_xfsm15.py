@@ -25,6 +25,8 @@ from apps.crm.models import Client
 from apps.installations.models import Installation, Intervention
 from apps.sav.models import PieceConsommee, SavSlaSettings, Ticket
 from apps.sav.services import suggerer_recidive
+from apps.sav.tests_asav2_decision_facturation import (
+    A_PAYER, trancher)
 from apps.stock.models import Produit
 
 User = get_user_model()
@@ -165,6 +167,7 @@ class XFSM15RecidiveTest(TestCase):
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket, produit=piece,
             quantite=Decimal('1'), created_by=self.admin)
+        trancher(ticket, **A_PAYER)
 
         resp = api.post(
             f'/api/django/sav/tickets/{ticket_id}/generer-facture/')
@@ -204,6 +207,7 @@ class XFSM15RecidiveTest(TestCase):
             self.assertTrue(ticket.est_recidive)
             self.assertTrue(ticket.non_facturable)
             self.assertIsNotNone(ticket.intervention_origine_id)
+            trancher(ticket, self.admin, **A_PAYER)
             self.assertEqual(api.post(
                 f'/api/django/sav/tickets/{ticket.pk}/facturer/').status_code,
                 403)
