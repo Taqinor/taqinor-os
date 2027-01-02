@@ -576,7 +576,8 @@ for (const [largeur, theme] of [[1440, 'light'], [1279, 'dark']]) {
       await page.getByRole('button', { name: 'Autre réponse' }).click()
       await page.getByTestId('groupe-plus_tard').click()
       await page.getByRole('button', { name: 'Plus tard — pas maintenant' }).click()
-      await page.getByLabel('Rappeler le').fill('2027-01-08')
+      // Dans six jours, au calendrier de Casablanca : jamais une date écrite en dur.
+      await page.getByLabel('Rappeler le').fill(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date(Date.now() + 6 * 86400000)))
       await page.getByRole('button', { name: 'Confirmer' }).click()
       const fenetre = page.getByRole('dialog').filter({ has: page.getByRole('group', { name: 'Langue du message' }) })
       await expect(fenetre.getByRole('button', { name: 'Ouvrir WhatsApp' })).toBeVisible()

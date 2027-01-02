@@ -34,9 +34,9 @@ function Numero({ numero, sansContact }) {
   )
 }
 
-/* R2 — la note, une seule fois : quand la phrase servie la dit (`code` « note » : « Note du report : « … » »),
-   c'est elle qui s'écrit ; sinon (rappel, réponse, remarque, devis devant) la note brute reste lisible ici. */
-const noteLisible = (etape) => (etape.phrase?.code === 'note' ? etape.phrase.texte : etape.note)
+/* R2 — la note du report, une seule fois et EN ENTIER (jusqu'à 500 signes), derrière son étiquette. La phrase
+   servie (`phrase.texte`) la coupe à 68 signes : elle ne la remplace jamais ici. */
+const noteDuReport = (etape) => etape.note && <span dir="auto">Note du report : « {etape.note} »</span>
 
 export default function LigneDepliee({ etape }) {
   const origine = jourMoisCasablanca(etape.due_initial_at)
@@ -51,7 +51,7 @@ export default function LigneDepliee({ etape }) {
     etape.devis_reference && <>Devis <bdi dir="ltr">{etape.devis_reference}</bdi></>,
     Number.isFinite(montant) && <>Montant du devis : <bdi dir="ltr">{formatMAD(montant)}</bdi> TTC</>,
     visite && <>Visite prévue le <bdi dir="ltr">{visite}</bdi></>,
-    noteLisible(etape) && <span dir="auto">{noteLisible(etape)}</span>,
+    noteDuReport(etape),
   ].filter(Boolean)
   const numero = !etape.lead_pii_masquee && etape.lead_telephone
   if (!numero && !raisons.length) return null
