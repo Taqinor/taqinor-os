@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { renderHook, act, render, fireEvent, cleanup } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
+import { toast as toasterToast } from '../../../ui/Toaster'
 import { useLeadDraft } from './useLeadDraft'
 import { getPrefetched, setPrefetched } from './leadPrefetch'
 import StageControl from './StageControl'
@@ -734,6 +735,30 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
     expect(toast.error).toHaveBeenCalledWith('Annulation impossible — vérifiez votre connexion.')
     expect(result.current.state.server.stage).toBe(TROISIEME)
     expect(onSaved).toHaveBeenLastCalledWith(undefined, 1)
+  })
+
+  // Essai 5 — « Annuler » du premier de deux déplacements : 409, puis « vérifiez votre connexion » à tort.
+  it('« Annuler » refusé par le serveur : ses mots, jamais « vérifiez votre connexion »', async () => {
+    const { result } = ouvrir()
+    await act(async () => { await result.current.changeStage(TROISIEME) })
+    crmApi.updateLead.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'On ne recule pas une étape.' } } })
+    await act(async () => { await undoToast.fn.mock.calls[0][0].onUndo() })
+    expect(toast.error).toHaveBeenCalledWith('On ne recule pas une étape.')
+    expect(toast.error).not.toHaveBeenCalledWith('Annulation impossible — vérifiez votre connexion.')
+  })
+
+  it('un second déplacement retire le message « Annuler » du premier dès son départ, avant la réponse du serveur', async () => {
+    const retire = vi.spyOn(toasterToast, 'dismiss')
+    undoToast.fn.mockReturnValueOnce('message-1')
+    const { result } = ouvrir()
+    await act(async () => { await result.current.changeStage(TROISIEME) })
+    let repondre
+    crmApi.updateLead.mockImplementationOnce(() => new Promise((r) => { repondre = r }))
+    let second
+    await act(async () => { second = result.current.changeStage(PIPELINE_STAGES[3]); await Promise.resolve() })
+    expect(retire).toHaveBeenCalledWith('message-1')
+    await act(async () => { repondre({ data: { id: 1, stage: PIPELINE_STAGES[3] } }); await second })
+    retire.mockRestore()
   })
 
   it('l’étape n’entre jamais dans le brouillon : sans saisie, un seul PATCH, celui de l’étape', async () => {

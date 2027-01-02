@@ -12,7 +12,7 @@ import {
 } from './draftCore'
 import { refusEtape, MESSAGE_FICHE_CHANGEE } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
-import annulerEtape from '../signesListe/annulerEtape'
+import annulerEtape, { retirerAnnulerEtape } from '../signesListe/annulerEtape'
 import { getPrefetched, clearPrefetched } from './leadPrefetch'
 import { relireConceptionLead } from './useConceptionLead'
 import fieldLabels from './fieldLabels'
@@ -523,6 +523,7 @@ export function useLeadDraft(lead, {
     const st = stateRef.current
     const prev = getField(st, 'stage')
     if (st.mode !== 'edit' || prev === newStage) return
+    retirerAnnulerEtape() // le déplacement d'avant ne s'annule plus dès que celui-ci part
     await flush({})
     try {
       const corps = { stage: newStage }
@@ -543,7 +544,12 @@ export function useLeadDraft(lead, {
             onSavedRef.current?.(defait, st.leadId)
           } catch (echec) {
             // Étape changée ailleurs entre-temps : le bandeau le montre, rien n'est forcé.
-            if (!echec?.conflitEtape) toast.error('Annulation impossible — vérifiez votre connexion.')
+            // Un refus du serveur se dit avec SES mots ; « vérifiez votre connexion » seulement sans réponse.
+            if (!echec?.conflitEtape) {
+              toast.error(echec?.response
+                ? (refusEtape(echec.response.data) || 'Annulation refusée : l’étape a changé depuis.')
+                : 'Annulation impossible — vérifiez votre connexion.')
+            }
             onSavedRef.current?.(undefined, st.leadId)
           }
         },

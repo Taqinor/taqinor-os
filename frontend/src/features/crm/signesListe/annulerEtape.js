@@ -23,8 +23,15 @@ const PRESENTATION = {
 // Un seul « Annuler » d'étape à la fois : le serveur ne défait que le DERNIER déplacement, le message du précédent se retire.
 let dernier = null
 
-export default function annulerEtape({ de, vers, onUndo, message, description }) {
+/** Retire le message « Annuler » encore affiché. À appeler dès qu'un nouveau déplacement PART : pendant son envoi,
+ *  « Annuler » du précédent serait refusé par le serveur. */
+export function retirerAnnulerEtape() {
   if (dernier != null) toast.dismiss(dernier)
+  dernier = null
+}
+
+export default function annulerEtape({ de, vers, onUndo, message, description }) {
+  retirerAnnulerEtape()
   dernier = toastWithUndo({
     message: message ?? `Passée de ${STAGE_LABELS[de] ?? de} à ${STAGE_LABELS[vers] ?? vers}`,
     description,
