@@ -6,6 +6,7 @@ import {
 } from '@testing-library/react'
 import { initState } from './draftCore'
 import TimelineTab from './TimelineTab'
+import ApercuFil from './ApercuFil'
 
 /* L5 CRM fiche — le dessin du fil du lead (L5F-262). Sa forme (colonnes, tailles, couleurs, sens
    du texte) se mesure dans le navigateur : e2e/fiche-forme.spec.js. */
@@ -243,6 +244,14 @@ describe('L5F-224 — une note en arabe s’écrit dans le bon sens', () => {
     for (const texte of [bloc().querySelector('.lw-fil__texte'), lignes()[0].querySelector('.lw-fil__dit')]) {
       expect([...texte.querySelectorAll('[dir="ltr"]')].map((n) => n.textContent)).toEqual(['18:30', '19 h 15', '12,5'])
     }
+  })
+
+  it('« Dernier appel » (arrivée au téléphone) : le numéro reste dans l’ordre, comme dans le fil', () => {
+    const appel = a(2, { kind: 'appel', outcome: 'joint', body: 'رقم 06 00 11 22 33' })
+    render(<ApercuFil state={lead()} historique={[appel]} refreshHistorique={vi.fn()} onOuvrirFil={vi.fn()} />)
+    const texte = document.querySelector('.lw-dernier-appel__texte')
+    expect(texte.textContent).toBe('رقم 06 00 11 22 33')
+    expect(texte.querySelector('[dir="ltr"]')?.textContent).toBe('06 00 11 22 33')
   })
 
   it('un texte français n’est pas découpé', () => {

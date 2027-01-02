@@ -12,6 +12,7 @@ import {
 import RondCanal from './RondCanal'
 import { OUTCOME_LABELS, parseMarketingTouch } from '../../../components/ChatterTimeline'
 import NonCharge from './NonCharge'
+import { DROITE_A_GAUCHE, nombresIsoles } from './nombresIsoles'
 import JournalRelance from './sections/JournalRelance'
 import { formatDate } from '../../../lib/format'
 import { jourTitre } from '../relances/datesSuivi'
@@ -50,20 +51,6 @@ const LIBELLES_DEVIS = {
   devis_signed: 'Devis signé',
   devis_refused: 'Devis refusé',
   devis_engagement: 'Engagement proposition',
-}
-
-// L5F-224 — dans un texte écrit de droite à gauche, les groupes d'un numéro (« 06 00 11 22 33 ») seraient remis dans
-// l'autre ordre : chaque nombre est isolé de gauche à droite. Une heure (« 18:30 », « 18 h 30 ») ou un nombre à virgule
-// forme UN SEUL nombre : coupé en deux isolats, il s'afficherait « 30:18 ». Un texte sans lettre arabe ni hébraïque
-// reste tel quel.
-const DROITE_A_GAUCHE = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/
-const NOMBRE = /(\+?\d(?:[ .\u00a0\u202f/-]*\d|[:,]\d|[ \u00a0\u202f]?h[ \u00a0\u202f]?\d)*)/
-
-function nombresIsoles(texte) {
-  if (!DROITE_A_GAUCHE.test(texte ?? '')) return texte
-  return texte.split(NOMBRE).map((morceau, i) => (
-    i % 2 ? <span key={i} dir="ltr">{morceau}</span> : morceau
-  ))
 }
 
 // Le même texte posé au milieu d'un titre français : isolé, avec son propre sens.
