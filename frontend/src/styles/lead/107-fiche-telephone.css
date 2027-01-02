@@ -222,7 +222,7 @@
     .lv-score-badge, .lw-dup-link, .lw-chiffre-lien, .lw-chiffre-ajouter, .lw-chiffres-geste,
     .lw-stagepill, .lw-table-tout
   ) { min-width: var(--cible); min-height: var(--cible); }
-  .lw-root.crm-jetons :is(summary, a.lw-facts-ref, a.lw-rail-contact-link, a.gen-hint) {
+  .lw-root.crm-jetons :is(summary, a.lw-facts-ref, a.lw-rail-contact-link, a.gen-hint, .lw-chiffres-refus a) {
     display: inline-flex;
     align-items: center;
     min-width: var(--cible);
