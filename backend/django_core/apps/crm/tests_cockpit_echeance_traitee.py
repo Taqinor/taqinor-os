@@ -382,7 +382,7 @@ class BudgetDesListesTests(_JeuDesListes):
                 self.assertGreater(grosse[cle][2], pleine[cle][2])
                 # Mesuré : une page d'étapes lit ses lignes en une requête de
                 # plus que les listes d'exceptions, déjà lues pour le nombre.
-                attendu = 40 if cle in cl.SORTS else 39
+                attendu = 38 if cle in cl.SORTS else 37
                 self.assertEqual((pleine[cle][0], grosse[cle][0]),
                                  (attendu, attendu))
 

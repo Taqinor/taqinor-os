@@ -701,22 +701,49 @@ def _rappels_en_retard(rappels, today, absences, ouvres):
     return lignes
 
 
-def _taches_ouvertes_anciennes(company, portee_ids, today):
-    """Les TÂCHES ouvertes posées au plus tard l'avant-veille, par date de
-    pose croissante — le pré-filtre SQL de ``taches_en_attente`` (un jour
-    compté n'est jamais plus qu'un jour calendaire)."""
+def _nul_en_dernier(valeur):
+    """Clé de tri « croissant, inconnus à la fin » (l'ordre de la base)."""
+    return (valeur is None, valeur)
+
+
+def _etapes_ouvertes_lues(company, portee_ids, today):
+    """``(échues, tâches anciennes, reportées)`` — les étapes OUVERTES que les
+    exceptions lisent, en UNE requête (L5S-227 : trois lectures des mêmes
+    lignes, avec la même portée et les mêmes jointures, n'en font plus
+    qu'une). Chaque liste garde sa règle et son ordre :
+
+    - échues : échéance avant aujourd'hui, la plus ancienne d'abord ;
+    - tâches anciennes : TÂCHES posées au plus tard l'avant-veille, par date
+      de pose — le pré-filtre de ``taches_en_attente`` (un jour compté n'est
+      jamais plus qu'un jour calendaire) ;
+    - reportées : repoussées au moins une fois par un geste humain, la plus
+      ancienne origine d'abord."""
+    from django.db.models import Q
+
     from .models import RelanceEtape
-    from .suite_touche import q_tache
+    from .suite_touche import est_tache, q_tache
 
     seuil = _debut_du_jour(
         today - datetime.timedelta(days=TACHE_ATTENTE_JOURS - 1))
-    return list(RelanceEtape.objects
-                .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
-                        lead_id__in=portee_ids, created_at__lt=seuil)
-                .filter(q_tache())
-                .select_related('lead', 'lead__owner')
-                .only(*COLONNES_LIGNE_ETAPE)
-                .order_by('created_at', 'pk'))
+    ouvertes = list(
+        RelanceEtape.objects
+        .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
+                lead_id__in=portee_ids)
+        .filter(Q(due_date__lt=today) | Q(nb_reports__gte=1)
+                | (Q(created_at__lt=seuil) & q_tache()))
+        .select_related('lead', 'lead__owner')
+        .only(*COLONNES_LIGNE_ETAPE))
+    echues = sorted(
+        (e for e in ouvertes if e.due_date and e.due_date < today),
+        key=lambda e: (e.due_date, _nul_en_dernier(e.due_at), e.pk))
+    taches = sorted(
+        (e for e in ouvertes if e.created_at < seuil and est_tache(e)),
+        key=lambda e: (e.created_at, e.pk))
+    reportees = sorted(
+        (e for e in ouvertes if e.nb_reports >= 1),
+        key=lambda e: (_nul_en_dernier(e.due_initial_at or e.due_at),
+                       _nul_en_dernier(e.due_date), e.pk))
+    return echues, taches, reportees
 
 
 def _taches_en_attente(taches, today, absences, ouvres):
@@ -734,24 +761,13 @@ def _taches_en_attente(taches, today, absences, ouvres):
     return lignes
 
 
-def _reports(company, portee_ids):
+def _reports(etapes):
     """Étapes OUVERTES dont l'échéance a été repoussée AU MOINS UNE FOIS par
     un geste humain, la plus ancienne origine d'abord — toutes, dès le premier
     report : une étape en retard qu'on reporte quitte ``en_retard``, elle ne
     disparaît pas. Le NIVEAU, lui, ne bouge qu'à ``REPORTS_MIN`` reports
-    (``plusieurs_fois``, compté dans ``controle_suivi``)."""
-    from django.db.models import F
-    from django.db.models.functions import Coalesce
-
-    from .models import RelanceEtape
-
-    etapes = (RelanceEtape.objects
-              .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
-                      lead_id__in=portee_ids, nb_reports__gte=1)
-              .select_related('lead', 'lead__owner')
-              .only(*COLONNES_LIGNE_ETAPE)
-              .order_by(Coalesce('due_initial_at', 'due_at').asc(
-                  nulls_last=True), F('due_date').asc(), 'pk'))
+    (``plusieurs_fois``, compté dans ``controle_suivi``). ``etapes`` : les
+    reportées de ``_etapes_ouvertes_lues``."""
     return [(etape.lead.owner_id, _ligne_etape(etape, {
         'due_initial': (_jour_local(etape.due_initial_at).isoformat()
                         if etape.due_initial_at else None),
@@ -844,6 +860,11 @@ def _candidats_premier_contact(company, portee_ids, maintenant, sla):
                         ne_plus_contacter=False)
                 .exclude(source=Lead.Source.ODOO_IMPORT_TEST)
                 .select_related('owner')
+                # L5S-227 — seules les colonnes servies : la fiche entière
+                # (questionnaire, toit, notes) n'est pas lue.
+                .only('id', 'company', 'nom', 'prenom', 'stage',
+                      'date_creation', 'owner', 'owner__username',
+                      'owner__first_name', 'owner__last_name')
                 .order_by('date_creation', 'pk'))
 
 
@@ -1370,14 +1391,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
                   'traite_le', 'created_at', 'cadence_depart', 'cle',
                   'libelle', 'cadence', 'canal', 'outcome', 'nb_reports'))
         dues, retirees = _separer_les_retirees(lues)
-        etapes_echues = list(
-            RelanceEtape.objects
-            .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
-                    lead_id__in=portee_ids, due_date__lt=today)
-            .select_related('lead', 'lead__owner')
-            .only(*COLONNES_LIGNE_ETAPE)
-            .order_by('due_date', 'due_at', 'pk'))
-        taches_anciennes = _taches_ouvertes_anciennes(
+        etapes_echues, taches_anciennes, reportees = _etapes_ouvertes_lues(
             company, portee_ids, today)
         candidats = _candidats_premier_contact(
             company, portee_ids, maintenant, sla)
@@ -1405,7 +1419,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
             + _rappels_en_retard(rappels, today, absences, ouvres),
             key=lambda paire: paire[1]['due_date'])
         taches = _taches_en_attente(taches_anciennes, today, absences, ouvres)
-        reports = _reports(company, portee_ids)
+        reports = _reports(reportees)
         sans_etape = controle_listes.sans_prochaine_etape(
             company, portee, proprietaire, today)
         hors_delai = _premier_contact_hors_delai(

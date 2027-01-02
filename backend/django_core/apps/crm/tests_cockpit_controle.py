@@ -251,7 +251,7 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
             self._mesure_acvi95(self.api, URL)  # échauffement
             comptes.append(self._mesure_acvi95(self.api, URL))
         # D-SUIVI-29 — une lecture de plus : les Froid d'avant la règle.
-        self.assertEqual(comptes, [38, 38])
+        self.assertEqual(comptes, [36, 36])
         self.assertEqual(self._froid_liste(), 40)
 
 
@@ -1081,7 +1081,7 @@ class VolumeTests(_Base):
         self.assertEqual(avec_douze, avec_deux)
 
     def test_budget_de_requetes_et_colonnes_lues(self):
-        """L5S-227 — le contrôle tient en 38 requêtes quel que soit le volume,
+        """L5S-227 — le contrôle tient en 36 requêtes quel que soit le volume,
         et ses listes d'étapes ne lisent de la fiche que ce qu'une ligne
         écrit (``COLONNES_LIGNE_ETAPE``) : ni le téléphone, ni l'adresse."""
         for _rang in range(12):
@@ -1090,7 +1090,7 @@ class VolumeTests(_Base):
         with CaptureQueriesContext(connection) as requetes:
             controle = self._controle()
         self.assertEqual(controle['exceptions']['en_retard']['total'], 12)
-        self.assertLessEqual(len(requetes.captured_queries), 38)
+        self.assertLessEqual(len(requetes.captured_queries), 36)
         des_etapes = [q['sql'] for q in requetes.captured_queries
                       if q['sql'].split(' FROM ', 1)[-1].startswith(
                           '"crm_relanceetape"')]
