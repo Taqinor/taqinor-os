@@ -495,6 +495,10 @@ class AutomationApproval(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         null=True, blank=True, related_name='automation_approvals_decided')
     decided_at = models.DateTimeField(null=True, blank=True)
+    # H11 (L5 accueil) — le motif écrit par le décideur, transmis au demandeur.
+    decision_note = models.TextField(
+        blank=True, default='', db_default='',
+        verbose_name='Motif de la décision')
 
     date_creation = models.DateTimeField(auto_now_add=True)
 

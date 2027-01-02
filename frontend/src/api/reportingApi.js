@@ -1,4 +1,6 @@
 import api from './axios'
+import { originFrom } from './origin'
+import { CHAMP_MOTIF_PASSE_OUTRE, avecPasseOutre } from '../lib/passeOutre'
 
 // Reporting + recherche globale + notifications in-app (lecture seule).
 const reportingApi = {
@@ -120,13 +122,6 @@ const reportingApi = {
   // ARC40 — KPI fédérés : tuiles agrégées des providers `kpi_providers`
   // déclarés par les modules actifs (rh/paie/contrats/compta…).
   kpiFederes: () => api.get('/reporting/reports/kpi-federes/'),
-  // ODY10 — badges vivants du Menu d'accueil : au plus UN compteur par app,
-  // DÉRIVÉ des mêmes tuiles fédérées (aucune ré-agrégation côté client, aucun
-  // second endpoint). `?vue=badges` allège la charge utile — la grille ne
-  // veut pas le détail des tuiles.
-  kpiBadges: () => api.get('/reporting/reports/kpi-federes/', {
-    params: { vue: 'badges' },
-  }),
   // QJ18 — Tableau de bord commercial (entonnoir, vélocité, classement).
   commercialDashboard: (params) =>
     api.get('/reporting/commercial/dashboard/', { params }),
@@ -142,6 +137,39 @@ const reportingApi = {
     api.post('/reporting/approbations-en-attente/decider/', {
       source, id, decision, motif,
     }),
+  // L5 H7 — le Directeur sur SA demande : notre dialogue a déjà demandé le motif
+  // (obligatoire ici), l'accord de passe-outre part donc d'emblée.
+  deciderMaDemande: (source, id, decision, motif) =>
+    api.post('/reporting/approbations-en-attente/decider/', {
+      source, id, decision, motif, [CHAMP_MOTIF_PASSE_OUTRE]: motif,
+    }, avecPasseOutre()),
+  // L5 H8 — approbation encore en attente quand l'écran se ferme : la requête
+  // doit survivre à la page, ce qu'axios (XHR) ne permet pas. Même
+  // authentification (cookies httpOnly) ; session expirée : le client axios,
+  // qui la renouvelle, reprend la main.
+  approuverEnQuittant: async (source, id) => {
+    const corps = { source, id, decision: 'approuver', motif: '' }
+    const chemin = '/reporting/approbations-en-attente/decider/'
+    const res = await fetch(`${originFrom(import.meta.env.VITE_API_URL)}/api/django${chemin}`, {
+      method: 'POST',
+      credentials: 'include',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corps),
+    })
+    if (res.status === 401) return api.post(chemin, corps)
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}))
+      throw Object.assign(new Error('Envoi refusé.'), { response: { status: res.status, data } })
+    }
+    return res
+  },
+  // L5 H10 — la fiche ; 404 traité par l'écran (aucun message global).
+  ficheApprobation: (source, id) =>
+    api.get(`/reporting/approbations-en-attente/${source}/${id}/`, { suppressErrorToast: true }),
+  // Demande de complément (demandes libres).
+  complementApprobation: (id, motif) =>
+    api.post('/reporting/approbations-en-attente/complement/', { id, motif }),
   deciderApprobationsEnMasse: (items, decision, motif) =>
     api.post('/reporting/approbations-en-attente/decider-en-masse/', {
       items, decision, motif,
@@ -198,6 +226,9 @@ const reportingApi = {
   // détectées AUJOURD'HUI, sans attendre la notification Beat hebdomadaire
   // ni lire les logs serveur. Réservé responsable/admin (backend).
   integriteInsight: () => api.get('/reporting/insights/integrite/'),
+
+  // L5 H1 — ce qui attend ce compte (bande « À traiter » de l'accueil).
+  aTraiter: () => api.get('/reporting/a-traiter/'),
 }
 
 export default reportingApi

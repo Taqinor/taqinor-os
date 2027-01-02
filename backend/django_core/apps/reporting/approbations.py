@@ -7,6 +7,9 @@ attente » existantes :
   * ``automation.AutomationApproval`` (status pending) — via
     ``apps.automation.selectors.approvals_en_attente`` +
     ``apps.automation.services.decider_approval`` ;
+  * ``automation.ApprovalRequest`` (demande libre, status pending) — via
+    ``apps.automation.selectors.demandes_libres_en_attente`` +
+    ``apps.automation.services.decide_request`` ;
   * ``ged.DemandeApprobation`` (statut en_attente) — via
     ``apps.ged.selectors.demandes_approbation_en_attente`` +
     ``apps.ged.services.avancer_chaine_approbation_ged``/``reject_demande`` ;
@@ -26,9 +29,14 @@ EXCLUSIVEMENT via leurs services. Jamais d'import de ``models``/``views``
 d'une autre app (contrat import-linter). ``core`` est fondation, importable
 directement (``core.workflow``)."""
 import datetime
+import re
+from bisect import bisect_right
+from decimal import Decimal
+from functools import partial
 
 from django.core.exceptions import PermissionDenied
 from django.utils import timezone
+from django.utils.text import Truncator
 from rest_framework.decorators import (
     api_view, parser_classes, permission_classes, throttle_classes)
 from rest_framework.parsers import JSONParser
@@ -37,12 +45,15 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 
 from authentication.permissions import IsAnyRole
+from apps.automation import sa_demande
+from core import passe_outre
 from core.champs_stricts import ChaineStricte
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers as drf_serializers
 
+from . import approbations_droits
 from .schema_fields import champ_choix
 from drf_spectacular.utils import inline_serializer
 
@@ -57,143 +68,246 @@ def _co(user):
     return None
 
 
-def _automation_items(company):
-    from apps.automation import selectors as automation_selectors
+def _ligne_automation(approval):
     from apps.notifications import selectors as notifications_selectors
-    out = []
-    for approval in automation_selectors.approvals_en_attente(company):
-        # VX218 — état de relance/escalade YEVNT9 (la seule source de cet
-        # agrégateur balayée par `sweep_approval_reminders` aujourd'hui ;
-        # jamais fabriqué pour les autres sources).
-        niveau_escalade, derniere_relance_le = (
-            notifications_selectors.escalade_state_pour(approval))
-        out.append({
-            'source': 'automation',
-            'id': approval.id,
-            'libelle': approval.description or (
-                approval.rule.nom if approval.rule_id else 'Automatisation'),
-            'cree_le': approval.date_creation,
-            'demandeur': getattr(approval.requested_by, 'username', None),
-            'priorite': None,
-            # VX100 — aucune source homogène de montant/lien côté automation
-            # aujourd'hui : champs présents pour un contrat d'API uniforme,
-            # jamais fabriqués.
-            'montant': None,
-            'lien': None,
-            'niveau_escalade': niveau_escalade,
-            'derniere_relance_le': derniere_relance_le,
-        })
-    return out
+    # VX218 — état de relance/escalade YEVNT9 (la seule source de cet
+    # agrégateur balayée par `sweep_approval_reminders` aujourd'hui ; jamais
+    # fabriqué pour les autres sources).
+    # Une demande décidée n'est plus relancée : rien à lire.
+    niveau_escalade, derniere_relance_le = (
+        notifications_selectors.escalade_state_pour(approval)
+        if approval.status == approval.Status.PENDING else (None, None))
+    return {
+        'id': approval.id,
+        'libelle': approval.description or (
+            approval.rule.nom if approval.rule_id else 'Automatisation'),
+        'cree_le': approval.date_creation,
+        'niveau_escalade': niveau_escalade,
+        'derniere_relance_le': derniere_relance_le,
+        # Approuver lance l'action gelée de la règle (``engine.run_approved``).
+        'irreversible': True,
+        'effet': "Une fois approuvée, l'action de la règle part aussitôt.",
+    }
 
 
-def _ged_items(company):
-    from apps.ged import selectors as ged_selectors
-    out = []
-    for demande in ged_selectors.demandes_approbation_en_attente(company):
-        out.append({
-            'source': 'ged',
-            'id': demande.id,
-            'libelle': f'Document {getattr(demande.document, "nom", demande.document_id)}',
-            'cree_le': demande.created_at,
-            'demandeur': getattr(demande.demandeur, 'username', None),
-            'priorite': None,
-            # VX100 — pas de route détail document ni de montant homogène
-            # côté GED aujourd'hui : jamais fabriqués.
-            'montant': None,
-            'lien': None,
-            # VX218 — seule `automation` est balayée par YEVNT9 aujourd'hui ;
-            # champs présents pour un contrat d'API uniforme, jamais fabriqués.
-            'niveau_escalade': None,
-            'derniere_relance_le': None,
-        })
-    return out
+_MONTANT_SUR = re.compile(
+    r'(?P<entier>\d{1,12}|\d{1,3}(?: \d{3}){1,3})(?:[.,](?P<decimales>\d{1,2}))?'
+    r'(?: ?(?:dhs?|mad))?', re.IGNORECASE | re.ASCII)
 
 
-def _installations_items(company):
-    from apps.installations import selectors as installations_selectors
-    out = []
-    for da in installations_selectors.demandes_achat_en_attente(company):
-        out.append({
-            'source': 'installations',
-            'id': da.id,
-            'libelle': f'Réquisition {da.reference}',
-            # ZCTR9 — DemandeAchat.date_creation existe déjà (auto_now_add).
-            'cree_le': da.date_creation,
-            'demandeur': None,
-            # ZCTR9 — seule source à porter une vraie priorité aujourd'hui.
-            'priorite': da.priorite or None,
-            # VX100 — montant réel (Σ lignes, property existante
-            # ``montant_estime``, jamais fabriqué) ; alimente le tri
-            # ``?trier=montant`` (déjà supporté, restait sans donnée).
-            'montant': da.montant_estime,
-            # VX100 — lien interne vers le chantier ciblé (patron VX79
-            # ``/chantiers?id=<pk>``, jamais une route fabriquée) ; `None`
-            # si la DA n'a pas de chantier rattaché (pas de fabrication).
-            'lien': f'/chantiers?id={da.chantier_id}' if da.chantier_id else None,
-            # VX218 — seule `automation` est balayée par YEVNT9 aujourd'hui ;
-            # champs présents pour un contrat d'API uniforme, jamais fabriqués.
-            'niveau_escalade': None,
-            'derniere_relance_le': None,
-        })
-    return out
+def _montant_demande(payload):
+    """Le montant écrit par le demandeur, ou ``None`` s'il n'y en a pas de
+    lisible (champ libre du formulaire)."""
+    # « 1 250,50 DH » se lit ; « 1.250 » peut dire mille deux cent cinquante
+    # ou un et quart : il reste un texte, jamais un nombre deviné.
+    texte = ' '.join(str((payload or {}).get('montant')).split())
+    lu = _MONTANT_SUR.fullmatch(texte)
+    if lu is None:
+        return None
+    return Decimal(lu['entier'].replace(' ', '')
+                   + '.' + (lu['decimales'] or '0'))
 
 
-def _core_workflow_items(company):
-    from core import workflow as core_workflow
-    out = []
-    for step in core_workflow.pending_steps_for_company(company):
-        out.append({
-            'source': 'workflow',
-            'id': step.id,
-            'libelle': step.step_def.nom if step.step_def_id else 'Étape workflow',
-            # ZCTR9 — WorkflowStepInstance hérite de TimestampedModel.
-            'cree_le': step.created_at,
-            'demandeur': getattr(step.assignee, 'username', None),
-            'priorite': None,
-            # VX100 — le moteur BPM générique n'a pas de route détail ni de
-            # montant homogène : jamais fabriqués.
-            'montant': None,
-            'lien': None,
-            # VX218 — seule `automation` est balayée par YEVNT9 aujourd'hui ;
-            # champs présents pour un contrat d'API uniforme, jamais fabriqués.
-            'niveau_escalade': None,
-            'derniere_relance_le': None,
-        })
-    return out
+def _detail_demande(req):
+    """Ce que le demandeur a écrit hors montant, en une ligne : deux « Note de
+    frais » se distinguent sans ouvrir la fiche."""
+    from apps.automation.selectors import champs_de_la_demande
+
+    from .approbations_fiche import _valeur_du_formulaire
+
+    textes = [
+        str(valeur) if cle == 'tiers'
+        else f'{libelle} : {_valeur_du_formulaire(cle, valeur)}'
+        for cle, libelle, valeur in champs_de_la_demande(req)
+        if cle != 'montant' or _montant_demande(req.payload) is None]
+    return Truncator(' · '.join(textes)).chars(120) or None
 
 
-_SOURCE_LOADERS = {
-    'automation': _automation_items,
-    'ged': _ged_items,
-    'installations': _installations_items,
-    'workflow': _core_workflow_items,
+def _ligne_demande_libre(req):
+    return {
+        'id': req.id,
+        'libelle': req.request_type.nom,
+        'cree_le': req.date_creation,
+        'montant': _montant_demande(req.payload),
+        'detail': _detail_demande(req),
+    }
+
+
+def _ligne_ged(demande):
+    return {
+        'id': demande.id,
+        'libelle': f'Document {getattr(demande.document, "nom", demande.document_id)}',
+        'cree_le': demande.created_at,
+    }
+
+
+def _ligne_installations(da):
+    return {
+        'id': da.id,
+        'libelle': f'Réquisition {da.reference}',
+        # ZCTR9 — DemandeAchat.date_creation existe déjà (auto_now_add).
+        'cree_le': da.date_creation,
+        # ZCTR9 — seule source à porter une vraie priorité aujourd'hui.
+        'priorite': da.priorite or None,
+        # VX100 — montant réel (Σ lignes, property existante
+        # ``montant_estime``, jamais fabriqué) ; alimente ``?trier=montant``.
+        'montant': da.montant_estime,
+        # VX100 — lien interne vers le chantier ciblé (patron VX79
+        # ``/chantiers?id=<pk>``, jamais une route fabriquée) ; `None`
+        # si la DA n'a pas de chantier rattaché (pas de fabrication).
+        'lien': f'/chantiers?id={da.chantier_id}' if da.chantier_id else None,
+    }
+
+
+MOTIF_SA_DEMANDE_SEULE = 'À décider seule, avec un motif.'
+MOTIF_FORMULAIRE = (
+    "Le formulaire de cette étape est à compléter avant de l'approuver.")
+
+
+def _ligne_workflow(step):
+    from core.workflow import (
+        _formulaire_incomplet as etape_au_formulaire_incomplet)
+
+    return {
+        'id': step.id,
+        'libelle': step.step_def.nom if step.step_def_id else 'Étape workflow',
+        # ZCTR9 — WorkflowStepInstance hérite de TimestampedModel.
+        'cree_le': step.created_at,
+        # Reste décidable (un refus n'exige rien) : la masquer la perdrait.
+        'detail': (MOTIF_FORMULAIRE if etape_au_formulaire_incomplet(step)
+                   else None),
+    }
+
+
+_LIGNES = {
+    'automation': _ligne_automation,
+    'demande_libre': _ligne_demande_libre,
+    'ged': _ligne_ged,
+    'installations': _ligne_installations,
+    'workflow': _ligne_workflow,
 }
 
 
-def _jours_ouvres_ecoules(depuis, company, *, aujourdhui=None):
-    """ZCTR9 — nombre de jours OUVRÉS écoulés entre ``depuis`` (datetime/date)
-    et aujourd'hui (borne société via ``notifications.calendar_utils``,
-    FG5). ``depuis`` non-borné (None) renvoie 0. Le jour de création
-    lui-même n'est pas compté (symétrique à ``ajouter_jours_ouvres``)."""
-    if depuis is None:
-        return 0
+def _cree_le(objet):
+    """Le ``cree_le`` de sa ligne, sans construire la ligne."""
+    return getattr(objet, 'date_creation', None) or objet.created_at
+
+
+def _ligne(source, objet):
+    """Une demande telle que la boîte la sert. Ce qu'une source ne possède pas
+    (priorité, montant, lien, escalade) reste à ``None``, jamais fabriqué."""
+    # Workflow : celui qui a démarré le circuit, jamais l'assigné ; ``None``
+    # pour un démarrage système.
+    demandeur = approbations_droits.demandeur_de(source, objet)
+    return {
+        'source': source,
+        'demandeur': nom_de(demandeur),
+        'priorite': None, 'montant': None, 'lien': None,
+        'niveau_escalade': None, 'derniere_relance_le': None,
+        'irreversible': False, 'effet': None, 'detail': None,
+        'complement_possible': False,
+        **_LIGNES[source](objet),
+    }
+
+
+def _lignes_en_attente(source, company):
+    """TOUTES les demandes en attente d'une société, sans regarder qui peut
+    les décider (« Ma file » de ``records`` et les rappels la lisent)."""
+    return [_ligne(source, objet) for objet
+            in approbations_droits.objets_en_attente(source, company)]
+
+
+#: Les sources de la boîte.
+SOURCES = tuple(_LIGNES)
+
+# Lu par « Ma file » (``records``), qui compte chaque ligne SANS regarder qui
+# peut la décider (ASEC101). Les demandes libres n'y entrent pas d'ici là :
+# chacun, le demandeur compris, y verrait celles de tous.
+_SOURCE_LOADERS = {
+    source: partial(_lignes_en_attente, source) for source in SOURCES
+    if source != 'demande_libre'}
+
+
+def nom_de(compte):
+    """Le nom montré d'un compte, ou ``None``."""
+    return compte and (compte.get_full_name() or compte.username)
+
+
+def _au_nom_de(absent):
+    if absent is None:
+        return None
+    return {'id': absent.pk, 'nom': nom_de(absent)}
+
+
+def masquer_achats(lignes, user):
+    """APFS26 (D-ASTK-2) — le montant d'une réquisition est une estimation
+    d'ACHAT : sans ``prix_achat_voir``, il est retiré, dans chaque vue."""
+    if not getattr(user, 'can_view_buy_prices', False):
+        for ligne in lignes:
+            if ligne['source'] == 'installations':
+                ligne['montant'] = None
+    return lignes
+
+
+def _motif_hors_lot(source, objet, droit):
+    """Pourquoi cette demande ne s'approuve jamais en lot, ou ``None`` : la
+    case ne se coche pas, le total annoncé est celui qui sera décidé."""
+    from core.workflow import (
+        _formulaire_incomplet as etape_au_formulaire_incomplet)
+
+    if droit.passe_outre:
+        return MOTIF_SA_DEMANDE_SEULE
+    if source == 'workflow' and etape_au_formulaire_incomplet(objet):
+        return MOTIF_FORMULAIRE
+    return None
+
+
+def _lignes_a_decider(user, sources, voit_tout):
+    """Ce que ``user`` peut décider ; tout ce qui attend pour le Directeur,
+    chaque demande qu'il ne peut pas décider portant son motif."""
+    lignes = []
+    decideur = approbations_droits.Decideur(user)
+    for source, objet, droit in approbations_droits.examiner(
+            decideur, sources):
+        if not (droit.peut or voit_tout):
+            continue
+        demandeur = approbations_droits.demandeur_de(source, objet)
+        ma_demande = decideur.est(getattr(demandeur, 'pk', None))
+        lignes.append({
+            **_ligne(source, objet),
+            'peut_decider': droit.peut,
+            'motif_blocage': droit.motif,
+            # H7 : il peut la décider, mais en écrivant pourquoi.
+            'passe_outre': droit.passe_outre,
+            'ma_demande': ma_demande,
+            'au_nom_de': _au_nom_de(droit.au_nom_de),
+            'motif_hors_lot': _motif_hors_lot(source, objet, droit),
+            # Seule une demande libre se renvoie à son demandeur, et jamais
+            # à soi-même.
+            'complement_possible': (source == 'demande_libre' and droit.peut
+                                    and not ma_demande),
+        })
+    return lignes
+
+
+def _anciennetes(dates, company):
+    """ZCTR9 — pour chaque date de ``dates``, les jours OUVRÉS écoulés jusqu'à
+    aujourd'hui (calendrier de la société, FG5). Le jour de création n'est pas
+    compté (symétrique à ``ajouter_jours_ouvres``) ; 0 sans date. Le calendrier
+    est lu une fois pour toutes les demandes."""
     from apps.notifications import calendar_utils
 
-    d = depuis.date() if hasattr(depuis, 'date') else depuis
-    today = aujourdhui or timezone.localdate()
-    if d >= today:
-        return 0
-    count = 0
-    current = d
-    # Borné par construction : une demande en attente ne vit pas des années ;
-    # garde-fou dur pour éviter toute boucle pathologique.
-    for _ in range(3660):
-        current += datetime.timedelta(days=1)
-        if current > today:
-            break
-        if calendar_utils.is_jour_ouvre(current, company):
-            count += 1
-    return count
+    jours = [d.date() if hasattr(d, 'date') else d for d in dates]
+    today = timezone.localdate()
+    # Borne dure : une demande en attente ne vit pas des années.
+    debut = max(min((d for d in jours if d), default=today),
+                today - datetime.timedelta(days=3660))
+    ouvres = sorted(calendar_utils.jours_ouvres_entre(company, debut, today))
+    return [len(ouvres) - bisect_right(ouvres, d) if d else 0 for d in jours]
+
+
+#: États d'une demande suivie (« Mes demandes », « Décidées »).
+ETAT_EN_ATTENTE = 'en_attente'
 
 
 def _enrichir_urgence(items, company):
@@ -203,11 +317,36 @@ def _enrichir_urgence(items, company):
     from apps.reporting.models import ApprobationSlaConfig
 
     sla_jours = ApprobationSlaConfig.sla_jours_pour(company)
-    for it in items:
-        anciennete = _jours_ouvres_ecoules(it.get('cree_le'), company)
+    anciennetes = _anciennetes([it.get('cree_le') for it in items], company)
+    for it, anciennete in zip(items, anciennetes):
         it['anciennete_jours'] = anciennete
-        it['en_retard'] = anciennete >= sla_jours
+        # Une demande décidée ou renvoyée n'attend plus personne.
+        it['en_retard'] = (it.get('etat', ETAT_EN_ATTENTE) == ETAT_EN_ATTENTE
+                           and anciennete >= sla_jours)
     return items
+
+
+def resume_a_decider(user):
+    """La file « À décider » en trois valeurs, pour l'accueil : combien
+    ``user`` peut en décider, combien sont en retard (la règle de la boîte), et
+    la plus ancienne en une phrase. Aucune requête par demande."""
+    from apps.reporting.models import ApprobationSlaConfig
+
+    a_decider = [
+        (source, objet) for source, objet, droit
+        in approbations_droits.examiner(approbations_droits.Decideur(user))
+        if droit.peut]
+    if not a_decider:
+        return 0, 0, None
+    dates = [_cree_le(objet) for _source, objet in a_decider]
+    sla_jours = ApprobationSlaConfig.sla_jours_pour(user.company)
+    en_retard = sum(anciennete >= sla_jours for anciennete
+                    in _anciennetes(dates, user.company))
+    rang = min(range(len(dates)), key=dates.__getitem__)
+    libelle = _ligne(*a_decider[rang])['libelle']
+    quand = timezone.localtime(dates[rang])
+    return len(a_decider), en_retard, (
+        f'La plus ancienne : {libelle}, demandée le {quand:%d/%m}.')
 
 
 _TRI_URGENCE = 'urgence'
@@ -306,11 +445,51 @@ def _trier_items(items, trier):
 _APPROBATIONS_APPROBATIONS_EN_ATTENTE_REPONSE = inline_serializer('ApprobationsApprobationsEnAttenteReponse', {
     'items': drf_serializers.JSONField(allow_null=True),
     'total': drf_serializers.JSONField(allow_null=True),
+    'a_decider': drf_serializers.IntegerField(allow_null=True),
+    'sla_jours': drf_serializers.IntegerField(),
+    'vue': drf_serializers.CharField(),
+    'voit_tout': drf_serializers.BooleanField(),
 })
+
+VUE_A_DECIDER = 'a_decider'
+VUE_MES_DEMANDES = 'mes_demandes'
+VUE_DECIDEES = 'decidees'
+VUES = (VUE_A_DECIDER, VUE_MES_DEMANDES, VUE_DECIDEES)
+
+
+def _lignes_de_la_vue(vue, user, sources, voit_tout):
+    """Les demandes de ``vue`` pour ce compte, montants d'achat masqués
+    AVANT tri et score IA."""
+    from . import approbations_vues
+
+    if vue == VUE_MES_DEMANDES:
+        lignes = approbations_vues.lignes_mes_demandes(user, sources)
+    elif vue == VUE_DECIDEES:
+        lignes = approbations_vues.lignes_decidees(user, sources, voit_tout)
+    else:
+        lignes = _lignes_a_decider(user, sources, voit_tout)
+    return masquer_achats(lignes, user)
+
+
+#: Ordre servi sans ``trier`` : (champ, du plus récent au plus ancien).
+_ORDRES = {VUE_MES_DEMANDES: 'cree_le', VUE_DECIDEES: 'decide_le'}
+
+
+def _ordonner(items, vue):
+    """La file suit la source ; une vue de suivi va du plus récent au plus
+    ancien."""
+    items.sort(key=lambda it: (it['source'], it['id']))
+    champ = _ORDRES.get(vue)
+    if champ:
+        items.sort(key=lambda it: it[champ].timestamp() if it[champ] else 0,
+                   reverse=True)
+    return items
 
 
 @extend_schema(
     parameters=[
+        OpenApiParameter('vue', OpenApiTypes.STR, required=False,
+                         enum=list(VUES), default=VUE_A_DECIDER),
         OpenApiParameter('source', OpenApiTypes.STR, required=False),
         OpenApiParameter('categorie', OpenApiTypes.STR, required=False),
         OpenApiParameter('priorite', OpenApiTypes.STR, required=False),
@@ -322,10 +501,16 @@ _APPROBATIONS_APPROBATIONS_EN_ATTENTE_REPONSE = inline_serializer('ApprobationsA
 def approbations_en_attente(request):
     """XKB1 — ``GET reporting/approbations-en-attente/``.
 
-    Renvoie les demandes multi-modules EN ATTENTE, scopées à la société de
-    l'utilisateur (jamais une autre société). Filtres :
-      - ``?source=`` — une seule source (``automation``/``ged``/
-        ``installations``/``workflow``).
+    Renvoie les demandes multi-modules EN ATTENTE que ce compte peut décider
+    (H4, règles dans ``approbations_droits``), scopées à sa société (jamais
+    une autre). Le Directeur reçoit tout ce qui attend (``voit_tout``) ; une
+    demande qu'il ne peut pas décider porte ``peut_decider: false`` et la
+    phrase ``motif_blocage``. Filtres :
+      - ``?vue=a_decider`` (défaut), ``mes_demandes`` : ce que ce compte a
+        demandé, dans tous ses états ; ``decidees`` : ce qu'il a décidé, ou
+        qui l'a été en son nom, depuis 60 jours (tout pour le Directeur).
+      - ``?source=`` — une seule source (``automation``/
+        ``demande_libre``/``ged``/``installations``/``workflow``).
       - ``?categorie=`` — ZCTR9, alias de ``source`` (la seule facette de
         catégorie homogène à travers les sources aujourd'hui).
       - ``?priorite=`` — ZCTR9, ne retient que les items portant cette
@@ -341,53 +526,80 @@ def approbations_en_attente(request):
     (``ApprovalReminderState``) pour que le DEMANDEUR voie le niveau
     d'escalade de sa propre demande sans devoir être admin/manager ; seule
     la source ``automation`` est balayée par ce sweep aujourd'hui, les
-    autres sources renvoient ces deux champs à ``None`` (jamais fabriqué)."""
+    autres sources renvoient ces deux champs à ``None`` (jamais fabriqué).
+    La réponse porte aussi ``sla_jours`` : le seuil (jours ouvrés) qui a
+    calculé ``en_retard``, celui de la société, sinon le défaut."""
+    from apps.reporting.models import ApprobationSlaConfig
+
+    vue = request.query_params.get('vue') or VUE_A_DECIDER
+    if vue not in VUES:
+        return Response({'vue': ['Vue inconnue.']}, status=400)
+    voit_tout = passe_outre.est_directeur(request.user)
     company = _co(request.user)
     if company is None:
-        return Response({'items': [], 'total': 0})
+        return Response({
+            'items': [], 'total': 0, 'a_decider': 0,
+            'sla_jours': ApprobationSlaConfig.sla_jours_pour(None),
+            'vue': vue, 'voit_tout': voit_tout})
 
     source_filter = (
         request.query_params.get('source')
         or request.query_params.get('categorie'))
-    sources = ([source_filter] if source_filter in _SOURCE_LOADERS
-               else list(_SOURCE_LOADERS))
+    sources = ([source_filter] if source_filter in SOURCES
+               else list(SOURCES))
 
-    items = []
-    for source in sources:
-        items.extend(_SOURCE_LOADERS[source](company))
-    # APFS26 (D-ASTK-2) — le montant d'une réquisition est une estimation
-    # d'ACHAT : sans ``prix_achat_voir`` il est retiré AVANT tri et score IA.
-    if not getattr(request.user, 'can_view_buy_prices', False):
-        for it in items:
-            if it['source'] == 'installations':
-                it['montant'] = None
-
+    items = _lignes_de_la_vue(vue, request.user, sources, voit_tout)
     items = _enrichir_urgence(items, company)
 
     priorite_filter = request.query_params.get('priorite')
     if priorite_filter:
         items = [it for it in items if it.get('priorite') == priorite_filter]
 
-    items.sort(key=lambda it: (it['source'], it['id']))
+    items = _ordonner(items, vue)
 
     trier = request.query_params.get('trier')
     if trier in _TRIS_VALIDES:
         items = _trier_items(items, trier)
 
-    return Response({'items': items, 'total': len(items)})
+    return Response({
+        'items': items, 'total': len(items),
+        # Le nombre de la pastille et de la bande : le Directeur voit aussi
+        # des demandes qu'il ne décide pas.
+        'a_decider': (sum(it['peut_decider'] for it in items)
+                      if vue == VUE_A_DECIDER else None),
+        'sla_jours': ApprobationSlaConfig.sla_jours_pour(company),
+        'vue': vue, 'voit_tout': voit_tout})
 
 
-def _decider_approbation_core(company, user, source, obj_id, decision, motif):
+def _droit_avec_accord(source, objet, user, request):
+    """Le droit de ``user`` sur cette demande. H7 — sur SA demande, le
+    Directeur doit l'accord de passe-outre : l'en-tête et un motif écrit, dans
+    la requête de cette seule décision. ``request=None`` (lot, notification) :
+    aucun accord possible, même si l'en-tête y est."""
+    droit = approbations_droits.droit_sur(
+        source, objet, approbations_droits.Decideur(user))
+    if not droit.passe_outre:
+        return droit
+    if request is None:
+        raise PermissionDenied(MOTIF_SA_DEMANDE_SEULE)
+    sa_demande.exiger_accord(request, user)
+    return droit
+
+
+def _decider_approbation_core(company, user, source, obj_id, decision, motif,
+                              request=None):
     """Logique métier partagée par ``decider_approbation`` (vue DRF) et
     ``decider_en_masse`` (boucle en masse). Prend des arguments déjà
     parsés — aucune dépendance à un objet ``request`` — pour éviter tout
     besoin de fabriquer un faux ``HttpRequest`` lors des appels en boucle.
+    ``request`` : celle d'une décision seule, à l'écran ; elle seule peut
+    porter le passe-outre du Directeur (``_droit_avec_accord``).
 
     Retourne ``(status_code, body_dict)``."""
     if company is None:
         return 403, {'detail': 'Accès refusé.'}
 
-    if source not in _SOURCE_LOADERS:
+    if source not in SOURCES:
         return 400, {'detail': 'Source inconnue.'}
     if decision not in ('approuver', 'refuser'):
         return 400, {'detail': 'Décision invalide.'}
@@ -395,15 +607,14 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
     # AUCUN rôle au-delà de `IsAnyRole` : un commercial ou un technicien
     # pouvait approuver une réquisition d'achat. Point d'ancrage unique des
     # sources (`_decider_approbation_core`) : exige le tier Responsable/Admin
-    # pour DÉCIDER (approuver/refuser) la source `installations` — la
-    # LECTURE (`approbations_en_attente`) reste ouverte à tout rôle,
-    # inchangée.
+    # pour DÉCIDER (approuver/refuser) la source `installations`.
     if source == 'installations' and not user.is_responsable:
         return 403, {'detail': 'Réservé au Responsable ou à l\'Admin.'}
     approve = decision == 'approuver'
     if not approve and not motif:
         return 400, {'detail': 'Un motif de refus est obligatoire.'}
 
+    objet = droit = None
     try:
         if source == 'automation':
             from apps.automation import selectors as automation_selectors
@@ -412,8 +623,22 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
                         .filter(id=obj_id).first())
             if approval is None:
                 return 404, {'detail': 'Introuvable.'}
+            objet = approval
+            droit = _droit_avec_accord(source, objet, user, request)
             automation_services.decider_approval(
-                approval, approve=approve, user=user)
+                approval, approve=approve, user=user, motif=motif)
+
+        elif source == 'demande_libre':
+            from apps.automation import selectors as automation_selectors
+            from apps.automation import services as automation_services
+            req = (automation_selectors.demandes_libres_en_attente(company)
+                   .filter(id=obj_id).first())
+            if req is None:
+                return 404, {'detail': 'Introuvable.'}
+            objet = req
+            droit = _droit_avec_accord(source, objet, user, request)
+            automation_services.decide_request(
+                req, decider=user, approve=approve, note=motif)
 
         elif source == 'ged':
             from apps.ged import selectors as ged_selectors
@@ -422,6 +647,10 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
                        .filter(id=obj_id).first())
             if demande is None:
                 return 404, {'detail': 'Introuvable.'}
+            droit = approbations_droits.droit_sur(
+                source, demande, approbations_droits.Decideur(user))
+            if not droit.peut:
+                return 403, {'detail': droit.motif}
             if approve:
                 ged_services.avancer_chaine_approbation_ged(
                     demande, user=user, commentaire=motif)
@@ -436,18 +665,25 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
                   .filter(id=obj_id).first())
             if da is None:
                 return 404, {'detail': 'Introuvable.'}
+            objet = da
+            droit = _droit_avec_accord(source, objet, user, request)
             installations_services.decider_demande_achat(
                 da, approuver=approve, user=user, motif_refus=motif)
 
         else:  # workflow
             from core import workflow as core_workflow
             step = next(
-                (s for s in core_workflow.pending_steps_for_company(company)
+                (s for s in approbations_droits.etapes_actives(company)
                  if s.id == int(obj_id)), None) if obj_id else None
             if step is None:
                 return 404, {'detail': 'Introuvable.'}
+            objet = step
+            droit = _droit_avec_accord(source, objet, user, request)
             core_workflow.decide_step(
-                step, approve=approve, user=user, commentaire=motif)
+                step, approve=approve, user=user, commentaire=motif,
+                on_behalf_of=droit.au_nom_de)
+    except sa_demande.AccordRequis:
+        raise
     except (PermissionDenied, PermissionError) as exc:
         # APAR46 — « qui peut décider » est porté par le SERVICE source
         # (palier approbateur + séparation des tâches) : 403, jamais 400.
@@ -458,6 +694,8 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
         logger.warning("decider approbation core : échec ignoré, comportement dégradé", exc_info=True)
         return 400, {'detail': str(exc)}
 
+    if droit is not None and droit.passe_outre:
+        sa_demande.tracer_decision(objet, approve, request, user)
     return 200, {'detail': 'Décision enregistrée.'}
 
 
@@ -484,14 +722,14 @@ REFUS_AVEC_MOTIF = {EXTENSION_CORPS_RESSERRE: {'anyOf': [
 
 class DeciderApprobationSerializer(_MotifDeRefusMixin,
                                    drf_serializers.Serializer):
-    source = drf_serializers.ChoiceField(choices=sorted(_SOURCE_LOADERS))
+    source = drf_serializers.ChoiceField(choices=sorted(SOURCES))
     id = drf_serializers.IntegerField(min_value=1, max_value=2147483647)
     decision = champ_choix(['approuver', 'refuser'])
     motif = ChaineStricte(required=False, allow_blank=True)
 
 
 class _ItemDecisionSerializer(drf_serializers.Serializer):
-    source = drf_serializers.ChoiceField(choices=sorted(_SOURCE_LOADERS))
+    source = drf_serializers.ChoiceField(choices=sorted(SOURCES))
     id = drf_serializers.IntegerField(min_value=1, max_value=2147483647)
 
 
@@ -520,7 +758,9 @@ def decider_approbation(request):
     """XKB1 — ``POST reporting/approbations-en-attente/decider/``.
 
     Corps : ``{source, id, decision: 'approuver'|'refuser', motif}``. Le motif
-    est OBLIGATOIRE pour un refus. Approuve/refuse en appelant le service de
+    est OBLIGATOIRE pour un refus. Le Directeur sur sa propre demande reçoit un
+    409 marqué ``passe_outre``, puis rejoue avec l'en-tête et un
+    ``motif_passe_outre`` (H7, ``_droit_avec_accord``). Approuve/refuse en appelant le service de
     l'app source (jamais de mutation directe depuis reporting) puis
     journalise (le journal reste porté par l'app source, ex. TicketActivity /
     AutomationApproval.decided_at — pas de duplication ici)."""
@@ -537,8 +777,37 @@ def decider_approbation(request):
     motif = (entree.validated_data.get('motif') or '').strip()
 
     status_code, body = _decider_approbation_core(
-        company, request.user, source, obj_id, decision, motif)
+        company, request.user, source, obj_id, decision, motif, request)
     return Response(body, status=status_code)
+
+
+MOTIF_LOT_MELANGE = (
+    "Le lot mélange des demandes de natures différentes : choisissez des "
+    "demandes du même type et de la même étape.")
+MOTIF_FORMULAIRE_SEUL = 'Cette étape porte un formulaire : décidez-la seule.'
+
+
+def _approuver_en_masse_suppleant(company, user, steps, motif):
+    """L5 (H5) — le lot d'un suppléant sans droit propre, que
+    ``core.workflow.approuver_en_masse`` refuse en entier : mêmes bornes (une
+    seule nature de demande), chaque étape décidée « au nom de » par le chemin
+    d'une décision seule."""
+    from core.workflow import cohorte_approbation
+
+    melange = len({cohorte_approbation(s) for s in steps}) > 1
+    resultats = []
+    for step in steps:
+        if melange:
+            ok, detail = False, MOTIF_LOT_MELANGE
+        elif step.step_def.formulaire_id:
+            ok, detail = False, MOTIF_FORMULAIRE_SEUL
+        else:
+            code, corps = _decider_approbation_core(
+                company, user, 'workflow', step.id, 'approuver', motif)
+            ok, detail = code == 200, corps['detail']
+        resultats.append({
+            'source': 'workflow', 'id': step.id, 'ok': ok, 'detail': detail})
+    return resultats
 
 
 def _approuver_en_masse_workflow(company, user, workflow_items, motif):
@@ -567,7 +836,7 @@ def _approuver_en_masse_workflow(company, user, workflow_items, motif):
 
     voulus = set(ids_par_item.values())
     steps = [
-        s for s in core_workflow.pending_steps_for_company(company)
+        s for s in approbations_droits.etapes_actives(company)
         if s.id in voulus
     ]
     trouves = {s.id for s in steps}
@@ -578,8 +847,27 @@ def _approuver_en_masse_workflow(company, user, workflow_items, motif):
                 'detail': 'Introuvable.',
             })
 
+    # H7 — la propre demande du Directeur sort du lot, les autres continuent.
+    decideur = approbations_droits.Decideur(user)
+    droits = {s.id: approbations_droits.droit_sur('workflow', s, decideur)
+              for s in steps}
+    siennes = [s for s in steps if droits[s.id].passe_outre]
+    resultats.extend({
+        'source': 'workflow', 'id': s.id, 'ok': False,
+        'detail': MOTIF_SA_DEMANDE_SEULE} for s in siennes)
+    # R4-2 — chaque refus dit le rôle que demande SON étape.
+    refusees = [s for s in steps if not droits[s.id].peut]
+    resultats.extend({
+        'source': 'workflow', 'id': s.id, 'ok': False,
+        'detail': droits[s.id].motif} for s in refusees)
+    steps = [s for s in steps if s not in siennes and s not in refusees]
     if not steps:
         return resultats
+
+    # Une étape tenue d'un absent se décide « au nom de » : par l'autre chemin.
+    if any(droits[s.id].au_nom_de for s in steps):
+        return resultats + _approuver_en_masse_suppleant(
+            company, user, steps, motif)
 
     try:
         rapport = core_workflow.approuver_en_masse(
