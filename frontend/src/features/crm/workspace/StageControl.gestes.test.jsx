@@ -131,3 +131,41 @@ describe('L5F-231 — au téléphone', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })
+
+// Défaut 6 (troisième verdict) — le serveur refuse Signé vers Froid : le choix reste listé mais inactif, la raison dite.
+describe('lead signé : « Froid » n’est plus proposé', () => {
+  const RAISON = `sortir de « ${STAGE_LABELS[CONVERSION_STAGE]} » d’abord`
+  const rendreSigne = (oui) => {
+    telephone(oui)
+    const onChangeStage = vi.fn()
+    render(
+      <StageControl
+        state={initState({ lead: { id: 3, stage: CONVERSION_STAGE, stage_since_days: 1 }, mode: 'edit' })}
+        onChangeStage={onChangeStage}
+        onSigne={vi.fn()}
+      />,
+    )
+    return onChangeStage
+  }
+
+  it('à la souris : ligne du menu inactive, raison écrite', async () => {
+    const onChangeStage = rendreSigne(false)
+    ouvrir(boutonChanger())
+    const froid = await screen.findByRole('menuitem', { name: `${STAGE_LABELS[COLD_STAGE]}, ${RAISON}` })
+    expect(froid).toHaveAttribute('aria-disabled', 'true')
+    expect(froid).toHaveTextContent(RAISON)
+    fireEvent.click(froid)
+    expect(onChangeStage).not.toHaveBeenCalled()
+  })
+
+  it('au téléphone : choix de la feuille inactif, raison écrite', () => {
+    const onChangeStage = rendreSigne(true)
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(STAGE_LABELS[CONVERSION_STAGE]) }))
+    const froid = within(screen.getByRole('dialog'))
+      .getByRole('button', { name: `${STAGE_LABELS[COLD_STAGE]}, ${RAISON}` })
+    expect(froid).toBeDisabled()
+    expect(froid).toHaveTextContent(RAISON)
+    fireEvent.click(froid)
+    expect(onChangeStage).not.toHaveBeenCalled()
+  })
+})

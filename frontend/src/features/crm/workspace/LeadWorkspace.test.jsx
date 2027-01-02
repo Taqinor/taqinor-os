@@ -13,6 +13,8 @@ import { Provider } from 'react-redux'
 import { makeStore } from '../../../test/leadWorkspaceHarness'
 import { initState } from './draftCore'
 import { toast } from '../../../ui'
+import FicheACote from '../relances/FicheACote'
+import { fileDuSuivi } from '../lienSuivi'
 
 /* LW37 — sémantiques MIGRÉES des anciennes suites LeadForm.test.jsx +
    LeadFormVX89ResponsiveDialog.test.jsx sur le NOUVEAU cockpit, PLUS les tests
@@ -398,6 +400,45 @@ describe('LW37 — rafale J/K + suggestions + icônes (migré VX224/VX249/VX45)'
     renderCreate()
     const nav = document.querySelector('.lw-secnav')
     expect(nav.querySelectorAll('svg.lw-secnav-icon').length).toBeGreaterThan(0)
+  })
+})
+
+describe('L5F-269 — les flèches par la file du suivi, fiche ouverte à côté', () => {
+  // Les étapes telles que SERVIES : le lead 1 au milieu, dans un ordre que rien ne retrie.
+  const ETAPES = [{ id: 10, lead: 9 }, { id: 11, lead: 1 }, { id: 12, lead: 2 }]
+  const parLeSuivi = async (file) => {
+    const onAller = vi.fn()
+    render(
+      <Provider store={makeStore(42, {})}>
+        <MemoryRouter initialEntries={['/crm/relances?lead=1&file=suivi&etape=11']}>
+          <FicheACote lead={LEAD_A.id} large onModifiee={vi.fn()} onFermer={vi.fn()} file={file} onAller={onAller} />
+        </MemoryRouter>
+      </Provider>,
+    )
+    await waitFor(() => expect(document.querySelector('#lf-ville')).not.toBeNull(), { timeout: 4000 })
+    return onAller
+  }
+
+  it.each([['suivant', 2, 12], ['précédent', 9, 10]])(
+    'trois étapes : « 2 sur 3 », et « %s » suit l’ordre servi', async (sens, lead, etape) => {
+      const onAller = await parLeSuivi(fileDuSuivi(ETAPES))
+      expect(document.querySelector('.lw-nav-pos')).toHaveTextContent('2 sur 3')
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Lead ${sens}`) }))
+      await waitFor(() => expect(onAller).toHaveBeenCalledWith({ id: lead, etape }))
+      cleanup()
+    })
+
+  it.each([
+    ['réponse du suivi absente ou en échec : file vide', () => fileDuSuivi(undefined)],
+    ['aucune file passée', () => null],
+  ])('%s — ni flèches ni rang, J sans effet', async (_cas, file) => {
+    const onAller = await parLeSuivi(file())
+    expect(document.querySelector('.lw-nav')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Lead (suivant|précédent)/ })).toBeNull()
+    fireEvent.keyDown(document, { key: 'j' })
+    await act(() => new Promise((r) => { setTimeout(r, 20) }))
+    expect(onAller).not.toHaveBeenCalled()
+    cleanup()
   })
 })
 
