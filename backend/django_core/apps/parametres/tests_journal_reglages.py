@@ -304,7 +304,8 @@ class JournalDesReglagesTests(TestCase):
     def test_familles_et_ecrans_sont_ceux_du_menu(self):
         """Contrat partagé ; ``AccueilReglages.test.jsx`` y compare le menu."""
         contrat = json.loads(
-            (Path(__file__).parent / 'contract_samples' / 'familles_ecrans.json')
+            (Path(__file__).parent / 'contract_samples' / 'tables'
+             / 'familles_ecrans.json')
             .read_text(encoding='utf-8'))
         self.assertEqual(contrat['familles'], FAMILLES)
         menu = contrat['ecrans']

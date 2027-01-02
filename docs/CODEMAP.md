@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: 9aa4d5f610cf6fe7cd824ce174d5efa6c23bd2ede1f146ce5eae73e65b961941
+Structure fingerprint: c1af72b65c97e8cffcda1a0d6bb364c5826356a3e3480cce1bcd800b8d15ccfe
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 

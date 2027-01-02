@@ -7,7 +7,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import parametresApi from '../../api/parametresApi'
 import { jourParle } from './jourParle'
 import { SETTINGS_GROUPS, TOUS_LES_ONGLETS } from './peConstants'
-import contratFamilles from '../../../../backend/django_core/apps/parametres/contract_samples/familles_ecrans.json'
+import contratFamilles from '../../../../backend/django_core/apps/parametres/contract_samples/tables/familles_ecrans.json'
 import { champsChanges, listerChangements } from './ecrituresConcurrentes'
 
 const chercher = (mot) => fireEvent.change(

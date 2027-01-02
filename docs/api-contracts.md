@@ -2106,3 +2106,5 @@
 - frontend/src/features/stock/api/rfaApi.js :: listAccords -> /api/django/stock/accords-rfa-fournisseur  [AccordRFAFournisseurSerializer]
     champs: avoir_deja_genere, avoir_genere, avoir_id, avoir_reference, created_at, fournisseur, fournisseur_nom, id, montant_fixe, note, periode_debut, periode_fin, seuil_ca_achat, statut, taux_pct
     statut ∈ {actif, clos}
+- frontend/src/pages/parametres/EquipeSection.jsx :: lister -> /api/django/roles/equipes  [EquipeOrgSerializer]
+    champs: actif, chef, chef_nom, date_creation, departement, departement_nom, id, membres, nb_membres, nom
