@@ -188,6 +188,15 @@ class ExportsDusTests(TestCase):
                 export.refresh_from_db()
                 self.assertEqual(export.actif, continue_, export.dernier_detail)
 
+    def test_l_heure_choisie_est_celle_du_maroc(self):
+        """« À 6 h » part à 6 h ici, quelle que soit l'heure UTC."""
+        from zoneinfo import ZoneInfo
+        for cron, parti in (('0 6 * * *', 1), ('0 5 * * *', 0)):
+            self._export(titre=cron, cron=cron)
+            ici = datetime(2026, 6, 16, 6, 35, tzinfo=ZoneInfo('Africa/Casablanca'))
+            with mock.patch('django.utils.timezone.now', return_value=ici.astimezone(dt_timezone.utc)):
+                self.assertEqual(len(scheduled_export.executer_exports_dus()), parti)
+
     def test_createur_supprime_suspend_l_extrait(self):
         """APFS103 — un créateur SUPPRIMÉ (SET_NULL) ne rend pas l'extrait
         illimité : ``pre_delete`` le suspend avec une cause nommée."""

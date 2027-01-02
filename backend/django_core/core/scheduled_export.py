@@ -821,7 +821,7 @@ def executer_exports_dus(now=None, *, companies=None):
     """
     from .models import ScheduledExport
 
-    now = now or timezone.now()
+    now = now or timezone.localtime()  # l'heure choisie à l'écran est celle d'ici
     recap = []
     for export in exports_dus(now, companies=companies):
         # ACEL15 — RÉSERVATION avant la livraison (UPDATE conditionnel) : un

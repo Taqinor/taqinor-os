@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
@@ -17,6 +17,14 @@ vi.mock('../../api/axios', () => ({
 }))
 
 import ExportsPlanifiesSection from './ExportsPlanifiesSection'
+import { installerShimsJsdom } from '../../test/shimsEcran'
+
+beforeAll(() => installerShimsJsdom({ pointerCapture: true }))
+
+const choisir = async (user, liste, option) => {
+  await user.click(screen.getByRole('combobox', { name: liste }))
+  await user.click(await screen.findByRole('option', { name: option }))
+}
 
 const EXPORTS = [
   {
@@ -49,13 +57,13 @@ describe('ExportsPlanifiesSection (PACT123)', () => {
 
     const ligne = await screen.findByTestId('export-planifie-4')
     expect(within(ligne).getByText('Ventes du mois')).toBeInTheDocument()
-    expect(within(ligne).getByText('devis')).toBeInTheDocument()
+    expect(await within(ligne).findByText('Devis')).toBeInTheDocument()
     expect(within(ligne).getByText('CSV')).toBeInTheDocument()
     expect(within(ligne).getByText('SFTP')).toBeInTheDocument()
 
     const statut = screen.getByTestId('export-statut-4')
     expect(within(statut).getByText('Jamais exécuté')).toBeInTheDocument()
-    expect(within(statut).getByText(/0 6 \* \* 1/)).toBeInTheDocument()
+    expect(within(statut).getByText('Chaque lundi à 6 h 35')).toBeInTheDocument()
   })
 
   it('un refus se lit sous son champ et la saisie reste', async () => {
@@ -82,8 +90,7 @@ describe('ExportsPlanifiesSection (PACT123)', () => {
       screen.getByPlaceholderText('Titre (ex. Ventes du mois vers le comptable)'),
       'Ventes du mois')
     await user.type(screen.getByPlaceholderText('Jeu de données'), 'devis')
-    await user.type(
-      screen.getByPlaceholderText('Planification cron (ex. 0 6 * * 1)'), '0 6 * * 1')
+    await choisir(user, 'Fréquence', 'Chaque semaine')
     await user.click(screen.getByRole('button', { name: /Créer l'export/ }))
 
     await waitFor(() => expect(post).toHaveBeenCalledWith('/core/scheduled-exports/', {
@@ -138,5 +145,66 @@ describe('Exports planifiés à 320 px', () => {
     const ligne = await screen.findByTestId('export-planifie-4')
     expect(within(ligne).getByRole('button', { name: 'Exécuter maintenant' }).parentElement)
       .toHaveClass('flex-wrap')
+  })
+})
+
+describe('Planification en clair', () => {
+  it('dit chaque planification en mots, et garde telle quelle celle qui sort des choix', async () => {
+    const cas = [
+      ['0 6 * * *', 'Chaque jour à 6 h 35'], ['0 18 * * 0', 'Chaque dimanche à 18 h 35'],
+      ['0 0 1 * *', 'Chaque mois le 1er à 0 h 35'], ['0 7 28 * *', 'Chaque mois le 28 à 7 h 35'],
+      ...['0 6 29 * *', '0 24 * * *', '0 6 * * 7', '0 6 1 * 1', '30 6 * * *', '0 */2 * * *', 'tous les lundis']
+        .map((cron) => [cron, `Planification particulière : ${cron}`]),
+    ]
+    mockGets(cas.map(([cron], id) => ({ ...EXPORTS[0], id, cron })))
+    renderAvecRole('admin')
+    await screen.findByTestId('export-statut-0')
+    cas.forEach(([, phrase], id) => {
+      expect(within(screen.getByTestId(`export-statut-${id}`)).getByText(phrase)).toBeInTheDocument()
+    })
+  })
+
+  it('envoie les cinq champs du serveur, ou rien sans planification', async () => {
+    const user = userEvent.setup()
+    mockGets([])
+    post.mockResolvedValue({ data: {} })
+    renderAvecRole('admin')
+    const creer = async () => {
+      await user.type(await screen.findByPlaceholderText(/^Titre/), 'Ventes')
+      await user.type(screen.getByPlaceholderText('Jeu de données'), 'Devis')
+      await user.click(screen.getByRole('button', { name: /Créer l'export/ }))
+      return post.mock.lastCall[1]
+    }
+    expect(await creer()).toMatchObject({ dataset: 'devis', cron: '' })
+    await choisir(user, 'Fréquence', 'Chaque mois')
+    await choisir(user, 'Jour du mois', 'Le 15')
+    await choisir(user, 'Heure', 'À 18 h 35')
+    expect((await creer()).cron).toBe('0 18 15 * *')
+    await choisir(user, 'Fréquence', 'Chaque semaine')
+    await choisir(user, 'Jour de la semaine', 'Le dimanche')
+    expect((await creer()).cron).toBe('0 6 * * 0')
+    await choisir(user, 'Fréquence', 'Chaque jour')
+    expect((await creer()).cron).toBe('0 6 * * *')
+  })
+
+  it('sans titre ni données, le dit sous chaque champ et n’envoie rien', async () => {
+    const user = userEvent.setup()
+    mockGets([])
+    renderAvecRole('admin')
+    await user.click(await screen.findByRole('button', { name: /Créer l'export/ }))
+    expect(screen.getByTestId('erreur-titre')).toHaveTextContent('Donnez un titre')
+    expect(screen.getByTestId('erreur-dataset')).toHaveTextContent('Choisissez les données')
+    expect(post).not.toHaveBeenCalled()
+    await user.type(screen.getByPlaceholderText(/^Titre/), 'Ventes')
+    expect(screen.queryByTestId('erreur-titre')).toBeNull()
+  })
+
+  it('l’introduction se lit sans jargon, et au téléphone les commandes font 44 px', async () => {
+    mockGets([])
+    renderAvecRole('admin')
+    const intro = await screen.findByText(/un serveur de fichiers/)
+    expect(intro).toHaveClass('text-sm')
+    expect(intro).not.toHaveTextContent(/S3|SFTP/)
+    expect(intro.parentElement).toHaveClass('max-sm:[--control-h:2.75rem]', 'max-sm:[--control-h-sm:2.75rem]')
   })
 })

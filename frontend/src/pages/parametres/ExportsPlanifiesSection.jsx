@@ -53,7 +53,52 @@ const STATUT_LABELS = {
 const STATUT_TONES = { ok: 'success', non_configure: 'warning', erreur: 'danger' }
 
 const VIDE = {
-  titre: '', dataset: '', format: 'csv', destination: 'sftp', cron: '',
+  titre: '', dataset: '', format: 'csv', destination: 'sftp',
+  frequence: 'aucune', jourSemaine: '1', jourMois: '1', heure: '6',
+}
+
+const FREQUENCES = [
+  ['aucune', 'Sans planification'], ['jour', 'Chaque jour'],
+  ['semaine', 'Chaque semaine'], ['mois', 'Chaque mois'],
+]
+// L'indice est le numéro du jour lu par le serveur (`cron_du` : 0 = dimanche).
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
+const CHOIX_JOURS = [1, 2, 3, 4, 5, 6, 0].map((j) => [String(j), `Le ${JOURS[j]}`])
+const quantieme = (j) => (Number(j) === 1 ? '1er' : String(j))
+const CHOIX_QUANTIEMES = Array.from({ length: 28 }, (_, i) => [String(i + 1), `Le ${quantieme(i + 1)}`])
+// Le passage des exports a lieu une fois par heure, à cette minute (`erp_agentique/celery.py`).
+const PASSAGE = 35
+const CHOIX_HEURES = Array.from({ length: 24 }, (_, h) => [String(h), `À ${h} h ${PASSAGE}`])
+
+// Ordre lu par `core/scheduled_export.py::cron_du` : minute heure jour-du-mois mois jour-de-semaine.
+function cronDe({ frequence, jourSemaine, jourMois, heure }) {
+  if (frequence === 'aucune') return ''
+  return `0 ${heure} ${frequence === 'mois' ? jourMois : '*'} * ${frequence === 'semaine' ? jourSemaine : '*'}`
+}
+
+function planificationEnMots(cron) {
+  const [, heure, quantiemeLu, jour] = /^0 (\d{1,2}) (\d{1,2}|\*) \* ([0-6]|\*)$/.exec(cron.trim()) ?? []
+  const auMois = quantiemeLu !== '*'
+  if (heure === undefined || Number(heure) > 23 || (auMois && (jour !== '*' || quantiemeLu < 1 || quantiemeLu > 28))) {
+    return `Planification particulière : ${cron}`
+  }
+  const quand = auMois ? `mois le ${quantieme(Number(quantiemeLu))}` : (JOURS[jour] ?? 'jour')
+  return `Chaque ${quand} à ${Number(heure)} h ${PASSAGE}`
+}
+
+function ListeChoix({ label, value, choix, onChange }) {
+  return (
+    <div className="min-w-[7.5rem] flex-1">
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger aria-label={label}><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {choix.map(([v, texte]) => (
+            <SelectItem key={v} value={v} className="max-sm:min-h-11">{texte}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
 }
 
 export default function ExportsPlanifiesSection() {
@@ -69,7 +114,14 @@ export default function ExportsPlanifiesSection() {
   const [runningId, setRunningId] = useState(null)
   const [draft, setDraft] = useState(VIDE)
   const { recaler } = useBrouillon(draft, { depuisLeDepart: true })
-  const { resultat, erreurs, echouer, effacer } = useResultatEnregistrement(draft)
+  const cron = cronDe(draft)
+  const { resultat, erreurs, echouer, effacer } = useResultatEnregistrement({ ...draft, cron })
+  const [tente, setTente] = useState(false)
+  const manques = {
+    ...(tente && !draft.titre.trim() && { titre: 'Donnez un titre à cet export.' }),
+    ...(tente && !draft.dataset.trim() && { dataset: 'Choisissez les données à exporter.' }),
+  }
+  const choisir = (champ) => (v) => setDraft((d) => ({ ...d, [champ]: v }))
 
   const charger = () => api.get('/core/scheduled-exports/')
     .then((res) => {
@@ -97,15 +149,18 @@ export default function ExportsPlanifiesSection() {
 
   const creer = async () => {
     const titre = draft.titre.trim()
-    const dataset = draft.dataset.trim()
+    const saisi = draft.dataset.trim()
+    const dataset = datasets.find((d) => d.label === saisi)?.name ?? saisi
+    setTente(true)
     if (!titre || !dataset) return
     setBusy(true)
     try {
       await api.post('/core/scheduled-exports/', {
         titre, dataset, format: draft.format,
-        destination: draft.destination, cron: draft.cron.trim(),
+        destination: draft.destination, cron,
       })
       setDraft(VIDE)
+      setTente(false)
       recaler()
       effacer()
       charger()
@@ -157,13 +212,13 @@ export default function ExportsPlanifiesSection() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-[11.5px] text-muted-foreground">
-        Livraison récurrente d'un jeu de données vers un système externe (SFTP
-        ou bucket S3). Différent de l'export manuel de l'onglet « Données », qui
-        télécharge un fichier immédiatement. Tant que les accès à la destination
-        n'ont pas été fournis, l'exécution reste sans effet et le statut affiché
-        est « Non configuré ».
+    // Au téléphone, chaque bouton et chaque champ de l'écran fait 44 px de haut.
+    <div className="flex flex-col gap-4 max-sm:[--control-h:2.75rem] max-sm:[--control-h-sm:2.75rem]">
+      <p className="text-sm text-muted-foreground">
+        Envoi régulier d'un jeu de données vers un serveur de fichiers. Différent de l'export manuel de l'onglet « Données », qui
+        télécharge un fichier immédiatement. Tant que les accès à ce serveur
+        n'ont pas été fournis, rien n'est envoyé et le statut affiché est
+        « Non configuré ».
       </p>
 
       <Card>
@@ -187,7 +242,7 @@ export default function ExportsPlanifiesSection() {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className={['min-w-[8.75rem] flex-[1_1_8.75rem] font-medium text-sm',
                       row.actif ? '' : 'opacity-50'].join(' ')}>{row.titre}</span>
-                    <Badge tone="neutral">{row.dataset}</Badge>
+                    <Badge tone="neutral">{datasets.find((d) => d.name === row.dataset)?.label ?? row.dataset}</Badge>
                     <Badge tone="neutral">{(row.format || '').toUpperCase()}</Badge>
                     <Badge tone="info">
                       {DESTINATIONS.find(([v]) => v === row.destination)?.[1] ?? row.destination}
@@ -228,7 +283,7 @@ export default function ExportsPlanifiesSection() {
                     )}
                     {row.cron && (
                       <span className="text-xs text-muted-foreground">
-                        Planification : {row.cron}
+                        {planificationEnMots(row.cron)}
                       </span>
                     )}
                     {statut === 'non_configure' && (
@@ -244,52 +299,43 @@ export default function ExportsPlanifiesSection() {
           </div>
 
           <ZoneCreation visible={canManage}>
-            <ErreursChamps.Provider value={erreurs}>
+            <ErreursChamps.Provider value={{ ...erreurs, ...manques }}>
               <LigneChamps>
-                <Input className="min-w-[10rem] flex-[2_1_10rem]"
-                  placeholder="Titre (ex. Ventes du mois vers le comptable)"
-                  value={draft.titre}
-                  onChange={(e) => setDraft((d) => ({ ...d, titre: e.target.value }))} />
-                <Input className="min-w-[8.75rem] flex-[1_1_8.75rem]"
-                  list="exports-planifies-datasets"
-                  placeholder="Jeu de données"
-                  value={draft.dataset}
-                  onChange={(e) => setDraft((d) => ({ ...d, dataset: e.target.value }))} />
+                <div className="min-w-[10rem] flex-[2_1_10rem]">
+                  <Input placeholder="Titre (ex. Ventes du mois vers le comptable)"
+                    value={draft.titre} invalid={Boolean(manques.titre)}
+                    onChange={(e) => choisir('titre')(e.target.value)} />
+                  <ErreurChamp champ="titre" />
+                </div>
+                <div className="min-w-[8.75rem] flex-[1_1_8.75rem]">
+                  <Input list="exports-planifies-datasets" placeholder="Jeu de données"
+                    value={draft.dataset} invalid={Boolean(manques.dataset)}
+                    onChange={(e) => choisir('dataset')(e.target.value)} />
+                  <ErreurChamp champ="dataset" />
+                </div>
                 <datalist id="exports-planifies-datasets">
-                  {datasets.map((d) => (
-                    <option key={d.name} value={d.name}>{d.label ?? d.name}</option>
-                  ))}
+                  {datasets.map((d) => <option key={d.name} value={d.label ?? d.name} />)}
                 </datalist>
               </LigneChamps>
-              <ErreurChamp champ="titre" />
-              <ErreurChamp champ="dataset" />
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <div className="min-w-[7.5rem] flex-1">
-                  <Select value={draft.format}
-                    onValueChange={(v) => setDraft((d) => ({ ...d, format: v }))}>
-                    <SelectTrigger aria-label="Format du fichier"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {FORMATS.map(([v, label]) => (
-                        <SelectItem key={v} value={v}>{label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="min-w-[7.5rem] flex-1">
-                  <Select value={draft.destination}
-                    onValueChange={(v) => setDraft((d) => ({ ...d, destination: v }))}>
-                    <SelectTrigger aria-label="Destination"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {DESTINATIONS.map(([v, label]) => (
-                        <SelectItem key={v} value={v}>{label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Input className="min-w-[10rem] flex-[1_1_10rem]"
-                  placeholder="Planification cron (ex. 0 6 * * 1)"
-                  value={draft.cron}
-                  onChange={(e) => setDraft((d) => ({ ...d, cron: e.target.value }))} />
+                <ListeChoix label="Format du fichier" value={draft.format}
+                  choix={FORMATS} onChange={choisir('format')} />
+                <ListeChoix label="Destination" value={draft.destination}
+                  choix={DESTINATIONS} onChange={choisir('destination')} />
+                <ListeChoix label="Fréquence" value={draft.frequence}
+                  choix={FREQUENCES} onChange={choisir('frequence')} />
+                {draft.frequence === 'semaine' && (
+                  <ListeChoix label="Jour de la semaine" value={draft.jourSemaine}
+                    choix={CHOIX_JOURS} onChange={choisir('jourSemaine')} />
+                )}
+                {draft.frequence === 'mois' && (
+                  <ListeChoix label="Jour du mois" value={draft.jourMois}
+                    choix={CHOIX_QUANTIEMES} onChange={choisir('jourMois')} />
+                )}
+                {draft.frequence !== 'aucune' && (
+                  <ListeChoix label="Heure" value={draft.heure}
+                    choix={CHOIX_HEURES} onChange={choisir('heure')} />
+                )}
                 <Button type="button" onClick={creer} disabled={busy}>
                   <Plus className="size-4" aria-hidden="true" /> Créer l'export
                 </Button>
