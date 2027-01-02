@@ -69,6 +69,42 @@ class RepriseBulkTest(TestCase):
         job.save(update_fields=['params'])
         return job
 
+    def test_rep1_un_travail_en_file_ne_survit_pas_a_la_cle_coupee(self):
+        """Décidé le 02/01/2027 — la clé relue au départ du traitement."""
+        from django.contrib.auth import get_user_model
+        from apps.roles.models import Role
+        droits = ['users_voir', 'integrations_gerer', 'crm_voir', 'crm_creer', 'crm_modifier', 'client_pii_voir']
+        auteur = get_user_model().objects.create_user(
+            username='rep1-bulk', password='x', company=self.co, role_legacy='responsable',
+            role=Role.objects.create(company=self.co, nom='Import', permissions=droits))
+        self.cle.created_by = auteur
+        self.cle.save()
+
+        def jouer(nom):
+            jobs = [self._job_import(f'{{"nom": "{nom}"}}'.encode()), BulkJob.objects.create(
+                company=self.co, api_key=self.cle, type=BulkJob.TYPE_EXPORT, entite='leads', params={})]
+            bulk.run_import_job(jobs[0].pk)
+            bulk.run_export_job(jobs[1].pk)
+            return [BulkJob.objects.get(pk=j.pk).statut for j in jobs]
+        self.assertEqual(jouer('passe'), ['termine', 'termine'])
+        auteur.role.permissions = ['users_voir', 'integrations_gerer', 'stock_voir']
+        auteur.role.save()
+        self.assertEqual(jouer('reduit'), ['echec', 'echec'])
+        auteur.role.permissions = droits
+        auteur.role.save()
+        ApiKey.objects.filter(pk=self.cle.pk).update(enabled=False)
+        self.assertEqual(jouer('revoquee'), ['echec', 'echec'])
+        # Clé remplacée : la nouvelle relance l'export, et il part avec ses droits.
+        arrete = BulkJob.objects.filter(type=BulkJob.TYPE_EXPORT, statut='echec').last()
+        neuve, _ = ApiKey.issue(company=self.co, label='neuve', scopes=self.cle.scopes, created_by=auteur)
+        ApiKey.objects.filter(pk=self.cle.pk).update(enabled=False)
+        with mock.patch.object(bulk, '_dispatch_export'):
+            bulk.relancer_job(arrete, api_key=neuve)
+        bulk.run_export_job(arrete.pk)
+        arrete.refresh_from_db()
+        self.assertEqual((arrete.statut, arrete.api_key), ('termine', neuve))
+        self.assertEqual(list(Lead.objects.filter(company=self.co).values_list('nom', flat=True)), ['passe'])
+
     def test_ligne_jsonl_non_objet_n_arrete_pas_les_suivantes(self):
         """ACEL100 — une ligne JSON valide qui n'est pas un objet (`[1, 2]`) est une
         ligne en erreur au journal : le job finit `termine`, A et C importés."""

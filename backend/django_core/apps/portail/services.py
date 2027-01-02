@@ -443,6 +443,7 @@ def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
     from django.utils.crypto import get_random_string
 
     from apps.crm.selectors import get_company_client
+    from authentication.adresse_courriel import adresse_changee
     from authentication.journal_comptes import COURANT, tracer
     from authentication.selectors import fermer_liens, peut_se_connecter, revoke_user_sessions
 
@@ -460,7 +461,7 @@ def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
         raise RenvoiImpossible(MESSAGE_PROVISIONNEMENT_SANS_EMAIL)
     mot_de_passe = get_random_string(LONGUEUR_MOT_DE_PASSE_TEMPORAIRE)
     with transaction.atomic():
-        user.email = email
+        ancienne, user.email = user.email, email
         user.must_change_password = True
         user.set_password(mot_de_passe)
         user.save(update_fields=['email', 'must_change_password', 'password'])
@@ -468,6 +469,7 @@ def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
         if envoye:
             revoke_user_sessions(user)
             fermer_liens(user)
+            adresse_changee(COURANT, user, ancienne)
             tracer(COURANT, user, 'Nouveaux identifiants envoyés', 'réinitialisé', champ='mot_de_passe')
         else:
             transaction.set_rollback(True)

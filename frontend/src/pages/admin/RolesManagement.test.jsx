@@ -457,7 +457,7 @@ describe('RolesManagement — un rôle en clair (lot 5)', () => {
     rolesApiMock.getRoles.mockResolvedValue({ data: [LIVRE] })
     rolesApiMock.createRole.mockResolvedValue({ data: {} })
     rolesApiMock.getPermissionsDisponibles.mockResolvedValue({ data: {
-      permissions: ['crm_voir', 'crm_creer', 'crm_export', 'prix_vente_voir', 'client_pii_voir', ...SENSIBLES] } })
+      permissions: ['crm_voir', 'crm_creer', 'crm_export', 'taches_voir', 'prix_vente_voir', 'client_pii_voir', ...SENSIBLES] } })
     renderPage()
     await user.click(await screen.findByRole('button', { name: /Nouveau rôle/ }))
     await user.click(screen.getByRole('button', { name: 'Lecture seule' }))

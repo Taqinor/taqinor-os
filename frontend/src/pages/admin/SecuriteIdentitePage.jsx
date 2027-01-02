@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Shield, Plus, Trash2, Network, Activity, KeyRound, ServerCog, FileText } from 'lucide-react'
 import identityApi from '../../api/identityApi'
 import { fetchAllPages } from '../../utils/fetchAllPages'
+import { formatPercent } from '../../lib/format'
 import parametresApi from '../../api/parametresApi'
 import { useConfirmDialog } from '../../ui/confirm'
 import AccesUrgence from './AccesUrgence'
@@ -55,7 +56,7 @@ function ReseauTab() {
     return r.data
   }
   const addRule = async () => {
-    if (!cidr.trim()) { toast.error('Plage CIDR requise (ex. 10.0.0.0/8).'); return }
+    if (!cidr.trim()) { toast.error('Donnez les adresses à autoriser, par exemple 10.0.0.0/8.'); return }
     try {
       const p = await ensurePolicy()
       await identityApi.ipRules.create({ policy: p.id, cidr: cidr.trim(), label })
@@ -73,34 +74,34 @@ function ReseauTab() {
   }
 
   if (loading) return <Spinner />
-  if (echec && !policy && rules.length === 0) return <LectureEchouee quoi="Plages IP" onRetry={() => { setLoading(true); load() }} />
+  if (echec && !policy && rules.length === 0) return <LectureEchouee quoi="Adresses réseau autorisées" onRetry={() => { setLoading(true); load() }} />
   return (
     <Card>
-      <CardHeader><CardTitle>Politique réseau (allowlist IP/CIDR)</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Adresses réseau autorisées</CardTitle></CardHeader>
       <CardContent className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          Restreint l'accès aux plages d'adresses IP autorisées. Sans règle, aucun
-          filtrage n'est appliqué (comportement historique).
+          Seuls les appareils connectés depuis ces adresses ouvrent le logiciel. Tant que la liste est vide,
+          on peut se connecter de partout. Exemple : 10.0.0.0/8 autorise toutes les adresses qui commencent par 10.
         </p>
         <div className="flex flex-col gap-2" data-testid="ip-rules">
-          {rules.length === 0 && <EmptyState title="Aucune règle IP" className="py-4" />}
+          {rules.length === 0 && <EmptyState title="Aucune adresse enregistrée" className="py-4" />}
           {rules.map((r) => (
             <div key={r.id} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
               <code className="font-medium">{r.cidr}</code>
               <span className="text-muted-foreground">{r.label}</span>
               <Button size="sm" variant="ghost" className="ml-auto"
-                onClick={() => removeRule(r)} aria-label="Supprimer la règle">
+                onClick={() => removeRule(r)} aria-label={`Supprimer ${r.cidr}`}>
                 <Trash2 size={14} />
               </Button>
             </div>
           ))}
         </div>
         <div className="flex flex-wrap items-end gap-2 pt-1">
-          <Input placeholder="10.0.0.0/8" value={cidr} aria-label="Plage CIDR"
+          <Input placeholder="10.0.0.0/8" value={cidr} aria-label="Adresses autorisées"
             onChange={(e) => setCidr(e.target.value)} className="max-w-[200px]" />
           <Input placeholder="Libellé (bureau…)" value={label} aria-label="Libellé"
             onChange={(e) => setLabel(e.target.value)} className="max-w-[200px]" />
-          <Button onClick={addRule}><Plus size={16} /> Ajouter une règle IP</Button>
+          <Button onClick={addRule}><Plus size={16} /> Ajouter ces adresses</Button>
         </div>
       </CardContent>
     </Card>
@@ -128,10 +129,10 @@ function PostureTab() {
           <span className="text-muted-foreground">/ 100</span>
         </div>
         <div className="grid grid-cols-2 gap-2 text-sm">
-          <div>Double vérification activée : <strong>{posture.mfa_pct ?? 0}%</strong></div>
-          <div>Connexion par l&apos;entreprise (SSO) : <strong>{posture.sso ? 'configuré' : 'non configuré'}</strong></div>
-          <div>Comptes sans connexion récente : <strong>{posture.dormant ?? 0}</strong></div>
-          <div>Cumuls de droits à revoir : <strong>{posture.sod_open ?? 0}</strong></div>
+          <div>Double vérification activée : <strong>{formatPercent(posture.mfa_pct, { decimals: Number.isInteger(posture.mfa_pct) ? 0 : 1 })}</strong></div>
+          <div>Connexion par l&apos;entreprise (SSO) : <strong>{posture.sso_configured ? 'configuré' : 'non configuré'}</strong></div>
+          <div>Comptes sans connexion récente : <strong>{posture.dormant_accounts ?? '—'}</strong></div>
+          <div>Cumuls de droits à revoir : <strong>{posture.sod_open_violations ?? '—'}</strong></div>
         </div>
         {faibles.length > 0 && (
           <div>

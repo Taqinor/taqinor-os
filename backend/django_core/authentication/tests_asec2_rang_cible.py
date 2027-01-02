@@ -295,6 +295,7 @@ class SortieDirecteurSansBaseTests(_ComptesSansBase):
         self._poser(role_tiers, '_reste_un_directeur', True)
         self._poser(User, 'est_dernier_proprietaire', False)
         self._poser(selectors, 'retrouvera_role_directeur', False)
+        self._poser(role_tiers, 'dirige_une_autre_societe', False)
 
     def _poser(self, cible, nom, valeur):
         faux = mock.patch.object(cible, nom, return_value=valeur)

@@ -2,11 +2,19 @@
 
 Branche `l5-pp/roles-lot2`. Décisions transmises par le bureau ; aucune n'a été prise ici.
 
-## Questions au fondateur
+## Questions ouvertes
+
+Aucune.
+
+## Vérifié en production par le bureau (lecture seule, 02/01/2027)
+
+La seule clé d'API vient d'un Directeur en activité qui a tous les droits voulus, et n'a jamais servi ; aucun export planifié, aucun abonnement webhook : rien ne s'arrête à la mise en ligne.
+
+## Questions déjà répondues
+
+Quatre de plus le 02/01/2027, toutes construites ou closes : client dont l'adresse est corrigée, ancienne adresse prévenue et historique, sans attente ; abonnement webhook, il suit le rôle actuel de son auteur, déjà créé compris ; TR-63 « voir comme un rôle », pas maintenant ; TR-60 « Demander l'accès », construit.
 
 Quatre questions posées (clé d'API, bouton « Lecture seule », compte sans rôle, adresse e-mail changée par un Administrateur). Détail donné au bureau ; réponses du 02/01/2027 construites, voir `l5-pp-roles-reponses-0201.md`.
-
-Toujours en attente : TR-63, décision 11 (TR-60).
 
 ## Décidé et construit
 

@@ -57,6 +57,22 @@ class BreakGlassServiceTests(TestCase):
         self.company = CompanyFactory()
         self.target = UserFactory(company=self.company, username='ops')
 
+    def test_un_ancien_compte_sans_role_recoit_vraiment_l_acces(self):
+        """REP-3 — sans rôle, son ancien palier n'ouvre rien : l'accès d'urgence
+        lui donne le rôle, et sa fin le ramène au plus petit."""
+        CustomUser.objects.filter(pk=self.target.pk).update(role=None, role_legacy='admin')
+        self.target.refresh_from_db()
+        with mock.patch('authentication.permissions.SANS_ROLE_REFUSE', True):
+            octroi = grant_break_glass(
+                target=self.target, motif='panne', duree_minutes=30, accorde_par=None)
+            self.target.refresh_from_db()
+            self.assertEqual(self.target.role.nom, 'Administrateur')
+            BreakGlassGrant.objects.filter(pk=octroi.pk).update(
+                active_jusqu_a=timezone.now() - timedelta(minutes=1))
+            revoke_expired()
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.role.nom, 'Utilisateur')
+
     def test_grant_elevates_and_audits(self):
         before = AuditLog.objects.filter(
             action=AuditLog.Action.SECURITY_ALERT).count()

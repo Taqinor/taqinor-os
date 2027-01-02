@@ -23,6 +23,22 @@ describe('Ce qu’un rôle ne peut pas ouvrir', () => {
     expect(within(ouvre).queryByRole('link', { name: /Ventes/i })).toBeNull()
   })
 
+  it('TR-60 : demander l’accès en un appui, et lire la réponse ; un échec laisse réessayer', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api, 'get').mockResolvedValue({ data: [{ nom: 'Nadia Essai', role: 'Directeur' }] })
+    const envoi = vi.spyOn(api, 'post').mockRejectedValueOnce(new Error('panne'))
+      .mockResolvedValue({ data: { deja: false, detail: 'Demande envoyée aux administrateurs.' } })
+    renderAvecAuth(<AccesRefuse />, TECHNICIEN, { adresse: '/403?droit=ventes_voir&page=%2Fventes%2Fdevis' })
+    const bouton = await screen.findByRole('button', { name: 'Demander l\'accès' })
+    await user.click(bouton)
+    expect(await screen.findByText(/n'est pas partie/)).toBeInTheDocument()
+    await user.click(bouton)
+    expect(await screen.findByText('Demande envoyée aux administrateurs.')).toBeInTheDocument()
+    expect(envoi).toHaveBeenLastCalledWith('/auth/demander-acces/',
+      { page: '/ventes/devis', droit: 'ventes_voir' }, { suppressErrorToast: true })
+    expect(screen.queryByRole('button', { name: 'Demander l\'accès' })).toBeNull()
+  })
+
   it('TR-59 : sans droit nommé, ou sans la liste, la page reste juste', async () => {
     vi.spyOn(api, 'get').mockRejectedValue(new Error('panne'))
     vi.spyOn(console, 'warn').mockImplementation(() => {})

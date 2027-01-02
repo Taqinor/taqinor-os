@@ -87,9 +87,10 @@ export default function FichePersonne({
       setErreur('Le propriétaire protégé doit conserver un rôle administrateur.')
       return
     }
-    // TR-04 — éteindre « Compte actif » coupe l'accès : demandé avant toute écriture.
+    // TR-04 — éteindre « Compte actif », ou passer le dernier jour d'accès à une date passée, coupe l'accès : demandé avant toute écriture.
     const coupe = compte.is_active && !form.is_active
-    if (coupe && !await confirmerDesactivation([compte])) return
+    const finPassee = !coupe && peutSeConnecter(compte) && !peutSeConnecter(form)
+    if ((coupe || finPassee) && !await confirmerDesactivation([compte], [], { finPassee })) return
     setEnvoi(true)
     setErreur(null)
     try {
@@ -138,6 +139,7 @@ export default function FichePersonne({
           <Avatar name={nomDe(compte)} src={compte.avatar_url} size={64} />
           <div className="flex-1">
             <FileUpload accept="image/png,image/jpeg,image/webp" maxSize={2 * 1024 * 1024} busy={photo}
+              aria-label={`Photo ${de(nomDe(compte))}`}
               onFiles={(files) => envoyerPhoto(files[0])} hint="PNG, JPEG ou WebP">
               <p className="text-sm font-medium text-foreground">
                 {photo ? 'Envoi…' : (compte.avatar_url ? 'Remplacer la photo' : 'Ajouter une photo')}

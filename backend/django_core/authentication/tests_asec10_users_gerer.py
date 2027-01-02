@@ -531,6 +531,42 @@ class GestesUrgentsTests(TestCase):
         portail.portee = 'portail_client'
         self.assertEqual(self._api(portail).get(adresse).status_code, 403)
 
+    def test_demander_un_acces(self):
+        """TR-60 — une ligne chez l'administrateur, aucun droit donné, une seule
+        demande ouverte par page ; terminée ou rôle changé, on peut redemander."""
+        from apps.notifications.models import Notification
+        from apps.notifications.traitees import terminer
+        adresse, corps = '/api/django/auth/demander-acces/', {'page': '/ventes/devis', 'droit': 'ventes_voir'}
+        api = self._api(self.sans)
+        droits = list(self.sans.role.permissions)
+
+        def demande(**plus):
+            resp = api.post(adresse, {**corps, **plus}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.content)
+            return resp.data['deja']
+        recues = Notification.objects.filter(dossier__startswith=f'acces:{self.sans.pk}:')
+        self.assertEqual([demande(), demande(), demande(page='/paie')], [False, True, False])
+        self.assertEqual({n.recipient_id for n in recues}, {self.directeur.pk})
+        self.assertEqual(recues.count(), 2)
+        self.assertFalse(demande(page='/admin/roles', droit=''))
+        self.assertTrue(recues.filter(title__endswith="demande l'accès à Rôles").exists())
+        ligne = recues.get(body__contains='/ventes/devis')
+        self.assertIn("demande l'accès à", ligne.title)
+        self.assertEqual(ligne.link, f'/admin/users?compte={self.sans.pk}')
+        self.sans.role.refresh_from_db()
+        self.assertEqual(self.sans.role.permissions, droits)
+        terminer(recues.filter(pk=ligne.pk))
+        self.assertEqual([demande(), demande()], [False, True])
+        role = Role.objects.create(company=self.company, nom='Autre poste', permissions=['stock_voir'])
+        self.assertEqual(self._api(self.directeur).patch(
+            f'/api/django/users/{self.sans.pk}/', {'role': role.pk}, format='json').status_code, 200)
+        self.assertFalse(recues.filter(terminee_le__isnull=True).exists())
+        self.sans.refresh_from_db()
+        for refuse, code in (({'page': 'https://ailleurs.ma'}, 400), ({'page': '/a?b=<i>'}, 400), ({}, 400),
+                             ({'page': '/stock', 'droit': 'stock_voir'}, 409)):
+            self.assertEqual(self._api(self.sans).post(adresse, refuse, format='json').status_code, code, refuse)
+        self.assertEqual(APIClient().post(adresse, corps, format='json').status_code, 401)
+
     def test_telephone_perdu(self):
         """TR-68 — retirée, tracée, la personne prévenue ; jamais pour soi."""
         from apps.notifications.models import Notification

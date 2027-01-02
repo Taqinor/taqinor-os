@@ -46,6 +46,10 @@ def adresse_changee(acteur, cible, ancienne, par=None):
     if (cible.email or '').strip() == ancienne:
         return
     tracer(acteur, cible, 'Adresse e-mail', cible.email, champ='courriel', avant=ancienne)
+    if cible.portee == cible.PORTEE_PORTAIL_CLIENT:
+        # Un client : prévenu, jamais d'attente (décidé le 02/01/2027).
+        transaction.on_commit(lambda: _prevenir_le_client(acteur, cible, ancienne))
+        return
     if est_directeur(acteur) or est_en_attente(cible):
         if cible.liens_a_partir_de is not None:
             _poser(cible, None)
@@ -58,9 +62,11 @@ def adresse_changee(acteur, cible, ancienne, par=None):
 
 
 def lever_attente(acteur, cible):
-    """Un Directeur a envoyé le lien sans attendre."""
-    if cible.liens_a_partir_de is not None:
-        _poser(cible, None)
+    """Un Directeur a envoyé le lien sans attendre : pour l'adresse à qui il l'a
+    envoyé, pas pour une autre posée pendant l'envoi."""
+    if cible.liens_a_partir_de is not None and type(cible).objects.filter(
+            pk=cible.pk, email=cible.email).update(liens_a_partir_de=None):
+        cible.liens_a_partir_de = None
         tracer(acteur, cible, "Attente après un changement d'adresse levée", 'levée',
                champ='courriel_attente')
 
@@ -76,9 +82,19 @@ def _prevenir(acteur, cible, ancienne, par, sans_identifiant):
             link='/mon-compte')
     except Exception:
         logger.exception('REP-4 : notification du changement non émise')
+    _ecrire_et_tracer(acteur, cible, ancienne, sans_identifiant, suite)
+
+
+def _prevenir_le_client(acteur, cible, ancienne):
+    societe = cible.company.nom if cible.company_id else 'la société'
+    _ecrire_et_tracer(acteur, cible, ancienne, societe,
+                      f"Si vous ne l'avez pas demandé, prévenez tout de suite {societe}.")
+
+
+def _ecrire_et_tracer(acteur, cible, ancienne, par, suite):
     if not ancienne:
         return
-    parti = _ecrire_a_l_ancienne(ancienne, sans_identifiant, suite)
+    parti = _ecrire_a_l_ancienne(ancienne, par, suite)
     tracer(acteur, cible, "Ancienne adresse prévenue du changement",
            'prévenue' if parti else "non prévenue : le courriel n'est pas parti",
            champ='courriel_avertissement')

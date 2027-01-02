@@ -41,6 +41,7 @@ A = '/api/django/'
 # terminé : 401 partout, sans exception.
 MATRICE = [
     ('qui ouvre un droit', 'get', 'auth/qui-ouvre/', None, (200, 200, 403, 403, 200)),
+    ('demander un accès', 'post', 'auth/demander-acces/', {'page': '/paie'}, (200, 409, 403, 403, 200)),
     ('mes appareils', 'get', 'auth/mes-appareils/', None, (200, 200, 403, 200, 200)),
     ('fermer mes autres appareils', 'post', 'auth/mes-appareils/fermer-les-autres/', None,
      (200, 200, 403, 200, 200)),
@@ -214,6 +215,21 @@ class MatriceAccesTests(_Societe):
                 self._jouer(api, self._colonne(REDUIT))
                 transaction.savepoint_rollback(repere)
 
+    def test_deux_directeurs_au_meme_instant_en_laissent_un(self):
+        """L'autre Directeur perd son rôle entre la garde et l'écriture : 409."""
+        from authentication import role_tiers
+        garde = role_tiers.exiger_retrait_directeur
+
+        def entre_deux(*args):
+            garde(*args)
+            User.objects.filter(pk=self.second.pk).update(role=self.libre)
+        with mock.patch('authentication.serializers.exiger_retrait_directeur', entre_deux):
+            resp = self._entrer(self.second).patch(
+                f'{A}users/{self.patron.pk}/', {'role': self.libre.pk}, format='json')
+        self.assertEqual((resp.status_code, resp.data['code']), (409, 'dernier_directeur'))
+        self.patron.refresh_from_db()
+        self.assertNotEqual(self.patron.role_id, self.libre.pk)
+
     def test_rien_ne_s_ecrit_chez_l_autre_societe(self):
         """Les gestes permis au voisin restent dans SA société."""
         voisin = self._compte('voisin', DIRECTEUR_PERMISSIONS, nom='Directeur',
@@ -378,6 +394,32 @@ class CompteSansRoleTests(_Societe):
         self.assertEqual(api.post(
             f'{A}auth/switch-company/', {'company_id': self.ailleurs.pk}, format='json').status_code, 200)
         self.assertEqual(self._lecture(api).status_code, 200)
+        # Et on revient chez soi, même sans appartenance écrite pour sa société.
+        self.assertEqual([x['id'] for x in api.get(f'{A}auth/me/').data['societes_operables']],
+                         [self.co.pk, self.ailleurs.pk])
+        self.assertEqual(api.post(
+            f'{A}auth/switch-company/', {'company_id': self.co.pk}, format='json').status_code, 200)
+
+    def test_le_directeur_d_une_autre_societe_reste_un_directeur(self):
+        """Un Administrateur d'ici ne prend pas le compte de qui dirige ailleurs."""
+        from authentication.models import AppartenanceSociete
+        gerant = self._entrer(self._compte(
+            'gerant', [c for c in DIRECTEUR_PERMISSIONS if c != 'passe_outre_directeur']))
+        for role in (None, self.libre):
+            with self.subTest(role=role and role.nom):
+                compte = self._sans_role(f'double-{bool(role)}', role=role)
+                lien = AppartenanceSociete.objects.create(
+                    user=compte, company=self.ailleurs,
+                    role=self._role(f'Patron {bool(role)}', DIRECTEUR_PERMISSIONS, self.ailleurs))
+                fiche = f'{A}users/{compte.pk}/'
+                resp = gerant.patch(fiche, {'email': 'pris@x.ma'}, format='json')
+                self.assertEqual((resp.status_code, resp.data['code']), (403, 'role_directeur'))
+                lien.delete()
+                # Chez lui, l'appartenance garde son rôle du premier jour : le compte fait foi.
+                AppartenanceSociete.objects.update_or_create(
+                    user=compte, company=self.co, defaults={'role': self.patron.role})
+                self.assertEqual(gerant.patch(
+                    fiche, {'email': 'pris@x.ma'}, format='json').status_code, 200)
 
     def test_un_compte_cree_ou_dont_on_retire_le_role_en_garde_un(self):
         api = self._entrer(self.patron)

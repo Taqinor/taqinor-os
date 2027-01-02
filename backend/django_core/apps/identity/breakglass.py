@@ -17,7 +17,8 @@ from authentication.journal_comptes import tracer
 from apps.roles.services import (
     role_administrateur, role_for_company, role_utilisateur)
 from core.conflit_etat import ConflitEtat
-from core.passe_outre import CODE_DROIT, est_directeur
+from authentication.role_tiers import est_directeur_en_fonction
+from core.passe_outre import CODE_DROIT
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ def grant_break_glass(*, target, motif, duree_minutes, accorde_par):
     )
     # D-CHL5-89 — le rôle « Administrateur », jamais « aucun rôle » (qui vaut
     # Directeur). Un Directeur dépanné garde le sien.
-    role = None if est_directeur(target) else role_administrateur(company)
+    role = None if est_directeur_en_fonction(target) else role_administrateur(company)
     if role is not None:
         target.role_legacy = CustomUser.ROLE_ADMIN
         target.role = role

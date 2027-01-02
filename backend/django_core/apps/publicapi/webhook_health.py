@@ -58,6 +58,7 @@ def echecs_consecutifs(webhook, *, now=None, fenetre_heures=None):
     """
     from datetime import timedelta
 
+    from .delivery import COUPURE_ROLE
     from .models import WebhookDelivery
 
     now = now or timezone.now()
@@ -66,6 +67,7 @@ def echecs_consecutifs(webhook, *, now=None, fenetre_heures=None):
     statuts = list(
         WebhookDelivery.objects
         .filter(webhook=webhook, created_at__gte=depuis)
+        .exclude(error=COUPURE_ROLE)  # REP-1 : rien n'a été envoyé à la cible
         .order_by('-created_at', '-id')
         .values_list('status', flat=True)[:max(1, _seuil() or 1) * 4]
     )

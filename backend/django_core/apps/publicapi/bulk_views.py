@@ -241,7 +241,7 @@ class PublicJobViewSet(PublicApiResponseMixin, viewsets.ReadOnlyModelViewSet):
         # l'opération rejouée ne peut être vérifié qu'une fois le job connu).
         job = self.get_object()
         try:
-            job = relancer_job(job)
+            job = relancer_job(job, api_key=request.auth)
         except BulkJobError as exc:
             raise ValidationError({'detail': str(exc)})
         return Response(BulkJobSerializer(job).data)

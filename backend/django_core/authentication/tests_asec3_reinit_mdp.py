@@ -43,6 +43,9 @@ class DirecteurSansBaseTests(SimpleTestCase):
     par un Directeur, ou par lui-même."""
 
     def setUp(self):
+        ailleurs = mock.patch('authentication.role_tiers.dirige_une_autre_societe', return_value=False)
+        ailleurs.start()
+        self.addCleanup(ailleurs.stop)
         societe = Company(pk=1, nom='A')
 
         def compte(pk, codes, **kw):
@@ -406,6 +409,21 @@ class AdresseChangeeTests(TestCase):
         self.assertEqual(self._journal('courriel_attente').user, self.directeur)
         jeton = re.search(r'/nouveau-mot-de-passe#(\S+)', mail.outbox[-1].body).group(1)
         self.assertEqual(lien_mot_de_passe.etat_du_lien(jeton)[0], 'valide')
+
+    def test_le_directeur_ne_leve_que_l_attente_de_l_adresse_servie(self):
+        """Une autre adresse posée pendant l'envoi garde ses 24 heures."""
+        self._changer(self.admin)
+        envoyer = lien_mot_de_passe._envoyer
+
+        def entre_deux(*args, **plus):
+            self._changer(self.admin, 'troisieme@y.ma')
+            return envoyer(*args, **plus)
+        with mock.patch.object(lien_mot_de_passe, '_envoyer', entre_deux):
+            self._lien(self.directeur)
+        self.cible.refresh_from_db()
+        self.assertEqual(self.cible.email, 'troisieme@y.ma')
+        self.assertIsNotNone(self.cible.liens_a_partir_de)
+        self.assertEqual(self._lien(self.admin).status_code, 409)
 
     def test_une_adresse_renvoyee_telle_quelle_ne_change_rien(self):
         self._changer(self.admin, 'commercial@x.ma')

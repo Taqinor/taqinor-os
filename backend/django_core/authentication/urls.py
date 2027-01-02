@@ -31,6 +31,7 @@ from .views_mot_de_passe_oublie import (
     ChoisirMotDePasseView, DemanderLienView, EtatDuLienView,
 )
 from .views_telephone import MonTelephoneView
+from .demandes_acces import DemanderAccesView
 from .views_acces import QuiOuvreView
 from .views_console import (
     TenantConsoleListView,
@@ -83,6 +84,7 @@ urlpatterns = [
     # Sessions actives & révocation + rotation du mot de passe (N96).
     # D-PP-18 — « Mes appareils » : les séances ouvertes, en clair.
     path('auth/qui-ouvre/', QuiOuvreView.as_view(), name='auth_qui_ouvre'),
+    path('auth/demander-acces/', DemanderAccesView.as_view(), name='auth_demander_acces'),
     path('auth/mes-appareils/', MesAppareilsView.as_view(),
          name='auth_mes_appareils'),
     path('auth/mes-appareils/fermer-les-autres/', FermerLesAutresView.as_view(),

@@ -231,6 +231,10 @@ class TestTwoFactorSetupEnableDisable(TestCase):
         self.assertEqual(resp.status_code, 400, resp.data)
         self.user.refresh_from_db()
         self.assertTrue(self.user.totp_enabled)
+        # Le refus dit ce qui est faux.
+        faux = self.auth.post('/api/django/auth/2fa/disable/', {'password': 'faux'}, format='json')
+        self.assertEqual((resp.data['detail'], faux.data['detail']),
+                         ('Code incorrect ou expiré.', 'Mot de passe incorrect.'))
 
     def test_status_reflects_state(self):
         before = self.auth.get('/api/django/auth/2fa/status/')

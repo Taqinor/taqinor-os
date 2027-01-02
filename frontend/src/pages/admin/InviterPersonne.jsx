@@ -90,7 +90,7 @@ export default function InviterPersonne({ roles, postes, estDirecteur, onFermer,
   const [occupe, setOccupe] = useState(false)
   const [invitee, setInvitee] = useState(null)
   const [montrerLien, setMontrerLien] = useState(false)
-  const { errors, setFromResponse, clearAll } = useServerFieldErrors()
+  const { errors, setErrors, setFromResponse, clearAll } = useServerFieldErrors()
 
   const offerts = roles.filter((r) => !roleReserve(r, estDirecteur))
   const role = roles.find((r) => String(r.id) === String(form.role)) ?? rolePlusLimite(offerts)
@@ -98,6 +98,10 @@ export default function InviterPersonne({ roles, postes, estDirecteur, onFermer,
   const envoyer = async (e) => {
     e.preventDefault()
     clearAll()
+    if (!form.email.trim()) {
+      setErrors({ email: 'Donnez une adresse e-mail.' })
+      return
+    }
     setOccupe(true)
     try {
       const { data } = await api.post('/users/inviter/', {

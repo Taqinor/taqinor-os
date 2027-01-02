@@ -9,6 +9,7 @@ Couvre :
   * découplage : dataset enregistré sur un modèle de FONDATION (Company).
 """
 from importlib import import_module
+from unittest import mock
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -192,3 +193,68 @@ class ScheduledExportViewSetTests(TestCase):
         resp = ScheduledExportViewSet.as_view({'get': 'list'})(req)
         titres = {row['titre'] for row in resp.data}
         self.assertNotIn('Autre', titres)
+
+
+class ExportsHorsDeLeurEcranTests(TestCase):
+    """REP-5 — ni l'état du système ni le lancement d'un job ne contournent
+    « le Directeur seul »."""
+
+    def setUp(self):
+        Role = apps.get_model('roles', 'Role')
+        registre = import_module('apps.roles.permissions_registre')
+        self.co = Company.objects.create(nom='Hors écran', slug='hors-ecran')
+        self.comptes = [
+            (User.objects.create_user(username=nom, password='x', company=self.co, role=Role.objects.create(
+                company=self.co, nom=nom, permissions=list(droits))), voit)
+            for nom, droits, voit in (
+                ('vendeur', ['crm_voir'], False),
+                ('gerant', [c for c in registre.ADMIN_PERMISSIONS if c != 'passe_outre_directeur'], False),
+                ('patron', registre.DIRECTEUR_PERMISSIONS, True))]
+        ScheduledExport.objects.create(
+            company=self.co, titre='Vers le comptable', dataset='devis', dernier_statut='echec')
+
+    def _api(self, compte):
+        api = APIClient()
+        api.force_authenticate(user=compte)
+        return api
+
+    def test_l_etat_du_systeme_tait_les_exports(self):
+        for compte, voit in self.comptes:
+            with self.subTest(compte=compte.username):
+                incidents = self._api(compte).get('/api/django/core/status/').data['incidents']
+                self.assertEqual([i['message'] for i in incidents], ['Vers le comptable'] if voit else [])
+
+    def test_lancer_le_passage_des_exports(self):
+        for compte, permis in self.comptes[1:]:
+            with self.subTest(compte=compte.username), \
+                    mock.patch('core.jobs.run_job', return_value='id-1') as lance:
+                resp = self._api(compte).post('/api/django/core/jobs/run/', {
+                    'task': 'core.executer_exports_planifies'}, format='json')
+                self.assertEqual((resp.status_code, lance.called), (202, True) if permis else (403, False))
+                resp = self._api(compte).post('/api/django/core/jobs/run/', {
+                    'task': 'notifications.daily_digest'}, format='json')
+                self.assertEqual(resp.status_code, 202)  # les autres jobs : inchangés
+
+    def test_relancer_un_export_suspendu_en_fait_le_sien(self):
+        """Son créateur est parti : le Directeur qui le relance en répond ; une
+        simple correction ne change pas de créateur."""
+        directeur, parti = self.comptes[2][0], self.comptes[0][0]
+        export = ScheduledExport.objects.create(
+            company=self.co, titre='Arrêté', dataset='devis', actif=False, created_by=parti)
+        adresse = f'/api/django/core/scheduled-exports/{export.pk}/'
+        for corps, createur in (({'titre': 'Renommé'}, parti), ({'actif': True}, directeur)):
+            resp = self._api(directeur).patch(adresse, corps, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            export.refresh_from_db()
+            self.assertEqual(export.created_by, createur)
+
+    def test_une_planification_illisible_est_refusee(self):
+        directeur = self._api(self.comptes[2][0])
+        corps = {'titre': 'Hebdo', 'dataset': 'rep5_jeu', 'destination': 'sftp'}
+        data_explorer.register_dataset('rep5_jeu', 'Sociétés', ['id'], _companies_dataset)
+        for cron, attendu in (('tous les lundis', 400), ('0 99 * * *', 400), ('0 6 * * 1', 201), ('', 201)):
+            with self.subTest(cron=cron):
+                resp = directeur.post('/api/django/core/scheduled-exports/', {**corps, 'cron': cron}, format='json')
+                self.assertEqual(resp.status_code, attendu, resp.data)
+        fiche = f'/api/django/core/scheduled-exports/{resp.data["id"]}/'
+        self.assertEqual(directeur.patch(fiche, {'cron': 'lundi'}, format='json').status_code, 400)

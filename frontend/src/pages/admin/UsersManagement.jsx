@@ -348,16 +348,16 @@ export default function UsersManagement() {
   }
 
   // TR-04 — désactiver coupe l'accès tout de suite : jamais au premier clic.
-  const confirmerDesactivation = (comptes, laisses = []) => {
+  const confirmerDesactivation = (comptes, laisses = [], { finPassee = false } = {}) => {
     const seul = comptes.length === 1
     const suite = laisses.length > 0 ? ` Ne changent pas : ${laisses.join(', ')}.` : ''
     return askConfirm({
-      title: seul ? `Désactiver le compte ${de(nomDe(comptes[0]))} ?` : `Désactiver ${comptes.length} comptes ?`,
-      description: (seul
+      title: finPassee ? `Terminer l'accès ${de(nomDe(comptes[0]))} ?` : seul ? `Désactiver le compte ${de(nomDe(comptes[0]))} ?` : `Désactiver ${comptes.length} comptes ?`,
+      description: finPassee ? 'Le dernier jour choisi est passé : cette personne est déconnectée tout de suite et ne peut plus se connecter. Ce qu\'elle a enregistré reste en place. Changez la date pour lui rendre l\'accès.' : (seul
         ? 'Cette personne est déconnectée tout de suite de tous ses appareils et ne peut plus se connecter. Les clés d\'accès qu\'elle a créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu\'elle a enregistré reste en place, à son nom. Vous pouvez le réactiver : la personne devra alors se reconnecter.'
         : `${comptes.map(nomDe).join(', ')} : ces personnes sont déconnectées tout de suite de tous leurs appareils et ne peuvent plus se connecter. Les clés d'accès qu'elles ont créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu'elles ont enregistré reste en place, à leur nom. Vous pouvez les réactiver : ces personnes devront alors se reconnecter.`) + suite,
-      confirmLabel: seul ? `Désactiver ${nomDe(comptes[0])}` : `Désactiver ${comptes.length} comptes`,
-      cancelLabel: seul ? 'Garder son compte' : 'Garder ces comptes',
+      confirmLabel: finPassee ? 'Terminer son accès' : seul ? `Désactiver ${nomDe(comptes[0])}` : `Désactiver ${comptes.length} comptes`,
+      cancelLabel: finPassee ? 'Revoir la date' : seul ? 'Garder son compte' : 'Garder ces comptes',
       destructive: true,
     })
   }
@@ -501,6 +501,8 @@ export default function UsersManagement() {
       cell: (value) => value || '—',
     },
   ], [currentUsername, surExternes])
+  // `username`, `role`… existent aussi dans le compte, en valeur brute (numéro du rôle) : on cherche et on trie ce qui s'affiche.
+  const valeurAffichee = useCallback((u, id) => columns.find((c) => c.id === id)?.accessor(u), [columns])
 
   // Actions de ligne : Modifier (toujours) + activer/désactiver + Supprimer
   // (selon les gardes propriétaire / dernier admin / soi-même).
@@ -795,6 +797,8 @@ export default function UsersManagement() {
               key={surExternes ? 'externes' : 'equipe'}
               data={surExternes ? externes : FiltresComptes.retenir(equipe, filtre)}
               columns={columns}
+              accessor={valeurAffichee}
+              rowLabel={nomDe}
               initialColumnState={COLONNES}
               getRowId={(u) => u.id}
               loading={loading && users.length === 0}

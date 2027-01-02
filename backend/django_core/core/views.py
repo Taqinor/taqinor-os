@@ -59,7 +59,8 @@ from . import workflow_templates
 from .views_periode import _PERIODE_OPTIONNELLE_TYPE, _RE_PERIODE, _periode_ou_400
 from .champs_stricts import ChaineStricte, EntierStrict
 from .conflit_etat import ConflitEtat
-from .exports_directeur import ExportsDuDirecteurMixin
+from .exports_directeur import (
+    ExportsDuDirecteurMixin, est_directeur, exiger_directeur_pour_les_exports)
 from .mixins import TenantMixin
 from .openapi_erreurs import EXTENSION_CONTENU_JSON, EXTENSION_CORPS_RESSERRE
 from .openapi_operations import mots_operation
@@ -177,6 +178,7 @@ class ScheduledJobViewSet(viewsets.ViewSet):
         injoignable → 503 (jamais 500).
         """
         task_name = corps_valide(request, _RUN_JOB)['task']
+        exiger_directeur_pour_les_exports(request.user, task_name)
         try:
             task_id = jobs_infra.run_job(task_name)
         except ValueError as exc:
@@ -1719,7 +1721,7 @@ class SystemStatusViewSet(viewsets.ViewSet):
         return Response({
             'global': health.overall_status(services),
             'services': services,
-            'incidents': health.recent_incidents(company=company),
+            'incidents': health.recent_incidents(company=company, exports=est_directeur(request.user)),
         })
 
 
