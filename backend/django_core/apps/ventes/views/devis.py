@@ -747,12 +747,13 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
             pose_cablee = pose_du_cable(devis_modifie)
         # COP2-V3 — composition IMPOSÉE : même résolution et mêmes contrôles
         # que ``POST devis/auto/`` (règle U3), rien n'est écrit.
-        from ..conception.ville_sans_lead import nommer_le_champ_de_l_ecran, phase_tapee
+        from ..conception.ville_sans_lead import (
+            nommer_le_champ_de_l_ecran, phase_a_respecter, raccordement_dit)
         from ..domain.composition_imposee import (
             imposition_du_corps, preparer_imposition)
         # ``nb_panneaux`` seul reste l'entrée NON imposée historique du dry-run.
         imposes = imposition_du_corps(corps, nb_panneaux_seul_impose=False)
-        phase_ecran = phase_tapee(lead_obj, corps)  # R11-20
+        phase_ecran = phase_a_respecter(lead_obj, corps)  # R11-20, D-VENTES-12
         impose = {'phase': phase_ecran} if phase_ecran else {}
         alertes_imposees = []
         try:
@@ -795,7 +796,7 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
                 dimensionnement_avec=dimensionnement_avec,
                 hors_reseau=hors_reseau,
                 ville=ville,
-                panneau_prefere_id=None if impose else auto.prefere(panel_watt),
+                panneau_prefere_id=None if imposes else auto.prefere(panel_watt),
                 pose_cablee=pose_cablee,
                 **impose,
             )
@@ -813,8 +814,10 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
         # puissance n'a pas été tapée ; la clé ``panneau_par_defaut`` sert l'écran.
         for alerte in alertes_imposees:
             resultat['avertissements'].append(alerte['message'])
-        if auto.motif and corps.get('panel_watt') is None and not impose:
+        if auto.motif and corps.get('panel_watt') is None and not imposes:
             resultat['avertissements'].append(auto.motif)
+        resultat['avertissements'] += raccordement_dit(
+            lead_obj, phase_ecran, hors_reseau, resultat['lignes'])
         resultat['avertissements'] = nommer_le_champ_de_l_ecran(lead_obj, resultat['avertissements'])
         return Response(dict(resultat, panneau_par_defaut=auto.resume()), status=status.HTTP_200_OK)
 

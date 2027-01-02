@@ -19,10 +19,36 @@ def villes_du_moteur():
     return sorted(nom_canonique(cle) for cle in PRODUCTIBLE_MENSUEL_VILLE)
 
 
-def phase_tapee(lead, corps):
-    """Sans lead, les phases saisies à l'écran (``monophase``/``triphase``), sinon ``None``."""
-    phase = corps.get('phase')
-    return phase if lead is None and phase in PHASES else None
+def phase_a_respecter(lead, corps):
+    """Le raccordement que « Auto-remplir » respecte : avec un lead, celui de sa fiche (à défaut
+    des Saisies électriques de son calepinage) — D-VENTES-12, la même lecture que l'aperçu libre et
+    le devis automatique ; sans lead, les phases saisies à l'écran. ``None`` quand rien ne le dit :
+    un triphasé SUPPOSÉ n'en est pas un."""
+    if lead is None:
+        phase = corps.get('phase')
+        return phase if phase in PHASES else None
+    from apps.ventes.domain.taille import phase_et_isolement_pour_composer, phrase_phase_supposee
+    return None if phrase_phase_supposee(lead) else phase_et_isolement_pour_composer(lead)[0]
+
+
+def raccordement_dit(lead, phase, hors_reseau, lignes):
+    """D-VENTES-12 — ce qu'il faut DIRE du raccordement : monophasé supposé faute de le connaître (le
+    triphasé supposé est déjà dit par la composition), ou phase lue dans le calepinage."""
+    from apps.ventes.domain.catalogue import _est_triphase
+    from apps.ventes.domain.creation_auto_residentiel import LIBELLES_PHASE, TEXTE_PHASE_DU_CALEPINAGE
+    from apps.ventes.domain.taille import phase_du_calepinage
+    if hors_reseau:
+        return []
+    if phase:
+        return ([TEXTE_PHASE_DU_CALEPINAGE % LIBELLES_PHASE[phase]]
+                if lead is not None and phase_du_calepinage(lead) else [])
+    onduleurs = [ligne['designation'] for ligne in lignes if str(ligne['role']).startswith('onduleur')]
+    if not onduleurs or any(_est_triphase(nom) for nom in onduleurs):
+        return []
+    return ['Raccordement non renseigné : monophasé supposé, onduleur MONOPHASÉ retenu. Vérifiez '
+            "l'abonnement du client et %s." % (
+                'choisissez « Phases du compteur » sur cet écran' if lead is None
+                else 'renseignez le raccordement sur la fiche')]
 
 
 def nommer_le_champ_de_l_ecran(lead, avertissements):

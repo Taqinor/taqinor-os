@@ -263,6 +263,75 @@ class LeDryRunSansLeadLitLesPhasesDeLEcran(_Base):
         self.assertEqual([li['designation'] for li in mono.data['lignes'] if 'Triphasé' in li['designation']], [])
 
 
+class LeDryRunSuitLeRaccordementDeLaFiche(_Base):
+    """D-VENTES-12 (02/01/2027, « Yes, follow it ») — « Auto-remplir » suit le raccordement de la fiche."""
+
+    slug = 'ventes12-raccordement'
+
+    def setUp(self):
+        super().setUp()
+        for nom, sku, prix in (('Onduleur réseau Huawei 10kW Triphasé', 'T10', '20000'),
+                               ('Onduleur hybride Deye 10kW Triphasé', 'H10', '30000'),
+                               ('Onduleur réseau Huawei 8kW Monophasé', 'M8', '18000'),
+                               ('Onduleur hybride Deye 8kW Monophasé', 'HM8', '28000')):
+            Produit.objects.create(company=self.company, nom=nom, sku='%s-%s' % (sku, self.company.pk),
+                                   prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=10)
+
+    def _blanc(self, lead, kwc=14.2):
+        reponse = self.api.post(COMPO_URL, {'lead': lead.id, 'kwc': kwc, 'panel_watt': 710}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data, [li['designation'] for li in reponse.data['lignes'] if 'Onduleur' in li['designation']]
+
+    def test_la_fiche_decide_et_le_devis_enregistre_dit_pareil(self):
+        for raccordement, attendu, exclu in (('monophase', 'Monophasé', 'Triphasé'),
+                                             ('triphase', 'Triphasé', 'Monophasé')):
+            with self.subTest(raccordement):
+                lead = self.lead(ville='Casablanca', raccordement=raccordement,
+                                 taille_souhaitee_kwc=Decimal('14.2'))
+                blanc, onduleurs = self._blanc(lead)
+                self.assertEqual(len(onduleurs), 2)
+                for nom in onduleurs:
+                    self.assertIn(attendu, nom)
+                    self.assertNotIn(exclu, nom)
+                self.assertNotIn('Raccordement non renseigné', ' '.join(blanc['avertissements']))
+                cree = self.api.post(AUTO_URL, {'lead': lead.id}, format='json')
+                self.assertEqual(cree.status_code, 201, cree.data)
+                from apps.ventes.models import Devis
+                enregistre = [li.designation for li in Devis.objects.get(pk=cree.data['devis_id']).lignes.all()
+                              if 'Onduleur' in li.designation]
+                self.assertEqual(sorted(enregistre), sorted(onduleurs))
+
+    def test_un_petit_lead_triphase_ne_recoit_pas_de_monophase(self):
+        _, onduleurs = self._blanc(self.lead(raccordement='triphase'), kwc=5)
+        self.assertEqual([nom for nom in onduleurs if 'Triphasé' not in nom], [])
+
+    def test_sans_raccordement_les_lignes_d_avant_et_la_supposition_dite(self):
+        """Les lignes sont celles du dry-run sans lead ni phase ; ce qui est supposé est écrit."""
+        for raccordement in ('', 'inconnu'):
+            for kwc, suppose in ((14.2, 'TRIPHASÉ'), (5, 'MONOPHASÉ')):
+                with self.subTest(raccordement=raccordement, kwc=kwc):
+                    blanc, _ = self._blanc(self.lead(raccordement=raccordement), kwc=kwc)
+                    temoin = self.api.post(COMPO_URL, {'kwc': kwc, 'panel_watt': 710}, format='json').data
+                    self.assertEqual(self._empreinte_dry_run(blanc), self._empreinte_dry_run(temoin))
+                    dits = [a for a in blanc['avertissements'] if 'Raccordement non renseigné' in a]
+                    self.assertEqual(len(dits), 1, blanc['avertissements'])
+                    self.assertIn(suppose, dits[0])
+                    self.assertIn('renseignez le raccordement sur la fiche', dits[0])
+
+    def test_le_panneau_par_defaut_reste_celui_de_la_societe(self):
+        """Connaître le raccordement ne fait pas perdre le panneau désigné au stock (D-ACAL-169)."""
+        from unittest import mock
+
+        from apps.ventes.domain.panneau_defaut import PanneauAuto
+        autre = Produit.objects.create(
+            company=self.company, nom='Panneau Jinko 710W', sku='JK710-%s' % self.company.pk,
+            prix_vente=Decimal('1500'), prix_achat=Decimal('1'), quantite_stock=10)
+        with mock.patch('apps.ventes.domain.panneau_defaut.panneau_auto_composition',
+                        return_value=PanneauAuto(produit_id=autre.pk, watt=710, nom=autre.nom, source='designe')):
+            blanc, _ = self._blanc(self.lead(raccordement='monophase'), kwc=5)
+        self.assertEqual({li['designation'] for li in blanc['lignes'] if li['role'] == 'panneau'}, {autre.nom})
+
+
 class LesReglesMigreesViventCoteServeur(_Base):
     """Les trois règles qui n'existaient QUE dans solar.js y sont désormais."""
 
