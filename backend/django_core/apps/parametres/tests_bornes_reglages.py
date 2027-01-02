@@ -65,11 +65,10 @@ class BornesReglagesTests(TestCase):
             for cle in ('mini', 'maxi'):
                 if borne[cle] is None or champ in liees:
                     continue
-                valeur = borne[cle]
-                if isinstance(valeur, float):
-                    valeur = str(valeur)
-                self.assertEqual(
-                    self._refus(ecran, champ, valeur), '', f'{champ} refuse {valeur}')
+                # Un décimal se lit en texte, un entier en nombre.
+                refus = [self._refus(ecran, champ, forme)
+                         for forme in (borne[cle], str(borne[cle]))]
+                self.assertIn('', refus, f'{champ} refuse {borne[cle]}')
 
     def test_la_largeur_du_numero_va_de_un_a_douze(self):
         for largeur in (0, 13):

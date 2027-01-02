@@ -82,7 +82,7 @@ export default function TarificationSection() {
 
   const set = (key, val) => {
     setForm(f => ({ ...f, [key]: val }))
-    setErreurs(({ [key]: _corrige, ...reste }) => reste)
+    oublierErreur(key)
   }
   const setTier = (i, key, val) =>
     setTiers(ts => ts.map((t, j) => (j === i ? { ...t, [key]: val } : t)))
