@@ -372,6 +372,8 @@ class AutomationRuleVersionViewSet(viewsets.ReadOnlyModelViewSet):
         de règle ordinaire (Journal des paramètres + plateforme)."""
         version_row = self.get_object()
         avant = services.etat_config(version_row.rule)
+        # L'état remplacé entre dans l'historique : le retour se défait.
+        creer_version_automation_rule(version_row.rule, auteur=request.user)
         rule = restaurer_version_automation_rule(version_row)
         services.journaliser_ecarts(
             request.user, 'Règle', rule.nom, avant, services.etat_config(rule))

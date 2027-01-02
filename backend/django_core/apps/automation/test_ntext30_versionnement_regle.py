@@ -96,6 +96,16 @@ class VersionnementTests(TestCase):
         self.assertEqual(
             self.rule.trigger_config, {'stage': 'NEW'})
 
+    def test_restaurer_garde_la_version_remplacee(self):
+        self.api.patch(f'{RULES}{self.rule.pk}/', {'nom': 'Règle v2'},
+                       format='json')
+        v1 = AutomationRuleVersion.objects.get(rule=self.rule, version=1)
+        self.api.post(f'{VERSIONS}{v1.pk}/restaurer/')
+
+        v2 = AutomationRuleVersion.objects.get(rule=self.rule, version=2)
+        self.assertEqual(v2.snapshot['nom'], 'Règle v2')
+        self.assertEqual(v2.auteur, self.admin)
+
     def test_restaurer_recree_les_steps_de_la_version(self):
         AutomationStep.objects.create(
             rule=self.rule, ordre=1, action_type=ActionType.SEND_EMAIL,
