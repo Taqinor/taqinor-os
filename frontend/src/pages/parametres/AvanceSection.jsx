@@ -326,7 +326,7 @@ export default function AvanceSection({
                    value={form.productible_kwh_kwc} onChange={set} />
           </Field>
           {/* L787 — impact recalculé en direct sous tarif ONEE / productible. */}
-          <div className="sm:col-span-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-[12px] text-primary">
+          <div className="sm:col-span-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-[12px] text-foreground">
             {productibleSaisi ? (
               <>
                 ≈ <strong>{fmtMad(ecoParKwc)} MAD/an</strong> économisés pour
@@ -512,7 +512,7 @@ export default function AvanceSection({
             Étapes actives, tous modèles confondus : {checklistEtapes.filter(et => et.actif).length}
           </p>
         )}
-        <Link className="text-[12px] font-medium text-primary underline" to="/parametres?onglet=checklists">
+        <Link className="text-[12px] font-medium text-primary-text underline" to="/parametres?onglet=checklists">
           Modifier dans Checklists
         </Link>
       </CarteContenu>

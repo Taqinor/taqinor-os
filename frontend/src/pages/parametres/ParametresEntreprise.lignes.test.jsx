@@ -22,7 +22,7 @@ describe('Niveaux de relance', () => {
   })
   afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-  it('le bouton attend un changement ; un délai vidé part vide et le refus se lit dessous', async () => {
+  it('le bouton attend un changement ; un délai vidé ou négatif ne part pas et la phrase se lit dessous', async () => {
     ventesApi.saveNiveauRelance.mockRejectedValue(
       refus({ delai_jours: ['Un nombre entier valide est requis.'] }))
     rendreParametresAvecRouteur('/parametres?onglet=messages', DIRECTEUR)
@@ -31,7 +31,15 @@ describe('Niveaux de relance', () => {
     fireEvent.change(jours, { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les niveaux' }))
     expect(await screen.findByTestId('erreur-niveau-3-delai_jours')).toHaveTextContent('nombre entier')
-    expect(ventesApi.saveNiveauRelance).toHaveBeenCalledWith(3, { delai_jours: '' })
+    expect(ventesApi.saveNiveauRelance).not.toHaveBeenCalled()
+    // Un nombre négatif non plus ne part pas ; un nombre juste part.
+    fireEvent.change(jours, { target: { value: '-3' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les niveaux' }))
+    expect(await screen.findByTestId('erreur-niveau-3-delai_jours')).toHaveTextContent('0 ou plus')
+    expect(ventesApi.saveNiveauRelance).not.toHaveBeenCalled()
+    fireEvent.change(jours, { target: { value: '9' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les niveaux' }))
+    await waitFor(() => expect(ventesApi.saveNiveauRelance).toHaveBeenCalledWith(3, { delai_jours: 9 }))
   })
 })
 

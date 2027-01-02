@@ -65,7 +65,7 @@ describe('AMET17 — ParcoursAutomatiquesSection', () => {
     await userEvent.click(bascule)
 
     await waitFor(() => expect(parametresApi.updateProfile)
-      .toHaveBeenCalledWith({ [attendu.cle]: !attendu.valeur }))
+      .toHaveBeenCalledWith({ [attendu.cle]: !attendu.valeur }, expect.anything()))
     // La valeur affichée est celle RELUE du serveur (réponse du PATCH).
     await waitFor(() => expect(
       screen.getByRole('switch', { name: attendu.libelle }),

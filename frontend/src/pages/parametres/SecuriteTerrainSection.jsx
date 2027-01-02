@@ -159,11 +159,11 @@ export default function SecuriteTerrainSection() {
 
       {/* ── F12 — Seuil de dépassement de consommation ── */}
       <CarteSection>
-          <SectionTitle label="Revue des dépassements (F12)"
+          <SectionTitle label="Consommation de matériel dépassée"
             icon={<><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></>} />
           <p className="mb-3 text-[11.5px] text-muted-foreground">
-            Seuil de dépassement de la consommation prévue au-delà duquel une
-            intervention est signalée à la revue.
+            Une intervention qui consomme plus que prévu, au-delà de ce seuil,
+            est signalée pour vérification.
           </p>
           {admin && !reglages && <PhraseLectureSeule />}
           <div className="flex max-w-xs items-center gap-2">
@@ -175,27 +175,26 @@ export default function SecuriteTerrainSection() {
 
       {/* ── F9/F14/F20 — Fournisseurs des interfaces swappables ── */}
       <CarteSection>
-          <SectionTitle label="Services optionnels (OCR / transcription / IA photo)"
+          <SectionTitle label="Services optionnels"
             icon={<><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"/><path d="M12 8v4l3 3"/></>} />
           <p className="mb-3 text-[11.5px] text-muted-foreground">
-            Laissez vide pour désactiver (aucun coût, aucune clé). Tant qu'un
-            champ est vide : la saisie de n° de série reste manuelle, les mémos
-            vocaux portent « Non transcrit — service non configuré », et le
-            contrôle qualité IA des photos ne signale rien.
+            Champ vide : le service est éteint. Le n° de série se tape alors à
+            la main, les mémos vocaux ne sont pas mis par écrit, et les photos
+            ne sont pas contrôlées automatiquement.
           </p>
           <div className="grid max-w-xl gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
-              Fournisseur OCR n° de série (F9)
+              Lecture du n° de série sur photo
               <ChampLigne {...reglage('ocr_serie_provider', 'Fournisseur OCR')}
                 placeholder="vide = désactivé" />
             </label>
             <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
-              Fournisseur de transcription (F14)
+              Mise par écrit des mémos vocaux
               <ChampLigne {...reglage('transcription_provider', 'Fournisseur de transcription')}
                 placeholder="vide = désactivé" />
             </label>
             <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
-              Fournisseur QA photo IA (F20)
+              Contrôle automatique des photos
               <ChampLigne {...reglage('photo_qa_provider', 'Fournisseur QA photo')}
                 placeholder="vide = désactivé" />
             </label>

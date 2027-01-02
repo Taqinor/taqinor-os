@@ -37,7 +37,7 @@ describe('APAR82 — Sécurité & terrain enregistre par le store', () => {
     fireEvent.change(champ, { target: { value: '15' } })
     fireEvent.blur(champ)
     await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1))
-    expect(updateProfile).toHaveBeenCalledWith({ overage_seuil_pct: '15' })
+    expect(updateProfile).toHaveBeenCalledWith({ overage_seuil_pct: '15' }, expect.anything())
     await waitFor(() => expect(store.getState().parametres.profile?.updated_at).toBe(T1))
     expect(store.getState().parametres.verrouUpdatedAt).toBe(T1)
   })

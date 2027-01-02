@@ -9,7 +9,7 @@ const parametresApi = {
   // Les huit étapes de la première mise en route (Directeur).
   getMiseEnRoute: () => api.get('/parametres/mise-en-route/'),
   confirmerEtape: (etape) => api.post('/parametres/mise-en-route/', { etape }),
-  updateProfile: (data) => api.patch('/parametres/update/', data),
+  updateProfile: (data, config) => api.patch('/parametres/update/', data, config),
   uploadLogo: (formData) => api.post('/parametres/upload-logo/', formData),
   deleteLogo: () => api.delete('/parametres/delete-logo/'),
   uploadSignature: (formData) => api.post('/parametres/upload-signature/', formData),

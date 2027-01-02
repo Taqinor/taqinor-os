@@ -14,7 +14,7 @@ afterEach(() => cleanup())
 describe('NTI18N28 I18nCoverageSection', () => {
   it('affiche le pourcentage de couverture global du rapport', () => {
     render(<I18nCoverageSection />)
-    expect(screen.getByText(`${coverageReport.coverage_pct}%`)).toBeInTheDocument()
+    expect(screen.getByText(`${coverageReport.coverage_pct.toLocaleString("fr-FR")} %`)).toBeInTheDocument()
   })
 
   it('propose un export CSV', () => {

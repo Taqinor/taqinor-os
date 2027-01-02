@@ -17,6 +17,8 @@ import coverageReport from '../../i18n/coverage-report.json'
 import { Card, CardContent, Badge, Button } from '../../ui'
 import { downloadBlob, stampedFilename } from '../../utils/downloadBlob'
 
+const pct = (v) => `${Number(v ?? 0).toLocaleString('fr-FR')} %`
+
 export default function I18nCoverageSection() {
   const domains = useMemo(
     () => Object.entries(coverageReport.domains || {}).sort((a, b) => a[0].localeCompare(b[0])),
@@ -37,21 +39,20 @@ export default function I18nCoverageSection() {
   return (
     <>
       <div className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-[12.5px] leading-relaxed text-muted-foreground">
-        Rapport de couverture i18n de l’UI (composants de page réels, verticaux
-        parqués exclus : {(coverageReport.gated_modules_excluded || []).join(', ') || '—'}).
-        Dernier calcul du script <code>scripts/extract_i18n_strings.py</code> :{' '}
-        <strong>{coverageReport.generated_at || 'inconnu'}</strong>.
+        Part des écrans qui existent aussi en arabe et en anglais. Dernier
+        calcul : <strong>{coverageReport.generated_at
+          ? new Date(coverageReport.generated_at).toLocaleDateString('fr-FR') : 'inconnu'}</strong>.
       </div>
 
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-4 sm:pt-5">
           <div>
             <div className="text-2xl font-semibold text-foreground">
-              {coverageReport.coverage_pct ?? 0}%
+              {pct(coverageReport.coverage_pct)}
             </div>
             <div className="text-sm text-muted-foreground">
               {coverageReport.migrated_components ?? 0} / {coverageReport.total_components ?? 0}{' '}
-              composants de page migrés vers le cadre i18n (useI18n/useT).
+              écrans prêts à traduire
             </div>
           </div>
           <Button type="button" variant="outline" onClick={exportCsv}>
@@ -66,11 +67,11 @@ export default function I18nCoverageSection() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
-                <th className="py-2 pr-3 font-medium">Domaine</th>
-                <th className="py-2 pr-3 text-right font-medium">Migrés</th>
+                <th className="py-2 pr-3 font-medium">Partie</th>
+                <th className="py-2 pr-3 text-right font-medium">Prêts</th>
                 <th className="py-2 pr-3 text-right font-medium">Total</th>
-                <th className="py-2 pr-3 text-right font-medium">Couverture</th>
-                <th className="py-2 text-right font-medium">Chaînes en dur restantes</th>
+                <th className="py-2 pr-3 text-right font-medium">Part</th>
+                <th className="py-2 text-right font-medium">Textes restants</th>
               </tr>
             </thead>
             <tbody>
@@ -81,7 +82,7 @@ export default function I18nCoverageSection() {
                   <td className="py-2 pr-3 text-right">{d.total}</td>
                   <td className="py-2 pr-3 text-right">
                     <Badge tone={d.pct >= 60 ? 'success' : d.pct > 0 ? 'info' : 'neutral'}>
-                      {d.pct}%
+                      {pct(d.pct)}
                     </Badge>
                   </td>
                   <td className="py-2 text-right">{d.hardcoded_strings}</td>
@@ -89,7 +90,7 @@ export default function I18nCoverageSection() {
               ))}
               {domains.length === 0 && (
                 <tr><td colSpan={5} className="py-4 text-center text-muted-foreground">
-                  Aucune donnée — régénérez le rapport (`python scripts/extract_i18n_strings.py --write`).
+                  Aucun calcul disponible.
                 </td></tr>
               )}
             </tbody>

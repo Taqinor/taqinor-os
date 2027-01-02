@@ -188,7 +188,7 @@ export const SETTINGS_SEARCH_INDEX = [
   ] },
   { tab: 'securite', mots: 'sécurité du chantier, terrain', reglages: [
     [bloc('Consignes de sécurité'), 'Consignes de sécurité', 'consignes, epi, casque'],
-    [bloc('Services optionnels (OCR / transcription / IA photo)'), 'Services optionnels (OCR, IA photo)', 'ocr, transcription, ia, lecture automatique'],
+    [bloc('Services optionnels'), 'Services optionnels (lecture de photo, mémos vocaux)', 'ocr, transcription, ia, lecture automatique'],
   ] },
   { tab: 'securite_compte', mots: 'sécurité du compte, connexion', reglages: [
     ['#mdp-actuel', 'Mot de passe', 'changer mon mot de passe, mdp'],

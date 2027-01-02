@@ -17,7 +17,8 @@ export const fetchProfile = createAsyncThunk('parametres/fetchProfile', async (_
 
 export const saveProfile = createAsyncThunk('parametres/saveProfile', async (data, { rejectWithValue }) => {
   try {
-    const res = await parametresApi.updateProfile(data)
+    // L'écran dit le refus sous le champ et en tête : pas de troisième fois.
+    const res = await parametresApi.updateProfile(data, { suppressErrorToast: true })
     return res.data
   } catch (err) {
     return rejectWithValue(refus(err))

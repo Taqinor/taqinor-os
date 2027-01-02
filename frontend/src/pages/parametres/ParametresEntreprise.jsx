@@ -131,7 +131,7 @@ const comparable = (f) => ({
 })
 
 function SectionGardee({ actif, vue, children }) {
-  return (actif || vue) ? <div hidden={!actif}>{children}</div> : null
+  return (actif || vue) ? <div hidden={!actif} className={actif ? 'flex flex-col gap-[1.1rem]' : undefined}>{children}</div> : null
 }
 
 export default function ParametresEntreprise() {
@@ -608,6 +608,13 @@ export default function ParametresEntreprise() {
       ...n, delai_jours: n.delai_jours === '' ? '' : Number(n.delai_jours), message: n.message || '',
     }, ['nom', 'delai_jours', 'message'])
     const aEnvoyer = niveaux.filter(n => Object.keys(changes(n)).length > 0)
+    const horsBornes = aEnvoyer.filter(n => !(Number.isInteger(Number(n.delai_jours))
+      && String(n.delai_jours).trim() !== '' && Number(n.delai_jours) >= 0))
+    if (horsBornes.length > 0) {
+      horsBornes.forEach(n => poserRefus(`niveau-${n.id}-`, { delai_jours: 'Jours de retard : un nombre entier, 0 ou plus.' }))
+      setNiveauxError('Rien n’est enregistré. Corrigez le champ signalé.')
+      return
+    }
     let serveur
     try { serveur = await lireNiveaux() } catch {
       setNiveauxError('Échec de l’enregistrement des niveaux. Réessayez.')
@@ -631,7 +638,9 @@ export default function ParametresEntreprise() {
       const noms = failed.map(n => `« ${n.nom} »`).join(', ')
       setNiveauxError(
         failed.length === aEnvoyer.length
-          ? 'Échec de l’enregistrement des niveaux. Réessayez.'
+          ? (results.some(r => r.reason?.response?.status < 500)
+            ? 'Rien n’est enregistré. Corrigez le champ signalé.'
+            : 'Échec de l’enregistrement des niveaux. Réessayez.')
           : `Niveau(x) non enregistré(s) : ${noms}. Les autres ont bien été sauvegardés.`)
       return
     }
@@ -1208,7 +1217,9 @@ export default function ParametresEntreprise() {
         )}
         <ErreursChamps.Provider value={erreursProfil}>
         <ValeursAvant.Provider value={valeursAvant}>
-        <form noValidate onSubmit={handleSave} className="flex flex-col gap-[1.1rem]">
+        {/* Profil non lu : des valeurs par défaut passeraient pour les réglages. */}
+        <form noValidate onSubmit={handleSave} data-testid="parametres-formulaire"
+              className={!profile && showSave ? 'hidden' : 'flex flex-col gap-[1.1rem]'}>
           {/* APAR38 — `fieldset disabled` : tous les contrôles d'écriture de
               l'onglet sont inertes en lecture seule (le serveur refuse de
               toute façon : 403). */}

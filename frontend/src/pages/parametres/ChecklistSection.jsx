@@ -176,13 +176,10 @@ export default function ChecklistSection() {
         <SectionTitle label="Chantiers — Modèles de checklist"
           icon={<><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></>}/>
         <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-          Composez des checklists nommées et associez chacune à un type
-          d'installation : à la création d'un chantier, le modèle du type
-          correspondant est sélectionné automatiquement. Sans correspondance,
-          c'est le modèle « Défaut » (protégé) qui s'applique — il porte les
-          étapes actuelles, donc rien ne change tant que vous ne créez pas de
-          modèle typé. Désactiver une étape la retire des nouveaux chantiers
-          sans toucher aux chantiers existants.
+          Un nouveau chantier reçoit la checklist de son type d'installation.
+          Sans modèle pour ce type, il reçoit le modèle « Défaut ». Une étape
+          désactivée ne vient plus sur les nouveaux chantiers ; les chantiers
+          en cours ne changent pas.
         </p>
 
         {/* ── Liste des modèles + leurs étapes ── */}
@@ -196,7 +193,7 @@ export default function ChecklistSection() {
               {/* En-tête du modèle */}
               <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
                 <ChampLigne ligne={t} champ="nom" nom="Nom du modèle"
-                  classeBoite="min-w-[8.75rem] flex-[1_1_8.75rem]"
+                  classeBoite="basis-full sm:min-w-[8.75rem] sm:flex-[1_1_8.75rem]"
                   className={['font-medium', t.actif ? '' : 'opacity-50'].join(' ')}
                   relire={() => relireModeles().then(rows => rows.find(x => x.id === t.id))}
                   ecrire={(c) => installationsApi.saveChecklistTemplate(t.id, c).then(load)} />
@@ -247,17 +244,18 @@ export default function ChecklistSection() {
 
               {/* Étapes du modèle */}
               {(t.etapes ?? []).map((et, ei) => (
-                <div key={et.id} role="group" aria-label={et.libelle} className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                <div key={et.id} role="group" aria-label={et.libelle} className="mb-1.5 flex flex-wrap items-center gap-1.5 max-sm:border-t max-sm:border-border max-sm:pt-1.5">
                   <ChampLigne ligne={et} champ="libelle" nom="Libellé de l'étape"
-                    classeBoite="min-w-[7.5rem] flex-[1_1_7.5rem]"
+                    classeBoite="basis-full sm:min-w-[7.5rem] sm:flex-[1_1_7.5rem]"
                     className={et.actif ? '' : 'opacity-50'}
                     relire={() => relireModeles().then(rows => rows.flatMap(x => x.etapes ?? []).find(x => x.id === et.id))}
                     ecrire={(c) => installationsApi.saveChecklistEtape(et.id, c).then(load)} />
                   <Button type="button" size="sm"
                     variant={et.capture_serie ? 'default' : 'outline'}
-                    title="Saisie de n° de série sur cette étape"
+                    aria-pressed={Boolean(et.capture_serie)}
+                    title="Demander le n° de série à cette étape"
                     onClick={() => toggleCaptureSerie(et)}>
-                    Série
+                    N° série
                   </Button>
                   <IconButton size="sm" variant="ghost" label="Monter l'étape"
                     disabled={ei === 0} onClick={() => moveEtape(t, ei, -1)}>

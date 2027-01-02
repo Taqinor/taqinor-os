@@ -85,6 +85,8 @@ describe('C7 — profil de la société illisible', () => {
     echouerProfil(500)
     ouvrir('societe')
     expect(await screen.findByText('Les réglages de la société n’ont pas pu être lus.')).toBeTruthy()
+    // Les valeurs par défaut ne passent pas pour les réglages de la société.
+    expect(screen.getByTestId('parametres-formulaire')).toHaveClass('hidden')
     expect(screen.queryByText(/Enregistrement impossible/)).toBeNull()
     expect(screen.queryByText('Erreur interne.')).toBeNull()
     echouerProfil(null)
