@@ -186,6 +186,20 @@ function correspondDePres(tache, mots) {
 }
 
 const NUL_DERNIER = (a, b) => (a == null) - (b == null)
+/* TT-78 — « En attente » : les ouvertes par personne (`en_attente_de`, sans casse ni accents), la première écriture
+   lue fait le titre ; sans nom, en dernier. */
+function parPersonne(lignes, ordre) {
+  const groupes = new Map()
+  lignes.forEach((t) => {
+    const nom = String(t.en_attente_de ?? '').trim().replace(/\s+/g, ' ')
+    const sans = t.bloquee_par ? 'Après une autre tâche' : 'Sans nom'
+    const cle = nom ? `1:${sansAccents(nom)}` : `2:${sans}`
+    if (!groupes.has(cle)) groupes.set(cle, { cle, titre: nom || sans, taches: [] })
+    groupes.get(cle).taches.push(t)
+  })
+  groupes.forEach((g) => g.taches.sort(ordre))
+  return [...groupes.values()].sort((a, b) => a.cle.localeCompare(b.cle))
+}
 const TRI = {
   manuel: () => 0,
   priorite: (a, b) => (b.priorite ?? 0) - (a.priorite ?? 0),
@@ -278,7 +292,8 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   }, { replace: true }), [setParams])
   const periode = semaine || periodeServie(puces)
   const triServi = TRI_SERVI[tri]
-  const serveur = recentes || faites || haute || reserve || projetId != null || etiquetteId != null || periode != null
+  const attente = puces.includes('en_attente') // TT-78 : lit même sans mot (les bloquées aussi : pas de `statut=`)
+  const serveur = attente || recentes || faites || haute || reserve || projetId != null || etiquetteId != null || periode != null
   const mots = q.trim()
 
   useEffect(() => {
@@ -427,6 +442,8 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
     : []
   const joursFaits = semaine ? parJourFait(lignes, aujourdhui, activitesSemaine, semaine === FAITES_4_SEMAINES) : []
   const totalSemaine = semaineServie && !autresFiltres && !mots ? semaineServie.total : lignes.length + activitesSemaine.length
+  // dans un groupe, le tri choisi ; par défaut, le jour prévu le plus proche
+  const personnes = attente && !semaine ? parPersonne(ouvertes, tri === 'manuel' ? TRI.jour : TRI[tri]) : null
   const projetsTrouves = serveur || !actif ? [] : resultat.projets
 
   const ouvrirLaFiche = useOuvrirFiche()
@@ -606,7 +623,9 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
           <Groupe key={groupe.jour} titre={groupe.titre} lignes={groupe.taches} activites={groupe.activites} aujourdhui={aujourdhui} surligne={mots} onOuvrir={ouvrirFiche} onTerminer={terminer} onAction={action} />
         )) : (
           <>
-            <Groupe titre="Ouvertes" lignes={ouvertes} aujourdhui={aujourdhui} surligne={approches ? '' : mots} onOuvrir={ouvrirFiche} onTerminer={terminer} onAction={action} />
+            {(personnes ?? [{ cle: 'ouvertes', titre: 'Ouvertes', taches: ouvertes }]).map((g) => (
+              <Groupe key={g.cle} titre={g.titre} lignes={g.taches} aujourdhui={aujourdhui} surligne={approches ? '' : mots} onOuvrir={ouvrirFiche} onTerminer={terminer} onAction={action} />
+            ))}
             <Groupe titre="Faites" lignes={faitesLignes} aujourdhui={aujourdhui} surligne={approches ? '' : mots} onOuvrir={ouvrirFiche} onTerminer={terminer} onAction={action} />
             <Groupe titre="Abandonnées" lignes={abandonnees} aujourdhui={aujourdhui} surligne={approches ? '' : mots} onOuvrir={ouvrirFiche} onTerminer={terminer} onAction={action} />
           </>

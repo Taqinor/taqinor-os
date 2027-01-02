@@ -637,3 +637,32 @@ describe('TCH87 — Supprimées récemment', () => {
     expect(screen.queryByText('Rien de supprimé')).toBeNull()
   })
 })
+
+describe('TT-78 — « En attente » : la liste par personne', () => {
+  const att = (id, titre, qui, jour, plus = {}) => item(id, titre, { statut: 'en_attente', en_attente_de: qui, jour_prevu: jour, echeance: null, bloquee_par: null, ...plus })
+  const ATTENTES = [
+    att(31, 'Accord mairie', 'Karim', '2026-11-27'),
+    att(32, 'Plan signé', 'Éléonore', null),
+    att(33, 'Retour banque', '  eleonore ', '2026-11-19'),
+    att(34, 'Pose compteur', '', null, { statut: 'a_faire', bloquee_par: { id: 9, titre: 'Visite' } }),
+    item(35, 'Rien à attendre', { en_attente_de: '', bloquee_par: null }),
+  ]
+
+  it('coché sans aucun mot, il lit toutes les pages et range par personne (casse et accents ignorés), au jour prévu', async () => {
+    api.listerTaches.mockResolvedValue({ data: { results: ATTENTES.slice(0, 1), count: 5, next: 'page2' } })
+    api.listerToutesLesTaches.mockResolvedValue(ATTENTES)
+    const user = userEvent.setup()
+    monter('/taches/recherche')
+    await user.click(screen.getByRole('button', { name: 'Plus de filtres' }))
+    await user.click(screen.getByRole('checkbox', { name: 'En attente' }))
+    const eleonore = await screen.findByRole('region', { name: 'Éléonore (2)' })
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label')))
+      .toEqual(['Éléonore (2)', 'Karim (1)', 'Après une autre tâche (1)'])
+    // dans un groupe, le jour prévu le plus proche d'abord, les tâches sans jour en dernier
+    const lignes = within(eleonore).getAllByRole('listitem')
+    expect(lignes[0]).toHaveTextContent('Retour banque')
+    expect(lignes[0]).toHaveTextContent('19')
+    expect(lignes[1]).toHaveTextContent('Plan signé')
+    expect(screen.queryByText('Rien à attendre')).toBeNull()
+  })
+})

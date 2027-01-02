@@ -387,6 +387,8 @@ filtres » ; filtres sans mot et rien trouvé : « Rien pour ces filtres » ; le
 « À trier » (ni jour, ni « Plus tard », ni projet), puis « Suggéré par l'ERP » ; les mots cherchés sont en gras dans le
 titre (casse et accents ignorés). La loupe est dans le champ.
 
+« En attente » (replié, TT-78) : toutes les tâches en attente, même sans mot cherché, une section par personne « {nom} ({n}) » (casse et accents ignorés, ordre alphabétique), puis « Après une autre tâche ({n}) » et « Sans nom ({n}) » ; dans une section, le jour prévu le plus proche d'abord ; ces sections remplacent « Ouvertes ».
+
 ### 2.13 Supprimées récemment et derniers gestes
 
 Titre de l'écran et entrée du menu ⋯ : « Supprimées » (R2-125) ; la section des éléments supprimés garde
