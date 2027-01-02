@@ -10,7 +10,7 @@ import Fiche from './Fiche'
 const api = vi.hoisted(() => ({
   lireTache: vi.fn(), modifierTache: vi.fn(), poserRappel: vi.fn(), modifierReglages: vi.fn(), annulerGeste: vi.fn(),
   supprimerTache: vi.fn(), restaurerTache: vi.fn(), trancherTache: vi.fn(), attendreTache: vi.fn(), creerTache: vi.fn(),
-  modifierRecurrence: vi.fn(), sauterTache: vi.fn(), retirerRappel: vi.fn(), repeterRappel: vi.fn(), rechercher: vi.fn(), recevoirTache: vi.fn(),
+  modifierRecurrence: vi.fn(), sauterTache: vi.fn(), retirerRappel: vi.fn(), repeterRappel: vi.fn(), rechercher: vi.fn(), recevoirTache: vi.fn(), chercherFiches: vi.fn(),
 }))
 vi.mock('../../../api/tachesApi', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
@@ -598,5 +598,115 @@ describe('TT-71 — « Insister » sur un rappel posé', () => {
     expect(boite).toBeChecked()
     await user.click(boite)
     await waitFor(() => expect(api.repeterRappel).toHaveBeenCalledWith(1, { insister: false }, { erreurSousLeChamp: true }))
+  })
+})
+
+describe('TT-76 C4 — Plus : lier une tâche existante à une fiche', () => {
+  const sansLien = { ...tache, lien: null }
+  const resultats = (q) => ({
+    data: {
+      query: q,
+      groups: [
+        { type: 'chantier', label: 'Chantiers', results: [{ id: 7, label: 'CH-0007', sublabel: 'Rabat' }] },
+        { type: 'facture', label: 'Factures', results: [{ id: 1, label: 'F-0001', sublabel: '' }] },
+        { type: 'lead', label: 'Leads', results: [{ id: 12, label: 'Benali', sublabel: 'Casablanca' }] },
+      ],
+    },
+  })
+  const ouvrirRecherche = async (user, nom = 'Lier à une fiche') => {
+    await ouvrirPlus(user)
+    await user.click(screen.getByRole('button', { name: nom }))
+    return screen.findByRole('dialog', { name: 'Lier à une fiche' })
+  }
+
+  beforeEach(() => {
+    api.lireTache.mockResolvedValue({ data: sansLien })
+    api.chercherFiches.mockImplementation((q) => Promise.resolve(resultats(q)))
+  })
+
+  it('sans lien : cherche dès 2 caractères, groupe les 4 types, ignore les autres, écrit `lien` et offre « Annuler »', async () => {
+    const user = userEvent.setup()
+    api.modifierTache.mockResolvedValue({ data: { tache: { ...sansLien, lien: { cible: 'crm.lead', id: 12, libelle: 'Lead Benali', url: '/crm/leads/12', etat: 'ok' } }, geste_id: 41 } })
+    monter()
+    const feuille = await ouvrirRecherche(user)
+    const champ = within(feuille).getByRole('searchbox', { name: 'Chercher une fiche' })
+    await user.type(champ, 'b')
+    await new Promise((fin) => { setTimeout(fin, 400) })
+    expect(api.chercherFiches).not.toHaveBeenCalled()
+    await user.type(champ, 'en')
+    const lead = await within(feuille).findByRole('button', { name: /Benali.*Casablanca/ })
+    expect(api.chercherFiches).toHaveBeenCalledTimes(1) // la frappe est groupée
+    expect(api.chercherFiches).toHaveBeenCalledWith('ben')
+    expect([...feuille.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['Leads', 'Chantiers'])
+    expect(feuille).not.toHaveTextContent('F-0001')
+    await user.click(lead)
+    await waitFor(() => expect(api.modifierTache).toHaveBeenCalledWith(20, { lien: { cible: 'crm.lead', id: 12 }, lock_version: sansLien.lock_version }, SOUS_LE_CHAMP))
+    expect(await screen.findByText('Lead Benali', { exact: false })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledWith(41))
+  })
+
+  it('une réponse périmée est ignorée ; rien trouvé le dit ; une panne offre « Réessayer »', async () => {
+    const user = userEvent.setup()
+    let repondreVieux
+    api.chercherFiches.mockImplementationOnce(() => new Promise((fin) => { repondreVieux = fin }))
+    api.chercherFiches.mockImplementationOnce((q) => Promise.resolve({ data: { query: q, groups: [] } }))
+    monter()
+    const feuille = await ouvrirRecherche(user)
+    const champ = within(feuille).getByRole('searchbox', { name: 'Chercher une fiche' })
+    await user.type(champ, 'be')
+    await waitFor(() => expect(api.chercherFiches).toHaveBeenCalledWith('be'))
+    await user.type(champ, 'x')
+    await within(feuille).findByText('Rien pour « bex »')
+    repondreVieux(resultats('be'))
+    await new Promise((fin) => { setTimeout(fin, 20) })
+    expect(within(feuille).queryByRole('button', { name: /Benali/ })).toBeNull()
+    api.chercherFiches.mockRejectedValueOnce(erreurHttp({}, 500))
+    await user.type(champ, 'y')
+    await user.click(await within(feuille).findByRole('button', { name: 'Réessayer' }))
+    await within(feuille).findByRole('button', { name: /Benali/ })
+    expect(api.chercherFiches).toHaveBeenLastCalledWith('bexy')
+  })
+
+  it('avec un lien : « Changer la fiche liée » et « Retirer le lien », annulable', async () => {
+    const user = userEvent.setup()
+    api.lireTache.mockResolvedValue({ data: tache })
+    api.modifierTache.mockResolvedValue({ data: { tache: sansLien, geste_id: 42 } })
+    monter()
+    await ouvrirPlus(user)
+    expect(screen.queryByRole('button', { name: 'Lier à une fiche' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Changer la fiche liée' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Retirer le lien' }))
+    await waitFor(() => expect(api.modifierTache).toHaveBeenCalledWith(20, { lien: null, lock_version: tache.lock_version }, SOUS_LE_CHAMP))
+    expect(await screen.findByRole('button', { name: 'Lier à une fiche' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledWith(42))
+  })
+
+  it('un refus du serveur (fiche hors portée) se lit sous le bloc du lien', async () => {
+    const user = userEvent.setup()
+    const phrase = 'Élément introuvable ou hors de ta portée.'
+    api.modifierTache.mockRejectedValue(erreurHttp({ lien: [phrase], detail: phrase }, 400))
+    monter()
+    const feuille = await ouvrirRecherche(user)
+    await user.type(within(feuille).getByRole('searchbox', { name: 'Chercher une fiche' }), 'ben')
+    await user.click(await within(feuille).findByRole('button', { name: /CH-0007/ }))
+    const bloc = screen.getByRole('region', { name: 'Fiche liée' })
+    expect(await within(bloc).findByRole('alert')).toHaveTextContent(phrase)
+  })
+
+  it('hors ligne : grisé, avec « Possible une fois connecté »', async () => {
+    const user = userEvent.setup()
+    const reseau = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    api.lireTache.mockResolvedValue({ data: tache })
+    monter()
+    await ouvrirPlus(user)
+    reseau.mockReturnValue(false)
+    fireEvent(window, new Event('offline'))
+    const bloc = screen.getByRole('region', { name: 'Fiche liée' })
+    await waitFor(() => expect(within(bloc).getByRole('button', { name: 'Changer la fiche liée' })).toBeDisabled())
+    expect(within(bloc).getByRole('button', { name: 'Retirer le lien' })).toBeDisabled()
+    expect(bloc).toHaveTextContent('Possible une fois connecté')
+    reseau.mockRestore()
   })
 })

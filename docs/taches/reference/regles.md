@@ -1224,6 +1224,9 @@ aucune tâche. Sous l'en-tête assistant : « Tâche confidentielle ».
   sa propre ligne, mêmes contrôles.
 - **Anti-doublon** : `get_or_create` sur (`company`, `proprietaire`, `cle`) ; refusée ou acceptée = jamais reproposée ; retirée (annulation de l'événement) = reproposée, comme neuve, quand l'événement se reproduit ; accepter une suggestion dont la cible n'est plus lisible crée la tâche sans lien.
   `devis_acceptation_annulee` → suggestion `proposee` du devis → `retiree`.
+- **Lien posé, changé ou retiré après coup** (TT-76 C4) : depuis Plus, une tâche existante se lie à un lead, un client, un
+  devis ou un chantier (`PATCH … lien`, portée revérifiée ; annulable). Le lien n'est pas la provenance : « Close par l'ERP »
+  suit la suggestion (`SuggestionTache`), pas le lien ; une tâche née d'une activité garde son `activite_origine`.
 - **Close par l'ERP** (TT-74, D-PP-29) : une tâche OUVERTE née d'une suggestion ajoutée se ferme quand sa fiche avance seule
   (`statut = annule`, `clos_par_erp` = la raison, rappels annulés, un geste « Close par l'ERP : {raison} » annulable
   7 jours dans Derniers gestes, « Rouvrir » sur la fiche) ; une tâche écrite à la main ne bouge jamais.

@@ -270,6 +270,26 @@ class GesteTests(TestCase):
                                    version=tache.lock_version)
         self.assertIsNone(rendu.geste)
 
+    def test_annuler_le_lien_pose_ou_change_par_la_fiche(self):
+        """TT-76 C4 : « Lier à une fiche » puis « Changer » (PATCH `lien`) se défont chacun par « Annuler »."""
+        tache = fabriques.tache(self.u1)
+        api = APIClient()
+        api.force_authenticate(self.u1)
+        url = f'/api/django/taches/taches/{tache.pk}/'
+        with mock.patch('apps.taches.services.taches.cible_visible', return_value=True), \
+                mock.patch('apps.taches.selectors.liens.cible_visible', return_value=True):
+            version, gestes = tache.lock_version, []
+            for objet in (4242, 4343):
+                rendu = api.patch(url, {'lien': {'cible': 'crm.lead', 'id': objet}, 'lock_version': version},
+                                  format='json')
+                self.assertEqual(rendu.status_code, 200, rendu.content)
+                version = rendu.json()['tache']['lock_version']
+                gestes.append(rendu.json()['geste_id'])
+            for geste, attendu in ((gestes[1], 4242), (gestes[0], None)):
+                annuler_geste(self.u1, geste)
+                tache.refresh_from_db()
+                self.assertEqual(tache.object_id, attendu)
+
     # --- Propriétaire du geste, ancienneté ------------------------------------------------
 
     def test_geste_d_un_autre_compte_404(self):

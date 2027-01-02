@@ -256,6 +256,8 @@ export const repeterRappel = (id, corps, options) =>
   // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
   api.post(`/taches/rappels/${id}/repeter/`, corps, ...[sousLeChamp(options)].filter(Boolean))
 export const modifierRecurrence = (id, corps) => api.patch(`/taches/recurrences/${id}/`, corps)
+/** La recherche de l'ERP (société, droits et rôle du compte) ; l'écran dit lui-même une panne, avec « Réessayer ». */
+export const chercherFiches = (q) => api.get('/reporting/search/', { params: { q }, suppressErrorToast: true })
 export const ajouterPoint = (corps) => api.post('/taches/checklist/', corps)
 /** Un point, modifié tout de suite ou depuis la file hors ligne : sa clé le fait alors compter une seule fois. */
 export const modifierPoint = (id, corps, options = { cle: null }) =>

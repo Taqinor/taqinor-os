@@ -458,3 +458,11 @@
 .tch .question-serie p { margin: 0; overflow-wrap: anywhere; }
 .tch .question-serie-choix { display: flex; flex-direction: column; gap: 8px; }
 .tch .question-serie-choix .bouton { flex: none; width: 100%; }
+
+/* TT-76 C4 — « Lier à une fiche » : libellé puis précision, cible d'au moins 44 px */
+.tch .lier-fiche { display: flex; flex-direction: column; gap: 8px; }
+.tch .lier-fiche-liste { margin: 0; padding: 0; list-style: none; }
+.tch .lier-fiche-item {
+  display: flex; flex-direction: column; justify-content: center; width: 100%; min-height: 48px; text-align: left;
+  box-shadow: inset 0 -1px 0 var(--tch-trait); color: var(--tch-texte); overflow-wrap: anywhere;
+}

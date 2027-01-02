@@ -62,6 +62,7 @@ const CHAMP_DE_ERREUR = {
   en_attente_de: 'attente', relancer_le: 'attente', bloquee_par_id: 'attente', recurrence: 'repeter', estimation_minutes: 'duree',
   // R4 couture — le refus d'un rappel (jour hors bornes, heure illisible, plafond de 5 par tâche…) se dit sous le champ du rappel
   jour: 'rappel', heure: 'rappel', ancre: 'rappel', decalage_jours: 'rappel', rappel: 'rappel',
+  lien: 'lien', // TT-76 C4 : fiche hors portée ou non liable
 }
 const SOUS_LE_CHAMP = { erreurSousLeChamp: true }
 const PRIORITES = [['Haute', 3], ['Moyenne', 2], ['Basse', 1]] // ordre de textes.md §2.3 / §2.6 : Haute · Moyenne · Basse

@@ -13,13 +13,14 @@ import { accord, duree, grouperRappels, heure, jourCourt } from '../lib/textes'
 import { versionVue } from '../lib/versions'
 import { ChampRelance, useRelance } from '../ui/ActionsLigne'
 import CaseRonde from '../ui/CaseRonde'
+import LierFiche from './LierFiche'
 import NomModifiable from '../ui/NomModifiable'
 import { ajouterJours } from '../ui/SelecteurQuand'
 import ReglageRepetition from './ReglageRepetition'
 
 /* ============================================================================
    TCH85 — « Plus » d'une fiche : Rappel (avec la question du titre au 1er rappel) · Répéter ·
-   Durée · En attente de… · Étiquettes (TCH166) · Jalon · Confidentielle · Sous-tâches · Abandonner ·
+   Durée · En attente de… · Étiquettes (TCH166) · Jalon · Confidentielle · Fiche liée (TT-76) · Sous-tâches · Abandonner ·
    Supprimer (dialogue qui NOMME la tâche). Source : textes.md
    « Fiche d'une tâche, Quand, Rappel » ; maquettes ecran-fiche-plus.html, etat-question-rappel.html.
    Rouvrir ce volet montre les MÊMES valeurs : tout est lu de la tâche, rien n'est gardé ici sauf
@@ -537,6 +538,7 @@ export default function FichePlus({
             onClick={() => patcher({ confidentiel: !tache.confidentiel }, 'confidentiel')} />
         </div>
       </div>
+      <LierFiche tache={tache} patcher={patcher} erreur={erreur} refus={erreurs.lien} annulable={annulable} />
       <SousTaches tache={tache} charger={charger} erreur={erreur} />
       {erreurs.sous_taches ? <p className="erreur-champ" role="alert">{erreurs.sous_taches}</p> : null}
 
