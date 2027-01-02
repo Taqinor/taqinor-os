@@ -459,7 +459,10 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   const majLigne = (id, suite) => setResultat((r) => ({ ...r, taches: r.taches.map((t) => (t.id === id ? { ...t, ...suite } : t)) }))
 
   const terminer = async (item, suivant) => {
-    const { data } = await (suivant ? cocherTache(item) : rouvrirTache(item.id))
+    // abandonnée ou close par l'ERP : le serveur ne termine qu'une tâche ouverte ; on la rouvre d'abord, puis « Faite »
+    const ouverte = suivant && item.statut === 'annule'
+      ? { ...item, statut: 'a_faire', lock_version: (await rouvrirTache(item.id)).data?.tache?.lock_version } : item
+    const { data } = await (suivant ? cocherTache(ouverte) : rouvrirTache(item.id))
     majLigne(item.id, { statut: data?.tache?.statut ?? (suivant ? 'fait' : 'a_faire'), clos_par_erp: '' })
     if (suivant && !data?.enFile) {
       proposerAnnuler({

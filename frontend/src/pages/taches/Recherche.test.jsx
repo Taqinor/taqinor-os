@@ -160,7 +160,13 @@ describe('TCH87 — Recherche', () => {
     const closes = await screen.findByRole('region', { name: "Closes par l'ERP (1)" })
     expect(within(closes).getByText('Préparer le chantier')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Abandonnées (1)' })).queryByText('Préparer le chantier')).toBeNull()
-    api.terminerTache.mockResolvedValue({ data: { tache: { id: 14, statut: 'fait' }, geste_id: 9 } })
+    // comme le serveur : terminer une tâche encore close est refusé (409)
+    let rouverte = false
+    api.rouvrirTache.mockImplementation(async () => { rouverte = true; return { data: { tache: { id: 14, statut: 'a_faire', lock_version: 6 } } } })
+    api.terminerTache.mockImplementation(async () => {
+      if (!rouverte) throw { response: { status: 409, data: { code: 'deja_close', detail: 'Déjà abandonnée sur un autre écran.' } } }
+      return { data: { tache: { id: 14, statut: 'fait' }, geste_id: 9 } }
+    })
     await user.click(within(closes).getByRole('checkbox'))
     expect(await screen.findByRole('region', { name: 'Faites (1)' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: /^Closes par/ })).toBeNull()
