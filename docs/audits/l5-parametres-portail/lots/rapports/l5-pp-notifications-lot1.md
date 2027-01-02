@@ -15,7 +15,7 @@ Branche `l5-pp/notifications-lot1`. Aucune pull request, rien sur un serveur. `o
 | 9 | NT-46 802eab1736f · NT-48 75d535a0df4, f01ff6f3aca · NT-44, NT-45, NT-47 c6dab81d05d `test_chiffres_par_type` |
 | 10 | NT-49 c2a2382a6f7 `EnMasseTests` · NT-50 5af21508ed1 `test_un_a_faire_sans_suite_reste` · NT-51 4888075adf5 · NT-53 fe32e01ba97 `CiblesReellesTests` · NT-52 522b86233f0 `AnnoncesPage.test.jsx` |
 | 11 | NT-54 1c0e05c5ee2, NT-56 c333ef3adc0 et 9c21f86a053 `NotificationBell.test.jsx` · NT-55 52fd7cd9ea7 `test_trente_jours_sans_ouverture_une_proposition` |
-| CI 1832 | 28333941794, 72e0c07bd29, 99190d5b0a3 |
+| CI 1832 | **Déjà couverts ici, à prendre tels quels** : les 7 `@action` sans droit et le golden CRM `objet`/`phrase` b418a5410ac · `mes-heures` 72e0c07bd29, 674d878201c, f5f1a4a7a07 (schéma) · `preferences/lot` vide, abonné `facture_reglee`, NT-07 contre la demande de lien d'un Technicien 72e0c07bd29. **Non couverts, laissés au bureau** : `reporter` « semaine » le samedi (409), rappels passés (409), `envoyer_apres_retouches` dans la liste des tâches à la demande. Écran : 28333941794 ; références : 99190d5b0a3 |
 | Décisions | D-PP-16 14be5e871d5, 3dcd30706f7 · D-PP-17 599151a4807 · D-PP-18 68bac54d6bf, a368e5a6ea8, b132ff8faa1 · report d'une ligne du résumé 0b12b77b583 |
 
 **D-PP-33, pour celui qui déploie : commande choisie (pas une migration).** À lancer une fois, juste après les migrations, heure du déploiement dans `--avant` ; sans `--appliquer` elle compte seulement : `python manage.py classer_anciennes_notifications --avant=2027-01-03T08:00:00+01:00 --appliquer`. Une seconde fois, elle ne fait rien.
