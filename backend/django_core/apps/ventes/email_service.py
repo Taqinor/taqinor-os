@@ -478,7 +478,8 @@ _SALUT_OUVERTURE = re.compile(
 def composer_relance_email(facture, *, niveau_nom='', message='',
                            request=None, apercu=False):
     """Objet + corps RENDUS d'un email de relance — aucun envoi ; avec
-    ``apercu=True``, aucune écriture (sinon le lien client est créé au besoin). Partagée par l'envoi (``send_relance_email``) et
+    ``apercu=True``, aucune écriture (sinon le lien client est créé au besoin).
+    Partagée par l'envoi (``send_relance_email``) et
     l'aperçu de la fenêtre « Relancer » (``factures/{id}/relance-apercu/``) :
     l'aperçu montre donc EXACTEMENT ce qui part. Renvoie ``(sujet, corps)``.
     """

@@ -24,6 +24,37 @@ Rejoués dans le navigateur à 1440 et 390 px (Directeur), chacun avec son test.
 
 Reste hors lot : « Placeholders » est aussi écrit dans `SavParametresPage.jsx:81` (SAV).
 
+## Réponses du fondateur appliquées (D-PP-36 à 48, 02/01/2027)
+
+| décision | résultat |
+|---|---|
+| D-PP-36 | pas construit ici : demande à Ventes dans `demande-ventes-gel-reglages-envoi.md` |
+| D-PP-37, 41 | six familles et « État du système », plus d'« Avancé » (la section devient « Calculs, chantiers et champs ») ; section interdite au rôle : cachée |
+| D-PP-38 | « Enregistrer » paraît au premier changement, dans une barre en bas de l'écran ; Statuts garde un bouton par liste modifiée |
+| D-PP-39 | fait partie des interrupteurs (D-PP-44) |
+| D-PP-40 | huit sections suivent leur module : stock, supervision, checklists, étapes, documentation terrain, kits, automatisations, notifications |
+| D-PP-42 | aucun blocage propre au téléphone trouvé |
+| D-PP-43 | RIB, banque, rôle d'une personne, permissions d'un rôle : e-mail et notification aux Directeurs, 4 derniers chiffres du RIB seulement (`apps/parametres/alertes.py`) |
+| D-PP-44 | **pas construit** : une migration attend l'accord direct du fondateur dans cette session |
+| D-PP-45, 48 | phrases ajoutées aux écrans |
+| D-PP-46 | équipes modifiées dans Équipe seulement ; archiver, réactiver et supprimer y ont été ajoutés |
+| D-PP-47 | accolade seule refusée ; un texte à `{lien}` part avec le vrai lien client |
+
+TP-02, champs « Jalon » : aucun ne dépasse à 390, 360 et 320 px sur cette branche (réglé par a23bc552).
+
+**À savoir**
+- Relance automatique du matin : elle n'a pas de requête, le lien vient donc de `PUBLIC_BASE_URL`. Sans ce réglage sur le serveur, le texte standard part, alors que l'aperçu montre le texte de la société. Non vérifiable ici.
+- Un responsable terrain sans `parametres_modifier` voyait les équipes grisées dans Avancé ; il peut les modifier dans Équipe, comme le serveur l'acceptait déjà.
+- Une fonction de l'organigramme qui change le rôle de N personnes envoie N e-mails.
+
+**Demande à Rôles et connexion** : `apps/roles/services.py`, `apply_role_to_user` et `remove_role_from_user` n'écrivent aucune ligne au journal des réglages quand le changement vient de SCIM, d'une revue d'accès, d'un accès d'urgence ou du rôle automatique à la création. Y écrire une ligne avec l'auteur (section `utilisateurs`, champ `user:<nom>:role`) suffit : l'alerte part toute seule.
+
+**Vu hors lot** : un message de niveau de relance qui contient `{lien}` le perd en silence (`facturation/recouvrement.py`) ; `send_pre_echeance_email` peut envoyer un lien vide ; `ShareLink.for_facture` réutilise un lien révoqué.
+
+**Lancé** : serveur `parametres`, `notifications` et textes d'e-mail, base neuve, 1 932 tests, 4 rouges déjà connus (3 `ntadm41`, 1 `makemigrations` notifications). Écrans Paramètres et API : 937 verts. Vraie application : menu, enregistrement et équipes, à 1440 et 390 px, en Directeur. Essais e2e adaptés mais non lancés.
+
+**Gardes rouges hors de nos fichiers** : Notifications (`HeuresNotification` : clé `company`, suppression en cascade, `envois.py::relayer` sans filtre de société active), Documents (`LierDialog.jsx` lit la page 1, deux blocs recopiés, 11 dettes périmées dans `palier_seul_dette.txt`), Portail (`invitation_verifier.json`). À l'assemblage : carte de l'assistant, empreinte CODEMAP, fichiers de test neufs à citer.
+
 ## Tâches faites
 
 | tâche | commit |
