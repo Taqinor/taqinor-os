@@ -310,10 +310,11 @@ class NotificationRoutingRule(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE,  # on_delete: composition (utilisateur)
         null=True, blank=True, related_name='notification_routing_rules',
         verbose_name='Utilisateur cible')
-    # on_delete: composition — un rôle ne se supprime que sans porteur ; sa
-    # règle part avec lui et le destinataire par défaut reprend.
+    # Un rôle ne se supprime que sans porteur ; sa règle part avec lui et le
+    # destinataire par défaut reprend.
     target_company_role = models.ForeignKey(
-        'roles.Role', on_delete=models.CASCADE, null=True, blank=True,
+        'roles.Role', on_delete=models.CASCADE,  # on_delete: composition (role)
+        null=True, blank=True,
         related_name='notification_routing_rules',
         verbose_name='Rôle de la société')
     enabled = models.BooleanField(default=True, verbose_name='Actif')

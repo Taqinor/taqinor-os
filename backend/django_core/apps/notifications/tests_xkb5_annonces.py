@@ -369,12 +369,12 @@ class CorrectionDeBrouillonTests(TestCase):
         rep = self.api.patch(url, {'titre': 'Après'}, format='json')
         self.assertEqual(rep.status_code, 200, rep.data)
         self.api.post(f'{url}publier/')
-        for verbe, corps in ((self.api.patch, {'titre': 'Trop tard'}),
-                             (self.api.put, {'titre': 'Trop tard'}),
-                             (self.api.patch, {'titre': ''})):
-            rep = verbe(url, corps, format='json')
+        for verbe in (self.api.patch, self.api.put):
+            rep = verbe(url, {'titre': 'Trop tard'}, format='json')
             self.assertEqual(rep.status_code, 409, rep.data)
             self.assertIn('detail', rep.data)
+        rep = self.api.patch(url, {'titre': ''}, format='json')
+        self.assertEqual(rep.status_code, 400, rep.data)
         annonce.refresh_from_db()
         self.assertEqual(annonce.titre, 'Après')
 

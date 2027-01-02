@@ -20,8 +20,9 @@ const saisieDe = (a) => ({
 })
 
 /* Nouvelle annonce, ou correction du brouillon `annonce`. */
-export default function FormulaireAnnonce({ annonce, estAdmin, onEnregistree, onAnnuler }) {
+export default function FormulaireAnnonce({ annonce, idTitre, estAdmin, onEnregistree, onAnnuler }) {
   const prefixe = annonce ? `annonce-${annonce.id}` : 'annonce'
+  const champTitre = idTitre ?? `${prefixe}-titre`
   const [form, setForm] = useState(() => saisieDe(annonce))
   const [cibleLue] = useState(() => (annonce ? cibleDe(annonce) : AUCUNE_CIBLE))
   const [cible, setCible] = useState(cibleLue)
@@ -58,8 +59,8 @@ export default function FormulaireAnnonce({ annonce, estAdmin, onEnregistree, on
     <ErreursChamps.Provider value={erreurs}>
       <div className="grid w-full justify-items-start gap-3">
         <div className="w-full">
-          <Label htmlFor={`${prefixe}-titre`}>Titre</Label>
-          <Input id={`${prefixe}-titre`} value={form.titre}
+          <Label htmlFor={champTitre}>Titre</Label>
+          <Input id={champTitre} value={form.titre}
                  onChange={(e) => changer('titre', e.target.value)} />
           <ErreurChamp champ="titre" />
         </div>

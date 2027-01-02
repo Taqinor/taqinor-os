@@ -805,18 +805,18 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(company=self.request.user.company, auteur=self.request.user)
 
-    def update(self, request, *args, **kwargs):
+    def perform_update(self, serializer):
         """Seul un brouillon se corrige : une annonce publiée se remplace."""
         with transaction.atomic():
             # La ligne est verrouillée : le balayage ne publie pas entre le
             # contrôle et l'écriture.
             if Annonce.objects.select_for_update().filter(
-                    pk=self.get_object().pk).values_list(
+                    pk=serializer.instance.pk).values_list(
                         'publiee', flat=True).first():
                 raise ConflitEtat(
                     'Une annonce publiée ne se corrige pas : écrivez-en une '
                     'nouvelle.')
-            return super().update(request, *args, **kwargs)
+            super().perform_update(serializer)
 
     def perform_destroy(self, instance):
         classer_annonce(instance)

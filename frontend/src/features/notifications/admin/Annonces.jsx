@@ -9,7 +9,7 @@ import FormulaireAnnonce from './FormulaireAnnonce'
 import LigneAnnonce from './LigneAnnonce'
 
 /* XKB5 — annonces internes (Paramètres › Notifications). */
-export default function AnnoncesPanel() {
+export default function AnnoncesPanel({ idTitre }) {
   const estAdmin = useIsAdmin()
   const { confirm, confirmDelete } = useConfirmDialog()
   const [annonces, setAnnonces] = useState([])
@@ -45,7 +45,7 @@ export default function AnnoncesPanel() {
     <Card role="group" aria-label="Annonces internes" className="mb-4"><CardContent className="pt-4 sm:pt-5">
       <h3 className="mb-3 text-lg font-semibold">Annonces internes</h3>
       <div className="mb-4">
-        <FormulaireAnnonce estAdmin={estAdmin} onEnregistree={lire} />
+        <FormulaireAnnonce idTitre={idTitre} estAdmin={estAdmin} onEnregistree={lire} />
       </div>
       {loading ? <Spinner /> : annonces.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucune annonce.</p>

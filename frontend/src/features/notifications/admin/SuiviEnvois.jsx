@@ -80,7 +80,7 @@ export default function SuiviEnvois() {
   useEffect(() => {
     let actif = true
     demander(filtre, personne)
-      .then((r) => { if (actif) { setPage(r.data); setPanne(false) } })
+      .then((r) => { if (actif) { setPage({ lignes: [], ...r.data }); setPanne(false) } })
       .catch((err) => { console.warn('SuiviEnvois : échec', err); if (actif) setPanne(true) })
     return () => { actif = false }
   }, [filtre, personne])

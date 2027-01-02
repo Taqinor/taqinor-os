@@ -436,7 +436,8 @@ export default function NotificationsAdminSection() {
       <fieldset disabled={!estAdmin} className="contents">
       <RoutingRulesPanel />
       <CalendrierPanel />
-      <AnnoncesPanel />
+      {/* Cet identifiant est celui que vise la recherche des réglages. */}
+      <AnnoncesPanel idTitre="annonce-titre" />
       <WhatsAppTemplatesPanel />
       </fieldset>
     </div>
