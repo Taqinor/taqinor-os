@@ -33,7 +33,6 @@ import { formatMAD, formatDateTime, toNumber, normalizePhoneE164 } from '../../l
 import { toast, useConfirmDialog } from '../../ui/confirm'
 // APX17 — la table de recouvrement rejoint le tableau partagé (tri + export CSV).
 import { Table } from '../reporting/Table'
-import { useIsMobile } from '../../ui/ResponsiveDialog'
 import { todayLocalIso } from '../../lib/dateLocale.js'
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
 import EnteteVentes from '../../features/ventes/EnteteVentes'
@@ -57,10 +56,6 @@ function ageBucket(joursRetard) {
 export default function RelancesPage() {
   // APX17 — confirmations maison (AlertDialog Radix), jamais la popup du système.
   const { confirm } = useConfirmDialog()
-  // Sous 768 px, le tableau prend la classe des autres listes, qui le rend en cartes.
-  const telephone = useIsMobile('(max-width: 768px)')
-  // Au doigt, les boutons font 44 px de haut : la case reste carrée, sa zone de toucher déborde autour.
-  const caseTelephone = telephone ? "relative min-h-0! after:absolute after:-inset-3 after:content-['']" : undefined
   // ADRG2 — « Exclure » et « Promesse de paiement » suspendent la relance :
   // geste d'argent, droit `encaisser`, comme le serveur.
   const peutEncaisser = useHasPermission('encaisser')
@@ -554,7 +549,7 @@ export default function RelancesPage() {
       header: <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Tout sélectionner" />,
       headerClassName: 'w-8',
       cell: (r) => (
-        <Checkbox checked={!!selected[r.id]} className={caseTelephone}
+        <Checkbox checked={!!selected[r.id]}
                   onCheckedChange={() => toggleSel(r.id)}
                   aria-label={`Sélectionner ${r.reference}`} />
       ),
@@ -877,19 +872,7 @@ export default function RelancesPage() {
           className="mt-1"
         />
       ) : (
-        <Card className={telephone ? 'mt-1 border-0 bg-transparent shadow-none' : 'mt-1 overflow-hidden'}>
-          {/* Les cartes n'ont pas d'en-tête : « Tout sélectionner » et le tri par dû passent au-dessus. */}
-          {telephone && (
-            <div className="mb-2 flex min-h-11 items-center justify-between gap-3 text-sm">
-              <label className="flex min-h-11 items-center gap-2">
-                <Checkbox checked={allSelected} onCheckedChange={toggleAll} className={caseTelephone} />
-                Tout sélectionner
-              </label>
-              <Button size="sm" variant="outline" aria-pressed={sortByDu} onClick={() => setSortByDu(v => !v)}>
-                Trier par montant dû{sortByDu ? ' ↓' : ''}
-              </Button>
-            </div>
-          )}
+        <Card className="mt-1 overflow-hidden">
           {/* APX17 — la dernière table écrite à la main du dossier ventes
               rejoint le tableau PARTAGÉ du reporting : mêmes tokens, mêmes
               `data-label` (repli en cartes sous 768 px), en-tête de tri
@@ -900,7 +883,6 @@ export default function RelancesPage() {
             rows={displayed}
             getRowKey={(r) => r.id}
             columns={relancesColumns}
-            className={telephone ? 'data-table' : undefined}
           />
         </Card>
       )}
