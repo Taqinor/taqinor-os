@@ -89,6 +89,8 @@ function annulable(etape) {
  *   la cadence) pour forcer un rechargement — jamais un polling.
  * @param {boolean} [sansGestes]  la fiche porte déjà les gestes au panneau « Prochaine
  *   action » : la frise n'est alors que le plan (« Annuler » reste).
+ * @param {number|null} [dejaMontree]  l'étape à faire que le panneau « Prochaine action » montre :
+ *   la frise ne la redit pas.
  * @param {() => void} [onChanged]  MRY32 — appelé après Fait/Sauter/Reporter/
  *   WhatsApp sur une touche rendue ICI en mode compact (la prochaine à faire,
  *   ou toute touche en retard). Le parent (`SectionPipeline.jsx`) l'utilise
@@ -112,7 +114,7 @@ function annulable(etape) {
  */
 export default function CadenceFrise({
   leadId, reloadToken = 0, onChanged, sansGestes = false,
-  seulementActionnable = false, appelOuvert = false, onEtapes,
+  seulementActionnable = false, appelOuvert = false, onEtapes, dejaMontree = null,
 }) {
   const [loading, setLoading] = useState(true)
   // Décision fondateur du 24/09/2026 — le panneau d'appel doit rester ouvert
@@ -308,6 +310,9 @@ export default function CadenceFrise({
   const visibles = seulementActionnable
     ? items.filter(estActionnable)
     : (montrerPassees ? items : items.filter((it) => !it.passee || annulableItem(it)))
+      // N° 9 — sa note, que le panneau ne dit pas, garde la ligne.
+      .filter((it) => !(it.kind === 'etape' && it.data.id === dejaMontree
+        && it.data.statut === 'a_faire' && !it.data.note))
 
   return (
     <>

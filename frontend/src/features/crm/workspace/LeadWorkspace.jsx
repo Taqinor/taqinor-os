@@ -218,7 +218,11 @@ function Fiche({
   const { historique, historiqueNonLu, refreshHistorique } = useHistoriqueLead(leadId, mode)
   // L5F-216 — le lead qui a une étape de suivi ouverte (dit par le panneau).
   const [etapeOuverte, setEtapeOuverte] = useState(null)
-  const noterEtape = useCallback((id, ouverte) => setEtapeOuverte(ouverte ? id : null), [])
+  const [etapeAuPanneau, setEtapeAuPanneau] = useState(null)
+  const noterEtape = useCallback((id, ouverte, etapeId) => {
+    setEtapeOuverte(ouverte ? id : null)
+    setEtapeAuPanneau(etapeId)
+  }, [])
 
   // ERR-QAH-CRM-HISTORIQUE-VIDE-RELANCE — un autosave RÉUSSI (« Relance le »,
   // responsable, tout champ suivi) écrit côté serveur une entrée de chatter
@@ -623,6 +627,8 @@ function Fiche({
                   onOpposition: (bloquer) => onAction('opposition', bloquer),
                   // Une seule fois : sous la prochaine action (fiche d'exemple) ou par « Reporter ».
                   sansRelance: !!state.server?.exemple || etapeOuverte === leadId,
+                  // N° 9 — la touche montrée par le panneau n'est pas relistée par la frise.
+                  etapeAuPanneau: etapeOuverte === leadId ? etapeAuPanneau : null,
                 },
               }}
             />

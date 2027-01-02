@@ -120,7 +120,7 @@ function Anneaux() {
  * @param {string} [ville] @param {boolean} [exemple]  pour « Message préparé ».
  * @param {{appeler?: string, whatsapp?: string}} [aides]  repères de la prise en main (fiche d'exemple).
  * @param {(action?: string) => void} [onChanged]  après un geste enregistré : le parent relit la fiche.
- * @param {(leadId: number|string, ouverte: boolean) => void} [onEtape]  une étape de suivi est-elle ouverte.
+ * @param {(leadId: number|string, ouverte: boolean, etapeId: number|null) => void} [onEtape]  une étape de suivi est-elle ouverte, et laquelle.
  */
 function Panneau({
   lien = null, leadId, prenom = '', nom = '', telephone = '', whatsapp = '', nePlusContacter = false, refus = null,
@@ -167,7 +167,8 @@ function Panneau({
     return () => window.removeEventListener('lw:open-whatsapp', ecrire)
   })
   // L5F-216 — la fiche ne propose « Relance le » que quand « Reporter » n'est pas là.
-  useEffect(() => { if (!chargement) onEtape?.(leadId, aUneEtape) }, [chargement, leadId, aUneEtape, onEtape])
+  const etapeId = etape?.id ?? null
+  useEffect(() => { if (!chargement) onEtape?.(leadId, aUneEtape, etapeId) }, [chargement, leadId, aUneEtape, etapeId, onEtape])
   if (!leadId) return null
 
   const appelDeVoix = etape?.canal === 'appel'
