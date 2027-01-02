@@ -203,6 +203,7 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
     from authentication.selectors import active_companies
     from apps.crm.selectors import partager_oppositions
     from apps.notifications.selectors import fenetre_notifications
+    from apps.parametres.selectors import envoi_client_coupe
     from .models import Intervention
     from .whatsapp_client import (
         CODE_CLIENT_OPPOSE, refus_de_contact, tracer_non_envoye)
@@ -216,6 +217,8 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
     traces = set()  # une seule trace par chantier et par balayage
     societes = hors_societes_essai(active_companies(), 'slug')  # ACHT51 — ni suspendus ni sociétés d'essai
     for company in (societes if company_id is None else societes.filter(pk=company_id)):
+        if envoi_client_coupe(company, 'rappel_rendez_vous'):
+            continue  # TP-50 — coupé : ni e-mail, ni brouillon, ni marqueur
         jours = jours_cibles  # AMSG72 — reprise à l'ouverture : jours figés par le balayage
         if jours is None:
             jours = _jours_cibles(company, aujourdhui)

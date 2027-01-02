@@ -595,7 +595,7 @@ pagination/inline edit/bulk bar/saved views/URL persistence/virtualization/CSV+X
 mobile cards), demoed at `/ui`. i18n (`i18n/`, `LOCALES` fr/en/ar) is a light zero-dependency
 framework with RTL via Radix `DirectionProvider`, a lazily injected Arabic font, per-user
 interface language, document output language (`apps/parametres/i18n_resolver.py`) and an
-additive hijri display built on `Intl`.
+additive hijri display built on `Intl`. Automatic client messages: registry `envois_clients.py`, per-company switches read by `selectors.envoi_client_coupe`; Directeur alerts on bank details and rights: `alertes.py`; settings tabs hidden by role/module: `frontend/src/pages/parametres/droitsOnglets.js`.
 
 ---
 

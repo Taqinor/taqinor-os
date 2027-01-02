@@ -409,7 +409,11 @@ test('MB6: key flows have no horizontal overflow and no content hidden behind th
 
   // 5) Paramètres.
   await page.goto('/parametres')
-  await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeVisible({ timeout: 20_000 })
+  // TP-38 — « Enregistrer » n'apparaît qu'après un changement.
+  const nom = page.locator('input[name="nom"]')
+  await expect(nom).toBeVisible({ timeout: 20_000 })
+  await nom.fill(`${await nom.inputValue()} `)
+  await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeVisible()
   await assertNoHorizontalOverflow(page, '/parametres')
   await assertNotObscured(
     page,

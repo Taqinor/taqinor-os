@@ -3,10 +3,10 @@
 // identiques. Le champ Email reste <Input name="email" type="email"> (contrat
 // e2e : input[name="email"]). La couleur d'accent (donnée utilisateur) pilote
 // encore les aperçus de couleur via styles en ligne.
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react'
+import { AlertTriangle, ChevronRight } from 'lucide-react'
 import {
   uploadLogo, deleteLogo,
   uploadSignature, deleteSignature,
@@ -51,9 +51,6 @@ const IMPRIME_SUR = {
 }
 
 export default function SocieteSection({ accent, profile, form, set, uploading, dispatch }) {
-  // L772 — bloc « Champs hérités (France) » (SIRET / TVA intra) replié par défaut.
-  const [showLegacyFr, setShowLegacyFr] = useState(false)
-
   // ERR-QAH-PARAMETRES-CHAMP-ERREUR-GENERIQUE — une erreur 400 du serveur
   // (ex. Téléphone > 30 caractères) doit s'afficher SOUS le champ fautif, pas
   // seulement dans le bandeau générique de ParametresEntreprise.jsx (règle
@@ -126,7 +123,8 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
             }
           </div>
 
-          <div className="min-w-0 flex-1">
+          {/* M-12 — largeur plancher : la pastille passe dessous à 390 px. */}
+          <div className="min-w-[11rem] flex-1">
             <h3 className="font-display text-[1.05rem] font-extrabold tracking-tight" style={{ color: accent }}>
               {form.nom || 'Nom de votre entreprise'}
             </h3>
@@ -141,12 +139,6 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
             <span className="font-mono text-[11.5px] text-muted-foreground">{accent}</span>
           </div>
 
-          <div
-            className="rounded-full border px-2.5 py-1 text-[11px] font-semibold"
-            style={{ background: `${accent}20`, borderColor: `${accent}30`, color: accent }}
-          >
-            Aperçu PDF
-          </div>
         </div>
       </div>
 
@@ -230,15 +222,11 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
                 </Field>
               </div>
               {/* L772 — SIRET & TVA intra (inutiles au Maroc) repliés par défaut. */}
-              <button type="button"
-                      onClick={() => setShowLegacyFr(v => !v)}
-                      className="mt-3 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-foreground">
-                {showLegacyFr
-                  ? <ChevronDown className="size-3.5" aria-hidden="true" />
-                  : <ChevronRight className="size-3.5" aria-hidden="true" />}
-                Champs hérités (France)
-              </button>
-              {showLegacyFr && (
+              <details className="group mt-3">
+                <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12px] font-medium text-muted-foreground hover:text-foreground">
+                  <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />
+                  Champs hérités (France)
+                </summary>
                 <div className="pe-grid-2 mt-2.5">
                   <Field label="SIRET" htmlFor="pe-siret">
                     <Input id="pe-siret" name="siret" value={form.siret} onChange={onField} {...errProps('siret')} placeholder="14 chiffres"/>
@@ -249,7 +237,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
                     {fieldErr('tva_intra')}
                   </Field>
                 </div>
-              )}
+              </details>
             </CardContent>
           </Card>
 

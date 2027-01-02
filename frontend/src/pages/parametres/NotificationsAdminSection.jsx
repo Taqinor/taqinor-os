@@ -43,10 +43,13 @@ function joursVersMasque(jours) {
 const versEcran = (data) => ({ ...data, working_days: masqueVersJours(data?.working_days) })
 
 const ROLES = [
-  { value: 'admin', label: 'Admin' },
-  { value: 'responsable', label: 'Responsable' },
-  { value: 'normal', label: 'Normal' },
+  { value: 'admin', label: 'Direction (accès complet)' },
+  { value: 'responsable', label: 'Responsables' },
+  { value: 'normal', label: 'Toutes les autres personnes' },
 ]
+// M-18 — le routage vise un NIVEAU d'accès, pas un rôle de la société.
+const nomDuNiveau = (r) => ROLES.find((x) => x.value === r.target_role)?.label
+  || r.target_role_label || `#${r.target_user}`
 
 function RoutingRulesPanel() {
   const estAdmin = useIsAdmin()
@@ -86,7 +89,7 @@ function RoutingRulesPanel() {
   }
   const supprimer = async (r) => {
     // AERR147 — la boîte nomme l'événement et le rôle avant toute suppression.
-    if (!await confirmDelete({ title: `Supprimer la règle « ${r.event_label || r.event_type} → ${r.target_role_label || r.target_role || `#${r.target_user}`} » ?` })) return
+    if (!await confirmDelete({ title: `Supprimer la règle « ${r.event_label || r.event_type} → ${nomDuNiveau(r)} » ?` })) return
     try { await notificationsApi.deleteRoutingRule(r.id); load() }
     catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
   }
@@ -130,7 +133,7 @@ function RoutingRulesPanel() {
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
               <span className="flex flex-wrap items-center gap-2">
                 <Badge tone="info">{r.event_label || r.event_type}</Badge>
-                <span className="text-muted-foreground">→ {r.target_role_label || r.target_role || `#${r.target_user}`}</span>
+                <span className="text-muted-foreground">→ {nomDuNiveau(r)}</span>
                 {!r.enabled && <Badge tone="neutral">désactivée</Badge>}
               </span>
               <IconButton size="md" variant="ghost" label="Supprimer"

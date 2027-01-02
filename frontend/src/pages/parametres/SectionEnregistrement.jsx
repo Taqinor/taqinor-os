@@ -43,22 +43,39 @@ export function PhrasePortee({ section, className = '' }) {
   )
 }
 
-/* Après un succès le bouton lui-même dit « Enregistré ! » (pas de second
+/* TP-38 — barre collée en bas de l'écran : le bouton se voit sans le chercher.
+   Le décalage négatif annule la réserve basse de `.layout-content` (sinon la
+   page défile visiblement SOUS la barre). */
+export function BarreEnregistrement({ children }) {
+  return (
+    <div data-testid="barre-enregistrement"
+      className="sticky bottom-[-2.5rem] max-[768px]:bottom-[calc(-4.5rem-max(0.9rem,env(safe-area-inset-bottom)))] z-[var(--z-sticky)] flex flex-wrap items-center gap-2 border-t border-border bg-background py-2">
+      {children}
+    </div>
+  )
+}
+
+/* TP-38 — pas de bouton tant que rien n'a changé (`modifie`).
+   Après un succès le bouton lui-même dit « Enregistré ! » (pas de second
    message) ; après un échec la phrase paraît à côté de lui. */
-export function BoutonEnregistrer({ save, saving, resultat, desactive = false, lectureSeule = false, portee }) {
+export function BoutonEnregistrer({ save, saving, resultat, desactive = false, lectureSeule = false, modifie = true, portee }) {
   if (lectureSeule) return <PhraseLectureSeule />
   const saved = Boolean(resultat?.ok)
   return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <Button type="button" size="sm" onClick={save} loading={saving}
-        disabled={saving || desactive} variant={saved ? 'success' : 'default'}>
-        {saved
-          ? <><CheckCircle2 className="size-4" aria-hidden="true" /> Enregistré !</>
-          : <><Save className="size-4" aria-hidden="true" /> Enregistrer</>}
-      </Button>
-      {!saved && <EtatEnregistrement resultat={resultat} />}
+    <>
+      {(modifie || saving || resultat) && (
+        <BarreEnregistrement>
+          <Button type="button" size="sm" onClick={save} loading={saving}
+            disabled={saving || desactive} variant={saved ? 'success' : 'default'}>
+            {saved
+              ? <><CheckCircle2 className="size-4" aria-hidden="true" /> Enregistré !</>
+              : <><Save className="size-4" aria-hidden="true" /> Enregistrer</>}
+          </Button>
+          {!saved && <EtatEnregistrement resultat={resultat} />}
+        </BarreEnregistrement>
+      )}
       <PhrasePortee section={portee} />
-    </span>
+    </>
   )
 }
 

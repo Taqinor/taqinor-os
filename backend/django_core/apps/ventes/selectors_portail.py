@@ -611,3 +611,19 @@ def code_signature_actif():
     serveur, lu par son propriétaire ``domain.cycle_vie``)."""
     from .domain.cycle_vie import _esign_otp_enabled
     return _esign_otp_enabled()
+
+
+def textes_document_par_defaut():
+    """Les textes que le devis neuf imprime quand la société n'a rien saisi,
+    marqueurs compris, lus dans le moteur : l'écran des modèles de documents
+    les montre au lieu d'en tenir une copie. Un texte vide = le moteur le
+    compose depuis les fiches des produits du devis."""
+    from html import unescape
+
+    from .quote_engine.clauses_cgv import cgv_bullets_defaut
+    from .quote_engine.generate_devis_premium import DEFAULT_DOC_TEXTS
+    return {
+        **{cle: unescape(texte) for cle, texte in DEFAULT_DOC_TEXTS.items()
+           if isinstance(texte, str)},
+        'cgv_bullets': [unescape(p) for p in cgv_bullets_defaut('fr', neuf=True)],
+    }

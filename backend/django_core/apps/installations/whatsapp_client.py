@@ -59,8 +59,16 @@ def tracer_non_envoye(installation, user, quoi):
                        getattr(installation, 'pk', None), exc_info=True)
 
 
-def refuser_envoi(installation, user, quoi):
-    """``refus_de_contact``, avec sa trace quand le client est opposé."""
+CODE_ENVOI_COUPE = 'envoi_coupe'
+
+
+def refuser_envoi(installation, user, quoi, envoi=''):
+    """``refus_de_contact``, avec sa trace quand le client est opposé.
+    ``envoi`` (TP-54) : clé d'un envoi automatique ; refusé sans trace quand la
+    société l'a coupé."""
+    from apps.parametres.selectors import envoi_client_coupe
+    if envoi and envoi_client_coupe(installation.company, envoi):
+        return CODE_ENVOI_COUPE
     refus = refus_de_contact(installation)
     if refus == CODE_CLIENT_OPPOSE:
         tracer_non_envoye(installation, user, quoi)

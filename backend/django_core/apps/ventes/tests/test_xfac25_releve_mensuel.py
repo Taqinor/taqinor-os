@@ -57,6 +57,21 @@ class XFAC25ReleveMensuelTests(TestCase):
         self.assertEqual(logs.count(), 1)
         self.assertTrue(logs.first().reference.startswith('releve_mensuel-'))
 
+    def test_releve_coupe_par_la_societe(self):
+        """TP-48 — coupé : rien ne part, le choix du client est gardé."""
+        client_obj = make_client(self.company, opt_in=True)
+        self._facture_ouverte(client_obj)
+        from apps.parametres.models import CompanyProfile
+        profil = CompanyProfile.get(company=self.company)
+        profil.envois_client_coupes = ['releve_mensuel']
+        profil.save()
+        self.assertEqual(releve_mensuel_reminders(), 0)
+        client_obj.refresh_from_db()
+        self.assertTrue(client_obj.releve_mensuel_auto)
+        profil.envois_client_coupes = []
+        profil.save()
+        self.assertEqual(releve_mensuel_reminders(), 1)
+
     def test_never_sends_twice_same_month(self):
         client_obj = make_client(self.company, opt_in=True)
         self._facture_ouverte(client_obj)

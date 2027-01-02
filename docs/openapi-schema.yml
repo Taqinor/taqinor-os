@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5670, operations: 8572, components: 4442}
+counts: {paths: 5670, operations: 8574, components: 4445}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2627,6 +2627,7 @@ operations:
 - patch /api/django/parametres/email-templates/{id}/ -> django_parametres_email_templates_partial_update
 - put /api/django/parametres/email-templates/{id}/ -> django_parametres_email_templates_update
 - get /api/django/parametres/envois-clients/ -> django_parametres_envois_clients_retrieve
+- patch /api/django/parametres/envois-clients/ -> django_parametres_envois_clients_partial_update
 - get /api/django/parametres/fetes-mobiles/ -> django_parametres_fetes_mobiles_retrieve
 - post /api/django/parametres/fetes-mobiles/enregistrer/ -> django_parametres_fetes_mobiles_enregistrer_create
 - get /api/django/parametres/gabarits-document/ -> django_parametres_gabarits_document_list
@@ -6964,6 +6965,7 @@ operations:
 - patch /api/v1/parametres/email-templates/{id}/ -> v1_parametres_email_templates_partial_update
 - put /api/v1/parametres/email-templates/{id}/ -> v1_parametres_email_templates_update
 - get /api/v1/parametres/envois-clients/ -> v1_parametres_envois_clients_retrieve
+- patch /api/v1/parametres/envois-clients/ -> v1_parametres_envois_clients_partial_update
 - get /api/v1/parametres/fetes-mobiles/ -> v1_parametres_fetes_mobiles_retrieve
 - post /api/v1/parametres/fetes-mobiles/enregistrer/ -> v1_parametres_fetes_mobiles_enregistrer_create
 - get /api/v1/parametres/gabarits-document/ -> v1_parametres_gabarits_document_list
@@ -12090,6 +12092,7 @@ components:
 - InstallerModeleReponse
 - IntegrityViewsIntegriteInsightReponse
 - IntentionEnum
+- InterrupteurEnvoiCleEnum
 - Intervention
 - InterventionActivity
 - InterventionPreparation
@@ -13067,6 +13070,7 @@ components:
 - PatchedIncidentQualiteFournisseurRequest
 - PatchedIncomingWebhookTriggerRequest
 - PatchedInstallationRequest
+- PatchedInterrupteurEnvoiRequest
 - PatchedInterventionRequest
 - PatchedInventaireSessionRequest
 - PatchedIpAllowRuleRequest
@@ -14489,6 +14493,7 @@ components:
 - TestPerformanceReception
 - TestPerformanceReceptionRequest
 - TestedVariableEnum
+- TextesParDefaut
 - Ticket
 - TicketActiviteAFaire
 - TicketActiviteAFaireRequest

@@ -7,7 +7,7 @@
 // Contrat : les clés d'onglets ne changent pas ; `onSelect(key)` reçoit la même
 // clé que celle passée jusqu'ici à setTab, donc le rendu du formulaire est
 // identique. `groupTabs()` garantit qu'aucun onglet ne disparaît (fallback
-// « Avancé »).
+// « Général »).
 //
 // TP-02 — sous `md` (téléphone) la liste est derrière un bouton : le contenu
 // passe d'abord, le choix (onglet ou résultat de recherche) la referme et rend

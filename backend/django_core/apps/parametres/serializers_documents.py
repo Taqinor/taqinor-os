@@ -50,9 +50,24 @@ class CgvParModeField(serializers.JSONField):
     """Objet ``{commercial|industriel: {titre, bullets[]}}``."""
 
 
+class TextesParDefautSerializer(serializers.Serializer):
+    """Ce que le devis imprime quand un champ reste vide."""
+    validite_badge_p1 = serializers.CharField()
+    validite_onepage = serializers.CharField()
+    cgv_titre = serializers.CharField()
+    cgv_bullets = serializers.ListField(child=serializers.CharField())
+    garantie_titre = serializers.CharField()
+    garantie_detail = serializers.CharField()
+    garantie_perf_label = serializers.CharField()
+    bpa_titre = serializers.CharField()
+    bpa_mention = serializers.CharField()
+    acceptance_stamp = serializers.CharField()
+
+
 class DocumentTemplatesSerializer(TypageStrictReglages, serializers.ModelSerializer):
     cgv_bullets = PucesField(required=False, allow_null=True)
     cgv_par_mode = CgvParModeField(required=False)
+    textes_par_defaut = serializers.SerializerMethodField()
 
     class Meta:
         model = DocumentTemplates
@@ -70,9 +85,15 @@ class DocumentTemplatesSerializer(TypageStrictReglages, serializers.ModelSeriali
             'acceptance_stamp',
             'version',
             'date_modification',
+            'textes_par_defaut',
         ]
         # version/date posés serveur ; company jamais exposée ni acceptée.
         read_only_fields = ['version', 'date_modification']
+
+    @extend_schema_field(TextesParDefautSerializer)
+    def get_textes_par_defaut(self, _obj):
+        from apps.ventes.selectors_portail import textes_document_par_defaut
+        return textes_document_par_defaut()
 
     def validate_cgv_bullets(self, value):
         """Liste de chaînes (puces CGV) ou NULL. Refuse tout autre type."""

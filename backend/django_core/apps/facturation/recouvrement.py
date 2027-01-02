@@ -278,7 +278,7 @@ def _niveau_dict(niveau):
             'delai_jours': niveau.delai_jours}
 
 
-def apercu_relance(facture):
+def apercu_relance(facture, request=None):
     """Fenêtre « Relancer » : QUEL niveau part maintenant + l'aperçu EXACT de
     l'email (contrat ``contract_samples/facture_relance_apercu.json``).
 
@@ -308,7 +308,8 @@ def apercu_relance(facture):
     sujet, message = composer_relance_email(
         facture,
         niveau_nom=suivant.nom if suivant is not None else '',
-        message=suivant.message if suivant is not None else '')
+        message=suivant.message if suivant is not None else '',
+        request=request, apercu=True)
     return {
         'facture_id': facture.id,
         'facture_reference': facture.reference,

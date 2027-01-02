@@ -11,6 +11,7 @@ import {
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { ACCEPTED, MAX_MB, mediaUrl } from './peConstants'
 import { useConfirmDialog } from '../../ui/confirm'
+import { PhraseLectureSeule } from './SectionEnregistrement'
 
 // ── SVG helper ────────────────────────────────────────────────────────────────
 // Conservé : les icônes de titre de section sont passées en tracés SVG bruts
@@ -71,9 +72,11 @@ export function SelectTypeChamp({ value, onValueChange }) {
 export function SectionTitle({ icon, label }) {
   return (
     <div className="mb-4 flex items-center gap-2.5">
-      <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
-        <Ic size={15} color="currentColor" sw={1.8}>{icon}</Ic>
-      </span>
+      {icon && (
+        <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
+          <Ic size={15} color="currentColor" sw={1.8}>{icon}</Ic>
+        </span>
+      )}
       <span className="text-sm font-semibold tracking-tight text-foreground">{label}</span>
     </div>
   )
@@ -203,7 +206,9 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
 // ── Référentiel block (Catégories / Fournisseurs) ─────────────────────────────
 // Liste éditable inline. Mêmes callbacks onCreate/onUpdate/onDelete, même
 // confirmation de suppression (dialogue maison, APAR41).
-export function ReferentielBlock({ title, icon, items, onCreate, onUpdate, onDelete }) {
+export function ReferentielBlock({
+  title, icon, items, onCreate, onUpdate, onDelete, peutModifier = true, peutSupprimer = true,
+}) {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
   const { confirmDelete: confirmerSuppression } = useConfirmDialog()
   const [newName, setNewName]       = useState('')
@@ -243,7 +248,7 @@ export function ReferentielBlock({ title, icon, items, onCreate, onUpdate, onDel
           {items.length === 0 && (
             <EmptyState
               title="Aucun élément"
-              description="Ajoutez le premier élément avec le bouton ci-dessous."
+              description={peutModifier ? 'Ajoutez le premier élément avec le bouton ci-dessous.' : undefined}
               className="py-6"
             />
           )}
@@ -268,15 +273,15 @@ export function ReferentielBlock({ title, icon, items, onCreate, onUpdate, onDel
               ) : (
                 <>
                   <span className="flex-1 py-1.5 text-sm text-foreground">{item.nom}</span>
-                  <IconButton size="sm" variant="ghost" label="Renommer"
+                  {peutModifier && <IconButton size="sm" variant="ghost" label="Renommer"
                     onClick={() => { setEditId(item.id); setEditName(item.nom) }}>
                     <Pencil className="size-3.5" aria-hidden="true" />
-                  </IconButton>
-                  <IconButton size="sm" variant="ghost" label="Supprimer"
+                  </IconButton>}
+                  {peutSupprimer && <IconButton size="sm" variant="ghost" label="Supprimer"
                     className="text-destructive hover:text-destructive"
                     onClick={() => doDelete(item.id)}>
                     <Trash2 className="size-3.5" aria-hidden="true" />
-                  </IconButton>
+                  </IconButton>}
                 </>
               )}
             </div>
@@ -301,7 +306,7 @@ export function ReferentielBlock({ title, icon, items, onCreate, onUpdate, onDel
               <X className="size-3.5" aria-hidden="true" />
             </Button>
           </div>
-        ) : (
+        ) : !peutModifier ? <PhraseLectureSeule /> : (
           <Button type="button" size="sm" variant="outline" onClick={() => setCreating(true)}>
             <Plus className="size-3.5" aria-hidden="true" /> Ajouter
           </Button>

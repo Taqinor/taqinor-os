@@ -40,6 +40,8 @@ TEXTES = {
         'cordialement': 'Cordialement,',
         'copie': ("Copie pour information — la confirmation ci-dessous a été "
                   "envoyée au client ({dest})."),
+        'copie_coupee': ("Copie pour information — la confirmation au client est "
+                         "coupée dans vos réglages : il n'a rien reçu."),
         'copie_sujet': 'Copie — proposition acceptée — {ref}',
     },
     'en': {
@@ -60,6 +62,8 @@ TEXTES = {
         'cordialement': 'Kind regards,',
         'copie': ('Copy for your information — the confirmation below was sent '
                   'to the client ({dest}).'),
+        'copie_coupee': ('Copy for your information — the confirmation to the client '
+                         'is switched off in your settings: nothing was sent to them.'),
         'copie_sujet': 'Copy — proposal accepted — {ref}',
     },
 }
@@ -177,6 +181,10 @@ def envoyer_confirmations(*, devis, user, acompte_bloc=''):
     corps = corps_confirmation(devis, sig, acompte_bloc=acompte_bloc, langue=langue,
                                exemplaire_joint=exemplaire_signe_joint(sig))
     dests = destinataires_client(devis, sig)
+    copie = t['copie'].format(dest=', '.join(dests) or '—')
+    from apps.parametres.selectors import envoi_client_coupe
+    if envoi_client_coupe(devis.company, 'devis_accepte'):  # TP-51
+        dests, copie = [], t['copie_coupee']
     vendeur = _vendeur(devis)
     email_vendeur = (getattr(vendeur, 'email', '') or '').strip()
     if email_vendeur and email_vendeur.lower() not in {d.lower() for d in dests} \
@@ -185,7 +193,7 @@ def envoyer_confirmations(*, devis, user, acompte_bloc=''):
             send_document_email(
                 devis, to_email=email_vendeur,
                 sujet=t['copie_sujet'].format(ref=devis.reference),
-                corps=f"{t['copie'].format(dest=', '.join(dests) or '—')}\n\n{corps}",
+                corps=f"{copie}\n\n{corps}",
                 user=user, attach_pdf=True, log_activity=False)
         except Exception:  # noqa: BLE001 — best-effort, journalisé (D-ENF22-BLE001)
             logger.warning('ADEV99 : copie vendeur non partie (%s)', devis.reference, exc_info=True)

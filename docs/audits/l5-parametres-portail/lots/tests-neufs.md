@@ -12,7 +12,7 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 
 - [x] TP-01 — Mon compte renvoie à « Mes appareils ». Nouveau fichier car : la page `MonCompte` n'avait aucun module de test : `frontend/src/pages/parametres/MonCompte.test.jsx`.
 - [x] TP-04 — mots de passe vides. Nouveau fichier car : la section n'avait aucun module de test : `frontend/src/pages/parametres/SecuriteCompteSection.test.jsx`.
-- [x] TP-05 — appareils en clair. Nouveau fichier car : `lireAppareil` est une fonction neuve, testée sans monter d'écran : `frontend/src/pages/parametres/lireAppareil.test.js`.
+- [x] TP-05 — Mon compte renvoie à « Mes appareils » au lieu d'une seconde liste ; pas de fichier de test neuf (essai dans `SecuriteCompteSection.test.jsx`).
 
 ## Page Paramètres
 
@@ -43,7 +43,7 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 ## E-mails et envois aux clients
 
 - [x] TP-47 — page des envois automatiques. Nouveau fichier car : route et section neuves : `backend/django_core/apps/parametres/tests_envois_clients.py`, `frontend/src/pages/parametres/EnvoisClientsSection.test.jsx`.
-- [x] TP-48-completude — un envoi non déclaré fait échouer un test (la moitié « couper l'envoi l'arrête » reste à faire). Nouveau fichier car : ce garde lit tout le programme en marche, à part du test de la route : `backend/django_core/apps/parametres/tests_envois_clients_complets.py`.
+- [x] TP-48-completude — un envoi non déclaré fait échouer un test et chaque interrupteur a son essai de coupure. Nouveau fichier car : ce garde lit tout le programme en marche, à part du test de la route : `backend/django_core/apps/parametres/tests_envois_clients_complets.py`.
 - [x] TP-49 — délai du rappel avant la date limite. Nouveau fichier car : le réglage est joué jusqu'à la tâche planifiée, aucun module ne le couvrait : `backend/django_core/apps/parametres/tests_rappel_avant_echeance.py`.
 - [x] TP-56 — « M'envoyer un essai ». Nouveau fichier car : route d'envoi neuve, `tests_email.py` couvre les modèles enregistrés : `backend/django_core/apps/parametres/tests_essai_email.py`.
 - [x] TP-57 — aperçu d'un e-mail pendant la saisie. Nouveau fichier car : route d'aperçu et composant neufs : `backend/django_core/apps/parametres/tests_apercu_emails.py`, `frontend/src/pages/parametres/EmailApercu.test.jsx`.
@@ -54,3 +54,9 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 - [x] TR-59 — un refus nomme le droit (et TR-62, « Mes droits »). Nouveau fichier car : la page de refus n'avait aucun module qui la monte, `index.vx131Forbidden.test.mjs` ne lit que son texte source : `frontend/src/features/auth/AccesRefuse.test.jsx`.
 - [x] TR-65 — « Mes appareils ». Nouveau fichier car : page neuve, sans module de test : `frontend/src/features/auth/MesAppareilsPage.test.jsx`.
 - [x] TR-preuves — qui obtient quoi sur chaque route, et ce qui ferme chaque jeton. Nouveau fichier car : la même table de routes est rejouée par chaque sorte d'appelant, à travers quatre applications ; aucun module existant ne les couvre ensemble : `backend/django_core/authentication/tests_matrice_acces.py`.
+- [x] TP-38 — « Enregistrer » au premier changement. Nouveau fichier car : la règle vaut pour tous les onglets, aucun module de `ParametresEntreprise` ne la portait : `frontend/src/pages/parametres/ParametresEntreprise.boutonAuChangement.test.jsx`.
+- [x] TP-67 — TP-67 et TP-68, sections cachées selon le module et le rôle. Nouveau fichier car : `SettingsSidebar.test.mjs` lit la source, ce test monte la page avec chaque rôle : `frontend/src/pages/parametres/ParametresEntreprise.ongletsVisibles.test.jsx`.
+- [x] TP-D43 — D-PP-43, le Directeur prévenu d'un RIB ou de droits changés. Nouveau fichier car : `apps/parametres/alertes.py` est neuf : `backend/django_core/apps/parametres/tests_alertes_directeur.py`.
+- [x] TP-D47 — D-PP-47, accolade seule refusée et texte à lien envoyé. Nouveau fichier car : la même règle vaut pour trois routes d'écriture, et l'e-mail au lien réel n'avait pas de module : `backend/django_core/apps/parametres/tests_accolade_messages.py`, `backend/django_core/apps/ventes/tests/test_email_lien_client.py`.
+- [x] TP-C12 — une seule notification pour une même panne. Nouveau fichier car : les modules d'`axios` lisent la source ou un autre sujet, celui-ci empile de vraies notifications : `frontend/src/api/axiosToastsEmpiles.test.jsx`.
+- [x] S-8 — deux personnes sur « Messages & relances », et M-8 — quitter la page avec une saisie. Nouveau fichier car : module neuf `ecrituresConcurrentes.js`, aucun test ne montait deux écritures croisées : `frontend/src/pages/parametres/ecrituresConcurrentes.test.jsx`.
