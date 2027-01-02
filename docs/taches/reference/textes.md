@@ -890,6 +890,7 @@ faire » ; pour son jeton : Créer (« Création… », désactivé comme « Ré
 Jamais utilisé »). Régénérer : « Régénérer ? L'ancien cesse de marcher tout de suite. » Copie : « Copié. Il ne sera plus
 affiché : colle-le maintenant. » Perdu : « Perdu ? Régénère-le. » La carte « Mon iPhone » d'Aujourd'hui y mène, 3 jours
 au plus.
+Sous chacun des trois (calendrier, Siri, tuile) : « Si tu changes ton mot de passe, ce lien s'arrête : recrée-le ici. »
 
 **Étape 1 (R2-126, R3-098) — « Mettre Tâches sur l'écran d'accueil ».** Un bloc numéroté et dessiné comme les cinq autres (2 à 6), au-dessus d'elles, « Fait »
 quand l'ERP est ouvert depuis son icône (mode autonome), sinon « À faire » : 1. Dans Safari, touche le bouton Partager.

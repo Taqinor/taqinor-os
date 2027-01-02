@@ -94,6 +94,12 @@ describe('TCH108 — Réglages', () => {
     expect(screen.getByRole('textbox', { name: /^Adresse de l'agenda/ })).toBeInTheDocument()
   })
 
+  it('là où le lien se crée : changer de mot de passe l\'arrête, dit une fois', async () => {
+    monter('/taches/reglages/iphone?etape=calendrier')
+    await screen.findByRole('button', { name: 'Créer le lien du calendrier' })
+    expect(screen.getAllByText('Si tu changes ton mot de passe, ce lien s\'arrête : recrée-le ici.')).toHaveLength(1)
+  })
+
   it('Avancé ne porte plus « Mes agendas » (il vit dans Mon iPhone)', async () => {
     monter('/taches/reglages/avance')
     await screen.findByRole('switch', { name: 'Messages sans délai' })

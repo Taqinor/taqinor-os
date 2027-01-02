@@ -22,6 +22,8 @@ import { scriptPour } from './scriptTuile'
 const ROUTE_ACCUEIL = '/taches/aujourdhui'
 const COPIE_FAITE = "Copié. Il ne sera plus affiché : colle-le maintenant."
 const PERDU = 'Perdu ? Régénère-le.'
+// ATCH64 — le serveur coupe les trois liens (calendrier, Siri, tuile) émis avant le changement
+const COUPE_AU_MDP = "Si tu changes ton mot de passe, ce lien s'arrête : recrée-le ici."
 const PHRASES_PUSH = {
   granted: 'Actives sur cet appareil.',
   default: 'Pas encore autorisées.',
@@ -90,6 +92,7 @@ function BlocJeton({ usage, jeton, revele, copie, libelleCreer, libelleCopie, va
         {jeton ? <button type="button" className="bouton second" onClick={() => onRevoquer(jeton)}>Révoquer</button> : null}
       </div>
       {jeton ? <p className="rassure">{`${dernierUsage(jeton)} · ${jeton.prefixe}…`}</p> : null}
+      <p className="rassure">{COUPE_AU_MDP}</p>
       {jeton && !revele ? <p className="rassure">{`${PERDU} Pour couper l'accès : «\u00A0Révoquer\u00A0» ; il cesse de marcher tout de suite.`}</p> : null}
       {copie ? <p className="rassure" role="status">{COPIE_FAITE}</p> : null}
       {echecCopie ? <p className="es-erreur" role="alert">Copie impossible : sélectionne le jeton et copie-le à la main.</p> : null}
