@@ -1225,4 +1225,18 @@ describe('L5S-153/154/156 — l’appel sous la ligne de la file', () => {
     expect(within(questions()[0]).getByRole('button', { name: 'Oui' })).toHaveAttribute('aria-pressed', 'true')
     expect(coches()).toHaveLength(0)
   })
+
+  it.each([[400, 'false'], [500, 'true']])('N3 : écriture en échec %s, rouverte : la réponse non enregistrée n’est pas choisie', async (status, pressee) => {
+    serveur()
+    crmApi.updateLead.mockRejectedValue({ response: { status } })
+    const { unmount } = await monter()
+    const oui = () => within(questions()[0]).getByRole('button', { name: 'Oui' })
+    fireEvent.click(oui())
+    expect(await within(questions()[0]).findByText(/n’a pas pu être enregistrée/)).toBeInTheDocument()
+    expect(oui()).toHaveAttribute('aria-pressed', pressee)
+    unmount()
+    await monter()
+    expect(oui()).toHaveAttribute('aria-pressed', 'false')
+    expect(coches()).toHaveLength(0)
+  })
 })

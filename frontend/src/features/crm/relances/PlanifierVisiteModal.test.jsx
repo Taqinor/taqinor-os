@@ -223,6 +223,20 @@ describe('VISCAD3 PlanifierVisiteModal', () => {
     expect(await screen.findByRole('option', { name: 'Technicien Test' })).toBeInTheDocument()
   })
 
+  it('L5S-260 panne : la liste des techniciens reste, la panne se dit sous le champ, « Réessayer » relit', async () => {
+    const { rerender } = monter()
+    expect(await screen.findByRole('option', { name: 'Technicien Test' })).toBeInTheDocument()
+    const avant = crmApi.getAssignableUsers.mock.calls.length
+    crmApi.getAssignableUsers.mockRejectedValueOnce(new Error('panne'))
+    const fenetre = (open) => <PlanifierVisiteModal leadId={1489} open={open} onOpenChange={vi.fn()} onPlanifie={vi.fn()} />
+    rerender(fenetre(false)); rerender(fenetre(true))
+    expect(await screen.findByTestId('pv-panne-techniciens')).toHaveTextContent(/n’a pas pu être lue/)
+    expect(screen.getByRole('option', { name: 'Technicien Test' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('pv-panne-techniciens')).toBeNull())
+    expect(crmApi.getAssignableUsers.mock.calls.length).toBe(avant + 2)
+  })
+
   it('succès : appelle planifierVisiteLead avec le payload EXACT, toast, ferme, rappelle onPlanifie', async () => {
     crmApi.planifierVisiteLead.mockResolvedValue({
       data: { visite: { id: 55, statut: 'brouillon', statut_libelle: 'Planifiée' } },

@@ -173,7 +173,7 @@ const SEUIL_ECHUES_DEFAUT = 7
 // du lead, où la décision humaine se prend — aucun bouton de clôture ici
 // (garde-fou de la tâche). Absente quand le serveur ne renvoie rien. Une
 // lecture ratée ne vide jamais la liste : elle se dit et se relance.
-function CadencesEchues({ navigate }) {
+function CadencesEchues({ navigate, masque }) {
   const [seuil, setSeuil] = useState(SEUIL_ECHUES_DEFAUT)
   const [lignes, setLignes] = useState([])
   const [ouvert, setOuvert] = useState(false)
@@ -210,7 +210,8 @@ function CadencesEchues({ navigate }) {
     </BlocPanne>
   )
 
-  if (lignes.length === 0) return panne || null
+  // F6 — pas de compte tant que la file n'est pas lue (chargement ou panne).
+  if (masque || lignes.length === 0) return panne || null
   return (
     <div className="mb-3" data-testid="cad99-cadences-echues">
       {panne}
@@ -419,7 +420,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
         {enCoque ? <div className="sr-only"><Progression file={file} /></div> : <Progression file={file} />}
         {/* CAD99 — les cadences échues que personne n'a closes (CAD75),
             en lecture seule. */}
-        <CadencesEchues navigate={navigate} />
+        <CadencesEchues navigate={navigate} masque={Boolean(attente)} />
         {/* AERR101 — relecture échouée après une réussite : ce qui est à l'écran
             reste, avec son heure (Casablanca) + Réessayer. */}
         {perimee && (

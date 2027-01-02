@@ -305,8 +305,15 @@ base.describe('suivi : les mesures au téléphone', () => {
         const bandeau = page.getByTestId('bandeau-geste')
         await expect(bandeau).toBeVisible()
         await posee(page)
-        // Le repli de la ligne faite (0,2 s), puis la place rendue à la suivante.
-        await page.waitForTimeout(500)
+        // Le repli de la ligne faite, puis la place rendue à la suivante : une autre ligne est marquée, et plus rien ne bouge.
+        await expect(page.locator('.cs-file li[data-marquee]')).not.toHaveAttribute('data-ligne', id)
+        await expect.poll(() => page.evaluate(() => new Promise((fini) => {
+          const haut = () => document.querySelector('.cs-file li[data-marquee]').getBoundingClientRect().top
+          const avant = haut()
+          let images = 0
+          const voir = () => { images += 1; if (images < 12) requestAnimationFrame(voir); else fini(Math.abs(haut() - avant)) }
+          requestAnimationFrame(voir)
+        }))).toBe(0)
         await expect(bandeau.getByRole('button', { name: 'Annuler', exact: true })).toBeInViewport({ ratio: 1 })
         const couvre = await page.evaluate(() => {
           const b = document.querySelector('.cs-dernier').getBoundingClientRect()
@@ -355,6 +362,98 @@ base.describe('suivi : les mesures au téléphone', () => {
     for (const h of pieces) expect(h).toBeLessThanOrEqual(56)
   })
 
+  // N1 — une issue touchée dans « Script d'appel » ouvre son formulaire ENTIER à l'écran. Jouée aussi sur WebKit
+  // réel (`@webkit`, projet `suivi-webkit`) et, ici, sans l'ancrage de défilement que WebKit n'a pas.
+  for (const chemin of ECRANS) {
+    for (const ancrage of [true, false]) {
+      base(`N1 ${chemin} ${ancrage ? '' : 'sans ancrage '}: l’issue touchée pendant l’appel ouvre son formulaire entier à l’écran @webkit`, async ({ page }) => {
+        await monter(page, chemin)
+        await poser(page)
+        if (!ancrage) await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' })
+        for (const issue of [/^À rappeler/, /^Visite acceptée/, /^Autre issue/]) {
+          const id = await lignes(page).filter({ has: page.locator('.cs-geste[data-code="appeler"]') }).first().getAttribute('data-ligne')
+          const ligne = page.locator(`.cs-file li[data-ligne="${id}"]`)
+          await ligne.locator('.cs-ligne__phrase').click()
+          await ligne.getByRole('button', { name: /Script d/ }).click()
+          await ligne.getByTestId('issues-appel').getByRole('button', { name: issue }).click()
+          const champs = ligne.locator('.cs-ligne__dessous :is(input, textarea, select)')
+          await expect(champs.first()).toBeVisible()
+          // Le script se replie, le formulaire se place : deux mesures de suite identiques.
+          let avant = null
+          await expect.poll(async () => {
+            const y = (await champs.first().boundingBox())?.y
+            const pareil = y === avant
+            avant = y
+            return pareil
+          }, { intervals: [400] }).toBe(true)
+          const hors = await ligne.evaluate((li) => {
+            const barre = document.querySelector('.bottom-tabbar')?.getBoundingClientRect()
+            const bas = Math.min(window.innerHeight, barre?.height ? barre.top : Infinity)
+            const confirmer = [...li.querySelectorAll('.cs-ligne__dessous button')].filter((b) => /^(Confirmer|Enregistrer)/.test(b.textContent.trim()))
+            return [...li.querySelectorAll('.cs-ligne__dessous :is(input, textarea, select)'), ...confirmer]
+              .map((e) => [e.type || e.textContent.trim(), e.getBoundingClientRect()])
+              .filter(([, r]) => r.top < 0 || r.bottom > bas).map(([nom, r]) => `${nom} ${Math.round(r.top)}–${Math.round(r.bottom)}`)
+          })
+          expect(hors, `${issue} : champs ou « Confirmer » hors de l’écran`).toEqual([])
+          await expect(ligne.locator('.cs-ligne__dessous button').filter({ hasText: /^(Confirmer|Enregistrer)/ }).first()).toBeInViewport({ ratio: 1 })
+          await ligne.locator('.cs-ligne__phrase').click()
+        }
+      })
+    }
+  }
+
+  // F7 — toucher « Appeler » sur la ligne compose le numéro ET ouvre la ligne sur son script.
+  for (const chemin of ECRANS) {
+    base(`F7 ${chemin} : « Appeler » sur la ligne compose et ouvre le script d’appel`, async ({ page }) => {
+      await monter(page, chemin)
+      await poser(page)
+      await page.evaluate(() => window.addEventListener('click', (e) => {
+        const lien = e.target.closest?.('a[href^="tel:"]')
+        if (lien) window.__appel = { compose: !e.defaultPrevented && lien.isConnected }
+      }))
+      await lignes(page).nth(1).locator('a.cs-geste[data-code="appeler"]').click()
+      await expect(lignes(page).nth(1).getByTestId('issues-appel')).toBeVisible()
+      await expect(lignes(page).nth(1).locator('.cs-appel__zone')).toBeInViewport()
+      expect(await page.evaluate(() => window.__appel), 'le lien d’appel est suivi').toEqual({ compose: true })
+    })
+  }
+
+  // F8 — « Ouvrir la fiche » dit tout de suite qu'elle arrive : le lien est occupé, avec un signe à l'écran.
+  base('F8 « Ouvrir la fiche » : occupé dès le toucher, libre une fois la fiche affichée', async ({ page }) => {
+    await monter(page, '/crm/relances')
+    let lacher = () => {}
+    const barriere = new Promise((r) => { lacher = r })
+    await page.route(/\/crm\/leads\/800\/$/, async (route) => { await barriere; await route.fulfill({ json: { id: 800, nom: 'Client Essai 1' } }) })
+    await lignes(page).first().locator('.cs-ligne__phrase').click()
+    const lien = lignes(page).first().getByRole('link', { name: 'Ouvrir la fiche' })
+    await lien.click()
+    await expect(lien).toHaveAttribute('aria-busy', 'true', { timeout: 500 })
+    await expect(lien.locator('svg')).toBeInViewport()
+    lacher()
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+    await expect(page.locator('.lw-root')).toBeVisible()
+  })
+
+  // N2 — « Pas sur WhatsApp » : sa case et « Confirmer » sont à l’écran à l’ouverture ; confirmé, le panneau part.
+  for (const chemin of ECRANS) {
+    base(`N2 ${chemin} : « Pas sur WhatsApp » montre sa case et « Confirmer », puis se ferme @webkit`, async ({ page }) => {
+      await monter(page, chemin)
+      await poser(page)
+      await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' })
+      const id = await lignes(page).filter({ has: page.locator('.cs-geste[data-code="whatsapp"]') }).first().getAttribute('data-ligne')
+      const ligne = page.locator(`.cs-file li[data-ligne="${id}"]`)
+      await ligne.locator('.cs-plus__bouton').click()
+      await page.locator('.cs-plus__feuille').getByRole('button', { name: 'Pas sur WhatsApp' }).click()
+      const caseACocher = ligne.getByTestId('confirmer-sans-ouverture')
+      const confirmer = ligne.locator('.cs-ligne__dessous button').filter({ hasText: /^Confirmer/ })
+      await expect(caseACocher).toBeInViewport({ ratio: 1 })
+      await expect(confirmer).toBeInViewport({ ratio: 1 })
+      await caseACocher.locator('input').check()
+      await confirmer.click()
+      await expect(page.locator('.cs-file .cs-ligne__dessous')).toHaveCount(0)
+    })
+  }
+
   base('L5S-155 pendant l’appel : script entier ouvert, composer et noter sans défiler, aucun doré', async ({ page }) => {
     await monter(page, '/crm/relances')
     await poser(page)
@@ -367,6 +466,20 @@ base.describe('suivi : les mesures au téléphone', () => {
     }
     expect(await dores(page)).toEqual([])
   })
+
+  for (const chemin of ECRANS) {
+    base(`N4 ${chemin} pendant l’appel : la suite de chaque réponse est entière, cibles 44 px à 8 px`, async ({ page }) => {
+      await monter(page, chemin)
+      await lignes(page).first().locator('.cs-ligne__phrase').click()
+      await lignes(page).first().getByRole('button', { name: /Script d/ }).click()
+      const issues = page.getByTestId('issues-appel')
+      await expect(issues).toBeVisible()
+      const coupes = await issues.locator('.cs-issue > span').evaluateAll((es) => es.map((e) => e.scrollHeight - e.clientHeight))
+      expect(coupes.length).toBeGreaterThanOrEqual(6)
+      expect(coupes.filter((d) => d > 1), `suites coupées (px cachés) : ${coupes}`).toEqual([])
+      expect((await ciblesFautives(page, '[data-testid="issues-appel"]')).fautes).toEqual([])
+    })
+  }
 
   base('L5S-178 au retour d’un appel : la feuille tient sans défiler, et l’issue se note en deux touchers', async ({ page }) => {
     const { ecritures } = await monter(page, '/crm/relances')
@@ -422,6 +535,8 @@ base.describe('suivi : les cibles au téléphone', () => {
     const deplier = (nom) => (page) => page.locator('.cs-etages').getByRole('button', { name: nom }).click()
     const AU_TELEPHONE = [
       ['menu « ⋯ »', '/crm/relances', (page) => premiere(page).locator('.cs-plus__bouton').click(), '.cs-plus__feuille'],
+      // N6 — une ligne ouverte SANS phrase sous ses gestes : le numéro les suit à 8 px.
+      ['troisième ligne ouverte', '/crm/relances', (page) => lignes(page).nth(2).locator('.cs-ligne__phrase').click()],
       ['pendant l’appel', '/crm/relances', async (page) => {
         await ouvrir(page)
         await premiere(page).getByRole('button', { name: /Script d/ }).click()
@@ -449,6 +564,32 @@ base.describe('suivi : les cibles au téléphone', () => {
     expect(fautes).toEqual({})
   })
 })
+// O3 — la fenêtre du message proposée après « Plus tard » : rien de coupé, « Ouvrir WhatsApp » entier.
+for (const [largeur, theme] of [[1440, 'light'], [1279, 'dark']]) {
+  base.describe(`suivi : le message après « Plus tard », ${largeur} px`, () => {
+    base.use({ ...bureau, viewport: { width: largeur, height: 900 } })
+    base(`O3 ${theme} : la fenêtre ne coupe rien`, async ({ page }) => {
+      await choisirTheme(page, theme)
+      await monter(page, '/crm/relances')
+      await page.route(/\/relance-etapes\/\d+\/message\//, (route) => route.fulfill({ json: { message: 'Bonjour [prénom], je vous rappelle [jour] à [heure].', wa_url: 'https://wa.me/212500000001?text=x', langue: 'fr', crochets: ['[jour]', '[heure]'] } }))
+      await premiere(page).locator('.cs-geste[data-code="repondu"]').click()
+      await page.getByRole('button', { name: 'Autre réponse' }).click()
+      await page.getByTestId('groupe-plus_tard').click()
+      await page.getByRole('button', { name: 'Plus tard — pas maintenant' }).click()
+      await page.getByLabel('Rappeler le').fill('2027-01-08')
+      await page.getByRole('button', { name: 'Confirmer' }).click()
+      const fenetre = page.getByRole('dialog').filter({ has: page.getByRole('group', { name: 'Langue du message' }) })
+      await expect(fenetre.getByRole('button', { name: 'Ouvrir WhatsApp' })).toBeVisible()
+      await posee(page)
+      const vu = await fenetre.evaluate((d) => {
+        const bord = d.getBoundingClientRect()
+        return { large: d.clientWidth, contenu: d.scrollWidth, dehors: [...d.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.left < bord.left || r.right > bord.right }).map((b) => b.textContent) }
+      })
+      expect(vu.contenu).toBeLessThanOrEqual(vu.large)
+      expect(vu.dehors).toEqual([])
+    })
+  })
+}
 const choisirTheme = (page, theme) => page.addInitScript((t) => localStorage.setItem('taqinor-theme', t), theme)
 async function posee(page) {
   await page.waitForLoadState('networkidle')

@@ -732,8 +732,13 @@ const CLES_ONGLETS = [...lireSource('..', 'src', 'features', 'calepinage', 'atel
 test('ACAL987: calepinage enregistré non simulé — aucun onglet ne produit d’erreur sans geste', async ({ page }) => {
   test.setTimeout(90_000 + CLES_ONGLETS.length * 4_000)
   expect(CLES_ONGLETS.length, 'aucune clé lue dans atelier/onglets.js').toBeGreaterThan(0)
-  await gotoLeads(page)
-  const nomLead = await createLead(page, { nom: uniq('ACAL987 Lead'), facture: 900, ville: 'Casablanca' })
+  // Lot 96 — le lead se crée par l'API : après la fenêtre « Nouveau lead », la page des leads réécrit encore son adresse
+  // (`?vue=…&tri=…`) et cette navigation interrompait le `goto` qui suit (net::ERR_ABORTED, 1 rejeu sur 3, sonde : 1 sur 6).
+  const nomLead = uniq('ACAL987 Lead')
+  await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+    timeout: 120_000,
+    data: { nom: nomLead, ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '900' },
+  }), 'lead')
   await page.goto('/calepinage/nouveau')
   await page.getByRole('tab', { name: 'Lead' }).click()
   await page.locator('#cal-nouveau-lead').getByRole('combobox').click()

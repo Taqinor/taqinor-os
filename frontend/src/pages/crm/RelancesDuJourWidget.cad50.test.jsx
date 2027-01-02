@@ -42,6 +42,7 @@ describe('RelancesDuJourWidget — CAD50 (« Annuler »/« Arrêter » hors fich
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
 
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: { ...PREMIERE, statut: 'fait', annulation: { possible: true } } })
     await noterClientJoint()
     await waitFor(() => expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalled())
 

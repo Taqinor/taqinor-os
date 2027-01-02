@@ -210,7 +210,7 @@ export default function DispositionSuivi({
   const liaison = useMemo(() => ({
     // Les issues d'un appel vont dans « Prochaine action » quand elle se voit.
     large: large && fiche.lead === null,
-    ouvrirFiche,
+    ouvrirFiche, enOuverture: fiche.enOuverture,
     inscrire: (id, appeler, gestesLigne = [], enAppel = false) => {
       appels.set(id, appeler)
       offres.gestes.set(id, gestesLigne)
@@ -246,7 +246,7 @@ export default function DispositionSuivi({
       setMarque(apres)
       cadre.current?.querySelector(`[data-ligne="${apres}"] .cs-ligne__phrase`)?.focus()
     },
-  }), [appels, offres, pile, large, fiche.lead, ouvrirFiche])
+  }), [appels, offres, pile, large, fiche.lead, fiche.enOuverture, ouvrirFiche])
   const appeler = rang >= 0 ? () => appels.get(suivie.id)?.() : null
   const idSuivie = rang >= 0 ? suivie.id : null
   const sAbonner = useCallback((rappel) => {
@@ -308,7 +308,7 @@ export default function DispositionSuivi({
       <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre} bandeau={bandeau} onAide={large ? () => setAide(true) : undefined} avis={passe && marque === (passe.apres ?? passe.id) ? direPasse(passe, lignes) : ''}>{file}</FileSuivi>
     </MarqueSuivi.Provider>
   )
-  const aCote = fiche.lead !== null && <FicheACote key="fiche" lead={fiche.lead} large={large} onModifiee={onFicheModifiee} onFermer={fiche.fermer} />
+  const aCote = fiche.lead !== null && <FicheACote key="fiche" lead={fiche.lead} large={large} onModifiee={onFicheModifiee} onFermer={fiche.fermer} onPrete={fiche.arrivee} />
   // L5S-286 — maquette : le compte et les pastilles au-dessus de la pièce blanche, pas dedans. Au téléphone, Contrôle
   // et Équipe se glissent entre les deux.
   const apresEtages = telephone && !large

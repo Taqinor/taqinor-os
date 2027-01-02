@@ -245,6 +245,16 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
   const cellules = (testId) => [...screen.getByTestId(testId).cells].slice(1).map((c) => c.textContent)
   const panneauRetards = () => screen.getByRole('region', { name: 'Retards de Commercial B' })
 
+  it.each([
+    ['servie', CONTRAT.equipe_totaux.suivi.regle_retards],
+    ['nulle', null],
+  ])('R3 la règle du retard %s : écrite sous le tableau qu’elle explique, ou rien', async (_cas, regle) => {
+    const equipe = equipeDe(3)
+    await monter(controle(), { ...equipe, equipe_totaux: { ...equipe.equipe_totaux, suivi: { ...equipe.equipe_totaux.suivi, regle_retards: regle } } })
+    if (regle) expect(screen.getByTestId('regle-retards')).toHaveTextContent(regle)
+    else expect(screen.queryByTestId('regle-retards')).not.toBeInTheDocument()
+  })
+
   it('L5S-168 une rangée par personne dans l’ordre servi, nombres du serveur, total = leur somme (sans journée servie)', async () => {
     await monter(controle(), ancienneEquipeDe(3))
     const rangs = screen.getAllByTestId(/^equipe-jour-\d+$/)

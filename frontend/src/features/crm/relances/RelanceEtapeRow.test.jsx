@@ -1551,6 +1551,25 @@ describe('RelanceEtapeRow — la saisie « Fait » se retrouve après fermeture 
     expect(screen.getByLabelText('Motif du refus (facultatif)')).toHaveValue('Prix')
   })
 
+  it.each([
+    ['sans champ', { detail: 'Refus net.' }, 'false'],
+    ['sous la date', { erreurs: { rappel_le: '« Rappeler le » : date passée.' } }, 'true'],
+  ])('N3 : réponse refusée (%s), rouverte : rien de choisi, le message a été lisible', async (_, data, pressee) => {
+    const onFait = vi.fn(() => Promise.reject({ response: { status: 400, data } }))
+    const premier = monterLigne(onFait)
+    fireEvent.click(bouton(/^Fait$/))
+    cliquerDans('Plus tard…', 'À rappeler le…')
+    fireEvent.change(screen.getByLabelText('Rappeler le'), { target: { value: '2027-02-25' } })
+    fireEvent.click(bouton('Confirmer'))
+    expect(await screen.findByText(data.detail ?? data.erreurs.rappel_le)).toBeInTheDocument()
+    const choisie = screen.queryByRole('button', { name: 'À rappeler le…' })?.getAttribute('aria-pressed') ?? 'false'
+    expect(choisie).toBe(pressee)
+    premier.unmount()
+
+    monterLigne()
+    expect(screen.queryByRole('button', { name: 'À rappeler le…', pressed: true })).not.toBeInTheDocument()
+  })
+
   const monterEtape = (etape) => render(
     <RelanceEtapeRow etape={etape} onFait={vi.fn()} onSauter={noop} onReporter={noop}
       onOuvrirMessage={noop} />,

@@ -148,6 +148,21 @@ class HtmlDeSectionTest(unittest.TestCase):
         html = _html_table_verdicts(verdicts)
         self.assertIn('températures de référence, non sourcées', html)
 
+    def test_le_detail_dit_la_temperature_du_controle(self):
+        """D-ACAL-421 — la même température, écrite pareil, que le contrôle électrique de l'écran."""
+        from apps.calepinage.services.pret_a_envoyer import _avec_temperature
+
+        for detail, attendu in (
+                ('Chaîne la plus courte par forte chaleur : 140,9 V, sous 200,0 V',
+                 'Chaîne la plus courte par forte chaleur (70,0 °C) : 140,9 V, sous 200,0 V'),
+                ('140,9 V sous 200,0 V', '140,9 V sous 200,0 V à 70,0 °C')):
+            verdict = {'code': 'vmp_hot_over_mppt_min', 'libelle': 'Vmp à chaud', 'conforme': False,
+                       'bloquant': False, 'source': None, 'detail': detail, 'temperature_c': 70.0,
+                       'temperature_mention': 'températures habituelles supposées'}
+            self.assertEqual(_avec_temperature(detail, 70.0), attendu)
+            self.assertIn(attendu + ' — températures habituelles supposées', _html_table_verdicts([verdict]))
+        self.assertNotIn('°C', _html_table_verdicts([dict(verdict, temperature_c=None)]))
+
     def test_sans_electrique_section_vide(self):
         self.assertEqual(html_de_section(contexte({})), '')
 

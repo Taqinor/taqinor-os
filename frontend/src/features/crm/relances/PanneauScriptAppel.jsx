@@ -24,7 +24,7 @@
 // SEULE, ses remarques internes en retrait (`decouperQuestion`). Le panneau
 // reste ouvert d'une réponse à l'autre : c'est la FRISE qui garde ses lignes
 // montées pendant un rechargement (`CadenceFrise.jsx`), pas ce composant.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Copy, PhoneCall, TriangleAlert,
 } from 'lucide-react'
@@ -62,6 +62,8 @@ const LANGUES_RTL = ['darija', 'ar']
  *  mêmes valeurs que la fiche). Sans la période, un montant de deux mois serait
  *  enregistré deux fois trop grand. */
 const CHAMPS_FACTURE_PERIODE = Object.freeze(['facture_hiver', 'facture_ete'])
+
+const sansCle = (cle) => (objet) => Object.fromEntries(Object.entries(objet).filter(([k]) => k !== cle))
 
 export default function PanneauScriptAppel({
   leadId,
@@ -105,9 +107,14 @@ export default function PanneauScriptAppel({
   const [periodes, setPeriodes] = useState(garde.periodes ?? {})
   const [score, setScore] = useState(null)
 
+  // N3 — un choix parti et pas encore enregistré se voit, mais ne se garde pas : rechargé, il n'est pas choisi.
+  const enAttente = useRef(new Set())
+
   const etapeId = etape?.id ?? null
   useEffect(() => {
-    if (dansFile && etapeId !== null) ecrireReponses(etapeId, { saisies, ecrites, faites, periodes })
+    if (!dansFile || etapeId === null) return
+    const gardees = Object.fromEntries(Object.entries(saisies).filter(([champ]) => !enAttente.current.has(champ)))
+    ecrireReponses(etapeId, { saisies: gardees, ecrites, faites, periodes })
   }, [dansFile, etapeId, saisies, ecrites, faites, periodes])
   const oppose = !!etape?.lead_ne_plus_contacter
   // Le script de la LIGNE : une touche d'APPEL qui porte un gabarit (CAD78).
@@ -228,9 +235,12 @@ export default function PanneauScriptAppel({
     setEnCours(entree.champ)
     setErreurs((e) => ({ ...e, [entree.champ]: '' }))
     if (dansFile) {
-      // Le choix touché se voit tout de suite ; la coche attend le serveur. Un échec le laisse marqué, à renvoyer.
-      if (Array.isArray(entree.choix)) setSaisies((s) => ({ ...s, [entree.champ]: valeur }))
-      setEcrites((e) => Object.fromEntries(Object.entries(e).filter(([champ]) => champ !== entree.champ)))
+      // Le choix touché se voit tout de suite ; la coche attend le serveur. Une panne le laisse marqué, à renvoyer.
+      if (Array.isArray(entree.choix)) {
+        enAttente.current.add(entree.champ)
+        setSaisies((s) => ({ ...s, [entree.champ]: valeur }))
+      }
+      setEcrites(sansCle(entree.champ))
     }
     Promise.resolve()
       .then(() => crmApi.updateLead(leadId, { [entree.champ]: valeur, ...supplement }))
@@ -250,6 +260,7 @@ export default function PanneauScriptAppel({
             [`${leadId}.${entree.champ}`]: ecrit && typeof ecrit === 'object' ? ecrit : valeur,
           }))
         }
+        enAttente.current.delete(entree.champ)
         if (dansFile) {
           const place = placeDe(listeQuestions, entree.champ)
           setEcrites((e) => ({ ...e, [entree.champ]: valeur }))
@@ -258,16 +269,8 @@ export default function PanneauScriptAppel({
           onLeadEcrit?.(data)
           return
         }
-        setSaisies((s) => {
-          const suite = { ...s }
-          delete suite[entree.champ]
-          return suite
-        })
-        setPeriodes((p) => {
-          const suite = { ...p }
-          delete suite[entree.champ]
-          return suite
-        })
+        setSaisies(sansCle(entree.champ))
+        setPeriodes(sansCle(entree.champ))
         toastInfo(`« ${entree.libelle} » enregistré sur la fiche.`)
         setVersion((v) => v + 1)
         onLeadEcrit?.(data)
@@ -275,6 +278,8 @@ export default function PanneauScriptAppel({
       .catch((err) => {
         const statutEcriture = err?.response?.status
         const donnees = (statutEcriture === 400 || statutEcriture === 409) ? err?.response?.data : null
+        // N3 — refusé par le serveur : la réponse n'est plus choisie, le message reste sous la question.
+        if (statutEcriture >= 400 && statutEcriture < 500 && Array.isArray(entree.choix)) setSaisies(sansCle(entree.champ))
         setErreurs((e) => ({
           ...e,
           [entree.champ]: messageErreurServeur(entree, donnees)
