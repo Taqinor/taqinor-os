@@ -10,6 +10,7 @@ from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from authentication.permissions import IsAdminRole
 from core.champs_stricts import ChaineStricte
@@ -22,7 +23,8 @@ from .serializers import (
     SodRuleSerializer,
 )
 from .schema_fields import champ_choix
-from .services import attester as _attester, generate_items
+from .services import (
+    attester as _attester, derniere_revue, generate_items, noter_revue)
 
 
 class AttesterSerializer(serializers.Serializer):
@@ -109,3 +111,22 @@ class SodRuleViewSet(CompanyScopedModelViewSet):
         from .sod import seed_standard_sod_rules
         created = seed_standard_sod_rules(request.user.company)
         return Response({'created': created})
+
+
+CONSTATS_REVUS = inline_serializer('ConstatsRevus', {
+    'revu_le': serializers.DateTimeField(allow_null=True),
+    'revu_par': serializers.CharField(allow_null=True)})
+
+
+class ConstatsRevusView(APIView):
+    """TR-74 — qui a passé la page de constats en revue, et quand."""
+    permission_classes = [IsAdminRole]
+
+    @extend_schema(responses=CONSTATS_REVUS)
+    def get(self, request):
+        return Response(derniere_revue(request.user.company))
+
+    @extend_schema(request=None, responses=CONSTATS_REVUS)
+    def post(self, request):
+        noter_revue(request.user)
+        return Response(derniere_revue(request.user.company))
