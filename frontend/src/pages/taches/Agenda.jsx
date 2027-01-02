@@ -19,6 +19,7 @@ import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
 import { retenirApercu, useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
 import VoletAPlacer from '../../features/taches/ui/VoletAPlacer'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
+import { heureMaroc } from '../../lib/dateLocale'
 import { frenchError } from '../../lib/frenchError'
 import { useIsMobile } from '../../ui/ResponsiveDialog'
 
@@ -50,7 +51,6 @@ const NAV = {
 }
 const MOIS_LONGS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre',
   'octobre', 'novembre', 'décembre']
-const deux = (n) => String(n).padStart(2, '0')
 
 // --- Dates (ISO `AAAA-MM-JJ`, calcul en UTC : aucune horloge cachée) ---------------------------
 
@@ -91,7 +91,7 @@ function pas(vue, jour, sens) {
 const HEURE_BASCULE_PLAN = 15
 function jourDePlanification(aujourdhui, horloge) {
   const jourSemaine = (new Date(versUtc(aujourdhui)).getUTCDay() + 6) % 7 // lundi = 0
-  const heures = horloge instanceof Date ? horloge.getHours() : 0
+  const heures = horloge instanceof Date ? Number(heureMaroc(horloge).slice(0, 2)) : 0
   const finDeSemaine = jourSemaine >= 4 || (jourSemaine === 3 && heures >= HEURE_BASCULE_PLAN)
   return finDeSemaine ? decaler(lundiDe(aujourdhui), 7) : aujourdhui
 }
@@ -189,7 +189,7 @@ const reconcilier = (setDonnees, tache) => {
 }
 
 function heureMaj(date = new Date()) {
-  return `${deux(date.getHours())}:${deux(date.getMinutes())}`
+  return heureMaroc(date)
 }
 
 // --- Morceaux d'écran -------------------------------------------------------------------------

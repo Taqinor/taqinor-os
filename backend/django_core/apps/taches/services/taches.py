@@ -157,7 +157,8 @@ def _filtrer_periode(qs, periode, aujourdhui):
     if periode == 'semaine':
         return qs.filter(jour_prevu__gte=aujourdhui, jour_prevu__lte=aujourdhui + datetime.timedelta(days=6))
     if periode == 'retard':
-        return qs.filter(Q(jour_prevu__lt=aujourdhui) | Q(echeance__lt=aujourdhui))
+        # TT-87 : « Plus tard » ne compte jamais comme retard, même échéance passée
+        return qs.filter(Q(jour_prevu__lt=aujourdhui) | Q(echeance__lt=aujourdhui), quelque_jour=False)
     if periode in SEMAINES_FAITES:
         # R3-003 : la liste ne porte que ce que `total` compte (`compte_du_jour` : une routine et une sous-tâche
         # valent 0 — la sous-tâche est exclue ICI, même quand `cible=` garde les sous-tâches des autres listes)

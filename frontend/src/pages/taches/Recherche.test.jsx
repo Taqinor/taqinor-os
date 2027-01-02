@@ -176,7 +176,8 @@ describe('TCH87 — Recherche', () => {
   it('TT-55 — « En retard » est au premier niveau : le serveur ne sert que les retards', async () => {
     const user = userEvent.setup()
     const retard = item(50, 'Relancer Alami', { jour_prevu: '2026-11-18' })
-    api.listerTaches.mockResolvedValue({ data: { results: [retard], count: 1, next: null } })
+    const plusTard = item(52, 'Ranger le dépôt', { jour_prevu: null, quelque_jour: true, echeance: '2026-11-10' }) // TT-87
+    api.listerTaches.mockResolvedValue({ data: { results: [retard, plusTard], count: 2, next: null } })
     render(<MemoryRouter initialEntries={['/taches/recherche']}><Recherche aujourdhui="2026-11-19" /></MemoryRouter>)
     await user.click(within(screen.getByLabelText('Filtres')).getByRole('checkbox', { name: 'En retard' }))
     expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ periode: 'retard' }), { suppressErrorToast: true })

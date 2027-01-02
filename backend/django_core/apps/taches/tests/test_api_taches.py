@@ -57,6 +57,11 @@ class ListeTests(BaseApi):
         fabriques.tache(self.u1, jour_prevu=_j(1))
         self.assertEqual(self._ids(self._liste('vue=quelque_jour')), {reserve.pk})
 
+    def test_plus_tard_ne_compte_jamais_comme_retard(self):  # TT-87
+        en_retard = fabriques.tache(self.u1, echeance=_j(-2))
+        fabriques.tache(self.u1, quelque_jour=True, triee_le=timezone.now(), echeance=_j(-2))
+        self.assertEqual(self._ids(self._liste('periode=retard')), {en_retard.pk})
+
     def test_une_liste_ne_montre_que_ses_taches(self):
         propre = fabriques.tache(self.u1)
         fabriques.tache(self.u2)

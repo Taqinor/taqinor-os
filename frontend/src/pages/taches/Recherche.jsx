@@ -141,7 +141,7 @@ function correspond(tache, puce, aujourdhui) {
   const jour = tache.jour_prevu
   switch (puce) {
     case 'aujourdhui': return jour === aujourdhui
-    case 'en_retard': return (Boolean(jour) && jour < aujourdhui) || (Boolean(tache.echeance) && tache.echeance < aujourdhui)
+    case 'en_retard': return !tache.quelque_jour && ((Boolean(jour) && jour < aujourdhui) || (Boolean(tache.echeance) && tache.echeance < aujourdhui))
     case 'a_revoir': return (Boolean(jour) && jour < aujourdhui) || (tache.reports ?? 0) >= 3
     case 'sept_jours': return Boolean(jour) && jour >= aujourdhui && jour <= ajouterJours(aujourdhui, 6)
     case 'sans_date': return !jour && !tache.quelque_jour

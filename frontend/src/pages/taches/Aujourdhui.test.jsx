@@ -555,6 +555,23 @@ describe('TCH76 — gestes optimistes', () => {
     })
   })
 
+  it('ATCH71 — deux étoiles de suite partent l’une APRÈS l’autre : le compte affiché est celui de la dernière', async () => {
+    const d = donnees()
+    const ligne = d.journee.find((it) => it.titre === 'Timbres') ?? d.journee[0]
+    d.journee = [...d.journee, { ...ligne, id: 301, titre: 'Deuxième' }]
+    servir(d)
+    const attente = []
+    api.post.mockImplementation((url) => (url === '/taches/journee/essentiel/' ? new Promise((r) => { attente.push(r) }) : Promise.resolve({ data: {} })))
+    const appels = () => api.post.mock.calls.filter(([url]) => url === '/taches/journee/essentiel/')
+    monter()
+    await screen.findByText('Timbres')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Essentielle : Timbres' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Essentielle : Deuxième' }))
+    await waitFor(() => expect(appels()).toHaveLength(1))
+    await act(async () => { attente[0]({ data: { progression: null, tache: { lock_version: 2 } } }) })
+    await waitFor(() => expect(appels()).toHaveLength(2))
+  })
+
   describe('R2-011 — cocher, Annuler et reporter n\'attendent PAS le serveur (réponse retenue 2 s)', () => {
     const CASE = 'Marquer « Timbres » comme faite'
     const ecrite = (gesteId, extra = {}) => {

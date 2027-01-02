@@ -62,6 +62,12 @@ describe('R4-40 / TT-61 — au bureau la grille défile près de maintenant, jam
 
   const defileur = (container) => container.querySelector('.grille-agenda')
 
+  it('TT-85 — la ligne « maintenant » est à l’heure de Casablanca, quel que soit le fuseau du téléphone', () => {
+    const maintenant = Object.assign(new Date('2026-11-19T17:30:00Z'), { getHours: () => 18 }) // un appareil en UTC+1
+    const { container } = render(<GrilleAgenda jours={JOURS} aujourdhui="2026-11-19" maintenant={maintenant} nomsJours={NOMS} onCreneau={() => {}} />)
+    expect(container.querySelector('.maintenant')).toHaveTextContent('17:30')
+  })
+
   it('la ligne « maintenant » hors de vue : la GRILLE défile pour la poser à 40 %, la page (titre, « Jour / Semaine / Mois ») ne bouge pas', () => {
     const { cadre } = dansUnCadre(1500)
     const { container } = render(

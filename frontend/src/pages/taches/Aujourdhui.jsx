@@ -27,6 +27,7 @@ import * as client from '../../api/tachesApi'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
 import recordsApi from '../../api/recordsApi'
 import { originFrom } from '../../api/origin'
+import { heureMaroc } from '../../lib/dateLocale'
 import { frenchError } from '../../lib/frenchError'
 import { EVENEMENT_OUVRIR } from '../../features/ia/copilotMessages'
 
@@ -89,12 +90,6 @@ function journeeVide(donnees) {
     && rien(propose.pour_objectif) && rien(propose.suite_par_projet) && !(propose.reste_nb > 0)
 }
 
-/** « 15:02 » d'un instant ISO écrit par le cache (heure de l'appareil). */
-function heureLocale(iso) {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
-
 /**
  * Lit `aujourdhui/` : squelette tardif, liste gardée sur échec, relecture au focus.
  * Raccord F2 (TCH100) — la journée lue est gardée dans le cache du compte (`cacheJournee`) ; sans réseau, l'écran
@@ -111,7 +106,7 @@ function useAujourdhui(tout, userId, societe) {
   const ecritures = useRef(0)
   const setDonnees = useCallback((maj) => { ecritures.current += 1; poserDonnees(maj) }, [])
   const [erreur, setErreur] = useState(false)
-  const [derniere, setDerniere] = useState(() => (initiale ? heureLocale(cache.ecrit_a) : ''))
+  const [derniere, setDerniere] = useState(() => (initiale ? heureMaroc(cache.ecrit_a) : ''))
   const [squelette, setSquelette] = useState(false)
   const enLigne = useEnLigne()
   const vivant = useRef(true)
@@ -144,7 +139,7 @@ function useAujourdhui(tout, userId, societe) {
       if (cache?.donnees) {
         presentes.current = true
         poserDonnees(cache.donnees)
-        setDerniere(heureLocale(cache.ecrit_a))
+        setDerniere(heureMaroc(cache.ecrit_a))
       }
     } finally {
       if (minuteur) clearTimeout(minuteur)
@@ -733,13 +728,18 @@ export default function Aujourdhui() {
     if (jour) poserJour(item, jour, `Reportée à ${jourNomme(jour, donnees.jour)}`)
   }, [donnees, poserJour])
 
+  // ATCH71 — deux étoiles touchées de suite : la seconde attend la réponse de la première, sinon deux réponses croisées
+  // laissent un compte « essentiel n/m » périmé
+  const fileEtoiles = useRef(Promise.resolve())
   const basculerEssentiel = useCallback(async (item, suivant) => {
     try { garde() } catch { return }
     // R2-012 — le plafond se teste AVANT l'appel, depuis l'étoile comme depuis le menu ⋯ : la 4e ne part jamais
     if (suivant && !item.essentielle && (donnees?.essentiel?.length ?? 0) >= MAX_ESSENTIELLES) { refuserEssentielle(); return }
     try {
       // couture L7 — « 3 au plus » (409) n'est dit qu'une fois : par le toast du catch, pas aussi par le pont
-      const { data } = await client.marquerEssentiel({ tache_id: item.id, essentielle: suivant }, { erreurSousLeChamp: true })
+      const envoi = fileEtoiles.current.then(() => client.marquerEssentiel({ tache_id: item.id, essentielle: suivant }, { erreurSousLeChamp: true }))
+      fileEtoiles.current = envoi.catch(() => {}) // un refus (dit plus bas) ne bloque pas l'étoile suivante
+      const { data } = await envoi
       poserProgression(data.progression)
       setDonnees((d) => rangerEssentielle(d, cleDe(item), suivant, data.tache?.lock_version).suite)
       // R2-027 — l'étoile pleine suffit : plus de toast « Essentielle · Annuler » (retoucher l'étoile la retire) ;

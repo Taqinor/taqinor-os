@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Check, Star } from 'lucide-react'
 import { retenirApercu } from '../lib/fiche'
+import { heureMaroc } from '../../../lib/dateLocale'
 import { heure } from '../lib/textes'
 
 /* ============================================================================
@@ -278,9 +279,15 @@ function Creneaux({ jour, debut, heures, pas, plusieurs, placement, onDepot, arr
   })
 }
 
+/** TT-85 — minutes depuis minuit à Casablanca, jamais à l'horloge de l'appareil (un téléphone resté en UTC+1). */
+const minutesMaroc = (instant) => {
+  const [h, min] = heureMaroc(instant).split(':').map(Number)
+  return h * 60 + min
+}
+
 function Maintenant({ maintenant, debut, fin }) {
   if (!maintenant) return null
-  const m = maintenant.getHours() * 60 + maintenant.getMinutes()
+  const m = minutesMaroc(maintenant)
   if (m < debut * 60 || m > fin * 60) return null
   return (
     <div className="maintenant" style={{ top: `calc(var(--tch-heure-h) * ${(m - debut * 60) / 60})` }}>
@@ -293,7 +300,7 @@ function Maintenant({ maintenant, debut, fin }) {
  *  (comme Apple Calendrier) : posée à gauche de la colonne d'aujourd'hui elle tombait sur la colonne de la veille, par-dessus
  *  un bloc. La Semaine masque donc `.maintenant-heure` (agenda.css) ; le Jour garde la sienne. */
 function EtiquetteMaintenant({ maintenant, debut, fin }) {
-  const m = maintenant.getHours() * 60 + maintenant.getMinutes()
+  const m = minutesMaroc(maintenant)
   if (m < debut * 60 || m > fin * 60) return null
   return (
     <span className="maintenant-gouttiere chiffres" style={{ top: `calc(var(--tch-heure-h) * ${(m - debut * 60) / 60})` }}>{enHeure(m)}</span>
