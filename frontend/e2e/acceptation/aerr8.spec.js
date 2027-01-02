@@ -282,14 +282,14 @@ sortie(LegalHold.objects.get(pk=${ids.hold}).actif)`)
   const ligne = p.getByRole('row').filter({ hasText: motif })
   const ouvrir = async () => {
     await p.goto('/ged/retention')
-    await p.getByRole('tab', { name: 'Legal holds' }).click({ timeout: 60_000 })
+    await p.getByRole('tab', { name: 'Documents bloqués' }).click({ timeout: 60_000 })
     await expect(ligne, 'gel listé').toBeVisible({ timeout: 60_000 })
     await expect(ligne, 'gel actif').toContainText('Actif')
   }
   const demander = async () => {
     await ligne.getByRole('button', { name: "Plus d'actions sur la ligne" }).click()
-    await p.getByRole('menuitem', { name: 'Lever le hold' }).click()
-    await expect(boite, 'confirmation nommée').toContainText(`Lever le gel « ${motif} » ?`, { timeout: 15_000 })
+    await p.getByRole('menuitem', { name: 'Lever le blocage' }).click()
+    await expect(boite, 'confirmation nommée').toContainText(`Lever le blocage « ${motif} » ?`, { timeout: 15_000 })
     await expect(boite, 'effet nommé').toContainText('Le document redevient supprimable.')
   }
   await ouvrir()

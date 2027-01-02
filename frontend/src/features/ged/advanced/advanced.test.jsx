@@ -132,10 +132,10 @@ describe('UX46 RetentionPage', () => {
   it('rend les politiques et les onglets sans planter', async () => {
     renderPage(<RetentionPage />)
     expect((await screen.findAllByText('Politiques de rétention')).length).toBeGreaterThan(0)
-    expect(screen.getByRole('tab', { name: 'Legal holds' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Documents bloqués' })).toBeInTheDocument()
   })
 
-  it('surfacer un legal hold refusé (403) en toast (jamais de JSON brut)', async () => {
+  it('surfacer une levée de blocage refusée (403) en toast (jamais de JSON brut)', async () => {
     // Un hold ACTIF est listé ; sa levée renvoie 403 (garde légale).
     gedApi.getLegalHolds.mockResolvedValueOnce({
       data: [{
@@ -150,13 +150,13 @@ describe('UX46 RetentionPage', () => {
     renderPage(<ConfirmProvider><RetentionPage /></ConfirmProvider>)
 
     // Onglet Legal holds.
-    await userEvent.click(await screen.findByRole('tab', { name: 'Legal holds' }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'Documents bloqués' }))
     // L'action unique « Lever le hold » est un bouton d'action rapide de la ligne
     // (label = accessible name), présent même masqué visuellement.
-    const levers = await screen.findAllByRole('button', { name: 'Lever le hold' })
+    const levers = await screen.findAllByRole('button', { name: 'Lever le blocage' })
     await userEvent.click(levers[0])
     // AERR173 — la levée du gel demande d'abord confirmation.
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Lever le gel' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Lever le blocage' }))
 
     await waitFor(() => {
       expect(gedApi.leverLegalHold).toHaveBeenCalledWith(7)
@@ -270,6 +270,41 @@ describe('WIR164 ChecklistPage', () => {
 
     // Ferme le dialogue via « Terminé » (plus « Apposer »/« Annuler »).
     await userEvent.click(within(dialog).getByRole('button', { name: 'Terminé' }))
+  })
+})
+
+describe('ChecklistPage — relances de pièces', () => {
+  const demande = (extra) => ({
+    id: 8, libelle: 'Facture d’électricité', folder_nom: 'Pièces', statut: 'en_attente',
+    nombre_relances: 0, destinataire_nom: 'Client Alpha', destinataire_email: 'alpha@exemple.test', ...extra,
+  })
+  const ouvrir = async (d) => {
+    gedApi.getDemandesDocument.mockResolvedValue({ data: [d] })
+    renderPage(<ChecklistPage />)
+    await userEvent.click(await screen.findByRole('tab', { name: 'Demandes de pièces' }))
+    await screen.findAllByText('Facture d’électricité')
+  }
+
+  it('sans compte à prévenir : pas de « Relancer », un e-mail à écrire soi-même', async () => {
+    await ouvrir(demande({ relance_possible: false }))
+    expect(screen.queryByRole('button', { name: 'Relancer' })).toBeNull()
+    expect(screen.getAllByText(/À relancer vous-même/).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: 'alpha@exemple.test' })[0].getAttribute('href'))
+      .toMatch(/^mailto:alpha@exemple\.test\?subject=/)
+  })
+
+  it('n’annonce « Relance envoyée » que si le compteur a monté', async () => {
+    gedApi.relancerDemandeDocument.mockResolvedValueOnce({ data: { nombre_relances: 0 } })
+    await ouvrir(demande({ relance_possible: true }))
+    await userEvent.click(screen.getAllByRole('button', { name: 'Relancer' })[0])
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('le nombre de relances a son libellé sur la carte de téléphone', async () => {
+    await ouvrir(demande({ relance_possible: true }))
+    const carte = document.querySelector('[data-dt-cards]')
+    expect(within(carte).getByText('Relances')).toBeInTheDocument()
   })
 })
 

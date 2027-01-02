@@ -586,7 +586,7 @@ sortie([AclGed.objects.filter(document_id=${g.doc.id}).count(), RegleAclMetadonn
         await charger(s, '/ged/regles-acl', passe)
         if (gouv) {
           expect((await regles).status(), `${passe}${c.nomRole} : règles lues`).toBe(200)
-          await expect(s.p.getByText("Règles d'accès par métadonnée").first(), `${passe}${c.nomRole} : écran des règles`).toBeVisible(V)
+          await expect(s.p.getByText("Règles d'accès automatiques").first(), `${passe}${c.nomRole} : écran des règles`).toBeVisible(V)
         } else {
           await expect(s.p.getByText('Accès refusé (403)').first(), `${passe}${c.nomRole} /ged/regles-acl : écran de refus`).toBeVisible(V)
         }

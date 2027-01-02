@@ -84,6 +84,15 @@ describe('ADRG135 RetentionPage — gouvernance', () => {
 })
 
 describe('PACT134 RetentionPage — Dispositions', () => {
+  it('aucun mot technique ni anglais dans les onglets', async () => {
+    renderPage()
+    await screen.findByText('Politiques de rétention')
+    for (const nom of ['Documents bloqués', 'Archivages légaux', 'Partages', 'Stockage']) {
+      await userEvent.click(screen.getByRole('tab', { name: nom }))
+      expect(document.body.textContent).not.toMatch(/legal hold|write-once|append-only|tokenis|sous hold/i)
+    }
+  })
+
   it('liste les demandes de disposition et propose un nouveau lot', async () => {
     renderPage()
     await userEvent.click(await screen.findByRole('tab', { name: 'Dispositions' }))
@@ -175,27 +184,27 @@ describe('PACT134 RetentionPage — Dispositions', () => {
     gedApi.getLegalHolds.mockResolvedValue({ data: [hold] })
 
     const vue = renderPage(AUTH_COMMERCIAL_RESP)
-    await userEvent.click(await screen.findByRole('tab', { name: 'Legal holds' }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'Documents bloqués' }))
     expect((await screen.findAllByText('Contrat.pdf')).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('button', { name: 'Lever le hold' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Poser un hold/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Lever le blocage' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Bloquer un document/ })).toBeNull()
     vue.unmount()
 
     renderPage(AUTH_DIRECTEUR)
-    await userEvent.click(await screen.findByRole('tab', { name: 'Legal holds' }))
-    expect((await screen.findAllByRole('button', { name: 'Lever le hold' })).length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: /Poser un hold/ })).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Documents bloqués' }))
+    expect((await screen.findAllByRole('button', { name: 'Lever le blocage' })).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /Bloquer un document/ })).toBeInTheDocument()
   })
 
   it('F6 — poser un hold envoie le document en nombre (le serveur refuse le texte)', async () => {
     gedApi.getDocumentsList.mockResolvedValueOnce({ data: [{ id: 3, nom: 'Contrat.pdf' }] })
     renderPage()
-    await userEvent.click(await screen.findByRole('tab', { name: 'Legal holds' }))
-    await userEvent.click(screen.getByRole('button', { name: /Poser un hold/ }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'Documents bloqués' }))
+    await userEvent.click(screen.getByRole('button', { name: /Bloquer un document/ }))
     const dialogue = await screen.findByRole('dialog')
     await userEvent.click(within(dialogue).getByText('Choisir un document…').closest('button'))
     await userEvent.click(within(await screen.findByRole('listbox')).getByText('Contrat.pdf'))
-    await userEvent.click(within(dialogue).getByRole('button', { name: 'Poser le hold' }))
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Bloquer' }))
     await waitFor(() => expect(gedApi.createLegalHold).toHaveBeenCalledWith({ document: 3, motif: '' }))
   })
 
@@ -205,10 +214,10 @@ describe('PACT134 RetentionPage — Dispositions', () => {
       actif: true, date_pose: '2026-06-01T10:00:00Z', place_par_nom: 'Reda',
     }] })
     renderAvecAuth(<ConfirmProvider><RetentionPage /></ConfirmProvider>, AUTH_DIRECTEUR, { theme: true })
-    await userEvent.click(await screen.findByRole('tab', { name: 'Legal holds' }))
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Lever le hold' }))[0])
+    await userEvent.click(await screen.findByRole('tab', { name: 'Documents bloqués' }))
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Lever le blocage' }))[0])
     const boite = await screen.findByRole('alertdialog')
-    expect(within(boite).getByText(/Lever le gel « Litige client X » \?/)).toBeInTheDocument()
+    expect(within(boite).getByText(/Lever le blocage « Litige client X » \?/)).toBeInTheDocument()
     await userEvent.click(within(boite).getByRole('button', { name: 'Annuler' }))
     expect(gedApi.leverLegalHold).not.toHaveBeenCalled()
   })
