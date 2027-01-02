@@ -75,19 +75,21 @@ function Reponse({ devis, type, envoyer, onFermer }) {
   )
 }
 
-function UnDevis({ token, devis: d }) {
+function UnDevis({ token, devis: d, onRepondu }) {
   const t = useT()
   const [reponse, setReponse] = useState(d.reponse)
   const [type, setType] = useState(null)
   const envoyer = async (corps) => {
     const r = await portailApi.dossier.repondreDevis(token, d.id, corps)
     setReponse(r.data.reponse)
+    onRepondu(d.id)
     setType(null)
   }
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
       <p className="font-medium">{d.reference}</p>
       {d.statut === 'expire' && <p className="text-sm">{t('Ce devis a expiré. Demandez une modification pour en recevoir un à jour.')}</p>}
+      {!d.url && d.statut !== 'expire' && <p className="text-sm text-muted-foreground">{t('Pour le lire, demandez-nous son lien.')}</p>}
       {reponse && (
         <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
           {t(`${DIT[reponse.type]} le ${formatDate(reponse.le)}. Notre équipe l’a reçu.`)}
@@ -114,13 +116,13 @@ function UnDevis({ token, devis: d }) {
   )
 }
 
-export default function DevisDossier({ token, devis }) {
+export default function DevisDossier({ token, devis, onRepondu }) {
   const t = useT()
   if (devis.length === 0) return null
   return (
     <section aria-label={t('Votre devis')} className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{t(devis.length > 1 ? 'Vos devis' : 'Votre devis')}</h2>
-      <ul className="flex flex-col gap-3">{devis.map((d) => <UnDevis key={d.id} token={token} devis={d} />)}</ul>
+      <ul className="flex flex-col gap-3">{devis.map((d) => <UnDevis key={d.id} token={token} devis={d} onRepondu={onRepondu} />)}</ul>
     </section>
   )
 }

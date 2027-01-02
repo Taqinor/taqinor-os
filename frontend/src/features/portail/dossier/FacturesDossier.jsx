@@ -18,7 +18,7 @@ function Ligne({ nom, montant, fort = false }) {
   )
 }
 
-function FactureDossier({ token, facture: f }) {
+function FactureDossier({ token, facture: f, onAnnonce }) {
   const t = useT()
   const [annonce, setAnnonce] = useState(f.virement_annonce)
   const [payer, setPayer] = useState(false)
@@ -43,12 +43,12 @@ function FactureDossier({ token, facture: f }) {
           <Ligne nom="Reste à payer" montant={f.montant_du} fort />
         </dl>
       )}
-      {payer && f.virement && (
+      {payer && !annonce && f.virement && (
         <CommentPayer paiement={{ montant: f.montant_exigible, reference: f.reference, virement: f.virement }} />
       )}
       {annonce && <VirementAnnonce annonce={annonce} />}
       <div className="flex flex-wrap gap-2">
-        {f.payable && !payer && <Button size="sm" onClick={() => setPayer(true)}>{t('Payer par virement')}</Button>}
+        {f.payable && !payer && !annonce && <Button size="sm" onClick={() => setPayer(true)}>{t('Payer par virement')}</Button>}
         {f.statut !== 'annulee' && (
           <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-0">
             <a href={portailApi.dossier.facturePdfUrl(token, f.id)} target="_blank" rel="noopener noreferrer">
@@ -58,21 +58,21 @@ function FactureDossier({ token, facture: f }) {
         )}
       </div>
       {f.payable && !annonce && (
-        <VirementEffectue facture={f} onAnnonce={setAnnonce}
+        <VirementEffectue facture={f} onAnnonce={(avis) => { setAnnonce(avis); onAnnonce(f.id) }}
           annoncer={(id, avis) => portailApi.dossier.annoncerVirement(token, id, avis)} />
       )}
     </li>
   )
 }
 
-export default function FacturesDossier({ token, factures }) {
+export default function FacturesDossier({ token, factures, onAnnonce }) {
   const t = useT()
   return (
     <section id="factures" aria-label={t('Vos factures')} className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{t('Vos factures')}</h2>
       {factures.length === 0
         ? <p className="text-sm text-muted-foreground">{t('Aucune facture pour le moment.')}</p>
-        : <ul className="flex flex-col gap-3">{factures.map((f) => <FactureDossier key={f.id} token={token} facture={f} />)}</ul>}
+        : <ul className="flex flex-col gap-3">{factures.map((f) => <FactureDossier key={f.id} token={token} facture={f} onAnnonce={onAnnonce} />)}</ul>}
     </section>
   )
 }

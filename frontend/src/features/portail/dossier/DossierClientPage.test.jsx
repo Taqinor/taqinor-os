@@ -37,6 +37,9 @@ describe('PT-24 — « Votre dossier »', () => {
     fireEvent.click(within(facture).getByRole('button', { name: 'Prévenir le bureau' }))
     expect(await within(facture).findByText('Virement en vérification')).toBeInTheDocument()
     expect(api.post.mock.calls[0][0]).toBe('/public/portail/dossier/tok/factures/41/virement-effectue/')
+    // Plus rien n'invite à payer une deuxième fois, ni ici ni dans « À faire ».
+    expect(within(facture).queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('link', { name: /Régler la facture/ })).toBeNull()
     expect(within(screen.getByText('FAC-2026-11-0030').closest('li')).queryByRole('button')).toBeNull()
   })
 
@@ -77,6 +80,7 @@ describe('PT-24 — « Votre dossier »', () => {
     await new Promise((r) => { setTimeout(r, 450) })
     fireEvent.click(within(devis).getByRole('button', { name: 'Envoyer ma demande' }))
     expect(await within(devis).findByText(/demandé une modification le 02\/01\/2027/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /signer le devis/ })).toBeNull()
     expect(api.post).toHaveBeenLastCalledWith('/public/portail/dossier/tok/devis/12/reponse/',
       { type: 'modifier', motif: '', texte: 'Six panneaux, pas huit' }, expect.anything())
 
@@ -86,6 +90,13 @@ describe('PT-24 — « Votre dossier »', () => {
     fireEvent.click(within(devis).getByRole('button', { name: 'Refuser ce devis' }))
     expect(await within(devis).findByText(/refusé ce devis le/)).toBeInTheDocument()
     expect(api.post.mock.calls.at(-1)[1]).toEqual({ type: 'refuser', motif: 'prix', texte: '' })
+  })
+
+  it('un devis sans lien ouvert dit comment le lire', async () => {
+    const dossier = exempleContrat('portail', 'dossier_client')
+    api.get.mockResolvedValueOnce({ data: { ...dossier, devis: dossier.devis.map((d) => ({ ...d, url: null })) } })
+    ouvrir()
+    expect(await screen.findByText('Pour le lire, demandez-nous son lien.')).toBeInTheDocument()
   })
 
   it('un lien mort le dit, sans rien révéler', async () => {

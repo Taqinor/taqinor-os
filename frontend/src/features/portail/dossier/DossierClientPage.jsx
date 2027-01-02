@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import portailApi from '../../../api/portailApi'
 import NoIndex from '../../../components/NoIndex'
@@ -24,6 +25,9 @@ function PageDuLien() {
   const t = useT()
   const { token } = useParams()
   const { etat, data, panne } = usePagePublique(lire, token)
+  // Ce que le client vient de faire ne lui est plus demandé, sans recharger la page.
+  const [faites, setFaites] = useState([])
+  const fait = (type, id) => setFaites((avant) => [...avant, `${type}-${id}`])
   useDocumentTitle(['Votre dossier', data?.societe?.nom].filter(Boolean).join(' · '))
 
   return (
@@ -48,9 +52,9 @@ function PageDuLien() {
               <h1 className="text-xl font-semibold">{t('Votre dossier')}</h1>
               {data.client_nom && <p className="text-sm">{data.client_nom}</p>}
             </header>
-            <AFaire taches={data.a_faire ?? []} />
-            <DevisDossier token={token} devis={data.devis ?? []} />
-            <FacturesDossier token={token} factures={data.factures ?? []} />
+            <AFaire taches={(data.a_faire ?? []).filter((x) => !faites.includes(`${x.type}-${x.id}`))} />
+            <DevisDossier token={token} devis={data.devis ?? []} onRepondu={(id) => fait('signer_devis', id)} />
+            <FacturesDossier token={token} factures={data.factures ?? []} onAnnonce={(id) => fait('regler_facture', id)} />
             <DocumentsDossier token={token} documents={data.documents ?? []} garanties={data.garanties ?? []} />
             <footer className="border-t border-border pt-4 text-xs text-muted-foreground">
               {t('Ce lien vous est réservé : ne le transmettez pas.')}{' '}
