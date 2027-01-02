@@ -1005,7 +1005,7 @@ class MesLivraisonsPortailViewSet(viewsets.ViewSet):
         le MÊME scope client que ``preuve``. ``apps.records`` est une app de
         FONDATION (import direct autorisé) ; le scope, lui, vient du sélecteur
         installations."""
-        from django.http import HttpResponse
+        from .public_views_dossier import _fichier
         from apps.installations.selectors import (
             preuve_livraison_client_portail,
         )
@@ -1034,12 +1034,8 @@ class MesLivraisonsPortailViewSet(viewsets.ViewSet):
             AuditLog.Action.EXPORT, request, instance=att,
             detail='Photo de preuve de livraison consultée depuis le '
                    'portail client')
-        resp = HttpResponse(
-            data, content_type=att.mime or 'application/octet-stream')
-        nom = (att.filename or 'preuve-livraison').replace('"', '')
-        resp['Content-Disposition'] = f'inline; filename="{nom}"'
-        resp['X-Content-Type-Options'] = 'nosniff'
-        return resp
+        return _fichier(data, att.filename or 'preuve-livraison',
+                        att.mime or 'application/octet-stream', 'inline')
 
 
 #: ``MesDemandesSavPortailViewSet`` est un ``ViewSet`` nu (aucun queryset),
@@ -1769,7 +1765,7 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
         Même patron que ``MesLivraisonsPortailViewSet.preuve_photo`` :
         ``apps.records`` est une app de FONDATION (import direct autorisé) ;
         le scope/l'ACL, eux, viennent du sélecteur GED."""
-        from django.http import HttpResponse
+        from .public_views_dossier import _fichier
 
         from apps.ged.selectors import document_partage_client_portail
 
@@ -1795,11 +1791,7 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
             AuditLog.Action.EXPORT, request, instance=doc,
             detail='Document GED téléchargé depuis le portail client')
 
-        nom = (version.filename or doc.nom or 'document').replace('"', '')
-        resp = HttpResponse(data, content_type=mime)
-        resp['Content-Disposition'] = f'attachment; filename="{nom}"'
-        resp['X-Content-Type-Options'] = 'nosniff'
-        return resp
+        return _fichier(data, version.filename or doc.nom or 'document', mime, 'attachment')
 
     def create(self, request):
         """Dépose un justificatif (facture ONEE…) — réutilise
