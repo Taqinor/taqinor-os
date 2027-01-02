@@ -14,3 +14,10 @@
 
 ## Pour tous les envois du module
 Passer à `notify` un `objet` (`apps.notifications.gabarit.objet_de(fiche)` : client, référence) et une `phrase` courte. Sans eux, la cloche montre le titre et le début du texte de l’e-mail.
+
+## Accès à date de fin (ajouté le 02/01/2027, critique de la pull request 1836)
+Un compte dont la date « Accès jusqu'au » est passée reste `is_active`. `notify` ne lui envoie plus rien hors de l'application, mais le module qui l'a choisi ne prévient personne d'autre. **Demandé** : lire `authentication.selectors.peut_se_connecter(compte)` à la place d'`is_active`, et prendre le repli déjà prévu quand il rend faux.
+
+| N° | Gravité | Où |
+|---|---|---|
+| GED-F1 | faible | `services.py:6819` |

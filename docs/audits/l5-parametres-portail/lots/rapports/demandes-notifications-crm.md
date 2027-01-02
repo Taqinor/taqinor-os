@@ -30,3 +30,11 @@
 
 ## Pour tous les envois du module
 Passer à `notify` un `objet` (`apps.notifications.gabarit.objet_de(fiche)` : client, référence) et une `phrase` courte. Sans eux, la cloche montre le titre et le début du texte de l’e-mail.
+
+## Accès à date de fin (ajouté le 02/01/2027, critique de la pull request 1836)
+Un compte dont la date « Accès jusqu'au » est passée reste `is_active`. `notify` ne lui envoie plus rien hors de l'application, mais le module qui l'a choisi ne prévient personne d'autre. **Demandé** : lire `authentication.selectors.peut_se_connecter(compte)` à la place d'`is_active`, et prendre le repli déjà prévu quand il rend faux.
+
+| N° | Gravité | Où |
+|---|---|---|
+| CRM-4 | grave | `leads_socle.py:76, 79` `personnes_liees_au_lead` : la demande d'un client arrive à un commercial parti, et à personne d'autre |
+| CRM-5 | moyenne | `receivers.py:884` (sans repli), `cadence_filet.py:1199`, `visites_rdv.py:670`, `visites.py:735`, `dispatch.py:110, 121, 140, 339, 386, 614, 686` (un prospect peut encore lui être confié) |
