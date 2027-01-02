@@ -1,7 +1,6 @@
 // Onglet « Devis & Factures » de la page Paramètres (échéancier, validité,
 // pompage, numérotation, commission, TVA/Taxes). Restylé sur le système de
 // design (@/ui) ; champs, libellés et comportement identiques.
-import { ancre } from './ancres'
 import { useEffect, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
@@ -14,12 +13,11 @@ import ventesApi from '../../api/ventesApi'
 import { SectionTitle, Field, ChampMontant, ErreurChamp } from './peComponents'
 import PrestationsCiTable from './PrestationsCiTable'
 import PompageAgricole from './PompageAgricole'
+import BandePrixCi from './BandePrixCi'
+import NumerotationPieces from './NumerotationPieces'
 import {
   JALONS_SOCIETE, jalonsDuMode, sommeJalons,
-  DOC_TYPES,
-  sourceManquante, MSG_SOURCE,
 } from './peConstants'
-import EchecLecture from './EchecLecture'
 import { useFormulaireReglage } from './useFormulaireReglage'
 import { ChampsReglage } from './FormulaireReglage'
 import { EtatEnregistrement } from './SectionEnregistrement'
@@ -34,8 +32,6 @@ import { EtatEnregistrement } from './SectionEnregistrement'
    ADRG12 — l'ÉCRITURE suit le droit `parametres_modifier` (D-ADRG-5), jamais
    un nom de rôle : l'écran reflète la garde serveur plutôt que de laisser
    partir une requête vouée au refus. La LECTURE reste ouverte à tous. */
-
-const MONTANTS_BANDE_CI = [['min_ht', 'Minimum HT / kWc'], ['max_ht', 'Maximum HT / kWc']]
 
 // CIQ225 — un échéancier à N jalons par marché (le serveur valide : jalons
 // connus, somme = 100 %, refus affiché sous la liste).
@@ -293,37 +289,8 @@ export default function DevisSection({
           <PrestationsCiTable forfaits={forfaitsCi} onChange={setForfaitCi}
                               lus={formLu ? formLu.forfaits_ci ?? {} : undefined}
                               profileError={profileError} />
-          {/* CIQ106 — contrôle INTERNE du prix au kWc (QXG6(b)) : jamais
-              imprimé au client, servi au vendeur seulement. */}
-          <div className="mb-1 mt-4 text-xs font-semibold text-foreground">
-            Contrôle interne du prix au kWc (commerce et industrie)
-          </div>
-          <p className="mb-2 text-[11px] text-muted-foreground">
-            Jamais imprimé au client. Bande issue de trois offres réelles ;
-            vide = aucun contrôle. Hors de cette bande, le vendeur voit une alerte
-            interne sur le devis ; jamais montré au client.
-          </p>
-          <div className="pe-grid-2" data-testid="bande-prix-kwc-ci">
-            {MONTANTS_BANDE_CI.map(([k, lbl]) => (
-              <Field key={k} label={lbl} htmlFor={`pe-bande-ci-${k}`}>
-                <Input id={`pe-bande-ci-${k}`} type="number" step="any"
-                       value={bandeCi[k] ?? ''}
-                       onChange={e => setBandeCi(k, e.target.value)} />
-              </Field>
-            ))}
-            <Field label="Bande prix/kWc — source" htmlFor="pe-bande-ci-source">
-              <Input id="pe-bande-ci-source" value={bandeCi.source ?? ''}
-                     aria-invalid={sourceManquante(bandeCi, MONTANTS_BANDE_CI)}
-                     onChange={e => setBandeCi('source', e.target.value)} />
-              {sourceManquante(bandeCi, MONTANTS_BANDE_CI) && (
-                <p role="alert" className="text-[11px] text-destructive">{MSG_SOURCE}</p>
-              )}
-            </Field>
-            <Field label="Bande prix/kWc — date" htmlFor="pe-bande-ci-date">
-              <Input id="pe-bande-ci-date" type="date" value={bandeCi.date ?? ''}
-                     onChange={e => setBandeCi('date', e.target.value)} />
-            </Field>
-          </div>
+          <BandePrixCi bande={bandeCi} lu={formLu} onChange={setBandeCi}
+                       profileError={profileError} />
           </>)}
           {/* Q5 (fondateur, 20/08/2026) — délais commerciaux INDICATIFS.
               Ils étaient codés en dur dans les renderers PDF et rendus dans la
@@ -345,52 +312,10 @@ export default function DevisSection({
                      value={form.delai_installation} onChange={set} />
             </Field>
           </div>
-          <h4 {...ancre('Numérotation des pièces')} className="mb-1 mt-3 text-xs font-semibold text-foreground">
-            Numérotation des pièces
-          </h4>
-          <EchecLecture erreur={echecs.numerotation} onRetry={relire.numerotation}
-                        precision="L’aperçu montre seulement le format, pas le prochain numéro réel." />
-          {DOC_TYPES.map(([k, lbl]) => (
-            <div key={k} className="mb-2.5">
-              <div className="mb-1 text-[11px] font-semibold text-muted-foreground">{lbl}</div>
-              <div className="pe-grid-3">
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor={`pe-prefixe-${k}`} className="text-[10.5px] font-normal text-muted-foreground">Préfixe</Label>
-                  <Input id={`pe-prefixe-${k}`} aria-label={`Préfixe, ${lbl}`} value={form.doc_prefixes?.[k] ?? ''}
-                         onChange={e => setPrefix(k, e.target.value)} />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor={`pe-largeur-${k}`} className="text-[10.5px] font-normal text-muted-foreground">Largeur (1 à 12 chiffres)</Label>
-                  <Input id={`pe-largeur-${k}`} aria-label={`Largeur (1 à 12 chiffres), ${lbl}`} type="number" step="any"
-                         value={form.doc_numbering?.[k]?.padding ?? 4}
-                         onChange={e => setNumbering(k, 'padding', e.target.value)} />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <Label className="text-[10.5px] font-normal text-muted-foreground">Réinitialisation</Label>
-                  <Select value={form.doc_numbering?.[k]?.reset ?? 'monthly'}
-                          onValueChange={v => setNumbering(k, 'reset', v)}>
-                    <SelectTrigger aria-label={`Réinitialisation, ${lbl}`}><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="monthly">Mensuelle</SelectItem>
-                      <SelectItem value="yearly">Annuelle</SelectItem>
-                      <SelectItem value="none">Continue</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="mt-0.5 font-mono text-[10.5px] text-muted-foreground">
-                Aperçu : {numberingPreview(k)}
-              </div>
-            </div>
-          ))}
-          <ErreurChamp champ="doc_prefixes" />
-          <ErreurChamp champ="doc_numbering" />
-          <p className="mt-2.5 text-[11px] text-muted-foreground">
-            Les numéros déjà émis ne changent pas ; seuls les nouveaux suivent ces
-            réglages. « Mensuelle » repart à 1 chaque mois (comportement actuel),
-            « Annuelle » chaque année, « Continue » ne repart jamais. La
-            numérotation reste sans trou et sans collision.
-          </p>
+          <NumerotationPieces form={form} lu={formLu} setPrefix={setPrefix}
+                              setNumbering={setNumbering} numberingPreview={numberingPreview}
+                              echec={echecs.numerotation} relire={relire.numerotation}
+                              profileError={profileError} />
           <div className="mb-1 mt-4 text-xs font-semibold text-foreground">
             Commission commerciale
           </div>

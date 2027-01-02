@@ -251,6 +251,41 @@ describe('CIQ106 — prestations C&I et bande prix/kWc', () => {
   })
 })
 
+describe('Contrôle du prix au kWc et numérotation repliés', () => {
+  const resume = (id) => document.getElementById(id).closest('details').querySelector('summary')
+
+  it('fermés, leurs lignes disent les valeurs en cours', () => {
+    rendre({
+      ...baseForm,
+      bande_prix_kwc_ci: { min_ht: '4000', max_ht: '6000', source: 'Offres' },
+      doc_prefixes: { devis: 'DEV' },
+    })
+    expect(resume('pe-bande-ci-min_ht')).toHaveTextContent('De 4000 à 6000 DH HT par kWc')
+    expect(resume('pe-prefixe-devis')).toHaveTextContent('DevisDEV, 4 chiffres, repart chaque mois')
+    expect(resume('pe-prefixe-devis').closest('details').open).toBe(false)
+  })
+
+  it('« À enregistrer » sur la seule pièce changée', () => {
+    const lu = { ...baseForm, doc_prefixes: { facture: 'FAC' } }
+    rendre({ ...baseForm, doc_prefixes: { facture: 'FA' } }, { formLu: lu })
+    expect(resume('pe-prefixe-facture')).toHaveTextContent('À enregistrer')
+    expect(screen.getAllByText('À enregistrer')).toHaveLength(1)
+  })
+
+  it('un refus du serveur ouvre le bloc concerné', () => {
+    rendre(baseForm, {
+      profileError: {
+        bande_prix_kwc_ci: ['bande_prix_kwc_ci : le minimum dépasse le maximum.'],
+        doc_numbering: ['La largeur du numéro (« avoir ») va de 1 à 12 chiffres.'],
+      },
+    })
+    expect(resume('pe-bande-ci-min_ht').closest('details').open).toBe(true)
+    expect(screen.getByTestId('erreur-bande_prix_kwc_ci')).toHaveTextContent('minimum dépasse')
+    expect(resume('pe-prefixe-avoir').closest('details').open).toBe(true)
+    expect(resume('pe-prefixe-devis').closest('details').open).toBe(false)
+  })
+})
+
 describe('AERR74 — variante de prix servie, jamais arrondie', () => {
   it('17.50 affichée 17,5, pas 18 ; rien à enregistrer tant que rien ne change', async () => {
     ventesApi.getVarianteConfig.mockResolvedValueOnce({ data: { variante_pct: '17.50' } })
