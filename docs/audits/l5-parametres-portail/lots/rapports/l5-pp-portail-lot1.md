@@ -1,6 +1,6 @@
-# Portail client, lots 1 à 7 : rapport (01/01/2027)
+# Portail client, lots 1 à 7 : rapport (01/01/2027, complété le 02/01/2027)
 
-Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune PR, rien en ligne. Aucune migration, aucune dépendance.
+Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune PR, rien en ligne. Aucune dépendance. Migrations : voir « Après les réponses ».
 
 | Tâche | État | SHA | Preuve |
 |---|---|---|---|
@@ -22,13 +22,57 @@ Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune P
 | PT-26 | fait | bec1c9e31c | `test_pt26_*` (`test_ntprt11_mes_factures.py`), `PortailClientFactures.test.jsx` |
 | PT-31 | fait | 5d78d8da43 | `test_adoc_devis_deux_options.py`, `PortailClientDevisOptions.test.jsx` |
 | PT-32 | fait | 91705988d1 | `PortailClientAccueil.test.jsx` |
-| PT-28 | réparation seule | 6f22dda389 | les 4 cartes s'ouvrent ; le bloc « À faire » : question D |
+| PT-28 | réparation (suite plus bas) | 6f22dda389 | les 4 cartes s'ouvrent ; le bloc « À faire » : question D |
 | PT-37 | fait | dfd799b1a6 | `PortailClientMesDonnees.test.jsx` ; rejoué au navigateur |
 | PT-36 | fait | 00b04672c5 | `DemandesTicketPortailAdmin.test.jsx` |
 | PT-23, PT-24 (`/payer`), PT-34 | non fait | | Facturation, Facturation, Ventes (signature) |
-| PT-24 (espace), PT-30, PT-33, PT-35 | non fait | | ajouts dans le portail à onglets, écartés par D-PP-1 et D-PP-10 : question D |
+| PT-24 (espace), PT-30, PT-33, PT-35 | fait ensuite | plus bas | pages par lien (D-PP-24) |
 
-## Choix faits, à connaître
+## Après les réponses du fondateur (D-PP-21 à D-PP-28)
+
+| Réponse | Tâche | État | SHA | Ce que la personne voit |
+|---|---|---|---|---|
+| A, D-PP-21 | PT-10 | fait | e223e5a9f2 | La page de connexion dit de contacter le bureau, qui renvoie l'accès (PT-06) |
+| B, D-PP-22 | PT-11 | fait | 862aa16fa2 | « Mes chantiers » montre la page de suivi ; l'ancien écran disparaît |
+| C, D-PP-23 | PT-12 | fait | 282f1cbd5c | « Prochaine nouvelle le … » si une personne a saisi la date ; elle est rappelée ce jour-là |
+| F, D-PP-26 | PT-25 | fait | 3261598d9a, 21cd3b777c | « J'ai effectué le virement » : date, montant, reçu facultatif ; aucun paiement créé, la facture reste due |
+| D, D-PP-24 | PT-35 | fait | 7652b03207, 07d233970a | Panne avec photo depuis le lien de suivi, suivi de la demande, réponse du client et du bureau |
+| D | PT-24 (espace) | fait | c933d74008 | « Votre dossier » (`/dossier/<jeton>`) : factures, paiements reçus, reste à payer, coordonnées bancaires, PDF |
+| D | PT-28 | fait | 1510f2a9f6 | « À faire de votre côté » : devis à signer, facture à régler, ou « Rien pour le moment » |
+| D | PT-30 | fait | 27bfcb14d1 | « Vos documents » : devis signé, reçus, documents partagés, durées de garantie saisies |
+| D | PT-33 | fait | 2ab940b05f | « Demander une modification » ou « Refuser », avec la raison ; le devis ne change pas de statut |
+| E, D-PP-25 | PT-29 | rien à construire | | La barre défile |
+| G, D-PP-27 | PT-39, 51 | fait | a99fea3568 | Plus de « Nous revenons vers vous rapidement » (espace client et espace partenaire, même phrase) |
+| H, D-PP-28 | PT-41, 42 | construit, **caché** | 16e57c0b25 | Page de suivi, lien mort, panne, suivi de la demande et « Votre dossier » en arabe |
+| I | PT-13 | inchangé | | Phrase neutre |
+
+### À faire au bureau de la campagne
+- **Arabe à relire** : toutes les phrases sont dans `l5-pp-portail-arabe-a-relire.md` (même dossier), avec une colonne pour corriger. Écrites par Claude, relues par personne. Aucun client ne voit le bouton tant que `ARABE_RELU` vaut `false` (`features/lien/langueLien.js`) ; pour relire à l'écran, ajouter `?langue=ar` à un lien.
+- **Migrations**, additives : `portail/0012` (avis de virement) et `portail/0013` (lien « Votre dossier »).
+- **Garde rouge, à trancher au pliage** : `check_forme_code.py` refuse la ligne ajoutée à `scripts/tenant_view_allowlist.txt` (`ticket_public_repondre`). C'est une page à jeton : le ticket vient du jeton et tout ce qui est écrit prend la société de ce ticket. Je n'ai pas contourné la garde ; la ligne demande votre accord.
+
+### Choix faits, à connaître
+- **« Votre dossier » est un lien séparé** du lien de suivi, parce qu'il montre des montants : D-CHL5-47 reste vraie pour le suivi, qui ne mène pas à « Votre dossier ». Ouvert 30 jours (D-PP-12), un seul lien ouvert par client, créé, prolongé ou fermé depuis la fiche client par un responsable ou le Directeur (D-PP-20). Le bureau envoie le lien lui-même.
+- Un devis signé s'ouvre depuis ce lien même si sa page de devis demande un code de lecture. La réponse à un devis protégé par code se donne, elle, sur la page du devis.
+- « Lire et signer » n'apparaît que si un lien de devis est déjà ouvert : aucun n'est créé. « Visite d'abord » est respecté.
+- **Photos** : les anciennes routes de photos de l'espace client sont retirées, elles servaient des photos non relues par le bureau.
+- **Panne** : le lien de suivi se ferme après le dossier complet (D-PP-9). Plus tard, le client passe par l'étiquette de l'équipement, son espace ou un lien renvoyé.
+- **Ajouts dans des fichiers de Ventes** : lecture des factures et règlements (`selectors_portail.py`), réponse du client (`services.py`, `domain/declin_client.py`, `activity.py`). `/payer`, la page du devis et la signature ne changent pas.
+
+### Vérifié le 02/01/2027
+- Django : `apps.portail` 557 tests OK ; `apps.sav` et page de suivi 1 308 tests OK. `vitest` (portail, liens, chantiers, SAV, fiche client, routeur) : 4 470 verts.
+- `backend-lint-fast` : 59 gardes OK. Contrats d'API, schéma, `lint-imports`, migrations, `eslint` : OK. `check_forme_code.py` : le seul constat ci-dessus.
+- Navigateur, serveur simulé : « Votre dossier » en français et les pages par lien en arabe, à 360 et 1440 px, sans débordement ; aucun mot français hors noms, références et textes saisis.
+
+### Non vérifié
+- Toute la suite Django, les tests de bout en bout et l'ERP complet avec de vraies données.
+- Trois ajouts du bureau testés mais pas regardés à l'écran : la case du lien « Votre dossier » (fiche client), la case « visible par le client » (note de ticket), la ligne « Prochaine nouvelle » (fiche chantier).
+
+### Vu hors du lot, non touché
+- « Nous vous recontactons très vite » sur la page du devis : Ventes.
+- Restent en français : compte rendu d'intervention, page de l'étiquette d'équipement, `/payer`, page du devis, nom d'un document partagé (écrit par le bureau), bouton « Choisir un fichier » (langue du téléphone).
+
+## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
 - **Lien refait** : si l'ancien est mort, « Générer le lien de suivi » donne un jeton neuf, ouvert **30 jours** (mon choix : `DUREE_LIEN_REFAIT`) ; l'ancien reste mort. Le jour est écrit dans le jeton, donc pas de colonne. Chantier annulé : refus expliqué.
 - Inchangé : une intervention autre qu'une pose et sans date perd son lien quand elle est terminée ; le bureau peut le refaire.
@@ -58,7 +102,7 @@ Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune P
 - Portail à onglets : titre, texte et première carte se touchent (l'espacement de la coquille n'atteint pas le contenu des pages).
 - En arabe, 7 onglets sur 11 et le contenu restent en français (PP-E0-18).
 
-## Questions au fondateur
+## Questions au fondateur (A à H : répondues le 01/01/2027)
 Déjà tranchées, pas à reposer : durée du lien (D-PP-9), virement seul avec « J'ai effectué le virement » (D-PP-2).
 
 | | Tâche | Question | Options | Conseillé |
