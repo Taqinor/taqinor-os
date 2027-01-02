@@ -167,8 +167,8 @@ class MessagesAuClientTests(TestCase):
     def test_n_l_arabe_est_eteint_et_s_allume_avec_les_pages(self):
         from apps.portail.messages_arabe import ARABE_RELU
 
-        # Le même témoin est affirmé côté pages (``langueLien.relecture.test.js``).
-        temoin = json.loads((Path(__file__).parent / 'fixtures/arabe_relu.json').read_text(encoding='utf-8'))
+        # Le même témoin est affirmé côté pages (``PageBilingue.test.jsx``).
+        temoin = json.loads((Path(__file__).parent / 'arabe_relu.json').read_text(encoding='utf-8'))
         self.assertEqual(ARABE_RELU, temoin['arabe_relu'], 'pages et messages arabes : les deux, ou aucun')
         self.cl.langue_document = 'ar'
         self.cl.save(update_fields=['langue_document'])
