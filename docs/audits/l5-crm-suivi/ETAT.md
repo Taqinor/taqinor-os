@@ -355,3 +355,12 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - Temps : cockpit 8,2 s ; « Leads actifs » 5,4 s (256 non tenu) ; controle 1,75 s, scope=all 1,95 s / 1,51 Mo (227 non tenu) ; sla-breach réduit 0,2 s / 7 ko (225 tenu côté cockpit).
 - Des 502 par moments sur l'instrument (non tranché : instrument ou produit).
 - Décision : la PR partira de `suivi/groupe10-ecran` une fois corrigée (A : B1-B3 écran + F2-F6 ; D : deux bloquants serveur, 227 charge utile, 226, découpe du test). Nouveau jugement requis.
+
+## 02/01 ~12:30 UTC — groupe 10 : second jugement, PAS PRÊT (deux bloquants neufs)
+
+- Branche de PR : `suivi/groupe10-pr` 04ad0f6fd0 (groupe10-ecran 48a16822fe + serveur complet + correctif veille). Sans PR. Relecture opus (RELECTURE-G10) : 1 bloquant (Reporter en veille promettait encore) → corrigé 04ad0f6fd0.
+- Jugement sur l'ERP d'essai de d1f7c4beb (JUGEMENT-G10-TEL / ORDI) : les cinq bloquants du matin sont levés. Neufs : N1 (WebKit : formulaire du script ouvert hors écran, 11/11) → écran C ; O1 (« À rappeler le… » n'écrit pas de promesse, 2/2) → session D. Importants : O2 (Annuler proposé puis refusé après « Plus tard »), O3 (fenêtre de message coupée), note du report en double.
+- Prouvé à l'écran (à cocher après fusion) : tél. 176, 178, 174, 187, 142, 155, 251, 182/213, 139 ; ordi 161, 164, 211, 288, 160 (0 décision), 167 (lecture).
+- Temps : cockpit 8,2 s ; contrôle 1,6 s ; scope=all 2,2 s / 1 502 ko (la file par pages est sur ecran-d 615f7a3fa9, PR suivante) ; « Leads actifs » 5,5 s.
+- Panne du poste : Docker Desktop ne monte plus C: → livraison par scratchpad/livrer-sans-montage.sh (volume nommé). ERP d'essai rendu ~12:30.
+- Lots : C = N1 puis N2-N6, F6-F9, O3, 183, 226 ; D = O1, O2, note du report, 226 règles ; A = groupe 11 (file par pages, 189, 136).
