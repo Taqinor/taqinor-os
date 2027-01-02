@@ -719,22 +719,31 @@ def _champ_cron(champ, borne_max, borne_min=0):
         return None
 
 
+def _champs_cron(expression):
+    """Les heures, jours du mois, mois et jours de semaine ; ``None`` si illisible."""
+    champs = (expression or '').split()
+    if len(champs) != 5:
+        return None
+    _minute, heure, jour_mois, mois, jour_semaine = champs
+    lus = (_champ_cron(heure, 23), _champ_cron(jour_mois, 31, 1),
+           _champ_cron(mois, 12, 1), _champ_cron(jour_semaine, 6))
+    return None if None in lus else lus
+
+
+def planification_lisible(expression):
+    return _champs_cron(expression) is not None
+
+
 def cron_du(expression, now) -> bool:
     """L'expression cron 5 champs est-elle DUE à ``now`` (grain = heure) ?
 
     Champs : ``minute heure jour_du_mois mois jour_de_semaine``. ``0`` =
     dimanche côté jour de semaine (convention cron ET Celery).
     """
-    champs = (expression or '').split()
-    if len(champs) != 5:
+    lus = _champs_cron(expression)
+    if lus is None:
         return False
-    _minute, heure, jour_mois, mois, jour_semaine = champs
-    heures = _champ_cron(heure, 23)
-    jours_mois = _champ_cron(jour_mois, 31, 1)
-    moiss = _champ_cron(mois, 12, 1)
-    jours_semaine = _champ_cron(jour_semaine, 6)
-    if None in (heures, jours_mois, moiss, jours_semaine):
-        return False
+    heures, jours_mois, moiss, jours_semaine = lus
     return (now.hour in heures
             and now.day in jours_mois
             and now.month in moiss

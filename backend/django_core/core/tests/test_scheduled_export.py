@@ -247,3 +247,14 @@ class ExportsHorsDeLeurEcranTests(TestCase):
             self.assertEqual(resp.status_code, 200, resp.data)
             export.refresh_from_db()
             self.assertEqual(export.created_by, createur)
+
+    def test_une_planification_illisible_est_refusee(self):
+        directeur = self._api(self.comptes[2][0])
+        corps = {'titre': 'Hebdo', 'dataset': 'rep5_jeu', 'destination': 'sftp'}
+        data_explorer.register_dataset('rep5_jeu', 'Sociétés', ['id'], _companies_dataset)
+        for cron, attendu in (('tous les lundis', 400), ('0 99 * * *', 400), ('0 6 * * 1', 201), ('', 201)):
+            with self.subTest(cron=cron):
+                resp = directeur.post('/api/django/core/scheduled-exports/', {**corps, 'cron': cron}, format='json')
+                self.assertEqual(resp.status_code, attendu, resp.data)
+        fiche = f'/api/django/core/scheduled-exports/{resp.data["id"]}/'
+        self.assertEqual(directeur.patch(fiche, {'cron': 'lundi'}, format='json').status_code, 400)

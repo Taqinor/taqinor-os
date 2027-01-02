@@ -9,7 +9,8 @@ from django.contrib.admin.utils import NestedObjects
 from django.db import router
 from django.db.models import QuerySet
 
-#: Applications dont les objets ont un nom de métier, lisible tel quel.
+#: Applications dont les objets ont un nom de métier, lisible tel quel ; un nom à
+#: parenthèse est une note technique, pas un mot de l'équipe.
 METIER = frozenset({
     'achats', 'calepinage', 'compta', 'contrats', 'crm', 'facturation', 'ged',
     'gestion_projet', 'installations', 'sav', 'stock', 'ventes', 'visites'})
@@ -45,7 +46,7 @@ def refus_de_supprimer(compte):
         f'{role} {n} {m._meta.verbose_name if n == 1 else m._meta.verbose_name_plural}'.lower()
         for (role, m), n in sorted(
             comptes.items(), key=lambda e: (e[0][0], e[0][1]._meta.label))
-        if m._meta.app_label in METIER]
+        if m._meta.app_label in METIER and '(' not in str(m._meta.verbose_name_plural)]
     if len(termes) > TERMES_MAX:
         termes = termes[:TERMES_MAX] + ['et plus encore']
     travail = f" ({', '.join(termes)})" if termes else ''

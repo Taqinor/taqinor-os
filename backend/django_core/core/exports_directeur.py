@@ -12,6 +12,7 @@ from authentication.permissions import IsAuthenticatedInterne
 
 from . import data_explorer
 from .passe_outre import est_directeur
+from .scheduled_export import planification_lisible
 
 
 class DirecteurSeul(BasePermission):
@@ -26,18 +27,27 @@ class ExportsDuDirecteurMixin:
 
     def perform_create(self, serializer):
         _exiger_jeu_connu(serializer.validated_data['dataset'])
+        _exiger_planification_lisible(serializer.validated_data.get('cron'))
         super().perform_create(serializer)
 
     def perform_update(self, serializer):
         jeu = serializer.validated_data.get('dataset', serializer.instance.dataset)
         if jeu != serializer.instance.dataset:
             _exiger_jeu_connu(jeu)
+        if serializer.validated_data.get('cron', serializer.instance.cron) != serializer.instance.cron:
+            _exiger_planification_lisible(serializer.validated_data['cron'])
         reprise = serializer.validated_data.get('actif') and not serializer.instance.actif
         super().perform_update(serializer)
         if reprise:
             # Suspendu parce que son créateur est parti : qui le relance en répond.
             serializer.instance.created_by = self.request.user
             serializer.instance.save(update_fields=['created_by'])
+
+
+def _exiger_planification_lisible(cron):
+    """Vide : lancement à la main. Illisible, elle ne partirait jamais, sans le dire."""
+    if cron and not planification_lisible(cron):
+        raise ValidationError({'cron': ["Cette planification ne se lit pas : l'export ne partirait jamais."]})
 
 
 def _exiger_jeu_connu(jeu):

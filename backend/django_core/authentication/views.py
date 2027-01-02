@@ -1951,9 +1951,8 @@ class TwoFactorDisableView(APIView):
             ok = True
         if not ok:
             return Response(
-                {'detail': 'Vérification requise : fournissez un code valide '
-                           'ou votre mot de passe pour désactiver la double '
-                           'authentification.'},
+                {'detail': ('Mot de passe incorrect.' if password else 'Code incorrect ou expiré.' if code
+                            else 'Donnez un code ou votre mot de passe pour retirer la double vérification.')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         user.totp_enabled = False
