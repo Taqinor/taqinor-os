@@ -129,7 +129,7 @@ export function useChargeurEdition(ctx) {
         // ses factures hiver/été SANS redimensionner ; une valeur déjà présente
         // n'est jamais écrasée ; une panne reste ISOLÉE.
         Promise.resolve().then(() => crmApi.getLead(d.lead)).then(({ data: lead }) => {
-          if (!lead || lead.id == null) return
+          if (!lead || lead.id == null) { setLeadDuDevis(false); return } // lot 96 : lecture finie, sans fiche (l'aperçu n'attend plus)
           // QJR581 — hydratation serveur tardive : re-capture de la référence.
           captureReferenceJusqua.current = Date.now() + FENETRE_REFERENCE_MS
           setLeadDuDevis(lead)
@@ -150,7 +150,7 @@ export function useChargeurEdition(ctx) {
             setFEte(prev => prev || (lead.ete_differente && lead.facture_ete
               ? String(lead.facture_ete) : ''))
           }
-        }).catch(() => {})
+        }).catch(() => setLeadDuDevis((lu) => lu ?? false))
       } else pose(etat.clientId, setClientId)
       // DC11 / QJR106 — verdict de dérive du serveur (liste vide = aucune bannière).
       setLeadValeursModifiees(etat.leadValeursModifiees)
