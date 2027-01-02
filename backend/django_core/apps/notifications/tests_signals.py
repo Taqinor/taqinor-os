@@ -867,6 +867,14 @@ class ResumeDuDirecteurTests(SocleRoles):
         self.assertIn("\n\nTâches : 3 prévues aujourd'hui.", corps)
         self.assertEqual(push, 0)
 
+    def test_le_plan_sonne_si_le_recapitulatif_ne_sonne_plus(self):
+        NotificationPreference.objects.create(
+            company=self.company, user=self.directeur, push=False,
+            email=False, event_type=EventType.DIGEST)
+        corps, push = self.le_plan_du_matin(3)
+        self.assertIn('Tâches : 3 prévues', corps)
+        self.assertEqual(push, 1)
+
     def test_un_plan_que_le_recapitulatif_n_a_pas_dit_sonne(self):
         corps, push = self.le_plan_du_matin(0)
         self.assertNotIn('Tâches :', corps)
@@ -1368,7 +1376,8 @@ class RetouchesTests(SocleRoles):
             [a.args[1] for a in push.call_args_list],
             ['Relance de devis à faire'])
 
-    def test_un_envoi_groupe_rate_se_reprend_une_fois(self):
+    def test_un_envoi_groupe_rate_se_reprend_en_un_seul_envoi(self):
+        """Même si la première ligne a été traitée entre-temps."""
         from apps.notifications.envois import prochaine_reprise
         with mock.patch('apps.notifications.envois.empechement',
                         return_value=''), mock.patch(
@@ -1377,13 +1386,24 @@ class RetouchesTests(SocleRoles):
             lignes = [notify(
                 self.commercial, EventType.DEVIS_NUDGE_DUE, 'R',
                 link=f'/ventes/devis?devis={n}', company=self.company)
-                for n in (1, 2)]
+                for n in (1, 2, 3)]
             groupe.envoyer(lignes, self.commercial, {'push': True})
             for ligne in lignes:
                 ligne.refresh_from_db()
             self.assertEqual(
                 [prochaine_reprise(ligne) is None for ligne in lignes],
-                [False, True])
+                [False] * 3)
+        gestes.terminer(Notification.objects.filter(pk=lignes[0].pk))
+        with mock.patch('apps.notifications.envois.empechement',
+                        return_value=''), mock.patch(
+                            'apps.notifications.services._dispatch_webpush',
+                            return_value=1) as push, mock.patch(
+                                'apps.notifications.heures.fenetre_de'):
+            for minutes in (20, 25, 90):
+                relayer(timezone.now() + datetime.timedelta(minutes=minutes))
+        self.assertEqual([a.args[1:] for a in push.call_args_list], [
+            ('2 devis à relancer',
+             'Ouvrez la notification pour voir le dossier.')])
 
     def test_aucune_relance_due_n_est_plus_envoye(self):
         """F5 — sauf s'il signale des prospects que personne ne suit."""

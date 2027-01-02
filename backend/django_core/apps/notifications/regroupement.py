@@ -102,9 +102,11 @@ def _deja_confie(ligne):
 
 def attend_l_ouverture(ligne, user):
     """F8 — la ligne est dans la cloche ; son envoi attend les heures de
-    travail (celles de la personne, si elle a choisi les siennes)."""
+    travail (celles de la personne, si elle a choisi les siennes). Une ligne
+    qu'elle a reportée sonne à l'heure qu'elle a demandée."""
     from .services import _report_hors_fenetre
-    return ligne is not None and ligne.event_type in SONNENT_A_L_OUVERTURE \
+    return ligne is not None and ligne.reportee_le is None \
+        and ligne.event_type in SONNENT_A_L_OUVERTURE \
         and _report_hors_fenetre(
             ligne.event_type, ligne.company, True, user) is not None
 
@@ -314,7 +316,7 @@ def regrouper(ligne, maintenant=None):
         if deja.programmee_pour is None:
             deja.retenue_le = None
             if retouche:  # son envoi, d'après la retouche, est de nouveau dû
-                deja.envois = {}
+                deja.envois, deja.reportee_le = {}, None
         deja.created_at = maintenant
         deja.read, deja.read_at, deja.vue_le = False, None, None
         deja.save()

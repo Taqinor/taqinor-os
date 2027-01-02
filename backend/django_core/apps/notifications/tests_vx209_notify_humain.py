@@ -232,6 +232,29 @@ class PurgeNotificationsAnciennesTests(TestCase):
         self.assertEqual(set(Notification.objects.values_list(
             'pk', flat=True)), vues)
 
+    def test_une_vieille_information_rouverte_ou_reportee_reste(self):
+        """Rouverte, elle revient dans la cloche et passe la nuit ; reportée,
+        elle n'est pas archivée avant son retour."""
+        from rest_framework.test import APIClient
+
+        from .sweeps import _sweep_purge_notifications
+        rouverte = self._age(
+            self._create_at(read=True, days_old=200), terminee_le=20)
+        reportee = self._age(
+            self._create_at(read=False, days_old=61),
+            reportee_le=0, programmee_pour=-1)
+        api = APIClient()
+        api.force_authenticate(self.user)
+        url = '/api/django/notifications/notifications/'
+        api.post(f'{url}{rouverte.pk}/rouvrir/')
+        for _nuit in range(2):
+            self.assertEqual(
+                [n['id'] for n in api.get(url).data['results']],
+                [rouverte.pk])
+            reportee.refresh_from_db()
+            self.assertFalse(reportee.archived)
+            _sweep_purge_notifications(self.company)
+
     def test_une_archive_part_au_bout_de_24_mois(self):
         """K2 (fondateur, 02/01/2027) — pas un jour plus tôt, par paquets, et
         seulement dans la société du ménage."""

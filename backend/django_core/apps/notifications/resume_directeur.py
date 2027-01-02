@@ -122,13 +122,16 @@ def taches_du_jour(user):
 
 def deja_au_resume(ligne):
     """F6 — le plan du matin qu'un récapitulatif d'aujourd'hui vient de dire
-    garde sa ligne, sans sonner."""
+    garde sa ligne, sans sonner. Si la personne a coupé la sonnerie du
+    récapitulatif, c'est le plan qui sonne."""
     from .models import Notification
+    from .services import resolve_prefs
     return ligne['event_type'] == EventType.TACHES_PLAN_DU_JOUR \
         and Notification.objects.filter(
             recipient=ligne['recipient'], event_type=EventType.DIGEST,
             created_at__date=timezone.localdate(),
-            body__contains='\nTâches : ').exists()
+            body__contains='\nTâches : ').exists() \
+        and resolve_prefs(ligne['recipient'], EventType.DIGEST)['push']
 
 
 def destinataires_en_attente(company):
