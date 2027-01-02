@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { Button } from '../../../ui'
 import Piece from './coque/Piece'
 import PastilleFiltre from './PastilleFiltre'
+import useBordsDefilement from './useBordsDefilement'
 import { familleCanal } from './parcours'
-import { libelleFaiteParPlanification } from './visiteGuidance'
 
 /* L5S-134 — la file du suivi en UNE pièce blanche : ce qu'on lui confie défile dans son cadre, avec un
    pied et un fondu au bas. Elle ne lit et ne trie rien : les lignes restent dessinées par l'appelant, dans
@@ -44,43 +44,38 @@ export function useFiltreEtTranche(vue) {
     garde: (etape) => filtre === 'tout' || categorie(etape) === filtre,
     libelleVide: FILTRES.find((f) => f.value === filtre)?.libelleVide,
     voirSuite: () => setTranche({ cle, limite: limite + TRANCHE }),
+    // Tout montrer jusqu'à la ligne de ce rang : sans filtre, par tranches entières.
+    montrerJusqua: (rang) => {
+      setFiltre('tout')
+      setTranche({ cle: `${vue}|tout`, limite: TRANCHE * Math.ceil((rang + 1) / TRANCHE) })
+    },
   }
 }
 
-// Les statuts autres que « à faire », avec les mots de l'écran. « En retard » est une part de « à faire ».
-const AUTRES_STATUTS = [
-  ['fait', 'faite', 'faites'],
-  ['sautee', 'sautée', 'sautées'],
-  ['annulee', 'annulée (moteur)', 'annulées (moteur)'],
-]
-
-/** L'en-tête de la file : les populations des MÊMES lignes que la pastille « Tout » (fiche d'exemple à part).
-    Un statut sans ligne ne s'écrit pas ; « à faire » se dit toujours. Une visite planifiée se lit « Faite ». */
+/** L'en-tête de la file : UN seul nombre, celui de la pastille « Tout » (fiche d'exemple à part). Le détail par
+    statut se lit sous « Afficher », jamais dans un second compte. */
 export function CompteFile({ lignes }) {
-  const statuts = lignes.filter((e) => !e.exemple)
-    .map((e) => (libelleFaiteParPlanification(e) ? 'fait' : e.statut))
-  const nombre = (statut) => statuts.filter((s) => s === statut).length
-  const aFaire = nombre('a_faire')
-  return (
-    <>
-      {aFaire} <span className="cs-suivi-compte__mot">{aFaire > 1 ? 'relances' : 'relance'} </span>à faire
-      {AUTRES_STATUTS.map(([statut, un, plusieurs]) => nombre(statut) > 0 && (
-        <span key={statut} className="cs-suivi-compte__autre"> · {nombre(statut)} {nombre(statut) > 1 ? plusieurs : un}</span>
-      ))}
-    </>
-  )
+  const nombre = lignes.filter((e) => !e.exemple).length
+  return <>{nombre} {nombre > 1 ? 'relances' : 'relance'}</>
 }
 
 /** La rangée de filtres. Les comptes sont ceux de la liste entière chargée, jamais de la tranche ;
-    la fiche d'exemple reste hors compteurs (PEM21). Compter n'est pas trier. */
-export function FiltresFile({ lignes, actif, onChoisir }) {
+    la fiche d'exemple reste hors compteurs (PEM21). Compter n'est pas trier. `attente` (L5S-173) : la file
+    n'est pas arrivée, les pastilles tiennent leur place sans aucun nombre. */
+export function FiltresFile({ lignes, actif, onChoisir, attente = false }) {
   const vraies = lignes.filter((e) => !e.exemple)
+  // L5S-285 — au téléphone la rangée défile de côté : elle DIT qu'il reste des pastilles (fondu du bord où
+  // il en reste, `data-suite` à droite, `data-avant` à gauche). Mesuré, jamais supposé : rien si tout tient.
+  const [rangee, bords] = useBordsDefilement(vraies.length)
   return (
-    <div className="crm-jetons cs-filtres mb-3" role="group" aria-label="Filtrer par type">
+    <div
+      className="crm-jetons cs-filtres mb-3" role="group" aria-label="Filtrer par type" ref={rangee}
+      data-avant={bords.avant ? 'oui' : undefined} data-suite={bords.suite ? 'oui' : undefined}
+    >
       {FILTRES.map(({ value, label }) => (
         <PastilleFiltre
           key={value} actif={actif === value} onClick={() => onChoisir(value)}
-          compte={value === 'tout' ? vraies.length : vraies.filter((e) => categorie(e) === value).length}
+          compte={attente ? null : value === 'tout' ? vraies.length : vraies.filter((e) => categorie(e) === value).length}
         >
           {label}
         </PastilleFiltre>
@@ -99,7 +94,7 @@ export function SuiteFile({ reste, onSuite }) {
   )
 }
 
-export default function FileSuivi({ lignes = [], onMarquer, cadre, children, ...reste }) {
+export default function FileSuivi({ lignes = [], onMarquer, cadre, bandeau = null, avis = '', onAide, children, ...reste }) {
   const marquer = (evenement) => {
     let ligne = evenement.target.closest?.(LIGNE)
     const dessous = ligne?.closest('[data-dessous]')
@@ -114,7 +109,11 @@ export default function FileSuivi({ lignes = [], onMarquer, cadre, children, ...
       <div className="cs-file__cadre" ref={cadre} onClickCapture={marquer} onFocusCapture={marquer}>
         {children}
       </div>
-      <p className="cs-file__pied">D’après ce que vous notez : l’ERP ne lit pas WhatsApp.</p>
+      {bandeau && <div className="cs-file__bandeau">{bandeau}</div>}
+      <p role="status" className={avis ? 'cs-file__avis' : 'sr-only'} data-testid="avis-file">{avis}</p>
+      <p className="cs-file__pied">D’après ce que vous notez : l’ERP ne lit pas WhatsApp.
+        {onAide && <button type="button" className="cs-file__aide focus-ring" onClick={onAide}>Clavier : <kbd>?</kbd></button>}
+      </p>
     </Piece>
   )
 }

@@ -285,3 +285,28 @@ describe('Prochaine action : lisibilité', () => {
     }
   })
 })
+
+describe('Prochaine action : L5S-208 une propriété absente à la fois', () => {
+  const PLEIN = {
+    raison: 'Devis envoyé', retard: { texte: 'ven. 25, 19 h 12' }, numero: NUMERO, refus: 'Refusé par le serveur',
+    gestePrincipal: geste('appeler', 'Appeler'), gestesSecondaires: [geste('reporter', 'Reporter')],
+  }
+  const PARTIES = {
+    raison: 'raison', retard: 'retard', numero: 'numero', refus: 'refus',
+    gestePrincipal: 'principal', gestesSecondaires: 'suite',
+  }
+
+  it.each(Object.keys(PARTIES))('L5S-208 sans « %s » : sa place disparaît, les autres restent, ni trou ni bouton mort', (absente) => {
+    mockMatchMedia(true)
+    const { container } = rendre({ ...PLEIN, [absente]: undefined })
+    Object.entries(PARTIES).forEach(([prop, partie]) => {
+      const noeud = container.querySelector(`.cs-action__${partie}`)
+      if (prop === absente) expect(noeud).toBeNull()
+      else expect(noeud).not.toBeNull()
+    })
+    // Aucun élément vide laissé derrière, aucun bouton sans nom.
+    const vides = [...container.querySelectorAll('.cs-action p, .cs-action div, .cs-action button, .cs-action a')]
+      .filter((n) => !n.textContent.trim())
+    expect(vides).toEqual([])
+  })
+})

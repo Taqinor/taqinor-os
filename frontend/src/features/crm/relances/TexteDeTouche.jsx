@@ -40,7 +40,7 @@ export function StatutBadge({ etape }) {
   if (etape.statut === 'annulee') {
     return (
       <Badge tone="outline">
-        Annulée (moteur){etape.note ? ` · ${etape.note}` : ''}
+        Annulée automatiquement{etape.note ? ` · ${etape.note}` : ''}
       </Badge>
     )
   }

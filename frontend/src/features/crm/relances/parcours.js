@@ -154,10 +154,10 @@ export function reponsesDeLEtape(type, etape) {
     // comme les précisions d'appel l'étaient avant : jamais en tête.
     reponses.splice(1, 0, ...extras)
   }
-  // CADV119 — l'appel de décision offre « Classer le dossier » : le modèle `perdu`
+  // CADV119 — l'appel de décision offre « Classer la fiche » : le modèle `perdu`
   // de la table (motif de perte obligatoire), sans toucher au JSON.
   if (etape?.appel_decision) {
-    reponses.push(reponseComplete({ modele: 'perdu', label: 'Classer le dossier' }, segment))
+    reponses.push(reponseComplete({ modele: 'perdu', label: 'Classer la fiche' }, segment))
   }
   return reponses
     .filter((r) => !(r.masquee_si && CONTEXTES_MASQUANTS[r.masquee_si]?.(etape)))
