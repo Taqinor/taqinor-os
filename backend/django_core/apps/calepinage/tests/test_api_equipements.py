@@ -327,6 +327,40 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(ecart['calepinage']['produit'], self.choisi.pk)
         self.assertNotIn('prix', str(reponse.data))
 
+    def test_l96f6_un_brouillon_qui_porte_un_autre_materiel_n_est_pas_a_jour(self):
+        """L96F-6 — la page disait « Devis à jour » au-dessus de « Le calepinage et le devis en brouillon ne portent
+        pas les mêmes éléments ». Tant que la question se pose, ``devis_lie.a_jour`` est faux aux deux endroits qui
+        le servent ; l'écart levé, la règle de ventes reprend la main ; un devis envoyé n'est pas jugé ici."""
+        from apps.calepinage.services.equipements import devis_lie_et_pose
+        from apps.calepinage.views.calepinages import _devis_lie_resume
+
+        contexte = {'devis': {'id': self.lie.pk, 'reference': self.lie.reference, 'statut': 'brouillon'}}
+        phrase = self.api.get(self.url).data['phrase']
+        self.assertIn('ne portent pas les mêmes éléments : onduleur', phrase)
+        with mock.patch('apps.ventes.selectors_calepinage.devis_a_jour', return_value=True), \
+                mock.patch('apps.ventes.selectors_conception.ecart_du_devis_lie', return_value=None):
+            calepinage = Calepinage.objects.get(pk=self.calepinage.pk)
+            self.assertIs(_devis_lie_resume(contexte, self.lie, self.user, calepinage)['a_jour'], False)
+            servi = devis_lie_et_pose(calepinage)
+            self.assertIs(servi['a_jour'], False)
+            self.assertEqual(servi['ecart'], phrase)
+            # L'écart levé : le même onduleur des deux côtés.
+            calepinage.resultat = {'entree_electrique': {'onduleur_produit': self.vendu.pk, 'nombre_onduleurs': 1}}
+            calepinage.save()
+            self.assertIs(_devis_lie_resume(contexte, self.lie, self.user, calepinage)['a_jour'], True)
+            self.assertEqual(devis_lie_et_pose(calepinage)['a_jour'], True)
+            self.assertNotIn('ecart', devis_lie_et_pose(calepinage))
+            # Envoyé : aucune question ne se pose, le verdict de ventes est servi tel quel.
+            calepinage.resultat = {'entree_electrique': {'onduleur_produit': self.choisi.pk, 'nombre_onduleurs': 1}}
+            calepinage.save()
+            Devis.objects.filter(pk=self.lie.pk).update(statut='envoye')
+            envoye = Devis.objects.get(pk=self.lie.pk)
+            self.assertIs(_devis_lie_resume(contexte, envoye, self.user, Calepinage.objects.get(pk=calepinage.pk))
+                          ['a_jour'], True)
+        for verdict in (False, None):  # un verdict de ventes déjà faux ou inconnu n'est jamais réécrit
+            with mock.patch('apps.ventes.selectors_calepinage.devis_a_jour', return_value=verdict):
+                self.assertIs(_devis_lie_resume(contexte, self.lie, self.user, self.calepinage)['a_jour'], verdict)
+
     def test_lot90_a64_un_nettoyage_range_panneau_n_est_pas_compte(self):
         """Lot 90, A64 — « Quel matériel garder ? » disait 11 panneaux pour 9 vendus : l'ancienne ligne « Nettoyage des
         panneaux » × 2 porte encore le rôle rangé « panneau »."""

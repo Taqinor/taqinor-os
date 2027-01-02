@@ -1404,13 +1404,15 @@ def _devis_lie_resume(contexte_devis, devis=None, user=None, calepinage=None):
     R41-8 — ``a_jour`` : LA règle de ventes (``devis_a_jour`` : empreintes puis câblage, rejeu 16), la même que
     ``resultat.conception.devis_lie.a_jour``) ; ``None`` (inconnu) dès qu'une empreinte manque."""
     from apps.ventes.selectors_calepinage import conception_franchissable, devis_a_jour
+    from ..services.arbitrage_devis import a_jour_et_ecart
     bloc = (contexte_devis or {}).get('devis') if contexte_devis else None
     if not isinstance(bloc, dict):
         return None
     return {**{cle: bloc.get(cle) for cle in ('id', 'reference', 'statut', 'client_nom')},
             'conception_franchissable': (bool(conception_franchissable(devis, user))
                                          and not _raison_lecture_seule(None, calepinage)),
-            'a_jour': devis_a_jour(devis, calepinage)}
+            'a_jour': a_jour_et_ecart(calepinage, devis_a_jour(devis, calepinage))[0] if calepinage is not None
+            else devis_a_jour(devis, calepinage)}
 
 
 #: ACAL250 — ``geometrie.source_repere`` (contrat) depuis la source de

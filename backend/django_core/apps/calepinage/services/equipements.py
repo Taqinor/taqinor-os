@@ -258,8 +258,12 @@ def devis_lie_et_pose(calepinage):
     # R104-7 — ``ecart`` : pourquoi, la phrase de la page du devis ; clé ABSENTE quand il n'y a rien à dire.
     from apps.ventes.selectors_conception import ecart_du_devis_lie
 
+    from .arbitrage_devis import a_jour_et_ecart
+
     a_jour = devis_a_jour(devis, calepinage)
     ecart = ecart_du_devis_lie(devis, calepinage, a_jour)
+    a_jour, materiel = a_jour_et_ecart(calepinage, a_jour)  # L96F-6 — un matériel différent n'est pas « à jour »
+    ecart = ecart or materiel
     return {'devis': devis.pk, 'reference': devis.reference or '', 'statut': devis.statut, 'a_jour': a_jour,
             **({'ecart': ecart} if ecart else {})}
 

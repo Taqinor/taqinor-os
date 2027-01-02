@@ -388,6 +388,15 @@ def ecarts_avec_le_devis(calepinage, user):
             'onduleur_du_devis': onduleur_du_devis_sur_la_pose(devis, calepinage)}
 
 
+def a_jour_et_ecart(calepinage, a_jour):
+    """L96F-6 — ``(a_jour, phrase)`` : un brouillon dont un article (onduleur, panneau, batterie…) diffère de celui du
+    calepinage n'est pas « à jour » tant que la question « lequel garder » se pose ; la phrase est celle de la
+    question. Un verdict de ventes déjà faux ou inconnu, un devis envoyé ou signé : rendu tel quel, phrase ``None``."""
+    devis = _brouillon_a_arbitrer(calepinage) if a_jour is True else None
+    ecarts = _dire_la_batterie_gardee(calepinage, devis, _ecarts(calepinage, devis)) if devis is not None else []
+    return (False, _phrase(ecarts)) if ecarts else (a_jour, None)
+
+
 def _signaler_au_verdict(evaluation, ecarts):
     """Le verdict électrique DIT qu'il juge les éléments du calepinage : une alerte, et « conforme » devient
     « alerte ». « bloquant » et « indetermine » restent ; seul le calepinage est nommé (aucun détail du devis)."""
