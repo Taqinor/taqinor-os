@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Button } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
-import { RAISONS_FROID } from './raisonsFroid'
+import { RAISONS_PROPOSEES } from './raisonsFroid'
 import { SIGNED_STAGE } from './stages'
 
 export default function RaisonFroidDialog({ lead, refus, enCours, onChangeRaison, onFin }) {
@@ -38,7 +38,7 @@ export default function RaisonFroidDialog({ lead, refus, enCours, onChangeRaison
                 aria-describedby={refus ? 'raison-froid-refus' : (raison ? undefined : 'raison-froid-manque')}
                 onChange={(e) => { setRaison(e.target.value); onChangeRaison?.() }}>
           <option value="">Raison…</option>
-          {RAISONS_FROID.map(([code, libelle]) => (
+          {RAISONS_PROPOSEES.map(([code, libelle]) => (
             <option key={code} value={code}>{libelle}</option>
           ))}
         </select>

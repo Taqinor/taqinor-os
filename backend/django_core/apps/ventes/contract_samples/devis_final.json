@@ -16,7 +16,7 @@
   },
   "refus": {
     "400": "{detail} — valeur non booléenne",
-    "409": "{detail} — devis non modifiable (geste ETUDE, `domain/modifiabilite`), message français affiché sous la case"
+    "409": "{detail} — devis non modifiable (geste ETUDE, `domain/modifiabilite`), message français affiché sous la case. `POST devis/<id>/replace-lines/` et `POST devis/atomic/` portent le même refus de visite (409 `{detail, field: 'devis_final'}`, rien n'est écrit) quand `etude_params.devis_final` passe à `true` ; une case déjà rangée et renvoyée telle quelle n'est pas refusée"
   },
   "regles_sorties": {
     "commercial_industriel": "le document ne dit plus « Devis préliminaire — les prix pourront être ajustés après la visite technique » (couvertures, une-page, hypothèse `visite`) ; « Prochaines étapes » commence à « Validation de l'offre définitive » (plus d'étape « Visite technique de votre site ») ; la ligne « À chiffrer après la visite technique (hors total) : … » RESTE quand des postes sont hors total (ils ne sont pas dans le total) ; `synthese_ci.devis_final: true` (clé ADDITIVE, absente sinon) : la page client n'affiche ni son bandeau préliminaire ni l'étape « Visite technique »",

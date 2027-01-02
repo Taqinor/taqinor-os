@@ -10,6 +10,8 @@ import {
 import api from '../../../api/axios'
 import CallLogPopover from '../CallLogPopover'
 import { toastError, errorMessageFrom } from '../../../lib/toast'
+import CitationsListe from './CitationsListe'
+import { useCitations } from './useCitations'
 
 // Zone de saisie d'une note de lead (texte, pièce jointe, dictée, journal d'appel). Rendue dans l'onglet
 // Historique (`TimelineTab`) et, au téléphone, dans la feuille du bas (`NoteFeuille`) : un seul brouillon,
@@ -91,6 +93,9 @@ export default function NoteComposer({
     }
     setComposer({ file: fichier })
   }
+  const citations = useCitations({
+    leadId, champRef: noteRef, texte: composer.note || '', onTexte: (note) => setComposer({ note }),
+  })
 
   const postNote = useCallback(() => {
     if (!leadId || posting) return
@@ -139,9 +144,17 @@ export default function NoteComposer({
           rows={1}
           aria-label="Écrire une note"
           placeholder={etroit ? INVITE_COURTE : INVITE}
+          aria-describedby="chatter-note-aide"
+          aria-controls={citations.propositions.length ? citations.listId : undefined}
+          aria-activedescendant={citations.activeId}
           value={composer.note}
-          onChange={(e) => setComposer({ note: e.target.value })}
+          onChange={(e) => {
+            setComposer({ note: e.target.value })
+            citations.suivre(e.target)
+          }}
+          onBlur={citations.fermer}
           onKeyDown={(e) => {
+            if (citations.toucheListe(e)) return
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
               e.preventDefault()
               postNote()
@@ -198,6 +211,8 @@ export default function NoteComposer({
         </Button>
         </div>
       </div>
+      <CitationsListe citations={citations} />
+      <p id="chatter-note-aide" className="chatter-note-aide">« @ » pour prévenir un collègue</p>
       {composer.file && (
         <p className="chatter-note-file-preview" data-testid="chatter-note-file-preview">
           <Paperclip size={12} aria-hidden="true" /> {composer.file.name}

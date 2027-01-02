@@ -4,12 +4,13 @@
 // en cours de glisser.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  COLD_STAGE, isSortieSigne, isStageMoveAllowed, isStageMoveBackward,
+  COLD_STAGE, REFUS_FROID_SIGNE, isFroidRefuse, isStageMoveAllowed, isStageMoveBackward,
 } from '../../../../features/crm/stages'
 // ORDRE FONDATEUR 2026-08-01 — un recul d'étape se DEMANDE. La formulation
 // (elle nomme le lead et les deux étapes) est mutualisée avec la fenêtre lead :
 // une seule phrase pour tous les gestes qui font reculer un lead.
 import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
+import { toastError } from '../../../../lib/toast'
 import { useRaisonFroid } from '../../../../features/crm/useRaisonFroid'
 
 export function useDeplacementKanban(onChangeStage) {
@@ -43,11 +44,11 @@ export function useDeplacementKanban(onChangeStage) {
     const enAvant = isStageMoveAllowed(lead.stage, cible)
     const enArriere = isStageMoveBackward(lead.stage, cible)
     if (!enAvant && !enArriere) return
+    if (isFroidRefuse(lead.stage, cible)) {
+      toastError(REFUS_FROID_SIGNE)
+      return
+    }
     if (enArriere && !(await confirmerRecul(lead, cible))) return
-    // Décision fondateur 08/10/2026 — quitter « Signé » vers Froid (pas un
-    // recul) dés-accepte AUSSI le devis côté serveur : même question.
-    if (!enArriere && isSortieSigne(lead.stage, cible)
-        && !(await confirmerRecul(lead, cible))) return
     // ACVI9 — le Froid exige une raison côté serveur : on la demande avant le PATCH.
     // L5F-308 — l'écriture part du dialogue, qui garde le refus sous la raison.
     if (cible === COLD_STAGE) {

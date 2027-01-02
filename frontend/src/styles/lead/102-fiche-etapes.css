@@ -241,6 +241,12 @@
   color: var(--muted-foreground);
   opacity: 1;
 }
+/* Étape refusée (lead signé) : grisée, jamais en gras comme l'étape en cours. */
+.lw-etapes-feuille__choix.lw-etapes__refus,
+[role="menu"].lw-stage-menu [role="menuitem"].lw-etapes__refus[data-disabled] {
+  font-weight: var(--graisse-normale, 400);
+  color: var(--muted-foreground);
+}
 @media (pointer: coarse) {
   [role="menu"].lw-stage-menu [role="menuitem"] {
     min-height: 44px;

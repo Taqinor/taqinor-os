@@ -72,6 +72,11 @@ class TestRaisonsFroid(unittest.TestCase):
         self.assertEqual(garde.ecarts({'plus_tard_date': 'x'}, {}), [])
         self.assertEqual(len(garde.ecarts({'autre': 'x'}, {})), 1)
 
+    def test_motifs_internes_facultatifs_a_l_ecran(self):
+        for code in garde.INTERNES:
+            self.assertEqual(garde.ecarts({code: 'x'}, {}), [])
+            self.assertEqual(len(garde.ecarts({code: 'x'}, {code: 'y'})), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

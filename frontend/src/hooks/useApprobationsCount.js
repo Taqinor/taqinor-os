@@ -16,7 +16,7 @@
 // n'existe pas encore dans ce dépôt : ce hook implémente sa propre garde
 // visibilité minimale et pourra migrer sur VX56 telle quelle plus tard sans
 // changer sa forme de retour.
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import notificationsApi from '../api/notificationsApi'
 
 const POLL_MS = 30 * 1000
@@ -45,6 +45,7 @@ export function useApprobationsCount() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const aliveRef = useRef(true)
+  const relireRef = useRef(() => {})
 
   useEffect(() => {
     aliveRef.current = true
@@ -69,6 +70,7 @@ export function useApprobationsCount() {
         })
     }
 
+    relireRef.current = load
     load()
     const iv = setInterval(load, POLL_MS)
     const onVisible = () => {
@@ -85,7 +87,9 @@ export function useApprobationsCount() {
     }
   }, [])
 
-  return { total, loading, error }
+  // NT-21 — une décision prise dans la cloche se voit sans attendre le sondage.
+  const relire = useCallback(() => relireRef.current(), [])
+  return { total, loading, error, relire }
 }
 
 export default useApprobationsCount

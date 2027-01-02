@@ -5,20 +5,25 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
-import { useReducer } from 'react'
+import { useReducer, useState } from 'react'
 import { initState, reducer } from './draftCore'
+import BarrePouce from './BarrePouce'
 import CorpsFiche from './CorpsFiche'
+import NoteComposer from './NoteComposer'
+import api from '../../../api/axios'
+import crmApi from '../../../api/crmApi'
 import { ouvrirGroupe } from '../../../test/ouvrirGroupe'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { BrowserRouter, useLocation, useSearchParams } from 'react-router-dom'
+import gedApi from '../../../api/gedApi'
 import recordsApi from '../../../api/recordsApi'
 import ventesApi from '../../../api/ventesApi'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 expect.extend(axeMatchers)
 
-// AttachmentsPanel (groupe Pièces) lit le rôle via useIsAdmin/useSelector —
+// VoletPieces (groupe Pièces) lit le rôle via useIsAdmin/useSelector —
 // un Provider minimal suffit (même motif que LeadForm.test.jsx).
 function makeStore() {
   return configureStore({
@@ -45,11 +50,18 @@ vi.mock('../../../api/recordsApi', () => ({
       data: [{ id: 1, done: false }, { id: 2, done: true }],
     })),
     getActivityTypes: () => Promise.resolve({ data: [] }),
-    getAttachments: vi.fn(() => Promise.resolve({ data: [{ id: 9, filename: 'photo.jpg', url: '/x' }] })),
+  },
+}))
+vi.mock('../../../api/gedApi', () => ({
+  default: {
+    getPieces: vi.fn(() => Promise.resolve({
+      data: [{ source: 'piece', id: 9, nom: 'photo.jpg', mime: 'image/jpeg', url: '/x', date: '2027-01-02T09:00:00Z', origine: null }],
+    })),
   },
 }))
 vi.mock('../../../api/crmApi', () => ({
   default: {
+    getAssignableUsers: vi.fn(() => Promise.resolve({ data: [] })),
     getRelanceEtapesLead: vi.fn(() => Promise.resolve({ data: { count: 0, results: [] } })),
     getLeadPhotoToit: vi.fn(() => Promise.resolve({ data: {} })),
     getLeadPointsContact: vi.fn(() => Promise.resolve({ data: { count: 0, timeline: [] } })),
@@ -179,6 +191,17 @@ describe('LW19 — CorpsFiche : fil et groupes', () => {
     await waitFor(() => expect(document.querySelector('.act-list')).toBeInTheDocument())
     await user.click(screen.getByText('＋ Planifier une activité'))
     expect(document.querySelector('.act-form')).toBeInTheDocument()
+  })
+
+  it('DT-38 — au téléphone, « Pièces » de la barre du bas ouvre le volet et l’amène à l’écran', async () => {
+    const amener = vi.fn()
+    Element.prototype.scrollIntoView = amener
+    renderWithStore(<><CorpsFiche {...baseProps()} /><BarrePouce leadId={7} callPhone="0661223344" waPhone="0661223344" /></>)
+    fermee('documents')
+    await userEvent.click(screen.getByRole('button', { name: 'Pièces' }))
+    ouverte('documents')
+    expect(await screen.findByText('photo.jpg')).toBeInTheDocument()
+    await waitFor(() => expect(amener).toHaveBeenCalled())
   })
 
   it('groupe Pièces : a.att-name (hook e2e) reste présent', async () => {
@@ -321,7 +344,7 @@ describe('CorpsFiche — compteurs non lus', () => {
 
   it('lecture ratée : les deux nombres sont nommés « Non chargé », « Réessayer » les relit', async () => {
     recordsApi.getActivities.mockImplementationOnce(delaiDepasse)
-    recordsApi.getAttachments.mockImplementationOnce(delaiDepasse)
+    gedApi.getPieces.mockImplementationOnce(delaiDepasse)
     renderWithStore(<CorpsFiche {...baseProps()} />)
     await ouvrirGroupe('origine')
     await waitFor(() => expect(screen.getByText(/Non chargé : nombre d’activités, nombre de pièces/)).toBeInTheDocument())
@@ -407,5 +430,80 @@ describe('Corps de la fiche — changer de lead vide la saisie en cours', () => 
     await user.click(screen.getByRole('button', { name: 'lead suivant' }))
     await ouvrirGroupe('devis')
     expect(coche()).not.toBeChecked()
+  })
+})
+
+const COLLEGUES = [
+  { id: 1, username: 'sara.k', nom: 'Sara Kabbaj', poste: 'Commerciale' },
+  { id: 2, username: 'omar', nom: 'Omar Élalami', poste: null },
+]
+
+function Banc() {
+  const [composer, setEtat] = useState({ note: '', file: null })
+  return (
+    <NoteComposer
+      leadId={7}
+      composer={composer}
+      setComposer={(patch) => setEtat((c) => ({ ...c, ...patch }))}
+      resetComposer={() => setEtat({ note: '', file: null })}
+    />
+  )
+}
+
+const champ = () => screen.getByPlaceholderText(/Écrire une note/)
+
+/* NT-03 — taper « @ » dans une note de lead propose les collègues qui peuvent ouvrir ce lead. */
+describe('NT-03 — citer un collègue dans une note', () => {
+  const { getAssignableUsers } = crmApi
+  let apiPost
+  beforeEach(() => {
+    getAssignableUsers.mockResolvedValue({ data: COLLEGUES })
+    apiPost = vi.spyOn(api, 'post').mockResolvedValue({ data: { id: 1 } })
+  })
+  afterEach(() => { apiPost.mockRestore() })
+
+  it('« @ » propose les collègues, le choix au clavier complète la note, qui part telle quelle', async () => {
+    const user = userEvent.setup()
+    render(<Banc />)
+    await user.type(champ(), 'À voir avec @el')
+    expect(await screen.findByRole('option', { name: /Omar Élalami/ })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Sara/ })).toBeNull()
+    expect(getAssignableUsers).toHaveBeenCalledWith({ permission: 'crm_voir', lead: 7 })
+    await user.keyboard('{Enter}')
+    expect(champ()).toHaveValue('À voir avec @omar ')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await user.keyboard('merci{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(apiPost).toHaveBeenCalledWith(
+      '/crm/leads/7/noter/', { body: 'À voir avec @omar merci' }))
+  })
+
+  it('un clic choisit ; la flèche change la ligne ; Échap ferme', async () => {
+    const user = userEvent.setup()
+    render(<Banc />)
+    await user.type(champ(), '@')
+    await user.click(await screen.findByRole('option', { name: /Sara Kabbaj/ }))
+    expect(champ()).toHaveValue('@sara.k ')
+    await user.type(champ(), '@{ArrowDown}{Enter}')
+    expect(champ()).toHaveValue('@sara.k @omar ')
+    await user.type(champ(), '@')
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('une adresse de courriel n’ouvre rien et ne lit rien', async () => {
+    const user = userEvent.setup()
+    render(<Banc />)
+    await user.type(champ(), 'client@exemple.ma')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(getAssignableUsers).not.toHaveBeenCalled()
+  })
+
+  it('une panne se dit', async () => {
+    getAssignableUsers.mockRejectedValue(new Error('panne'))
+    const user = userEvent.setup()
+    render(<Banc />)
+    await user.type(champ(), '@')
+    expect(await screen.findByText(/n’ont pas pu être chargés/)).toBeInTheDocument()
   })
 })

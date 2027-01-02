@@ -4,7 +4,131 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027, 04:30 UTC) — essai 3 lu en entier, corrections en cours (PAS encore prête pour essai 4)
+## Message à l'orchestrateur (02/01/2027) — essai 4 lu en entier ; PAS ENCORE « tête pour essai 5 » : deux bloquants en cours
+
+`essai-fiche-4.md` a joué 2555fddc4. **Déjà corrigés depuis, dans d5f3337864** (tête courante du code) : point 3, barre du
+pouce à quatre boutons (a7e7f695ad : tient à 390 et à 358, mesure e2e ; sous 376 px seul « Appeler » garde son
+pictogramme, donc à 360 aussi) ; point 4, « Froid… » désactivé avec la raison sur un lead signé, ordinateur et téléphone
+(5fcb3b64b2) ; L5F-243, le texte à 12,48 px (aide « @ », d5f3337864).
+
+**En cours, trois lanes** : L : bloquant 1 (fiche ouverte depuis le suivi, mise en page selon la largeur du panneau, test
+à 1440, 1366, 1920 ; `origin/main` comparé) + parcours au téléphone (point 7) ; M : bloquant 2 (carte « Conception » sur la
+même source que la pastille) + L5F-244 (orange à 3,03:1) + L5F-245 (saut de 32 à 44 px à 1440) ; N : L5F-246 (requêtes à
+l'ouverture par l'adresse, demandes au moteur).
+
+### Message précédent — tête pour essai 4 : d5f3337864
+
+**Contrôles.** Suite complète jouée sur 8d780bf886 (toutes les lanes et la refusion dedans), puis ses rouges corrigés en
+d5f3337864 et rejoués par morceaux :
+- `npx vitest run` entier sur 8d780bf886 : 1300 fichiers, 21 144 passés, 1 test rouge + 1 fichier illisible, tous deux à
+  moi et CORRIGÉS en d5f3337864 : import en double dans `W/LeadWorkspace.test.jsx` (fusion) ; `W/LeadWorkspace.prefetch.test.jsx`
+  attendait encore deux écritures pour un appel avec relance (le moteur a livré L5F-234 : un envoi). Rejoué sur d5f3337864 :
+  `src/features/crm/workspace` + `CallLogPopover` : 108 fichiers, 1525 passés, 0 échec. La suite ENTIÈRE n'a pas été
+  rejouée après ces deux corrections de tests et la règle CSS ci-dessous.
+- `npm run lint` sur d5f3337864 : 0. `node --test` (8d780bf886) : 4676 passés, 0 échec. Build : 0.
+- Playwright, 6 specs (8d780bf886) : 97 passés, 6 rouges, 2 sautés. 4 étaient dans `fiche-forme` : l'aide « @ pour
+  prévenir un collègue » arrivée avec la liste (12,48 px, une ligne de plus sous la zone de note) cassait la liste des
+  tailles et la place fixe de la note. CORRIGÉ en d5f3337864 : dans la fiche cette aide reste lue par les lecteurs d'écran mais
+  ne prend plus de ligne (décision prise seule : la maquette garde la zone de note sur une ligne). `fiche-forme` entier
+  rejoué sur d5f3337864 : **72 passés, 1 sauté, 0 rouge**. Les 2 autres : `leads-density:206` kanban (à la liste, voir point 6).
+- Gardes sur 8d780bf886, toutes rc 0 : `check_liste_page1`, `check_fetchallpages_taille_page`,
+  `check_frontend_query_params`, `check_api_shapes`, `check_routes_appelees`, `check_frontend_errors`,
+  `check_test_determinism`, `check_tests_source_regex`, `check_garde_contact`, `check_palier_seul`, `check_ancres_taches`,
+  `check_duplicats_litteraux`, `check_test_placement`, `check_forme_code`, `check_money_monodevise` ; empreinte CODEMAP
+  régénérée et verte sur d5f3337864 ; `check_openapi_schema` OK après la refusion.
+- Non joué ici : `ci_guards.py stage-names` en un passage (`check_stages.py` ne finit pas sur cette machine, ADEP21 et
+  QAH11 exigent `pwsh`) ; la suite serveur CRM.
+
+**Refusion faite** : liste 4834c8be8c (avec la PR 1832, en partant de sa résolution), main ef56b63f1e, serveur
+765fc562a5 (correction de l'option acceptée), moteur da71e2b1d5 (appel noté en une écriture). Conflits résolus :
+`components/AttachmentsPanel.jsx` (leur découpage en hooks + le titre accordé), `W/NoteComposer.jsx` (refus au choix d'un
+format + citations « @ »). `check_openapi_schema` et empreintes CODEMAP : OK. Joué après résolution : eslint des deux
+fichiers 0 ; tests `AttachmentsPanel`, `NoteComposer`, `TimelineTab` : 83 passés.
+
+**Barre du pouce à quatre boutons (L5F-241) : elle NE TENAIT PAS** : à 358 px « Appeler » sortait de l'écran (bord droit
+à 391 px), à 390 il touchait le bord. CORRIGÉ en a7e7f695ad (boutons qui rétrécissent ; sous 400 px texte de 13 px ; sous
+376 px seul « Appeler » garde son pictogramme) ; mesure e2e ajoutée à 390 et 358 (quatre boutons de 52 px dans l'écran,
+aucun texte coupé) : verte ; capture à 358 regardée.
+
+**Troisième vérificateur, tes six points (lanes J et K fusionnées ; tête 8d780bf886, suite complète EN COURS dessus)** :
+1. **« Froid… » sur un lead signé : CORRIGÉ** (5fcb3b64b2) : désactivé avec la raison dans le menu d'étape, ordinateur et
+   feuille du téléphone ; tests `StageControl` 29 passés ; captures vues par la lane.
+2. **Nom de l'option : CORRIGÉ côté écran** (2568866afb) : la fiche écrit « Puissance 7,87 kWc », sans « sans batterie » /
+   « avec batterie », tant que le serveur ne donne pas l'option. Le serveur a corrigé le chiffre (54f2e9d1f1 : option
+   acceptée). **Demande au SERVEUR** : servir `conception.devis.option` (`sans_batterie` | `avec_batterie` | null), l'option
+   dont les lignes composent `kwc` (`ventes/selectors_calepinage.py::_devis_servi`) ; je le lis alors dans
+   `ChiffresDossier.jsx` pour réécrire le nom.
+3. **L5F-210 : PAS FINIE.** La liste des canaux du journal vient de `useCanaux` (3d00d74cd6) et un canal ajouté y apparaît,
+   mais DÉSACTIVÉ : le serveur le refuse à l'écriture (400, revérifié sur la pile). **Demande au SERVEUR** :
+   « `PointContact.canal` (`apps/crm/models_satellites.py` ~142) accepte toute clé `crm.Canal` non archivée de la société :
+   retirer `choices`, valider dans `PointContactSerializer`, servir `canal_libelle` depuis le canal géré. » Je retire alors
+   la désactivation.
+4. **L5F-211 : CORRIGÉ** (1069c32044) : `relances/PanneauScriptAppel.jsx` et `relances/visiteGuidance.js` importent
+   `SEGMENTS_PRO` ; tests `relances` 819 passés.
+5. **L5F-244 au téléphone : SOUS LE SEUIL, avec un écart aux couleurs de la maquette À JUGER** (4a74e40bc5). Clair, écran
+   entier, SANS masque pour « Appeler » : 2,73 % → 2,43 % (fil ouvert : 2,61 → 2,29) pour un seuil de 2,47 %. « Appeler »
+   pèse à lui seul environ 2,2 points. Pour passer dessous, au téléphone seulement : la note épinglée s'écrit à l'encre
+   (fond et filet ambre gardés), le surtitre « PROCHAINE ACTION » passe de l'or au blanc, liseré fin sur « Appeler » (place
+   et taille inchangées). Ces deux premiers points s'écartent de la maquette : si tu préfères la maquette à la mesure, un
+   seul bloc de `107-fiche-telephone.css` (l. ~105-116) est à retirer. Sombre : panneau du suivi et « Appeler » masqués
+   (0,41 / 0,15 %) ; panneau seul masqué : 2,59 / 2,34 %.
+6. **Rouges Playwright** :
+   - `leads-density.spec.js:206` kanban (1440 et téléphone) : **PAS À MOI, rouge aussi sur la branche de la liste seule
+     (749ab398bb)**. Cause : sur une base de 1646 leads, à la fin de la lecture un lead en retard monte en tête
+     (`KanbanView.jsx:154-156, 388`), l'ancien premier sort des cartes montées (`551-554`) et le test mesure un nœud
+     détaché (hauteur 0) ; la première place, elle, reste à 267 / 307 px. **Demande à la LISTE**, `e2e/leads-density.spec.js:212-219` :
+     simuler toujours `count = results.length + 1`, `next = 'page=2'` et une page 2 vide (essayé sur une copie : 5 passés).
+   - APX8 (`leads-density:749`) : passe rejoué seul (charge).
+   - `leads.spec.js` E7 (changement d'étape en liste) : instable sur trois passages dans une lane, non comparé à la base.
+Aussi : `W/ApercuFil.jsx` passe par `nombresIsoles` (b25aae53a4) ; tests « 2 sur 3 » et réponse absente de L5F-269 ajoutés
+(1390dd750e). L5F-234 : livrée par le moteur (da71e2b1d5), non rejouée par moi.
+
+### Message précédent (02/01, 06:05 UTC) — contrôles de 281d1fc293
+
+**Contrôles joués sur 281d1fc293** (liste 749ab398bb, moteur acb7bef99c, serveur 4fa448310c, main 3ce938e915) :
+- `npx vitest run` entier : **1276 fichiers, 20 742 passés, 0 échec** ; `npm run lint` 0 ; `node --test` 4675 passés,
+  0 échec ; build 0.
+- Playwright (6 specs, un navigateur) : **98 passés, 3 rouges, 2 sautés**. `fiche-forme` entier vert. APX8
+  (`leads-density:749`) passe rejoué seul (1440 et 1366). **Restent rouges, rejoués seuls, fichiers de la LISTE** :
+  `e2e/leads-density.spec.js:206` « lecture en cours … kanban … rien ne bouge à la fin », à 1440 et au téléphone
+  (la variante « liste » passe). LB33 passe cette fois.
+- Gardes jouées une par une, toutes vertes (rc 0) : `check_liste_page1`, `check_fetchallpages_taille_page`,
+  `check_frontend_query_params`, `check_api_shapes`, `check_routes_appelees`, `check_frontend_errors`,
+  `check_test_determinism`, `check_tests_source_regex`, `check_garde_contact`, `check_palier_seul`,
+  `check_ancres_taches`, `check_test_placement`, `check_forme_code`, `check_duplicats_litteraux`,
+  `check_money_monodevise`, empreintes CODEMAP, `check_openapi_schema`.
+- **Non joué ici** : `python scripts/ci_guards.py stage-names` en un passage (`check_stages.py` ne finit pas sur cette
+  machine ; ADEP21 et QAH11 exigent `pwsh`) ; la suite serveur CRM ; le comptage des requêtes à l'ouverture après fusion.
+
+**Refusion** : conflit résolu dans `features/crm/RaisonFroidDialog.jsx` (raisons proposées de la liste + refus immédiat
+d'un lead signé). Le moteur a livré L5F-245, 218 et 269 ; la liste a livré Signé → Froid et retiré son fichier de test
+non déclaré.
+
+**Restes connus, non corrigés, à juger à l'essai 4** : L5F-210 et L5F-234 (demandes au serveur plus bas) ; texte du
+journal WhatsApp (serveur) ; deux « (s) » de `PlanActiviteDialog.jsx` tenus par un test de la liste ; à 390 le panneau
+« Prochaine action » d'un lead signé grandit encore (310 → 346) ; reste de D5 dans l'infobulle (moteur) ; L5F-213.
+
+**Suite précédente, sur 2a86087df1 (avant cette refusion)** : vitest 20 710 passés, 15 rouges : 14 du générateur de
+devis (CORRIGÉS en ee53535f2f : le titre accordé des pièces jointes, composant partagé, changeait 13 instantanés et une
+attente) et `LeadsPage.gestes` Signé → Froid (la liste l'a livré depuis). Lint 0, `node --test` 4672 / 0, build 0.
+Playwright 92 passés, 8 rouges : 4 de `fiche-forme` CORRIGÉS en ff33deaff5 (`fiche-forme` entier ensuite : 70 passés,
+1 sauté) ; APX8 passe rejoué seul ; restent LB33 et `leads-density:206` kanban (1440 et téléphone), fichiers de la liste.
+Gardes : toutes vertes sauf `check_frontend_errors` (`crmSlice.js`) et `check_test_placement` (`EtatVideVueLeads`),
+tous deux hors de mes fichiers ; à relire sur la nouvelle tête.
+
+**Deux mesures de `fiche-forme` changées, à juger à l'essai** :
+- part de couleurs vives EN SOMBRE : le panneau « Prochaine action » est masqué pour la mesure. Depuis la fusion du suivi
+  (`46-suivi.css` : en sombre `--panneau-nuit: var(--accent)`), ce panneau partagé est plus clair (9,8 à 28,6 % de
+  l'écran compté « vif ») ; sa teinte n'est plus décidée par la fiche et la maquette n'a pas de version sombre. Hors
+  panneau : 0,39 à 0,55 %.
+- cibles de 44 px à 390 : les liens « Paramètres » et « Produits » ne s'affichent au téléphone que dans l'onglet Devis,
+  qui dit d'abord les champs manquants du lead d'essai : ils ne sont mesurés en e2e qu'à 1024 tactile.
+
+**Bloc du haut à 1440 sur un lead signé : CORRIGÉ** (dd4ec0ea5d) : la hauteur du panneau « Prochaine action » est
+réservée dès 1024 px (220 → 264 devient 264 ; 220 → 294 devient 294 pour un lead opposé ; e2e rouge puis vert). Limites :
+à 390 il grandit encore (310 → 346) ; le cas 294 px n'a pas de test ; lead signé sans étape non mesuré.
+
+### Message précédent (02/01, 04:30 UTC)
 
 **Tête 47eadd1b17** : verdict n° 2 traité (lanes A à D fusionnées, détail plus bas), moteur e7f81a269b, serveur
 f96652444c, main e9e648d01f refusionnés. D4 (case « Ne plus contacter » avec confirmation et « Annuler ») y est DÉJÀ

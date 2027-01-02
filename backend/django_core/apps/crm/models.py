@@ -1859,7 +1859,7 @@ class Lead(LeadPompageMixin, LeadPuissanceMaxMixin, VerrouOptimisteMixin, Recher
         ]
 
     def __str__(self):
-        return f"{self.nom} {self.prenom or ''} [{self.stage}]".strip()
+        return f"{self.nom} {self.prenom or ''} [{self.get_stage_display()}]".strip()
 
     # ── CAD-K ── CAD119 ─────────────────────────────────────────────────
     @property

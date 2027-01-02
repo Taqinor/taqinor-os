@@ -632,9 +632,11 @@ def _notifier_responsable_retour_visite(lead, acteur, etape=None):
     try:
         from apps.notifications.services import notify
 
+        from .serializers_communs import nom_affichable_lead
+
         return notify(
             destinataire, 'visite_retour_terrain',
-            f'Retour de visite — {lead}',
+            f'Retour de visite — {nom_affichable_lead(lead)}',
             body=phrase_notification_retour_visite(etape),
             link=f'/crm/leads/{lead.pk}', company=lead.company)
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)

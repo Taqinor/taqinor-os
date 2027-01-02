@@ -209,6 +209,17 @@ export function isSortieSigne(current, target) {
   return current === CONVERSION_STAGE && target !== CONVERSION_STAGE
 }
 
+// Demande du suivi (01/01/2027) — une fiche signée ne passe pas au Froid : le
+// serveur refuse (409). La liste et la carte ne la proposent donc pas (option
+// grisée, qui dit pourquoi), et un dépôt sur « Froid » dit quoi faire sans rien
+// envoyer. `REFUS_FROID_SIGNE` : la phrase du serveur (`fiche_funnel.py`).
+export const isFroidRefuse = (current, target) => (
+  current === CONVERSION_STAGE && target === COLD_STAGE)
+export const REFUS_FROID_SIGNE = 'Cette fiche est signée : elle ne passe pas au Froid. '
+  + "Revenez d'abord sur la signature en choisissant une autre étape."
+export const libelleEtapeProposee = (current, target) => (
+  isFroidRefuse(current, target) ? `${STAGE_LABELS[target]} (pas sur une fiche signée)` : STAGE_LABELS[target] ?? target)
+
 // Référence du devis ACCEPTÉ d'un lead (lignes `lead.devis` du serializer),
 // ou null — pour nommer le devis dans la question ci-dessus.
 export const devisAccepteReference = (lead) => (

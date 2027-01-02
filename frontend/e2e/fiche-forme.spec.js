@@ -849,7 +849,8 @@ for (const taille of TAILLES) {
 
 // L5F-244 — la couleur garde un sens, et la zone de note se voit.
 // « Vive » : pixel à saturation ET valeur d'au moins 0,4 (modèle TSV), sur la fiche sans la barre de
-// l'application. Seuil : les 2,23 % relevés sur la maquette approuvée.
+// l'application. Seuils : ce qui a été relevé sur la maquette approuvée, 2,23 % à l'ordinateur et
+// 2,47 % au téléphone (écran entier, bouton or « Appeler » compris).
 async function partVive(page, style) {
   const haut = (await boite(page.locator('.lw-page'))).y
   const { width, height } = page.viewportSize()
@@ -908,13 +909,32 @@ for (const taille of TAILLES) {
 
     for (const theme of ['clair', 'sombre']) {
       test(`${theme} : pas plus de couleurs vives que la maquette, la zone de note à 3:1`, async ({ page }) => {
+        const telephone = taille.width < 768
+        // En sombre, le panneau « Prochaine action » est le composant partagé du suivi : sa teinte (l'accent du
+        // thème, L5S-181) n'est pas décidée par la fiche et la maquette n'a pas de version sombre ; il est
+        // masqué, et le bouton or du téléphone avec lui. En clair rien n'est masqué.
+        const style = theme === 'sombre'
+          ? `.lw-action${telephone ? ', .lw-pouce--appeler' : ''} { visibility: hidden !important; }`
+          : undefined
+        const seuil = telephone && theme === 'clair' ? 2.47 : 2.23
+        const juger = async (etat) => {
+          const part = await partVive(page, style)
+          console.log(`[L5F-244] ${taille.width} ${theme} ${etat} : ${part.toFixed(2)} % de couleurs vives`)
+          expect(part, etat).toBeLessThanOrEqual(seuil)
+        }
+        if (telephone) {
+          // L'écran d'arrivée, celui que dessine la maquette : le fil replié.
+          await page.goto(`/crm/leads/${leadId}`)
+          await expect(page.locator(`${CORPS} .lw-fil__epingle`)).toBeVisible()
+          await expect(page.locator(`${CORPS} .lw-action .cs-action__surtitre`)).toBeVisible()
+          await expect(page.locator(`${CORPS} .lw-action [aria-busy="true"]`)).toHaveCount(0)
+          await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
+          if (theme === 'sombre') await page.evaluate(() => document.documentElement.classList.add('dark'))
+          await juger('à l’arrivée')
+        }
         await ouvrirFiche(page)
         if (theme === 'sombre') await page.evaluate(() => document.documentElement.classList.add('dark'))
-        // Au téléphone, le seul bouton or « Appeler » pèse à lui seul plus de 2 % de l'écran (la maquette
-        // le porte aussi) : il est masqué, le reste se juge au même seuil.
-        const part = await partVive(page, taille.width < 768 ? '.lw-pouce--appeler { visibility: hidden !important; }' : undefined)
-        console.log(`[L5F-244] ${taille.width} ${theme} : ${part.toFixed(2)} % de couleurs vives`)
-        expect(part).toBeLessThanOrEqual(2.23)
+        await juger('fil ouvert')
         const zone = page.locator(`${CORPS} .chatter-note-box`).locator('visible=true').first()
         const contour = await contrasteContour(zone)
         console.log(`[L5F-244] ${taille.width} ${theme} : contour de la note ${contour}:1`)
@@ -1072,9 +1092,77 @@ test.describe('les groupes ouverts au toucher', () => {
       // L5F-242 : champs et liens des groupes ouverts compris.
       test('tous groupes ouverts, aucune cible sous 44 px', async ({ page }) => {
         await toutOuvrir(page, proId)
-        await expect(page.locator(`${CORPS} .lw-chiffres-refus a`).first()).toBeAttached()
+        // Le renvoi de l'administrateur vers les réglages est dit une fois. Au téléphone il vit dans l'onglet
+        // Devis, qui dit d'abord les champs manquants de ce lead : ses liens ne se mesurent ici qu'à 1024.
+        if (taille.width >= 768) await expect(page.locator(`${CORPS} .lw-chiffres-refus a`).first()).toBeAttached()
         expect(await ciblesBasses(page)).toEqual([])
       })
     })
   }
 })
+
+// Les étapes de suivi se lisent après la fiche : le haut d'un lead signé a déjà leur hauteur.
+test.describe('le haut d’un lead signé à 1440×900', () => {
+  test.use({ viewport: BUREAUX[0] })
+
+  test('ne change pas de hauteur après le premier affichage', async ({ page }) => {
+    const api = page.request
+    const lead = await lireJson(await api.post(`${API_DJANGO}/crm/leads/`, {
+      data: { nom: uniq('Signé E2E'), telephone: telephoneMobileUnique(), ville: 'Casablanca' },
+    }), 'création du lead')
+    const devis = await lireJson(await api.post(`${API_DJANGO}/ventes/devis/`, {
+      data: { lead: lead.id, taux_tva: '20.00' },
+    }), 'création du devis')
+    await lireJson(await api.post(`${API_DJANGO}/ventes/devis/${devis.id}/accepter/`, {
+      data: { nom: 'Client E2E' },
+    }), 'acceptation du devis')
+    // La réponse est la vraie, seulement retenue : elle part quand la mesure a commencé.
+    let liberer
+    const mesureCommencee = new Promise((fin) => { liberer = fin })
+    await page.route(/\/crm\/relance-etapes\/\?/, async (route) => {
+      await mesureCommencee
+      await route.continue()
+    })
+    await page.goto(`/crm/leads/${lead.id}`)
+    await expect(page.locator(`${CORPS} .lw-haut .cs-action`)).toBeVisible()
+    await page.evaluate((corps) => {
+      const mesure = { vues: new Set(), images: 0 }
+      window.__mesureHaut = mesure
+      const relever = () => {
+        mesure.vues.add(Math.round(document.querySelector(`${corps} .lw-haut`).getBoundingClientRect().height))
+        mesure.images += 1
+        requestAnimationFrame(relever)
+      }
+      relever()
+    }, CORPS)
+    const images = () => page.evaluate(() => window.__mesureHaut.images)
+    liberer()
+    await expect(page.locator(`${CORPS} .lw-haut h2.cs-action__titre`)).toBeVisible()
+    const aLArrivee = await images()
+    await expect.poll(images).toBeGreaterThan(aLArrivee + 60)
+    expect(await page.evaluate(() => [...window.__mesureHaut.vues])).toHaveLength(1)
+  })
+})
+
+// L5F-241 — la barre du pouce a quatre boutons : elle tient dans l'écran, sans texte coupé, à 390 comme à 358.
+for (const largeur of [390, 358]) {
+  test.describe(`la barre du pouce à ${largeur} de large`, () => {
+    test.use({ viewport: { width: largeur, height: 844 } })
+
+    test('quatre boutons de 52 px dans l’écran, aucun texte coupé', async ({ page }) => {
+      await ouvrirFiche(page)
+      const boutons = page.locator('.lw-thumbbar-btn')
+      await expect(boutons).toHaveCount(4)
+      const mesures = await boutons.evaluateAll((els) => els.map((el) => {
+        const r = el.getBoundingClientRect()
+        return { gauche: r.left, droite: r.right, haut: r.height, coupe: el.scrollWidth > el.clientWidth + 1 }
+      }))
+      for (const m of mesures) {
+        expect(m.gauche).toBeGreaterThanOrEqual(8)
+        expect(m.droite).toBeLessThanOrEqual(largeur - 8)
+        expect(m.haut).toBeGreaterThanOrEqual(52)
+        expect(m.coupe).toBe(false)
+      }
+    })
+  })
+}

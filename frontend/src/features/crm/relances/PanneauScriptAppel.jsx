@@ -43,7 +43,7 @@ import {
   CONSIGNE_CRENEAU, RAMADAN_PAS_DE_SOIR, JOUR_NON_APPELABLE,
   NON_COMPTE_TITRE, NON_COMPTE_FUTURES_CHARGES, NON_COMPTE_TRANCHE_ONEE,
   VISITE_POINT_EAU_TITRE, VISITE_POINT_EAU_CONSIGNE,
-  VISITE_PRO_TITRE, VISITE_PRO_CONSIGNE,
+  VISITE_PRO_TITRE, VISITE_PRO_CONSIGNE, SEGMENTS_PRO,
 } from './appelGuidance'
 import { refusConflit } from '../../../lib/apiError'
 import BasculeReplie from './BasculeReplie'
@@ -164,7 +164,7 @@ export default function PanneauScriptAppel({
   const [messageVisitePro, setMessageVisitePro] = useState(false)
   useEffect(() => {
     let active = true
-    if (!actif || !leadId || !['industriel', 'commercial'].includes(segmentPanneau)
+    if (!actif || !leadId || !SEGMENTS_PRO.includes(segmentPanneau)
         || typeof crmApi.getLead !== 'function') {
       queueMicrotask(() => { if (active) setVisitePro(null) })
       return () => { active = false }

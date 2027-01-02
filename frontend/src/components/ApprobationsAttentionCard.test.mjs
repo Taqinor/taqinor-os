@@ -13,6 +13,8 @@ const SRC = readFileSync(join(HERE, 'ApprobationsAttentionCard.jsx'), 'utf8')
 const DASHBOARD_SRC = readFileSync(join(HERE, '..', 'pages', 'Dashboard.jsx'), 'utf8')
 const SIDEBAR_SRC = readFileSync(join(HERE, 'layout', 'Sidebar.jsx'), 'utf8')
 const BELL_SRC = readFileSync(join(HERE, 'layout', 'NotificationBell.jsx'), 'utf8')
+const ECHEANCES_SRC = readFileSync(join(HERE, 'layout', 'EcheancesCloche.jsx'), 'utf8')
+const APPROBATIONS_SRC = readFileSync(join(HERE, 'layout', 'ApprobationsCloche.jsx'), 'utf8')
 const HOOK_SRC = readFileSync(join(HERE, '..', 'hooks', 'useApprobationsCount.js'), 'utf8')
 
 test('la carte réutilise le hook partagé useApprobationsCount (une seule source de vérité)', () => {
@@ -56,8 +58,12 @@ test('Sidebar : badge numérique sur l’item /approbations, masqué à 0/erreur
 
 test('NotificationBell : rangée « N approbations » en tête des groupes, cliquable vers /approbations', () => {
   assert.match(BELL_SRC, /import { useApprobationsCount } from '\.\.\/\.\.\/hooks\/useApprobationsCount'/)
-  assert.match(BELL_SRC, /showApprobationsRow && \(/)
-  assert.match(BELL_SRC, /goto\('\/approbations'\)/)
+  // NT-21 : la rangée vit dans ApprobationsCloche, montée par EcheancesCloche.
+  assert.match(BELL_SRC, /const approbations = showApprobationsRow \? approbationsTotal : 0/)
+  assert.match(BELL_SRC, /<EcheancesCloche [^>]*approbations=\{approbations\}[\s\S]*?onOuvrir=\{goto\}/)
+  assert.match(ECHEANCES_SRC, /approbations > 0 && [\s\S]*?<ApprobationsCloche total=\{approbations\}[^>]*onOuvrir=\{onOuvrir\}/)
+  assert.ok(ECHEANCES_SRC.indexOf('<ApprobationsCloche') < ECHEANCES_SRC.indexOf('.map('), 'en tête des groupes')
+  assert.match(APPROBATIONS_SRC, /onOuvrir\('\/approbations'\)/)
 })
 
 test('hook partagé : total dérivé de items.length, jamais un total inventé en erreur/chargement', () => {

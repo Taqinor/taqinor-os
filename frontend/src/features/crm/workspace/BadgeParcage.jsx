@@ -24,12 +24,12 @@ const RAISONS = {
 // Une date seule, sans fuseau : jamais décalée d'un jour par un `new Date()`.
 const jourFr = (iso) => iso.split('-').reverse().join('/')
 
-export default function BadgeParcage({ lead }) {
+export default function BadgeParcage({ lead, archive = 'Archive' }) {
   const etat = lead?.parc_etat
   if (!etat) return null
   const libelle = etat === 'standby'
     ? (lead.parc_jusqu_au ? `En attente jusqu'au ${jourFr(lead.parc_jusqu_au)}` : 'En attente')
-    : { nurture: 'Nurture', archive: 'Archive' }[etat] ?? etat
+    : { nurture: 'Nurture', archive }[etat] ?? etat
   const raison = RAISONS[lead.parc_raison]
   return (
     <Badge tone="neutral" data-testid="badge-parcage" title={raison}>{libelle}</Badge>

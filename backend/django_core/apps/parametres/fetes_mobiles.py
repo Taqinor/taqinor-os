@@ -237,16 +237,19 @@ def enregistrer_fetes_mobiles(company, annee: int, dates: dict,
                     new=valeur.isoformat())
             resultats.append(obj)
             if cle in FETES_DEUX_JOURS:
-                _poser_deuxieme_jour(company, libelle, ancienne, valeur)
+                _poser_deuxieme_jour(
+                    company, cle, libelle, ancienne, valeur, user)
     return resultats
 
 
-def _poser_deuxieme_jour(company, libelle, ancienne, valeur):
+def _poser_deuxieme_jour(company, cle, libelle, ancienne, valeur, user=None):
     """APAR36 — le lendemain d'un Aïd est chômé : « <fête> (2e jour) » posé
-    (ou déplacé) au lendemain de la date saisie, comme le seeder."""
+    (ou déplacé) au lendemain de la date saisie, comme le seeder. TP-07 : tracé comme la fête elle-même."""
     from django.db.models import Q
 
     from apps.notifications.models import Holiday
+
+    from .models import SettingsAuditLog
 
     nom = libelle + SUFFIXE_DEUXIEME_JOUR
     lendemain = valeur + datetime.timedelta(days=1)
@@ -256,12 +259,18 @@ def _poser_deuxieme_jour(company, libelle, ancienne, valeur):
     existante = Holiday.objects.select_for_update().filter(
         jours, company=company, nom=nom,
         recurrent_annuel=False).order_by('pk').first()
+    avant = existante.date if existante is not None else None
     if existante is None:
         Holiday.objects.create(
             company=company, nom=nom, date=lendemain, recurrent_annuel=False)
     elif existante.date != lendemain:
         existante.date = lendemain
         existante.save(update_fields=['date'])
+    if avant != lendemain:
+        SettingsAuditLog.log_change(
+            company=company, user=user, section='fetes_mobiles',
+            field=f'{cle}.jour2', field_label=f'{nom} {lendemain.year}',
+            old=avant.isoformat() if avant else '', new=lendemain.isoformat())
 
 
 def fetes_mobiles_saisies(company, annee: int) -> dict:

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
@@ -25,6 +25,7 @@ vi.mock('../../features/crm/store/crmSlice', async (importOriginal) => {
 vi.mock('../../api/crmApi', () => ({
   default: {
     // NTCRM15 — filtre dédié comptes dormants (appel paresseux, jamais au montage).
+    getClient: vi.fn((id) => Promise.resolve({ data: { id: Number(id), nom: 'Client hors page', type_client: 'particulier' } })),
     getComptesDormants: vi.fn(() => Promise.resolve({
       data: { seuil: 90, count: 1, results: [{ id: 1 }] },
     })),
@@ -161,5 +162,26 @@ describe('ClientList — « Devis » et « Depuis » ne passent pas sous la colo
     const email = container.querySelector('a[href^="mailto:"]')
     expect(email).toHaveClass('truncate')
     expect(email).toHaveAttribute('title', 'adresse.tres.longue@exemple.invalid')
+  })
+})
+
+describe('ClientList — lien direct vers une fiche (NT-08)', () => {
+  it('ouvre le client de ?id= même absent de la liste chargée', async () => {
+    const store = configureStore({
+      reducer: {
+        crm: (state = { clients: [entrepriseSansIce], loading: true, error: null }, action) => (
+          action.type === 'lu' ? { ...state, loading: false } : state),
+        auth: (state = { role: 'admin', permissions: [], role_nom: 'Admin' }) => state,
+      },
+    })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/crm?id=77']}>
+          <ThemeProvider><ClientList /></ThemeProvider>
+        </MemoryRouter>
+      </Provider>,
+    )
+    act(() => { store.dispatch({ type: 'lu' }) })
+    expect((await screen.findAllByText(/Client hors page/)).length).toBeGreaterThan(0)
   })
 })

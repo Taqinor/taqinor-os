@@ -19,7 +19,9 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 from apps.crm.models import Client, Lead
-from apps.crm.leads_doublons import find_duplicate_clusters, normalize_name, normalize_phone
+from apps.crm.leads_doublons import (
+    cluster_match_keys, find_duplicate_clusters, normalize_name, normalize_phone,
+)
 from apps.ventes.models import Devis
 
 User = get_user_model()
@@ -75,6 +77,42 @@ class TestClusters(TestCase):
                                 email='foo@example.com ')
         clusters, _ = find_duplicate_clusters(self.company)
         self.assertEqual({le.id for le in clusters[0]}, {a.id, b.id})
+
+    def test_whatsapp_clusters(self):
+        """Le numéro de l'un est le WhatsApp de l'autre : même personne,
+        comme au contrôle avant création. Ses deux numéros identiques ne font
+        pas d'une fiche son propre doublon."""
+        a = Lead.objects.create(company=self.company, nom='Xa',
+                                telephone='0612345678', whatsapp='0612345678')
+        b = Lead.objects.create(company=self.company, nom='Yb',
+                                telephone='0522000001',
+                                whatsapp='+212 612 34 56 78')
+        Lead.objects.create(company=self.company, nom='Zc',
+                            telephone='0699999999', whatsapp='0699999999')
+        clusters, _ = find_duplicate_clusters(self.company)
+        self.assertEqual([{le.id for le in g} for g in clusters],
+                         [{a.id, b.id}])
+        self.assertEqual(cluster_match_keys(clusters[0]), ['telephone'])
+        self.assertEqual(cluster_match_keys([a]), [])
+
+    def test_les_trois_cas_sont_trouves_ensemble(self):
+        """Téléphone, e-mail et nom, écrits autrement : trois groupes."""
+        cas = {
+            'telephone': ({'nom': 'Aa', 'telephone': '0612 34 56 78'},
+                          {'nom': 'Bb', 'telephone': '00212612345678'}),
+            'email': ({'nom': 'Cc', 'email': 'Essai@Example.invalid'},
+                      {'nom': 'Dd', 'email': ' essai@example.invalid'}),
+            'nom': ({'nom': 'Exemplé', 'prenom': 'Témoin'},
+                    {'nom': 'temoin', 'prenom': 'EXEMPLE'}),
+        }
+        attendus = {
+            cle: {Lead.objects.create(company=self.company, **champs).id
+                  for champs in paire} for cle, paire in cas.items()}
+        clusters, _ = find_duplicate_clusters(self.company)
+        self.assertEqual(len(clusters), 3)
+        self.assertEqual(
+            {cluster_match_keys(g)[0]: {le.id for le in g} for g in clusters},
+            attendus)
 
     def test_name_clusters(self):
         a = Lead.objects.create(company=self.company, nom='Belkacem',

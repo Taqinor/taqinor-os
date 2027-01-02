@@ -157,6 +157,50 @@ class C_LeKwcStockeEstCeluiDUneOption(_Base):
         # L'option AVEC porte 16 panneaux × 710 W = 11,36 kWc.
         self.assertEqual(kwc, round(16 * 710 / 1000, 2))
 
+    def test_le_kwc_servi_au_crm_est_celui_de_l_option_acceptee(self):
+        """Accepté « sans » : 12 panneaux ; accepté « avec » : 16. Non accepté,
+        l'option mise en avant. Le kWc du document ne bouge jamais."""
+        from apps.crm.models import Lead
+        from apps.ventes.domain.scenario import puissance_kwc_du_devis
+        from apps.ventes.selectors import conception_pour_lead
+        lead = Lead.objects.create(company=self.company, nom='Deux options')
+        devis = self._devis(LIGNES_VARIANTES,
+                            etude_params=dict(DEUX_OPTIONS), variantes=True)
+        devis.lead = lead
+        document = build_quote_data(devis, {'pdf_mode': 'full'})['puissance_kwc']
+        for statut, option, panneaux in (
+                ('envoye', '', 16), ('accepte', 'sans_batterie', 12),
+                ('accepte', 'avec_batterie', 16)):
+            with self.subTest(statut=statut, option=option):
+                devis.statut, devis.option_acceptee = statut, option
+                devis.save(update_fields=['lead', 'statut', 'option_acceptee'])
+                servi = conception_pour_lead(lead, self.company)['devis']
+                self.assertEqual(
+                    (servi['id'], servi['kwc']),
+                    (devis.pk, round(panneaux * 710 / 1000, 2)))
+                self.assertEqual(puissance_kwc_du_devis(devis),
+                                 round(16 * 710 / 1000, 2))
+                self.assertEqual(
+                    build_quote_data(devis, {'pdf_mode': 'full'})['puissance_kwc'],
+                    document)
+
+    def test_le_devis_servi_suit_la_regle_unique_du_devis_retenu(self):
+        """L5F-284 — ni refusé ni remplacé, même plus récents."""
+        from apps.crm.models import Lead
+        from apps.ventes.models import Devis
+        from apps.ventes.selectors import conception_pour_lead
+        lead = Lead.objects.create(company=self.company, nom='Un seul retenu')
+        garde, refuse, remplace = (
+            self._devis(LIGNES_VARIANTES[:1]) for _ in range(3))
+        Devis.objects.filter(pk=garde.pk).update(lead=lead, statut='envoye')
+        Devis.objects.filter(pk=refuse.pk).update(lead=lead, statut='refuse')
+        Devis.objects.filter(pk=remplace.pk).update(
+            lead=lead, statut='envoye', is_active=False)
+        self.assertEqual(
+            conception_pour_lead(lead, self.company)['devis']['id'], garde.pk)
+        Devis.objects.filter(pk=garde.pk).update(statut='refuse')
+        self.assertIsNone(conception_pour_lead(lead, self.company)['devis'])
+
 
 class NonRegressionMonoOptionNonRemise(_Base):
     """Un devis mono-option non remisé est inchangé sur les trois axes."""

@@ -3,8 +3,8 @@
 Deux listes tenues à la main : ``Lead.ParcRaison``
 (``backend/django_core/apps/crm/models.py``) et ``RAISONS_FROID``
 (``frontend/src/features/crm/raisonsFroid.js``). La garde rougit au premier
-écart : libellé différent, ou code présent d'un seul côté. Une seule exception,
-nommée dans ``SERVEUR_SEUL``.
+écart : libellé différent, ou code présent d'un seul côté, sauf ceux nommés dans
+``SERVEUR_SEUL`` et ``INTERNES``.
 
 Stdlib pure, sans Django : le modèle est lu par ``ast``, l'écran comme un
 texte. Une entrée que la lecture ne sait pas lire est un échec, jamais sautée.
@@ -25,6 +25,10 @@ ECRAN = 'frontend/src/features/crm/raisonsFroid.js'
 #: Codes que l'écran ne propose pas, à dessein : ``plus_tard_date`` exige une
 #: date et ne range pas la fiche au Froid.
 SERVEUR_SEUL = ('plus_tard_date',)
+
+#: Motifs internes (archivage Odoo, liste froide, essais) : le moteur les pose,
+#: l'écran peut ne pas les proposer. S'il les porte, le libellé reste le même.
+INTERNES = ('archive_odoo', 'liste_froide_sans_reponse', 'test')
 
 _TEXTE = r"""(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")"""
 _PAIRE = re.compile(rf'\[\s*({_TEXTE})\s*,\s*({_TEXTE})\s*,?\s*\]\s*(?:,|$)')
@@ -88,7 +92,7 @@ def ecarts(serveur, ecran):
     messages = []
     for code in sorted(set(serveur) | set(ecran)):
         if code not in ecran:
-            if code not in SERVEUR_SEUL:
+            if code not in SERVEUR_SEUL + INTERNES:
                 messages.append(f'« {code} » : côté serveur seulement.')
         elif code not in serveur:
             messages.append(f'« {code} » : côté écran seulement.')

@@ -73,7 +73,8 @@ describe('ChiffresDossier — sources', () => {
     for (const lecture of [conception, null]) {
       lire(lecture, lecture ? 'charge' : 'attente')
       render(<ChiffresDossier state={etat(signe)} />)
-      expect(norm(chiffre('puissance').textContent)).toBe(norm(`Puissance, sans batterie${formatKwc(7.87)}`))
+      // La fiche ne sert pas l'option comptée dans ce kWc : le devis accepté « sans batterie » ne la nomme pas.
+      expect(norm(chiffre('puissance').textContent)).toBe(norm(`Puissance${formatKwc(7.87)}`))
       cleanup()
     }
     render(<ResumeDevis server={{ id: 7, ...signe }} />)

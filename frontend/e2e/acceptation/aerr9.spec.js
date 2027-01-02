@@ -84,7 +84,7 @@ etape('PF12.3-AERR174', ['AERR174'], async ({ page, suivi, testInfo }) => {
 sortie(DocumentVersion.objects.filter(document_id=${doc.id}).count())`), 'Given : un document à deux versions').toBe(2)
   for (const [nomRole, prefixe] of [['Viewer', 'aerr174vi'], ['Directeur', 'aerr174di']]) {
     const s = await ecran(page, suivi, testInfo, await compteDuRole(nomRole, prefixe), { par: 'api' })
-    const liste = s.p.getByRole('button', { name: `Aperçu de ${doc.nom}` })
+    const liste = s.p.getByRole('table', { name: 'Documents du dossier' }).getByRole('button', { name: doc.nom, exact: true })
     for (const [passe, espace] of [['', false], ['relu après rechargement : ', false], ['Échap espacés : ', true]]) {
       if (passe.startsWith('relu')) await s.p.reload(); else await s.p.goto('/ged')
       const choix = s.p.getByRole('combobox', { name: 'Choisir le cabinet' })

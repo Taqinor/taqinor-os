@@ -76,12 +76,15 @@ class PortailPaiementTests(TestCase):
         self.assertEqual(res.status_code, 200, res.data)
         self.assertEqual(res.data['montant'], '31023.50')
         self.assertFalse(res.data['paiement_en_ligne_actif'])
-        # Persistance : l'intention relue porte l'exigible ; la créance
-        # (`montant_du`) est inchangée.
+        self.assertEqual(Facture.objects.get(pk=facture.pk).montant_du, TTC)
+        # Persistance (paiement en ligne actif seulement, PT-26) : l'intention
+        # relue porte l'exigible ; la créance (`montant_du`) est inchangée.
+        with self.settings(CMI_ENABLED=True, CMI_MERCHANT_KEY='cle'):
+            res = self._payer(facture)
         paiement = PaiementFacturePortail.objects.get(pk=res.data['paiement_id'])
         self.assertEqual(paiement.montant, Decimal('31023.50'))
         self.assertEqual(paiement.methode,
-                         PaiementFacturePortail.Methode.VIREMENT)
+                         PaiementFacturePortail.Methode.CARTE)
         self.assertEqual(Facture.objects.get(pk=facture.pk).montant_du, TTC)
 
     def test_facture_a_retenue_seule_non_payable(self):

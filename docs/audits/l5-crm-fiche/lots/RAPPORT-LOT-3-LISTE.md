@@ -1,5 +1,46 @@
 # Lot 3 de la liste des leads — rapport de la session « écran »
 
+## Message à l'orchestrateur (02/01/2027)
+
+**PR liste-serveur prête : 183bcb486c** (code jugé ; la tête de la branche y ajoute seulement ce rapport). Deux gardes restent rouges sur ce poste, aucune à cause de ce lot : voir « Contrôles ».
+
+**Dans la branche** : `main` fc02e14ae5 et `l5-crm-fiche/lot-3-serveur` à 4fa448310c. `main` a avancé depuis (ef56b63f1e, deux fichiers de `core`) : sans conflit, non fusionné.
+
+À décider ou à savoir :
+
+1. **La fiche est dedans, et ne peut pas en sortir par fusion.** La branche du serveur que tu m'as fait fusionner contient `l5-crm-fiche/fiche` jusqu'à 2a2ef56226, et ma tête f1fef96ecc contenait déjà le moteur jusqu'à e0b78ed555. La PR livre donc la nouvelle fiche dans cet état. En plus, un seul commit de la fiche est pris : 9d9cf35b98 (recopié en dae29c5a87), sans lequel `check_fetchallpages_taille_page` est rouge. Les autres gardes que tu cites sont vertes, et `ChiffresDossier.test` passe.
+2. **Un commit serveur de plus que prévu** : 45db48e221 (doublons en lot, chantier annulé). Je l'ai pris avant de lire dans `RAPPORT-LOT-3-SERVEUR.md` que cette suite part avec la fiche. Il est poussé ; l'enlever demanderait un `revert` qui le ferait disparaître aussi de la PR de la fiche. La suite du serveur (jusqu'à d61d122ddf) n'y est pas.
+3. **Conflits avec la PR 1832, résolus ici** : la nouvelle fiche garde ses fichiers et reçoit ce que `main` venait d'ajouter : « Pièces » dans la barre du téléphone, le volet `VoletPieces`, la citation « @ ». La barre a donc quatre boutons au lieu de trois (L5F-241). `l5-crm-fiche/fiche` aura les mêmes conflits : partir de cette résolution.
+4. **Django à rejouer** par la session serveur sur la tête ci-dessus : sa suite verte porte sur 749ab398bb, avant la PR 1832 et 45db48e221.
+5. **Attend le serveur** : `?ordering=retard` (L5F-188), et les montants des deux options dans la fiche client (point 9 de l'essai).
+
+### Contrôles
+
+Code jugé : 183bcb486c. Les commits suivants ne touchent que ce rapport.
+
+| Contrôle | Résultat |
+|---|---|
+| `npm run lint` | 0 erreur |
+| build | réussi |
+| Tests d'écran, suite entière par dossier | 21 119 réussis, 0 échec |
+| `node --test` | 4 673 réussis, 0 échec |
+| Playwright `leads`, `leads-board` (LB33 compris), `leads-density`, `mobile` | 45 réussis, 1 ignoré, 0 échec |
+| `ci_guards.py backend-lint-fast` | 59 gardes, 0 échec |
+| `ci_guards.py stage-names` | **2 gardes rouges**, voir dessous |
+| `lint-imports` | 24 contrats tenus, 0 rompu |
+| `check_routes_appelees`, `check_raisons_froid`, `check_forme_code`, `check_palier_seul` | OK |
+| `check_api_shapes`, `check_liste_page1`, `check_frontend_query_params` | OK |
+| Schéma OpenAPI, CODEMAP | régénérés par les scripts |
+| `ruff` | non concluant : le dépôt n'a pas de configuration `ruff`, la CI utilise `flake8` (dans `backend-lint-fast`) |
+| Safari mobile | non joué, ce navigateur manque ici |
+
+Dernière ligne de `stage-names` : `  - Tests runner de gardes + inverse branchement (ADEP12/21) (ADEP21)  (code 1)  $ python -m unittest scripts.tests.test_ci_guards -v`
+
+Les deux rouges :
+
+- `test_ci_guards`, cas `test_feuille_neuve_jugee_par_les_tests_de_logique_pure` : échoue aussi sur `main` seul, rejoué ici à 3ce938e915 ;
+- `test_nightly_qa_scripts`, cas `test_message_suit_le_journal_du_serveur` : a besoin de PowerShell (`pwsh`), absent de ce poste.
+
 ## Tâches sans preneur (à distribuer)
 
 Tri du 01/01 sur `TACHES.md` (174 ouvertes, 49 tenues par aucun rapport). Le tri serveur est une lecture du code : les tests serveur n'ont pas été lancés ici.
@@ -24,16 +65,95 @@ Tri du 01/01 sur `TACHES.md` (174 ouvertes, 49 tenues par aucun rapport). Le tri
 | Écran, prises ici | L5F-085, 095, 121, 125, 126, 127, 128, 247 | faites, preuves plus bas |
 | Écran, à décider | L5F-111 | la précision de `TACHES.md:1055` permet une relecture au-delà de 25 leads : je la tiens pour faite |
 | Écran, reste | L5F-115 | à vérifier sur un devis à deux options ; pas joué |
-| Écran, reste | L5F-143 | trois leads à mesurer sur la pile de revue, que je n'ai pas |
+
+## Création d'un lead lente, et LB33 au-delà de 180 s (02/01/2027)
+
+**C'est surtout le produit.** Créer prend environ 0,6 s au serveur ; le reste est dans le navigateur, et s'allonge avec un processeur lent comme celui de la CI. La liste, redessinée derrière la fiche, construisait un formateur de date neuf plusieurs fois par lead et à chaque rendu. Les deux tiers du calcul d'une création y passaient.
+
+- Corrigé dans `lib/dateLocale.js` (`formateurDate`) : chaque réglage est construit une fois. Toute la liste en profite, et le gain grandit avec le nombre de leads.
+- Test dans `dateLocale.test.mjs` : 200 leads lus, 400 formateurs construits avant, 4 au plus après.
+
+| Un tour : créer, ouvrir la fiche, fermer (une soixantaine de leads) | Avant | Après |
+|---|---|---|
+| Calcul dans le navigateur, création et ouverture | 1 086 ms | 395 ms |
+| Processeur ralenti 4 fois | 8,1 à 10,4 s | 4,6 à 5,1 s |
+| Processeur ralenti 8 fois | 24 à 33 s | 10,5 à 11,9 s |
+| `leads-board.spec.js` (LB33) | 53 s | 9 s |
+
+LB33 crée ses 20 leads par l'API ; ses vérifications n'ont pas changé. Je n'ai pas reproduit 12 à 20 s sans ralentir le processeur : ici un tour prenait 2 s.
+Reste, sans défaut trouvé : le dessin du formulaire complet et de la fiche.
+
+## Réponses au verdict du vérificateur (02/01/2027)
+
+| Point | Ce qui change | Preuve |
+|---|---|---|
+| Signé → Froid, une fiche | « Froid » est grisé dans la cellule et le menu de la carte, avec la raison ; un dépôt sur « Froid » dit quoi faire, rien n'est envoyé | `LeadsPage.gestes.test.jsx` (dépôt, cellule) |
+| Signé → Froid, en masse | les fiches signées ne sont pas envoyées ; le bilan dit combien, pourquoi et quoi faire | `LeadsPage.gestes.test.jsx`, deux cas |
+| L5F-076 | le panneau dit « toute l'équipe » ou « vos leads », d'après `portee` | `KpiRelancesPanel.mry21f.test.jsx` |
+| L5F-156 | commentaire `StageMover` retiré | `30-board-lb.css` |
+| L5F-158 | mesuré en Commercial et en Responsable | « Requêtes à l'ouverture » |
+| L5F-170 | l'action passe sur une 2e ligne quand la place manque | 196 rangées à 1366 et à 1440 : 0 action coupée, 38 px partout |
+| L5F-188 | « Par étape » demande les retards d'abord | **attend une ligne du serveur**, ci-dessous |
+| L5F-143 | mesurée | « Ouverture par adresse » |
+
+Sans ces corrections, 8 de ces tests échouent ; avec, tous passent.
+
+### Demande au serveur : `?ordering=retard` (L5F-188)
+
+« Par étape » met les retards en tête de chaque colonne, mais les pages arrivent par date de création : un retard reçu plus tard s'insère au-dessus. L'écran envoie maintenant `ordering=retard` ; un serveur qui ne le connaît pas répond comme avant. À ajouter dans `crm/liste_views.py::list`, après la branche `TRI_URGENCE` :
+
+```python
+        elif request.query_params.get('ordering') == 'retard':
+            from django.db.models import Case, IntegerField, Value, When
+            from .leads_selectors import trier_par_urgence
+            leads, seuil = trier_par_urgence(leads, request.user.company)
+            leads = leads.order_by(
+                Case(When(_urg_rang=0, then=Value(0)), default=Value(1),
+                     output_field=IntegerField()),
+                '-date_creation', 'id')
+```
+
+Essayé sur ma pile seulement, non poussé, 258 leads : `leads-density.spec.js` passe de 2 échecs (la première carte descend de 267 à 517 px) à 23 réussites sur 23. Vaut pour le tri par défaut ; avec un autre tri (nom, score…), des cartes peuvent encore s'insérer pendant la lecture.
+
+### Demande à la fiche
+
+Dans cette PR, la fiche demande encore confirmation puis raison pour Signé → Froid, et le serveur refuse : la correction (b53e927842) est dans `l5-crm-fiche/fiche`, pas ici. Le badge de la fiche dit encore « Archive » pour un lead rangé sans suite ; la carte dit « Sans suite » (`BadgeParcage`, paramètre `archive`).
+
+### L5F-270 : texte de fermeture
+
+« Fermée sans code neuf. Les lignes du suivi sont déjà au menu et dans les titres de page : « Suivi des relances » (`/crm/relances`) et « Cockpit d'équipe » (`/crm/cockpit-equipe`), dans `module.config.jsx` et `routes.meta.js`. Le cockpit d'équipe n'est au menu que si le serveur le dit (`cockpit_equipe_visible`, L5F-291 ; test `ActiveAppContext.test.jsx:102`). Le suivi n'a transmis aucune autre ligne à cette session. »
+
+## Réponses au troisième essai (02/01/2027)
+
+| Point | État |
+|---|---|
+| 1. Signé → Froid | fait pour la liste, la carte et la masse ; fiche : voir « Demande à la fiche » |
+| 2. Étape choisie non enregistrée | **défaut déjà sur `main`** (`InlineEdit.jsx` y est identique), corrigé : choisir enregistre. Au clavier, parcourir la liste fermée n'enregistre pas ; Entrée ou la sortie du champ, oui. Test rouge sans la correction, vert avec |
+| 3. Première ligne | **pas mesurée sur l'ERP d'essai**. Fait : le compte des doublons, 12 à 14 s au serveur, ne part plus qu'une fois la liste entière lue. L5F-064 (recherche) : non traité |
+| 4. L5F-253 | « Passée de X à Y » avec « Annuler » ; au téléphone, le message monte à 132 px du bas, au-dessus du bouton flottant (120 px). Pas regardé sur un téléphone |
+| 5. L5F-168 | attente portée de 20 à 90 s, une seule demande à la fois, « Réessayer ». Les deux fenêtres ont un bouton « Fermer », Échap les ferme, et la barre du haut ne les couvre plus (vu à l'écran à 1440). Au serveur, 45db48e221 réduit le calcul (2 598 → 201 ms d'après son rapport) ; pas remesuré sur l'ERP d'essai |
+| 6. Masse | libellé français de l'étape ; trois raisons internes non proposées ; carte « Sans suite » au lieu d'« Archive ». Le texte « exige 5 appels tracés (0 trouvé) » vient du serveur |
+| 7. Retard un jour férié | la date s'écrit. **Noms coupés : pas fait.** À 1366 le nom a 100 px, à 1440 134 px, sans blanc à droite du tableau ; il faut prendre la place à une autre colonne |
+| 8. WhatsApp sans modèle | « Aucun modèle… », avec le lien vers Paramètres › Leads ; une lecture ratée n'est pas dite « aucun » |
+| 9. L5F-115 | **pas fait, cause au serveur** : `clients_views.py::documents` ne sert que `total_ttc`, sans `nb_options` ni `comparaison_options` |
+| 10. « Signé » après un Froid en masse | cause au serveur, **corrigée par 45db48e221**, présent ici : un chantier annulé se dit « Annulé ». Pas rejoué à l'écran |
+
+L5S-286 : l'entrée « Contrôle » est dans `RailCrm.jsx`. Ce rail n'est affiché que par le suivi, le contrôle et l'équipe (`CoqueSuivi`) ; la page des leads n'a pas de rail.
+
+## Ouverture par adresse (L5F-143)
+
+Pile locale, compte administrateur, 1440 × 900, trois passages. Haut de fiche / champ de note, en secondes. « Avant » : l'écran de `main` ; le serveur est le même des deux côtés.
+
+| Lead | Avant | Après |
+|---|---|---|
+| A, avec devis | 1,28/1,29 · 1,29/1,30 · 1,27/1,28 | 1,24/1,26 · 1,25/1,26 · 1,25/1,26 |
+| B, avec devis | 1,25/1,28 · 1,20/1,20 · 1,22/1,23 | 1,23/1,24 · 1,24/1,25 · 1,18/1,19 |
+| C, neuf | 1,24/1,30 · 1,19/1,20 · 1,27/1,34 | 1,24/1,25 · 1,27/1,29 · 1,36/1,37 |
+
+Objectif de 3 s tenu, sans gain de temps mesurable ici. La requête la plus lente change d'un passage à l'autre et vient de la coque (`parametres/`, `monitoring/configs/co2-fleet/`, 160 à 240 ms).
 
 ### Demandes aux autres sessions
 
-- **Fiche ou moteur**, rouges après la réunion avec `l5-crm-fiche/fiche` (adc7f81d09), aucun dans mes fichiers :
-  - `check_api_shapes` : `LeadWorkspace.opposition.test.jsx:27` ;
-  - `check_liste_page1` : `useOppositionContact.js:37` ;
-  - `check_frontend_query_params` : `LeadWorkspace.jsx:133` envoie `page` et `page_size` à `assignable-users/`, qui ne les déclare pas (à déclarer par le serveur) ;
-  - `check_routes_appelees` : `crm/leads/<id>/devis-auto` n'a plus d'appelant ;
-  - `ChiffresDossier.test.jsx`, « puissance de la conception… » : attend « 5,7 kWc », l'écran rend « 4,56 ou 5,7 kWc » depuis `fcb39ccc34`.
 - **Fiche** : `e2e/activities.spec.js:6` cherche un onglet « Activités » que la nouvelle fiche n'a plus. À 1280 × 720, la fiche de création complète est décalée d'environ 20 px vers la gauche, son titre est rogné.
 - **Coque** : 17 des 26 requêtes d'avant la première ligne viennent d'elle.
 
@@ -59,7 +179,7 @@ Cause confirmée dans `signeOptions.js` : les panneaux des deux options étaient
 | L5F-163 | À traiter 62 = 32 + 10 + 4 + 16 ; Mes leads 25 ; « Autres listes » : Sans responsable 19, Tous, Signés 1, Froid 1, Archivés, Mes vues | tenu |
 | L5F-165 | « 3 fiches masquées : Froid, Archivées, Signé », « Tout montrer » puis « Revenir à ma vue » ; au téléphone à côté de « En retard · 32 » | tenu |
 | L5F-169 | 0 défilement latéral : 1 054 px sur 1 054 à 1366, 1 128 sur 1 128 à 1440, menu ouvert ou réduit ; « Jamais » sur 7 leads | tenu |
-| L5F-170 | pastille et mots, tri en un clic, gardé au retour de la fiche | tenu, mais « · Rappeler » est coupé (65 px pour 26) et les noms longs aussi (100 px à 1366, 134 à 1440) |
+| L5F-170 | pastille et mots, tri en un clic, gardé au retour de la fiche | tenu ; « · Rappeler », coupé ce jour-là (65 px pour 26), corrigé le 02/01 ; les noms longs restent coupés (100 px à 1366, 134 à 1440) |
 | L5F-175 | 4 colonnes et 2 bandes de 64 px à 1440 et 1366 ; une bande ouverte finit à 1 404 px sur 1 408 | tenu ; dépôt d'une carte sur une bande non rejoué |
 | L5F-176 | carte en trois lignes, aucun texte coupé à 1440, rien ne bouge au survol | tenu |
 | L5F-180 | recherche visible au téléphone, 16 px, page de 390 px | tenu |
@@ -80,7 +200,7 @@ Cause confirmée dans `signeOptions.js` : les panneaux des deux options étaient
 | L5F-188 | décalage 0 en liste (1440 et 1366), 0,0001 en « Par étape » ; animations coupées si le poste le demande | fait, sauf le cas ci-dessous |
 | « Depuis » | entier à 1366 (1 060 px sur 1 060), 1440 et 1920 | fait ; à 1280 il manque 80 px |
 
-**Reste de L5F-188** : en « Par étape », au-delà de 50 leads, les pages suivantes insèrent des cartes au-dessus de la première, qui descend (267 puis 517 px). `leads-density.spec.js:206` le montre quand la base dépasse une page ; il est rouge de la même façon sur la version d'avant (`7ea7db9a99`).
+**Reste de L5F-188** (écran fait le 02/01, attend le serveur, voir « Réponses au verdict ») : en « Par étape », au-delà de 50 leads, les pages suivantes insèrent des cartes au-dessus de la première, qui descend (267 puis 517 px). `leads-density.spec.js:206` le montre quand la base dépasse une page ; il est rouge de la même façon sur la version d'avant (`7ea7db9a99`).
 
 ## Groupe « pendant la lecture » et tests
 
@@ -88,7 +208,7 @@ Cause confirmée dans `signeOptions.js` : les panneaux des deux options étaient
 |---|---|---|
 | L5F-126 | tant que la liste arrive, « À traiter » et les têtes de colonne disent le nombre du serveur ; sans compteurs, aucun nombre | 5 leads lus : « À traiter 189 », soit 133 + 28 + 1 + 27, ordinateur et téléphone ; `LeadsPage.vueATraiter` |
 | L5F-127 | « Lecture en cours… » dans une colonne ou un mois sans carte, jamais « Déposer un lead ici » | `ForecastView.test.jsx`, écran |
-| L5F-128 | un seul état vide pour toutes les vues : « Aucun lead encore » s'il n'y en a vraiment aucun, sinon la phrase et « Effacer les filtres » | `EtatVideVueLeads.test.jsx` |
+| L5F-128 | un seul état vide pour toutes les vues : « Aucun lead encore » s'il n'y en a vraiment aucun, sinon la phrase et « Effacer les filtres » | `ForecastView.test.jsx` |
 | L5F-247 | pendant la lecture, la recherche demande aussi au serveur, après 300 ms sans frappe, toutes les pages de réponses ; « Recherche… » en attendant | lead pas encore lu, trouvé à 1440 et à 390 ; `LeadsPage.vueATraiter` |
 | L5F-085 | un cas par filtre, et un test qui échoue si un filtre nouveau n'a pas le sien | 10 filtres neutralisés un par un : chacun fait échouer son test |
 | L5F-095 | `VX95ForgivenessKanbanArchive.test.mjs` retiré, et sa ligne dans `check_tests_source_regex.py` ; les gestes étaient couverts à l'écran, sauf l'archivage d'un produit du stock, ajouté | `StockList.test.jsx`, `LeadsPage.gestes`, `LeadsPage.parcours` |
@@ -118,7 +238,7 @@ Mesures : ERP d'essai local, Chromium, 01/01/2027. Les sections du haut sont les
 | L5F-150 | fait | `ListView.jsx` 419 lignes (534 avant) ; `useDefilementTableau.js`, `usePalierTableau.js` ; aucun test changé | rien |
 | L5F-154, 155, 156 | fait dans mon périmètre | `nomLeadModale.js` (`nomLead`) | voir « Chez les autres sessions » |
 | L5F-157 | pas fait | `src/api/crmApi.js`, fichier de la session « moteur et défauts » | à elle |
-| L5F-158 | fait, compte administrateur seulement | tableau plus bas, trois passages | autres rôles non mesurés |
+| L5F-158 | fait, trois comptes | tableaux plus bas, trois passages | rien |
 | L5F-159 | fait, écart écrit | première ligne en 1,4 à 1,9 s (3 s permises) ; 26 requêtes au plus avant elle (20 permises) | la coque, hors CRM |
 | L5F-160 | fait | `LeadsPage.parcours.test.jsx`, « la première page d'abord » | rien |
 | L5F-161 | fait | `useApprobationsCount.test.jsx`, « L5F-161 » ; relevé : 0 requête doublée, identité lue une fois | la liste de fichiers de la tâche est périmée : la cause était `src/hooks/useApprobationsCount.js` |
@@ -130,7 +250,7 @@ Mesures : ERP d'essai local, Chromium, 01/01/2027. Les sections du haut sont les
 | L5F-184 | fait | `LeadsPage.parcours.test.jsx`, « après une création » : 3 cas ; `e2e/helpers.js` | rien |
 | L5F-186 | fait | 0 texte sous 4,5 pour 1 sur liste et kanban (1440, 1366, 390) ; contour de la recherche 3,19 | contour à montrer à Reda |
 | L5F-187 | fait | légende de la carte stylée ; « Nouveau lead » bleu nuit au téléphone aussi (il était doré) ; tests dans `LeadsBoardFeuilleStyle.test.mjs` | rien |
-| L5F-188 | fait en partie | squelette aux colonnes réelles, rien avant 1 s : `LeadsPage.etats.test.jsx` | « Par étape » au-delà de 50 leads, voir plus haut |
+| L5F-188 | fait en partie | squelette aux colonnes réelles, rien avant 1 s : `LeadsPage.etats.test.jsx` | `?ordering=retard` au serveur |
 | L5F-189 | fait pour la liste, la carte et la file WhatsApp | `ListView.rendu.test.jsx`, `CallNudgeDesktop.ez2.test.jsx` ; numéro entier à 1280, 1366, 1440, 1600 et 1920 | rien dans mon périmètre |
 | L5F-205 | fait | un commit par composant ; 1 213 tests passent | les renvois d'une ligne dans `pages/crm/leads` partent quand la fiche importe le nouveau chemin |
 | L5F-248 | fait par la session serveur, `2fba1ce86e` sur `l5-crm-fiche/lot-3-serveur` | lu dans son historique, pas rejoué ici | à réunir avec ce lot |
@@ -138,7 +258,7 @@ Mesures : ERP d'essai local, Chromium, 01/01/2027. Les sections du haut sont les
 | « Depuis » coupé dans Clients | fait à 1366, 1440 et 1920 | `ClientList.test.jsx`, « ne passent pas sous la colonne figée » ; mesuré : 1 134 px de tableau pour 1 134 visibles | à 1280 il manque 80 px. Des noms ou ICE longs élargissent le tableau |
 | Bouton « Nouveau lead » du téléphone (78 px) | pas changé | la réserve de 78 px vient de `.layout-content` ; laisser passer les cartes dessous ne montrerait pas une carte entière de plus, le bouton (143 × 52) la couvrirait | le déplacer dans la barre du haut : au choix de Reda |
 | Trois cartes à 1366 | pas changé | voir « Densité » | retirer une information de la carte : au choix de Reda |
-| L5F-270 | périmé | note de suivi, `TACHES.md:1508` | rien |
+| L5F-270 | à fermer | texte dans « Réponses au verdict » | rien |
 | L5F-291, 299 | livrés au lot 2 | `RAPPORT-LOT-2-ECRAN.md` | rien |
 
 ## Requêtes à l'ouverture (L5F-158, L5F-159)
@@ -151,7 +271,15 @@ Mesures : ERP d'essai local, Chromium, 01/01/2027. Les sections du haut sont les
 - 17 viennent de la coque de l'ERP (cloche, thème, entités, maintenance…) : hors de mon périmètre, à donner à leur propriétaire.
 - 5 viennent de la liste : première page, compteurs, canaux, vues enregistrées, probabilités.
 - 4 ne partent qu'une fois la première page reçue (L5F-160) ; elles tombent pendant son dessin, d'où 26 et non 22.
-- Un seul compte, administrateur. La tâche demande trois passages par rôle.
+
+Par rôle, le 02/01/2027, base de plus de 250 leads :
+
+| Compte | Page | 1re ligne, trois passages | Requêtes avant elle | Doublées |
+|---|---|---|---|---|
+| Commercial | Liste | 1,33 · 1,30 · 1,26 s | 26 · 21 · 27 | 0 |
+| Commercial | Par étape | 1,20 · 1,21 · 1,21 s | 26 · 27 · 26 | 0 |
+| Responsable | Liste | 1,35 · 1,31 · 1,26 s | 29 · 29 · 29 | 0 |
+| Responsable | Par étape | 1,23 · 1,23 · 1,25 s | 29 · 29 · 29 | 0 |
 
 ## Densité (L5F-167, 171, 178, 179)
 
@@ -190,11 +318,4 @@ L'envoi WhatsApp en masse ne proposait que la première page des modèles de mes
 - Nom du lead (L5F-155) ou commentaires morts : `stages.js:144,211,469`, `CadenceFrise.jsx:66`, `relances/datesSuivi.js:8`, `IdentityRail.jsx`, `SectionContact.jsx:119`, `DevisTab.jsx:229`, `LeadWorkspace.jsx:724,799`, `useLeadDraft.js:427`.
 - `LeadWorkspace.jsx` : la liste compte sur `onSaved()` sans argument, puis `onClose()`, à la création. Garder cet ordre.
 
-## Vérifications
-
-- Code final, réuni avec la fiche : 5 030 tests d'écran passent, 1 échoue (`ChiffresDossier`, ci-dessus) ; eslint sans erreur ; build réussi. `node --test` : 4 660 passent, 0 échec, avant la dernière réunion seulement.
-- Playwright, Chromium, code final : 29 passent, 1 ignoré, 3 échouent, tous liés à ma base d'essai de plus de 50 leads :
-  - `leads-density:206`, « Par étape », ordinateur et téléphone : rouges aussi sur la version d'avant ;
-  - `leads-density:749`, barre de sélection : 8 passages sur 9. Cause probable : le test défile jusqu'en bas avant que les pages suivantes arrivent.
-- Gardes de la CI lancées en entier : mes fichiers n'en font échouer aucune. Restent les rouges ci-dessus, `lint-imports` (outil absent ici) et 2 cas de `test_ci_guards`, déjà rouges en local avant ce lot.
-- Safari mobile : non joué, ce navigateur manque ici.
+PR liste-serveur prête : 183bcb486c

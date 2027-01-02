@@ -1,5 +1,5 @@
 // AMET17 — section « Parcours automatiques » de l'onglet Avancé de Paramètres.
-// Les huit drapeaux société qui changent la forme d'un parcours (PA1-PA6) sont
+// Les huit drapeaux société qui changent la forme d'un parcours sont
 // SERVIS par `GET /parametres/` (`drapeaux_parcours`, contrat AMET16) : aucune
 // liste de drapeaux ici. Chaque bascule envoie `PATCH /parametres/update/`
 // avec la seule clé ; la valeur affichée est celle relue du serveur (le profil

@@ -741,7 +741,7 @@ class AccesClientDepuisLaReceptionTests(SimpleTestCase):
         r, cree = self._creer('absent', return_value=(object(), True, False))
         self.assertEqual(r.status_code, 200, r.data)
         self.assertIn('identifiants non envoyés', r.data['detail'])
-        cree.assert_called_once_with('societe', 2, avec_envoi=True)
+        cree.assert_called_once_with('societe', 2, avec_envoi=True, adresse=mock.ANY)
 
     def test_refus_droit_sans_email_et_acces_retire(self):
         from apps.portail.services import ProvisionnementSansEmail

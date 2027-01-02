@@ -572,6 +572,39 @@ class CompositionImposeeTest(TestCase):
         self.assertEqual(marqueur['produits']['onduleur'], self.hybride.pk)
         self.assertEqual(marqueur['par'], self.user.pk)
 
+    def test_catalogue_batterie_dit_le_nombre_que_la_composition_pose(self):
+        """ADNV3 — une banque de 2 modules : la recherche catalogue dit le
+        nombre et le prix TTC de la banque, celui que la composition pose."""
+        Produit.objects.filter(pk=self.batterie.pk).update(
+            nom='Batterie Dyness 5.12 kWh', prix_vente=Decimal('12000'),
+            tva=Decimal('20.00'))
+        url = '/api/django/ventes/assistant/catalogue/'
+        for kwh, nombre, total in ((10, 2, '28800.00'), (5, 1, '14400.00')):
+            with self.subTest(kwh=kwh):
+                resp = self.api.get(url, {'genre': 'batterie', 'kwh': kwh})
+                self.assertEqual(resp.status_code, 200, resp.data)
+                self.assertEqual(resp.data['statut'], 'unique')
+                self.assertEqual(
+                    [li['prix_ttc'] for li in resp.data['lignes']], ['14400.00'])
+                self.assertEqual(
+                    (resp.data.get('nombre'), resp.data.get('prix_ttc_total')),
+                    (nombre, total))
+        compo = self._post(self._lead(), batterie_kwh=10)
+        self.assertEqual(compo.status_code, 201, compo.data)
+        self.assertEqual(
+            [li['quantite'] for li in compo.data['composition']
+             if li['designation'] == 'Batterie Dyness 5.12 kWh'], [2])
+        self.mk('Batterie Dyness BX 5.12 kWh', '14500')
+        for statut, params in (('ambigu', {'kwh': 5}), ('aucun', {'kwh': 7}),
+                               ('', {})):
+            with self.subTest(statut=statut or 'sans taille'):
+                resp = self.api.get(url, {'genre': 'batterie', **params})
+                self.assertEqual(resp.data['statut'], statut)
+                self.assertIn('nombre', resp.data)
+                self.assertIn('prix_ttc_total', resp.data)
+                self.assertIsNone(resp.data['nombre'])
+                self.assertIsNone(resp.data['prix_ttc_total'])
+
     def test_la_contradiction_kwh_bloque_toujours(self):
         lead = self._lead(facture_hiver=Decimal('1800'),
                           conso_mensuelle_kwh=Decimal('40'))
@@ -604,6 +637,86 @@ class CompositionImposeeTest(TestCase):
         self.assertEqual(resp.status_code, 409, resp.data)
         self.assertEqual(resp.data['field'], 'raccordement')
         self.assertFalse(Devis.objects.filter(company=self.company).exists())
+
+    def _post_par_puissance(self, lead):
+        return self.api.post(AUTO_URL, {'lead': lead.id, 'nb_panneaux': 14,
+                                        'onduleur_kw': 10}, format='json')
+
+    def _deux_10kw_reseau(self):
+        tri = Produit.objects.get(
+            company=self.company, nom='Onduleur réseau Huawei 10kW Triphasé')
+        return self.mk('Onduleur réseau Huawei 10kW Monophasé', '19000'), tri
+
+    def test_onduleur_par_puissance_suit_la_phase_monophasee_du_lead(self):
+        mono, _tri = self._deux_10kw_reseau()
+        resp = self._post_par_puissance(self._lead(raccordement='monophase'))
+        self.assertEqual(resp.status_code, 201, resp.data)
+        devis = Devis.objects.get(pk=resp.data['id'])
+        self.assertIn(mono.pk, [li.produit_id for li in devis.lignes.all()])
+        self.assertEqual(devis.etude_params['composition_imposee']
+                         ['produits']['onduleur'], mono.pk)
+
+    def test_onduleur_par_puissance_sans_mono_le_dit(self):
+        resp = self._post_par_puissance(self._lead(raccordement='monophase'))
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertEqual(resp.data['field'], 'onduleur_kw')
+        self.assertEqual(resp.data['choix'], [])
+        self.assertIn('monophasé', resp.data['detail'])
+        self.assertFalse(Devis.objects.filter(company=self.company).exists())
+
+    def test_onduleur_par_puissance_lead_tri_ou_inconnu_propose_les_deux(self):
+        mono, tri = self._deux_10kw_reseau()
+        for extra in ({'raccordement': 'triphase'}, {}):
+            with self.subTest(extra=extra):
+                resp = self._post_par_puissance(self._lead(**extra))
+                self.assertEqual(resp.status_code, 409, resp.data)
+                self.assertEqual(
+                    {c['produit_id'] for c in resp.data['choix']},
+                    {mono.pk, tri.pk})
+
+    def _devis_hybride_impose_batterie_10(self):
+        resp = self.api.post(AUTO_URL, {
+            'lead': self._lead().id, 'nb_panneaux': 12,
+            'onduleur_produit_id': self.hybride.pk, 'batterie_kwh': 10},
+            format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        devis = Devis.objects.get(pk=resp.data['id'])
+        ligne = devis.lignes.get(produit=self.batterie)
+        self.assertEqual(ligne.quantite, 2)
+        ligne.delete()
+        return devis
+
+    def _resynchroniser_avec_batterie(self, devis):
+        from apps.ventes.domain.resynchronisation import sync_devis_from_layout
+        return sync_devis_from_layout(
+            Devis.objects.get(pk=devis.pk),
+            {'scenario': 'avec_batterie', 'panelWatt': 710,
+             'result': {'panels': 12, 'kwc': 8.52, 'annualKwh': 13000,
+                        'savings': 12000}}, user=self.user)
+
+    def test_marqueur_ignore_quand_l_onduleur_impose_a_ete_remplace(self):
+        devis = self._devis_hybride_impose_batterie_10()
+        reseau = Produit.objects.get(
+            company=self.company, nom='Onduleur réseau Huawei 10kW Triphasé')
+        # Comme l'écran : la ligne est réécrite par l'écrivain unique (rôle compris).
+        from apps.ventes.domain.lignes import creer_ligne
+        devis.lignes.get(produit=self.hybride).delete()
+        creer_ligne(devis, produit=reseau, designation=reseau.nom, quantite=1,
+                    prix_unitaire=reseau.prix_vente)
+        rendu = self._resynchroniser_avec_batterie(devis)
+        self.assertNotIn('a été imposé', str(rendu['avertissements']))
+        produits = {li.produit_id: li.quantite for li in devis.lignes.all()}
+        self.assertIn(self.hybride.pk, produits)
+        self.assertNotIn(reseau.pk, produits)
+        # La batterie du CATALOGUE pour l'hybride posé (1), pas B × 2 imposée.
+        self.assertEqual(produits.get(self.batterie.pk), 1)
+
+    def test_marqueur_honore_tant_que_l_onduleur_impose_est_la(self):
+        devis = self._devis_hybride_impose_batterie_10()
+        self._resynchroniser_avec_batterie(devis)
+        produits = {li.produit_id: li.quantite for li in devis.lignes.all()}
+        self.assertEqual(produits.get(self.batterie.pk), 2)
+        self.assertEqual(produits.get(self.hybride.pk), 1)
 
     def test_produit_etranger_ou_sans_prix_refuse(self):
         etranger = self.mk('Onduleur hybride Deye 10kW Triphasé', '28000',
@@ -975,9 +1088,12 @@ class MarqueurCompositionImposeeTest(SimpleTestCase):
     def test_permutation_abstenue_seulement_si_un_onduleur_est_impose(self):
         from types import SimpleNamespace
         from apps.ventes.domain.composition_imposee import abstention_onduleur
-        ligne = SimpleNamespace(designation='Onduleur réseau Huawei 5kW')
-        impose = SimpleNamespace(etude_params={'composition_imposee': {
-            'produits': {'onduleur': 88, 'panneau': 12}}})
+        ligne = SimpleNamespace(designation='Onduleur réseau Huawei 5kW',
+                                produit_id=88)
+        impose = SimpleNamespace(
+            lignes=SimpleNamespace(all=lambda: [ligne]),
+            etude_params={'composition_imposee': {
+                'produits': {'onduleur': 88, 'panneau': 12}}})
         panneaux_seuls = SimpleNamespace(etude_params={'composition_imposee': {
             'produits': {'onduleur': None, 'panneau': 12}}})
         avertissements = []

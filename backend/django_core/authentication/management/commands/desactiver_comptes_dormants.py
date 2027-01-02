@@ -71,6 +71,7 @@ class Command(BaseCommand):
                 notify(recipient, EventType.SECURITY_ALERT,
                        'Comptes dormants désactivés',
                        body=f'{len(dormants)} compte(s) : {noms}',
+                       link='/admin/users',
                        company=company, respect_quiet_hours=False)
         except Exception:
             pass
