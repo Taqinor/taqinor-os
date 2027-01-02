@@ -625,7 +625,7 @@ Aucune adresse ne change. Joués : même lien avant puis après le déploiement,
 | Client, après l'invitation | « Se connecter » | la connexion |
 
 ### f. Essai sur la version construite
-`frontend/e2e/lien-client.spec.js` : 7 essais, tous verts. `vite preview` n'a pas de nginx : jusqu'ici les essais ouvraient donc l'ancienne page. `vite.config.js:116` y applique maintenant la même liste, en développement aussi. Autres tests : `AppliClient.test.jsx`, `serviceWorker.test.js`.
+`frontend/e2e/lien-client.spec.js` : 8 essais, tous verts. `vite preview` n'a pas de nginx : jusqu'ici les essais ouvraient donc l'ancienne page. `vite.config.js:116` y applique maintenant la même liste, en développement aussi. Autres tests : `AppliClient.test.jsx`, `serviceWorker.test.js`.
 
 ### Demandes
 - **Bureau, `.github/workflows/ci.yml:2508`** : ajouter `lien-client.spec.js` après `health.spec.js`. Sans cela, l'essai ne tourne que la nuit, pas sur la demande de fusion. Environ 8 secondes.

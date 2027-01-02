@@ -52,6 +52,15 @@ test.describe('sans séance, comme le client', () => {
     await verifie
   })
 
+  test('invitation déjà servie : « Se connecter » mène à la connexion de l’application', async ({ page }) => {
+    await page.route('**/portail/invitation/**/', (r) => (r.request().method() === 'POST'
+      ? r.fulfill({ status: 404, json: { detail: 'Lien introuvable.' } }) : r.fallback()))
+    await page.goto('/portail/invitation/accepter#token=deja-servi')
+    await page.getByRole('link', { name: 'Se connecter' }).click()
+    await expect(page).toHaveURL(/\/login/)
+    await expect(page.locator('input[type=password]')).toBeVisible()
+  })
+
   test('un lien abîmé le dit, sans se recharger sans fin', async ({ page }) => {
     let pages = 0
     page.on('request', (r) => { if (r.isNavigationRequest()) pages += 1 })
