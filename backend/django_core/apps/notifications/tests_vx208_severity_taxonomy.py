@@ -34,6 +34,13 @@ class SeverityTaxonomyUnitTests(TestCase):
         self.assertEqual(severity.category_of('__unknown__'), 'general')
         self.assertFalse(severity.is_action('__unknown__'))
 
+    def test_chaque_type_est_a_faire_ou_pour_information(self):
+        # NT-12 — un type ajouté au catalogue sans classe échoue ici.
+        a_faire, info = severity.ACTION_EVENT_TYPES, severity.INFO_EVENT_TYPES
+        sans_classe = set(EventType.values) - set(a_faire) - set(info)
+        self.assertEqual(sans_classe, set())
+        self.assertEqual(set(a_faire) & set(info), set())
+
 
 class AttentionCountersTests(TestCase):
 
@@ -58,6 +65,44 @@ class AttentionCountersTests(TestCase):
         self.assertEqual(resp.data['unread'], 2)
         self.assertEqual(resp.data['actions'], 1)
         self.assertEqual(resp.data['infos'], 1)
+
+    def test_la_pastille_compte_les_a_faire_jamais_vus(self):
+        # NT-13 — 40 informations : rien ; ouvrir la cloche vide la pastille,
+        # la ligne reste non lue.
+        base = '/api/django/notifications/notifications/'
+        Notification.objects.bulk_create([Notification(
+            company=self.company, recipient=self.user,
+            event_type=EventType.DEVIS_OPENED, title='Info')
+            for _ in range(40)])
+        self.assertEqual(
+            self.api.get(f'{base}unread-count/').data['non_vues'], 0)
+        Notification.objects.create(
+            company=self.company, recipient=self.user,
+            event_type=EventType.LEAD_ASSIGNED, title='À faire')
+        self.assertEqual(
+            self.api.get(f'{base}unread-count/').data['non_vues'], 1)
+        self.assertEqual(self.api.post(f'{base}vues/').status_code, 200)
+        apres = self.api.get(f'{base}unread-count/').data
+        self.assertEqual((apres['non_vues'], apres['actions']), (0, 1))
+
+    def test_les_deux_vues_et_leurs_nombres(self):
+        # NT-19 — une ligne lue reste « à faire » ; 40 informations ne la
+        # chassent pas de sa vue.
+        base = '/api/django/notifications/notifications/'
+        Notification.objects.create(
+            company=self.company, recipient=self.user, read=True,
+            event_type=EventType.LEAD_ASSIGNED, title='À faire')
+        Notification.objects.bulk_create([Notification(
+            company=self.company, recipient=self.user,
+            event_type=EventType.DEVIS_OPENED, title='Info')
+            for _ in range(40)])
+        lignes = self.api.get(f'{base}?vue=a_faire').data
+        lignes = lignes.get('results', lignes) if isinstance(
+            lignes, dict) else lignes
+        self.assertEqual([n['title'] for n in lignes], ['À faire'])
+        compte = self.api.get(f'{base}unread-count/').data
+        self.assertEqual((compte['a_faire'], compte['infos']), (1, 40))
+        self.assertEqual(self.api.get(f'{base}?vue=zz').status_code, 400)
 
     def test_serializer_exposes_severity_category_is_action(self):
         Notification.objects.create(

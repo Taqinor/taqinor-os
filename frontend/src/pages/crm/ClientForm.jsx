@@ -15,7 +15,7 @@ import { toast } from '../../ui/confirm'
 import { usePasteClean, parsePastedPhone } from '../../hooks/usePasteClean'
 import { useDuplicateCheck } from '../../hooks/useDuplicateCheck'
 import PhoneHint from '../../components/PhoneHint'
-import AttachmentsPanel from '../../components/AttachmentsPanel'
+import VoletPieces from '../../components/VoletPieces'
 import CustomFieldsInput from '../../components/CustomFieldsInput'
 import ventesApi from '../../api/ventesApi'
 import fetchAllPages from '../../utils/fetchAllPages'
@@ -697,9 +697,9 @@ export default function ClientForm({ client = null, onClose }) {
             <CustomFieldsInput module="client" value={customData} onChange={setCustomData} />
 
             {isEdit && client?.id && (
-              <FormSection title="Pièces jointes">
+              <FormSection title="Pièces">
                 <div className="sm:col-span-2">
-                  <AttachmentsPanel model="crm.client" id={client.id} />
+                  <VoletPieces model="crm.client" id={client.id} />
                 </div>
               </FormSection>
             )}

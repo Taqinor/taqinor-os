@@ -14,6 +14,10 @@ import { renderTrustedSvg } from '../../lib/trustedSvg'
 import { Card, CardContent, Button, Input, Spinner } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { SectionTitle, CarteSection, ChargementCarte } from './peComponents'
+import { lireAppareil } from './lireAppareil'
+
+// Mot de passe et double vérification servent aussi à « Mon compte » (TP-01), qui
+// les affiche en version « sobre » (mots simples, un seul bouton doré).
 
 // ── Sessions actives (N96) — liste des appareils connectés + révocation ──────
 function SessionsActives() {
@@ -79,9 +83,9 @@ function SessionsActives() {
                 <div className="flex min-w-0 items-start gap-2">
                   <Monitor className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-[12.5px] font-medium">
-                        {s.user_agent || 'Appareil inconnu'}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="break-words text-[12.5px] font-medium">
+                        {lireAppareil(s.user_agent)}
                       </span>
                       {s.is_current && (
                         <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
@@ -109,7 +113,7 @@ function SessionsActives() {
 }
 
 // ── Changement de mot de passe (N96) — sert aussi à la rotation forcée ───────
-function MotDePasse() {
+export function MotDePasse({ sobre = false }) {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -139,13 +143,15 @@ function MotDePasse() {
   return (
     <CarteSection>
         <SectionTitle
-          label="Mot de passe"
+          label={sobre ? 'Mon mot de passe' : 'Mot de passe'}
           icon={<><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>}
         />
-        <p className="mb-4 text-[11.5px] text-muted-foreground">
-          Choisissez un mot de passe fort et unique. Si un administrateur vous a
-          demandé de le changer, faites-le ici.
-        </p>
+        {!sobre && (
+          <p className="mb-4 text-[11.5px] text-muted-foreground">
+            Choisissez un mot de passe fort et unique. Si un administrateur vous a
+            demandé de le changer, faites-le ici.
+          </p>
+        )}
 
         {error && (
           <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -163,27 +169,30 @@ function MotDePasse() {
             <div className="mb-1 text-[11px] text-muted-foreground">Mot de passe actuel</div>
             <Input type="password" value={current}
                    onChange={e => setCurrent(e.target.value)}
-                   autoComplete="current-password" placeholder="••••••••"
+                   autoComplete="current-password"
                    aria-label="Mot de passe actuel" />
           </div>
           <div>
             <div className="mb-1 text-[11px] text-muted-foreground">Nouveau mot de passe</div>
             <Input type="password" value={next}
                    onChange={e => setNext(e.target.value)}
-                   autoComplete="new-password" placeholder="••••••••"
+                   autoComplete="new-password"
                    aria-label="Nouveau mot de passe" />
           </div>
           <div>
             <div className="mb-1 text-[11px] text-muted-foreground">Confirmer le nouveau mot de passe</div>
             <Input type="password" value={confirm}
                    onChange={e => setConfirm(e.target.value)}
-                   autoComplete="new-password" placeholder="••••••••"
+                   autoComplete="new-password"
                    aria-label="Confirmer le nouveau mot de passe" />
           </div>
+          {sobre && (
+            <p className="text-[11.5px] text-muted-foreground">Vos autres appareils seront déconnectés.</p>
+          )}
           <div>
-            <Button type="submit" loading={busy}
+            <Button type="submit" loading={busy} className={sobre ? 'w-full' : undefined}
                     disabled={busy || !current || !next || !confirm}>
-              <Lock className="size-4" /> Mettre à jour le mot de passe
+              <Lock className="size-4" /> {sobre ? 'Changer mon mot de passe' : 'Mettre à jour le mot de passe'}
             </Button>
           </div>
         </form>
@@ -191,7 +200,7 @@ function MotDePasse() {
   )
 }
 
-export default function SecuriteCompteSection() {
+export function DoubleAuthentification({ sobre = false, children }) {
   const [loading, setLoading] = useState(true)
   const [enabled, setEnabled] = useState(false)
   const [remaining, setRemaining] = useState(0)
@@ -288,19 +297,24 @@ export default function SecuriteCompteSection() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
     <CarteSection>
         <SectionTitle
-          label="Double authentification (2FA)"
+          label={sobre ? 'Double vérification' : 'Double authentification (2FA)'}
           icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></>}
         />
-        <p className="mb-4 text-[11.5px] text-muted-foreground">
-          Renforce la sécurité de votre compte en demandant, à chaque connexion,
-          un code à 6 chiffres généré par une application d'authentification
-          (Google Authenticator, Authy, etc.). Cette protection est
-          <strong> optionnelle</strong> : tant que vous ne l'activez pas, votre
-          connexion reste inchangée.
-        </p>
+        {sobre ? (
+          <p className="mb-3 text-[12px] text-muted-foreground">
+            Un code en plus du mot de passe. {enabled ? 'Activée.' : 'Non activée.'}
+          </p>
+        ) : (
+          <p className="mb-4 text-[11.5px] text-muted-foreground">
+            Renforce la sécurité de votre compte en demandant, à chaque connexion,
+            un code à 6 chiffres généré par une application d'authentification
+            (Google Authenticator, Authy, etc.). Cette protection est
+            <strong> optionnelle</strong> : tant que vous ne l'activez pas, votre
+            connexion reste inchangée.
+          </p>
+        )}
 
         {error && (
           <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -308,16 +322,18 @@ export default function SecuriteCompteSection() {
           </div>
         )}
 
-        {/* État courant */}
-        <div className="mb-4 flex items-center gap-2 text-sm">
-          {enabled ? (
-            <><ShieldCheck className="size-4 text-emerald-600" />
-              <span>Double authentification <strong>activée</strong>.</span></>
-          ) : (
-            <><ShieldAlert className="size-4 text-amber-600" />
-              <span>Double authentification désactivée.</span></>
-          )}
-        </div>
+        {/* État courant (la version sobre le dit dans sa phrase d'en-tête) */}
+        {!sobre && (
+          <div className="mb-4 flex items-center gap-2 text-sm">
+            {enabled ? (
+              <><ShieldCheck className="size-4 text-emerald-600" />
+                <span>Double authentification <strong>activée</strong>.</span></>
+            ) : (
+              <><ShieldAlert className="size-4 text-amber-600" />
+                <span>Double authentification désactivée.</span></>
+            )}
+          </div>
+        )}
 
         {/* Codes de secours fraîchement générés (montrés une seule fois) */}
         {recovery && (
@@ -351,8 +367,9 @@ export default function SecuriteCompteSection() {
 
         {/* ── Cas 1 : 2FA désactivé, pas en configuration → bouton Activer ── */}
         {!enabled && !setup && (
-          <Button type="button" onClick={startSetup} loading={busy} disabled={busy}>
-            Activer la double authentification
+          <Button type="button" variant={sobre ? 'outline' : 'default'}
+                  onClick={startSetup} loading={busy} disabled={busy}>
+            {sobre ? 'Activer' : 'Activer la double authentification'}
           </Button>
         )}
 
@@ -398,7 +415,8 @@ export default function SecuriteCompteSection() {
                 aria-label="Code à 6 chiffres"
                 className="w-32 font-mono"
               />
-              <Button type="button" onClick={enable} loading={busy} disabled={busy || !code.trim()}>
+              <Button type="button" variant={sobre ? 'outline' : 'default'}
+                      onClick={enable} loading={busy} disabled={busy || !code.trim()}>
                 Confirmer et activer
               </Button>
               <Button type="button" variant="ghost" onClick={cancelSetup} disabled={busy}>
@@ -422,14 +440,14 @@ export default function SecuriteCompteSection() {
             </p>
             <div className="flex flex-wrap items-end gap-2">
               <div>
-                <div className="mb-1 text-[11px] text-muted-foreground">Code 2FA</div>
+                <div className="mb-1 text-[11px] text-muted-foreground">{sobre ? 'Code à 6 chiffres' : 'Code 2FA'}</div>
                 <Input
                   value={disableCode}
                   onChange={e => setDisableCode(e.target.value)}
                   placeholder="123456"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  aria-label="Code 2FA"
+                  aria-label={sobre ? 'Code à 6 chiffres' : 'Code 2FA'}
                   className="w-32 font-mono"
                 />
               </div>
@@ -440,7 +458,6 @@ export default function SecuriteCompteSection() {
                   type="password"
                   value={disablePwd}
                   onChange={e => setDisablePwd(e.target.value)}
-                  placeholder="••••••••"
                   autoComplete="current-password"
                   aria-label="Mot de passe"
                   className="w-44"
@@ -453,13 +470,21 @@ export default function SecuriteCompteSection() {
             </div>
           </div>
         )}
+        {children}
     </CarteSection>
+  )
+}
 
-    {/* Sessions actives & révocation (N96) */}
-    <SessionsActives />
+export default function SecuriteCompteSection() {
+  return (
+    <div className="flex flex-col gap-4">
+      <DoubleAuthentification />
 
-    {/* Changement / rotation du mot de passe (N96) */}
-    <MotDePasse />
+      {/* Sessions actives & révocation (N96) */}
+      <SessionsActives />
+
+      {/* Changement / rotation du mot de passe (N96) */}
+      <MotDePasse />
     </div>
   )
 }

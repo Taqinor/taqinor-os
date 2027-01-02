@@ -137,32 +137,37 @@ async function ouvrirDossierGed(p, { cab, dos, doc }) {
     await p.getByRole('option', { name: cab.nom, exact: true }).click()
   }
   await p.getByRole('treeitem').filter({ hasText: dos.nom }).getByRole('button').first().click()
-  await expect(p.getByRole('button', { name: `Aperçu de ${doc.nom}` }), 'document listé').toBeVisible({ timeout: 60_000 })
+  await expect(p.getByRole('table', { name: 'Documents du dossier' }).getByRole('button', { name: doc.nom, exact: true }), 'document listé').toBeVisible({ timeout: 60_000 })
 }
 
 etape('PF4.2-ADRG23', ['ADRG23'], async ({ page, suivi, testInfo }) => {
   const m = marque()
   const g = await dossierGed(page.request, m, 'ADRG23')
   const nom = g.doc.nom
-  const ECRITURE = [/^Téléverser$/, /^Renommer$/, /^Déplacer$/, /Lien de dépôt/, /Nouvelle armoire/,
-    new RegExp(`Mettre ${echapper(nom)} en corbeille`)]
-  for (const [nomRole, prefixe, gerer] of [['Viewer', 'adrg23vi', false], ['Commercial', 'adrg23co', true]]) {
+  const ECRITURE = [/^Téléverser$/, /^Renommer$/, /^Déplacer$/, /Nouvelle armoire/]
+  // DT-40 (D-PP-20) : un lien qui sort de la société part d'un responsable ou de la direction.
+  const LIENS = [/Lien de dépôt/, new RegExp(`^Partager ${echapper(nom)}$`)]
+  for (const [nomRole, prefixe, gerer, envoyer] of [
+    ['Viewer', 'adrg23vi', false, false], ['Commercial', 'adrg23co', true, false],
+    ['Commercial responsable', 'adrg23cr', true, true]]) {
     const s = await ecranSous(page, suivi, testInfo, nomRole, prefixe)
     await ouvrirDossierGed(s.p, g)
     await s.p.waitForLoadState('networkidle')
     for (const geste of ECRITURE) {
       await expect(s.p.getByRole('button', { name: geste }), `${nomRole} : ${geste}`).toHaveCount(gerer ? 1 : 0)
     }
+    for (const geste of LIENS) {
+      await expect(s.p.getByRole('button', { name: geste }), `${nomRole} : ${geste}`).toHaveCount(envoyer ? 1 : 0)
+    }
     // Lot : ZIP ouvert à tous ; corbeille / étiqueter en lot sous ged_gerer.
     await s.p.getByRole('checkbox', { name: `Sélectionner ${nom}` }).check()
     await expect(s.p.getByRole('button', { name: /Télécharger \(\.zip\)/ }), `${nomRole} : ZIP`).toBeVisible()
     await expect(s.p.getByRole('button', { name: /^Mettre en corbeille$/ }), `${nomRole} : corbeille en lot`).toHaveCount(gerer ? 1 : 0)
     await expect(s.p.getByRole('button', { name: /Étiqueter \/ Déplacer/ }), `${nomRole} : lots`).toHaveCount(gerer ? 1 : 0)
-    // Extraction et verrou restent pour les deux (route IsAnyRole) ; nouvelle version / cycle de vie sous ged_gerer.
-    await expect(s.p.getByRole('button', { name: `Extraire ${nom}` }), `${nomRole} : extraire`).toBeVisible()
+    // ADRG75 — réserver et avertir, nouvelle version, cycle de vie : sous ged_gerer.
     await s.p.getByRole('button', { name: `Plus d'actions pour ${nom}` }).click()
     const menu = await entreesMenu(s.p)
-    expect(menu.some((x) => /Verrouiller \(avertissement\)/.test(x)), `${nomRole} : verrou ${J(menu)}`).toBe(true)
+    expect(menu.some((x) => /^Avertir/.test(x)), `${nomRole} : avertissement ${J(menu)}`).toBe(gerer)
     expect(menu.some((x) => /Nouvelle version/.test(x)), `${nomRole} : nouvelle version ${J(menu)}`).toBe(gerer)
     expect(menu.some((x) => /Cycle de vie/.test(x)), `${nomRole} : cycle de vie ${J(menu)}`).toBe(gerer)
     // Persistance : après rechargement, même rendu pour le Viewer (aucun geste d'écriture).
@@ -221,7 +226,7 @@ etape('PF4.2-ADRG89', ['ADRG89'], async ({ page, suivi, testInfo }) => {
   for (const [nomRole, prefixe, gouv] of [['Commercial', 'adrg89co', false], ['Directeur', 'adrg89di', true]]) {
     const s = await ecranSous(page, suivi, testInfo, nomRole, prefixe)
     await ouvrirDossierGed(s.p, g)
-    await s.p.getByRole('button', { name: `Aperçu de ${g.doc.nom}` }).click()
+    await s.p.getByRole('table', { name: 'Documents du dossier' }).getByRole('button', { name: g.doc.nom, exact: true }).click()
     const dlg = s.p.getByRole('dialog').filter({ hasText: g.doc.nom })
     await expect(dlg, `${nomRole} : aperçu ouvert`).toBeVisible({ timeout: 60_000 })
     await s.p.waitForLoadState('networkidle')

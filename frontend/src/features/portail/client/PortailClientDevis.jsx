@@ -6,6 +6,7 @@ import {
   DialogHeader, DialogTitle, EmptyState, Input, Label, Spinner, toast,
 } from '../../../ui'
 import { formatMAD, formatDate } from '../../../lib/format'
+import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
 /* ============================================================================
    NTPRT10 — « Mes devis » (portail client authentifié).
@@ -45,9 +46,23 @@ const CHAMPS_ENTREPRISE = [
 ]
 const ENTREPRISE_VIDE = { raison_sociale: '', signataire_qualite: '', ice: '' }
 
+/* PT-31 — un devis à deux options montre ses DEUX prix (servis par la liste), avant tout
+   appui ; une fois accepté, le seul prix qui compte est celui de l'option signée. */
+function PrixDuDevis({ devis }) {
+  const options = devis.deux_options && !devis.accepte && devis.options?.every((o) => o.total_ttc)
+    ? devis.options : [{ cle: 'total', total_ttc: devis.total_ttc }]
+  return options.map((o) => (
+    <p key={o.cle} className="text-sm">
+      <span className="text-muted-foreground">{o.libelle ? `${o.libelle}, total TTC : ` : 'Total TTC : '}</span>
+      <span className="font-medium">{formatMAD(o.total_ttc)}</span>
+    </p>
+  ))
+}
+
 export default function PortailClientDevis() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
+  useElementCherche(!loading)
   const [erreur, setErreur] = useState(false)
   const [aSigner, setASigner] = useState(null)
   const [nom, setNom] = useState('')
@@ -163,7 +178,8 @@ export default function PortailClientDevis() {
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((d) => (
-            <Card key={d.id} className="flex flex-col gap-3 p-4">
+            <Card key={d.id} id={`devis-${d.id}`} tabIndex={-1}
+                  className={`${CARTE_TROUVEE} flex flex-col gap-3 p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-medium">{d.reference}</p>
@@ -185,10 +201,7 @@ export default function PortailClientDevis() {
                   {d.statut_display}
                 </Badge>
               </div>
-              <p className="text-sm">
-                <span className="text-muted-foreground">Total TTC : </span>
-                <span className="font-medium">{formatMAD(d.total_ttc)}</span>
-              </p>
+              <PrixDuDevis devis={d} />
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="sm">
                   <a href={portailApi.devis.pdfUrl(d.id)}

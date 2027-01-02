@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2, Tag as TagIcon, Link2, Unlink } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
   Label, Input, Textarea, Select, SelectTrigger, SelectValue, SelectContent,
   SelectItem, Tag, Tabs, TabsList, TabsTrigger, TabsContent, toast,
 } from '../../../ui'
@@ -12,6 +12,7 @@ import { errMessage, CIBLES_LIEN, toutesLesPages } from './shared.js'
 import { ChampDocument } from './ChampsGed.jsx'
 import DialogueFormulaire from './DialogueFormulaire.jsx'
 import { toastSiMuet } from '../listesGed'
+import { ChoixDeFiche } from '../LierDialog'
 import { useConfirmDialog } from '../../../ui/confirm'
 
 /* ============================================================================
@@ -285,36 +286,28 @@ function AssignDialog({ documents, tags, onClose, onDone }) {
 
 function LienDialog({ documents, onClose, onDone }) {
   const [documentId, setDocumentId] = useState('')
-  const [model, setModel] = useState('')
-  const [objectId, setObjectId] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const submit = async () => {
-    if (!documentId || !model || !objectId) { toast.error('Document, type et identifiant requis.'); return }
+  // DT-37 — la fiche se choisit par son nom, jamais par un numéro interne.
+  const lier = async (model, fiche) => {
     setSaving(true)
     try {
-      await gedApi.createLien({ document: documentId, model, id: Number(objectId) })
-      toast.success('Lien créé.')
+      await gedApi.createLien({ document: documentId, model, id: fiche.id })
+      toast.success(`Document lié à ${fiche.label}.`)
       onDone()
     } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
   }
 
   return (
-    <DialogueFormulaire titre="Nouveau lien transverse" onClose={onClose} submit={submit} saving={saving} libelle="Créer le lien">
-      <ChampDocument documents={documents} documentId={documentId} setDocumentId={setDocumentId} />
-      <div>
-        <Label>Type d'objet</Label>
-        <Select value={model} onValueChange={setModel}>
-          <SelectTrigger><SelectValue placeholder="Choisir un type…" /></SelectTrigger>
-          <SelectContent>
-            {CIBLES_LIEN.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
-      <div>
-        <Label>Identifiant de l'objet</Label>
-        <Input type="number" min="1" step="1" value={objectId} onChange={(e) => setObjectId(e.target.value)} />
-      </div>
-    </DialogueFormulaire>
+    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Lier un document à une fiche</DialogTitle>
+          <DialogDescription>Le document reste à sa place dans la bibliothèque.</DialogDescription>
+        </DialogHeader>
+        <ChampDocument documents={documents} documentId={documentId} setDocumentId={setDocumentId} />
+        {documentId && <ChoixDeFiche occupe={saving} onChoisir={lier} />}
+      </DialogContent>
+    </Dialog>
   )
 }

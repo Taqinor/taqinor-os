@@ -259,9 +259,11 @@ class TestAttachments(TestCase):
         cnt = self.api.get(
             f'/api/django/records/attachments-count/?model=crm.lead&id={self.lead.id}')
         self.assertEqual(cnt.data['count'], 1)
-        # Commerciale ne peut PAS supprimer (admin only).
+        # Un collègue ne peut PAS supprimer la pièce d'un autre (DT-29).
         with mock.patch('apps.records.views.delete_attachment'):
-            d1 = self.api.delete(f'/api/django/records/attachments/{att_id}/')
+            collegue = User.objects.create_user(
+                username='att_autre', password='x', role_legacy='responsable', company=self.company)
+            d1 = auth(collegue).delete(f'/api/django/records/attachments/{att_id}/')
             self.assertEqual(d1.status_code, 403)
             d2 = auth(self.admin).delete(
                 f'/api/django/records/attachments/{att_id}/')
@@ -276,11 +278,15 @@ class TestAttachments(TestCase):
         from apps.adsengine.models import CreativeAsset
         from apps.ged.models import Cabinet, Document, DocumentVersion, Folder
         from apps.records.storage import delete_attachment
-        ct = ContentType.objects.get_for_model(Lead)
+        # Une fiche sans corbeille (DT-08 : lead et client gardent le fichier).
+        from apps.stock.models import Produit
+        produit = Produit.objects.create(
+            company=self.company, nom='Onduleur', prix_vente=1)
+        ct = ContentType.objects.get_for_model(Produit)
 
         def piece(cle):
             return Attachment.objects.create(
-                company=self.company, content_type=ct, object_id=self.lead.id,
+                company=self.company, content_type=ct, object_id=produit.id,
                 uploaded_by=self.user, file_key=cle, filename='f.pdf',
                 size=1, mime='application/pdf')
 

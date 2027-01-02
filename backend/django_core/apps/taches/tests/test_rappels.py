@@ -5,11 +5,13 @@ Base requise (`TestCase`) : joué par la CI. Les jours sont relatifs à aujourd'
 lu à la frontière des services).
 """
 import datetime
+from unittest import mock
 
 from django.http import Http404
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.test import APIClient
 
 from apps.taches.choix import SourceRappel, StatutRappel, StatutTache
 from apps.taches.models.taches import Rappel
@@ -74,6 +76,30 @@ class RappelTests(TestCase):
         with self.assertRaises(serializers.ValidationError):
             poser_rappel(tache, acteur=self.u1, ancre='echeance', decalage_jours=-8, heure='18:00')
         self.assertFalse(Rappel.objects.exists())
+
+    def test_un_moment_passe_est_refuse(self):
+        a_onze_heures = timezone.make_aware(datetime.datetime(2026, 12, 5, 11, 0))
+        jour = a_onze_heures.date()
+        tache = fabriques.tache(self.u1, echeance=jour)
+        ancien = self._rappel(tache, jour=jour, statut=StatutRappel.ENVOYE)
+        with mock.patch('django.utils.timezone.now', return_value=a_onze_heures):
+            for corps in ({'ancre': 'echeance', 'decalage_jours': -1, 'heure': '09:00'},
+                          {'jour': jour, 'heure': '09:00'}):
+                with self.subTest(corps=corps), self.assertRaises(ConflitEtat) as refus:
+                    poser_rappel(tache, acteur=self.u1, **corps)
+                self.assertEqual(refus.exception.detail['jour'], ['Ce moment est passé.'])
+            with self.assertRaises(ConflitEtat):
+                repeter_rappel(self.u1, ancien.pk, jour=jour, heure='10:59')
+            self.assertEqual(list(Rappel.objects.values_list('pk', flat=True)), [ancien.pk])
+            api = APIClient()
+            api.force_authenticate(self.u1)
+            url = f'/api/django/taches/taches/{tache.pk}/rappels/'
+            refuse = api.post(url, {'jour': jour.isoformat(), 'heure': '10:00'}, format='json')
+            self.assertEqual((refuse.status_code, refuse.json().get('jour')), (409, ['Ce moment est passé.']))
+            for heure in ('11:00', '12:00'):  # la minute en cours et l'avenir restent acceptés
+                reponse = api.post(url, {'jour': jour.isoformat(), 'heure': heure}, format='json')
+                self.assertEqual(reponse.status_code, 200, reponse.content)
+            poser_rappel(tache, acteur=self.u1, jour=jour, heure='09:00', refuser_passe=False)  # la saisie
 
     def test_question_titres_au_premier_rappel(self):
         tache = fabriques.tache(self.u1)

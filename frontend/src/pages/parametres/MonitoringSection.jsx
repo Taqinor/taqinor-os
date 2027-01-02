@@ -10,6 +10,7 @@ import monitoringApi from '../../api/monitoringApi'
 import { Card, CardContent, Input, Label, Button, Spinner, Switch } from '../../ui'
 import { SectionTitle } from './peComponents'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
+import useBrouillonGarde from './useBrouillonGarde'
 
 export default function MonitoringSection() {
   // ADRG46 (D-ADRG-5) — réglage de toute la société : écriture sous
@@ -24,6 +25,7 @@ export default function MonitoringSection() {
   const [saved, setSaved] = useState(false)
   // ERR62 — message d'échec d'enregistrement (au lieu d'être avalé).
   const [saveError, setSaveError] = useState('')
+  const recaler = useBrouillonGarde(settings)
 
   const load = () => monitoringApi.getSettings()
     .then((r) => {
@@ -32,6 +34,7 @@ export default function MonitoringSection() {
         auto_create_ticket: !!r.data?.auto_create_ticket,
       })
       setLoadError(false)
+      recaler()
     })
     .catch(() => setLoadError(true))
 
@@ -45,7 +48,7 @@ export default function MonitoringSection() {
       underperf_threshold_pct: settings.underperf_threshold_pct,
       auto_create_ticket: settings.auto_create_ticket,
     })
-      .then((r) => { setSettings({ ...settings, ...r.data }); setSaved(true) })
+      .then((r) => { setSettings({ ...settings, ...r.data }); recaler(); setSaved(true) })
       // ERR62 — sur échec : pas de badge « Enregistré » périmé, message clair.
       .catch(() => { setSaved(false); setSaveError('Enregistrement impossible. Réessayez.') })
       .finally(() => setSaving(false))
