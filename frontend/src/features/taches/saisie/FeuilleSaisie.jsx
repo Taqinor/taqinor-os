@@ -305,7 +305,6 @@ function NotePartagee({ note, onRetirer }) {
   return (
     <p className="aide-champ">
       {`Note : ${note.length > 140 ? `${note.slice(0, 140)}…` : note}`}
-      {' · '}
       <button type="button" className="bouton discret" onClick={onRetirer}>Retirer la note</button>
     </p>
   )

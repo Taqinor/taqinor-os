@@ -692,7 +692,7 @@
   font-size: var(--tch-taille-meta); color: var(--tch-texte-doux);
 }
 .tch .pas-a-jour span {
-  flex: 1;
+  flex: 1; padding: 6px 0;
 }
 .tch .toast {
   display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 6px 0 16px;
@@ -1493,9 +1493,17 @@ body:has(.layout-content > .route-fade > .tch[data-hors-ligne]) [data-sonner-toa
   border-radius: var(--tch-rayon-carte); background: var(--tch-inverse-fond); color: var(--tch-inverse-texte);
   box-shadow: var(--shadow-lg); }
 .tch .barre-selection .compte { margin-right: auto; font-weight: 600; font-size: 0.9375rem; }
+.tch .barre-selection .bouton-icone { color: inherit; }
 .tch .barre-selection .bouton { background: transparent; color: inherit; height: 44px; padding: 0 12px; box-shadow: none; }
 @media (hover: hover) {
   .tch .barre-selection .bouton:hover { background: color-mix(in srgb, var(--tch-inverse-texte) 14%, transparent); }
+}
+/* Au téléphone, le compte et la croix sur leur rangée, les actions dessous : rien ne sort de l'écran. */
+@media (max-width: 767px) {
+  .tch .barre-selection { flex-wrap: wrap; }
+  .tch .barre-selection .compte { flex: 1 1 calc(100% - 60px); }
+  .tch .barre-selection .bouton-icone { order: 1; }
+  .tch .barre-selection .bouton { order: 2; flex: 1 1 auto; padding: 0 8px; }
 }
 @media (min-width: 768px) { .tch .barre-selection { left: 50%; right: auto; width: 560px; transform: translateX(-50%); bottom: 24px; } }
 /* Sélecteur de projet */
