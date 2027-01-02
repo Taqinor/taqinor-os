@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useSelector } from 'react-redux'
 import { Shield, Plus, Trash2, Network, Activity, KeyRound, ServerCog, FileText } from 'lucide-react'
 import identityApi from '../../api/identityApi'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import parametresApi from '../../api/parametresApi'
 import { useConfirmDialog } from '../../ui/confirm'
+import AccesUrgence from './AccesUrgence'
 import { LectureEchouee } from './GouvernanceAccesPage'
 import {
   Card, CardContent, CardHeader, CardTitle, Button, Input, Textarea, Label,
@@ -21,7 +21,7 @@ const signaler404 = (e, message) => { if (e?.response?.status === 404) toast.err
    ----------------------------------------------------------------------------
    Surface le backend jusqu'ici sans aucun consommateur (gouverné IsAdminRole) :
    politique réseau + règles IP/CIDR (NTSEC11), ne plus demander le code sur un appareil
-   (NTSEC14), posture de sécurité (NTSEC27), break-glass (NTSEC22), comptes de service
+   (NTSEC14), posture de sécurité (NTSEC27), accès d'urgence (`AccesUrgence.jsx`, NTSEC22), comptes de service
    (NTSEC24), bannière légale de connexion + seuil de verrouillage (NTSEC28/FG22).
    Company forcée côté serveur partout.
    ========================================================================== */
@@ -116,22 +116,22 @@ function PostureTab() {
     .catch(() => setEchec(true)).finally(() => setLoading(false))
   useEffect(() => { load() }, [])
   if (loading) return <Spinner />
-  if (echec && !posture) return <LectureEchouee quoi="Posture de sécurité" onRetry={() => { setLoading(true); load() }} />
-  if (!posture) return <EmptyState title="Posture indisponible" />
+  if (echec && !posture) return <LectureEchouee quoi="Niveau de sécurité" onRetry={() => { setLoading(true); load() }} />
+  if (!posture) return <EmptyState title="Niveau de sécurité indisponible" />
   const faibles = posture.items_faibles ?? []
   return (
     <Card>
-      <CardHeader><CardTitle>Posture de sécurité</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Niveau de sécurité</CardTitle></CardHeader>
       <CardContent className="space-y-3" data-testid="posture">
         <div className="flex items-baseline gap-2">
           <span className="text-3xl font-semibold">{posture.score ?? '—'}</span>
           <span className="text-muted-foreground">/ 100</span>
         </div>
         <div className="grid grid-cols-2 gap-2 text-sm">
-          <div>Couverture MFA : <strong>{posture.mfa_pct ?? 0}%</strong></div>
-          <div>SSO : <strong>{posture.sso ? 'configuré' : 'non configuré'}</strong></div>
-          <div>Comptes dormants : <strong>{posture.dormant ?? 0}</strong></div>
-          <div>Violations SoD ouvertes : <strong>{posture.sod_open ?? 0}</strong></div>
+          <div>Double vérification activée : <strong>{posture.mfa_pct ?? 0}%</strong></div>
+          <div>Connexion par l&apos;entreprise (SSO) : <strong>{posture.sso ? 'configuré' : 'non configuré'}</strong></div>
+          <div>Comptes sans connexion récente : <strong>{posture.dormant ?? 0}</strong></div>
+          <div>Cumuls de droits à revoir : <strong>{posture.sod_open ?? 0}</strong></div>
         </div>
         {faibles.length > 0 && (
           <div>
@@ -140,73 +140,6 @@ function PostureTab() {
               {faibles.map((f, i) => <li key={i}>{f}</li>)}
             </ul>
           </div>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
-
-// ── Break-glass ───────────────────────────────────────────────────────────────
-function BreakGlassTab() {
-  const monId = useSelector((s) => s.auth?.user?.id)
-  const [grants, setGrants] = useState([])
-  const [userId, setUserId] = useState('')
-  const [motif, setMotif] = useState('')
-  const [duree, setDuree] = useState('60')
-  const [loading, setLoading] = useState(true)
-  const [echec, setEchec] = useState(false)
-  // Liste NON paginée côté serveur (BreakGlassView : 100 derniers octrois, sans `next`).
-  const load = () => identityApi.breakGlass.list()
-    .then((r) => { setGrants(asList(r.data)); setEchec(false) }).catch(() => setEchec(true)).finally(() => setLoading(false))
-  useEffect(() => { load() }, [])
-
-  // D-CHL5-73 — règle serveur : `apps/identity/breakglass.py` (403 `acces_urgence_soi_meme`).
-  const pourSoi = monId != null && Number(userId) === Number(monId)
-
-  const grant = async () => {
-    if (pourSoi) return
-    if (!userId || !motif.trim()) { toast.error('Utilisateur et motif requis.'); return }
-    try {
-      await identityApi.breakGlass.grant({ user_id: userId, motif: motif.trim(), duree_minutes: Number(duree) || 60 })
-      setUserId(''); setMotif(''); load()
-      toast.success('Accès break-glass accordé.')
-    } catch (e) { signaler404(e, 'Octroi impossible.') }
-  }
-  if (loading) return <Spinner />
-  if (echec && grants.length === 0) return <LectureEchouee quoi="Octrois d'urgence" onRetry={() => { setLoading(true); load() }} />
-  return (
-    <Card>
-      <CardHeader><CardTitle>Accès break-glass</CardTitle></CardHeader>
-      <CardContent className="space-y-3" data-testid="break-glass">
-        <p className="text-sm text-muted-foreground">
-          Élévation temporaire d'un compte (urgence). Une MFA active du Directeur
-          est exigée côté serveur ; chaque octroi est tracé.
-        </p>
-        <div className="flex flex-col gap-2">
-          {grants.length === 0 && <EmptyState title="Aucun octroi" className="py-4" />}
-          {grants.map((g) => (
-            <div key={g.id} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
-              <span>Compte #{g.user}</span>
-              <span className="text-muted-foreground">{g.motif}</span>
-              <Badge tone={g.actif ? 'warning' : 'neutral'} className="ml-auto">
-                {g.actif ? 'Actif' : 'Expiré'}
-              </Badge>
-            </div>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-end gap-2 pt-1">
-          <Input placeholder="ID utilisateur" value={userId} aria-label="ID utilisateur cible"
-            onChange={(e) => setUserId(e.target.value)} className="max-w-[130px]" />
-          <Input placeholder="Motif" value={motif} aria-label="Motif"
-            onChange={(e) => setMotif(e.target.value)} className="max-w-[220px]" />
-          <Input placeholder="Durée (min)" value={duree} aria-label="Durée minutes"
-            onChange={(e) => setDuree(e.target.value)} className="max-w-[110px]" />
-          <Button onClick={grant} disabled={pourSoi} aria-describedby={pourSoi ? 'octroi-soi-meme' : undefined}>Octroyer</Button>
-        </div>
-        {pourSoi && (
-          <p id="octroi-soi-meme" role="status" className="text-sm text-foreground">
-            Personne ne s&apos;accorde l&apos;accès d&apos;urgence à soi-même : demandez à un autre Directeur ou Administrateur de vous l&apos;accorder.
-          </p>
         )}
       </CardContent>
     </Card>
@@ -320,7 +253,7 @@ function BanniereTab() {
             onChange={(e) => setLockout(e.target.value)} placeholder="0 = désactivé" />
         </div>
         <div className="max-w-[320px]">
-          <Label htmlFor="dormant">Désactivation des comptes dormants (jours)</Label>
+          <Label htmlFor="dormant">Désactiver un compte sans connexion depuis (jours)</Label>
           <Input id="dormant" value={dormant} type="number" min="0"
             onChange={(e) => setDormant(e.target.value)} placeholder="0 = jamais" />
           <p className="mt-1 text-xs text-muted-foreground">
@@ -357,14 +290,14 @@ export default function SecuriteIdentitePage() {
       <Tabs defaultValue="reseau">
         <TabsList className="flex-wrap">
           <TabsTrigger value="reseau"><Network size={14} /> Réseau</TabsTrigger>
-          <TabsTrigger value="posture"><Activity size={14} /> Posture</TabsTrigger>
-          <TabsTrigger value="breakglass"><KeyRound size={14} /> Break-glass</TabsTrigger>
+          <TabsTrigger value="posture"><Activity size={14} /> Niveau de sécurité</TabsTrigger>
+          <TabsTrigger value="breakglass"><KeyRound size={14} /> Accès d&apos;urgence</TabsTrigger>
           <TabsTrigger value="comptes"><ServerCog size={14} /> Comptes de service</TabsTrigger>
           <TabsTrigger value="banniere"><FileText size={14} /> Bannière</TabsTrigger>
         </TabsList>
         <TabsContent value="reseau"><ReseauTab /></TabsContent>
         <TabsContent value="posture"><PostureTab /></TabsContent>
-        <TabsContent value="breakglass"><BreakGlassTab /></TabsContent>
+        <TabsContent value="breakglass"><AccesUrgence /></TabsContent>
         <TabsContent value="comptes"><ServiceAccountsTab /></TabsContent>
         <TabsContent value="banniere"><BanniereTab /></TabsContent>
       </Tabs>
