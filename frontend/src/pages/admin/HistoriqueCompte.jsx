@@ -13,10 +13,10 @@ function Ligne({ ligne }) {
       <span className="font-medium text-foreground">{ligne.geste}</span>
       {ligne.note
         ? <span className="text-muted-foreground">{ligne.note}</span>
-        : (
+        : !(ligne.apres && ligne.geste.endsWith(ligne.apres)) && ( // « Accès d'urgence terminé » se suffit
           <span className="break-words text-foreground">
             {ligne.avant && ligne.avant !== 'vide' && <span className="text-muted-foreground">{ligne.avant} → </span>}
-            {ligne.apres}
+            <span className="font-medium">{ligne.apres}</span>
           </span>
         )}
       <span className="text-[13px] text-muted-foreground">{dateHeureMaroc(ligne.quand)}, {ligne.qui}</span>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
 import api from '../../api/axios'
 import identityApi from '../../api/identityApi'
+import { jourEtHeure } from '../../features/auth/quandEnMots'
 import { frenchError } from '../../lib/frenchError'
 import { nomDuRole } from '../../lib/nomDuRole'
 import {
@@ -24,6 +25,10 @@ function Octrois({ octrois, nom }) {
         <li key={o.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">
           <span className="font-medium">{nom(o.user)}</span>
           <span className="text-muted-foreground">{o.motif}</span>
+          <span className="basis-full text-[13px] text-muted-foreground sm:order-last">
+            {o.actif ? "Jusqu'au" : 'Terminé le'} {jourEtHeure(o.revoque_le ?? o.active_jusqu_a)}
+            {o.accorde_par ? `, donné par ${nom(o.accorde_par)}` : ''}
+          </span>
           <Badge tone={o.actif ? 'warning' : 'neutral'} className="ml-auto">{o.actif ? 'En cours' : 'Terminé'}</Badge>
         </li>
       ))}
