@@ -6,7 +6,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 
 import { moduleConfigs } from '../../router/moduleRoutes'
 import { estAutoriseEntree } from '../../router/moduleGating'
-import acces from '../../../../backend/django_core/apps/notifications/acces_ecrans.json'
+import acces from '../../../../backend/django_core/apps/notifications/contract_samples/acces_ecrans.json'
 
 /* WIR177 — écran destinataire des annonces internes (XKB5/XKB6).
 
@@ -145,7 +145,7 @@ describe('AnnoncesPage (WIR177)', () => {
 })
 
 /* Le serveur retire le lien d'une notification quand la personne ne peut pas ouvrir la page
-   (`apps/notifications/acces_ecrans.json`) ; le routeur, lui, décide ici. Une règle plus large que le
+   (`apps/notifications/contract_samples/acces_ecrans.json`) ; le routeur, lui, décide ici. Une règle plus large que le
    routeur ramènerait « accès refusé ». */
 describe('les pages ouvertes par une notification', () => {
   const routes = new Map(moduleConfigs.flatMap((c) => c.routes || []).map((r) => [r.path, r]))

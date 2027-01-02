@@ -1,8 +1,8 @@
 """Qui ouvre quel écran : la règle qui décide du lien d'une notification.
 
-``acces_ecrans.json`` porte une règle par écran ; un chemin absent est ouvert
-à tout compte interne. Deux tests l'empêchent de vieillir : le serveur est
-interrogé avec chaque rôle fourni, le routeur de l'application aussi.
+``contract_samples/acces_ecrans.json`` porte une règle par écran ; un chemin
+absent est ouvert à tout compte interne. Deux tests l'empêchent de vieillir :
+le serveur est interrogé avec chaque rôle fourni, le routeur aussi.
 """
 import functools
 import json
@@ -10,7 +10,8 @@ from pathlib import Path
 
 from authentication.permissions import peut_lire_module
 
-_FICHIER = Path(__file__).with_name('acces_ecrans.json')
+_FICHIER = (Path(__file__).resolve().parent / 'contract_samples'
+            / 'acces_ecrans.json')
 
 
 @functools.cache

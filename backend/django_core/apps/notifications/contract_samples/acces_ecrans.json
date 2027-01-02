@@ -1,4 +1,7 @@
 {
+  "endpoint": "GET /api/django/notifications/notifications/",
+  "pourquoi": "Qui ouvre quel écran : la règle qui décide du `link` servi avec chaque notification (`apps/notifications/acces.py`). `exemple` : une ligne dont le lien reste, une ligne servie sans lien. Le serveur et le routeur de l'application sont comparés à `regles` par un test chacun.",
+  "exemple": {"results": [{"id": 2, "link": "/crm/leads?lead=162"}, {"id": 1, "link": ""}]},
   "ouverts": ["/activites", "/annonces", "/approbations", "/calendrier", "/dashboard", "/mes-appareils", "/notifications", "/prise-en-main"],
   "regles": [
     {"chemin": "/admin", "paliers": ["admin"], "essai": "/admin/impersonation", "api": "adminops/impersonation/en-attente/"},

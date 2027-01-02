@@ -8,7 +8,7 @@ colonne nomme un test, vert, pendant lequel cet envoi a eu lieu.
   personne ne peut pas ouvrir le premier. Si elle ne peut ouvrir ni l'une ni l'autre, la ligne arrive sans lien.
 - **Droit exigé** : sans lui, la notification n'est pas créée. « Aucun : la ligne la concerne » : on la prévient toujours de ce
   qu'on lui confie, décide ou répond.
-- La règle de chaque écran est dans `apps/notifications/acces_ecrans.json`. `ChacunOuvreSaPageTests` la compare à la réponse du
+- La règle de chaque écran est dans `apps/notifications/contract_samples/acces_ecrans.json`. `ChacunOuvreSaPageTests` la compare à la réponse du
   serveur pour 13 rôles fournis et 2 comptes sans rôle ; `AnnoncesPage.test.jsx` la compare au routeur.
 
 ## Prospects et relances
