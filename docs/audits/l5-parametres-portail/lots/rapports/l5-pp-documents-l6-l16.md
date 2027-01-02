@@ -89,6 +89,8 @@ Erreur serveur sur les pièces d'une facture (corrigée par le bureau, 9a7720b0a
 
 Contrôles de ce tour : écran 20 656 tests verts ; serveur `ged` + `records` + `trash` 1 677 verts, `installations` 3 603 et `crm` + `documents` 7 284 avec un rouge chacun, dû à la base rapide d'ici qui coupe les migrations (`makemigrations --check` en réglages normaux : aucun changement). Gardes `backend-lint-fast` : 59 vertes. `stage-names` : deux rouges dus à ce poste (pas de PowerShell, et `test_feuille_neuve_jugee_par_les_tests_de_logique_pure`), à confirmer par la CI. Ces passages complets précèdent SEM-10 et la dernière fusion ; depuis, seuls les tests d'écran des pièces, de `ged` et du formulaire client ont été rejoués (223 verts).
 
+Après la fusion de `origin/main` (fc02e14ae5) et SEM-11 : écran 20 667 tests verts ; `ged` + `records` + `trash` 1 679 verts ; `backend-lint-fast` verte ; aucune migration en attente ; documents générés inchangés. `installations`, `crm` et `documents` pas rejoués depuis. Des deux rouges de `stage-names`, `test_feuille_neuve_jugee_par_les_tests_de_logique_pure` échoue à l'identique sur `origin/main` seul, sur ce poste : il ne vient pas de cette branche.
+
 Vu, hors de mes fichiers, non corrigé :
 - fiche client au téléphone : ses cinq boutons du bas prennent la moitié de la fenêtre ;
 - lead à 390 px : une bande vide sous la barre d'actions ;
