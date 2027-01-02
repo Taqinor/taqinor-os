@@ -1046,8 +1046,9 @@ class ApprovalRequestTests(TestCase):
         self.assertEqual(resp.status_code, 200, resp.data)
         resp = auth(ap1).post(f'{url}{req_id}/approve/', {}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertEqual(recus(ap2, 'approval_requested'), 2)
-        self.assertEqual(recus(ap1, 'approval_requested'), 1)
+        # L5 — la demande complétée attend de nouveau : un avis à chacun.
+        self.assertEqual(recus(ap2, 'approval_requested'), 3)
+        self.assertEqual(recus(ap1, 'approval_requested'), 2)
 
     def test_type_inconnu_404_et_type_illisible_400(self):
         # ENF11 — id bien formé mais inconnu : 404 ; id illisible : 400.
@@ -1099,23 +1100,28 @@ class ApprovalDelegationTests(TestCase):
         self.assertIn(req.pk, ids)
 
     def test_substitute_decision_marks_on_behalf_of(self):
+        """L5 (H5) — c'est l'APPROBATEUR absent qui délègue, jamais le
+        demandeur : le suppléant décide la demande d'un employé au nom du
+        délégant, et rien de ce que le délégant a lui-même demandé."""
+        from apps.automation import services
         now = timezone.now()
+        suppleant = make_user(self.co, 'xkb3-suppleant-simple', 'normal')
         ApprovalDelegation.objects.create(
-            company=self.co, delegant=self.delegant,
-            suppleant=self.suppleant,
+            company=self.co, delegant=self.delegant, suppleant=suppleant,
             date_debut=now - timedelta(days=1),
             date_fin=now + timedelta(days=1))
-        req = self._pending_request(demandeur=self.delegant)
-
-        api = auth(self.suppleant)
-        resp = api.post(
-            f'/api/django/automation/approval-requests/{req.pk}/approve/',
-            {}, format='json')
-        self.assertEqual(resp.status_code, 200, resp.data)
+        req = self._pending_request()
+        services.decide_request(req, decider=suppleant, approve=True)
         req.refresh_from_db()
         self.assertEqual(req.status, ApprovalRequest.Status.APPROVED)
-        self.assertEqual(req.decided_by, self.suppleant)
+        self.assertEqual(req.decided_by, suppleant)
         self.assertEqual(req.decided_on_behalf_of, self.delegant)
+        for demandeur in (self.delegant, suppleant):
+            refusee = self._pending_request(demandeur=demandeur)
+            with self.assertRaises(services.DecisionInterdite):
+                services.decide_request(
+                    refusee, decider=suppleant, approve=True)
+            self.assertEqual(refusee.decisions.count(), 0)
 
     def test_outside_range_nothing_changes(self):
         """Hors plage de délégation, une décision prise par l'ex-suppléant ne
@@ -1187,6 +1193,9 @@ class ApprovalDelegationTests(TestCase):
             'date_fin': (now + timedelta(days=1)).isoformat(),
         }, format='json')
         self.assertEqual(resp.status_code, 409, resp.content)
+        resp = api.post('/api/django/automation/approval-delegations/', {  # soi-même
+            'suppleant': self.employe.pk, 'date_debut': now.isoformat(), 'date_fin': now.isoformat()}, format='json')
+        self.assertEqual((resp.status_code, 'suppleant' in resp.data), (409, True), resp.data)
         resp = api.post('/api/django/automation/approval-delegations/', {
             'delegant': self.employe.pk, 'suppleant': self.suppleant.pk,
             'date_debut': (now - timedelta(days=1)).isoformat(),
@@ -1204,15 +1213,13 @@ class ApprovalDelegationTests(TestCase):
             'date_debut': (now - timedelta(days=1)).isoformat(),
             'date_fin': (now + timedelta(days=1)).isoformat(),
         }, format='json')
-        self.assertEqual(resp.status_code, 201, resp.data)
-        deleg = ApprovalDelegation.objects.get(pk=resp.data['id'])
-        # Le délégant est forcé côté serveur = l'employé lui-même.
-        self.assertEqual(deleg.delegant, self.employe)
+        self.assertEqual(resp.status_code, 403, resp.data)
+        self.assertFalse(ApprovalDelegation.objects.exists())
 
     def test_creation_sans_delegant_pose_l_appelant(self):
         """AERR153 — « Déléguer » n'envoie pas `delegant` : 201, délégant =
-        l'appelant (employé comme responsable) ; un responsable qui en envoie
-        un garde ce délégant, un employé reste ramené à lui-même."""
+        l'appelant (employé comme administrateur) ; un administrateur qui en envoie
+        un garde ce délégant."""
         now = timezone.now()
         corps = {
             'suppleant': self.suppleant.pk,
@@ -1534,14 +1541,13 @@ class SodGuardTests(TestCase):
             company=self.co, request_type=req_type,
             demandeur=self.admin, payload={})
         api = auth(self.admin)  # demandeur == approbateur, MÊME s'il est admin
-        # Un admin qui tente d'approuver SA PROPRE demande n'est PAS un
-        # override légitime (l'override sert à débloquer une demande d'un
-        # AUTRE utilisateur, pas à contourner sa propre auto-approbation) —
-        # mais notre garde traite tout admin comme override explicite : on
-        # vérifie ici que l'override est bien audité plutôt que silencieux.
+        # L5 (H7) — un admin sans rôle fin est Directeur : sur SA demande, il
+        # doit l'accord écrit, ici comme dans la boîte d'approbations.
+        url = f'/api/django/automation/approval-requests/{req.pk}/approve/'
+        self.assertEqual(api.post(url, {}, format='json').status_code, 409)
         resp = api.post(
-            f'/api/django/automation/approval-requests/{req.pk}/approve/',
-            {}, format='json')
+            url, {'motif_passe_outre': 'Urgence'}, format='json',
+            headers={'X-Taqinor-Passe-Outre': 'directeur'})
         # L'admin PEUT (override) mais l'action est journalisée distinctement.
         self.assertEqual(resp.status_code, 200, resp.data)
         from apps.audit.models import AuditLog
@@ -1786,6 +1792,12 @@ class ZCtr8InfoRequestedTests(TestCase):
         req.refresh_from_db()
         self.assertEqual(req.status, ApprovalRequest.Status.PENDING)
         self.assertEqual(req.payload['montant'], '500')
+        # Celui qui attendait la réponse apprend qu'elle est là.
+        from apps.notifications.models import Notification
+        self.assertTrue(Notification.objects.filter(
+            recipient=self.admin, title__startswith='Demande complétée').exists())
+        self.assertFalse(Notification.objects.filter(
+            recipient=self.employe, title__startswith='Demande complétée').exists())
 
     def test_resubmit_by_someone_else_denied(self):
         req_type = ApprovalRequestType.objects.create(

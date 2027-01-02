@@ -895,10 +895,10 @@ sortie([A.objects.get(pk=pk).status for pk in ${J(ids)}])`)
   const di = await compteRole('aerr59di', 'Directeur')
   const p = await ecran(page, suivi, testInfo, di.nom)
   const LISTE = /\/api\/django\/reporting\/approbations-en-attente\/(\?|$)/
-  const ligne = (k) => p.getByRole('row').filter({ hasText: `AERR59 ${m} n${k}` })
+  const ligne = (k) => p.getByRole('listitem').filter({ hasText: `AERR59 ${m} n${k}` })
   const avis = p.getByTestId('approbations-pas-a-jour')
   const filtrer = async () => {
-    await p.getByLabel('Recherche globale').first().fill(`AERR59 ${m}`)
+    await p.getByLabel('Rechercher une demande').fill(`AERR59 ${m}`)
   }
   await p.goto('/approbations')
   await filtrer()
@@ -931,6 +931,7 @@ sortie([A.objects.get(pk=pk).status for pk in ${J(ids)}])`)
   await expect(ligne(1)).toHaveCount(0)
   coupure = await panne(p, suivi, LISTE)
   await ligne(2).getByTestId(`approbation-approve-automation-${ids[1]}`).click()
+  await expect(toast(p, 'Demande approuvée.').first(), 'envoyée au bout du délai d\'annulation').toBeVisible({ timeout: 30_000 })
   await expect(avis).toBeVisible({ timeout: 30_000 })
   await filtrer()
   await expect(ligne(3), 'après rechargement : la demande restante est gardée').toBeVisible()
@@ -946,7 +947,7 @@ etapeDefaut('PF12.5-AERR125', ['AERR125'], async ({ page, suivi, testInfo }) => 
 ApprovalDelegation.objects.filter(delegant_id=${ad.id}).delete()`))
   const p = await ecran(page, suivi, testInfo, ad.nom)
   const CREER = /\/api\/django\/automation\/approval-delegations\/$/
-  const periode = p.locator('#delegation-periode')
+  const periode = p.locator('#delegation-au')
   const ouvrirOnglet = async () => {
     await p.goto('/approbations')
     await p.getByRole('tab', { name: 'Délégations' }).click({ timeout: 60_000 })
@@ -955,11 +956,10 @@ ApprovalDelegation.objects.filter(delegant_id=${ad.id}).delete()`))
   const choisir = async () => {
     await p.locator('#delegation-suppleant').click()
     await p.getByRole('option', { name: sup.nom, exact: true }).click()
-    await periode.click()
-    const jour = p.locator('[role="gridcell"][aria-current="date"]')
-    await jour.click()
-    await jour.click()
-    await expect(periode, 'période d\'un seul jour choisie').toContainText('→')
+    const jour = await p.evaluate(() => new Date().toLocaleDateString('sv-SE'))
+    await p.locator('#delegation-du').fill(jour)
+    await periode.fill(jour)
+    await expect(periode, 'période d\'un seul jour choisie').toHaveValue(jour)
   }
   const ligneActive = p.locator('li').filter({ hasText: sup.nom }).filter({ hasText: 'Active' })
   const attendu = await p.evaluate(() => {
@@ -974,20 +974,20 @@ ApprovalDelegation.objects.filter(delegant_id=${ad.id}).delete()`))
   await choisir()
   const [reqRefus] = await Promise.all([
     p.waitForRequest((q) => q.method() === 'POST' && CREER.test(q.url())),
-    p.getByRole('button', { name: 'Déléguer' }).click(),
+    p.getByRole('button', { name: 'Activer la délégation' }).click(),
   ])
   const corpsRefus = reqRefus.postDataJSON()
   expect([corpsRefus.date_debut, corpsRefus.date_fin], 'un seul jour : début 00:00 et fin 23:59:59.999 locales').toEqual(attendu)
   // Erreur du FormField « Période » (`<id>-error`) ; le toast global dit aussi « Date fin : <motif> » (AERR52).
-  await expect(p.locator('#delegation-periode-error'), 'le refus est rendu sous la période').toContainText(motif, { timeout: 30_000 })
-  await expect(periode, 'saisie de la période conservée').toContainText('→')
+  await expect(p.locator('#delegation-au-error'), 'le refus est rendu sous la période').toContainText(motif, { timeout: 30_000 })
+  await expect(periode, 'saisie de la période conservée').not.toHaveValue('')
   expect(refus.hits.n).toBe(1)
   await cliche(p, 'PF12.5-AERR125', 'refus-date-fin')
   await refus.lever()
   // 2) Création RÉELLE (serveur) avec la même saisie ⇒ attendu 201, délégation « Active ».
   const [req] = await Promise.all([
     p.waitForRequest((q) => q.method() === 'POST' && CREER.test(q.url())),
-    p.getByRole('button', { name: 'Déléguer' }).click(),
+    p.getByRole('button', { name: 'Activer la délégation' }).click(),
   ])
   const corps = req.postDataJSON()
   expect([corps.date_debut, corps.date_fin], 'création réelle : mêmes bornes').toEqual(attendu)

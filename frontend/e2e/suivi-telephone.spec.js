@@ -3,7 +3,7 @@
 // onglets existent que la file soit vide ou non.
 import { readFileSync } from 'node:fs'
 import { expect, test as base } from '@playwright/test'
-import { ciblesFautives, lisibilite, simulerSuivi, testSessionFraiche as test } from './helpers'
+import { ciblesFautives, contratSuivi, lisibilite, simulerSuivi, testSessionFraiche as test } from './helpers'
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
@@ -454,6 +454,138 @@ base.describe('suivi : les mesures au téléphone', () => {
     })
   }
 
+  // B1 / M1 — TOUTE ouverture d'une ligne (réponses de « Il a répondu », Perdu, Ne plus me contacter, Pas joint,
+  // Reporter, Noter, Confier, Classer, Pas sur WhatsApp) montre ses champs, leurs libellés et son bouton de
+  // confirmation ENTIERS entre le bas de l'en-tête et le haut de la barre d'onglets. Jouée sur WebKit réel (`@webkit`)
+  // et, ici, sans l'ancrage de défilement que WebKit n'a pas. Une ouverture = un chemin : le geste de la ligne
+  // (`data-code`, ou « ⋯ »), puis les boutons à toucher.
+  const OUVERTURES = [
+    ['appeler', 'repondu', /^À rappeler/], ['appeler', 'repondu', /^Question de prix/], ['appeler', 'repondu', /^Client refuse/],
+    ['appeler', 'repondu', /^Ne plus me contacter/], ['appeler', 'repondu', /^Perdu/], ['appeler', 'repondu', /^Autre réponse/],
+    ['appeler', 'pasjoint'], ['appeler', 'reporter'], ['appeler', '⋯', /^Noter/], ['appeler', '⋯', /^Confier/], ['appeler', '⋯', /^Classer/],
+    ['whatsapp', 'sansreponse'], ['whatsapp', 'repondu', /^Autre réponse/], ['whatsapp', '⋯', /^Pas sur WhatsApp/],
+  ]
+  const horsEcran = (ligne) => ligne.evaluate((li) => {
+    const entete = document.querySelector('header.header')?.getBoundingClientRect()
+    const barre = document.querySelector('.bottom-tabbar')?.getBoundingClientRect()
+    const haut = entete?.height ? entete.bottom : 0
+    const bas = Math.min(window.innerHeight, barre?.height ? barre.top : Infinity)
+    const visible = (e) => e.getClientRects().length > 0
+    const champs = [...li.querySelectorAll('input, textarea, select')].filter((e) => e.type !== 'hidden' && visible(e))
+    const libelles = champs.map((c) => (c.id && li.querySelector(`label[for="${c.id}"]`)) || c.closest('label')).filter((l) => l && visible(l))
+    const confirmer = [...li.querySelectorAll('button')].filter((b) => visible(b) && (b.type === 'submit' || /^(Confirmer|Enregistrer|Valider|Marquer|Classer la fiche|Confier la fiche|Reporter au)/.test(b.textContent.trim())))
+    const pieces = [...champs, ...libelles, ...confirmer]
+    return {
+      mesurees: pieces.length,
+      hors: pieces.map((e) => [e.tagName.toLowerCase() + ' ' + (e.textContent.trim().slice(0, 30) || e.type || ''), e.getBoundingClientRect()])
+        .filter(([, r]) => r.top < haut - 0.5 || r.bottom > bas + 0.5).map(([nom, r]) => `${nom} ${Math.round(r.top)}–${Math.round(r.bottom)} (écran ${Math.round(haut)}–${Math.round(bas)})`),
+    }
+  })
+  for (const chemin of ECRANS) {
+    for (const ancrage of [true, false]) {
+      base(`B1 ${chemin} ${ancrage ? '' : 'sans ancrage '}: toute ouverture d’une ligne est entière entre l’en-tête et la barre d’onglets @webkit`, async ({ page }) => {
+        base.setTimeout(240_000)
+        let mesurees = 0
+        for (const [geste, entree, ...boutons] of OUVERTURES) {
+          const nom = [geste, entree, ...boutons.map(String)].join(' › ')
+          await monter(page, chemin)
+          await poser(page)
+          if (!ancrage) await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' })
+          // La dernière ligne de ce canal : celle que la page doit faire défiler pour la montrer.
+          const ligne = lignes(page).filter({ has: page.locator(`.cs-geste[data-code="${geste}"]`) }).last()
+          await ligne.scrollIntoViewIfNeeded()
+          if (entree === '⋯') {
+            await ligne.locator('.cs-plus__bouton').click()
+            await page.getByRole('dialog').getByRole('button', { name: boutons.shift() }).click()
+          } else await ligne.locator(`.cs-geste[data-code="${entree}"]`).click()
+          for (const bouton of boutons) await ligne.getByRole('button', { name: bouton }).first().click()
+          // L'ouverture se place, les replis finissent : deux mesures de suite identiques.
+          let avant = null
+          await expect.poll(async () => {
+            const y = JSON.stringify(await ligne.boundingBox())
+            const pareil = y === avant
+            avant = y
+            return pareil
+          }, { intervals: [400] }).toBe(true)
+          const etat = await horsEcran(ligne)
+          expect(etat.hors, `${nom} : champ, libellé ou confirmation hors de l’écran`).toEqual([])
+          mesurees += etat.mesurees > 0 ? 1 : 0
+        }
+        // Une ouverture sans champ (réponse envoyée directement) ne compte pas ; la plupart en ont.
+        expect(mesurees, 'ouvertures mesurées').toBeGreaterThanOrEqual(10)
+      })
+    }
+  }
+
+  // B-1 (L5S-153, D-SUIVI-6) — à l'ouverture du script, la phrase à dire est entière dans sa zone, et elle y RESTE
+  // quand les questions servies arrivent après coup (l'une porte un champ) : rien ne fait défiler la zone.
+  for (const chemin of ECRANS) {
+    base(`B-1 ${chemin} : la phrase à dire reste entière quand les questions du script arrivent en retard @webkit`, async ({ page }) => {
+      await monter(page, chemin)
+      await poser(page)
+      // La réponse du panneau d'appel est retenue, puis lâchée par le test : aucune attente fixe.
+      let lacher
+      const retenue = new Promise((r) => { lacher = r })
+      let vues = 0
+      // Les questions du contrat ; une question qui porte un champ était prise pour un formulaire ouvert.
+      const panneau = contratSuivi('crm', 'panneau_appel').exemple
+      // La question que le script montre en tête porte ici un champ à saisir (`nature` « nombre », sans choix).
+      const questions = panneau.champs_a_poser.map((q, i) => (i === 0 ? { ...q, choix: null, nature: 'nombre' } : q))
+      await page.route(/\/panneau-appel\/$/, async (route) => { vues += 1; await retenue; await route.fulfill({ json: { ...panneau, prefill: {}, champs_a_poser: questions } }) })
+      // Par son numéro : pendant l'appel, la ligne n'a plus le bouton qui la ferait retrouver.
+      const id = await lignes(page).filter({ has: page.locator('.cs-geste[data-code="appeler"]') }).first().getAttribute('data-ligne')
+      const ligne = page.locator(`.cs-file li[data-ligne="${id}"]`)
+      await ligne.locator('.cs-ligne__phrase').click()
+      await ligne.getByRole('button', { name: /Script d/ }).click()
+      await expect(ligne.locator('.cs-appel')).toBeVisible()
+      await expect.poll(() => vues).toBeGreaterThan(0)
+      lacher()
+      await expect(ligne.locator('.cs-appel__zone [data-testid^="question-appel-"]').first()).toBeAttached()
+      await expect(ligne.locator('.cs-appel__dire').first()).toBeVisible()
+      // La place prise : deux mesures de suite identiques (le placement différé de 0,3 s est passé).
+      const mesure = () => ligne.evaluate((li) => {
+        const zone = li.querySelector('.cs-appel__zone')
+        const z = zone.getBoundingClientRect()
+        const p = li.querySelector('.cs-appel__dire').getBoundingClientRect()
+        const vu = Math.max(0, Math.min(p.bottom, z.bottom) - Math.max(p.top, z.top))
+        return { defile: Math.round(zone.scrollTop), phrase: Math.round(p.height), vu: Math.round(vu), possible: Math.round(Math.min(p.height, z.bottom - Math.max(p.top + zone.scrollTop, z.top))) }
+      })
+      let avant = null
+      await expect.poll(async () => {
+        const m = JSON.stringify(await mesure())
+        const pareil = m === avant
+        avant = m
+        return pareil
+      }, { intervals: [400] }).toBe(true)
+      const m = await mesure()
+      expect(await ligne.locator('.cs-appel__zone :is(input, textarea, select)').count(), 'une question servie porte un champ').toBeGreaterThan(0)
+      expect(m.defile, 'la zone du script a défilé').toBe(0)
+      expect(m.vu, `px de phrase visibles (phrase ${m.phrase} px)`).toBeGreaterThanOrEqual(m.possible)
+      expect(m.vu).toBeGreaterThan(0)
+    })
+  }
+
+  // B-2 — une note de 500 signes dont une longue chaîne d'un seul tenant se coupe dans la ligne ouverte.
+  base('B-2 une note de 500 signes d’un seul tenant se lit entière sans faire déborder la ligne @webkit', async ({ page }) => {
+    const { etapes } = await monter(page, '/crm/relances')
+    const note = `Lien envoyé : ${'x'.repeat(480)} fin.`
+    Object.assign(etapes[0], { note, nb_reports: 1, phrase: { code: 'note', texte: `Note du report : « ${note.slice(0, 68)}… »` } })
+    await page.reload()
+    await expect(lignes(page)).toHaveCount(10)
+    const ligne = page.locator(`.cs-file li[data-ligne="${etapes[0].id}"]`)
+    await ligne.locator('.cs-ligne__phrase').click()
+    const ecrite = ligne.locator('.cs-depliee__note')
+    await expect(ecrite).toHaveText(`Note du report : « ${note} »`)
+    const m = await ecrite.evaluate((e) => {
+      const li = e.closest('li.cs-ligne').getBoundingClientRect()
+      const r = e.getBoundingClientRect()
+      return { dehors: Math.round(Math.max(li.left - r.left, r.right - li.right, 0)), cote: document.documentElement.scrollWidth - document.documentElement.clientWidth, lignes: Math.round(r.height / parseFloat(getComputedStyle(e).lineHeight)) }
+    })
+    expect(m.dehors, 'px de note hors de la ligne').toBe(0)
+    expect(m.cote, 'défilement de côté').toBeLessThanOrEqual(0)
+    expect(m.lignes, 'la note se coupe sur plusieurs lignes').toBeGreaterThan(3)
+  })
+
   base('L5S-155 pendant l’appel : script entier ouvert, composer et noter sans défiler, aucun doré', async ({ page }) => {
     await monter(page, '/crm/relances')
     await poser(page)
@@ -576,7 +708,8 @@ for (const [largeur, theme] of [[1440, 'light'], [1279, 'dark']]) {
       await page.getByRole('button', { name: 'Autre réponse' }).click()
       await page.getByTestId('groupe-plus_tard').click()
       await page.getByRole('button', { name: 'Plus tard — pas maintenant' }).click()
-      await page.getByLabel('Rappeler le').fill('2027-01-08')
+      // Dans six jours, au calendrier de Casablanca : jamais une date écrite en dur.
+      await page.getByLabel('Rappeler le').fill(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date(Date.now() + 6 * 86400000)))
       await page.getByRole('button', { name: 'Confirmer' }).click()
       const fenetre = page.getByRole('dialog').filter({ has: page.getByRole('group', { name: 'Langue du message' }) })
       await expect(fenetre.getByRole('button', { name: 'Ouvrir WhatsApp' })).toBeVisible()

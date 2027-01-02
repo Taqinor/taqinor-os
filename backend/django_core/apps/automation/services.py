@@ -13,20 +13,24 @@ import logging
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.utils import timezone
+
+from core.user_display import nom_affiche
 
 from .models import ApprovalDecision, ApprovalDelegation, ApprovalRequest
 
 logger = logging.getLogger(__name__)
 
 
-def _notify_best_effort(user, event_type, title, body='', company=None):
+def _notify_best_effort(user, event_type, title, body='', company=None,
+                        link=None):
     """Notifie ``user`` best-effort ; n'élève JAMAIS (voir docstring module)."""
     if user is None:
         return
     try:
         from apps.notifications.services import notify
-        notify(user, event_type, title, body=body, company=company)
+        notify(user, event_type, title, body=body, company=company, link=link)
     except Exception:  # pragma: no cover - best-effort
         logger.debug('automation: notification best-effort échouée',
                      exc_info=True)
@@ -40,10 +44,87 @@ def _prevenir_approbateurs(req, titre, corps):
 
     deja = {req.demandeur_id, *req.decisions.values_list('decided_by_id',
                                                          flat=True)}
-    for user in resolve_recipients(req.company, EventType.APPROVAL_REQUESTED):
-        if user.pk not in deja:
-            _notify_best_effort(user, EventType.APPROVAL_REQUESTED, titre,
-                                body=corps, company=req.company)
+    prevenus = [
+        user for user in resolve_recipients(
+            req.company, EventType.APPROVAL_REQUESTED) if user.pk not in deja]
+    for user in prevenus:
+        _notify_best_effort(user, EventType.APPROVAL_REQUESTED, titre,
+                            body=corps, company=req.company)
+    prevenir_suppleants(
+        prevenus, titre, corps, company=req.company,
+        link='/approbations?source=demande_libre',
+        absent_pour=lambda suppleant, absents: delegant_demande(
+            req, suppleant, delegants=absents))
+
+
+def prevenir_suppleants(prevenus, titre, corps, *, company, link,
+                        absent_pour):
+    """L5 (H5) — l'avis « approbation demandée » que ``prevenus`` viennent de
+    recevoir, porté aux suppléants de ceux d'entre eux qui sont absents.
+
+    ``absent_pour(suppleant, absents)`` rend la personne au nom de qui le
+    suppléant peut décider CETTE demande (règle de la source), ou ``None`` : il
+    n'est alors pas prévenu, pas plus que s'il a déjà reçu l'avis lui-même.
+    Best-effort : une panne ne touche ni la demande ni les autres avis."""
+    from apps.notifications.types_evenements import EventType
+
+    from . import selectors
+    recu = {user.pk for user in prevenus}
+    avis = []
+    try:
+        with transaction.atomic():
+            for suppleant, remplaces in selectors.suppleances_en_cours(
+                    company).items():
+                if (suppleant.pk in recu
+                        or not any(d.pk in recu for d in remplaces)):
+                    continue
+                absent = absent_pour(suppleant, remplaces)
+                if absent is not None:
+                    avis.append((suppleant, absent))
+    except Exception:  # noqa: BLE001 — best-effort, journalisé
+        logger.warning('automation: avis aux suppléants non envoyés',
+                       exc_info=True)
+        return
+    for suppleant, absent in avis:
+        _notify_best_effort(
+            suppleant, EventType.APPROVAL_REQUESTED, titre, company=company,
+            link=link, body=f'{corps}\nVous pouvez décider au nom de '
+                            f'{nom_affiche(absent)}.')
+
+
+def prevenir_suppleants_palier(prevenus, titre, corps, *, company, link,
+                               demandeur_id, peut=None):
+    """:func:`prevenir_suppleants` pour les automatisations et les étapes de
+    circuit : le palier approbateur, ou la règle ``peut`` de l'étape."""
+    if peut is None:
+        from core.workflow import a_palier_approbateur as peut
+
+    prevenir_suppleants(
+        prevenus, titre, corps, company=company, link=link,
+        absent_pour=lambda suppleant, absents: delegant_pour(
+            suppleant, company_id=company.pk, demandeur_id=demandeur_id,
+            peut=peut, delegants=absents))
+
+
+def prevenir_suppleant_nomme(delegation, *, par):
+    """L5 (H5) — dit au suppléant qui il remplace, et quand. Rien si la période
+    est finie, ou s'il s'est nommé lui-même (un administrateur)."""
+    from apps.notifications.types_evenements import EventType
+
+    suppleant = delegation.suppleant
+    if (suppleant.pk == par.pk or not suppleant.is_active
+            or delegation.date_fin < timezone.now()):
+        return
+    debut, fin = (timezone.localtime(moment).strftime('%d/%m/%Y') for moment
+                  in (delegation.date_debut, delegation.date_fin))
+    nom = nom_affiche(delegation.delegant)
+    _notify_best_effort(
+        suppleant, EventType.APPROVAL_REQUESTED,
+        f'Vous remplacez {nom} pour les approbations',
+        body=(f'Vous remplacez {nom} du {debut} au {fin}. Pendant cette '
+              'période, vous pouvez décider en son nom les demandes qui '
+              "l'attendent."),
+        company=delegation.company, link='/approbations')
 
 
 # ── APAR27 — service UNIQUE d'écriture du journal de configuration ─────────
@@ -213,6 +294,22 @@ def visible_demandeur_ids_for(user, *, at=None):
     return ids
 
 
+def delegant_pour(suppleant, *, company_id, demandeur_id, peut,
+                  delegants=None):
+    """L5 (H5) — l'absent AU NOM DUQUEL ``suppleant`` peut décider, ou
+    ``None``. ``peut(delegant)`` : la règle de la source, appliquée au délégant
+    (le suppléant n'a jamais plus que lui). Jamais sa propre demande, jamais
+    celle d'une personne qu'il remplace, jamais hors de sa société."""
+    if delegants is None:
+        from .selectors import delegants_actifs
+        delegants = delegants_actifs(suppleant)
+    if not delegants or company_id != suppleant.company_id:
+        return None
+    if demandeur_id in {suppleant.pk, *(d.pk for d in delegants)}:
+        return None
+    return next((d for d in delegants if peut(d)), None)
+
+
 def demande_figee(req):
     """ASEC69 / APFS44 — une demande DÉCIDÉE ou portant déjà une décision
     est figée : ni PATCH de son contenu, ni suppression (409)."""
@@ -236,11 +333,51 @@ def rank_of_next_approver(req):
     return _distinct_favorable_approvers(req) + 1
 
 
+MOTIF_DEJA_DECIDE = 'Vous avez déjà décidé pour cette demande.'
+MOTIF_COMPLEMENT_A_SOI = (
+    'Vous avez fait cette demande : vous ne pouvez pas vous la renvoyer.')
+MOTIF_TYPE_ADMIN = ('Décision réservée au palier administrateur '
+                    'pour ce type de demande.')
+
+
+def obstacle_demande(req, personne):
+    """L5 (H6) — ce qui empêche ``personne`` de décider cette demande libre :
+    l'exception à lever, ou ``None``. Lecture pure, lue par
+    :func:`decide_request` et par la boîte d'approbations ; la séparation des
+    tâches (journalisée) n'y est pas."""
+    from core.workflow import MOTIF_PALIER, a_palier_approbateur
+
+    # Une personne, une voix : celle donnée par son suppléant compte pour elle.
+    if any(personne.pk in (d.decided_by_id, d.on_behalf_of_id)
+           for d in req.decisions.all()):
+        return ApprovalError(MOTIF_DEJA_DECIDE)
+    # APFS111 — le palier du TYPE : « admin » n'est décidé que par un admin
+    # (superutilisateur compris) ; 403 sans décision ni changement d'état.
+    if (req.request_type.palier_approbateur
+            == req.request_type.ApproverTier.ADMIN
+            and not getattr(personne, 'is_admin_role', False)):
+        return DecisionInterdite(MOTIF_TYPE_ADMIN)
+    if not a_palier_approbateur(personne):
+        return DecisionInterdite(MOTIF_PALIER)
+    return None
+
+
+def delegant_demande(req, suppleant, delegants=None):
+    """L5 (H5) — l'absent au nom duquel ``suppleant`` peut décider cette
+    demande libre, ou ``None``. Qui a déjà décidé n'a pas de seconde voix."""
+    if any(d.decided_by_id == suppleant.pk for d in req.decisions.all()):
+        return None
+    return delegant_pour(
+        suppleant, company_id=req.company_id, demandeur_id=req.demandeur_id,
+        peut=lambda personne: obstacle_demande(req, personne) is None,
+        delegants=delegants)
+
+
 def decide_request(req, *, decider, approve, note=''):
     """Enregistre UNE décision d'approbateur (ZCTR7 : ``ApprovalDecision``),
-    en posant automatiquement la mention « au nom de » (XKB3) si ``decider``
-    agit comme suppléant actif du demandeur au moment de la décision. Hors
-    plage de délégation, rien ne change (comportement XKB2 identique).
+    en posant automatiquement la mention « au nom de » (XKB3, L5/H5) quand
+    ``decider`` ne peut pas décider lui-même mais remplace en ce moment un
+    approbateur absent qui le pourrait (:func:`delegant_demande`).
 
     ZCTR7 — la demande ne passe APPROVED qu'après ``min_approbations``
     décisions FAVORABLES d'approbateurs DISTINCTS (rétrocompat : min=1 = un
@@ -259,30 +396,16 @@ def decide_request(req, *, decider, approve, note=''):
     if req.status != ApprovalRequest.Status.PENDING:
         raise ApprovalError('Décision déjà prise.')
 
-    from . import engine
-    # Laisse `SodViolation` remonter TELLE QUELLE (distincte d'`ApprovalError`)
-    # pour que l'appelant (vue) puisse répondre 403 plutôt que 400.
-    engine.enforce_requester_not_approver(
-        requester=req.demandeur, approver=decider, company=req.company,
-        label=f'approval_request#{req.pk}')
-    # APFS111 — le palier du TYPE : « admin » n'est décidé que par un admin
-    # (superutilisateur compris) ; 403 sans décision ni changement d'état.
-    if (req.request_type.palier_approbateur
-            == req.request_type.ApproverTier.ADMIN
-            and not getattr(decider, 'is_admin_role', False)):
-        raise DecisionInterdite('Décision réservée au palier administrateur '
-                                'pour ce type de demande.')
+    if len(note or '') > ApprovalDecision._meta.get_field('note').max_length:
+        raise ApprovalError('Le motif dépasse 255 caractères.')
 
-    already_decided = req.decisions.filter(decided_by=decider).exists()
-    if already_decided:
-        raise ApprovalError('Vous avez déjà décidé pour cette demande.')
-
-    on_behalf_of = None
-    demandeur = req.demandeur
-    if demandeur is not None and decider.pk != demandeur.pk:
-        deleg = active_delegation_for(demandeur)
-        if deleg is not None and deleg.suppleant_id == decider.pk:
-            on_behalf_of = demandeur
+    _refuser_sa_propre_demande(
+        req.demandeur, decider, req.company, f'approval_request#{req.pk}')
+    obstacle = obstacle_demande(req, decider)
+    on_behalf_of = (
+        None if obstacle is None else delegant_demande(req, decider))
+    if obstacle is not None and on_behalf_of is None:
+        raise obstacle
 
     ApprovalDecision.objects.create(
         request=req, decided_by=decider,
@@ -345,20 +468,32 @@ def request_more_info(req, *, user, motif):
     ``INFO_REQUESTED``) — motif obligatoire, journalisé (``decision_note``)
     et notifié best-effort au demandeur.
 
-    ``user`` doit être un approbateur du palier (vérifié côté vue via
-    ``IsAdminOrResponsableTier``, comme approve/reject)."""
+    L5 (H2) — par qui pourrait DÉCIDER cette demande, lui-même ou au nom d'un
+    absent (``DecisionInterdite``, 403, sinon) ; jamais la sienne, même pour un
+    administrateur : on ne se pose pas la question à soi-même."""
     if req.status != ApprovalRequest.Status.PENDING:
         raise ApprovalError('Décision déjà prise.')
     motif = (motif or '').strip()
     if not motif:
         raise ApprovalError('Un motif est requis.')
+    if len(motif) > ApprovalRequest._meta.get_field(
+            'decision_note').max_length:
+        raise ApprovalError('Le motif dépasse 255 caractères.')
+    if req.demandeur_id is not None and req.demandeur_id == user.pk:
+        raise DecisionInterdite(MOTIF_COMPLEMENT_A_SOI)
+    obstacle = obstacle_demande(req, user)
+    on_behalf_of = None if obstacle is None else delegant_demande(req, user)
+    if obstacle is not None and on_behalf_of is None:
+        raise obstacle
 
     req.status = ApprovalRequest.Status.INFO_REQUESTED
     req.decided_by = user
     req.decided_at = timezone.now()
     req.decision_note = motif
+    req.decided_on_behalf_of = on_behalf_of
     req.save(update_fields=[
-        'status', 'decided_by', 'decided_at', 'decision_note'])
+        'status', 'decided_by', 'decided_at', 'decision_note',
+        'decided_on_behalf_of'])
 
     from apps.notifications.types_evenements import EventType
 
@@ -397,6 +532,9 @@ def resoumettre(req, *, demandeur, payload=None):
     req.save(update_fields=[
         'payload', 'status', 'decided_by', 'decided_at', 'decision_note',
         'decided_on_behalf_of'])
+    _prevenir_approbateurs(
+        req, f'Demande complétée — « {req.request_type.nom} »',
+        'Elle attend de nouveau votre décision.')
     return req
 
 
@@ -458,33 +596,51 @@ def create_draft_rule_from_agent(
     )
 
 
+#: Mention du journal relue par ``selectors.suppleances_notees``.
+NOTE_AU_NOM_DE = ' au nom de '
+
+
 class DecisionInterdite(PermissionDenied):
     """APAR46 — le décideur n'a pas le palier approbateur, ou il est le
     demandeur lui-même (séparation des tâches). Traduit en 403."""
+
+
+def _refuser_sa_propre_demande(demandeur, user, company, label):
+    """YEVNT11 — séparation des tâches : ``DecisionInterdite`` (403) si
+    ``user`` est le demandeur ; l'override administrateur est journalisé."""
+    from . import engine
+
+    try:
+        engine.enforce_requester_not_approver(
+            requester=demandeur, approver=user, company=company, label=label)
+    except engine.SodViolation as exc:
+        raise DecisionInterdite(str(exc)) from exc
 
 
 def verifier_decideur_approval(approval, user):
     """APAR46 — « qui peut décider » une ``AutomationApproval`` : palier
     Responsable/Admin ET séparation des tâches (le demandeur ne décide pas sa
     propre demande ; override admin audité, YEVNT11). ``user=None`` = décision
-    système (jamais refusée)."""
+    système (jamais refusée). L5 (H5) — rend l'approbateur absent AU NOM DUQUEL
+    ``user`` décide, ``None`` quand il décide pour lui-même."""
     from core.workflow import MOTIF_PALIER, a_palier_approbateur
 
-    from . import engine
-
     if user is None:
-        return
+        return None
     if not a_palier_approbateur(user):
-        raise DecisionInterdite(MOTIF_PALIER)
-    try:
-        engine.enforce_requester_not_approver(
-            requester=approval.requested_by, approver=user,
-            company=approval.company, label=f'approval#{approval.pk}')
-    except engine.SodViolation as exc:
-        raise DecisionInterdite(str(exc)) from exc
+        delegant = delegant_pour(
+            user, company_id=approval.company_id,
+            demandeur_id=approval.requested_by_id, peut=a_palier_approbateur)
+        if delegant is None:
+            raise DecisionInterdite(MOTIF_PALIER)
+        return delegant
+    _refuser_sa_propre_demande(
+        approval.requested_by, user, approval.company,
+        f'approval#{approval.pk}')
+    return None
 
 
-def decider_approval(approval, *, approve, user):
+def decider_approval(approval, *, approve, user, motif=''):
     """XKB1 — approuve/rejette une ``AutomationApproval`` en attente.
 
     Lève ``DecisionError`` si l'approbation n'est pas ``PENDING``. Une
@@ -493,7 +649,9 @@ def decider_approval(approval, *, approve, user):
 
     APAR46 — lève ``DecisionInterdite`` (403) si ``user`` n'a pas le palier
     approbateur ou s'il est le demandeur, QUEL QUE SOIT le chemin (boîte
-    unifiée, décision en masse, jeton push)."""
+    unifiée, décision en masse, jeton push).
+
+    H11 — ``motif`` est gardé avec la décision et transmis au demandeur."""
     from django.db import transaction
 
     from . import engine
@@ -503,7 +661,7 @@ def decider_approval(approval, *, approve, user):
         raise DecisionError('Décision déjà prise.')
     # APAR46 — « qui peut décider » AVANT la transaction : la ligne d'audit
     # SOD (refus ou override) ne doit pas être annulée avec elle.
-    verifier_decideur_approval(approval, user)
+    on_behalf_of = verifier_decideur_approval(approval, user)
     # APAR17 — la décision est VERROUILLÉE : la ligne est relue PENDING sous
     # ``select_for_update`` dans une transaction. Deux décisions concurrentes
     # (approuver + refuser lues avant la première) ne donnent plus qu'UNE
@@ -520,7 +678,14 @@ def decider_approval(approval, *, approve, user):
             else AutomationApproval.Status.REJECTED)
         verrou.decided_by = user
         verrou.decided_at = timezone.now()
-        verrou.save(update_fields=['status', 'decided_by', 'decided_at'])
+        verrou.decision_note = (motif or '').strip()
+        verrou.save(update_fields=[
+            'status', 'decided_by', 'decided_at', 'decision_note'])
+        if on_behalf_of is not None:
+            from core import audit_registry
+            audit_registry.record(
+                'status', instance=verrou, user=user, company=verrou.company,
+                detail=f'Décidé par {user}{NOTE_AU_NOM_DE}{on_behalf_of}')
         if approve:
             # L'action différée part APRÈS le commit de la décision.
             transaction.on_commit(
@@ -528,6 +693,7 @@ def decider_approval(approval, *, approve, user):
     approval.status = verrou.status
     approval.decided_by = verrou.decided_by
     approval.decided_at = verrou.decided_at
+    approval.decision_note = verrou.decision_note
     return approval
 
 

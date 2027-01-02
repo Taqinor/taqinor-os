@@ -34,9 +34,15 @@ function Numero({ numero, sansContact }) {
   )
 }
 
-/* R2 — la note, une seule fois : quand la phrase servie la dit (`code` « note » : « Note du report : « … » »),
-   c'est elle qui s'écrit ; sinon (rappel, réponse, remarque, devis devant) la note brute reste lisible ici. */
-const noteLisible = (etape) => (etape.phrase?.code === 'note' ? etape.phrase.texte : etape.note)
+/* R2 — la note de la personne, une seule fois et EN ENTIER (jusqu'à 500 signes) : la phrase servie la coupe à
+   68 signes et ne la remplace jamais ici. Même règle que le serveur (`file_suivi.py::_phrase_de`) : « Note du
+   report » seulement si l'étape a été reportée, « Note » sinon, et RIEN pour une note du moteur (« Posée
+   automatiquement… »). L'écran ne sait pas reconnaître une note du moteur : il n'écrit que la note que la phrase
+   servie cite elle-même (`code` « note », ou un rappel promis qui la cite). */
+const citeLaNote = (phrase) => phrase?.code === 'note' || (phrase?.code === 'rappel' && /«/.test(phrase.texte ?? ''))
+const noteDeLaPersonne = (etape) => etape.note && citeLaNote(etape.phrase) && (
+  <span dir="auto" className="cs-depliee__note">{etape.nb_reports > 0 ? 'Note du report' : 'Note'} : « {etape.note} »</span>
+)
 
 export default function LigneDepliee({ etape }) {
   const origine = jourMoisCasablanca(etape.due_initial_at)
@@ -51,7 +57,7 @@ export default function LigneDepliee({ etape }) {
     etape.devis_reference && <>Devis <bdi dir="ltr">{etape.devis_reference}</bdi></>,
     Number.isFinite(montant) && <>Montant du devis : <bdi dir="ltr">{formatMAD(montant)}</bdi> TTC</>,
     visite && <>Visite prévue le <bdi dir="ltr">{visite}</bdi></>,
-    noteLisible(etape) && <span dir="auto">{noteLisible(etape)}</span>,
+    noteDeLaPersonne(etape),
   ].filter(Boolean)
   const numero = !etape.lead_pii_masquee && etape.lead_telephone
   if (!numero && !raisons.length) return null

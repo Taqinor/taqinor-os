@@ -69,6 +69,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.utils import timezone
 
+from core import passe_outre
 from core.models import (
     WorkflowInstance,
     WorkflowStepInstance,
@@ -505,6 +506,24 @@ def _relire_sous_verrou(instance, step):
     return instance, cible
 
 
+MOTIF_PAS_SON_TOUR = (
+    "Ce n'est pas encore le tour de cette étape : la précédente attend "
+    'toujours sa décision.')
+
+
+def est_son_tour(step, instance=None):
+    """L'étape courante de son instance, ou un membre de son groupe parallèle
+    (NTWFL10). Le moteur crée TOUTES les étapes ``en_attente`` au démarrage :
+    le statut seul ne dit pas que c'est leur tour."""
+    instance = instance or step.instance
+    if step.ordre == instance.etape_courante:
+        return True
+    groupe = step.step_def.groupe_parallele if step.step_def_id else ''
+    return bool(groupe) and instance.step_instances.filter(
+        ordre=instance.etape_courante,
+        step_def__groupe_parallele=groupe).exists()
+
+
 @transaction.atomic
 def approuver_etape(instance, user=None, commentaire='', now=None, step=None):
     """Approuve l'étape courante puis avance séquentiellement.
@@ -526,6 +545,8 @@ def approuver_etape(instance, user=None, commentaire='', now=None, step=None):
         raise ValueError("Aucune étape en attente à approuver.")
     if cible is None or cible.statut != WorkflowStepInstance.STATUT_EN_ATTENTE:
         raise ValueError("Aucune étape en attente à approuver.")
+    if not est_son_tour(cible, instance):
+        raise ValueError(MOTIF_PAS_SON_TOUR)
     if _formulaire_incomplet(cible):
         raise ValueError(
             "Le formulaire de cette étape doit être complété avant "
@@ -561,6 +582,8 @@ def rejeter_etape(instance, user=None, commentaire='', now=None, step=None):
         raise ValueError("Aucune étape en attente à rejeter.")
     if cible is None or cible.statut != WorkflowStepInstance.STATUT_EN_ATTENTE:
         raise ValueError("Aucune étape en attente à rejeter.")
+    if not est_son_tour(cible, instance):
+        raise ValueError(MOTIF_PAS_SON_TOUR)
     cible.statut = WorkflowStepInstance.STATUT_REJETE
     cible.assignee = user
     cible.decided_le = moment
@@ -717,20 +740,82 @@ def decide_sa_propre_demande(user, demandeur):
             and not getattr(user, 'is_admin_role', False))
 
 
-def verifier_decideur(user, *, on_behalf_of=None, demandeur=None):
+MOTIF_ROLE = 'Cette étape se décide par un compte au rôle « {} ».'
+
+
+def _mots_du_role(libelle):
+    """« Responsable commercial » et « Commercial responsable » se valent :
+    les mots, sans accent, sans casse, sans ordre."""
+    import unicodedata
+    sans_accent = ''.join(
+        c for c in unicodedata.normalize('NFKD', libelle or '')
+        if not unicodedata.combining(c))
+    return frozenset(sans_accent.casefold().split())
+
+
+#: Ce que ``role_requis`` nomme sans être le nom d'un rôle de la société :
+#: les matrices écrivent le palier, et le Directeur se reconnaît à son droit.
+_PALIERS_NOMMES = (
+    {'admin'}, {'administrateur'}, {'responsable'}, {'directeur'})
+
+
+def role_existe(company, libelle):
+    """``libelle`` désigne-t-il un palier, ou un rôle de ``company`` ?"""
+    mots = _mots_du_role(libelle)
+    return mots in _PALIERS_NOMMES or any(
+        _mots_du_role(nom) == mots
+        for nom in company.roles.values_list('nom', flat=True))
+
+
+def peut_decider_etape(user, step):
+    """Décision du fondateur du 02/01/2027 (« Named role + Director ») : une
+    étape réservée à un rôle se décide par un compte qui porte CE rôle, quel
+    que soit son palier, et par le Directeur ; personne d'autre. Sans rôle
+    demandé, tout approbateur.
+
+    ``role_requis`` est un texte libre : « Administrateur »/``admin`` et
+    « Responsable » désignent un palier, tout autre libellé est le nom d'un
+    rôle."""
+    if user is None:
+        return False
+    if passe_outre.est_directeur(user):
+        return True
+    demande = _mots_du_role(step.step_def.role_requis)
+    if not demande or demande == {'responsable'}:
+        return a_palier_approbateur(user)
+    if demande in ({'admin'}, {'administrateur'}):
+        return (a_palier_approbateur(user)
+                and bool(getattr(user, 'is_admin_role', False)))
+    role = getattr(user, 'role', None)
+    return (demande != {'directeur'} and role is not None
+            and _mots_du_role(role.nom) == demande)
+
+
+def motif_refus_etape(step):
+    """Pourquoi un compte ne peut pas décider cette étape."""
+    role = step.step_def.role_requis
+    return MOTIF_ROLE.format(role) if role.strip() else MOTIF_PALIER
+
+
+def verifier_decideur(
+        user, *, on_behalf_of=None, demandeur=None, step=None):
     """APAR46 — lève ``PermissionDenied`` (403) si ``user`` n'a pas le palier
     approbateur. Une décision prise AU NOM d'un délégant (NTWFL3) vaut le
     palier du délégant. ``user=None`` (système) passe toujours. APAR76 —
-    refuse aussi le ``demandeur`` qui déciderait sa propre étape."""
+    refuse aussi le ``demandeur`` qui déciderait sa propre étape. L5 G1 —
+    avec ``step``, c'est ``peut_decider_etape`` qui répond."""
     from django.core.exceptions import PermissionDenied
 
     if user is None:
         return
     if decide_sa_propre_demande(user, demandeur):
         raise PermissionDenied(MOTIF_PROPRE_DEMANDE)
-    if a_palier_approbateur(user) or a_palier_approbateur(on_behalf_of):
-        return
-    raise PermissionDenied(MOTIF_PALIER)
+    comptes = (user, on_behalf_of)
+    if step is None:
+        if not any(a_palier_approbateur(u) for u in comptes):
+            raise PermissionDenied(MOTIF_PALIER)
+    elif not any(peut_decider_etape(u, step) for u in comptes):
+        raise PermissionDenied(motif_refus_etape(step))
 
 
 def decide_step(
@@ -759,7 +844,8 @@ def decide_step(
     EST déjà l'étape que ``etape_courante_de`` aurait résolue — comportement
     identique."""
     verifier_decideur(  # APAR46 (palier) + APAR76 (séparation des tâches)
-        user, on_behalf_of=on_behalf_of, demandeur=step.instance.demandeur)
+        user, on_behalf_of=on_behalf_of, demandeur=step.instance.demandeur,
+        step=step)
     if on_behalf_of is not None:
         commentaire = (
             f'[Décidé par {user} au nom de {on_behalf_of}] {commentaire}'
@@ -834,9 +920,11 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
     Lève ``ValueError`` si la sélection est vide ou mélange plusieurs
     cohortes (types d'objet ou paliers différents) — aucune approbation
     « à peu près identique » n'est acceptée."""
-    verifier_decideur(user)  # APAR46 — avant tout : jamais un lot partiel
     moment = _resolve_now(now)
     selection = list(steps)
+    # APAR46 — avant tout : qui ne peut en décider aucune est refusé.
+    if not any(peut_decider_etape(user, s) for s in selection):
+        verifier_decideur(user)
     if not selection:
         raise ValueError("Aucune étape sélectionnée.")
 
@@ -862,6 +950,20 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
                 'step_id': step.pk,
                 'motif': "Le processus de cet élément n'est plus en cours.",
             })
+            continue
+        if not est_son_tour(step):
+            exclusions.append({'step_id': step.pk, 'motif': MOTIF_PAS_SON_TOUR})
+            continue
+        if user is not None and not peut_decider_etape(user, step):  # L5 G1
+            exclusions.append({
+                'step_id': step.pk, 'motif': motif_refus_etape(step)})
+            continue
+        # H7 — la sienne se décide seule, avec un motif écrit.
+        if (user is not None and step.instance.demandeur_id == user.pk
+                and passe_outre.est_directeur(user)):
+            exclusions.append({
+                'step_id': step.pk,
+                'motif': 'À décider seule, avec un motif.'})
             continue
         if decide_sa_propre_demande(user, step.instance.demandeur):  # APAR76
             exclusions.append({'step_id': step.pk, 'motif': MOTIF_PROPRE_DEMANDE})
