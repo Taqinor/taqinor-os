@@ -21,6 +21,7 @@ import {
 } from './listesGed'
 // APX32 (e) — en-tête UNIQUE de l'app (VX28), fin du 4ᵉ idiome.
 import EnteteGed from './EnteteGed'
+import { PiedFermer } from './Fenetre'
 
 import { downloadBlobInGesture, filenameFromResponse } from '../../utils/downloadBlob'
 import {
@@ -1011,9 +1012,7 @@ function CycleVieDialog({ document: doc, onClose, onDone }) {
             </div>
           )}
         </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Fermer</Button>
-        </DialogFooter>
+        <PiedFermer onClose={onClose} />
       </DialogContent>
     </Dialog>
   )

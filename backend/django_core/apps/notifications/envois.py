@@ -13,6 +13,8 @@ import logging
 
 from django.utils import timezone
 
+from authentication.selectors import active_companies
+
 from . import services
 from .models import (
     Notification, NotificationPreference, PushSubscription)
@@ -89,7 +91,9 @@ def relayer(maintenant=None):
     """NT-42 — balayage ; rend le nombre de lignes relayées."""
     from .heures import fenetre_de
     maintenant = maintenant or timezone.now()
-    lignes = Notification.objects.select_related('recipient', 'company').filter(
+    lignes = Notification.objects.select_related(
+        'recipient', 'company').filter(
+        company__in=active_companies(),
         event_type__in=ACTION_EVENT_TYPES, envois__isnull=False,
         envois__relais__isnull=True, recipient__is_active=True,
         recipient__portee='interne',

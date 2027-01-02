@@ -85,17 +85,17 @@ class RappelTests(TestCase):
         with mock.patch('django.utils.timezone.now', return_value=a_onze_heures):
             for corps in ({'ancre': 'echeance', 'decalage_jours': -1, 'heure': '09:00'},
                           {'jour': jour, 'heure': '09:00'}):
-                with self.subTest(corps=corps), self.assertRaises(serializers.ValidationError) as refus:
+                with self.subTest(corps=corps), self.assertRaises(ConflitEtat) as refus:
                     poser_rappel(tache, acteur=self.u1, **corps)
-                self.assertEqual(refus.exception.detail, {'jour': ['Ce moment est passé.']})
-            with self.assertRaises(serializers.ValidationError):
+                self.assertEqual(refus.exception.detail['jour'], ['Ce moment est passé.'])
+            with self.assertRaises(ConflitEtat):
                 repeter_rappel(self.u1, ancien.pk, jour=jour, heure='10:59')
             self.assertEqual(list(Rappel.objects.values_list('pk', flat=True)), [ancien.pk])
             api = APIClient()
             api.force_authenticate(self.u1)
             url = f'/api/django/taches/taches/{tache.pk}/rappels/'
             refuse = api.post(url, {'jour': jour.isoformat(), 'heure': '10:00'}, format='json')
-            self.assertEqual((refuse.status_code, refuse.json().get('jour')), (400, ['Ce moment est passé.']))
+            self.assertEqual((refuse.status_code, refuse.json().get('jour')), (409, ['Ce moment est passé.']))
             for heure in ('11:00', '12:00'):  # la minute en cours et l'avenir restent acceptés
                 reponse = api.post(url, {'jour': jour.isoformat(), 'heure': heure}, format='json')
                 self.assertEqual(reponse.status_code, 200, reponse.content)

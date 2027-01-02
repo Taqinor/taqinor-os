@@ -43,7 +43,7 @@ function SansPersonne({ role, onFermer, onSupprime }) {
           <AlertDialogDescription>Le rôle « {nomDuRole(role.nom)} » sera définitivement supprimé.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Annuler</AlertDialogCancel>
+          <AlertDialogCancel>Garder ce rôle</AlertDialogCancel>
           <AlertDialogAction onClick={supprimer}>Supprimer</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

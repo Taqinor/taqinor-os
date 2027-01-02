@@ -4,11 +4,9 @@ import { useEffect, useState } from 'react'
 import { Link2 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { useEntitySearch } from '../../lib/search/entityRoutes'
-import {
-  Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
-  Input, toast,
-} from '../../ui'
-import { toastSiMuet } from './listesGed'
+import { Button, Input, toast } from '../../ui'
+import { Fenetre } from './Fenetre'
+import { toastSiMuet, toutesLesPages } from './listesGed'
 
 // Type rendu par la recherche → fiche qui accepte un document.
 const FICHES = {
@@ -63,20 +61,6 @@ export function ChoixDeFiche({ onChoisir, occupe, seulement, placeholder = 'Nom 
   )
 }
 
-function Fenetre({ titre, description, onClose, children }) {
-  return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]">
-        <DialogHeader>
-          <DialogTitle>{titre}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        {children}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 /** Pose le lien ; `fini(fiche)` seulement s'il est posé. */
 function useLier(fini) {
   const [envoi, setEnvoi] = useState(false)
@@ -113,8 +97,8 @@ export function LierDocumentDialog({ model, id, onClose, onLie }) {
   useEffect(() => {
     if (terme.length < 2) return undefined
     const attente = setTimeout(() => {
-      gedApi.searchDocuments({ q: terme })
-        .then((r) => setLu({ terme, documents: r.data.results, failed: false }))
+      toutesLesPages(gedApi.searchDocuments, { q: terme })
+        .then((documents) => setLu({ terme, documents, failed: false }))
         .catch(() => setLu({ terme, documents: [], failed: true }))
     }, 250)
     return () => clearTimeout(attente)

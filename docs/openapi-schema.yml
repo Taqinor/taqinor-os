@@ -9062,7 +9062,7 @@ query_params:
   get /api/django/notifications/calendar/check/: date
   get /api/django/notifications/holidays/: ordering page page_size search year
   get /api/django/notifications/messages-accueil/: ordering page page_size search
-  get /api/django/notifications/notifications/: avant page page_size search unread vue
+  get /api/django/notifications/notifications/: avant ordering page page_size search unread vue
   get /api/django/notifications/routing-rules/: enabled event_type ordering page page_size search
   get /api/django/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/django/offlinesync/operations/: module ordering page page_size search statut
@@ -9944,7 +9944,7 @@ query_params:
   get /api/v1/notifications/calendar/check/: date
   get /api/v1/notifications/holidays/: ordering page page_size search year
   get /api/v1/notifications/messages-accueil/: ordering page page_size search
-  get /api/v1/notifications/notifications/: avant page page_size search unread vue
+  get /api/v1/notifications/notifications/: avant ordering page page_size search unread vue
   get /api/v1/notifications/routing-rules/: enabled event_type ordering page page_size search
   get /api/v1/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/v1/offlinesync/operations/: module ordering page page_size search statut

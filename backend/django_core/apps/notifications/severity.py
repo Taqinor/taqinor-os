@@ -129,6 +129,7 @@ EVENT_CATEGORY = {
     EventType.INTERVENTION_ANNULEE: 'chantier',
     EventType.TRANCHE_A_FACTURER: 'chantier',
     EventType.CHANTIER_MATERIEL_CONFIRME: 'chantier',
+    EventType.CHANTIER_LIEN_DEMANDE: 'chantier',  # PT-18
     EventType.OUTILLAGE_CALIBRATION_PROCHE: 'chantier',  # ACHT75
     EventType.WARRANTY_EXPIRING: 'sav',
     EventType.MAINTENANCE_DUE: 'sav',
@@ -243,6 +244,8 @@ ACTION_EVENT_TYPES = frozenset({
     EventType.INTERVENTION_REPLANIFIEE,
     EventType.TRANCHE_A_FACTURER,
     EventType.CHANTIER_MATERIEL_CONFIRME,
+    # PT-18 — un lien à renvoyer au client.
+    EventType.CHANTIER_LIEN_DEMANDE,
     # ASOC20 — une demande client (renouveler/résilier) attend un geste.
     EventType.SAV_DEMANDE_CONTRAT_PORTAIL,
     # NT-12 — quelqu'un attend la suite : répondre, rappeler, se rendre sur

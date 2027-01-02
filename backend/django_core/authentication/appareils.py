@@ -56,6 +56,8 @@ class MesAppareilsView(SessionListView):
     prolongation : une séance plus ancienne est déjà fermée, même si personne
     ne l'a révoquée. Celle de l'appareil courant est toujours montrée."""
     serializer_class = MonAppareilSerializer
+    #: Écran de l'application interne seulement : fermé au compte portail.
+    permission_classes = [IsAuthenticatedInterne]
 
     def get_queryset(self):
         debut = timezone.now() - api_settings.REFRESH_TOKEN_LIFETIME
