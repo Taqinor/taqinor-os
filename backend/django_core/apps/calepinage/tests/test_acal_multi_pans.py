@@ -686,6 +686,36 @@ class ListeDuChaudDeLaPoseTest(BaseApiCalepinage):
                          [(str(change.pk), 'à plat sur la couverture', '4+4+4+4', '6+5+5', 'non', '')])
         self.assertIn('5 calepinage(s) lu(s), 1 changerai(en)t de chaînes', fin)
 
+    def _cable_en_chaines_de(self, calepinage, longueur, **onduleur):
+        """Câble À LA MAIN tous les panneaux du calepinage en chaînes de ``longueur``, sur l'entrée 1."""
+        from apps.calepinage.services.electrique import conception_du_calepinage, enregistrer_entree
+
+        with self._site(self.AIR, **onduleur):
+            modules = [li['module'] for li in affectation(conception_du_calepinage(calepinage)[0])]
+            enregistrer_entree(calepinage, {'affectation_manuelle': [
+                {'module': m, 'chaine': 1 + i // longueur, 'mppt': 1} for i, m in enumerate(modules)]})
+
+    def test_d_acal_420_la_liste_des_cablages_a_la_main_que_la_lecture_du_cablage_reel_changerait(self):
+        """D-ACAL-420 — 8 panneaux câblés à la main en 2 chaînes de 4, onduleur qui démarre à 200 V : l'automatique
+        (une chaîne de 8) est « conforme », le câblage dessiné reste sous le démarrage. Listé ; ni le même câblage
+        d'un devis signé, ni un câblage à la main égal à l'automatique, ni un calepinage sans câblage à la main."""
+        demarre = {'v_demarrage_v': 200.0}
+        touche = self._calepinage(8, False)
+        signe, pareil = self._calepinage(8, False), self._calepinage(8, False)
+        self._calepinage(8, False)
+        for calepinage, longueur in ((touche, 4), (signe, 4), (pareil, 8)):
+            self._cable_en_chaines_de(calepinage, longueur, **demarre)
+        Calepinage.objects.filter(pk=signe.pk).update(devis=Devis.objects.create(
+            company=self.company, client=self.client_a, statut='accepte', reference='DEV-202612-8995'))
+        lignes, fin = self._lister(self.AIR, commande='lister_calepinages_cablage_a_la_main', **demarre)
+        self.assertEqual([{cle: li[cle] for cle in (
+            'calepinage', 'chaines_automatiques', 'chaines_cablees', 'verdict_automatique', 'verdict_cablage',
+            'verdict_change', 'production_change', 'sous_le_demarrage', 'demarrage_v', 'motif')} for li in lignes], [{
+                'calepinage': str(touche.pk), 'chaines_automatiques': '8', 'chaines_cablees': '4+4',
+                'verdict_automatique': 'conforme', 'verdict_cablage': 'alerte', 'verdict_change': 'oui',
+                'production_change': 'oui', 'sous_le_demarrage': 'oui', 'demarrage_v': '200.0', 'motif': ''}])
+        self.assertIn('4 calepinage(s) lu(s), 1 câblé(s) à la main changerai(en)t', fin)
+
 
 class CommandesListerSansRelanceTest(SimpleTestCase):
     """Lot 69 (ecretage-fige, point 4) — garde STRUCTURELLE (arbre syntaxique, aucune exécution, aucune base) :
