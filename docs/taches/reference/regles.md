@@ -1202,6 +1202,13 @@ l'explication d'une confidentielle omet le fait « en attente de : {qui} », et 
   et `IncitationCoach.donnees` ; aucune chaîne servie ne contient « Canari » (casse et accents ignorés, JSON décodé).
   Le même test sans l'en-tête montre le titre à l'écran (preuve que le canari est vivant).
 
+### 8 bis Le calendrier de l'ERP (décision du 02/01/2027, `selectors/calendrier.py`)
+
+`/calendrier` (app Reporting) montre à chacun SES tâches datées ouvertes, à leur jour prévu, sinon à leur échéance
+(« {titre} (à rendre) »), et les jours fériés de sa société (datés et annuels). Jamais celles d'un autre, Administrateur et
+Directeur compris ; jamais dans le lien `.ics` de ce calendrier. Module éteint, sans `taches_voir`, ou session d'assistance :
+aucune tâche. Sous l'en-tête assistant : « Tâche confidentielle ».
+
 ## 9. Les suggestions venues de l'ERP — `apps/taches/receivers.py` (pur : gabarit, clé, destinataire)
 
 | Famille (défaut) | Événement (charge) | Destinataire | `titre_propose` | Clé | Lien |

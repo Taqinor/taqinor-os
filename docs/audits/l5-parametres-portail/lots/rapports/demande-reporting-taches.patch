@@ -1,0 +1,161 @@
+diff --git a/backend/django_core/apps/reporting/calendar.py b/backend/django_core/apps/reporting/calendar.py
+index 44e55cd..3f21178 100644
+--- a/backend/django_core/apps/reporting/calendar.py
++++ b/backend/django_core/apps/reporting/calendar.py
+@@ -375,6 +375,19 @@ def calendar_events(request):
+                 'link_type': 'activite', 'link_id': a.id,
+             })
+ 
++    # ── Mes tâches datées (module Tâches) : celles du compte connecté seulement ──
++    # Lues par le sélecteur de l'app (droit, module, confidentialité). JAMAIS dans
++    # le lien .ics (``_user_calendar_events``) ni dans la vue d'un autre compte.
++    if want('tache'):
++        from apps.taches.selectors.calendrier import taches_pour_calendrier
++        events.extend(taches_pour_calendrier(
++            request.user, start, end, assignee_id, requete=request))
++
++    # ── Jours fériés de la société (le filtre par responsable ne les masque pas) ──
++    if want('ferie') and request.user.company_id:
++        from apps.taches.selectors.calendrier import feries_pour_calendrier
++        events.extend(feries_pour_calendrier(request.user.company, start, end))
++
+     events.sort(key=lambda e: e['date'])
+     return Response({
+         'from': start.isoformat(), 'to': end.isoformat(),
+diff --git a/backend/django_core/apps/reporting/tests_calendar.py b/backend/django_core/apps/reporting/tests_calendar.py
+index 71142bf..181a51c 100644
+--- a/backend/django_core/apps/reporting/tests_calendar.py
++++ b/backend/django_core/apps/reporting/tests_calendar.py
+@@ -642,3 +642,43 @@ class TestCalendarVisitesTerrain(TestCase):
+                         create=True, return_value=[ligne]):
+             r2 = self.api.get(url + '&types=pose')
+         self.assertFalse([e for e in r2.data['events'] if e['type'] == 'visite'])
++
++
++class TestCalendarTachesEtFeries(TestCase):
++    """Mes tâches datées et les jours fériés dans l'agenda."""
++
++    def setUp(self):
++        from apps.notifications.selectors import upsert_holiday
++        from apps.taches.tests.fabriques import compte, societe, tache
++        self.societe = societe('agenda')
++        self.moi = compte(self.societe, nom='moi')
++        self.chef = compte(self.societe, nom='chef', admin=True)
++        self.jour = date.today() + timedelta(days=3)
++        tache(self.moi, titre='Ma tâche privée', jour_prevu=self.jour)
++        upsert_holiday(self.societe, pays='MA', date=self.jour, nom='Fête test')
++
++    def _api(self, user):
++        api = APIClient()
++        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
++        return api
++
++    def _lus(self, user, suite=''):
++        resp = self._api(user).get(f'/api/django/reporting/calendar/{suite}')
++        self.assertEqual(resp.status_code, 200, resp.data)
++        return [(e['type'], e['title']) for e in resp.data['events']
++                if e['type'] in ('tache', 'ferie')]
++
++    def test_mes_taches_et_les_feries(self):
++        self.assertEqual(sorted(self._lus(self.moi)),
++                         [('ferie', 'Fête test'), ('tache', 'Ma tâche privée')])
++        self.assertEqual(self._lus(self.moi, '?types=tache'), [('tache', 'Ma tâche privée')])
++
++    def test_jamais_les_taches_d_un_autre(self):
++        self.assertEqual(self._lus(self.chef), [('ferie', 'Fête test')])
++        self.assertEqual(self._lus(self.chef, f'?assignee={self.moi.pk}'), [('ferie', 'Fête test')])
++
++    def test_jamais_les_taches_dans_le_lien_ics(self):
++        url = self._api(self.moi).get('/api/django/reporting/calendar/subscription/').data['url']
++        flux = APIClient().get(url)
++        self.assertEqual(flux.status_code, 200)
++        self.assertNotIn('Ma tâche privée', flux.content.decode('utf-8'))
+diff --git a/frontend/src/pages/CalendarPage.jsx b/frontend/src/pages/CalendarPage.jsx
+index 4edbedf..23f8b60 100644
+--- a/frontend/src/pages/CalendarPage.jsx
++++ b/frontend/src/pages/CalendarPage.jsx
+@@ -31,6 +31,8 @@ const TYPES = [
+   { key: 'visite_maintenance', label: 'Maintenance', token: '--module-accent-brass' },
+   { key: 'activite', label: 'Activités', token: '--module-accent-nuit' },
+   { key: 'visite', label: 'Visites', token: '--module-accent-lune' },
++  { key: 'tache', label: 'Mes tâches', token: '--module-accent-primary' },
++  { key: 'ferie', label: 'Jours fériés', token: '--module-accent-destructive' },
+ ]
+ const COLOR_VAR = Object.fromEntries(TYPES.map(t => [t.key, `var(${t.token})`]))
+ const ROUTE = {
+@@ -123,6 +125,7 @@ export default function CalendarPage() {
+   })
+ 
+   const openEvent = (ev) => {
++    if (ev.type === 'ferie') return // un jour férié n'a pas de fiche
+     if (ev.url) { navigate(ev.url); return }
+     // TT-64 — l'activité cliquée, pas la liste nue.
+     if (ev.link_type === 'activite') { navigate(`/activites?activite=${ev.link_id}`); return }
+@@ -218,6 +221,7 @@ export default function CalendarPage() {
+         <div className="cal-chips">
+           {visibles.map(ev => {
+             const heure = heureEvenement(ev)
++            const passe = isPast && ev.type !== 'ferie' // un férié passé n'est pas « en retard »
+             return (
+               <div
+                 key={ev.id}
+@@ -225,14 +229,14 @@ export default function CalendarPage() {
+                 onDragStart={() => setDragId(ev.id)}
+                 onClick={() => openEvent(ev)}
+                 title={heure
+-                  ? `${ev.title} · ${heure}${ev.assignee_nom ? ' — ' + ev.assignee_nom : ''}${isPast ? ' (en retard / passé)' : ''}`
++                  ? `${ev.title} · ${heure}${ev.assignee_nom ? ' — ' + ev.assignee_nom : ''}${passe ? ' (en retard / passé)' : ''}`
+                   : `${ev.type_label}${ev.assignee_nom
+-                    ? ' — ' + ev.assignee_nom : ''}${isPast
++                    ? ' — ' + ev.assignee_nom : ''}${passe
+                     ? ' (en retard / passé)' : ''}`}
+-                className={`cp-event cp-t-${ev.type}${isPast ? ' cp-event-past' : ''}`}
++                className={`cp-event cp-t-${ev.type}${passe ? ' cp-event-past' : ''}`}
+                 style={{
+                   background: COLOR_VAR[ev.type] || 'var(--muted-foreground)',
+-                  cursor: deplacable(ev) ? 'grab' : 'pointer',
++                  cursor: deplacable(ev) ? 'grab' : ev.type === 'ferie' ? 'default' : 'pointer',
+                 }}
+               >
+                 {heure && <b className="cp-event-heure">{heure}</b>}
+diff --git a/frontend/src/pages/CalendarPage.test.jsx b/frontend/src/pages/CalendarPage.test.jsx
+index e82ac46..ef9f579 100644
+--- a/frontend/src/pages/CalendarPage.test.jsx
++++ b/frontend/src/pages/CalendarPage.test.jsx
+@@ -435,3 +435,36 @@ describe('ADRG113 — CalendarPage : employés assignables selon les droits', ()
+     await waitFor(() => expect(crmApi.getAssignableUsers).toHaveBeenCalled())
+   })
+ })
++
++describe('CalendarPage : mes tâches et les jours fériés', () => {
++  // Une date fixe : les évènements du 15 sont alors passés.
++  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2027, 0, 20, 12)) })
++  afterEach(() => { vi.useRealTimers() })
++  const commun = { date: '2027-01-15', editable: false }
++  const TACHE = { ...commun, id: 'tache-12', type: 'tache', type_label: 'Ma tâche', title: 'Appeler la mairie',
++    link_type: 'tache', link_id: 12, url: '/taches/aujourdhui?tache=12' }
++  const FERIE = { ...commun, id: 'ferie-1', type: 'ferie', type_label: 'Jour férié', title: 'Fête test',
++    link_type: null, link_id: null, url: null }
++
++  it('clic sur une tâche : sa fiche ; clic sur un férié : rien', async () => {
++    reportingApi.getCalendar.mockResolvedValue({ data: { events: [TACHE, FERIE] } })
++    const user = userEvent.setup()
++    rendre()
++    await user.click(await screen.findByText('Fête test'))
++    expect(navigateMock).not.toHaveBeenCalled()
++    expect(screen.getByText('Fête test').closest('.cp-event').className).not.toContain('cp-event-past')
++    await user.click(screen.getByText('Appeler la mairie'))
++    expect(navigateMock).toHaveBeenCalledWith('/taches/aujourdhui?tache=12')
++  })
++
++  it('chaque sorte a son filtre', async () => {
++    reportingApi.getCalendar.mockResolvedValue({ data: { events: [TACHE, FERIE] } })
++    const user = userEvent.setup()
++    rendre()
++    await screen.findByText('Appeler la mairie')
++    await user.click(screen.getByRole('button', { name: 'Mes tâches' }))
++    expect(screen.queryByText('Appeler la mairie')).not.toBeInTheDocument()
++    await user.click(screen.getByRole('button', { name: 'Jours fériés' }))
++    expect(screen.queryByText('Fête test')).not.toBeInTheDocument()
++  })
++})

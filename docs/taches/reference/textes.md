@@ -92,6 +92,7 @@ référence données/API.
 | Onglets (`nav.items`, dernière vague) | Aujourd'hui · À trier · Projets · Agenda |
 | Pastille d'À trier | `{boite_reception}` (masquée à 0) |
 | ⋯ d'Aujourd'hui | Alléger ma journée · Faire le bilan (tant que la journée n'est pas close, R4-02) · Réorganiser · Sélectionner · Imprimer ma journée (marche hors ligne) · En faire mon accueil |
+| Calendrier de l'ERP (`/calendrier`, servi par Tâches) | « Ma tâche » · « {titre} (à rendre) » · « Jour férié » ; filtres demandés à Reporting : « Mes tâches » · « Jours fériés » |
 | Feuille imprimée (TT-77) | « Ma journée · {jour en toutes lettres} {année} » ; « Rendez-vous · Essentielles · Prévues · À rendre » ; « à rendre le {jour}[ {année}][ à HH:MM] » ; « Tâche confidentielle » ; « Rien de prévu aujourd'hui. » ; « et 1 autre » / « et {n} autres » |
 | ⋯ (suite, tous les écrans) | Revue de la semaine · Mon rythme · Supprimées (R2-125) · Réglages |
 | Loupe | Chercher dans mes tâches |
