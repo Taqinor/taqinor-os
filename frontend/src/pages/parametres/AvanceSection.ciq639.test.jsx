@@ -134,3 +134,30 @@ describe('CIQ639 — seuils 82-21 sourcés et réglages C&I', () => {
       .not.toHaveAttribute('aria-invalid', 'true')
   })
 })
+
+describe('blocs repliés : la ligne fermée dit vrai, un refus ouvre son bloc', () => {
+  const blocs = (c) => [...c.querySelectorAll('details')]
+  const ligne = (d) => d.querySelector('[data-testid="pli-valeurs"]').textContent
+
+  it('rien de saisi, puis les valeurs saisies', () => {
+    const vide = render(<SeuilsEtReglagesCiFields form={formReglagesCi(PROFIL_VIERGE)} set={vi.fn()} />)
+    expect(blocs(vide.container).map(ligne))
+      .toEqual(['Rien de réglé : les seuils de la loi s’appliquent', 'Rien de réglé'])
+    expect(blocs(vide.container).some(d => d.open)).toBe(false)
+    cleanup()
+    const form = {
+      ...formReglagesCi(PROFIL_VIERGE),
+      seuil_regime_anre_kwc: '4000', delai_reception_definitive_mois: '12',
+    }
+    const saisi = render(<SeuilsEtReglagesCiFields form={form} set={vi.fn()} />)
+    expect(blocs(saisi.container).map(ligne))
+      .toEqual(['Autorisation 4000 kW', 'Réception définitive 12 mois'])
+  })
+
+  it('le refus ouvre le bloc du champ fautif, pas l’autre', () => {
+    const { container } = render(
+      <SeuilsEtReglagesCiFields form={formReglagesCi(PROFIL_VIERGE)} set={vi.fn()}
+                                erreur={{ delai_reception_definitive_mois: ['Refusé.'] }} />)
+    expect(blocs(container).map(d => d.open)).toEqual([false, true])
+  })
+})

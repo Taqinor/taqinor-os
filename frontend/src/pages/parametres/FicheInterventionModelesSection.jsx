@@ -7,13 +7,14 @@
 // s'applique aux nouvelles interventions de ce type. CRUD minimal (Paramètres),
 // gabarit Card comme les autres sections. Les modèles protégés (système) ne se
 // suppriment pas.
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useConfirmDialog } from '../../ui/confirm'
 import { Plus, Trash2 } from 'lucide-react'
 import {
   Card, CardContent, Input, Badge, IconButton, Button, Checkbox,
 } from '../../ui'
-import { SectionTitle, Field, ChargementErreur } from './peComponents'
+import { Field, ChargementErreur } from './peComponents'
+import Pli from './Pli'
 import { RefusSousChamp } from './ChampLigne'
 import useRefusCreation from './useRefusCreation'
 import useDirtyGuard from '../../ui/useDirtyGuard'
@@ -38,6 +39,10 @@ export default function FicheInterventionModelesSection() {
 
   const creation = useRefusCreation()
   useDirtyGuard(Boolean(newNom.trim() || newType.trim()))
+  // Modèles dont un champ est tapé mais pas encore ajouté.
+  const [saisies, setSaisies] = useState({})
+  const noterSaisie = useCallback((id, oui) => setSaisies((s) => (
+    Boolean(s[id]) === oui ? s : { ...s, [id]: oui })), [])
 
   const load = () => {
     setLoading(true)
@@ -79,15 +84,17 @@ export default function FicheInterventionModelesSection() {
 
   return (
     <Card>
-      <CardContent className="pt-4 sm:pt-5">
-        <SectionTitle label="Modèles de fiche d'intervention" icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></>}/>
+      <CardContent className="py-2">
+        <ChargementErreur loading={loading} error={error} />
+        <Pli titre="Modèles de fiche d'intervention"
+          aEnregistrer={Boolean(newNom.trim() || newType.trim() || Object.values(saisies).some(Boolean))}
+          valeurs={loading ? 'Chargement…' : templates.length
+            ? templates.map((t) => t.nom).join(', ') : error && 'Non chargé'}>
         <p className="mb-3.5 text-[11.5px] text-muted-foreground">
           Champs de compte-rendu personnalisés par type d'intervention. Le
           modèle actif d'un type s'applique aux nouvelles interventions de ce
           type ; un champ obligatoire non renseigné bloque la clôture.
         </p>
-
-        <ChargementErreur loading={loading} error={error} />
 
         {!loading && templates.length === 0 && (
           <p className="mb-3 text-xs text-muted-foreground">Aucun modèle de fiche configuré.</p>
@@ -95,7 +102,7 @@ export default function FicheInterventionModelesSection() {
 
         {!loading && templates.map((tpl) => (
           <TemplateBlock key={tpl.id} template={tpl} busy={busyId === tpl.id}
-            onDelete={() => delTemplate(tpl)} onChanged={load} />
+            onDelete={() => delTemplate(tpl)} onChanged={load} onSaisie={noterSaisie} />
         ))}
 
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -108,12 +115,13 @@ export default function FicheInterventionModelesSection() {
         </div>
         <RefusSousChamp champ="nom" phrase={creation.refus.nom} />
         <RefusSousChamp champ="type_intervention" phrase={creation.refus.type_intervention} />
+        </Pli>
       </CardContent>
     </Card>
   )
 }
 
-function TemplateBlock({ template, busy, onDelete, onChanged }) {
+function TemplateBlock({ template, busy, onDelete, onChanged, onSaisie }) {
   const [cle, setCle] = useState('')
   const [libelle, setLibelle] = useState('')
   const [typeChamp, setTypeChamp] = useState('texte')
@@ -128,7 +136,9 @@ function TemplateBlock({ template, busy, onDelete, onChanged }) {
   const [error, setError] = useState(null)
   const champs = template.champs ?? []
   const creation = useRefusCreation()
-  useDirtyGuard(Boolean(cle.trim() || libelle.trim() || unite.trim()))
+  const saisie = Boolean(cle.trim() || libelle.trim() || unite.trim())
+  useDirtyGuard(saisie)
+  useEffect(() => { onSaisie?.(template.id, saisie) }, [onSaisie, template.id, saisie])
 
   const addChamp = async () => {
     if (!cle.trim() || !libelle.trim()) { setError('Clé et libellé requis.'); return }

@@ -14,6 +14,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   CarteContenu,
 } from '../../ui'
+import useAccesMontant from '../../features/parametres/useAccesMontant'
 import reportingApi from '../../api/reportingApi'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
 import { SectionTitle, Field, ChampMontant, CarteSection, ErreurChamp, SelectTypeChamp } from './peComponents'
@@ -32,6 +33,8 @@ import EquipeTerrainSection from './EquipeTerrainSection'
 // WIR114 (ZFSM3) — modèles de fiche d'intervention (champs de compte-rendu).
 import FicheInterventionModelesSection from './FicheInterventionModelesSection'
 import EchecLecture from './EchecLecture'
+import Pli from './Pli'
+import { ancre } from './ancres'
 
 // WIR67 — modules « customfieldables » (miroir de
 // `customfields.registry` : 8 clés natives + pilotes ARC31 contrat/vehicule
@@ -105,14 +108,47 @@ function ErreurSous({ id, message }) {
   )
 }
 
+// La ligne grise d'un bloc fermé : seulement les valeurs réellement posées.
+const dit = (v) => String(v ?? '').trim()
+const enLigne = (parties) => {
+  const t = parties.filter(Boolean).join(' · ')
+  return t && t[0].toUpperCase() + t.slice(1)
+}
+const RESUMES_CI = {
+  recette_ecart_pmax_pct: v => `écart de puissance ${v} %`,
+  recette_echantillon_iv_pct: v => `courbes I-V ${v} %`,
+  recette_pr_seuil_interne: v => `alerte PR ${v} %`,
+  recette_isolement_min_mohm: v => `isolement ${v} MΩ`,
+  delai_intervention_suivi_heures: v => `intervention sous ${v} h`,
+  delai_reception_definitive_mois: v => `réception définitive ${v} mois`,
+  securite_obligatoire_avant_demarrage: () => 'sécurité obligatoire avant démarrage',
+  garantie_production_autorisee: () => 'garantie de production autorisée',
+}
+
+// Un champ refusé (par le serveur ou avant l'envoi) ouvre son bloc.
+function useRefuse(erreur) {
+  const dits = useContext(ErreursChamps)
+  return (...champs) => champs.some(c => dits?.[c] || erreurDuChamp(erreur, c))
+}
+
 export function SeuilsEtReglagesCiFields({ form, set, erreur, seuilsSources }) {
   const f = form || {}
   const garantieLocale = erreurGarantieLocale(f)
   const refus = useRefusLocal(erreur)
+  const refuse = useRefuse(erreur)
+  const seuils = CHAMPS_SEUILS_8221.map(({ champ, cle }) => dit(f[champ])
+    && `${cle === 'declaration' ? 'Déclaration' : 'Autorisation'} ${dit(f[champ])} kW`)
+  const recette = [
+    ...REGLAGES_CI_NOMBRES.map(({ champ }) => dit(f[champ]) && RESUMES_CI[champ]?.(dit(f[champ]))),
+    ...REGLAGES_CI_BOOLEENS.map(({ champ }) => f[champ] && RESUMES_CI[champ]?.()),
+  ]
   const garantieMessage = refus(CHAMP_GARANTIE_VALIDATION) || garantieLocale
   return (
     <>
-      <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Seuils de la loi 82-21</h4>
+      <Pli titre="Seuils de la loi 82-21" niveau="h4" className="border-t border-border"
+           valeurs={enLigne(seuils) || 'Rien de réglé : les seuils de la loi s’appliquent'}
+           ouvre={refuse(...CHAMPS_SEUILS_8221.map(c => c.champ))} signal={erreur}>
+      <div className="pe-grid-2">
       <p className="sm:col-span-2 text-[11px] text-muted-foreground">
         À la création d&apos;un chantier, un régime est proposé selon la
         puissance, et reste modifiable. Sous le 1er seuil : Déclaration. Entre
@@ -135,7 +171,13 @@ export function SeuilsEtReglagesCiFields({ form, set, erreur, seuilsSources }) {
           </Field>
         )
       })}
-      <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Recette et suivi des chantiers</h4>
+      </div>
+      </Pli>
+      <Pli titre="Recette et suivi des chantiers" niveau="h4" className="border-t border-border"
+           valeurs={enLigne(recette)} signal={erreur}
+           ouvre={Boolean(garantieLocale) || refuse(CHAMP_GARANTIE_VALIDATION,
+             ...REGLAGES_CI_NOMBRES.map(c => c.champ), ...REGLAGES_CI_BOOLEENS.map(c => c.champ))}>
+      <div className="pe-grid-2">
       {REGLAGES_CI_NOMBRES.map(({ champ, label, aide }) => {
         const message = refus(champ)
         const id = `pe-${champ}`
@@ -171,6 +213,8 @@ export function SeuilsEtReglagesCiFields({ form, set, erreur, seuilsSources }) {
         )}
         <ErreurSous id="pe-garantie-validation-erreur" message={garantieMessage} />
       </Field>
+      </div>
+      </Pli>
     </>
   )
 }
@@ -188,6 +232,9 @@ export default function AvanceSection({
 }) {
   // ALEC28 (D-ALEC-3) — le journal des réglages exige `journal_activite_voir`.
   const voitJournal = useHasPermission('journal_activite_voir')
+  const accesMontant = useAccesMontant()
+  const accesAdmin = useAccesMontant({ administrateur: true })
+  const refuse = useRefuse(profileError)
   const lireChantiers = useCanLireInterventions()
   // L787 — impact inline de l'économie : production annuelle d'1 kWc valorisée
   // au tarif ONEE, recalculée en direct à l'édition (repère pédagogique ;
@@ -227,11 +274,43 @@ export default function AvanceSection({
       .finally(() => setCfDistBusy(false))
   }
 
+  const onee = dit(form.onee_tarif_kwh)
+  const productible = dit(form.productible_kwh_kwc)
+  const resumeTarif = enLigne([
+    onee && `tarif ONEE ${onee} MAD/kWh`,
+    productible ? `productible ${productible} kWh/kWc` : onee && 'productible lu sur PVGIS',
+  ])
+  const seuilRemise = dit(form.discount_approval_threshold)
+  const ecartPompage = dit(form[CHAMP_ECART_RECETTE])
+  const echecsMax = dit(form.lockout_max_attempts)
+  const dureeBlocage = dit(form.lockout_duration_minutes)
+  const expiration = dit(form.password_expiry_days)
+  const retention = dit(form.audit_retention_days)
+  const longueur = dit(form.password_min_length)
+  const resumeSecurite = enLigne([
+    longueur && `mot de passe de ${longueur} caractères au moins`,
+    form.password_require_complexity && 'mélange de caractères exigé',
+    echecsMax && (Number(echecsMax) === 0 ? 'sans verrouillage'
+      : `verrouillage après ${echecsMax} échecs${dureeBlocage && ` (${dureeBlocage} min)`}`),
+    expiration && (Number(expiration) === 0 ? 'sans expiration' : `expire après ${expiration} jours`),
+    retention && (Number(retention) === 0 ? 'journal sans limite' : `journal gardé ${retention} jours`),
+  ])
+  const prixCible = dit(form.prix_cible_kwc_defaut)
+  const remiseMax = dit(form.remise_max_pct)
+  const resumeDevis = enLigne([
+    accesAdmin === 'visible' && prixCible && `prix cible ${prixCible} MAD/kWc`,
+    accesMontant === 'visible' && remiseMax && `remise conseillée ${remiseMax} % au plus`,
+  ])
+  const moduleChamps = CUSTOMFIELD_MODULES.find(m => m.key === cfModule)?.label
+
   return (
     <>
       {/* ROI — hypothèses (tarif ONEE, productible) */}
       <CarteContenu contenu="pt-4 sm:pt-5">
         <SectionTitle label="Hypothèses ROI" icon={<><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></>}/>
+        <Pli titre="Tarif et production" niveau="h4" className="border-t border-border"
+             valeurs={resumeTarif} signal={profileError}
+             ouvre={refuse('onee_tarif_kwh', 'productible_kwh_kwc')}>
         <p className="mb-3.5 text-[11.5px] text-muted-foreground">
           Ces valeurs servent à estimer les économies et la rentabilité. Rien
           ne change tant que vous n'y touchez pas.
@@ -266,25 +345,41 @@ export default function AvanceSection({
             Le tarif ONEE ne sert que de repli quand le client n'a pas de
             distributeur connu (sinon la grille du distributeur s'applique).
           </p>
-          <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Remise</h4>
+        </div>
+        </Pli>
+        {accesMontant !== 'absent' && (
+        <Pli titre="Remise" niveau="h4" className="border-t border-border" signal={profileError}
+             ouvre={refuse('discount_approval_threshold')}
+             valeurs={accesMontant === 'visible'
+               ? seuilRemise && `Approbation au-delà de ${seuilRemise} %` : 'Réservé'}>
+        <div className="pe-grid-2">
           <ChampMontant label="Seuil d'approbation de remise (%)" htmlFor="pe-discount-thr"
                         aide="Au-delà, un administrateur approuve le devis avant l'envoi. Vide : désactivé.">
             <Input id="pe-discount-thr" type="number" step="any"
                    name="discount_approval_threshold" placeholder="vide = désactivé"
                    value={form.discount_approval_threshold} onChange={set} />
           </ChampMontant>
-          <SeuilsEtReglagesCiFields form={form} set={set} erreur={profileError}
-                                    seuilsSources={profile?.seuils_sources} />
-          <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Pompage</h4>
-          <EcartRecettePompageField form={form} set={set} erreur={profileError} />
         </div>
+        </Pli>
+        )}
+        <SeuilsEtReglagesCiFields form={form} set={set} erreur={profileError}
+                                  seuilsSources={profile?.seuils_sources} />
+        <Pli titre="Pompage" niveau="h4" className="border-t border-border" signal={profileError}
+             ouvre={refuse(CHAMP_ECART_RECETTE)}
+             valeurs={ecartPompage && `Écart toléré à la recette : ${ecartPompage} %`}>
+          <div className="pe-grid-2">
+            <EcartRecettePompageField form={form} set={set} erreur={profileError} />
+          </div>
+        </Pli>
       </CarteContenu>
 
       {/* FG22 — Politique de sécurité (mot de passe & verrouillage), par
           société. Tous les défauts sont inertes : rien ne change tant que
           vous ne durcissez pas la politique. */}
-      <CarteSection>
-          <SectionTitle label="Sécurité — mots de passe & verrouillage" icon={<><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></>}/>
+      <CarteSection className="py-2">
+        <Pli titre="Sécurité — mots de passe & verrouillage" valeurs={resumeSecurite} signal={profileError}
+             ouvre={refuse('password_min_length', 'lockout_max_attempts', 'lockout_duration_minutes',
+               'password_expiry_days', 'audit_retention_days', 'password_require_complexity')}>
           <p className="mb-3.5 text-[11.5px] text-muted-foreground">
             Règles appliquées aux mots de passe et aux connexions de votre
             société. Valeurs par défaut sans effet (longueur 8, complexité non
@@ -324,11 +419,13 @@ export default function AvanceSection({
               Exiger un mélange majuscule / minuscule / chiffre / caractère spécial
             </label>
           </div>
+        </Pli>
       </CarteSection>
 
       {/* Logique de devis (avancé) — paramètres implicites du générateur (D5) */}
-      <CarteSection>
-          <SectionTitle label="Logique de devis (avancé)" icon={<><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></>}/>
+      <CarteSection className="py-2">
+        <Pli titre="Logique de devis (avancé)" valeurs={resumeDevis} signal={profileError}
+             ouvre={refuse('prix_cible_kwc_defaut', 'remise_max_pct')}>
           <div className="pe-grid-2">
             <ChampMontant administrateur label="Prix cible /kWc par défaut (MAD)" htmlFor="pe-prix-cible">
               <Input id="pe-prix-cible" type="number" step="any"
@@ -346,10 +443,13 @@ export default function AvanceSection({
             repère, sans bloquer la saisie. Chaque changement est noté dans le
             journal.
           </p>
+        </Pli>
       </CarteSection>
 
       {/* ACHT1951 — une heure pour toute la société ; vide = ligne absente. */}
-      <CarteContenu contenu="pt-4 sm:pt-5">
+      <CarteContenu contenu="py-2">
+        <Pli titre="Départ du dépôt" valeurs={dit(form.heure_depart_depot)} signal={profileError}
+             ouvre={refuse('heure_depart_depot')}>
         <Field label="Chantiers — Heure de départ du dépôt" htmlFor="pe-heure-depart-depot">
           <Input id="pe-heure-depart-depot" type="time" name="heure_depart_depot"
                  value={form.heure_depart_depot ?? ''} onChange={set} />
@@ -358,16 +458,18 @@ export default function AvanceSection({
             Vide : aucune heure n&apos;est affichée.
           </p>
         </Field>
+        </Pli>
       </CarteContenu>
 
       {/* Chantiers — Types d'intervention */}
-      <CarteContenu contenu="pt-4 sm:pt-5">
-        <SectionTitle label="Chantiers — Types d'intervention" icon={<><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6l-6 6 2 2 6-6a4 4 0 0 0 5.6-5.6l-2.5 2.5-2-2 2.5-2.5z"/></>}/>
+      <CarteContenu contenu="py-2">
+        <EchecLecture erreur={echecs.typesItv} onRetry={relire.typesItv} />
+        <Pli titre="Chantiers — Types d'intervention" ancrage={ancre("Chantiers — Types d'intervention")} aEnregistrer={Boolean(dit(newType))}
+             valeurs={echecs.typesItv ? 'Non chargé' : typesItv.map(t => t.libelle).join(', ')}>
         <p className="mb-3.5 text-[11.5px] text-muted-foreground">
           Types d'intervention proposés sur les chantiers. Les types système
           sont protégés ; un type déjà utilisé ne peut pas être supprimé.
         </p>
-        <EchecLecture erreur={echecs.typesItv} onRetry={relire.typesItv} />
         {typesItv.map(t => (
           <div key={t.id} role="group" aria-label={t.libelle} className="mb-1.5 flex items-center gap-1.5">
             <ChampLigne {...nomType(t)} aria-label="Nom du type" classeBoite="flex-1" />
@@ -389,6 +491,7 @@ export default function AvanceSection({
                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addType() } }} />
           <Button type="button" onClick={addType} aria-label="Ajouter le type"><Plus className="size-4" aria-hidden="true" /></Button>
         </div>
+        </Pli>
       </CarteContenu>
 
       {/* WIR112 — Chantiers — Équipes terrain canoniques (DC40), à côté des types. */}
@@ -426,8 +529,14 @@ export default function AvanceSection({
       </CarteContenu>}
 
       {/* Champs personnalisés */}
-      <CarteContenu contenu="pt-4 sm:pt-5">
-        <SectionTitle label="Champs personnalisés" icon={<><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6v6H9z"/></>}/>
+      <CarteContenu contenu="py-2">
+        <EchecLecture erreur={echecs.cf} onRetry={relire.cf} />
+        <Pli titre="Champs personnalisés" ancrage={ancre("Champs personnalisés")} signal={profileError}
+             ouvre={refuse('cf-libelle', 'cf-type', 'cf-options')}
+             aEnregistrer={Boolean(cfModifie || dit(newCf.libelle))}
+             valeurs={echecs.cf ? 'Non chargé' : moduleChamps && (cfDefs.length
+               ? `${moduleChamps} : ${cfDefs.length} champ${cfDefs.length > 1 ? 's' : ''}`
+               : `${moduleChamps} : rien de réglé`)}>
         <p className="mb-3.5 text-[11.5px] text-muted-foreground">
           Ajoutez vos propres champs aux fiches (leads, clients, produits).
           Ils apparaissent dans le formulaire ; rien n'est perdu si vous en
@@ -453,7 +562,6 @@ export default function AvanceSection({
           </span>
         </div>
         {/* L817 — état vide explicite quand le module n'a aucun champ. */}
-        <EchecLecture erreur={echecs.cf} onRetry={relire.cf} />
         {!echecs.cf && cfDefs.length === 0 ? (
           <div className="mb-2">
             <EmptyState
@@ -611,6 +719,7 @@ export default function AvanceSection({
             )}
           </div>
         )}
+        </Pli>
       </CarteContenu>
     </>
   )
