@@ -27,7 +27,7 @@ const monter = () => {
   const data = {
     kpis: {
       ca_paye: 5000, ca_paye_du: '2027-01-01', ca_paye_au: '2027-01-01',
-      ca_attente: 700, ca_attente_echu: 250, nb_clients: 3, valeur_stock: 900,
+      ca_attente: 700, nb_clients: 3, valeur_stock: 900,
     },
     ca_mensuel: [{ mois: 'Jan 2026', ca: 5000 }],
     top_produits: [{ nom: 'Panneau', qte: 12 }],
@@ -54,6 +54,7 @@ describe('Reporting — unités, bases et en-têtes', () => {
     }
     expect(screen.getByRole('columnheader', { name: 'Étape' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Statut' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Reste dû TTC' })).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/\bDH\b/)
     expect(container.textContent).toMatch(/MAD/)
   })
@@ -65,16 +66,6 @@ describe('Reporting — unités, bases et en-têtes', () => {
       .toHaveAttribute('href', '/ventes/paiements')
     expect(screen.getByRole('link', { name: 'Voir la balance âgée' }))
       .toHaveAttribute('href', '/reporting/balance-agee')
-  })
-})
-
-describe('Reporting — créances (D12)', () => {
-  it('une ligne : total dû et en retard, vers la balance âgée, sans liste de clients', () => {
-    monter()
-    const lien = screen.getByRole('link', { name: 'Détail par client' })
-    expect(lien).toHaveAttribute('href', '/reporting/balance-agee')
-    expect(lien.closest('p').textContent).toMatch(/700.*à recevoir, dont.*250.*en retard/)
-    expect(screen.queryByRole('table', { name: 'Créances clients' })).not.toBeInTheDocument()
   })
 })
 

@@ -218,8 +218,6 @@ class TestCaDashboard(TestCase):
             resp.data['kpis']['ca_attente'],
             float(sum(Decimal(str(r['total'])) for r in balance.data)))
         self.assertEqual(resp.data['kpis']['ca_attente_base'], 'TTC')
-        # D12 — en retard : la seule facture échue (1200 TTC).
-        self.assertEqual(resp.data['kpis']['ca_attente_echu'], 1200.0)
         # Sans échéance : repli 30 jours (75 jours d'âge → 45 de retard).
         self.assertEqual(resp.data['creances'][0]['jours_retard_max'], 45)
         self.assertEqual(resp.data['creances'][0]['montant_total'], 2200.0)

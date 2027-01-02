@@ -54,7 +54,8 @@ exigent la branche 7e). « Joué ici » = vu sur la base de démonstration, pres
 | 11 | directeur | « Envoyer maintenant », puis l'historique | Période et résultat écrits ; sans clé d'envoi : « Canal non configuré », jamais « envoyé » | oui |
 | 12 | commercial au périmètre « soi » avec droit d'export | Modifier l'envoi du directeur | Refus : « Seuls la personne qui a créé ce rapport et un administrateur peuvent le modifier. » | par test |
 | 13 | directeur | Destinataire qui consulte sans pouvoir exporter, puis envoyer | Aucun fichier pour lui, motif dans l'historique | par test |
-| 14 | directeur | « Mes rapports » au menu ; `/reporting` | Une seule entrée, deux onglets ; les créances en une ligne qui ouvre la balance âgée | oui |
+| 14 | directeur | « Mes rapports » au menu ; `/reporting` | Une seule entrée, deux onglets ; la table « Créances clients » toujours sur l'ancien écran | par test |
+| 15 | directeur | Modifier un envoi qui a une adresse sans compte | L'adresse est nommée « sera retirée » ; aucune saisie libre d'adresse | par test |
 
 **Relecture adverse du lot 7** (agent neuf, constats exécutés) : 10 constats. Corrigés avec test : vente signée absente de la
 prévision ; chantiers annulés comptés dans les kWc installés ; avance répartie dite « sans facture » ; et sur 7e : rapport d'un
@@ -72,11 +73,11 @@ sans droit d'export ; double envoi d'une même adresse ; envoi repris le lendema
 | 4 « Mes chiffres » | juste | Cartes et regard du matin : une seule population (`services.py::q_au_compte_de`, responsable du lead, sinon auteur), HT, parts additives. Objectif NON converti : la cible est TTC par conception (question A) ; l'écran dit sa base et sa population |
 | 5 Lead signé sans devis signé | juste | Aucune valeur, ni dernier devis ni estimation ; « dont N sans devis signé, comptés sans valeur » à l'écran. Le CRM lit la même valeur : ses totaux de pipeline suivent |
 | 6 Contrôle des encaissements | juste | Affirmation retirée (aucun second calcul n'est exposé à Reporting, voir 9). Le rapprochement journal / TVA reste |
-| 7 Envois | juste | Sur 7e, voir sa ligne |
+| 7 Envois | juste | (a) D23 n'existe que sur 7e : ordre de fusion à respecter. (b) Un ancien abonnement écrit « Situation au … », l'heure du calcul, et prévient son auteur d'un échec. Il reste une seconde chaîne (pas de filtre de période) : les convertir écrirait des données, non fait. (c) Seul un compte interne actif de la société reçoit, avec ses droits : adresse refusée à l'enregistrement (404 à la création, 409 ensuite) et de nouveau à l'envoi, dans les deux chaînes, motif à l'historique. Conséquence : un cabinet comptable sans compte ne reçoit plus rien par envoi programmé ; il reste le paquet à télécharger |
 | 8 Avoir d'un mois passé | juste | Question B |
 | 9 « Encaissé » recalculé | juste, pas déplaçable ici | `ventes/selectors.py` n'expose aucun encaissé par période, l'import du module interne est interdit (VNT9) et ce fichier est hors périmètre : tâche L5F956, plan devis. La règle écrite dans `CLAUDE.md` exempte `reporting` ; les imports de modèles de Reporting ne sont donc pas une faute de garde (23 contrats tenus) |
 | 10 Escompte dans « Encaissé » | juste | Question C |
-| 11 Table « Créances » | juste | Sur 7e, voir sa ligne |
+| 11 Table « Créances » | juste | Remise telle quelle sur l'ancien écran `/reporting` |
 
 Un test par chiffre, rouge sur l'ancien code (7 échecs sur `ca7e9f2bb1`), vert ici. « Taux de victoire » du Tableau commercial (leads signés ÷ leads non
 perdus) garde son nom et sa définition : il ne s'appelle pas « taux de signature ».
@@ -93,6 +94,8 @@ perdus) garde son nom et sa définition : il ne s'appelle pas « taux de signatu
   `Paiement.objects.filter(escompte_montant__gt=0).count()`. Choix : (1) ne compter que l'argent reçu ; (2) garder l'ajout des anciens.
 
 **Écarts à connaître.**
+- Canal WhatsApp d'un envoi programmé : les numéros restent libres et le lien public ouvre le rendu du propriétaire. Hors de la critique, qui
+  parle des adresses ; à trancher par le bureau.
 - « Encaissé » n'est PAS lu dans un sélecteur de Ventes : la façade n'en expose aucun par période et la règle de couches interdit le
   module interne. `chiffres_periode.py::Lecture.encaisse` additionne les mêmes paiements ; un test tient l'égalité au centime avec le
   tableau Ventes. Tâche L5F956 (propriétaire : devis) pour exposer la lecture.

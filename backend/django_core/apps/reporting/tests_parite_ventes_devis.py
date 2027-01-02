@@ -130,7 +130,7 @@ class GoldenReportingTests(JeuParite, TestCase):
                  'ca_paye_au': '2027-01-15', 'ca_attente_base': 'TTC'}
         direction = extrait(self.direction)
         self._fige('reporting/dashboard/ (direction)', direction, {
-            'kpis': {'ca_paye': 3400.0, 'ca_attente': 9320.0, 'ca_attente_echu': 6720.0,
+            'kpis': {'ca_paye': 3400.0, 'ca_attente': 9320.0,
                      'nb_clients': 3, 'valeur_stock': 10000.0, **bases},
             'ca_mensuel': {'Déc 2026': 10800.0, 'Jan 2027': 3400.0},
             'top_produits': [('Panneau 550', 1.0)],
@@ -145,7 +145,7 @@ class GoldenReportingTests(JeuParite, TestCase):
             'comparison': None,
         })
         self._fige('reporting/dashboard/ (commercial)', extrait(self.alice), {
-            'kpis': {'ca_paye': 3400.0, 'ca_attente': 3320.0, 'ca_attente_echu': 720.0,
+            'kpis': {'ca_paye': 3400.0, 'ca_attente': 3320.0,
                      'nb_clients': 3, 'valeur_stock': None, **bases},
             'ca_mensuel': {'Jan 2027': 3400.0},
             'top_produits': [('Panneau 550', 1.0)],
