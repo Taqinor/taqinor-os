@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import crmApi from '../../../../api/crmApi'
 import { toastSuccess } from '../../../../lib/toast'
+import { STAGE_LABELS } from '../../stages'
 import { Button } from '../../../../ui'
 import { SUITES_A_POSER, estAuFroid, peutClasser } from '../libellesSuivi'
 import { dateRendue, jourCourt } from '../datesSuivi'
@@ -17,6 +18,7 @@ import suiviApi from '../suiviApi'
 
 const NOMS = {
   suite: 'Poser une suite', reprendre: 'Reprendre', reporter: 'Reporter', classer: 'Classer', confier: 'Confier', noter: 'Noter',
+  annuler_froid: 'Annuler le passage au Froid',
 }
 
 // Les gestes de chaque liste. Une étape close ne se reporte ni ne se classe : la fiche se confie et se note.
@@ -24,7 +26,7 @@ const CLOSE = ['confier', 'noter']
 const OUVERTE = ['reporter', 'classer', 'confier']
 const GESTES = {
   sans_prochaine_etape: ['suite', 'classer', 'confier'],
-  mises_au_froid: ['reprendre', 'noter'],
+  mises_au_froid: ['reprendre', 'annuler_froid', 'noter'],
   // D-SUIVI-29 — à lire seulement : aucun geste.
   froid_avant_regle: [],
   standby_echus: ['classer', 'confier', 'noter'],
@@ -38,9 +40,26 @@ const reportSort = (cle) => cle === 'en_retard'
 
 const SILENCE = { suppressErrorToast: true }
 
+// Les gestes sans panneau : un clic envoie, et la ligne quitte sa liste.
+const DIRECTS = {
+  reprendre: ({ lead, lead_nom: nom }) => [
+    () => crmApi.recontacterLead(lead, { canal: 'reprise' }, SILENCE),
+    { fait: `${nom} est de nouveau suivie : une étape « Décider la suite » est posée.` },
+  ],
+  annuler_froid: ({ lead, lead_nom: nom }) => [
+    () => suiviApi.annulerPassageAuFroid(lead),
+    {
+      fait: (data) => {
+        const etat = STAGE_LABELS[data?.stage]
+        return `Passage au Froid annulé pour ${nom}${etat ? ` : la fiche revient à « ${etat} »` : ''}.`
+      },
+    },
+  ],
+}
+
 /** Ce que le serveur dit de son refus, sinon une phrase qui ne promet rien. */
 function phraseRefus(err) {
-  const premier = [Object.values(erreursDuRefus(err) ?? {})[0] ?? err?.response?.data?.detail].flat()[0]
+  const premier = [Object.values(erreursDuRefus(err) ?? err?.response?.data?.erreurs ?? {})[0] ?? err?.response?.data?.detail].flat()[0]
   if (typeof premier === 'string' && premier) return premier
   return err?.response?.status === 403
     ? 'Vous n’avez pas le droit de faire ce geste sur cette fiche.'
@@ -90,10 +109,6 @@ export default function GestesControle({ cle, ligne, joursOuvres, onSortie, onEc
     }
     setOccupe(false)
   }
-  const reprendre = () => envoyer(
-    () => crmApi.recontacterLead(ligne.lead, { canal: 'reprise' }, SILENCE),
-    { fait: `${ligne.lead_nom} est de nouveau suivie : une étape « Décider la suite » est posée.` },
-  )
   const poser = ({ rappelLe, rappelHeure, note }) => envoyer(
     () => suiviApi.poserSuite(ligne.lead, { type, rappel_le: rappelLe, ...(rappelHeure && { rappel_heure: rappelHeure }), ...(note && { note }) }),
     {
@@ -128,10 +143,10 @@ export default function GestesControle({ cle, ligne, joursOuvres, onSortie, onEc
         {gestes.map((g, i) => (
           <Button
             key={g} type="button" size="sm" variant={i ? 'ghost' : 'secondary'} disabled={occupe}
-            aria-expanded={g === 'reprendre' ? undefined : ouvert === g}
+            aria-expanded={DIRECTS[g] ? undefined : ouvert === g}
             onClick={() => {
               setRefus('')
-              if (g === 'reprendre') reprendre()
+              if (DIRECTS[g]) envoyer(...DIRECTS[g](ligne))
               else setOuvert((o) => (o === g ? null : g))
             }}
           >{NOMS[g]}</Button>

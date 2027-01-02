@@ -26,6 +26,8 @@ const suiviApi = {
   // L5S-190 — une ouverture du script : un envoi, jamais bloquant ; les compteurs ne portent aucun nom de personne.
   noterOuvertureScript: ({ lead, script_cle }) => api.post('/crm/scripts/ouvertures/', { lead, script_cle }, SILENCE),
   compteursScripts: (depuis) => api.get('/crm/scripts/ouvertures/compteurs/', { params: { depuis }, ...SILENCE }),
+  // L5S-089 — le serveur juge : 24 h, par l'auteur du geste ou son responsable.
+  annulerPassageAuFroid: (lead) => api.post(`/crm/passages-au-froid/${lead}/annuler/`, {}, SILENCE),
 }
 
 /** Les types et la longueur d'un signal, tels que le serveur les sert. */

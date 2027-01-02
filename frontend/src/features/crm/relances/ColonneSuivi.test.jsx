@@ -16,6 +16,7 @@ import { usePointsControle } from './controle/pointsControle'
 import ControleSuiviPanel from '../../../pages/crm/ControleSuiviPanel'
 import { toastSuccess } from '../../../lib/toast'
 import { aujourdhuiCasa, decalerJour } from './datesSuivi'
+import { STAGE_LABELS } from '../stages'
 
 vi.mock('../../../api/crmApi', () => ({
   default: {
@@ -715,6 +716,32 @@ describe('La pièce Contrôle en page entière', () => {
       expect(screen.getByTestId('controle-liste-mises_au_froid')).toHaveFocus()
     })
 
+    it('L5S-089 « Annuler le passage au Froid » : la fiche quitte la liste et l’état retrouvé est dit', async () => {
+      const annuler = vi.spyOn(suiviApi, 'annulerPassageAuFroid').mockResolvedValue({ data: { lead: 72, stage: 'QUOTE_SENT' } })
+      await monterPage()
+      const zone = screen.getByTestId('controle-froid')
+      crmApi.getControleSuivi.mockImplementation(() => new Promise(() => {}))
+      fireEvent.click(bouton(zone, 'Annuler le passage au Froid'))
+      await waitFor(() => expect(within(zone).queryByText('Compte B')).toBeNull())
+      expect(annuler).toHaveBeenCalledWith(72)
+      expect(toastSuccess).toHaveBeenLastCalledWith(expect.stringContaining(`revient à « ${STAGE_LABELS.QUOTE_SENT} »`))
+      annuler.mockRestore()
+    })
+
+    it.each([
+      [403, 'Seul l’auteur du geste ou son responsable peut l’annuler.'],
+      [409, 'Ce passage date de plus de 24 h.'],
+    ])('L5S-089 refus %i : la phrase servie se lit sous le bouton et la fiche reste', async (status, phrase) => {
+      const annuler = vi.spyOn(suiviApi, 'annulerPassageAuFroid')
+        .mockRejectedValue({ response: { status, data: { erreurs: { lead: phrase } } } })
+      await monterPage()
+      const zone = screen.getByTestId('controle-froid')
+      fireEvent.click(bouton(zone, 'Annuler le passage au Froid'))
+      expect(await within(zone).findByRole('alert')).toHaveTextContent(phrase)
+      expect(within(zone).getByText('Compte B')).toBeInTheDocument()
+      annuler.mockRestore()
+    })
+
     it('« Classer » demande sa raison, met au Froid et retire la fiche de « Sans suite »', async () => {
       crmApi.updateLead.mockResolvedValue({ data: {} })
       await monterPage()
@@ -777,12 +804,13 @@ describe('La pièce Contrôle en page entière', () => {
       Reporter: (u) => { fireEvent.click(within(u.getByRole('group', { name: 'Jour' })).getAllByRole('button')[0]); return [crmApi.reporterRelanceEtape, [901, expect.objectContaining({ rappel_le: expect.any(String) })]] },
       'Poser une suite': (u, poser) => { fireEvent.click(within(u.getByRole('group', { name: 'Jour' })).getAllByRole('button')[0]); return [poser, [71, expect.objectContaining({ type: 'appel' })]] },
       Reprendre: () => [crmApi.recontacterLead, [71, { canal: 'reprise' }, expect.anything()]],
+      'Annuler le passage au Froid': (u, poser, annuler) => [annuler, [71]],
     }
     const OUVERTE_163 = ['Reporter', 'Classer', 'Confier']
     const CLOSE_163 = ['Confier', 'Noter']
     it.each([
       ['sans_prochaine_etape', ['Poser une suite', 'Classer', 'Confier']],
-      ['mises_au_froid', ['Reprendre', 'Noter']],
+      ['mises_au_froid', ['Reprendre', 'Annuler le passage au Froid', 'Noter']],
       ['standby_echus', ['Classer', 'Confier', 'Noter']],
       ['premier_contact_hors_delai', ['Classer', 'Confier', 'Noter']],
       ...['en_retard', 'taches_en_attente', 'reports', 'ouvertes'].map((cle) => [cle, OUVERTE_163]),
@@ -790,6 +818,7 @@ describe('La pièce Contrôle en page entière', () => {
     ])('L5S-163 « %s » : chacun de ses gestes part au serveur', async (cle, gestes) => {
       crmApi.getAssignableUsers.mockResolvedValue({ data: [{ id: 12, nom: 'Collègue Un' }] })
       const poser = vi.spyOn(suiviApi, 'poserSuite').mockResolvedValue({ data: { libelle: 'Appeler le client', due_at: '2099-01-06T09:30:00Z' } })
+      const annuler = vi.spyOn(suiviApi, 'annulerPassageAuFroid').mockResolvedValue({ data: { lead: 71, stage: 'CONTACTED' } })
       crmApi.updateLead.mockResolvedValue({ data: {} })
       crmApi.noterLead.mockResolvedValue({ data: {} })
       crmApi.recontacterLead.mockResolvedValue({ data: {} })
@@ -801,11 +830,12 @@ describe('La pièce Contrôle en page entière', () => {
         const { unmount, container } = render(<MemoryRouter><GestesControle cle={cle} ligne={LIGNE_163} joursOuvres={jours} onSortie={() => {}} onEcrit={() => {}} /></MemoryRouter>)
         if (i === 0) expect(rang().getAllByRole('button').map((b) => b.textContent)).toEqual(gestes)
         fireEvent.click(rang().getByRole('button', { name: geste }))
-        const [appel, avec] = await JOUER[geste](within(container), poser)
+        const [appel, avec] = await JOUER[geste](within(container), poser, annuler)
         await waitFor(() => expect(appel).toHaveBeenLastCalledWith(...avec))
         unmount()
       }
       poser.mockRestore()
+      annuler.mockRestore()
     })
 
     it('L5S-164 chaque nombre porte sa période d’avant, quand le serveur la sert', async () => {
