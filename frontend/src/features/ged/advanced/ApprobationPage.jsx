@@ -40,7 +40,7 @@ export default function ApprobationPage() {
   const [demandes, setDemandes] = useState([])
   const [signatures, setSignatures] = useState([])
   const [modeles, setModeles] = useState([])
-  const [documents, setDocuments] = useState([])
+  const [documents, setDocuments] = useState(null) // null : pas encore lus
   const [lots, setLots] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)

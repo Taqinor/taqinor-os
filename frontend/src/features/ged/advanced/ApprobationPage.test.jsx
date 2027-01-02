@@ -263,6 +263,32 @@ describe('ADOC63 ApprobationPage — lien de signature', () => {
   })
 })
 
+describe('F7 ApprobationPage — choix du document sans document', () => {
+  async function ouvrirLaDemande() {
+    gedApi.getModelesDocument.mockResolvedValue({ data: [] })
+    gedApi.getLotsEnvoi.mockResolvedValue({ data: [] })
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Signatures' }))
+    await userEvent.click((await screen.findAllByRole('button', { name: /Nouvelle demande/i }))[0])
+    return within(await screen.findByRole('dialog'))
+  }
+
+  it('dit qu’il n’y a aucun document et mène à l’ajout', async () => {
+    gedApi.getDocumentsList.mockResolvedValue({ data: [] })
+    const boite = await ouvrirLaDemande()
+    expect(await boite.findByText(/Aucun document pour le moment/)).toBeInTheDocument()
+    expect(boite.getByRole('link', { name: 'Ajouter un document' })).toHaveAttribute('href', '/ged')
+    expect(boite.queryByText('Choisir un document…')).toBeNull()
+  })
+
+  it('tant que la liste n’est pas lue, ne la dit jamais vide', async () => {
+    gedApi.getDocumentsList.mockReturnValue(new Promise(() => {}))
+    const boite = await ouvrirLaDemande()
+    expect(boite.getByText(/n’est pas encore chargée/)).toBeInTheDocument()
+    expect(boite.queryByText(/Aucun document/)).toBeNull()
+  })
+})
+
 describe('ERR-LISTES-PAGE1-17-SITES ApprobationPage — champs de signature', () => {
   it('lit TOUTES les pages des champs posés (51 objets ⇒ 51 lignes)', async () => {
     const tout = Array.from({ length: 51 }, (_, i) => ({

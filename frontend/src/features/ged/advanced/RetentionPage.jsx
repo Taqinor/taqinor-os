@@ -56,7 +56,7 @@ export default function RetentionPage() {
   const [holds, setHolds] = useState([])
   const [partages, setPartages] = useState([])
   const [journal, setJournal] = useState([])
-  const [documents, setDocuments] = useState([])
+  const [documents, setDocuments] = useState(null) // null : pas encore lus
   const [quota, setQuota] = useState(null)
   const [dispositions, setDispositions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -639,6 +639,7 @@ function DispositionDialog({ echus, onClose, onDone }) {
           value={documentIds}
           onChange={setDocumentIds}
           placeholder="Choisir des documents échus…"
+          emptyText="Aucun document échu : rien à proposer."
         />
       </div>
     </DialogueFormulaire>
