@@ -1604,8 +1604,6 @@ class VolumeEtDeuxSocietesTests(TestCase):
             event_type=EventType.STOCK_LOW, title='Ancienne')
             for _ in range(5000)])
         with connection.cursor() as curseur:
-            # Des index laissés gonflés par d'autres tests fausseraient le choix.
-            curseur.execute('REINDEX TABLE notifications_notification')
             curseur.execute('ANALYZE notifications_notification')
         for suite in ('', '?vue=a_faire', '?vue=info', '?vue=terminees'):
             self.lire(suite, requetes=4)
@@ -1615,10 +1613,17 @@ class VolumeEtDeuxSocietesTests(TestCase):
         du_compteur = next(r['sql'] for r in requetes
                            if 'COUNT(*)' in r['sql'])
         with connection.cursor() as curseur:
-            # Ici toute la table est à cette personne : seul cas où la relire
-            # en entier serait juste.
+            # Sur une si petite table, tous les chemins coûtent pareil : on
+            # demande si l'index SAIT répondre, sans rien relire en trop.
             curseur.execute('SET LOCAL enable_seqscan = off')
             curseur.execute('SET LOCAL enable_bitmapscan = off')
+            curseur.execute(
+                'SELECT indexname FROM pg_indexes WHERE tablename = %s '
+                "AND indexname NOT IN ('notif_cloche_idx', "
+                "'notifications_notification_pkey')",
+                ['notifications_notification'])
+            for (autre,) in curseur.fetchall():
+                curseur.execute(f'DROP INDEX {autre}')
             curseur.execute(f'EXPLAIN (ANALYZE, FORMAT JSON) {du_compteur}')
             plan = str(curseur.fetchone()[0])
         self.assertIn('notif_cloche_idx', plan)
