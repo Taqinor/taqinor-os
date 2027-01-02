@@ -275,7 +275,7 @@ async function listeTickets(p, m) {
     technicien: fiche.locator('label:text-is("Technicien responsable") + button'),
     instructions: fiche.locator('#ticket-instructions'),
   }
-  const sortirDuChamp = () => fiche.getByText('Suivi, équipement, interventions, pièces et historique du ticket.').click()
+  const sortirDuChamp = () => fiche.getByText(/^Ticket SAV — /).first().click()
   return { ligne, fiche, champ, sortirDuChamp }
 }
 

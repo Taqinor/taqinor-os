@@ -11,7 +11,7 @@ import { expect, test, request as pwRequest } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import { py, fermerDjangoApresTout } from './_django.js'
 import {
-  API_DJANGO, assurerSessionPage, connexionApi, isoDansJours, lireJson, listeDe, uniq, telephoneMobileUnique,
+  API_DJANGO, assurerSessionPage, connexionApi, isoDansJours, lireJson, listeDe, trancherCouverture, uniq, telephoneMobileUnique,
 } from '../helpers.js'
 
 fermerDjangoApresTout()
@@ -107,6 +107,7 @@ etape('P99.5', ['ASAV9', 'ASAV99'], async ({ page }) => {
   // UI : fiche du ticket → « Retirer une pièce » de l'onduleur, série ancienne + série neuve.
   const neuve = uniq('A128-NEW').replace(/\s/g, '')
   await ouvrirTicket(page, tk.id)
+  await page.locator('summary').filter({ hasText: 'Pièces du ticket' }).click() // section repliée à l'ouverture
   await choisir(page, page.getByRole('combobox', { name: 'Produit à retirer' }), new RegExp(produit.nom))
   await page.getByLabel('N° de série du neuf').locator('xpath=preceding::input[1]').fill(ancien.numero_serie)
   await page.getByLabel('N° de série du neuf').fill(neuve)
@@ -234,6 +235,7 @@ etape('P99.4b', ['ASAV99'], async ({ page, testInfo, suivi }) => {
     expect(tk.est_recidive, 'récidive détectée par le serveur').toBe(true)
     expect(tk.non_facturable).toBe(true)
     await ajouterPiece(r, tk.id, produit.id)
+    await trancherCouverture(r, tk.id)
     // API : sans override → 403, aucune facture ; un Technicien avec override → 403 aussi.
     const sans = await r.post(`${SAV}/tickets/${tk.id}/facturer/`, { data: {} })
     expect(sans.status(), 'POST facturer sans override').toBe(403)

@@ -12,7 +12,7 @@
 import { expect, test, request as pwRequest } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import {
-  API_DJANGO, assurerSessionPage, connexionApi, isoDansJours, lireJson, listeDe, uniq, telephoneMobileUnique,
+  API_DJANGO, assurerSessionPage, connexionApi, isoDansJours, lireJson, listeDe, trancherCouverture, uniq, telephoneMobileUnique,
 } from '../helpers.js'
 
 const plage = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => `ASAV${a + i}`)
@@ -256,6 +256,7 @@ etape('P114.2', ['ASAV105', 'ASAV114'], async ({ page }) => {
       data: { client: client.id, date_debut: isoDansJours(0), duree_mois: 12, actif: true },
     }), 'contrat du jour')
     t.contrats.push(c.id)
+    await trancherCouverture(page.request, tk.id)
     await ouvrirTicket(page, tk.id)
     const rep = page.waitForResponse((r) => r.url().includes(`/sav/tickets/${tk.id}/facturer/`), { timeout: 120_000 })
     await page.getByRole('button', { name: /^Facturer$/ }).press('Enter')
@@ -289,12 +290,12 @@ etape('P114.3', ['ASAV106', 'ASAV114'], async ({ page, context, suivi, testInfo 
       await p.goto(chemin)
       await p.locator('#es-description').fill(texte)
       await p.locator('#es-photo').setInputFiles({ name: 'photo.heic', mimeType: 'image/heic', buffer: HEIC })
-      const r1 = p.waitForResponse((r) => /\/signaler\/$/.test(new URL(r.url()).pathname), { timeout: 120_000 })
+      const r1 = p.waitForResponse((r) => r.request().method() === 'POST' && /\/signaler\/$/.test(new URL(r.url()).pathname), { timeout: 120_000 })
       await p.getByRole('button', { name: /Envoyer le signalement/ }).click()
       expect((await r1).status(), 'HEIC refusée').toBe(400)
       await expect(p.getByRole('alert').first()).toBeVisible()
       await p.locator('#es-photo').setInputFiles([])
-      const r2 = p.waitForResponse((r) => /\/signaler\/$/.test(new URL(r.url()).pathname), { timeout: 120_000 })
+      const r2 = p.waitForResponse((r) => r.request().method() === 'POST' && /\/signaler\/$/.test(new URL(r.url()).pathname), { timeout: 120_000 })
       await p.getByRole('button', { name: /Envoyer le signalement/ }).click()
       const rep2 = await r2
       expect(rep2.status(), 'renvoi sans photo').toBe(201)
@@ -361,9 +362,15 @@ etape('P114.6', ['ASAV109', 'ASAV114'], async ({ page }) => {
     const client = await creerClient(page.request, t)
     const tk = await creerTicket(page.request, t, { client: client.id })
     await ouvrirTicket(page, tk.id)
+    await sectionSuivi(page).locator('summary').click() // repliée à l'ouverture (XS-B4)
     await expect(sectionSuivi(page)).toHaveAttribute('open', '')
-    await page.getByRole('button', { name: 'Mettre en attente client' }).click()
-    await expect(page.getByRole('button', { name: 'Reprendre après attente client' })).toBeVisible()
+    // D5 — l'attente dit quoi et quand : motif et date obligatoires.
+    const attente = page.getByRole('region', { name: 'Attente', exact: true })
+    await attente.getByRole('combobox', { name: 'On attend' }).click()
+    await page.getByRole('option', { name: 'Réponse du client' }).click()
+    await attente.getByLabel('Revoir le').fill(isoMois(1))
+    await attente.getByRole('button', { name: 'Mettre en attente' }).click()
+    await expect(attente.getByRole('button', { name: 'Réponse reçue' })).toBeVisible()
     expect((await lireTicket(page.request, tk.id)).en_attente_client).toBe(true)
     await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/annuler/`, { data: { motif: 'Acceptation ASAV114' } }), 'annulation')
     const relu = await lireTicket(page.request, tk.id)
@@ -372,7 +379,7 @@ etape('P114.6', ['ASAV109', 'ASAV114'], async ({ page }) => {
     expect(relu.attente_depuis).toBeNull()
     await page.reload()
     await ficheVisible(page)
-    await expect(page.getByRole('button', { name: 'Reprendre après attente client' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Réponse reçue' })).toHaveCount(0)
   })
 })
 
@@ -385,9 +392,10 @@ etape('P114.7', ['ASAV110', 'ASAV114'], async ({ page }) => {
     await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/resoudre/`, { data: {} }), 'résoudre')
     await ouvrirTicket(page, tk.id)
     // Section « Suivi client & SLA » OUVERTE (sinon l'absence du bouton serait creuse).
+    await sectionSuivi(page).locator('summary').click() // repliée à l'ouverture (XS-B4)
     await expect(sectionSuivi(page)).toHaveAttribute('open', '')
     await expect(sectionSuivi(page).getByRole('button').first()).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Mettre en attente client' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Mettre en attente' })).toHaveCount(0)
     const r = await page.request.post(`${SAV}/tickets/${tk.id}/attente-client/`, { data: {} })
     expect(r.status(), 'attente-client sur résolu').toBe(409)
     expect((await lireTicket(page.request, tk.id)).en_attente_client).toBe(false)
@@ -581,6 +589,7 @@ etape('P99.4', ['ASAV99'], async ({ page }) => {
         await ouvrirTicket(page, tk.id)
         await expect(page.getByRole('button', { name: /^Facturer$/ }), 'un seul bouton « Facturer »').toHaveCount(1)
       }
+      await trancherCouverture(page.request, tk.id, i === 0 ? 'couvert' : 'payant')
       const f = await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/facturer/`, { data: {} }), `facturer ${i + 1}`)
       prix.push((await prixLignesFacture(page.request, f.facture_id)).prix)
     }

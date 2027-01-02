@@ -8,7 +8,7 @@
 import { test, expect, request as pwRequest } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
-import { assurerSessionPage, lireJson, connexionApi, uiLoginJusquAuxApps, API_DJANGO as API } from '../helpers.js'
+import { assurerSessionPage, lireJson, connexionApi, trancherCouverture, uiLoginJusquAuxApps, API_DJANGO as API } from '../helpers.js'
 
 const etape = groupe('ACSV', ['ACSV114', 'ACSV115', 'ACSV116', 'ACSV111'])
 fermerDjangoApresTout()
@@ -266,6 +266,8 @@ etape('P.facture_sans_ligne_f11_nulle', ['ACSV116'], async ({ page }) => {
 co = U.objects.get(username='demo_admin').company
 sortie([[c.produit.id, str(c.quantite)] for c in consommations_appliquees_du_ticket(co, ${x.ticket})])`)
     expect(rendu.map(([p, q]) => [p, Number(q)]), 'consommations appliquées : [Fusible ×1] seulement').toEqual([[x.prods.Fusible, 1]])
+    await trancherCouverture(r, x.ticket)
+    await trancherCouverture(r, x.ticket)
     // Écran : fiche ticket → « Facturer ».
     await ouvrirTicket(page, x.ticket)
     const rep = page.waitForResponse((q) => q.request().method() === 'POST' && q.url().includes(`/sav/tickets/${x.ticket}/facturer/`), T)
@@ -325,7 +327,7 @@ sortie(res)`)
     await page.getByRole('combobox').filter({ hasText: 'Résolu' }).first().click()
     await page.getByRole('option', { name: 'Clôturé', exact: true }).click()
     await page.getByRole('button', { name: /Mettre à jour/ }).click()
-    const assistant = page.getByRole('dialog').filter({ hasText: 'Assistant de clôture' })
+    const assistant = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Clôture rapide' }) })
     await expect(assistant).toBeVisible({ timeout: 30_000 })
     suivi.attendre(new RegExp(`/sav/tickets/${x.ticket}/cloturer/?$`), 409)
     const rep = page.waitForResponse((q) => q.request().method() === 'POST' && q.url().includes(`/sav/tickets/${x.ticket}/cloturer/`), T)
@@ -341,6 +343,8 @@ sortie(res)`)
     const relu = await lireTicket(r, x.ticket)
     expect([relu.statut, relu.facture_id_ext || null], 'relu : Résolu, facture_id_ext nul').toEqual(['resolu', null])
     // Après « facturer » : la clôture passe.
+    await trancherCouverture(r, x.ticket)
+    await trancherCouverture(r, x.ticket)
     const f = await r.post(`${API}/sav/tickets/${x.ticket}/facturer/`, { ...T, data: {} })
     expect(f.status(), `facturer (${(await f.text()).slice(0, 200)})`).toBe(201)
     factureId = (await lireTicket(r, x.ticket)).facture_id_ext

@@ -387,7 +387,7 @@ etape('PF12.2-AERR159', ['AERR159'], async ({ page, suivi, testInfo }) => {
   // Raccourci J/K : même demande.
   const ordre = await p.getByRole('row').filter({ hasText: `159-${m}` }).allInnerTexts()
   const s2Apres = ordre.findIndex((t) => t.includes(S2)) > ordre.findIndex((t) => t.includes(S1))
-  await fiche.getByText('Suivi, équipement, interventions, pièces et historique du ticket.').click()
+  await fiche.getByText(/^Ticket SAV — /).first().click()
   dem.prochaine = 'rester'
   await p.keyboard.press(s2Apres ? 'j' : 'k')
   await expect.poll(() => dem.repondre(), { message: 'touche J/K : la demande est posée' }).toBe(2)
