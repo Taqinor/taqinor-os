@@ -874,9 +874,9 @@ coupure de réseau). La branche de Documents a été fusionnée : ses fichiers s
 ### Demandes à Documents (`reponse-documents-partage-depot-darija.md`)
 Le nombre de fichiers encore acceptés ne baisse pas après un dépôt ; deux gardes de la CI sont rouges sur sa route `aucune_fiche`.
 
-### Question nouvelle
-- **T.** Un client venu d'un lead « Darija » reçoit encore son **devis PDF en arabe** : c'est la règle du CRM, antérieure. La garder, ou français
-  là aussi ? Rien n'est changé. Ma recommandation : français partout, pour une seule règle.
+### Question T : répondue par le fondateur (02/01/2027)
+- **T.** Le **devis PDF** d'un client venu d'un lead « Darija » **reste en arabe** (règle du CRM gardée). Seuls les pages et les messages sont en
+  français, avec le bouton. La différence est voulue : ne pas « unifier » les deux.
 
 ### Pas vérifié
 nginx dans son image Docker ; partage et dépôt sur un vrai téléphone ; l'arabe lui-même, que personne n'a relu.
