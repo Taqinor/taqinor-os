@@ -1234,6 +1234,60 @@ export async function ciblesFautives(page, racine) {
 // ── Suivi commercial simulé ─────────────────────────────────────────────────
 // Les mesures du suivi ne dépendent ni de la base ni de l'heure : toute l'API est simulée à partir des exemples des
 // contrats du serveur. Un écran qui n'affiche aucune ligne fait donc échouer l'essai, au lieu de le passer sans rien voir.
+/**
+ * Lisibilité de ce qui est affiché dans la zone, telle que le navigateur la dessine : `faibles`, les textes actifs
+ * sous 4,5 pour 1 sur leurs fonds composés ; `blancs`, les surfaces claires (hors doré et petits ronds).
+ */
+export function lisibilite(page, zone = '.cs-coque') {
+  return page.locator(zone).first().evaluate((racine) => {
+    const toile = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    const memoire = new Map()
+    // Toute écriture de couleur (oklch, color-mix…) devient rouge, vert, bleu, opacité.
+    const rvba = (c) => {
+      if (!memoire.has(c)) {
+        toile.clearRect(0, 0, 1, 1)
+        toile.fillStyle = c
+        toile.fillRect(0, 0, 1, 1)
+        const d = toile.getImageData(0, 0, 1, 1).data
+        memoire.set(c, [d[0], d[1], d[2], d[3] / 255])
+      }
+      return memoire.get(c)
+    }
+    const poser = (dessus, dessous) => dessous.map((v, i) => dessus[i] * dessus[3] + v * (1 - dessus[3]))
+    const clarte = (c) => c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      .reduce((somme, v, i) => somme + v * [0.2126, 0.7152, 0.0722][i], 0)
+    const rapport = (a, b) => (Math.max(clarte(a), clarte(b)) + 0.05) / (Math.min(clarte(a), clarte(b)) + 0.05)
+    const fondDe = (e) => {
+      const couches = []
+      for (let p = e; p && !couches.some((c) => c[3] > 0.99); p = p.parentElement) {
+        const style = getComputedStyle(p)
+        const degrade = /linear-gradient/.test(style.backgroundImage) && style.backgroundImage.match(/(?:rgba?|color|oklch|oklab)\([^()]*\)/g)
+        if (degrade) couches.push(rvba(degrade.at(-1)))
+        couches.push(rvba(style.backgroundColor))
+      }
+      return couches.reverse().reduce((dessous, c) => poser(c, dessous), [255, 255, 255])
+    }
+    const faibles = new Set()
+    const blancs = new Set()
+    let textes = 0
+    for (const e of racine.querySelectorAll('*')) {
+      const r = e.getBoundingClientRect()
+      if (r.width < 2 || r.height < 2 || e.closest('.sr-only') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      const style = getComputedStyle(e)
+      const propre = rvba(style.backgroundColor)
+      const dore = propre[0] - propre[2] > 60
+      if (propre[3] > 0.9 && !dore && clarte(propre) > 0.5 && r.width * r.height > 1600) blancs.add(`${e.className} ${style.backgroundColor}`)
+      if (e.closest(':disabled, [aria-disabled="true"], [aria-hidden="true"]')) continue
+      if (![...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) continue
+      textes += 1
+      const fond = fondDe(e)
+      const mesure = rapport(poser(rvba(style.color), fond), fond)
+      if (mesure < 4.5) faibles.add(`${mesure.toFixed(2)} « ${e.textContent.trim().slice(0, 40)} » ${style.color} sur ${fond.map(Math.round)}`)
+    }
+    return { textes, faibles: [...faibles], blancs: [...blancs] }
+  })
+}
+
 const contratSuivi = (app, nom) => JSON.parse(readFileSync(
   new URL(`../../backend/django_core/apps/${app}/contract_samples/${nom}.json`, import.meta.url), 'utf8',
 ))
@@ -1259,14 +1313,18 @@ export function etapesSimulees() {
   }))
 }
 
-/** Simule toute l'API pour les écrans du suivi. `tenir` : la file n'arrive qu'après `lacher()`. Rend les écritures vues. */
-export async function simulerSuivi(page, { tenir = false } = {}) {
+/** Simule toute l'API pour les écrans du suivi. `tenir` : la file n'arrive qu'après `lacher()` ; `refuser` : chaque
+ *  écriture est refusée (400, cette phrase). Rend les écritures vues. */
+export async function simulerSuivi(page, { tenir = false, refuser = null } = {}) {
   const crm = (nom, cle = 'exemple') => contratSuivi('crm', nom)[cle]
-  const etapes = etapesSimulees()
+  const etapes = Object.assign(etapesSimulees(), { jour: new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date()) })
   const file = contratSuivi('crm', 'relance_etape_v2').ajout_l5s063_groupes_de_la_file.exemple.file
   // Les jours à toucher de « Reporter » : ceux du contrat sont passés, les mêmes heures sur les sept jours qui viennent.
   const jours_ouvres = Array.from({ length: 7 }, (_, i) => ({ ...file.jours_ouvres[0], date: new Date(Date.now() + (i + 1) * 864e5).toISOString().slice(0, 10) }))
   const groupes = file.groupes.map((g) => ({ ...g, compte: etapes.filter((e) => e.groupe === g.cle).length }))
+  // Un geste écrit se relit ensuite : reportée, l'étape change de jour et garde sa note ; traitée, elle quitte la file.
+  const dansLesBornes = (u, e) => !(e.due_date < u.searchParams.get('date_debut') || e.due_date > (u.searchParams.get('date_fin') ?? '9999'))
+  const dues = () => etapes.filter((e) => e.statut !== 'fait' && e.due_date <= etapes.jour)
   const controle = crm('controle_suivi')
   const panneau = crm('panneau_appel')
   const question = panneau.champs_a_poser.find((q) => q.champ === 'occupation_jour')
@@ -1274,8 +1332,8 @@ export async function simulerSuivi(page, { tenir = false } = {}) {
     .map((champ) => panneau.champs_a_poser.find((q) => q.champ === champ) ?? { ...question, champ })
   const reponses = [
     [/\/auth\/me\/$/, () => ({ id: 42, username: 'essai', email: 'essai@example.test', menu_tier: 'admin', role: 'admin', role_nom: 'Direction', permissions: [], modules_desactives: ['prise_en_main'], company: 1 })],
-    [/\/relance-etapes\/suivi\/$/, () => ({ count: etapes.length, date_debut: etapes[1].due_date, date_fin: etapes[0].due_date, resume: { a_faire: 10, en_retard: 3, fait: 0, sautee: 0, annulee: 0 }, jours_ouvres, results: etapes })],
-    [/\/relance-etapes\/$/, () => ({ count: etapes.length, results: etapes, file: { ...crm('relance_etape_v2').file, ...file, groupes, jours_ouvres } })],
+    [/\/relance-etapes\/suivi\/$/, (u) => ({ count: etapes.length, date_debut: etapes[1].due_date, date_fin: etapes[0].due_date, resume: { a_faire: 10, en_retard: 3, fait: 0, sautee: 0, annulee: 0 }, jours_ouvres, results: etapes.filter((e) => dansLesBornes(u, e)) })],
+    [/\/relance-etapes\/$/, () => ({ count: dues().length, results: dues(), file: { ...crm('relance_etape_v2').file, ...file, groupes, jours_ouvres } })],
     [/\/relance-etapes\/controle\/$/, (u) => {
       const cle = u.searchParams.get('liste')
       if (!cle) return controle
@@ -1301,12 +1359,22 @@ export async function simulerSuivi(page, { tenir = false } = {}) {
     const u = new URL(route.request().url())
     const methode = route.request().method()
     if (methode !== 'GET') ecritures.push(`${methode} ${u.pathname}`)
+    if (refuser && methode !== 'GET') {
+      await route.fulfill({ status: 400, json: { detail: refuser } }).catch(() => {})
+      return
+    }
     if (barriere && /\/relance-etapes\/(suivi\/)?$/.test(u.pathname)) await barriere
     const trouve = reponses.find(([motif]) => motif.test(u.pathname))
     // Un geste sur une étape la rend traitée et annulable, comme le serveur.
     const geste = etapes.find((e) => u.pathname.includes(`/relance-etapes/${e.id}/`))
-    const ecrit = geste ? { ...geste, statut: 'fait', statut_libelle: 'Fait', traite_le: new Date().toISOString(), annulation: { possible: true, motif: '', jusqu_a: null } } : {}
+    if (geste && methode !== 'GET') {
+      const { rappel_le: le, rappel_heure: heure, note = '' } = route.request().postDataJSON() ?? {}
+      Object.assign(geste, u.pathname.endsWith('/reporter/')
+        ? { due_date: le, due_at: `${le}T${heure ?? '09:00'}:00Z`, note, overdue: false, jours_ouvres_retard: 0, nb_reports: 1 }
+        : { statut: 'fait', statut_libelle: 'Fait', traite_le: new Date().toISOString(), annulation: { possible: true, motif: '', jusqu_a: null } })
+    }
+    const ecrit = geste ?? {}
     await route.fulfill({ json: methode === 'GET' ? (trouve ? trouve[1](u) : { count: 0, results: [] }) : ecrit }).catch(() => {})
   })
-  return { ecritures, lacher: () => lacher() }
+  return { ecritures, etapes, lacher: () => lacher() }
 }
