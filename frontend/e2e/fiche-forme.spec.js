@@ -10,7 +10,7 @@ const BUREAUX = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 const TELEPHONE = { width: 390, height: 844 }
 const TAILLES = [...BUREAUX, TELEPHONE]
 
-const AR_LONGUE = 'اتصل بي غدا بعد الساعة السادسة مساء من فضلك\nشكرا'
+const AR_LONGUE = 'اتصل بي غدا على الساعة 18:30 مساء من فضلك\nشكرا'
 const FR_LONGUE = 'Rappeler demain après dix-huit heures, le client sera rentré\nMerci'
 
 let leadId
@@ -85,6 +85,23 @@ const lignesDeTexte = (locator) => locator.evaluate((el) => {
   }
   return [...lignes.values()]
 })
+
+// Les caractères de `motif` tels que l’écran les montre, rangés de gauche à droite.
+const luDeGaucheADroite = (locator, motif) => locator.evaluate((el, cherche) => {
+  const lettres = []
+  const marche = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let noeud = marche.nextNode(); noeud; noeud = marche.nextNode()) {
+    for (let i = 0; i < noeud.length; i += 1) lettres.push({ noeud, i, c: noeud.data[i] })
+  }
+  const debut = lettres.map((l) => l.c).join('').indexOf(cherche)
+  if (debut < 0) return null
+  const plage = document.createRange()
+  return lettres.slice(debut, debut + cherche.length).map((l) => {
+    plage.setStart(l.noeud, l.i)
+    plage.setEnd(l.noeud, l.i + 1)
+    return { c: l.c, x: plage.getBoundingClientRect().left }
+  }).sort((a, b) => a.x - b.x).map((l) => l.c).join('')
+}, motif)
 
 for (const taille of TAILLES) {
   const nom = `${taille.width}×${taille.height}`
@@ -164,6 +181,12 @@ for (const taille of TAILLES) {
       expect(francais.length).toBeGreaterThanOrEqual(2)
       expect(Math.abs(francais.at(-1).gauche - francais[0].gauche)).toBeLessThan(2)
       expect(francais[0].droite - francais.at(-1).droite).toBeGreaterThan(20)
+    })
+
+    test('une heure dans une note en arabe se lit « 18:30 » à l’écran (L5F-224)', async ({ page }) => {
+      await ouvrirFiche(page)
+      const arabes = [page.locator('.lw-fil__epingle .lw-fil__texte'), page.locator('.lw-fil__dit', { hasText: 'شكرا' })]
+      for (const arabe of arabes) expect(await luDeGaucheADroite(arabe, '18:30')).toBe('18:30')
     })
 
     test('aucune couleur en dur : tout le fil suit les jetons', async ({ page }) => {
@@ -315,7 +338,7 @@ for (const taille of BUREAUX) {
         expect(hauteurs.every((n) => n === 1), `étape ${i} : ${hauteurs}`).toBe(true)
       }
       const gestes = page.locator('.lw-chiffres-geste')
-      await expect(gestes).toHaveText(['Devis auto', 'Calepinage'])
+      await expect(gestes).toHaveText(['Devis automatique', 'Calepinage'])
       await expect(gestes.locator('svg, img, i')).toHaveCount(0)
       for (let i = 0; i < 2; i += 1) {
         for (const pseudo of ['::before', '::after']) {
@@ -484,6 +507,26 @@ test.describe('le menu des étapes', () => {
     expect((await styles(autre, ['font-weight']))['font-weight']).toBe('400')
     const barre = await boite(courante.locator('.lw-barres u').first())
     expect([barre.w, barre.h]).toEqual([4, 12])
+  })
+})
+
+test.describe('la bulle « Passée de … à … »', () => {
+  test.use({ viewport: BUREAUX[1] })
+
+  test('le nom du lead s’écrit dans la couleur de la bulle, en clair comme en sombre (D8)', async ({ page }) => {
+    const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+      data: { nom: uniq('Bulle E2E'), telephone: telephoneMobileUnique() },
+    }), 'création du lead')
+    await page.goto(`/crm/leads/${lead.id}`)
+    await page.locator(`${CORPS} .lw-etapes__changer`).click()
+    await page.getByRole('menu').getByRole('menuitem').nth(1).click()
+    const bulle = page.locator('[data-sonner-toast].sg-annule')
+    const nom = bulle.locator('[data-description]')
+    await expect(nom).toContainText('Bulle E2E')
+    for (const sombre of [false, true]) {
+      await page.evaluate((s) => document.documentElement.classList.toggle('dark', s), sombre)
+      await expect.poll(async () => (await styles(nom, ['color'])).color).toBe((await styles(bulle, ['color'])).color)
+    }
   })
 })
 

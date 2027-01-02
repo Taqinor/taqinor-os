@@ -7,6 +7,7 @@ import { useConfirmDialog } from '../ui/confirm'
 import FollowToggle from './FollowToggle'
 import { DatePicker } from '../ui/DatePicker'
 import { today as todayDate } from '../ui/date-utils'
+import { formatDate } from '../lib/format'
 
 const STATE_DOT = {
   overdue: { c: '#dc2626', t: 'En retard' },
@@ -176,7 +177,8 @@ export default function ActivitiesPanel({ model, id, users = [], onChange }) {
   return (
     <div className="act-panel">
       <div className="act-head">
-        <span className="act-count">{open.length} activité(s) ouverte(s)</span>
+        <span className="act-count">{open.length === 0 ? 'Aucune activité ouverte'
+          : `${open.length} activité${open.length > 1 ? 's ouvertes' : ' ouverte'}`}</span>
         <div className="act-head-actions">
           <FollowToggle model={model} id={id} />
           <button type="button" className="btn btn-sm btn-primary" onClick={() => setAdding(v => !v)}>
@@ -239,7 +241,7 @@ export default function ActivitiesPanel({ model, id, users = [], onChange }) {
                 <strong>{a.activity_type_icone} {a.activity_type_nom}</strong>
                 {a.summary ? ` — ${a.summary}` : ''}
                 <span className="act-meta">
-                  {a.due_date ? `échéance ${a.due_date}` : 'sans échéance'}
+                  {a.due_date ? `échéance ${formatDate(a.due_date, { long: true })}` : 'sans échéance'}
                   {a.assigned_to_nom ? ` · ${a.assigned_to_nom}` : ''}
                 </span>
               </span>
