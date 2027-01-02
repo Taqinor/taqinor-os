@@ -190,6 +190,44 @@ def conv_rec_hebdo(m, ctx, texte):
     return _lire_regle(m, ctx, Frequence.HEBDO, jours_semaine=masque)
 
 
+def conv_rec_week_end(m, ctx, texte):
+    """PT-16 — « chaque week-end » : samedi et dimanche."""
+    return _lire_regle(m, ctx, Frequence.HEBDO, jours_semaine='0000011')
+
+
+def conv_rec_sauf(m, ctx, texte):
+    """PT-17 — « chaque jour sauf dimanche » : les autres jours de la semaine."""
+    sautes = '0000011' if m.group('we') else _masque_jours(m.group('liste'))
+    if '0' not in sautes:
+        return None
+    return _lire_regle(m, ctx, Frequence.HEBDO, jours_semaine=''.join('0' if c == '1' else '1' for c in sautes))
+
+
+def conv_rec_un_sur(m, ctx, texte):
+    """PT-17 — « une semaine sur deux », « un lundi sur deux », « un jour sur trois »."""
+    n, quoi = _nombre_ecrit(m.group('sur')), m.group('quoi')
+    if not 2 <= n <= INTERVALLE_MAX:
+        return None
+    champs = {'intervalle': n, 'date_debut': ctx.aujourdhui, 'mode': _mode(m)}
+    if quoi == 'jour':
+        regle = RegleRecurrencePure(frequence=Frequence.QUOTIDIEN.value, **champs)
+    elif quoi == 'mois':
+        regle = RegleRecurrencePure(frequence=Frequence.MENSUEL.value, jour_du_mois=ctx.aujourdhui.day, **champs)
+    else:
+        jours = {'semaine': ctx.aujourdhui.weekday()}.get(quoi)
+        masque = ('0000011' if quoi.startswith('week') else _masque_jours(quoi) if jours is None
+                  else ''.join('1' if i == jours else '0' for i in range(7)))
+        regle = RegleRecurrencePure(frequence=Frequence.HEBDO.value, jours_semaine=masque, **champs)
+    return Lu(regle, libelle_regle(regle))
+
+
+def conv_rec_periode(m, ctx, texte):
+    """PT-17 — « chaque trimestre », « chaque semestre » : tous les 3 ou 6 mois."""
+    regle = RegleRecurrencePure(frequence=Frequence.MENSUEL.value, jour_du_mois=ctx.aujourdhui.day, mode=_mode(m),
+                                date_debut=ctx.aujourdhui, intervalle=6 if m.group('p').startswith('s') else 3)
+    return Lu(regle, libelle_regle(regle))
+
+
 def conv_rec_fin_mois(m, ctx, texte):
     return _lire_regle(m, ctx, Frequence.MENSUEL, jour_du_mois=-1)
 
@@ -243,6 +281,10 @@ CONVERTISSEURS_ANALYSEUR = {
     'rec_quotidien': conv_rec_quotidien,
     'rec_jours_ouvres': conv_rec_jours_ouvres,
     'rec_hebdo': conv_rec_hebdo,
+    'rec_week_end': conv_rec_week_end,
+    'rec_sauf': conv_rec_sauf,
+    'rec_un_sur': conv_rec_un_sur,
+    'rec_periode': conv_rec_periode,
     'rec_fin_mois': conv_rec_fin_mois,
     'rec_rang': conv_rec_rang,
     'rec_mensuel': conv_rec_mensuel,
@@ -280,6 +322,12 @@ MOTIFS_ANALYSEUR = (
     _m('recurrence', rf'(?<!\w){_EV}\s+(?P<liste>{_LISTE})(?!\w)' + _AF, 'rec_hebdo'),
     _m('recurrence', rf'(?<!\w){_EV}\s+(?:(?P<n>\d+)\s+)?(?:semaines?|weeks?)(?![\s-]?end)'
        rf'(?:\s+(?:le|on)\s+(?P<liste>{_LISTE}))?(?!\w)' + _AF, 'rec_hebdo'),
+    _m('recurrence', rf'(?<!\w){_EV}\s+week[\s-]?ends?(?!\w)' + _AF, 'rec_week_end'),
+    _m('recurrence', rf'(?<!\w){_EV}\s+(?:jours?|days?)\s+(?:sauf|hors|except)\s+(?:(?:le|les|on)\s+)?'
+       rf'(?:(?P<we>week[\s-]?ends?)|(?P<liste>{_LISTE}))(?!\w)' + _AF, 'rec_sauf'),
+    _m('recurrence', rf'(?<!\w)une?\s+(?P<quoi>jour|semaine|mois|week[\s-]?end|{_DOW})\s+sur\s+'
+       rf'(?P<sur>\d+|{_ALT_NOMBRES_LETTRES})(?!\w)' + _AF, 'rec_un_sur'),
+    _m('recurrence', rf'(?<!\w){_EV}\s+(?P<p>trimestres?|semestres?|quarters?)(?!\w)' + _AF, 'rec_periode'),
     _m('recurrence', r'(?<!\w)(?:chaque\s+fin\s+de\s+mois|every(?P<bang>!)?\s+end\s+of\s+'
        r'(?:the\s+)?month)(?!\w)' + _AF, 'rec_fin_mois'),
     _m('recurrence', rf'(?<!\w){_EV}\s+(?P<rang>premier|deuxieme|troisieme|quatrieme|dernier'
@@ -291,6 +339,8 @@ MOTIFS_ANALYSEUR = (
     # le quantième écrit avant : « le 1er de chaque mois », « on the 1st of every month »
     _m('recurrence', rf'(?<!\w)(?:(?:on\s+)?the|le)\s+(?P<j>\d{{1,2}})(?:er|st|nd|rd|th)?\s+(?:de|of)\s+{_EV}\s+'
        r'(?:(?P<n>\d+)\s+)?(?:mois|months?)(?!\w)' + _AF, 'rec_mensuel'),
+    # PT-17 : « chaque 5 du mois », « tous les 5 du mois »
+    _m('recurrence', rf'(?<!\w){_EV}\s+(?P<j>\d{{1,2}})(?:er)?\s+(?:du|de\s+chaque)\s+mois(?!\w)' + _AF, 'rec_mensuel'),
     _m('recurrence', r'(?<!\w)(?:chaque\s+(?:annee|an)|tous\s+les\s+(?:(?P<n>\d+)\s+)?ans)(?!\w)'
        + _AF, 'rec_annuel'),
     _m('recurrence', r'(?<!\w)every(?P<bang>!)?\s+(?:(?P<n>\d+)\s+)?years?(?!\w)' + _AF,

@@ -324,6 +324,10 @@
 .tch .fiche-point .titre.faite { color: var(--tch-texte-doux); text-decoration: line-through; }
 .tch .fiche-ajout { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--tch-texte-doux); }
 .tch .fiche-ajout input { flex: 1; }
+.tch .repeter-jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.tch .repeter-jours .puce { padding: 0; justify-content: center; }
+/* PT-15 — un nombre se lit dans sa phrase (« Intervalle 2 semaines ») : il garde sa taille */
+.tch .fiche-ajout input.champ-nombre { flex: none; width: 4.5ch; text-align: center; box-shadow: inset 0 -1px 0 var(--tch-trait-champ, var(--tch-trait)); }
 /* couture r2 — « après fait » (Répéter) : la case garde sa taille, collée à son libellé (`flex: 1` la centrait seule) */
 .tch .fiche-ajout input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--tch-accent); }
 .tch .fiche-ajout:has(input[type="checkbox"]) { color: var(--tch-texte); cursor: pointer; }

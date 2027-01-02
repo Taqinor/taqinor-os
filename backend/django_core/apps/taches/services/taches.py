@@ -1050,17 +1050,30 @@ def _occurrence_de_la_serie(user, regle):
     return tache, ouverte
 
 
+def _compter_depuis(regle, ouverte):
+    """PT-15 : « après 5 fois » dit dans la fiche compte celle-ci et les suivantes, pas celles déjà faites : la série
+    repart de l'occurrence ouverte, qui est l'une de ses dates (un 29 février ne se déplace pas)."""
+    if ouverte.occurrence_du is None or regle.date_debut.timetuple()[1:3] == (2, 29):
+        return
+    if regle.frequence == Frequence.MENSUEL and regle.jour_du_mois is None and not regle.rang_dans_mois:
+        regle.jour_du_mois = regle.date_debut.day  # le quantième venait du départ : il est gardé
+    regle.date_debut = ouverte.occurrence_du
+
+
 def modifier_regle(user, regle_id, donnees, *, aujourdhui=None):
     """`PATCH recurrences/{id}/` : modifie la règle (elle vaut pour la SUIVANTE), l'arrête (`actif: false`)
     ou, avec `appliquer_a_l_ouverte`, recale l'occurrence ouverte → `ResultatEcriture` de la série."""
     aujourdhui = aujourdhui or timezone.localdate()
     with transaction.atomic():
         regle = _regle_du_compte(user, regle_id, verrou=True)
-        _appliquer_regle(regle, _valeurs_regle(donnees))
+        tache, ouverte = _occurrence_de_la_serie(user, regle)
+        valeurs = _valeurs_regle(donnees)
+        if valeurs.get('fin_apres') and 'date_debut' not in valeurs and ouverte is not None:
+            _compter_depuis(regle, ouverte)
+        _appliquer_regle(regle, valeurs)
         if 'actif' in donnees:
             regle.actif = donnees['actif']
         regle.save()
-        tache, ouverte = _occurrence_de_la_serie(user, regle)
         ops = []
         if donnees.get('appliquer_a_l_ouverte') and ouverte is not None:
             _recaler_l_ouverte(user, ouverte, regle, aujourdhui, ops)

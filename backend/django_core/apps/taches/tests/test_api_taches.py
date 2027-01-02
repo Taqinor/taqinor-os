@@ -1730,7 +1730,7 @@ class RegleDeRecurrenceTests(BaseApi):
         regle, tache = self._regle()
         for recul in (7, 14, 21):
             _occurrence(self.u1, regle, tache.occurrence_du - datetime.timedelta(days=recul), statut='fait')
-        self._patch(regle, {'fin_apres': 2, 'date_debut': tache.occurrence_du.isoformat()})
+        self._patch(regle, {'fin_apres': 2})
         suivante = self._post(f'taches/{tache.pk}/terminer/').json()['suivante']
         self.assertIsNotNone(suivante)
         self.assertIsNone(self._post(f"taches/{suivante['id']}/terminer/").json()['suivante'])

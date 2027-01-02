@@ -254,6 +254,11 @@ def _libelle_hebdo(regle):
     jours = [_NOMS_JOURS[i] for i in _jours_du_masque(regle.jours_semaine)]
     if not jours:
         jours = [_NOMS_JOURS[regle.date_debut.weekday()]]
+    if jours == ['samedi', 'dimanche']:
+        return 'chaque week-end' if regle.intervalle == 1 else f'un week-end sur {regle.intervalle}'
+    if len(jours) >= 6 and regle.intervalle == 1:
+        absents = [nom for nom in _NOMS_JOURS if nom not in jours]
+        return 'chaque jour' + (f' sauf {absents[0]}' if absents else '')
     if regle.intervalle > 1:
         return f'toutes les {regle.intervalle} semaines le {_liste_francaise(jours)}'
     return f'chaque {_liste_francaise(jours)}'

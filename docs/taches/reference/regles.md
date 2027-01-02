@@ -90,7 +90,7 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `priorite` | `!!` = 2, `!!!` = 3 ; `p1` = 3, `p2` = 2, `p3` = 1 | idem | `priorite` |
 | `etiquette` | `%mot` (lettre après `%`) | idem | existante (par `cle_nom`), sinon créée |
 | `duree` | N min, N mn, N minutes, ~Nm, ~Nh ; `Nh`/`NhMM` nus si N ≤ 6 (NhMM : N ≤ 4) ; après « pendant / durée » : Nh, NhMM, N heures jusqu'à 16 h ; après « pour » : formes ≤ 6 h | N min, ~30m, N hours ; après « for » : formes ≤ 6 h ; après « during » : jusqu'à 16 h | `estimation_minutes`, borné 5-960 |
-| `recurrence` | tous les [N] jours ; chaque lundi ; tous les lundis [et jeudis] ; toutes les N semaines ; chaque jour ouvré, chaque jour travaillé, en semaine ; chaque mois [le J] ; le J[er] de chaque mois ; tous les N mois ; chaque fin de mois ; chaque premier / deuxième / troisième / quatrième / dernier vendredi ; chaque année ; suffixe « après fait » | every [N] day(s), every monday, every weekday, every N weeks, every month [on the J], on the Jth of every month, every N months, every year ; `every!` = après fait | `RegleRecurrence` (§2) ; 1re occurrence → `jour_prevu` |
+| `recurrence` | tous les [N] jours ; chaque lundi ; tous les lundis [et jeudis] ; toutes les N semaines ; chaque jour ouvré, chaque jour travaillé, en semaine ; chaque mois [le J] ; le J[er] de chaque mois ; tous les N mois ; chaque fin de mois ; chaque premier / deuxième / troisième / quatrième / dernier vendredi ; chaque année ; chaque week-end ; chaque jour sauf dimanche ; une semaine (un lundi, un jour, un mois) sur deux ; chaque trimestre / semestre ; chaque 5 du mois (PT-16, PT-17) ; suffixe « après fait » | every [N] day(s), every monday, every weekday, every N weeks, every month [on the J], on the Jth of every month, every N months, every year ; `every!` = après fait | `RegleRecurrence` (§2) ; 1re occurrence → `jour_prevu` |
 | `fin_serie` (seulement avec une `recurrence`) | jusqu'au / jusqu'à + date (« chaque lundi jusqu'au 29/03 ») ; pendant N jours / semaines / mois ; pendant N fois ; N fois (N ≥ 3, après la répétition, sans « par » derrière) | until / till + date ; for N days / weeks / months ; N times | « N fois » → `fin_apres` ; « pendant N semaines » → `date_fin` = 1re occurrence + N semaines − 1 jour (PT-14) ; sinon `date_fin` de la règle (comprise) ; avant la première date de la série : reste du texte + `date_passee` |
 | `rappel` | rappel [date] [à] heure ; rappelle-moi [date] [à] heure ; [avec un] rappel / rappelle-moi N min (heures) avant (N en chiffres ou en lettres) ; « rappelle-moi » en fin de ligne ; « rappelle-moi de … » en tête | remind [me] [date] at heure ; remind me en fin de ligne | `rappel` (§1.6) |
 
@@ -135,8 +135,9 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
    sans `deux_jour` ; « à partir du / de, dès (le), from, starting » collé devant quitte le titre avec lui ; un
    mensuel sans quantième écrit et un hebdo sans jour de semaine écrit prennent ceux de la date. Une date < J reste du
    texte avec `deux_jour`. « jusqu'au / jusqu'à / until » devant une date en fait la FIN (`fin_serie` → `date_fin`),
-   jamais le départ ; une date précédée de « sauf / hors / except » n'est pas lue (« tous les jours sauf dimanche » :
-   chaque jour, « sauf dimanche » reste dans le titre). « chaque week-end » n'est pas lu (ni « chaque semaine »).
+   jamais le départ ; une date précédée de « sauf / hors / except » n'est pas lue, sauf un jour de semaine juste après
+   « chaque jour » (« chaque jour sauf dimanche », « sauf le week-end » : les autres jours, PT-17). « chaque
+   week-end » = samedi et dimanche (PT-16).
 2. `heure` sans jour : J si heure > maintenant (strictement), sinon J+1 + alerte `heure_passee` ; si le moment
    commence par ce/cet/this/tonight : J, et `heure_passee` si l'heure est passée. Avec un jour venu d'une
    récurrence ou d'un jeton : le jour ne bouge pas ; `heure_passee` si jour = J et heure ≤ maintenant.
@@ -413,7 +414,7 @@ contexte)` (§1.6, appelle `deriver_heure`, `deriver_rappel`) · `analyser` (orc
 - **`apres_fait`** : depuis la date locale de `fait_le` : + n jours ; + n jours ouvrés ; `hebdo` = premier jour du
   masque ≥ fait + 7n − 6 (IR8) ; + n mois bornés au quantième de `fait_le` (le décalage s'enchaîne : 31/01 → 28/02 →
   28/03) ; + n ans bornés.
-- Au-delà de `date_fin` → `None` et `actif = False`. `fin_apres` = N (PT-14) : la série s'arrête de même quand elle a N occurrences vivantes depuis `date_debut`, sautées comprises (rouvrir ou annuler retire la suivante, donc rend la fois). Une seule occurrence ouverte (invariant 5) ; une manquée reste
+- Au-delà de `date_fin` → `None` et `actif = False`. `fin_apres` = N (PT-14) : la série s'arrête de même quand elle a N occurrences vivantes depuis `date_debut`, sautées comprises (rouvrir ou annuler retire la suivante, donc rend la fois). Posé dans la fiche, N compte celle-ci et les suivantes : `date_debut` devient l'occurrence ouverte (PT-15). Une seule occurrence ouverte (invariant 5) ; une manquée reste
   seule. Sauter = occurrence `annule` + suivante. Modifier la règle vaut pour la suivante ; `appliquer_a_l_ouverte`
   recale l'ouverte sur la première date ≥ J. Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
   née si sa `lock_version` n'a pas bougé.
