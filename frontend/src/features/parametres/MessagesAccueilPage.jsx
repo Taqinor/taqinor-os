@@ -12,6 +12,7 @@ import { useConfirmDialog, toast } from '../../ui/confirm'
 import MicDicteeButton from '../../components/MicDicteeButton'
 import { formatDateTime } from '../../lib/format'
 import toutesLesPages from '../../pages/parametres/toutesLesPages'
+import { comptesProposes } from '../../pages/parametres/comptesEquipe'
 
 /* MSGACC1 — Écran d'envoi des messages d'accueil (Paramètres, réservé
    Responsable/Admin — reflète IsAdminOrResponsableTier côté serveur).
@@ -52,7 +53,7 @@ export default function MessagesAccueilPage() {
   const [erreurGenerale, setErreurGenerale] = useState('')
 
   const utilisateursActifs = useMemo(
-    () => users.filter((u) => u.is_active),
+    () => comptesProposes(users).filter((u) => u.is_active),
     [users],
   )
 

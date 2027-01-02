@@ -11,6 +11,7 @@ import {
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { useConfirmDialog, toast } from '../../ui/confirm'
 import toutesLesPages from './toutesLesPages'
+import { comptesProposes } from './comptesEquipe'
 import { ChargementPage } from '../../ui/ChargementPage'
 import PiedModaleFormulaire from '../../ui/PiedModaleFormulaire'
 import useBrouillonGarde from './useBrouillonGarde'
@@ -74,8 +75,8 @@ export default function KpiAlertesPage() {
   const recaler = useBrouillonGarde(form, { actif: dialogOpen })
 
   const userOptions = useMemo(
-    () => users.map((u) => ({ value: u.id, label: u.username })),
-    [users],
+    () => comptesProposes(users, editing?.destinataires_utilisateurs ?? []).map((u) => ({ value: u.id, label: u.username })),
+    [users, editing],
   )
 
   const reload = () => suivre('alertes',

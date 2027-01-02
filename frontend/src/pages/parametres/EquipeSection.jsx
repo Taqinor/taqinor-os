@@ -16,6 +16,7 @@ import { apiErrorMessage } from '../../lib/apiError'
 import { Skeleton, EmptyState, CarteContenu, Badge, Button } from '../../ui'
 import { ResponsiveDialog, useIsMobile } from '../../ui/ResponsiveDialog'
 import toutesLesPages from './toutesLesPages'
+import { comptesProposes, estCompteExterne, estRoleExterne } from './comptesEquipe'
 import { SectionTitle } from './peComponents'
 import useEstDirecteurSansStore from '../../features/calepinage/useEstDirecteurSansStore'
 import { roleReserve, SUFFIXE_RESERVE } from '../admin/roleReserveDirecteur'
@@ -58,6 +59,8 @@ const ARBRE_CSS = `
 `
 
 const nomUtilisateur = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.nom || u.username
+// Un compte externe ne reste dans une liste que pour être retiré : on le dit.
+const libelleCompte = (u) => nomUtilisateur(u) + (estCompteExterne(u) ? ' (compte externe, à retirer)' : '')
 
 function Champ({ label, htmlFor, children, hint }) {
   return (
@@ -394,7 +397,7 @@ function DepartementDialog({ dep, users, onClose, onSaved }) {
           <select id="org-d-resp" className={selectCls} value={responsable}
                   onChange={(e) => setResponsable(e.target.value)}>
             <option value="">— Aucun —</option>
-            {users.map((u) => <option key={u.id} value={u.id}>{nomUtilisateur(u)}</option>)}
+            {comptesProposes(users, [dep.responsable]).map((u) => <option key={u.id} value={u.id}>{libelleCompte(u)}</option>)}
           </select>
         </Champ>
         <Champ label="Ordre" htmlFor="org-d-ordre">
@@ -429,7 +432,8 @@ function EquipeDialog({ equipe, types, departements, users, onClose, onSaved, on
   const [nom, setNom] = useState(equipe.nom ?? '')
   const [departement, setDepartement] = useState(equipe.departementId != null ? String(equipe.departementId) : '')
   const [chef, setChef] = useState(equipe.chef ? String(equipe.chef.id) : '')
-  const [membres, setMembres] = useState(new Set(equipe.membres_ids ?? (equipe.membres ?? []).map((m) => m.id)))
+  const membresLus = equipe.membres_ids ?? (equipe.membres ?? []).map((m) => m.id)
+  const [membres, setMembres] = useState(new Set(membresLus))
   const [recoitLeads, setRecoitLeads] = useState(!!equipe.recoit_leads)
   const [erreur, setErreur] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -525,7 +529,7 @@ function EquipeDialog({ equipe, types, departements, users, onClose, onSaved, on
         <Champ label="Chef d'équipe" htmlFor="org-e-chef">
           <select id="org-e-chef" className={selectCls} value={chef} onChange={(e) => setChef(e.target.value)}>
             <option value="">— Aucun —</option>
-            {users.map((u) => <option key={u.id} value={u.id}>{nomUtilisateur(u)}</option>)}
+            {comptesProposes(users, [equipe.chef?.id]).map((u) => <option key={u.id} value={u.id}>{libelleCompte(u)}</option>)}
           </select>
         </Champ>
         {type === 'commerciale' && (
@@ -537,10 +541,10 @@ function EquipeDialog({ equipe, types, departements, users, onClose, onSaved, on
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-1 text-xs font-medium text-foreground">Membres</legend>
           <div className="max-h-48 overflow-y-auto rounded-md border border-border p-2">
-            {users.map((u) => (
+            {comptesProposes(users, membresLus).map((u) => (
               <label key={u.id} className="flex items-center gap-2 py-0.5 text-sm">
                 <input type="checkbox" checked={membres.has(u.id)} onChange={() => basculer(u.id)} />
-                {nomUtilisateur(u)}
+                {libelleCompte(u)}
               </label>
             ))}
           </div>
@@ -612,7 +616,7 @@ function PosteDialog({ poste, departements, roles, onClose, onSaved }) {
         <Champ label="Rôle par défaut" htmlFor="org-f-role">
           <select id="org-f-role" className={selectCls} value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="">— Aucun —</option>
-            <OptionsRoles roles={roles} actuel={poste.role} />
+            <OptionsRoles roles={roles.filter((r) => !estRoleExterne(r) || r.id === poste.role)} actuel={poste.role} />
           </select>
         </Champ>
         <label className="flex items-center gap-2 text-sm">

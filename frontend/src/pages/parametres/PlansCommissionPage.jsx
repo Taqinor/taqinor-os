@@ -6,6 +6,7 @@ import {
   Card, CardContent, Button, Input, Label, Badge, EmptyState, Spinner, toast,
 } from '../../ui'
 import toutesLesPages from './toutesLesPages'
+import { comptesProposes } from './comptesEquipe'
 
 /* ============================================================================
    WIR282/XSAL6 — Écran « Plans de commission » (Paramètres).
@@ -98,7 +99,7 @@ export default function PlansCommissionPage() {
 
   useEffect(() => {
     toutesLesPages((p) => coreApi.utilisateurs.list(p))
-      .then(setUsers)
+      .then((comptes) => setUsers(comptesProposes(comptes)))
       .catch(() => setUsers([]))
   }, [])
 

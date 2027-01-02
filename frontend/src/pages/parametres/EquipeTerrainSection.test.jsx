@@ -178,6 +178,53 @@ function monterOrg(props = { canManageSensitive: true }, store = null) {
 describe('EquipeSection — Organisation', () => {
   beforeEach(() => mockMatchMedia(false))
 
+  // F3 — `/users/` rend aussi les comptes des clients, fournisseurs et partenaires.
+  describe('comptes externes (portail)', () => {
+    const PORTAIL = { id: 50, username: 'cliente', is_active: true, portee: 'portail_client' }
+    const ouvrir = async (bouton) => {
+      monterOrg()
+      rolesMock.getRoles.mockResolvedValue({ data: [
+        ...ROLES, { id: 6, nom: 'Portail client', permissions: ['portail_client_acces'] }] })
+      apiGet.mockResolvedValue({ data: [...USERS_ORG, PORTAIL] })
+      await userEvent.click(await screen.findByRole('button', { name: bouton }))
+      return screen.findByRole('dialog')
+    }
+    const choix = (champ) => within(champ).getAllByRole('option').map((o) => o.textContent)
+
+    it('ni chef, ni membre d’une nouvelle équipe', async () => {
+      const dialogue = await ouvrir('+ Équipe')
+      const chefs = choix(within(dialogue).getByLabelText('Chef d\'équipe'))
+      expect(chefs).toContain('yassine')
+      expect(chefs.join()).not.toContain('cliente')
+      expect(within(dialogue).getByLabelText('yassine')).toBeInTheDocument()
+      expect(within(dialogue).queryByLabelText(/cliente/)).toBeNull()
+    })
+
+    it('ni responsable d’un nouveau département', async () => {
+      const dialogue = await ouvrir('+ Département')
+      expect(choix(within(dialogue).getByLabelText('Responsable')).join()).not.toContain('cliente')
+    })
+
+    it('déjà responsable : reste visible, nommé, pour être retiré', async () => {
+      DEPARTEMENTS[1].responsable = PORTAIL.id
+      try {
+        const dialogue = await ouvrir('Modifier le département Commercial')
+        expect(within(dialogue).getByLabelText('Responsable')).toHaveDisplayValue('cliente (compte externe, à retirer)')
+      } finally { DEPARTEMENTS[1].responsable = 2 }
+    })
+
+    it('le rôle du portail n’est pas proposé à une fonction', async () => {
+      monterOrg()
+      rolesMock.getRoles.mockResolvedValue({ data: [
+        ...ROLES, { id: 6, nom: 'Portail client', permissions: ['portail_client_acces'] }] })
+      await userEvent.click(await screen.findByRole('tab', { name: 'Fonctions' }))
+      await userEvent.click(screen.getByRole('button', { name: '+ Fonction' }))
+      const roles = choix(screen.getByLabelText('Rôle par défaut'))
+      expect(roles).toContain('Commercial')
+      expect(roles).not.toContain('Portail client')
+    })
+  })
+
   it('affiche Direction, départements, équipes et à compléter (arbre)', async () => {
     monterOrg()
     const direction = await screen.findByTestId('org-direction')
