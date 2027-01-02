@@ -81,16 +81,23 @@ def a_prevenir(source, objet, company,
                event_type=EventType.APPROVAL_REQUESTED):
     """À qui annoncer une demande à décider : les responsables (ou la règle de
     routage) qui PEUVENT la décider eux-mêmes, par la règle de la boîte ; tous
-    si aucun ne le peut, pour qu'une demande ne se perde pas."""
+    si aucun ne le peut, pour qu'une demande ne se perde pas.
+
+    Une étape réservée à un rôle (fondateur, 02/01/2027) se cherche dans toute
+    la société : ses porteurs et le Directeur ne sont pas tous responsables."""
     from apps.reporting.approbations_droits import Decideur, droit_sur
+    from .selectors import utilisateurs_internes_actifs
     from .sweeps import _managers
     vises = list(_managers(company, event_type))
+    candidats = vises
+    if source == 'workflow' and objet.step_def.role_requis.strip():
+        candidats = utilisateurs_internes_actifs(company)
 
     def decide(user):
         droit = droit_sur(source, objet, Decideur(user))
         return droit.peut and droit.au_nom_de is None
 
-    return [u for u in vises if decide(u)] or vises
+    return [u for u in candidats if decide(u)] or vises
 
 
 def mes_approbations(user):

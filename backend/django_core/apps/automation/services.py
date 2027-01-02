@@ -93,16 +93,17 @@ def prevenir_suppleants(prevenus, titre, corps, *, company, link,
 
 
 def prevenir_suppleants_palier(prevenus, titre, corps, *, company, link,
-                               demandeur_id):
-    """:func:`prevenir_suppleants` pour les sources que décide le palier
-    approbateur (automatisations, étapes de circuit)."""
-    from core.workflow import a_palier_approbateur
+                               demandeur_id, peut=None):
+    """:func:`prevenir_suppleants` pour les automatisations et les étapes de
+    circuit : le palier approbateur, ou la règle ``peut`` de l'étape."""
+    if peut is None:
+        from core.workflow import a_palier_approbateur as peut
 
     prevenir_suppleants(
         prevenus, titre, corps, company=company, link=link,
         absent_pour=lambda suppleant, absents: delegant_pour(
             suppleant, company_id=company.pk, demandeur_id=demandeur_id,
-            peut=a_palier_approbateur, delegants=absents))
+            peut=peut, delegants=absents))
 
 
 def prevenir_suppleant_nomme(delegation, *, par):

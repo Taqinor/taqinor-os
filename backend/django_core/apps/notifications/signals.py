@@ -310,6 +310,8 @@ def bon_commande_cree_receiver(sender, instance, company, **kwargs):
 # APAR48 — abonné best-effort (point de sauvegarde + journal).
 @abonne_best_effort
 def workflow_etape_activee_receiver(sender, step, company, **kwargs):
+    from core.workflow import peut_decider_etape
+
     from .droits import a_prevenir
     title = "Approbation demandée"
     body = f"L'étape « {step.step_def.nom} » attend votre décision."
@@ -324,7 +326,8 @@ def workflow_etape_activee_receiver(sender, step, company, **kwargs):
     from apps.automation.services import prevenir_suppleants_palier
     prevenir_suppleants_palier(
         approbateurs, title, body, company=company, link=link,
-        demandeur_id=step.instance.demandeur_id)
+        demandeur_id=step.instance.demandeur_id,
+        peut=lambda compte: peut_decider_etape(compte, step))
 
 
 # ── Ticket SAV résolu → SAV_TICKET_RESOLU (ARC37) ───────────────────────────
