@@ -365,6 +365,26 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     expect(within(ligne).getByRole('button', { name: /^Annuler/ })).toBeInTheDocument()
   })
 
+  it.each(['Aujourd\'hui + retard', 'Demain', '7 prochains jours', '7 derniers jours'])(
+    'L5S-255 %s : « Annulées automatiquement » annonce autant de lignes qu’elle en montre', async (nom) => {
+      const auj = casaISO(new Date())
+      const annulee = (id, jours) => ({ ...ETAPES[1], id, lead: id, lead_nom: `Client ${id}`, statut: 'annulee', overdue: false, due_date: decalerJours(auj, jours), traite_le: new Date().toISOString() })
+      // La fenêtre servie à l'onglet du jour remonte à 62 jours : neuf annulées, dont trois prévues aujourd'hui.
+      const duJour = [1, 2, 3].map((i) => annulee(910 + i, 0))
+      const servies = { 'Aujourd\'hui + retard': [...duJour, ...[1, 2, 3, 4, 5, 6].map((i) => annulee(920 + i, -i))], Demain: [annulee(931, 1)],
+        '7 prochains jours': [annulee(931, 1), annulee(932, 3)], '7 derniers jours': [annulee(941, -1), annulee(942, -2), annulee(943, -6)] }[nom]
+      const ouverte = { ...ETAPES[1], id: 950, lead: 950, lead_nom: 'Client 950', due_date: nom === 'Demain' || nom === '7 prochains jours' ? decalerJours(auj, 1) : auj }
+      crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: {
+        ...DONNEES, results: [...servies, ouverte], resume: { a_faire: 1, en_retard: 0, fait: 0, sautee: 0, annulee: servies.length } } })
+      monterAvecUrl()
+      activerOnglet(nom)
+      const attendues = nom.startsWith('Aujourd') ? 3 : servies.length
+      await waitFor(() => expect(lignesVisibles()).toHaveLength(attendues + 1))
+      fireEvent.click(caseStatut('Annulées automatiquement'))
+      await waitFor(() => expect(lignesVisibles()).toHaveLength(attendues))
+      expect(screen.getByText(/^Annulées automatiquement\s*:/)).toHaveTextContent(new RegExp(`: ${attendues}$`))
+    })
+
   it('cocher « Faites » ne garde que les touches faites et écrit ?statut=fait ; les compteurs restent ceux du serveur', async () => {
     monterAvecUrl()
     activerOnglet('7 derniers jours')
