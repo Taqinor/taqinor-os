@@ -1231,8 +1231,9 @@ class DevisAutoDepuisLaConceptionTest(TestCase):
         panneaux = {li.variante or '': int(li.quantite) for li in devis.lignes.all() if 'Panneau' in li.designation}
         attendu = {option: valeurs['nb_panneaux']['valeur'] for option, valeurs in version.valeurs.items()}
         self.assertEqual({option: panneaux.get(option, panneaux.get('')) for option in attendu}, attendu)
-        # Mesuré le 24/11/2026 : 370 requêtes (budget e2e de la route : 15 s).
-        self.assertLess(self.requetes, 450, self.requetes)
+        # Mesuré le 24/11/2026 : 370 requêtes (budget e2e de la route : 15 s). 01/01/2027 : 454, dont 6 pour les deux
+        # lectures de la simulation « sans batterie » du calepinage par un devis à deux options (D-ACAL-416).
+        self.assertLess(self.requetes, 465, self.requetes)
 
     def _absente_ou_perimee(self, perimee):
         from apps.ventes.models import ConceptionLead
