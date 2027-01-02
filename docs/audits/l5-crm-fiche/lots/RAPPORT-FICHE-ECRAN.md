@@ -29,6 +29,20 @@ Point 6 : `check_api_shapes` et `check_liste_page1` vertes sur ma tête (e8ca58c
   **`check_frontend_errors` (EZ16) : `frontend/src/features/crm/store/crmSlice.js` — `chercherLeadsServeur` : catch vide,
   l'erreur du serveur est avalée (liste ou moteur)** ; ADEP21 et QAH11 (`pwsh` absent) non jugeables ici ;
   `check_stages.py` ne finit pas sur cette machine (arrêté à 1065 s).
+- **L5F-268 : réception FAITE dans la fiche** (lane D, 72b129a762) : `PanneauAction.jsx` montre l'étape de l'adresse
+  `?lead=&file=suivi&etape=`, ou « déjà traitée ». L'émission existe sur `origin/suivi/groupe7-pr` (b0167baa8d, non
+  fusionnée : `relances/useFicheACote.js:23`, `FicheACote.jsx:53`) ; l'ensemble n'a pas été joué bout à bout.
+- **L5F-269 : PAS FINIE, demande à la campagne SUIVI** : « nommez la réponse et le champ qui portent l'ordre de la file,
+  et faites passer `leadsQueue` / `onNavigateLead` par `FicheACote` ; la fiche coupe aujourd'hui ses flèches quand
+  `file=suivi` (`LeadWorkspace.jsx`, `FicheAdressee`), à lever alors. » En attendant : sans ordre servi, ni flèches ni J/K.
+- **L5F-210 : PAS FAITE, refus du SERVEUR prouvé** : canal créé (201), puis `POST crm/points-contact/` avec ce canal :
+  400 « n'est pas un choix valide ». Demande : « `apps/crm/models_satellites.py:142-146` fige
+  `choices=Lead.Canal.choices` pour `PointContact.canal`. Accepter les `crm.Canal` de la société comme
+  `serializers_lead.py:582` (`validate_canal`) dans `serializers_journal.py:127` ; `canal_libelle` (l. 141) doit rendre
+  le libellé géré ; migration et test. » Ensuite je reprends la branche locale `l5f-210-en-attente` (207dbb12).
+- **L5F-233, question exacte à la campagne SUIVI** (`ANALYSE-APPEL-GUIDE.md:47`) : « Confirmez-vous que, pendant un
+  appel, la fenêtre guidée avec "Fait" reste l'entrée unique, que la fiche peut ouvrir le journal existant quand aucune
+  étape n'est ouverte, et que l'étape commerciale reste avancée par le serveur, sans choix dans "Fait" ? »
 - **Moteur, L5F-218** : en pleine page, `pages/crm/leads/LeadDetailPage.jsx:141-149` ne passe ni `leadsQueue` ni
   `onNavigateLead` à la fiche : pas de flèches précédent / suivant. Fichier interdit pour moi.
 - **Liste** : `frontend/src/pages/crm/leads/views/EtatVideVueLeads.test.jsx` (arrivé avec f1fef96ecc) est un fichier de
