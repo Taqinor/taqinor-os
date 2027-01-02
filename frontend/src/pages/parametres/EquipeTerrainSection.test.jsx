@@ -18,13 +18,14 @@ const USERS = [
 ]
 
 const {
-  getEquipes, saveEquipe, deleteEquipe, apiGet, apiPatch, saveEquipeCom, rolesMock, getDispatch, attribuerLead,
+  getEquipes, saveEquipe, deleteEquipe, deleteEquipeCom, apiGet, apiPatch, saveEquipeCom, rolesMock, getDispatch, attribuerLead,
   getEquipesCom, getAssignableUsers, getReglesAttribution, saveRegleAttribution, saveReglagesDispatch, getCanaux,
   getCockpitEquipe, saveObjectif, deleteObjectif,
 } = vi.hoisted(() => ({
   getEquipes: vi.fn(),
   saveEquipe: vi.fn(() => Promise.resolve({ data: {} })),
   deleteEquipe: vi.fn(() => Promise.resolve({ data: {} })),
+  deleteEquipeCom: vi.fn(() => Promise.resolve({ data: {} })),
   apiGet: vi.fn(),
   apiPatch: vi.fn(() => Promise.resolve({ data: {} })),
   saveEquipeCom: vi.fn(() => Promise.resolve({ data: {} })),
@@ -53,7 +54,7 @@ const {
 vi.mock('../../api/axios', () => ({ default: { get: apiGet, patch: apiPatch } }))
 vi.mock('../../api/crmApi', () => ({
   default: {
-    saveEquipe: saveEquipeCom, getDispatch, attribuerLead, getEquipes: getEquipesCom,
+    saveEquipe: saveEquipeCom, deleteEquipe: deleteEquipeCom, getDispatch, attribuerLead, getEquipes: getEquipesCom,
     getAssignableUsers, getReglesAttribution, saveRegleAttribution, saveReglagesDispatch, getCanaux,
     getCockpitEquipe, saveObjectif, deleteObjectif,
   },
@@ -265,6 +266,102 @@ describe('EquipeSection — Organisation', () => {
     monterOrg()
     expect(await screen.findByTestId('org-liste')).toBeInTheDocument()
     expect(screen.queryByTestId('org-arbre')).toBeNull()
+  })
+})
+
+/* TP-34 (D-PP-46) — tout ce qui se faisait dans Leads et Avancé se fait dans
+   Équipe : archiver, réactiver, supprimer, et les équipes terrain restent
+   modifiables par un responsable du terrain. */
+describe('TP-34 — tout se modifie dans Équipe', () => {
+  beforeEach(() => mockMatchMedia(false))
+  afterEach(() => vi.restoreAllMocks())
+
+  const ouvrirEquipe = async (user, nom) => {
+    await user.click(await screen.findByRole('button', { name: `Modifier l'équipe ${nom}` }))
+    return screen.findByRole('dialog')
+  }
+
+  it('archive une équipe commerciale et une équipe terrain', async () => {
+    const user = userEvent.setup()
+    monterOrg()
+    let dialogue = await ouvrirEquipe(user, 'Casa')
+    await user.click(within(dialogue).getByRole('button', { name: "Archiver l'équipe" }))
+    await waitFor(() => expect(saveEquipeCom).toHaveBeenCalledWith(7, { actif: false }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    dialogue = await ouvrirEquipe(user, 'Nord')
+    await user.click(within(dialogue).getByRole('button', { name: "Archiver l'équipe" }))
+    await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(8, { actif: false }))
+  })
+
+  it('supprime après confirmation seulement, et montre le refus du serveur', async () => {
+    const user = userEvent.setup()
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    monterOrg()
+    let dialogue = await ouvrirEquipe(user, 'Casa')
+    await user.click(within(dialogue).getByRole('button', { name: "Supprimer l'équipe" }))
+    expect(deleteEquipeCom).not.toHaveBeenCalled()
+    confirmer.mockReturnValue(true)
+    // Au-delà de la fenêtre anti-double-clic du bouton (VX66).
+    await new Promise((r) => { setTimeout(r, 450) })
+    await user.click(within(dialogue).getByRole('button', { name: "Supprimer l'équipe" }))
+    await waitFor(() => expect(deleteEquipeCom).toHaveBeenCalledWith(7))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    deleteEquipe.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Utilisée par 1 intervention.' } } })
+    dialogue = await ouvrirEquipe(user, 'Nord')
+    await user.click(within(dialogue).getByRole('button', { name: "Supprimer l'équipe" }))
+    expect(await within(dialogue).findByText('Utilisée par 1 intervention.')).toBeInTheDocument()
+    expect(deleteEquipe).toHaveBeenCalledWith(8)
+  })
+
+  it('liste les équipes archivées : réactiver et modifier', async () => {
+    getEquipes.mockResolvedValue({ data: EQUIPES })
+    getEquipesCom.mockResolvedValueOnce({ data: [
+      { id: 12, nom: 'Rabat', actif: false, responsable: 2, membres: [9], departement: 2, recoit_leads: false },
+    ] })
+    const user = userEvent.setup()
+    monterOrg()
+    const zone = await screen.findByRole('region', { name: 'Équipes archivées' })
+    expect(within(zone).getByText('Équipe Sud')).toBeInTheDocument()
+    await user.click(within(zone).getByRole('button', { name: "Modifier l'équipe Rabat" }))
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(saveEquipeCom).toHaveBeenCalledWith(12, {
+      nom: 'Rabat', departement: 2, responsable: 2, recoit_leads: false,
+    }))
+    await user.click(await screen.findByRole('button', { name: "Réactiver l'équipe Équipe Sud" }))
+    await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(2, { actif: true }))
+  })
+
+  it('lecture des archivées en échec : « Chargement impossible » et « Réessayer »', async () => {
+    getEquipesCom.mockRejectedValueOnce({ response: { status: 500 } })
+    getEquipes.mockResolvedValue({ data: EQUIPES })
+    const user = userEvent.setup()
+    monterOrg()
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Équipe Sud')).toBeInTheDocument()
+    expect(screen.queryByText('Chargement impossible.')).toBeNull()
+  })
+
+  it('responsable du terrain : les équipes terrain seulement, avec les personnes assignables', async () => {
+    getEquipes.mockResolvedValue({ data: [] })
+    const auth = { role: 'responsable', role_nom: 'Chef de chantier', permissions: ['installation_gerer'] }
+    const user = userEvent.setup()
+    monterOrg({ canManageSensitive: false, assignables: USERS },
+      configureStore({ reducer: { auth: (s = auth) => s } }))
+    await screen.findByTestId('org-direction')
+    expect(screen.getByRole('button', { name: "Modifier l'équipe Nord" })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "Modifier l'équipe Casa" })).toBeNull()
+    expect(screen.queryByRole('button', { name: '+ Département' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: '+ Équipe' }))
+    const dialogue = await screen.findByRole('dialog')
+    expect(within(within(dialogue).getByLabelText("Type d'équipe")).getAllByRole('option')).toHaveLength(1)
+    await user.type(within(dialogue).getByLabelText('Nom'), 'Est')
+    await user.click(within(dialogue).getByRole('checkbox', { name: 'sara' }))
+    await user.click(within(dialogue).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(null, {
+      nom: 'Est', departement: null, membres: [11], chef: null,
+    }))
+    expect(getEquipesCom).not.toHaveBeenCalled()
   })
 })
 
