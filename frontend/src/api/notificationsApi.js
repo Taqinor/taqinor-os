@@ -42,7 +42,9 @@ const notificationsApi = {
   chiffres: () => api.get('/notifications/chiffres/'),
   // { suite, lignes: [{ id, event_label, personne, creee_le, cloche, push, email, reprise }] } ;
   // chaque canal : { etat, le, motif } ; `reprise` : { le, canaux, essai, sur } ou null.
-  suivi: (filtre = 'tout', avant) => api.get('/notifications/suivi/', { params: avant ? { filtre, avant } : { filtre } }),
+  suivi: (filtre = 'tout', avant, personne) => api.get('/notifications/suivi/', {
+    params: { filtre, ...(avant ? { avant } : {}), ...(personne ? { personne } : {}) },
+  }),
   // NT-45 — { roles: [{ id, nom }], types } ; `types` a la forme des préférences.
   defautsRole: (role = '') => api.get('/notifications/defauts-role/', { params: role ? { role } : {} }),
   reglerDefautsRole: (role, reglages) => api.post('/notifications/defauts-role/', { role, reglages }),

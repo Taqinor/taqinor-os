@@ -507,6 +507,28 @@ class SuiviDesEnvoisTests(TestCase):
             f'/api/django/notifications/notifications/{ligne.pk}/read/',
             corps, format='json')
 
+    def test_le_suivi_d_une_seule_personne(self):
+        self.prevenir()
+        notify(self.chef, EventType.CHAT_MENTION, 'Citation',
+               company=self.company)
+        self.assertEqual(len(self.suivi()), 2)
+        seules = self.suivi(personne=self.user.pk)
+        self.assertEqual([ligne['personne'] for ligne in seules], ['suivie'])
+        self.assertEqual(
+            self.suivi(personne=self.user.pk, avant=seules[0]['id']), [])
+        self.assertEqual(
+            self.suivi(personne=self.user.pk, filtre='echecs'), [])
+
+        etrangere = User.objects.create_user(
+            username='ailleurs', password='pw',
+            company=Company.objects.create(nom='Ailleurs', slug='suivi-ail'))
+        url = '/api/django/notifications/suivi/'
+        refus = [self.api.get(url, {'personne': qui})
+                 for qui in (etrangere.pk, 2147483647)]
+        self.assertEqual([rep.status_code for rep in refus], [404, 404])
+        self.assertEqual(refus[0].data['detail'], refus[1].data['detail'])
+        self.assertNotIn('lignes', refus[0].data)
+
     def test_partie_puis_vue_puis_ouverte_dans_la_cloche(self):
         ligne = self.prevenir()
         self.assertEqual(self.etats(), ('recue', 'parti', 'parti'))

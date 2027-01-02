@@ -182,7 +182,7 @@ describe('« Qui reçoit quoi » vise un rôle ou une personne', () => {
     const user = userEvent.setup()
     apiMock.getPreferences.mockResolvedValueOnce({
       data: [{ event_type: 'digest', event_label: 'Résumé', routable: true }] })
-    apiMock.ciblesAnnonce.mockResolvedValueOnce({
+    apiMock.ciblesAnnonce.mockResolvedValue({
       data: { roles: [{ id: 3, nom: 'Pose', nombre: 2 }], personnes: [{ id: 8, nom: 'Salma' }] } })
     apiMock.getRoutingRules.mockResolvedValueOnce({
       data: [{ id: 5, event_type: 'digest', event_label: 'Résumé', target_company_role: 3, cible_nom: 'Rôle Pose', enabled: true }] })
@@ -197,6 +197,7 @@ describe('« Qui reçoit quoi » vise un rôle ou une personne', () => {
     await user.click(within(carte).getByRole('button', { name: 'Ajouter' }))
     await waitFor(() => expect(apiMock.saveRoutingRule).toHaveBeenCalledWith(
       null, { event_type: 'digest', target_user: 8, enabled: true }))
+    apiMock.ciblesAnnonce.mockResolvedValue({ data: { roles: [], personnes: [] } })
   })
 })
 
@@ -308,6 +309,19 @@ describe('Suivi des envois', () => {
   })
   const servir = (...lignes) => apiMock.suivi.mockResolvedValue({ data: { lignes, suite: false } })
   const carte = async () => within(await screen.findByRole('region', { name: 'Suivi des envois' }))
+
+  it('cherche une personne par son nom et ne demande que ses envois', async () => {
+    const user = userEvent.setup()
+    apiMock.ciblesAnnonce.mockResolvedValue({
+      data: { roles: [], personnes: [{ id: 8, nom: 'Salma' }] } })
+    afficher(<NotificationsAdminSection />)
+    const c = await carte()
+    await user.click(c.getByRole('combobox', { name: 'Chercher une personne' }))
+    const liste = within(await screen.findByRole('listbox'))
+    await user.click(await liste.findByRole('option', { name: 'Salma' }))
+    await waitFor(() => expect(apiMock.suivi).toHaveBeenLastCalledWith('tout', undefined, 8))
+    apiMock.ciblesAnnonce.mockResolvedValue({ data: { roles: [], personnes: [] } })
+  })
 
   it('dit par canal ce qui est parti, ouvert, et pourquoi le reste ne l’est pas', async () => {
     servir(ligne(3, { cloche: canal('ouverte'), push: canal('ouvert'), email: canal('non_envoye', 'aucune adresse e-mail') }))
