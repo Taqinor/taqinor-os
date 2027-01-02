@@ -48,6 +48,9 @@ EFFETS = {
         V + 'test_pv72_full_chain.TestPV72FullChain.'
         'test_surplus_compensation_toggle_wires_through_to_net_metering',
     'TariffSettings.tou_heures': N + 'EtudeBancableReglagesTests.test_grille_horaire',
+    'TariffSettings.tou_source': N + 'EtudeBancableReglagesTests.test_grille_horaire',
+    'TariffSettings.tou_date_source': N + 'EtudeBancableReglagesTests.test_grille_horaire',
+    'TariffSettings.indexation_source': N + 'EtudeBancableReglagesTests.test_indexation',
     'TariffSettings.tou_tarifs': N + 'EtudeBancableReglagesTests.test_grille_horaire',
     'TariffSettings.indexation_tarif_pct_an': N + 'EtudeBancableReglagesTests.test_indexation',
     'TariffSettings.selective_threshold_kwh': N + 'EtudeBancableReglagesTests.test_seuil_selectif',
@@ -137,6 +140,14 @@ MORTS = {
     'BoutiquePos.*': 'aucune référence hors modèle et migrations : ni écran ni lecteur.',
 }
 
+# Traces : dites à l'écran ou tenues par le serveur, elles ne changent aucun chiffre.
+TRACES = {
+    'TariffSettings.version': 'compteur du serveur, une unité par enregistrement.',
+    'DocumentTemplates.version': 'compteur du serveur, une unité par enregistrement.',
+    'TariffSettings.fiscalite_source': "d'où vient le taux d'imposition ; exigée avec lui.",
+    'TariffSettings.mention_credit_bail_source': "d'où vient la mention du crédit-bail.",
+}
+
 
 @mock.patch('apps.ventes.weather_feed.fetch_irradiance_tmy', side_effect=pv72._fake_tmy)
 @mock.patch('apps.parametres.pvgis.fetch_productible', side_effect=pv72._fake_productible)
@@ -176,6 +187,12 @@ class EtudeBancableReglagesTests(TestCase):
         self.assertGreater(economies[0], 0)
         self.assertNotEqual(economies[1], economies[0])
         self.assertGreater(economies[2], economies[1])
+        # Une grille sans source, ou sans la date de sa source, ne sert pas.
+        for trou in ({'tou_source': ''}, {'tou_source': 'Distributeur', 'tou_date_source': None}):
+            self._regler(tou_date_source=datetime.date(2026, 1, 1))
+            self._regler(**trou)
+            self.assertNotEqual(
+                (self._etude()['net_metering'] or {}).get('annual_savings_mad'), economies[2])
 
     def test_seuil_selectif(self, _prod, _tmy):
         projections = []
@@ -191,6 +208,8 @@ class EtudeBancableReglagesTests(TestCase):
             lus.append(reglages_economiques(self.company)['indexation_pct']['valeur'])
             projections.append(self._etude()['projection_25y'])
         self.assertEqual(lus, [0, 5])
+        self._regler(indexation_source='')
+        self.assertNotEqual(reglages_economiques(self.company)['indexation_pct']['valeur'], 5)
         self.assertNotEqual(projections[0], projections[1])
 
 
