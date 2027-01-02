@@ -6,7 +6,8 @@
       ["envoye", "Envoyé"],
       ["echec", "Échec"],
       ["non_configure", "Canal non configuré"],
-      ["sans_destinataire", "Aucun destinataire"]
+      ["sans_destinataire", "Aucun destinataire"],
+      ["rien_a_envoyer", "Rien à envoyer"]
     ]
   },
   "exemple": {
@@ -19,6 +20,8 @@
     "statut": "echec",
     "statut_label": "Échec",
     "erreur": "Backend email injoignable.",
-    "envoye_le": "2026-10-26T07:00:02Z"
+    "envoye_le": "2026-10-26T07:00:02Z",
+    "periode_du": "2026-10-19",
+    "periode_au": "2026-10-25"
   }
 }

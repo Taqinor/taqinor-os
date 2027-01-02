@@ -1,5 +1,52 @@
 # Rapport du lot 3, serveur (branche `l5-crm-fiche/lot-3-serveur`)
 
+**Sans responsable serveur : c447f64bac** (`origin/main` 28f51e02bf fusionné, conflit de `reporting/pipeline.py` tranché)
+
+**suite serveur sur 89e866e6ee : EN COURS.** Premier passage complet (base neuve sans les migrations, avec MinIO) : 56 892
+tests, 46 rouges, pas encore triés. Le passage identique à la file (base migrée, 8 tranches) a 3 tranches faites sur 8 :
+0 rouge, 2 rouges, 2 rouges, dont 3 « out of shared memory » dus à ma base locale, à rejouer. Ce bloc sera remplacé par le résultat final.
+
+## Essai 5
+
+**1. « Sans responsable ».** Paramètre **`owner`**, valeur **`__sans__`** (celle que l'écran envoie déjà), acceptée par
+`GET crm/leads/` et `GET crm/leads/compteurs/`, déclarée au schéma. Un entier marche comme avant, tout autre texte reste un 400.
+Pour la session liste : `compteurs/` appelé AVEC `owner=__sans__` compte seulement ces leads. Pour que les autres vues gardent
+leurs nombres, l'écran doit lire les compteurs SANS ce paramètre (la clé `sans_responsable` y est déjà).
+Test : `LeadListeParResponsableTests.test_sans_responsable_liste_et_compteurs`.
+
+**2. « Rappeler · en retard » dans la liste, « Rien de prévu » sur la fiche : la LISTE a raison.** Le lead porte une date de
+relance dépassée, sans étape de plan. La liste lit étape, activité ET date de relance ; le panneau de la fiche
+(`PanneauAction.jsx`) ne lit que les étapes. Une date promise et dépassée est un retard : la taire ferait perdre le client.
+La fiche reçoit déjà les mêmes champs, aux mêmes valeurs (`test_la_fiche_sert_la_prochaine_action_de_la_liste`) : aucun code
+serveur à changer. **PAS CORRIGÉ À L'ÉCRAN, à faire par la session fiche** : sans étape ouverte, `PanneauAction` affiche
+`prochaineActionListe(lead)` (`views/prochaineActionListe.js`), la règle de la liste, au lieu de « Rien de prévu ».
+
+**3. Lead créé sans sa relance : la création n'était PAS une transaction, elle l'est.** `leads_creation.creer_lead_saisi` (écran
+et assistant) : requête coupée, ni lead ni relance. Une erreur de la cadence elle-même garde le lead, comme avant (MRY6).
+Tests : `test_requete_morte_en_route_ni_lead_ni_relance` (échoue sans la transaction, vérifié) et
+`test_erreur_de_base_avalee_par_la_cadence_garde_le_lead`. Non couvert : les leads du site, de Meta et de l'API publique
+passent par d'autres chemins, que je n'ai pas changés. La cause des 502 n'est pas trouvée.
+
+**Fusion de main, `_lead_value`.** Lead signé : ses devis signés en vigueur et rien d'autre, la règle de main (D2, accordée par
+Reda dans `l5-reporting/decisions-a-poser.md`). Autres étapes : le devis en jeu = notre devis retenu (L5F-293), donc jamais un
+refusé. Lead perdu : son dernier devis, même refusé, comme sur notre branche.
+
+Joué sur la fusion : crm + reporting, 7 748 tests, 1 rouge (le gel de forme, rejoué vert après mise à jour de deux empreintes :
+`LeadViewSet.list`, `_emit_lead_created`) ; lint-imports 24 gardés ; aucune migration en attente ; schéma à jour.
+
+## Gardes de la file : deux rouges d'ÉCRAN à corriger par leurs sessions
+
+Vertes sur `main`, rouges sur 89e866e6ee. La file les refusera.
+- **Session fiche**, `frontend/src/api/crmApi.js:48` : `checkDevisAuto` appelle `/crm/leads/<id>/devis-auto/`, route qui n'existe
+  plus au serveur ; plus aucun écran ne l'appelle. Retirer la fonction et son commentaire. Essayé : `check_api_contract.py` vert.
+- **Session liste**, `frontend/src/pages/crm/leads/urlFilters.js:102` : catch vide. Écrire
+  `catch { gardes = null } // session illisible : les défauts`. Essayé : `check_frontend_errors.py` vert.
+
+**Erreur de ma part** : mon commit b666bed4f0 modifiait ces deux fichiers, interdits à ma session ; b518dea809 les a rendus à
+l'identique de 89e866e6ee. Rien de mes essais d'écran ne reste sur la branche.
+Troisième rouge, côté serveur, corrigé dans b666bed4f0 : la garde des exports (APRF28) lisait mal `mesurer_lectures_leads.py`.
+Rouges de mon poste seulement : ADEP21 (rouge aussi sur `main` ici) et QAH11 (`pwsh` absent).
+
 **correction devis accepté poussée : fbf86f1d29**
 
 **correction option poussée : 4a1cb3744b**
@@ -29,6 +76,10 @@ accepté, elle garde maintenant celle du devis. Un devis envoyé garde l'ancienn
 
 **Restes.** Un lead signé sans aucune conception rangée répond toujours « aucune » (le haut de fiche, lui, est juste). L'éditeur de devis lit la même route : sur un
 nouveau brouillon d'un lead signé, il part des chiffres du devis accepté jusqu'à son premier aperçu (lu dans le code, pas essayé à l'écran).
+
+**Contrôles sur `d430f908fe`, bases neuves.** CRM, reporting, installations, publicapi, roles, trash : 12 103 tests, 16 rouges, tous connus. `apps.ventes` : 12 861 tests,
+36 rouges, les mêmes qu'au passage précédent. Sans la correction, 2 des nouveaux tests tombent (la route « Conception »). Gardes : les 7 rouges connus. `lint-imports` : 24 contrats
+tenus. Fuzz non rejoué.
 
 ## Liste froide, `?page=` : rien à faire tenir avec `main`
 
@@ -408,4 +459,4 @@ Texte à recopier tel quel :
 - `lint-imports` : 24 contrats tenus. `check_forme_code` : conforme. `makemigrations --check` : aucun changement. Schéma, contrats, CODEMAP et carte de l'assistant régénérés par les scripts.
 - Pas vérifié : rien n'a été joué sur l'ERP d'essai ni dans un navigateur.
 
-prêt pour refusion : 5c3770c513
+prêt pour refusion : d430f908fe

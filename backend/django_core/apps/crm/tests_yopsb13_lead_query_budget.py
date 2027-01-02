@@ -381,6 +381,42 @@ class LeadListeParResponsableTests(_BaseCompteurs):
                 recu.data['count'],
                 self._lire(self.direction, owner=owner.pk)['total'])
 
+    def test_sans_responsable_liste_et_compteurs(self):
+        # Essai 5 — ``owner=__sans__`` répondait 400 : vue vide, nombres à 0.
+        recu = _api(self.direction).get(
+            self.LISTE, {'owner': '__sans__', 'page_size': 100})
+        self.assertEqual(recu.status_code, 200, recu.data)
+        orphelins = set(Lead.objects.filter(
+            company=self.company, owner=None, is_archived=False)
+            .values_list('pk', flat=True))
+        self.assertTrue(orphelins)
+        self.assertEqual(
+            {ligne['id'] for ligne in recu.data['results']}, orphelins)
+        self.assertEqual(self._lire(self.direction, owner='__sans__'),
+                         self._attendu(lambda x: x.owner_id is None))
+        # Un commercial ne voit que ses leads : aucun orphelin.
+        siens = _api(self.commercial).get(self.LISTE, {'owner': '__sans__'})
+        self.assertEqual((siens.status_code, siens.data['count']), (200, 0))
+
+    def test_la_fiche_sert_la_prochaine_action_de_la_liste(self):
+        # Essai 5 — relance dépassée sans étape : la liste dit « en retard ».
+        # La fiche reçoit les mêmes champs, donc applique la même règle.
+        hier = aujourd_hui_local() - datetime.timedelta(days=30)
+        lead = Lead.objects.create(
+            company=self.company, nom='Relance sans etape',
+            owner=self.commercial, relance_date=hier)
+        api = _api(self.direction)
+        ligne = next(x for x in api.get(
+            self.LISTE, {'search': 'Relance sans etape'}).data['results']
+            if x['id'] == lead.pk)
+        fiche = api.get(f'{self.LISTE}{lead.pk}/').data
+        champs = ('relance_date', 'next_activity', 'prochaine_touche_at',
+                  'touche_en_retard', 'jours_ouvres_retard', 'stage', 'perdu')
+        self.assertEqual({c: fiche[c] for c in champs},
+                         {c: ligne[c] for c in champs})
+        self.assertEqual(fiche['relance_date'], hier.isoformat())
+        self.assertIsNone(fiche['prochaine_touche_at'])
+
     def test_la_portee_et_les_bornes_tiennent(self):
         recu = _api(self.commercial).get(self.LISTE, {'owner': self.collegue.pk})
         self.assertEqual((recu.status_code, recu.data['count']), (200, 0))

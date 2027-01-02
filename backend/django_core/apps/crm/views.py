@@ -9,7 +9,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from core.entite_scoping import EntiteScopeMixin
 from core.viewsets import CompanyScopedModelViewSet
-from .params_requete import ID_MAXI, corps_objet
+from .params_requete import corps_objet
 from .models import Lead
 from .serializers_lead import LeadSerializer
 from .exemple_prise_en_main import refuser_champs_figes
@@ -176,7 +176,7 @@ _DROITS_PAR_ACTION = {
 
 @extend_schema_view(list=extend_schema(parameters=[
     sd.param('stage'), sd.param('source'), sd.P_ARCHIVED, sd.P_ENTITE,
-    sd.param_entier_borne('owner', 1, ID_MAXI, 'Responsable (identifiant).')]))
+    sd.P_OWNER_OU_SANS]))
 class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin,
                   LeadClientsActionsMixin, LeadVisitesActionsMixin,
                   LeadDevisActionsMixin, LeadArchivageMixin, LeadChatterMixin,

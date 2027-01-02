@@ -693,14 +693,14 @@ def q_lead_compte():
     return ~Q(ne_plus_contacter=True) & ~Q(tags__iregex=motif)
 
 
-def compteurs_leads(leads, company, user, *, owner=None, canal=None,
+def compteurs_leads(leads, company, user, *, canal=None,
                     type_installation=None, ville=None, archived=None):
     """L5F-022 — les nombres exacts de la liste des leads, comptés par le
-    serveur. ``leads`` = le queryset de la liste (société et portée du rôle
-    déjà appliquées) ; ``archived`` se lit comme sur la liste (``all``,
+    serveur. ``leads`` = le queryset de la liste (société, portée du rôle
+    et responsable demandé déjà appliqués) ; ``archived`` se lit comme sur la liste (``all``,
     ``only``, sinon les actifs).
 
-    L5F-024 — ``owner`` (identifiant), ``canal``, ``type_installation`` et
+    L5F-024 — ``canal``, ``type_installation`` et
     ``ville`` (casse ignorée) restreignent TOUS les nombres ; vide = absent.
 
     « En retard » et « aujourd'hui » ne sont pas recalculés ici : ce sont les
@@ -722,8 +722,6 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
     # Le queryset lui-même, jamais rejoint à sa propre table : sans statistiques
     # à jour, PostgreSQL croisait alors chaque lead avec tous les autres.
     base = leads.order_by()
-    if owner is not None:
-        base = base.filter(owner_id=owner)
     if canal:
         base = base.filter(canal=canal)
     if type_installation:

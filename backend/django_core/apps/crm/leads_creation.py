@@ -18,6 +18,9 @@ est celle de l'appelant, le responsable le défaut de la société (ou
 l'appelant lui-même s'il ne voit que les siens), l'étape ``NEW`` et la source
 ``OS_NATIVE`` sont les défauts du modèle.
 """
+import logging
+
+from django.db import DatabaseError, transaction
 from rest_framework.exceptions import ValidationError
 
 from . import activity
@@ -28,10 +31,28 @@ from .leads_attribution import default_responsable_for
 #: serait créé SANS son numéro — refusé en 400 à la place).
 CHAMPS_CONTACT = ('telephone', 'whatsapp', 'email')
 
+logger = logging.getLogger(__name__)
 
+
+def _au_mieux(fonction, *args, **kwargs):
+    """Une suite de la création qui ne la fait jamais échouer : sous son point
+    de sauvegarde, une erreur de base qu'elle avale est annulée seule."""
+    try:
+        with transaction.atomic():
+            return fonction(*args, **kwargs)
+    except DatabaseError:
+        logger.warning('création de lead : %s annulée',
+                       getattr(fonction, '__name__', fonction), exc_info=True)
+        return None
+
+
+@transaction.atomic
 def creer_lead_saisi(serializer, user):
     """Enregistre le lead d'un ``LeadSerializer`` VALIDÉ et déroule tout ce qui
     suit une création manuelle. Rend le lead créé.
+
+    Essai 5 — UNE transaction : si la requête meurt en route, ni lead ni
+    relance, jamais un lead sans sa relance.
 
     Ordre inchangé (ancien ``LeadViewSet.perform_create``) : sauvegarde,
     journal de création, base légale, ligne de relance, score, cadence."""
@@ -65,16 +86,16 @@ def creer_lead_saisi(serializer, user):
         CONSENT_SOURCE_SAISIE_MANUELLE,
         enregistrer_base_legale_lead,
     )
-    enregistrer_base_legale_lead(
-        serializer.instance, source=CONSENT_SOURCE_SAISIE_MANUELLE,
+    _au_mieux(
+        enregistrer_base_legale_lead, serializer.instance, source=CONSENT_SOURCE_SAISIE_MANUELLE,
         base_legale=BASE_LEGALE_SOLLICITATION)
-    sync_relance_activity(serializer.instance, user)
-    recompute_lead_score(serializer.instance)
+    _au_mieux(sync_relance_activity, serializer.instance, user)
+    _au_mieux(recompute_lead_score, serializer.instance)
     # MRY6 — un lead saisi à la main est une demande réelle : il entre
     # dans la cadence comme ceux du site. Best-effort intégral — la
     # création répond 201 même si la cadence échoue.
-    demarrer_cadence_contact(
-        serializer.instance, user=user, origine='saisie manuelle')
+    _au_mieux(demarrer_cadence_contact,
+              serializer.instance, user=user, origine='saisie manuelle')
     return serializer.instance
 
 

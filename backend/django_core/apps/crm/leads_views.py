@@ -23,7 +23,7 @@ from . import activity
 from . import schema_docs as sd
 from .params_requete import (
     ID_MAXI, corps_objet, date_param, entier_borne_param, entier_param,
-    rejeter_param_repete, texte_param, valider_pagination)
+    filtre_responsable_param, rejeter_param_repete, texte_param, valider_pagination)
 from apps.roles.permissions import DroitDeLaGrille  # ACVI3 : refus nommé
 from authentication.permissions import IsAnyRole, IsResponsableOrAdmin, HasPermissionOrLegacy
 import logging
@@ -616,7 +616,7 @@ class LeadIntakeActionsMixin:
     # ── L5F-022 — compteurs exacts de la liste ──────────────────────────────
     @extend_schema(
         parameters=[
-            sd.param_entier_borne('owner', 1, ID_MAXI, 'Responsable (identifiant).'),
+            sd.P_OWNER_OU_SANS,
             sd.param_entier_borne('entite', 1, ID_MAXI, 'Entité (identifiant).'),
             sd.param('canal'), sd.param('type_installation'), sd.param('ville'),
             sd.param('stage'), sd.param('source'), sd.P_ARCHIVED],
@@ -641,12 +641,12 @@ class LeadIntakeActionsMixin:
         rejeter_param_repete(
             request, 'owner', 'entite', 'canal', 'type_installation', 'ville',
             'stage', 'source', 'archived')
-        owner = entier_borne_param(request, 'owner')
+        responsable = filtre_responsable_param(request)
         # ``?entite=`` est appliqué par ``get_queryset`` : borné AVANT.
         entier_borne_param(request, 'entite')
         nombres = compteurs_leads(
-            self.get_queryset(), request.user.company, request.user,
-            owner=owner,
+            self.get_queryset().filter(**responsable),
+            request.user.company, request.user,
             canal=texte_param(request, 'canal'),
             type_installation=texte_param(request, 'type_installation'),
             ville=texte_param(request, 'ville'),

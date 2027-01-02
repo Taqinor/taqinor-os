@@ -15,6 +15,7 @@ Chaque refus est TRACÉ : un refus muet ferait croire que le lead est suivi.
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -238,6 +239,36 @@ class PointsDappelTests(_Base):
                 'nom': 'Malgré tout', 'telephone': '+212661998866',
             }, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
+
+    def test_requete_morte_en_route_ni_lead_ni_relance(self):
+        # Essai 5 — une 502 avait laissé un lead sans sa relance. Le délai de
+        # gunicorn coupe la requête par ``SystemExit``.
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.acteur)}')
+        with mock.patch.object(cadence_plan, 'initialiser_plan_relance',
+                               side_effect=SystemExit(1)):
+            with self.assertRaises(SystemExit):
+                api.post('/api/django/crm/leads/', {
+                    'nom': 'Coupé en route', 'telephone': '+212661998855',
+                }, format='json')
+        self.assertFalse(Lead.objects.filter(nom='Coupé en route').exists())
+
+    def test_erreur_de_base_avalee_par_la_cadence_garde_le_lead(self):
+        def erreur_sql(*args, **kwargs):
+            with connection.cursor() as curseur:
+                curseur.execute('SELECT colonne_absente FROM crm_lead')
+
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.acteur)}')
+        with mock.patch.object(cadence_plan, 'initialiser_plan_relance',
+                               side_effect=erreur_sql):
+            resp = api.post('/api/django/crm/leads/', {
+                'nom': 'Base en panne', 'telephone': '+212661998844',
+            }, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertTrue(Lead.objects.filter(pk=resp.data['id']).exists())
 
     def test_meta_lead_ads(self):
         lead = leads_meta.create_lead_from_meta_lead_ads(
