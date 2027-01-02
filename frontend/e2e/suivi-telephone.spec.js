@@ -771,3 +771,36 @@ base.describe('suivi : les gestes, joués jusqu’au serveur simulé', () => {
     }
   })
 })
+
+base.describe('suivi : « Numéro à corriger » au téléphone', () => {
+  base.use(telephone)
+
+  base('L5S-189 @webkit la ligne « Numéro à corriger » pliée tient en 140 px, son formulaire entier à l’écran', async ({ page }) => {
+    const { etapes, ecritures } = await simulerSuivi(page)
+    etapes[4].numero_a_corriger = true
+    await page.goto('/crm/relances')
+    await expect(lignes(page)).toHaveCount(10)
+    await poser(page)
+    const marquee = lignes(page).filter({ hasText: 'Client Essai 5' })
+    await marquee.scrollIntoViewIfNeeded()
+    await expect(marquee.getByText('Numéro à corriger')).toBeVisible()
+    await expect(marquee.getByRole('button', { name: 'Appeler' }).or(marquee.getByRole('link', { name: 'Appeler' }))).toHaveCount(0)
+    await expect(marquee.getByRole('link', { name: 'Corriger le numéro' })).toBeVisible()
+    expect((await marquee.boundingBox()).height, 'hauteur de la ligne marquée').toBeLessThanOrEqual(140)
+    expect((await ciblesFautives(page, `.cs-file li[data-ligne="${await marquee.getAttribute('data-ligne')}"]`)).fautes).toEqual([])
+
+    // Le formulaire, depuis « ⋯ » d'une autre ligne d'appel.
+    const ligne = lignes(page).filter({ hasText: 'Client Essai 8' })
+    await ligne.scrollIntoViewIfNeeded()
+    await ligne.getByRole('button', { name: /^Plus de gestes/ }).click()
+    await page.getByRole('button', { name: 'Numéro à corriger', exact: true }).click()
+    const formulaire = page.getByTestId('panneau-numero')
+    await expect(formulaire).toBeInViewport({ ratio: 1 })
+    expect((await ciblesFautives(page, '[data-testid="panneau-numero"]')).fautes).toEqual([])
+    expect(await debord(page), 'défilement de côté').toBeLessThanOrEqual(0)
+    await formulaire.getByRole('button', { name: 'Signaler ce numéro' }).click()
+    await expect(formulaire).toHaveCount(0)
+    await expect(ligne.getByRole('link', { name: 'Corriger le numéro' })).toBeVisible()
+    expect(ecritures.filter((e) => /signaux|relance-etapes|leads/.test(e))).toEqual(['POST /api/django/crm/signaux-suivi/'])
+  })
+})
