@@ -51,7 +51,7 @@ TP-02, champs « Jalon » : aucun ne dépasse à 390, 360 et 320 px sur cette br
 
 **Vu hors lot** : un message de niveau de relance qui contient `{lien}` le perd en silence (`facturation/recouvrement.py`) ; `send_pre_echeance_email` peut envoyer un lien vide ; `ShareLink.for_facture` réutilise un lien révoqué.
 
-**Lancé** : serveur `parametres`, `notifications` et textes d'e-mail, base neuve, 1 932 tests, 4 rouges déjà connus (3 `ntadm41`, 1 `makemigrations` notifications). Écrans Paramètres et API : 937 verts. Vraie application : menu, enregistrement et équipes, à 1440 et 390 px, en Directeur. Essais e2e adaptés mais non lancés.
+**Lancé** : serveur `parametres`, `notifications` et textes d'e-mail, base neuve, 1 932 tests, 4 rouges déjà connus (3 `ntadm41`, 1 `makemigrations` notifications). Écrans Paramètres et API : 937 verts. Tous les écrans : 20 369 verts sur 20 383 ; les 14 rouges venaient de tests déjà corrigés sur `l5-pp/pr3-lots`, verts après sa reprise ici (1 580 tests des dossiers touchés). Cette reprise apporte un cinquième rouge serveur, à Notifications : `TypesTachesTests.test_quatre_types_en_fin_d_enum`, un type ayant été ajouté en fin de liste. Vraie application : menu, enregistrement et équipes, à 1440 et 390 px, en Directeur. Essais e2e adaptés mais non lancés.
 
 **Gardes rouges hors de nos fichiers** : Notifications (`HeuresNotification` : clé `company`, suppression en cascade, `envois.py::relayer` sans filtre de société active), Documents (`LierDialog.jsx` lit la page 1, deux blocs recopiés, 11 dettes périmées dans `palier_seul_dette.txt`), Portail (`invitation_verifier.json`). À l'assemblage : carte de l'assistant, empreinte CODEMAP, fichiers de test neufs à citer.
 
