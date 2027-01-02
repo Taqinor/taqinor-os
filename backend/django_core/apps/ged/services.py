@@ -5109,37 +5109,36 @@ def creer_demande_document(*, folder, company, libelle, created_by=None,
         echeance=echeance, created_by=created_by)
 
 
-def relancer_demande_document(demande, *, now=None):
-    """XGED8 — Relance une demande encore en attente (best-effort, notifie
-    l'utilisateur interne si connu ; incrémente le compteur de relances)."""
-    from django.utils import timezone as _tz
+def relance_possible(demande):
+    """XGED8 — Un compte de la société (ADOC1), qui peut se connecter, peut être prévenu."""
+    from authentication.selectors import peut_se_connecter
     from .models import DEMANDE_DOC_EN_ATTENTE
-    if demande.statut != DEMANDE_DOC_EN_ATTENTE:
-        return demande
-    # ADOC1 — jamais de notification vers un utilisateur d'une autre société.
-    if (demande.utilisateur_id
-            and demande.utilisateur.company_id == demande.company_id):
-        from .avis import prevenir
-        prevenir(
-            demande.utilisateur, 'approval_reminder', f'Pièce manquante : {demande.libelle}',
-            dossier=demande.folder, objet=demande.libelle, company=demande.company,
-            phrase=f'À déposer dans le dossier « {demande.folder.nom} ».')
-    demande.nombre_relances = F('nombre_relances') + 1  # ENF28 : incrément atomique
-    demande.derniere_relance_le = now or _tz.now()
-    demande.save(update_fields=['nombre_relances', 'derniere_relance_le', 'updated_at'])
-    demande.refresh_from_db(fields=['nombre_relances'])
+    return bool(demande.statut == DEMANDE_DOC_EN_ATTENTE and demande.utilisateur_id
+                and demande.utilisateur.company_id == demande.company_id
+                and peut_se_connecter(demande.utilisateur))
+
+
+def relancer_demande_document(demande, *, now=None):
+    """XGED8 — Relance une demande en attente ; comptée seulement si quelqu'un a été prévenu."""
+    from django.utils import timezone as _tz
+    from .avis import prevenir
+    demande.prevenu = relance_possible(demande) and prevenir(
+        demande.utilisateur, 'approval_reminder', f'Pièce manquante : {demande.libelle}',
+        dossier=demande.folder, objet=demande.libelle, company=demande.company,
+        phrase=f'À déposer dans le dossier « {demande.folder.nom} ».') is not None
+    if demande.prevenu:
+        demande.nombre_relances = F('nombre_relances') + 1  # ENF28 : incrément atomique
+        demande.derniere_relance_le = now or _tz.now()
+        demande.save(update_fields=['nombre_relances', 'derniere_relance_le', 'updated_at'])
+        demande.refresh_from_db(fields=['nombre_relances'])
     return demande
 
 
 def relancer_demandes_document_dues(company, *, now=None):
-    """XGED8 — Relance toutes les demandes en attente d'une société (à planifier
-    en tâche périodique). Renvoie la liste des demandes relancées."""
-    from django.utils import timezone as _tz
+    """XGED8 — Relance les demandes en attente d'une société ; rend les seules relancées."""
     from .models import DEMANDE_DOC_EN_ATTENTE, DemandeDocument
-    now = now or _tz.now()
-    demandes = DemandeDocument.objects.filter(
-        company=company, statut=DEMANDE_DOC_EN_ATTENTE)
-    return [relancer_demande_document(d, now=now) for d in demandes]
+    demandes = DemandeDocument.objects.filter(company=company, statut=DEMANDE_DOC_EN_ATTENTE)
+    return [d for d in demandes if relancer_demande_document(d, now=now).prevenu]
 
 
 def checklist_dossier(folder):
@@ -6095,8 +6094,8 @@ def creer_demande_disposition(
     retenus = [pk for pk in valides if pk not in exclus_hold]
     if not retenus:
         raise ValueError(
-            "Aucun document éligible : tous exclus (introuvables ou sous "
-            "legal hold actif).")
+            "Aucun document éligible : tous exclus (introuvables ou "
+            "bloqués contre la suppression).")
     return DemandeDisposition.objects.create(
         company=company, libelle=libelle, action=action,
         documents=retenus, demandeur=user)
