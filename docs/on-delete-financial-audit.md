@@ -539,9 +539,9 @@ Généré par `python scripts/check_on_delete.py --financial`. Ce tableau recens
 | `backend/django_core/apps/ventes/models_regulatory.py::Regularisation8221.company` | backend/django_core/apps/ventes/models_regulatory.py:388 | authentication.Company | CASCADE |
 | `backend/django_core/apps/ventes/models_regulatory.py::Regularisation8221.devis` | backend/django_core/apps/ventes/models_regulatory.py:391 | ventes.Devis | SET_NULL |
 | `backend/django_core/authentication/models.py::CustomUser.company` | backend/django_core/authentication/models.py:218 | Company | SET_NULL |
-| `backend/django_core/authentication/models.py::AppartenanceSociete.company` | backend/django_core/authentication/models.py:726 | Company | CASCADE |
-| `backend/django_core/authentication/models.py::UserSession.company` | backend/django_core/authentication/models.py:752 | Company | CASCADE |
-| `backend/django_core/authentication/models.py::LienMotDePasse.company` | backend/django_core/authentication/models.py:809 | Company | CASCADE |
+| `backend/django_core/authentication/models.py::AppartenanceSociete.company` | backend/django_core/authentication/models.py:728 | Company | CASCADE |
+| `backend/django_core/authentication/models.py::UserSession.company` | backend/django_core/authentication/models.py:754 | Company | CASCADE |
+| `backend/django_core/authentication/models.py::LienMotDePasse.company` | backend/django_core/authentication/models.py:811 | Company | CASCADE |
 | `backend/django_core/core/models.py::TenantModel.company` | backend/django_core/core/models.py:79 | authentication.Company | CASCADE |
 | `backend/django_core/core/models.py::DeletionRecord.company` | backend/django_core/core/models.py:252 | authentication.Company | CASCADE |
 | `backend/django_core/core/models.py::AnomalyFlag.company` | backend/django_core/core/models.py:331 | authentication.Company | CASCADE |
