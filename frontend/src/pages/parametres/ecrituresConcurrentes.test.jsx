@@ -20,7 +20,7 @@ const MESSAGE = {
 }
 const ouvrir = async () => {
   rendreParametresAvecRouteur('/parametres?onglet=messages')
-  return screen.findByLabelText('Niveau 1')
+  return screen.findByDisplayValue('Rappel')
 }
 const niveauxServis = (liste) => ventesApi.getNiveauxRelance.mockResolvedValue({ data: liste })
 const enregistrerNiveaux = () => fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les niveaux' }))
@@ -38,7 +38,7 @@ describe('Deux personnes sur le même réglage', () => {
   it('n’envoie que le champ changé : le reste n’est pas remis à l’ancienne valeur', async () => {
     await ouvrir()
     niveauxServis([{ ...NIVEAUX[0], delai_jours: 10 }, NIVEAUX[1]])
-    fireEvent.change(screen.getByLabelText('Niveau 2'), { target: { value: 'Relance B' } })
+    fireEvent.change(screen.getAllByLabelText('Nom').at(-1), { target: { value: 'Relance B' } })
     enregistrerNiveaux()
     await waitFor(() => expect(ventesApi.saveNiveauRelance).toHaveBeenCalledTimes(1))
     expect(ventesApi.saveNiveauRelance).toHaveBeenCalledWith(5, { nom: 'Relance B' })

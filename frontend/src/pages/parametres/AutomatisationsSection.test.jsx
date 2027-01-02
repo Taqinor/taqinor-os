@@ -3,7 +3,7 @@ import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { CONVERSION_STAGE } from '../../features/crm/stages'
-import { CHAMPS_MODIFIABLES, actionsProposees, ficheVisee } from './reglesAutomatisation'
+import { CHAMPS_MODIFIABLES, actionsProposees, ficheVisee, versionsUtiles } from './reglesAutomatisation'
 
 /* XPLT18 — "Générer une règle (IA)" : propose→confirme. La proposition
    appelle POST /api/django/agent/actions/automation-draft/ (via
@@ -284,6 +284,31 @@ describe('AutomatisationsSection — modifier, essayer, revenir en arrière', ()
     expect(saveRule.mock.calls.at(-1)[0]).toBe(5)
     expect(saveRule.mock.calls.at(-1)[1]).toMatchObject({ nom: 'Relance', action_config: { body: 'Appeler' } })
     expect(saveRule.mock.calls.at(-1)[1]).not.toHaveProperty('ordre')
+  })
+
+  it('la carte et l’approbation en attente disent le champ, la valeur ou la personne', async () => {
+    const regle = (id, nom, action_type, action_config) => ({ ...REGLE, id, nom, action_type, action_config })
+    getRules.mockResolvedValue({ data: { results: [
+      regle(5, 'Urgent', 'set_field', { field: 'priorite', value: 'haute' }),
+      regle(6, 'Confier', 'assign_record', { user_id: 7 }),
+    ] } })
+    getApprovals.mockResolvedValueOnce({ data: { results: [
+      { id: 1, rule: 5, rule_nom: 'Urgent', target_model: 'crm.lead', target_id: 5 }] } })
+    getRuns.mockResolvedValueOnce({ data: { results: [
+      { id: 1, rule: null, rule_nom: null, status: 'success', status_display: 'Réussi', message: 'Champ « priorite » mis à jour.' }] } })
+    render(<AutomatisationsSection />)
+    expect(await screen.findByText('À Sami Idrissi')).toBeInTheDocument()
+    expect(screen.getByText('Priorité : Haute')).toBeInTheDocument()
+    expect(screen.getByText('Mettre à jour un champ, Priorité : Haute')).toBeInTheDocument()
+    expect(screen.getByText('Règle supprimée')).toBeInTheDocument()
+    expect(screen.getByText('Champ « Priorité » mis à jour.')).toBeInTheDocument()
+  })
+
+  it('une version identique à la suivante ne se montre pas', () => {
+    const etat = { nom: 'A', enabled: true, action_config: { body: 'x' }, approval_threshold: null }
+    const v = (id, snapshot) => ({ id, version: id, snapshot })
+    expect(versionsUtiles([v(3, etat), v(2, { ...etat, nom: 'B' }), v(1, { ...etat, nom: 'B' })], etat)
+      .map((x) => x.id)).toEqual([2])
   })
 
   it('une règle modifiée puis quittée demande d’abord, et garde la saisie si on continue', async () => {

@@ -327,7 +327,7 @@ def simuler_regle(rule, instance, company, *, context=None, user=None,
                               if meta is not None else ''),
                 target_id=getattr(instance, 'pk', None),
                 status=AutomationRun.Status.SIMULATION,
-                message=f'Simulation : {len(effets)} effet(s) prévu(s).')
+                message='Simulation : rien n’a été fait.')
         except Exception:  # pragma: no cover - journalisation défensive
             logger.warning('simulation: journalisation impossible',
                            exc_info=True)

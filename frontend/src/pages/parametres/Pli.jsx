@@ -12,15 +12,15 @@ export default function Pli({
   const ref = useRef(null)
   useEffect(() => { if (ouvre) ref.current.open = true }, [ouvre, signal])
   return (
-    <details ref={ref} className={['group', className].filter(Boolean).join(' ')}>
+    <details ref={ref} className={['group/pli', className].filter(Boolean).join(' ')}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open/pli:rotate-90" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <Titre {...ancrage}
                  className="rounded-sm text-sm font-semibold tracking-tight text-foreground focus:outline-2 focus:outline-offset-4 focus:outline-ring">
             {titre}
           </Titre>
-          <span data-testid="pli-valeurs" className="block break-words text-[11.5px] text-muted-foreground group-open:hidden">
+          <span data-testid="pli-valeurs" className="block break-words text-[11.5px] text-muted-foreground group-open/pli:hidden">
             {valeurs || 'Rien de réglé'}
           </span>
         </span>

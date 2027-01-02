@@ -1,7 +1,7 @@
 // Onglet « Messages & relances » de la page Paramètres (niveaux de relance,
 // modèles WhatsApp FR/Darija). Restylé sur le système de design (@/ui) ;
 // champs, libellés et comportement identiques.
-import { useContext } from 'react'
+import { useContext, useState } from 'react'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { AlertCircle, Check, ChevronRight, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { Card, CardContent, Input, Textarea, Button, IconButton } from '../../ui'
@@ -9,6 +9,7 @@ import { SectionTitle, Field } from './peComponents'
 import { ErreursChamps } from './valeursAvant'
 import EchecLecture from './EchecLecture'
 import { garderLeSens } from './sensLecture'
+import Pli from './Pli'
 import { PhrasePortee } from './SectionEnregistrement'
 
 // L774 — valeurs d'exemple pour l'aperçu rendu d'un modèle WhatsApp.
@@ -60,6 +61,22 @@ function AlerteAccolade({ texte, champ }) {
 const estModifie = (m) => Boolean((m.corps_fr && m.corps_fr !== m.default_fr)
   || (m.corps_darija && m.corps_darija !== m.default_darija))
 
+// Près de soixante-dix messages : rangés par moment, d'après le début de leur nom.
+const MOMENTS = [
+  ['Devis, factures et service', /^(?!.* — )|^Devis/],
+  ['Premier message', /^Identité/],
+  ['Relances avant le devis', /^(Relance|Réponse|Après l'appel|Segment|Passation)/],
+  ['Visite', /^(Visite|Après visite|Pompage)/],
+  ['Après le devis', /^Après devis/],
+  ['Anciens contacts', /^(Réveil|Réactivation)/],
+  ['Après la signature', /^Après signature/],
+  ['Autres messages', /^/],
+]
+// Ceux dont le nom ne dit pas le moment.
+const MOMENT_DE = { annonce_appel_reda: 'Après le devis', offre_reda: 'Après le devis', resume_associe: 'Après le devis' }
+const momentDe = (m) => MOMENT_DE[m.cle] ?? MOMENTS.find(([, debut]) => debut.test(m.label))[0]
+const compte = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
+
 export default function MessagesSection({
   profile,
   niveaux, niveauxModifies = false, setNiveau, saveNiveaux, niveauxSaved, niveauxError, addNiveau, delNiveau, seedNiveaux,
@@ -67,6 +84,11 @@ export default function MessagesSection({
   echecs = {}, relire = {},
 }) {
   const peutModifier = useCanModifierParametres() // TP-42
+  const refus = useContext(ErreursChamps) ?? {}
+  const refuse = (debut) => Object.keys(refus).some((c) => c.startsWith(debut) && refus[c])
+  const [ajoute, setAjoute] = useState(false)
+  const moments = MOMENTS.map(([titre]) => [titre, messages.filter((m) => momentDe(m) === titre)])
+    .filter(([, liste]) => liste.length > 0)
   return (
     <>
       {/* Niveaux de relance */}
@@ -85,10 +107,13 @@ export default function MessagesSection({
             passe avant le modèle « Rappel de paiement » de l&apos;onglet E-mails.
           </p>
           <EchecLecture erreur={echecs.niveaux} onRetry={relire.niveaux} />
-          {niveaux.map(n => (
-            <div key={n.id} role="group" aria-label={n.nom} className="mb-3 rounded-lg border border-border p-3">
+          {niveaux.map((n, i) => (
+            <div key={n.id} role="group" aria-label={n.nom} className="mb-2 rounded-lg border border-border px-3">
+              <Pli niveau="h4" ancrage={{}} titre={`Niveau ${n.ordre} : ${n.nom || 'sans nom'}`}
+                   valeurs={`${compte(Number(n.delai_jours) || 0, 'jour')} de retard, ${n.message ? 'message rempli' : 'sans message'}`}
+                   ouvre={refuse(`niveau-${n.id}-`) || (ajoute && i === niveaux.length - 1)} signal={refus}>
               <div className="pe-grid-relance mb-2">
-                <Field label={`Niveau ${n.ordre}`} htmlFor={`pe-niv-nom-${n.id}`} champ={`niveau-${n.id}-nom`}>
+                <Field label="Nom" htmlFor={`pe-niv-nom-${n.id}`} champ={`niveau-${n.id}-nom`}>
                   <Input id={`pe-niv-nom-${n.id}`} value={n.nom}
                          onChange={e => setNiveau(n.id, 'nom', e.target.value)} />
                 </Field>
@@ -112,6 +137,7 @@ export default function MessagesSection({
                   <Trash2 className="size-3.5" aria-hidden="true" />
                 </IconButton>
               </div>
+              </Pli>
             </div>
           ))}
           {/* L768 — carte vide : proposer la création des niveaux par défaut. */}
@@ -125,7 +151,7 @@ export default function MessagesSection({
           )}
           <div className="flex flex-wrap items-center gap-1.5">
             {/* L767 — ajout d'un niveau. */}
-            <Button type="button" size="sm" variant="outline" onClick={addNiveau}>
+            <Button type="button" size="sm" variant="outline" onClick={() => { setAjoute(true); addNiveau() }}>
               <Plus className="size-3.5" aria-hidden="true" /> Ajouter un niveau
             </Button>
             {peutModifier && (niveauxModifies || niveauxSaved) && (
@@ -153,21 +179,26 @@ export default function MessagesSection({
         <CardContent className="pt-4 sm:pt-5">
           <SectionTitle label="Messages WhatsApp" icon={<><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.38 8.38 0 0 1-4-1L3 21l1-5.5a8.38 8.38 0 0 1-1-4A8.5 8.5 0 0 1 12.5 3 8.5 8.5 0 0 1 21 11.5z"/></>}/>
           <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-            Modèles du message « Envoyer par WhatsApp » (devis, facture,
-            rappel). Variantes Français et Darija. Mots remplacés
-            automatiquement à l’envoi :
+            Les textes que votre équipe envoie par WhatsApp, rangés par moment.
+            En français et en darija. Mots remplacés à l’envoi :
             {' '}<code>{'{civilite}'}</code> <code>{'{nom}'}</code>{' '}
             <code>{'{reference}'}</code> <code>{'{lien}'}</code>{' '}
             <code>{'{n}'}</code>. Le lien envoyé est public, en lecture seule,
             expire après 30 jours et ne montre que le PDF client.
           </p>
           {peutModifier && <PhrasePortee section="messages" />}
-          {messages.map(m => (
+          {moments.map(([titre, liste]) => (
+          <Pli key={titre} niveau="h4" titre={titre} className="border-t border-border"
+               valeurs={[compte(liste.length, 'message'),
+                 liste.some(estModifie) && compte(liste.filter(estModifie).length, 'modifié')].filter(Boolean).join(', ')}
+               aEnregistrer={peutModifier && liste.some(messageModifie)}
+               ouvre={liste.some((m) => refuse(`message-${m.cle}-`))} signal={refus}>
+          {liste.map(m => (
             // Un message par ligne, ouvert d'un toucher : tous ouverts, la page
             // faisait plus de quarante écrans de téléphone.
-            <details key={m.cle} role="group" aria-label={m.label} className="group border-t border-border">
+            <details key={m.cle} role="group" aria-label={m.label} className="group/msg border-t border-border">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open/msg:rotate-90" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="text-sm font-medium text-foreground">{m.label}</span>
                   {estModifie(m) && (
@@ -178,7 +209,7 @@ export default function MessagesSection({
                   {peutModifier && messageModifie(m) && (
                     <span className="ml-1.5 text-[11.5px] font-medium text-destructive">À enregistrer</span>
                   )}
-                  <span dir="auto" className="block truncate text-[11.5px] text-muted-foreground group-open:hidden">
+                  <span dir="auto" className="block truncate text-[11.5px] text-muted-foreground group-open/msg:hidden">
                     {apercuDe(m, profile)}
                   </span>
                 </span>
@@ -236,6 +267,8 @@ export default function MessagesSection({
               </div>
               </div>
             </details>
+          ))}
+          </Pli>
           ))}
           <EchecLecture erreur={echecs.messages} onRetry={relire.messages} />
           {!echecs.messages && messages.length === 0 && (

@@ -17,9 +17,8 @@ export default function viserChamp(selecteur, delai = 5000) {
     const champ = document.querySelector(selecteur)
     if (!champ) return
     vise = champ
-    // Un champ rangé dans un bloc replié : le bloc s'ouvre d'abord.
-    const replie = champ.closest('details:not([open])')
-    if (replie) replie.open = true
+    // Un champ rangé dans des blocs repliés : ils s'ouvrent tous d'abord.
+    for (let replie; (replie = champ.closest('details:not([open])'));) replie.open = true
     montrer()
     champ.focus()
     // Lecture seule : un champ inerte ne prend pas le curseur, son bloc oui.

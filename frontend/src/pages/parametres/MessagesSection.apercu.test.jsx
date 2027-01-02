@@ -150,6 +150,24 @@ describe('un message par ligne', () => {
   })
 })
 
+describe('les messages rangés par moment', () => {
+  afterEach(cleanup)
+  it('un moment replié dit combien et ce qui est modifié ; un moment inconnu reste visible', () => {
+    const m = (cle, label, extra = {}) => ({ ...message(cle, { corps_fr: 'x', default_fr: 'x', ...extra }), label })
+    afficher(<MessagesSection niveaux={[]} messageModifie={(x) => x.cle === 'n'} messages={[
+      m('j1_pdf', 'Après devis — le PDF s’ouvre bien ? (J1)', { corps_fr: 'y' }),
+      m('j4', 'Après devis — chantier comparable (J4)'),
+      m('n', 'Nouveauté — sans rang connu'),
+      m('facture', 'Facture'),
+    ]} />)
+    const pli = (titre) => screen.getByRole('heading', { name: titre }).closest('details')
+    expect(pli('Après le devis').open).toBe(false)
+    expect(pli('Après le devis')).toHaveTextContent('2 messages, 1 modifié')
+    expect(pli('Autres messages').querySelector('summary')).toHaveTextContent('À enregistrer')
+    expect(pli('Devis, factures et service')).toHaveTextContent('Facture')
+  })
+})
+
 describe('D-PP-45 — la relance réglée à deux endroits', () => {
   afterEach(cleanup)
   it('dit près des niveaux que le niveau passe avant le modèle', () => {

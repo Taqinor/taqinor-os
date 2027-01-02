@@ -82,7 +82,7 @@ export function ficheVisee(declencheur, reglage) {
 }
 
 // « crm.lead » ne se montre jamais : les textes du serveur sont redits.
-export const enMots = (texte) => String(texte ?? '').replace(
+const enMotsFiches = (texte) => String(texte ?? '').replace(
   new RegExp(`\\b(${Object.keys(NOMS_FICHES).join('|').replaceAll('.', '\\.')})\\b`, 'g'),
   (cle) => NOMS_FICHES[cle])
 
@@ -108,6 +108,12 @@ export const CHAMPS_MODIFIABLES = {
     { cle: 'instructions', label: 'Instructions', long: true },
   ],
 }
+
+// « Champ « priorite » mis à jour. » : le nom du champ à l'écran.
+const NOMS_CHAMPS = Object.fromEntries(
+  Object.values(CHAMPS_MODIFIABLES).flat().map((c) => [c.cle, c.label]))
+export const enMots = (texte) => enMotsFiches(texte).replace(
+  /Champ « (\w+) »/g, (tout, cle) => (NOMS_CHAMPS[cle] ? `Champ « ${NOMS_CHAMPS[cle]} »` : tout))
 
 // Seules ces fiches ont une personne responsable (actions.py, champ_assignation).
 export const FICHES_ASSIGNABLES = ['crm.lead', 'installations.installation', 'sav.ticket']
@@ -158,3 +164,35 @@ export function conditionEnMots(rule) {
   const valeur = champ && rule.trigger_config?.[champ.cle]
   return valeur ? (champ.choix.find(([k]) => k === valeur)?.[1] ?? String(valeur)) : ''
 }
+
+/** Ce que l'action fera au juste : champ et valeur, personne, début du texte. */
+export function detailAction(rule, personnes = new Map()) {
+  const reglage = rule.action_config ?? {}
+  if (rule.action_type === 'set_field' && reglage.field) {
+    const champ = (CHAMPS_MODIFIABLES[ficheVisee(rule.trigger_type, rule.trigger_config)] ?? [])
+      .find((c) => c.cle === reglage.field)
+    const valeur = champ?.choix?.find(([k]) => String(k) === String(reglage.value))?.[1] ?? reglage.value
+    return `${champ?.label ?? 'Champ'} : ${valeur ?? 'vide'}`
+  }
+  if (rule.action_type === 'assign_record' && reglage.user_id) {
+    return `À ${personnes.get(String(reglage.user_id)) ?? 'la personne choisie'}`
+  }
+  const texte = [reglage.subject, reglage.body ?? reglage.description]
+    .filter((t) => typeof t === 'string' && t.trim()).join(' : ')
+  return texte && `« ${texte.length > 90 ? `${texte.slice(0, 90).trimEnd()}…` : texte} »`
+}
+
+const CE_QUI_COMPTE = ['nom', 'enabled', 'trigger_type', 'trigger_config', 'action_type',
+  'action_config', 'requires_approval', 'approval_threshold']
+const empreinte = (etat) => JSON.stringify(CE_QUI_COMPTE.map((c) => {
+  const v = etat?.[c]
+  if (c === 'approval_threshold') return vide(v) ? null : Number(v)
+  return v && typeof v === 'object' ? Object.entries(v).sort(([a], [b]) => a.localeCompare(b)) : (v ?? null)
+}))
+/** Un enregistrement sans rien changer laisse une version identique : on ne la montre pas.
+    `versions` : la plus récente d'abord. */
+export const versionsUtiles = (versions, regle) => versions.filter((v, i) => {
+  const suivant = i === 0 ? regle : versions[i - 1].snapshot
+  return empreinte(v.snapshot) !== empreinte(suivant)
+    || JSON.stringify(v.snapshot?.steps ?? []) !== JSON.stringify((i === 0 ? v.snapshot : suivant)?.steps ?? [])
+})

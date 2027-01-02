@@ -10,10 +10,11 @@
 // Section autonome : charge ses propres données et s'enregistre seule (sans le
 // bouton « Enregistrer » global). Texte en français ; clés techniques en anglais.
 // Le formulaire, l'essai et l'historique d'une règle ont leur fichier.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus, Trash2, RefreshCw, Wand2, Sparkles } from 'lucide-react'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import automationApi from '../../api/automationApi'
+import crmApi from '../../api/crmApi'
 import useBrouillonGarde from './useBrouillonGarde'
 import useRefusCreation from './useRefusCreation'
 import useEchecsLecture from './useEchecsLecture'
@@ -29,10 +30,11 @@ import { PhraseLectureSeule } from './SectionEnregistrement'
 import { SectionTitle, CarteSection, ErreurChamp } from './peComponents'
 import ConfigAutomatisation from './ConfigAutomatisation'
 import FormulaireRegle from './FormulaireRegle'
+import Pli from './Pli'
 import EssaiRegle from './EssaiRegle'
 import HistoriqueRegle from './HistoriqueRegle'
 import {
-  TRIGGERS, NOMS_FICHES, actionsProposees, conditionEnMots, enMots, ficheVisee, lire,
+  TRIGGERS, NOMS_FICHES, actionsProposees, conditionEnMots, detailAction, enMots, ficheVisee, lire,
   libelleAction, libelleDeclencheur, manquesDeLAction,
 } from './reglesAutomatisation'
 import { BoutonSupprimerLigne } from './EtatsSection'
@@ -113,7 +115,7 @@ function IncomingWebhookPanel({ rules }) {
         </p>
 
         {webhookRules.length === 0 ? (
-          <EmptyState title="Aucune règle « Webhook entrant »"
+          <EmptyState title="Aucune règle « Webhook entrant »"
             description="Créez d'abord une règle dont le déclencheur est « Webhook entrant »." className="py-6" />
         ) : sansAdresse.length > 0 && !echecs.hooks && (
           <ErreursChamps.Provider value={refus.refus}>
@@ -148,9 +150,9 @@ function IncomingWebhookPanel({ rules }) {
         <EchecLecture erreur={echecs.hooks} onRetry={load} />
         <div className="flex flex-col gap-2">
           {hooks.map((h) => (
-            <div key={h.id} role="group" aria-label={h.rule_nom ?? `Règle #${h.rule}`} className="rounded-lg border border-border p-3 text-xs">
+            <div key={h.id} role="group" aria-label={h.rule_nom ?? 'Règle supprimée'} className="rounded-lg border border-border p-3 text-xs">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-medium">{h.rule_nom ?? `Règle #${h.rule}`}</span>
+                <span className="font-medium">{h.rule_nom ?? 'Règle supprimée'}</span>
                 <Badge tone={h.enabled ? 'success' : 'neutral'}>
                   {h.enabled ? 'Actif' : 'Inactif'}
                 </Badge>
@@ -205,15 +207,19 @@ export default function AutomatisationsSection() {
   const [enModification, setEnModification] = useState(null)
   const [volet, setVolet] = useState(null)
   // Saisie pas enregistrée : règle en modification, règle à ajouter.
-  const modifSaisie = useRef(false)
-  const ajoutSaisi = useRef(false)
-  const noterModif = useCallback((v) => { modifSaisie.current = v }, [])
-  const noterAjout = useCallback((v) => { ajoutSaisi.current = v }, [])
-  const quitterSaisie = (saisie) => !saisie.current || confirm({
+  const [modifSaisie, setModifSaisie] = useState(false)
+  const [ajoutSaisi, setAjoutSaisi] = useState(false)
+  const quitterSaisie = (saisie) => !saisie || confirm({
     title: 'Abandonner votre saisie ?',
     description: 'La règle en cours n’est pas enregistrée.',
     confirmLabel: 'Abandonner', cancelLabel: 'Continuer la saisie',
   })
+  const [personnes, setPersonnes] = useState(() => new Map())
+  // Ce qu'une approbation en attente fera, dit avant le bouton.
+  const detailDe = (a) => {
+    const regle = rules.find((r) => r.id === a.rule)
+    return regle ? [libelleAction(regle), detailAction(regle, personnes)].filter(Boolean).join(', ') : ''
+  }
   const [echecs, suivre] = useEchecsLecture()
   const recalerAi = useBrouillonGarde(aiDraft, { depuisLeDepart: true })
   const refusAi = useRefusCreation()
@@ -231,6 +237,10 @@ export default function AutomatisationsSection() {
     // FG3 — charge les modèles au montage (best-effort).
     automationApi.getTemplates()
       .then((r) => setTemplates(Array.isArray(r.data) ? r.data : []))
+      .catch(() => {})
+    crmApi.getAssignableUsers()
+      .then((r) => setPersonnes(new Map((r.data ?? []).map((u) => [String(u.id),
+        [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username]))))
       .catch(() => {})
   }, [])
 
@@ -349,7 +359,7 @@ export default function AutomatisationsSection() {
               <div key={r.id} role="group" aria-label={r.nom} className="rounded-lg border border-border p-3">
                 {enModification === r.id ? (
                   <FormulaireRegle depart={r} onEnregistrer={(charge) => modifier(r, charge)}
-                    onAnnuler={() => setEnModification(null)} onSaisie={noterModif} />
+                    onAnnuler={() => setEnModification(null)} onSaisie={setModifSaisie} />
                 ) : (
                   <>
                     <div className="flex items-start gap-1.5">
@@ -372,6 +382,9 @@ export default function AutomatisationsSection() {
                         <Badge tone="warning">Approbation requise</Badge>
                       )}
                     </div>
+                    {detailAction(r, personnes) && (
+                      <p className="mt-1 break-words text-xs text-muted-foreground">{detailAction(r, personnes)}</p>
+                    )}
                     {admin && (
                       <div className="mt-2 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
                         <Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-0"
@@ -524,8 +537,11 @@ export default function AutomatisationsSection() {
           )}
 
           {admin && (
-            <FormulaireRegle key={modele.rang} depart={modele.depart} onEnregistrer={ajouter}
-              onSaisie={noterAjout} />
+            <Pli className="mt-2" titre="Ajouter une règle" ancrage={{}} valeurs="Quand ceci arrive, faire cela"
+              ouvre={rules.length === 0 || modele.rang > 0} signal={modele.rang} aEnregistrer={ajoutSaisi}>
+              <FormulaireRegle key={modele.rang} depart={modele.depart} onEnregistrer={ajouter}
+                onSaisie={setAjoutSaisi} />
+            </Pli>
           )}
           </>
           )}
@@ -546,6 +562,7 @@ export default function AutomatisationsSection() {
                 <div key={a.id} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2.5">
                   <span className="min-w-[10rem] flex-[1_1_10rem] text-sm">
                     {enMots(a.description || a.rule_nom || `Règle n° ${a.rule}`)}
+                    {detailDe(a) && <span className="block text-xs text-muted-foreground">{detailDe(a)}</span>}
                   </span>
                   {a.target_model && (
                     <Badge tone="info">{NOMS_FICHES[a.target_model] ?? 'Fiche'} n° {a.target_id}</Badge>
@@ -584,7 +601,7 @@ export default function AutomatisationsSection() {
               {runs.map((run) => (
                 <div key={run.id} className="flex flex-wrap items-center gap-1.5 text-xs">
                   <Badge tone={RUN_TONE[run.status] ?? 'neutral'}>{run.status_display}</Badge>
-                  <span className="font-medium">{run.rule_nom ?? `Règle #${run.rule}`}</span>
+                  <span className="font-medium">{run.rule_nom ?? 'Règle supprimée'}</span>
                   <span className="text-muted-foreground">{enMots(run.message)}</span>
                   <span className="ml-auto text-muted-foreground">
                     {run.timestamp ? formatDateTime(run.timestamp) : ''}
