@@ -796,6 +796,9 @@ export default function Aujourdhui() {
     try { garde() } catch { return }
     // R2-012 — le plafond se teste AVANT l'appel, depuis l'étoile comme depuis le menu ⋯ : la 4e ne part jamais
     if (suivant && !item.essentielle && (donnees?.essentiel?.length ?? 0) >= MAX_ESSENTIELLES) { refuserEssentielle(); return }
+    // R2-027 — l'étoile pleine suffit : plus de toast « Essentielle · Annuler » (retoucher l'étoile la retire) ; le lecteur
+    // d'écran l'entend, AU GESTE : dite à la réponse, elle effaçait l'annonce d'un geste plus récent (« Fait : … »)
+    annoncer(`${suivant ? 'Essentielle' : 'Plus essentielle'} : ${item.titre}`)
     try {
       // couture L7 — « 3 au plus » (409) n'est dit qu'une fois : par le toast du catch, pas aussi par le pont
       const envoi = fileEtoiles.current.then(() => client.marquerEssentiel({ tache_id: item.id, essentielle: suivant }, { erreurSousLeChamp: true }))
@@ -803,9 +806,6 @@ export default function Aujourdhui() {
       const { data } = await envoi
       poserProgression(data.progression)
       setDonnees((d) => rangerEssentielle(d, cleDe(item), suivant, data.tache?.lock_version).suite)
-      // R2-027 — l'étoile pleine suffit : plus de toast « Essentielle · Annuler » (retoucher l'étoile la retire) ;
-      // le lecteur d'écran l'entend toujours
-      annoncer(`${suivant ? 'Essentielle' : 'Plus essentielle'} : ${item.titre}`)
     } catch (err) {
       proposerAnnuler({ message: frenchError(err) }) // un refus se VOIT
     }

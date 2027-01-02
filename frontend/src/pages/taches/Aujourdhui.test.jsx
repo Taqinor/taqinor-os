@@ -698,6 +698,21 @@ describe('TCH76 — gestes optimistes', () => {
     await waitFor(() => expect(appels()).toHaveLength(2))
   })
 
+  it('une étoile à la réponse lente n\'efface pas l\'annonce d\'un geste plus récent', async () => {
+    servir(donnees())
+    let repondre
+    api.post.mockImplementation((url) => (url === '/taches/journee/essentiel/' ? new Promise((r) => { repondre = r }) : Promise.resolve({ data: {} })))
+    const { container } = monter()
+    await screen.findByText('Timbres')
+    const annonce = () => container.querySelector('.annonce').textContent
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Essentielle : Timbres' }))
+    await waitFor(() => expect(annonce()).toContain('Essentielle : Timbres'))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Marquer « Timbres » comme faite' }))
+    await waitFor(() => expect(annonce()).toContain('Fait : Timbres'))
+    await act(async () => { repondre({ data: { progression: null, tache: { lock_version: 2 } } }) })
+    expect(annonce()).toContain('Fait : Timbres')
+  })
+
   describe('R2-011 — cocher, Annuler et reporter n\'attendent PAS le serveur (réponse retenue 2 s)', () => {
     const CASE = 'Marquer « Timbres » comme faite'
     const ecrite = (gesteId, extra = {}) => {
