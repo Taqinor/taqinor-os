@@ -543,8 +543,10 @@ span.cs-action__forme::before { content: none; }
 
 .cs-faites { margin-top: 16px; border-top: 1px solid var(--filet); }
 .cs-faites__titre { display: flex; width: 100%; min-height: var(--cible); align-items: center; gap: 8px; text-align: left; font-size: var(--t-14); font-weight: 700; color: var(--texte-1); }
-.cs-faites__titre > svg { margin-left: auto; flex: none; }
-.cs-faites__titre[aria-expanded="true"] > svg { transform: rotate(180deg); }
+/* L5S-286 — comme la maquette : chevron après le compte, vers la droite tant que la section est fermée. */
+.cs-faites__titre > svg { flex: none; color: var(--texte-2); }
+.cs-faites__titre[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+.cs-coque[data-cadre='telephone'] .cs-faites__long { display: none; }
 .cs-faites__compte, .cs-faites__vide { font-size: var(--t-13); font-weight: 400; color: var(--texte-2); }
 .cs-faite { display: flex; min-height: 52px; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--filet); font-size: var(--t-13); line-height: 18px; color: var(--texte-2); }
 .cs-faite:first-child { border-top: 0; }

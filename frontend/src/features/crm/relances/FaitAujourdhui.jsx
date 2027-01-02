@@ -92,7 +92,9 @@ export default function FaitAujourdhui({ compte, lueA, onAnnuler }) {
         >
           <span>Fait aujourd&apos;hui</span>{' '}
           <span className="cs-faites__compte">
-            {formatNumber(compte)} {compte > 1 ? 'étapes faites' : 'étape faite'}
+            {formatNumber(compte)} {compte > 1 ? 'étapes' : 'étape'}
+            {/* L5S-286 — la mention de la maquette ; au téléphone, le compte seul. 24 h : la règle du serveur. */}
+            <span className="cs-faites__long"> {compte > 1 ? 'faites' : 'faite'}, annulables pendant 24&nbsp;h</span>
           </span>
           <ChevronDown className="size-4" aria-hidden="true" />
         </button>

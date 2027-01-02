@@ -1110,7 +1110,7 @@ describe('« Fait aujourd\'hui »', () => {
 
   it('repliée : le compte du serveur, aucune lecture de plus ; ouverte : heure, nom et étape', async () => {
     monter()
-    expect(await titre()).toHaveTextContent("Fait aujourd'hui 2 étapes faites")
+    expect(await titre()).toHaveTextContent("Fait aujourd'hui 2 étapes faites, annulables pendant 24 h")
     expect(await titre()).toHaveAttribute('aria-expanded', 'false')
     expect(lecturesFaites()).toBe(0)
     await ouvrir()
