@@ -6,7 +6,7 @@
 // commerciale traite sa journée dans « À faire aujourd'hui », le responsable lit ici, en
 // quelques secondes, ce qui a été fait, tardé ou oublié. Même bloc pour tous les
 // rôles : seule la portée serveur (`scope_queryset` via le lead) borne la lecture ;
-// une seule ligne d'aide (sous « Dossiers sans prochaine étape ») est réservée au
+// une seule ligne d'aide (sous « Fiches sans prochaine étape ») est réservée au
 // responsable / à l'admin, car la carte qu'elle vise ne s'affiche que pour eux.
 //
 // L5S-160 — la PIÈCE de la colonne : le titre, le verdict en une ligne, les grands
@@ -43,6 +43,9 @@ import {
 import {
   Exceptions, DetailParEtape, PremierContactEtResultats, CommentLire, Squelette, SqueletteDetail,
 } from '../../features/crm/relances/controle/DetailControle'
+import PageControle from '../../features/crm/relances/controle/PageControle'
+import PanneauControle from '../../features/crm/relances/controle/PanneauControle'
+import { usePublierPoints } from '../../features/crm/relances/controle/pointsControle'
 import { Frise } from '../../features/crm/relances/controle/ListesControle'
 import SigneEtat from '../../features/crm/relances/SigneEtat'
 import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
@@ -73,16 +76,20 @@ function donneesSegment(donnees) {
 
 /** `rafraichir` : un compteur que la page incrémente quand la file voisine vient d'écrire
  *  (une étape traitée, reportée, une cadence arrêtée…) — le bloc relit alors le serveur,
- *  sans changer ni la période ni le commercial choisis. */
-export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onResume } = {}) {
+ *  sans changer ni la période ni le commercial choisis. `pleine` (L5S-161) : le même
+ *  contrôle en page entière, avec ses listes et leurs gestes ; `depart` : les filtres de la pièce qui
+ *  l'a ouvert par-dessus la file, pour annoncer les mêmes nombres. `onEcrit` : un geste a écrit. */
+export default function ControleSuiviPanel({
+  rafraichir = 0, onCommerciaux, onResume, onEcrit, pleine = false, depart = null,
+} = {}) {
   const navigate = useNavigate()
   const repliee = useContext(PieceRepliee)
-  const [jours, setJours] = useState(PERIODE_DEFAUT)
+  const [jours, setJours] = useState(depart?.jours ?? PERIODE_DEFAUT)
   // `null` = toute l'équipe ; sinon l'identifiant du commercial servi par le
   // serveur (jamais un nom écrit dans le code).
-  const [ownerId, setOwnerId] = useState(null)
+  const [ownerId, setOwnerId] = useState(depart?.ownerId ?? null)
   // AGR543 — `null` = tous les segments (aucun paramètre envoyé).
-  const [segment, setSegment] = useState(null)
+  const [segment, setSegment] = useState(depart?.segment ?? null)
   const [tentative, setTentative] = useState(0)
   const [commerciaux, setCommerciaux] = useState([])
   const [resultat, setResultat] = useState({
@@ -139,6 +146,8 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
 
   const chargement = resultat.cle !== cle
   const { donnees, erreurs, panne } = resultat
+  // Ouvert par-dessus la file, c'est la pièce dessous qui tient le compte du rail.
+  usePublierPoints(donnees, !panne && !depart && ownerId === null && segment === null)
 
   // Le résumé d'une ligne du bloc replié (écran étroit) : le niveau et les retards SERVIS.
   const mot = MOTS_NIVEAU[donnees?.verdict?.niveau]
@@ -187,6 +196,44 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
     ? { etat: ETATS[niveau] ?? null, mot: MOTS_NIVEAU[niveau] ?? (niveau ? `Niveau « ${niveau} »` : 'Niveau inconnu') }
     : null
 
+  const etat = chargement && !donnees ? (
+    <Squelette />
+  ) : !chargement && panne && !donnees ? (
+    <div className="flex flex-wrap items-center gap-2" data-testid="controle-panne">
+      <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
+      <Button type="button" size="sm" variant="outline" onClick={() => setTentative((t) => t + 1)}>
+        Réessayer
+      </Button>
+    </div>
+  ) : donnees && !chargement && panne ? (
+    <div className="flex flex-wrap items-center gap-2" role="status" data-testid="controle-pas-a-jour">
+      <span className="text-sm text-muted-foreground">Pas à jour — le serveur n’a pas répondu.</span>
+      <Button type="button" size="sm" variant="outline" onClick={() => setTentative((t) => t + 1)}>
+        Réessayer
+      </Button>
+    </div>
+  ) : null
+
+  const selecteurs = (
+    <Selecteurs
+      jours={jours} onJours={changerPeriode}
+      ownerId={ownerId} onOwner={changerCommercial}
+      segment={segment} onSegment={changerSegment}
+      commerciaux={commerciaux} erreurs={chargement ? null : erreurs}
+    />
+  )
+  if (pleine) {
+    return (
+      <PageControle
+        donnees={donnees} commerciaux={commerciaux} ownerId={ownerId}
+        filtres={{ jours, owner: ownerId ?? undefined, segment: segment ?? undefined }}
+        version={`${tentative}|${rafraichir}`} rafraichir={`${tentative}|${rafraichir}`}
+        navigate={navigate} onEcrit={() => { setTentative((t) => t + 1); onEcrit?.() }}
+        selecteurs={selecteurs} etat={<>{etat}{!donnees && selecteurs}</>}
+      />
+    )
+  }
+
   return (
     <div className="cs-controle" data-testid="controle-suivi-panel">
       <div className="cs-carte__tete">
@@ -208,6 +255,9 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
         >
           {detailOuvert ? 'Masquer le détail' : 'Voir le détail'}
         </button>
+        <PanneauControle onEcrit={() => { setTentative((t) => t + 1); onEcrit?.() }}>
+          {(signaler) => <ControleSuiviPanel pleine depart={{ jours, ownerId, segment }} onEcrit={signaler} />}
+        </PanneauControle>
       </div>
       {(commercialActif || segmentServi) && (
         <div className="flex flex-wrap gap-2">
@@ -226,23 +276,7 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
 
       {/* Le chargement et la panne se disent dans la pièce, détail replié ou non :
           une panne n'est jamais « rien à signaler ». */}
-      {chargement && !donnees ? (
-        <Squelette />
-      ) : !chargement && panne && !donnees ? (
-        <div className="flex flex-wrap items-center gap-2" data-testid="controle-panne">
-          <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
-          <Button type="button" size="sm" variant="outline" onClick={() => setTentative((t) => t + 1)}>
-            Réessayer
-          </Button>
-        </div>
-      ) : donnees && !chargement && panne ? (
-        <div className="flex flex-wrap items-center gap-2" role="status" data-testid="controle-pas-a-jour">
-          <span className="text-sm text-muted-foreground">Pas à jour — le serveur n’a pas répondu.</span>
-          <Button type="button" size="sm" variant="outline" onClick={() => setTentative((t) => t + 1)}>
-            Réessayer
-          </Button>
-        </div>
-      ) : null}
+      {etat}
 
       {chiffres.length > 0 && (
         <ul
@@ -261,7 +295,7 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
       {detailOuvert && (
         <div id={idDetail} className="flex flex-col gap-4" data-testid="controle-detail-corps">
           <p className="text-sm text-muted-foreground">
-            Ce qui devait être fait l&apos;a-t-il été ? Les chiffres portent sur les dossiers que votre compte peut voir.
+            Ce qui devait être fait l&apos;a-t-il été ? Les chiffres portent sur les fiches que votre compte peut voir.
           </p>
           {donnees && (
             <div
@@ -271,12 +305,7 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
               <Bandeau donnees={donnees} />
             </div>
           )}
-          <Selecteurs
-            jours={jours} onJours={changerPeriode}
-            ownerId={ownerId} onOwner={changerCommercial}
-            segment={segment} onSegment={changerSegment}
-            commerciaux={commerciaux} erreurs={chargement ? null : erreurs}
-          />
+          {selecteurs}
           {donnees ? (
             <div
               className={cn('flex flex-col gap-4 transition-opacity', chargement && 'opacity-60')}

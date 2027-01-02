@@ -70,7 +70,7 @@ function ListeDuJour({
       className="mt-3 rounded-lg border border-border p-3" data-testid="controle-jour-liste"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold first-letter:uppercase">{jourLong(date)}</h4>
+        <h3 className="text-sm font-semibold first-letter:uppercase">{jourLong(date)}</h3>
         <Button type="button" size="sm" variant="ghost" onClick={onFermer}>Fermer</Button>
       </div>
       {chargement ? (
@@ -158,9 +158,9 @@ export function Frise({
 
   return (
     <section aria-labelledby={`${idListe}-titre`} data-testid="controle-frise">
-      <h4 id={`${idListe}-titre`} className="mb-1.5 text-sm font-semibold">
+      <h3 id={`${idListe}-titre`} className="mb-1.5 text-sm font-semibold">
         Jour par jour
-      </h4>
+      </h3>
       <ol
         className="grid grid-cols-7 gap-1 sm:grid-cols-[repeat(auto-fit,minmax(2.5rem,1fr))]"
         onKeyDown={onKeyDown}
@@ -186,7 +186,7 @@ export function Frise({
                   'focus-ring flex w-full flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-center transition-colors',
                   estOuvert ? 'border-primary bg-muted' : 'border-border bg-card hover:bg-muted',
                   j.aujourdhui && 'ring-2 ring-primary/60',
-                  j.ouvre === false && 'opacity-50',
+                  j.ouvre === false && 'border-dashed',
                 )}
               >
                 <span aria-hidden="true" className="text-[10px] font-medium uppercase leading-none text-muted-foreground">

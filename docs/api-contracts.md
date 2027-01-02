@@ -110,6 +110,8 @@
     equipes:inconnu
 - frontend/src/api/crmApi.js :: getLeadJalonsDevis -> /api/django/crm/leads/<>/jalons-devis
     results:inconnu
+- frontend/src/api/crmApi.js :: getLeadLocataire -> /api/django/crm/leads/<>/locataire
+    locataire:inconnu, motif_perte:inconnu, propose:liste
 - frontend/src/api/crmApi.js :: getLeadPhotoToit -> /api/django/crm/leads/<>/photo-toit
     texture_calage:inconnu, url:inconnu, visite_id:inconnu
 - frontend/src/api/crmApi.js :: getLeadPointsContact -> /api/django/crm/leads/<>/points-contact
@@ -254,6 +256,8 @@
     accuracy_m:inconnu, client_ts:inconnu, detail:inconnu, filename:inconnu, horodatage_serveur:inconnu, id:inconnu, lat:inconnu, lng:inconnu, peut_supprimer:booleen, phase:inconnu, slot:inconnu, url:texte
 - frontend/src/api/installationsApi.js :: ajouterPhotoMuet -> /api/django/installations/interventions/<>/ajouter-photo
     accuracy_m:inconnu, client_ts:inconnu, detail:inconnu, filename:inconnu, horodatage_serveur:inconnu, id:inconnu, lat:inconnu, lng:inconnu, peut_supprimer:booleen, phase:inconnu, slot:inconnu, url:texte
+- frontend/src/api/installationsApi.js :: ajouterReserveChantier -> /api/django/installations/chantiers/<>/reserves
+    bloquante:inconnu, date_echeance:inconnu, description:texte, id:inconnu, levee_le:inconnu, origine:inconnu, responsable:texte, retrait:inconnu, statut:inconnu
 - frontend/src/api/installationsApi.js :: appliquerCoutStockDossier -> /api/django/installations/dossiers-import/<>/appliquer-cout-stock
     bon_commande_id:inconnu, detail:texte, lignes:inconnu, lignes_maj:inconnu
 - frontend/src/api/installationsApi.js :: besoinMateriel -> /api/django/installations/chantiers/<>/besoin-materiel
@@ -345,9 +349,11 @@
 - frontend/src/api/installationsApi.js :: getPresenceIntervention -> /api/django/installations/interventions/<>/presence
     derniere_position:inconnu, derniere_sortie:inconnu, duree_sur_site_min:inconnu, intervention:inconnu, nb_positions:inconnu, premiere_entree:inconnu, source_debut:inconnu
 - frontend/src/api/installationsApi.js :: getRecettePompage -> /api/django/installations/chantiers/<>/recette-pompage
-    detail:texte, installation:inconnu, record:inconnu
+    installation:inconnu, record:inconnu
 - frontend/src/api/installationsApi.js :: getRegimeSuggestion -> /api/django/installations/chantiers/regime-suggestion
     code:inconnu, label:inconnu, seuil_anre_kwc:inconnu, seuil_declaration_kwc:inconnu
+- frontend/src/api/installationsApi.js :: getReservesChantier -> /api/django/installations/chantiers/<>/reserves
+    [liste] bloquante:inconnu, date_echeance:inconnu, description:texte, id:inconnu, levee_le:inconnu, origine:inconnu, responsable:texte, retrait:inconnu, statut:inconnu
 - frontend/src/api/installationsApi.js :: getSerialsAttendus -> /api/django/installations/interventions/<>/serials-attendus
     complet:inconnu, installation:inconnu, intervention:inconnu, nb_attendus:inconnu, nb_releves:inconnu, produits:inconnu
 - frontend/src/api/installationsApi.js :: getSousTraitants -> /api/django/installations/sous-traitants
@@ -456,6 +462,8 @@
     groups:inconnu, query:inconnu
 - frontend/src/api/portailApi.js :: regenererJeton -> /api/django/portail/comptes-portail/<>/regenerer-jeton
     detail:texte, token_apercu:inconnu
+- frontend/src/api/portailApi.js :: releves -> /api/django/portail/mes-chantiers/<>/releves
+    detail:texte, equipements:inconnu, m3_jour_estime_devis:inconnu, omissions:inconnu, releves:inconnu
 - frontend/src/api/portailApi.js :: set -> /api/django/portail/ma-preference
     langue:inconnu, langues_disponibles:inconnu
 - frontend/src/api/publicapiApi.js :: getCatalogue -> /api/django/publicapi/catalogue
@@ -668,6 +676,8 @@
     created:inconnu, erreurs:inconnu
 - frontend/src/api/ventesApi.js :: annulerNoteDebit -> /api/django/ventes/notes-debit/<>/annuler
     avoir:inconnu, cree:inconnu, detail:inconnu, note_debit:inconnu
+- frontend/src/api/ventesApi.js :: apercuFacturerVente -> /api/django/ventes/devis/<>/facturer
+    acompte_propose:inconnu, brouillon_a_emettre:inconnu, plan:liste, prochaine:inconnu, vente:inconnu
 - frontend/src/api/ventesApi.js :: arrondiCaisseFacture -> /api/django/ventes/factures/<>/arrondi-caisse
     applicable:inconnu, ecart:texte, montant_arrondi:texte, montant_du:texte, pas:texte
 - frontend/src/api/ventesApi.js :: confirmerAvoirRevision -> /api/django/ventes/devis/<>/confirmer-avoir-revision
@@ -820,6 +830,12 @@
     accepte:inconnu, detail:inconnu, renvoyer_dans_s:inconnu
 - frontend/src/features/auth/motDePasseOublieApi.js :: etat -> /api/django/auth/mot-de-passe-oublie/lien
     etat:inconnu, identifiant:inconnu
+- frontend/src/features/crm/relances/suiviApi.js :: absences -> /api/django/crm/relance-etapes/absences
+    absences:inconnu
+- frontend/src/features/crm/relances/suiviApi.js :: declarerAbsence -> /api/django/crm/relance-etapes/absences
+    a_traiter:inconnu, absence:inconnu, erreurs:inconnu, etapes_reportees:inconnu
+- frontend/src/features/crm/relances/suiviApi.js :: depuisLaLecture -> /api/django/crm/relance-etapes
+    count:nombre, file:objet, results:inconnu
 - frontend/src/features/entites/entitesApi.js :: groupe -> /api/django/entites/entites/groupe
     disponible:booleen, effectif_note:texte, entites:inconnu, total:objet
 - frontend/src/features/entites/entitesApi.js :: historique -> /api/django/entites/entites/<>/historique
