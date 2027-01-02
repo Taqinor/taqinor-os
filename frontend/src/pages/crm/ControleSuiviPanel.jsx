@@ -65,7 +65,7 @@ const CHIFFRES = [
   {
     cle: 'taches_en_attente', lire: (bloc) => bloc?.decisions_attendues, testId: 'controle-chiffre-decisions',
     un: 'décision attendue', plusieurs: 'décisions attendues',
-    parmi: (bloc) => (bloc.total > 0 ? `parmi ${nombre(bloc.total)} ${pl(bloc.total, 'tâche', 'tâches')} en attente` : null),
+    parmi: (bloc) => (bloc.decisions_attendues > 0 && bloc.total > 0 ? `parmi ${nombre(bloc.total)} ${pl(bloc.total, 'tâche', 'tâches')} en attente` : null),
   },
 ]
 
