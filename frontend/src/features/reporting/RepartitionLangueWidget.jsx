@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { PieChart, Pie, Cell, Tooltip as RTooltip, ResponsiveContainer } from 'recharts'
 import coreApi from '../../api/coreApi'
 import { Button } from '../../ui'
+import { StateBlock } from '../../components/StateBlock'
 import { toast } from '../../ui/confirm'
 import { ChartEmpty, ChartTooltip, resolveColor } from '../../ui/charts'
 
@@ -22,6 +23,7 @@ export default function RepartitionLangueWidget({ dashboardId, layout, onLayoutC
   const present = widgets.some((w) => w?.type === TYPE_REPARTITION_LANGUE)
   const [resultat, setResultat] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [essai, setEssai] = useState(0)
 
   useEffect(() => {
     if (!present || !dashboardId) return undefined
@@ -30,11 +32,13 @@ export default function RepartitionLangueWidget({ dashboardId, layout, onLayoutC
       .then((r) => {
         if (!active) return
         const w = (r.data?.widgets || []).find((x) => x.type === TYPE_REPARTITION_LANGUE)
-        setResultat(w || null)
+        setResultat(w
+          ? { ...w, dashboardId }
+          : { erreur: 'Données indisponibles.', dashboardId })
       })
-      .catch(() => { if (active) setResultat({ erreur: 'Données indisponibles.' }) })
+      .catch(() => { if (active) setResultat({ erreur: 'Données indisponibles.', dashboardId }) })
     return () => { active = false }
-  }, [present, dashboardId])
+  }, [present, dashboardId, essai])
 
   const ajouter = async () => {
     const nextLayout = {
@@ -63,29 +67,39 @@ export default function RepartitionLangueWidget({ dashboardId, layout, onLayoutC
     )
   }
 
-  const data = (resultat?.rows || [])
+  // La réponse d'un autre tableau de bord ne compte pas : on recharge.
+  const lu = resultat?.dashboardId === dashboardId ? resultat : null
+  const data = (lu?.rows || [])
     .filter((r) => r.nombre > 0)
     .map((r) => ({ name: LIBELLES[r.langue] || r.langue, value: r.nombre, tone: TONS[r.langue] || 'muted' }))
 
   return (
     <div className="flex flex-col gap-2" data-testid="widget-repartition-langue">
-      <span className="text-sm font-semibold">{resultat?.titre || TITRE}</span>
-      {resultat?.erreur ? (
-        <span className="text-sm text-destructive">{resultat.erreur}</span>
+      <span className="text-sm font-semibold">{lu?.titre || TITRE}</span>
+      {!lu ? (
+        <StateBlock loading />
+      ) : lu.erreur ? (
+        <StateBlock
+          error={lu.erreur}
+          onRetry={() => { setResultat(null); setEssai((n) => n + 1) }}
+        />
       ) : data.length === 0 ? (
         <ChartEmpty title="Aucun client" />
       ) : (
         <>
+          {/* Dessin seul : la légende chiffrée suit. */}
+          <div aria-hidden="true">
           <ResponsiveContainer width="100%" height={180}>
-            <PieChart>
-              <Pie data={data} dataKey="value" nameKey="name" outerRadius={80} isAnimationActive={false}>
+            <PieChart accessibilityLayer={false}>
+              <Pie rootTabIndex={-1} data={data} dataKey="value" nameKey="name" outerRadius={80} isAnimationActive={false}>
                 {data.map((d) => <Cell key={d.name} fill={resolveColor(d.tone)} />)}
               </Pie>
               <RTooltip content={<ChartTooltip />} />
             </PieChart>
           </ResponsiveContainer>
+          </div>
           <div className="flex flex-wrap justify-center gap-3 text-xs text-muted-foreground">
-            {(resultat?.rows || []).map((r) => (
+            {(lu.rows || []).map((r) => (
               <span key={r.langue}>{`${LIBELLES[r.langue] || r.langue} : ${r.nombre}`}</span>
             ))}
           </div>

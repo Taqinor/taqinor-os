@@ -1,4 +1,5 @@
 """XPLT6 — alertes de seuil sur KPI agrégés (dédup + CRUD + isolation tenant)."""
+from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -118,7 +119,7 @@ class TestKpiAlerteCrud(KpiAlerteBase):
                 mock.patch('apps.notifications.services.notify') as notify:
             evaluate_kpi_alerte(alerte)
         corps = {appel.args[0].pk: appel.kwargs['body'] for appel in notify.call_args_list}
-        self.assertIn('98765.43', corps[self.user.pk])
+        self.assertIn('98765,43', corps[self.user.pk])
         self.assertIn('60', corps[self.user.pk])
         self.assertTrue(corps[tech.pk].endswith('— seuil franchi.'), corps[tech.pk])
         self.assertFalse(any(ch.isdigit() for ch in corps[tech.pk]), corps[tech.pk])
@@ -169,7 +170,7 @@ class TestKpiAlerteCrud(KpiAlerteBase):
             evaluate_kpi_alerte(alerte)
         corps = {appel.args[0].pk: appel.kwargs['body'] for appel in notify.call_args_list}
         self.assertTrue(corps[comptes['Commercial'].pk].endswith('— seuil franchi.'))
-        self.assertIn('98765.43', corps[comptes['Directeur'].pk])
+        self.assertIn('98765,43', corps[comptes['Directeur'].pk])
 
     def test_gated_to_responsable_or_admin(self):
         limited = User.objects.create_user(
@@ -404,3 +405,41 @@ class TestChampsStrictsFuzzR12(KpiAlerteBase):
         schema = chemins['/api/django/reporting/kpi-alertes/{id}/']['put'][
             'requestBody']['content']['application/json']['schema']
         self.assertIn('anyOf', schema['allOf'][1])
+
+
+class TestEncoursEchuDesLePremierJour(KpiAlerteBase):
+    """D4 — un retard compte dès le premier jour, sur les mêmes factures que
+    la balance âgée."""
+
+    def _facture(self, reference, echeance):
+        from apps.crm.models import Client
+        from apps.facturation.models import Facture, LigneFacture
+
+        client = Client.objects.get_or_create(
+            company=self.company, nom='Client D4')[0]
+        produit = Produit.objects.get_or_create(
+            company=self.company, sku='D4-KIT', defaults={
+                'nom': 'Kit D4', 'prix_vente': Decimal('1000'),
+                'quantite_stock': 0})[0]
+        facture = Facture.objects.create(
+            company=self.company, reference=reference, client=client,
+            statut=Facture.Statut.EMISE,
+            date_emission=timezone.localdate(), date_echeance=echeance)
+        LigneFacture.objects.create(
+            facture=facture, produit=produit, designation='Kit',
+            quantite=Decimal('1'), prix_unitaire=Decimal('1000'))
+        return facture
+
+    def test_retard_d_un_jour_compte_non_echu_exclu(self):
+        aujourd_hui = timezone.now().date()
+        en_retard = self._facture('FAC-D4-1', aujourd_hui - timedelta(days=1))
+        ancienne = self._facture('FAC-D4-2', aujourd_hui - timedelta(days=45))
+        self._facture('FAC-D4-3', aujourd_hui)
+        self._facture('FAC-D4-4', aujourd_hui + timedelta(days=30))
+        alerte = KpiAlerte.objects.create(
+            company=self.company, kpi=KpiAlerte.Kpi.ENCOURS_ECHU_TOTAL,
+            operateur=KpiAlerte.Operateur.SUP, seuil=Decimal('0'))
+        valeur, franchi, _ = evaluate_kpi_alerte(alerte)
+        self.assertEqual(valeur, en_retard.montant_du + ancienne.montant_du)
+        self.assertTrue(franchi)
+        self.assertIn('dès le premier jour', alerte.get_kpi_display())
