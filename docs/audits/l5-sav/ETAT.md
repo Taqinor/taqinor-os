@@ -14,14 +14,10 @@ campagne ; la 1823 a été fermée par le poste, qui la rouvre à son tour). **R
 | 2 | `5afefd5722` | Nouveaux écrans et routes | **Non : le poste le prouve d'abord à l'écran** |
 | 3 | la suite | Ce que les 22 réponses débloquent ; migration `0078` (champs facultatifs, rien de modifié ni supprimé) | **Non : même preuve à l'écran, le lot 2 d'abord** |
 
-Pour livrer le lot 1 seul : partir de `4130c8f3f8`. Avant la PR du lot 2, appliquer les correctifs ci-dessous.
+Pour livrer le lot 1 seul : partir de `4130c8f3f8`.
 
-### Correctifs à appliquer par le poste (fichiers hors du périmètre SAV)
-Dossier `a-appliquer/`, un jeu par lot. Appliqués dans cet ordre, ils passent tous (02/01/2027).
-1. `LOT1-asav115-adresse-notification.patch` : **avec le lot 1**. L'essai cherchait l'ancienne adresse morte des notifications.
-2. `LOT2-ez15-chemin-de-la-fiche.patch` : la fiche a changé de dossier ; sans lui, `frontend-static` est rouge.
-3. `LOT2-essais-navigateur.patch` (après celui du lot 1) : dix fichiers d'essais suivent les nouveaux écrans (sections repliées à ouvrir, « Affecter et
-   dater » au lieu d'un bouton par technicien, colonne « Garantie » à afficher, lien public mort, couverture décidée avant de facturer). Aucun contrôle retiré.
+### Correctifs hors du périmètre SAV : APPLIQUÉS par le poste (commit `d5caf7c50b`), ne pas les rejouer
+Adresse de notification (ASAV115), chemin de la fiche (EZ15), dix fichiers d'essais navigateur et leur aide, mémoire du SAV.
 
 ### Lot 1 : dix corrections (détail dans `tri.md`)
 Adresses de notifications, réclamation rouverte, fusion refusée avec la bonne référence, coût récupéré
@@ -69,13 +65,12 @@ caché sans le droit, champs enregistrés avant la clôture, chiffres du cockpit
 Relu dans la base. Téléphone, technicien, réseau coupé pendant la photo : l'écran la nomme, « Réessayer » n'envoie qu'elle.
 
 ### Tests joués ici le 02/01/2027, dans le conteneur (pas la CI GitHub)
-- Serveur, module SAV entier, code final : 1 457 essais, tous verts. Écrans : 588 et 43 verts. Gardes, schéma et lint verts.
-- Migration `0078` sur une base vide : appliquée, défaite, refaite ; rien d'oublié. Le reste des modules : en cours au
-  moment d'écrire, aucune erreur sur les 828 premières.
+- Serveur, module SAV entier, code final avec `main` du 02/01 : 1 457 essais, tous verts. Écrans : 588 et 43 verts. Gardes, schéma et lint verts.
+- Migration `0078` sur une base vide : appliquée, défaite, refaite ; rien d'oublié. Toutes les
+  migrations des autres modules sont passées aussi, aucune en attente.
 - Navigateur, passe entière (141 essais, code du 01/01) : 112 verts, 29 rouges, chacun expliqué. 6 : stockage du conteneur
   arrêté, verts depuis. 2 : essais réécrits, verts. 1 (AERR29) : ordre des essais, rouge aussi sur `main`. 20 rouges sur `main` aussi.
-- Navigateur, essais SAV et voisins rejoués sur le code final : 53, dont 48 verts (P114.3 lisait la mauvaise réponse, essai corrigé,
-  vert 4 fois sur 4). Restent 5 rouges, rouges aussi sur `main` : ACSV114, ACSV115, P114.10, P121.1, et P122.1, qui n'échoue
+- Navigateur, essais SAV et voisins rejoués sur le code final (`f12c4cb251`) : 53, dont 48 verts. Restent 5 rouges, rouges aussi sur `main` : ACSV114, ACSV115, P114.10, P121.1, et P122.1, qui n'échoue
   que les premiers jours de janvier (ses deux tickets tombent sur deux années ; avec deux dates de la même année, il passe).
 - Les 88 autres essais n'ont pas été rejoués sur le code final. CI GitHub : pas lancée, aucune PR ouverte.
 
@@ -83,7 +78,9 @@ Relu dans la base. Téléphone, technicien, réseau coupé pendant la photo : l'
 Lot 2 : 5 défauts, corrigés. Lot 3 : 17 constats, corrigés (la portée des contrats après la réponse de Reda). Deuxième critique : 3
 défauts, corrigés. Critique du poste : facture possible avec une ligne « à confirmer », corrigé. Troisième critique : 6
 défauts, corrigés (visite prévue ou annulée montrée comme faite, facture vide ou contraire au calcul, lieu corrigé parti
-trop tard) ; un 7e est aux Chantiers (ligne plus bas). Ces 6 derniers ont chacun un essai, mais pas de nouveau critique.
+trop tard) ; un 7e est aux Chantiers (ligne plus bas). Quatrième critique : 4 défauts ; 3 corrigés avec un
+essai chacun (facture sans aucune ligne, badge « Décidé » après la fin de la décision, assistant montrant le contrat d'une autre
+équipe), le 4e est à Reporting (plus bas). Ces 3 derniers n'ont pas eu de nouveau critique.
 
 ### Non vérifié
 - Sélecteur de date d'un vrai téléphone ; vrai volume (la démonstration a 10 tickets). Production non lue : tickets par mois et par canal, parts sans chantier et en retard.
@@ -124,7 +121,7 @@ Joués ici sur la base de démonstration (captures `captures/lot3-*`) : R à 144
 ### Ce qui attend le poste, dans l'ordre
 1. Lot 1 : rouvrir la PR à son tour, laisser la CI juger.
 2. Lot 2 : rejouer les trois gestes du tableau à 1440 et 375 sur l'ERP d'essai, regarder chaque écran à côté de sa
-   maquette (`maquettes/`), appliquer les correctifs, puis PR.
+   maquette (`maquettes/`), puis PR.
 3. Lot 3 : jouer les gestes ci-dessus, la migration `0078` sur une vraie base, puis PR.
 4. Déposer ces lignes dans le plan de leur propriétaire (les claims sont refusées à une session cloud, erreur 403) :
    - CRM : la recherche de client ne cherche que par nom et ICE ; ajouter le téléphone (06…, +212…, avec espaces).
@@ -136,6 +133,8 @@ Joués ici sur la base de démonstration (captures `captures/lot3-*`) : R à 144
    - Chantiers (`installations/selectors.py`, interventions ouvertes d'un ticket) : une intervention annulée compte comme
      ouverte et empêche de clôturer le ticket, même avec un motif.
    - Chantiers : un filtre `types=` au sélecteur des interventions (pose et dépannage le même jour).
+   - **Reporting, à faire en premier** : `insights.py::recurring_revenue` (`reporting/insights/recurring-revenue/`) montre à un
+     technicien TOUS les contrats de la société AVEC LES PRIX (prouvé, 200). Contraire à D8 ; défaut ancien, aussi sur `main`.
    - Reporting : `resolution_a_distance` n'est affiché nulle part ; la recherche globale (`search.py`, `_SANS_PORTEE`) et le
      calendrier montrent encore à un technicien le client de chaque contrat de la société : reprendre `regles_vues.contrats_lisibles`.
    - Public : la page `/e/:token` n'a pas la balise qui interdit l'indexation (l'en-tête du serveur l'a).
