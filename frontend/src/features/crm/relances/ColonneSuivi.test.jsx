@@ -388,6 +388,27 @@ describe('La pièce Contrôle en page entière', () => {
   const bouton = (zone, name) => within(zone).getByRole('button', { name })
   const listesLues = () => crmApi.getControleSuivi.mock.calls.map(([p]) => p).filter((p) => p.liste)
 
+  it('L5S-160 la ligne repliée : le signe du niveau et les points à voir ; une panne n’est jamais « rien à signaler »', async () => {
+    const { en_retard: retard, sans_prochaine_etape: sansSuite } = DONNEES.exceptions
+    const vide = { total: 0, lignes: [] }
+    const calme = { ...DONNEES.exceptions, en_retard: vide, sans_prochaine_etape: vide }
+    const reponse = (niveau, exceptions = DONNEES.exceptions) => ({ data: { ...DONNEES, verdict: { ...DONNEES.verdict, niveau }, exceptions } })
+    const dire = async (servie) => {
+      cleanup()
+      const onResume = vi.fn()
+      if (servie) crmApi.getControleSuivi.mockResolvedValue(servie)
+      else crmApi.getControleSuivi.mockRejectedValue(new Error('panne'))
+      render(<MemoryRouter><ControleSuiviPanel onResume={onResume} /></MemoryRouter>)
+      await waitFor(() => expect(onResume.mock.lastCall?.[0]).toBeTruthy())
+      return onResume.mock.lastCall[0]
+    }
+    const n = retard.total + sansSuite.total
+    expect(await dire(reponse('alerte'))).toEqual({ etat: 'regler', texte: `${n} ${n > 1 ? 'points' : 'point'} à voir` })
+    expect(await dire(reponse('ok', calme))).toEqual({ etat: 'ok', texte: 'rien à signaler' })
+    expect(await dire(reponse('attention', calme))).toEqual({ etat: 'surveiller', texte: 'à surveiller' })
+    expect(await dire(null)).toEqual({ etat: null, texte: 'indisponible, réessayer' })
+  })
+
   describe('Contrôle ouvert par-dessus la file', () => {
     const monterPiece = async (props) => {
       render(<MemoryRouter><RailCompte /><ControleSuiviPanel {...props} /></MemoryRouter>)

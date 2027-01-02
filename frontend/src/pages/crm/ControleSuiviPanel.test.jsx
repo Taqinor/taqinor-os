@@ -1445,26 +1445,6 @@ describe('ControleSuiviPanel — détail repliable (replié par défaut, mémori
     expect(screen.queryByTestId('controle-detail-corps')).not.toBeInTheDocument()
   })
 
-  it('L5S-160 la ligne repliée : le signe du niveau et les points à voir ; une panne n’est jamais « rien à signaler »', async () => {
-    const { en_retard: retard, sans_prochaine_etape: sansSuite } = CONTROLE.exceptions
-    const vide = { total: 0, lignes: [] }
-    const calme = { ...CONTROLE.exceptions, en_retard: vide, sans_prochaine_etape: vide }
-    const dire = async (reponse) => {
-      cleanup()
-      const onResume = vi.fn()
-      if (reponse) crmApi.getControleSuivi.mockResolvedValue(reponse)
-      else crmApi.getControleSuivi.mockRejectedValue(new Error('panne'))
-      render(<MemoryRouter><ControleSuiviPanel onResume={onResume} /></MemoryRouter>)
-      await waitFor(() => expect(onResume.mock.lastCall?.[0]).toBeTruthy())
-      return onResume.mock.lastCall[0]
-    }
-    const n = retard.total + sansSuite.total
-    expect(await dire(variante({ verdict: verdictAvec({ niveau: 'alerte' }) }))).toEqual({ etat: 'regler', texte: `${n} ${n > 1 ? 'points' : 'point'} à voir` })
-    expect(await dire(variante({ verdict: verdictAvec({ niveau: 'ok' }), exceptions: calme }))).toEqual({ etat: 'ok', texte: 'rien à signaler' })
-    expect(await dire(variante({ verdict: verdictAvec({ niveau: 'attention' }), exceptions: calme }))).toEqual({ etat: 'surveiller', texte: 'à surveiller' })
-    expect(await dire(null)).toEqual({ etat: null, texte: 'indisponible, réessayer' })
-  })
-
   it('L5S-160 troisième nombre : les décisions attendues, parmi les tâches en attente, jamais ajoutées au compte', async () => {
     const { taches_en_attente: taches, en_retard: retard, sans_prochaine_etape: sansSuite } = CONTROLE.exceptions
     const avec = (bloc) => variante({ exceptions: { ...CONTROLE.exceptions, taches_en_attente: { ...taches, ...bloc } } })
