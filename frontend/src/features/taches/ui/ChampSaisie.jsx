@@ -26,7 +26,8 @@ export const PRIORITES_PROJET = [['Haute', 3], ['Moyenne', 2], ['Basse', 1]]
 const TYPES_LUS = {
   jour: ['jours'], heure: ['heures', 'f'], moment: ['moments'], echeance: ['échéances', 'f'],
   quelque_jour: ['« un jour »'], projet: ['projets'], section: ['étapes', 'f'], priorite: ['priorités', 'f'],
-  etiquette: ['étiquettes', 'f'], duree: ['durées', 'f'], recurrence: ['répétitions', 'f'], rappel: ['rappels'],
+  etiquette: ['étiquettes', 'f'], duree: ['durées', 'f'], recurrence: ['répétitions', 'f'],
+  fin_serie: ['fins de répétition', 'f'], rappel: ['rappels'],
 }
 
 /** Phrase d'une alerte (textes.md §2.3) ; `alerte` = `{ code, ...variables }` ou le code seul. */

@@ -69,7 +69,7 @@ Règles transverses (chaque modèle) :
 | `CarteDuMoment` (ordre de priorité) | `retour` · `bilan_hier` · `garder` · `alleger` · `faire_bilan` · `rythme` · `pause` (sollicitation mise en pause) · `revelation` (le brouillon et l'astuce de geste sont posés par le navigateur, spec-7 r3 §4) | spec-7 r3 §4, A17-M1 |
 | `CodeSante` | `sans_prochaine_action` · `a_l_arret` · `echeance_menacee` · `neglige` · `tout_fait` | s4 §E-F |
 | `AlerteSaisie` | `deux_<type>` · `date_passee` · `heure_passee` · `plusieurs_projets` · `projet_archive` · `date_invalide` · `duree_hors_bornes` | s2, regles manque 12 |
-| `TypeJeton` (saisie) | `jour` · `heure` · `moment` · `echeance` · `quelque_jour` · `projet` · `section` · `priorite` · `etiquette` · `duree` · `recurrence` · `rappel` | s2 §3.1 |
+| `TypeJeton` (saisie) | `jour` · `heure` · `moment` · `echeance` · `quelque_jour` · `projet` · `section` · `priorite` · `etiquette` · `duree` · `recurrence` · `fin_serie` · `rappel` | s2 §3.1 |
 | `StatutRappel` / `SourceRappel` / `AncreRappel` | `en_attente` · `envoye` · `manque` · `annule` / `manuel` · `repetition` · `bloc` / `''` · `jour_prevu` · `echeance` | s3 §3.9 |
 | `UsageJeton` | `capture` (`tqc_`) · `flux` (`tqf_`) · `tuile` (`tqt_`) | socle §2.5 |
 | `TypeIncitation` canal `push` | `plan_matin` « Aujourd'hui » · `bilan_soir` · `revue_semaine` · `relance` « Message de {heure} » | C14, textes IT13 |

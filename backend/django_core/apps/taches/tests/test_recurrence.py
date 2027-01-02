@@ -2,7 +2,7 @@
 (unittest pur, sans base, sans horloge ; fériés injectés 18/11/2026 et 01/01/2027).
 """
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from apps.taches.moteur.recurrence import (
     RegleRecurrencePure as Regle, est_routine, libelle_regle,
@@ -242,6 +242,111 @@ class ComplementsTests(unittest.TestCase):
         for regle, attendu in cas:
             with self.subTest(attendu=attendu):
                 self.assertEqual(libelle_regle(regle), attendu)
+
+
+def jours_de(debut, combien=1200):
+    return [debut + timedelta(days=i) for i in range(combien)]
+
+
+def serie(regle, combien):
+    """Les `combien` premières dates, chacune faite le jour même."""
+    dates = [premiere_occurrence(regle, est_ouvre)]
+    while len(dates) < combien and dates[-1] is not None:
+        dates.append(suivante(regle, dates[-1], dates[-1]))
+    return [d for d in dates if d is not None]
+
+
+class ChaqueRegleContreLeCalendrierTests(unittest.TestCase):
+    """Chaque règle déroulée, contre une lecture INDÉPENDANTE du calendrier (jour par jour, sans le moteur)."""
+
+    DEBUT = date(2026, 11, 17)  # un mardi
+
+    def verifier(self, regle, tombe, combien=25):
+        attendues = [d for d in jours_de(regle.date_debut) if tombe(d)][:combien]
+        obtenues = serie(regle, combien)[:len(attendues)]
+        self.assertGreater(len(attendues), 5)
+        self.assertEqual(obtenues, attendues)
+
+    def test_chaque_jour_feries_compris(self):
+        self.verifier(Regle('quotidien', self.DEBUT), lambda d: True, 60)
+
+    def test_tous_les_n_jours(self):
+        for n in (2, 3, 10):
+            with self.subTest(n=n):
+                self.verifier(Regle('quotidien', self.DEBUT, intervalle=n),
+                              lambda d, n=n: (d - self.DEBUT).days % n == 0)
+
+    def test_chaque_jour_travaille_saute_week_ends_et_feries(self):
+        self.verifier(Regle('jours_ouvres', self.DEBUT), lambda d: d.weekday() < 5 and d not in FERIES, 60)
+
+    def test_des_jours_choisis_de_la_semaine(self):
+        for jours in ((LUN,), (LUN, JEU), (MAR, VEN, SAM), tuple(range(7))):
+            with self.subTest(jours=jours):
+                self.verifier(Regle('hebdo', self.DEBUT, jours_semaine=masque(*jours)),
+                              lambda d, jours=jours: d.weekday() in jours, 40)
+
+    def test_une_semaine_sur_deux_ou_trois_des_jours_choisis(self):
+        lundi = date(2026, 11, 16)
+        for n in (2, 3):
+            with self.subTest(n=n):
+                self.verifier(Regle('hebdo', self.DEBUT, intervalle=n, jours_semaine=masque(LUN, JEU)),
+                              lambda d, n=n: d.weekday() in (LUN, JEU) and (d - lundi).days // 7 % n == 0)
+
+    def test_chaque_mois_a_une_date(self):
+        for quantieme in (1, 15, 29, 30, 31):
+            with self.subTest(quantieme=quantieme):
+                self.verifier(
+                    Regle('mensuel', self.DEBUT, jour_du_mois=quantieme),
+                    lambda d, q=quantieme: d.day == q or (d.day < q and (d + timedelta(days=1)).day == 1))
+
+    def test_chaque_fin_de_mois(self):
+        self.verifier(Regle('mensuel', self.DEBUT, jour_du_mois=-1), lambda d: (d + timedelta(days=1)).day == 1)
+
+    def test_chaque_mois_a_un_jour_de_semaine(self):
+        for rang in (1, 2, 3, 4):
+            for jour in (LUN, VEN, DIM):
+                with self.subTest(rang=rang, jour=jour):
+                    self.verifier(Regle('mensuel', self.DEBUT, jours_semaine=masque(jour), rang_dans_mois=rang),
+                                  lambda d, r=rang, j=jour: d.weekday() == j and (d.day - 1) // 7 == r - 1)
+
+    def test_chaque_mois_le_dernier_jour_de_semaine(self):
+        for jour in range(7):
+            with self.subTest(jour=jour):
+                self.verifier(Regle('mensuel', self.DEBUT, jours_semaine=masque(jour), rang_dans_mois=-1),
+                              lambda d, j=jour: d.weekday() == j and (d + timedelta(days=7)).month != d.month)
+
+    def test_tous_les_trois_mois(self):
+        self.verifier(Regle('mensuel', self.DEBUT, intervalle=3, jour_du_mois=17),
+                      lambda d: d.day == 17 and d.month in (2, 5, 8, 11))
+
+    def test_chaque_annee(self):
+        self.assertEqual(serie(Regle('annuel', self.DEBUT), 4), [date(a, 11, 17) for a in range(2026, 2030)])
+
+    def test_un_ferie_ne_deplace_que_les_jours_travailles(self):
+        # mercredi 18/11/2026 est férié : « chaque mercredi » et « chaque mois le 18 » y tombent quand même
+        for regle in (Regle('hebdo', self.DEBUT, jours_semaine=masque(MER)),
+                      Regle('mensuel', self.DEBUT, jour_du_mois=18), Regle('quotidien', date(2026, 11, 18))):
+            with self.subTest(frequence=regle.frequence):
+                self.assertEqual(premiere_occurrence(regle, est_ouvre), date(2026, 11, 18))
+        self.assertEqual(premiere_occurrence(Regle('jours_ouvres', date(2026, 11, 18)), est_ouvre),
+                         date(2026, 11, 19))
+
+    def test_la_serie_s_arrete_a_sa_date_de_fin_comprise(self):
+        regles = {
+            'quotidien': Regle('quotidien', self.DEBUT, date_fin=date(2026, 11, 20)),
+            'jours_ouvres': Regle('jours_ouvres', self.DEBUT, date_fin=date(2026, 11, 20)),
+            'hebdo': Regle('hebdo', self.DEBUT, jours_semaine=masque(MAR, VEN), date_fin=date(2026, 11, 27)),
+            'mensuel': Regle('mensuel', self.DEBUT, jour_du_mois=17, date_fin=date(2027, 1, 17)),
+            'annuel': Regle('annuel', self.DEBUT, date_fin=date(2027, 11, 16)),
+        }
+        attendues = {
+            'quotidien': [date(2026, 11, j) for j in (17, 18, 19, 20)],
+            'jours_ouvres': [date(2026, 11, j) for j in (17, 19, 20)],
+            'hebdo': [date(2026, 11, j) for j in (17, 20, 24, 27)],
+            'mensuel': [date(2026, 11, 17), date(2026, 12, 17), date(2027, 1, 17)],
+            'annuel': [self.DEBUT],
+        }
+        self.assertEqual({nom: serie(r, 50) for nom, r in regles.items()}, attendues)
 
 
 if __name__ == '__main__':
