@@ -4,6 +4,7 @@
 // le partage s'arrête à la microtâche suivante, donc une relecture après une
 // écriture repart toujours du serveur.
 import crmApi from '../../../api/crmApi'
+import { prendreEtapesAmorcees } from '../lectureAmorcee'
 
 const enCours = new Map()
 
@@ -18,6 +19,10 @@ function partager(cle, appel) {
 
 // Un objet « …Api » : les gardes CI y reconnaissent un appel au serveur.
 export const lecturesApi = {
-  etapes: (leadId) => partager(`etapes:${leadId}`, () => crmApi.getRelanceEtapesLead(leadId)),
+  // Fiche ouverte par son adresse : la lecture partie au démarrage de l'appli sert la première demande, une fois.
+  etapes: (leadId) => partager(`etapes:${leadId}`, () => {
+    const amorcee = prendreEtapesAmorcees(leadId)
+    return amorcee ? amorcee.catch(() => crmApi.getRelanceEtapesLead(leadId)) : crmApi.getRelanceEtapesLead(leadId)
+  }),
   visites: (leadId) => partager(`visites:${leadId}`, () => crmApi.getLeadVisites(leadId)),
 }

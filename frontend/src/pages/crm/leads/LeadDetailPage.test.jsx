@@ -9,7 +9,7 @@ import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import { memoriserFileLeads } from '../../../features/crm/fileLeads'
-import { amorcerFicheAdressee, prendreLectureAmorcee, oublierLectureAmorcee, FRAICHEUR_MS } from '../../../features/crm/lectureAmorcee'
+import { amorcerFicheAdressee, prendreLectureAmorcee, prendreEtapesAmorcees, oublierLectureAmorcee, FRAICHEUR_MS } from '../../../features/crm/lectureAmorcee'
 
 const etat = vi.hoisted(() => ({
   props: null,
@@ -22,6 +22,7 @@ const etat = vi.hoisted(() => ({
 vi.mock('../../../api/crmApi', async (importOriginal) =>
   (await import('../../../test/etendreApi')).etendreApi(importOriginal, {
     getLead: vi.fn(() => Promise.resolve({ data: { id: 12, nom: 'Alami', prenom: 'Karim' } })),
+    getRelanceEtapesLead: vi.fn(() => Promise.resolve({ data: { results: [] } })),
   }))
 vi.mock('../../../api/ventesApi', async (importOriginal) =>
   (await import('../../../test/etendreApi')).etendreApi(importOriginal, {
@@ -207,6 +208,19 @@ describe('LeadDetailPage — lecture partie au démarrage de l’appli (vitesse 
   ])('%s : rien n’est pris, la page lit comme avant', (_cas, adresse, id) => {
     amorcerFicheAdressee(adresse)
     expect(prendreLectureAmorcee(id)).toBeNull()
+  })
+
+  it('les étapes du suivi partent aussi au démarrage et servent la première demande de la fiche, une fois', async () => {
+    crmApi.getRelanceEtapesLead.mockClear()
+    crmApi.getRelanceEtapesLead.mockImplementation(() => Promise.resolve({ data: { results: [{ id: 7 }] } }))
+    amorcerFicheAdressee('/crm/leads/12')
+    expect(crmApi.getRelanceEtapesLead.mock.calls).toEqual([['12']])
+    const { lecturesApi } = await import('../../../features/crm/workspace/lecturesFiche')
+    expect((await lecturesApi.etapes(12)).data.results).toEqual([{ id: 7 }])
+    expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(1)
+    await lecturesApi.etapes(12)
+    expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(2)
+    expect(prendreEtapesAmorcees(30)).toBeNull()
   })
 
   it('la lecture amorcée ne sert qu’une fois, et pas si elle est trop ancienne', () => {
