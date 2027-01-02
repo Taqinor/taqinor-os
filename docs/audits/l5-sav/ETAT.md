@@ -3,8 +3,8 @@
 ## Reprendre ici (mis à jour le 02/01/2027, session cloud)
 
 **Régime : EXISTANT · L5.** Plan `PLAN_AUDIT_SAV.md` : 252 cochées, 0 ouverte. Aucune case cochée par cette session.
-Branche : `l5-sav/campagne`, `main` du 02/01/2027 (après Ventes lot 2) fusionné dedans. **PR 1823 fermée le 02/01 par le poste**, le temps que
-Reporting passe ; les correctifs sont poussés, le poste la rouvre à son tour. **Rien n'est fusionné dans `main` ni déployé.** La fusion attend le rejeu, par le poste, des points ci-dessous.
+Branche : `l5-sav/campagne`, `main` du 02/01/2027 (Reporting compris) fusionné dedans. **PR 1823 fermée le 02/01 par le poste**, le temps que
+Reporting passe (fusionné depuis) ; les correctifs sont poussés, le poste la rouvre à son tour. **Rien n'est fusionné dans `main` ni déployé.** La fusion attend le rejeu, par le poste, des points ci-dessous.
 
 ### Deuxième rejeu du poste (commit `fa8886bb4`, samedi 02/01) : corrigé, à rejouer
 Chaque essai ajouté échouait sur le code d'avant. Le tout rejoué dans un vrai navigateur, dans le conteneur, le même samedi.
@@ -72,8 +72,9 @@ déjà ouverts, décision en tête de fiche, clôture sur un écran, historique 
 Téléphone, technicien, réseau coupé pendant la photo : l'écran la nomme, « Réessayer » n'envoie qu'elle.
 
 ### Tests joués ici le 02/01/2027, dans le conteneur (pas la CI GitHub)
-- Code avec `main` du 02/01 : serveur, module SAV entier plus trois fichiers voisins, 1 546 essais verts ; écrans : 4595 essais node et 20 813 essais de composants verts ; lint sans
-  erreur. Gardes de la CI : vertes sauf deux auto-tests d'outillage (pas de PowerShell ici ; `test_ci_guards`), que la CI n'a pas signalés.
+- Code final, `main` du 02/01 avec Reporting : module SAV, agent et un fichier Facturation, 1 637 essais serveur verts ; écrans SAV et Reporting, 598
+  verts ; 4 596 essais node verts ; lint sans erreur. Juste avant cette fusion, tous les écrans : 20 813 verts. Gardes : vertes sauf
+  deux auto-tests d'outillage (pas de PowerShell ici ; `test_ci_guards`), que la CI n'a pas signalés.
 - `apps.onboarding` : 14 échecs et 17 erreurs ici, les mêmes sur `main` seul : base d'essai d'ici, pas ce travail.
 - Migration `0078` sur une base vide : appliquée, défaite, refaite ; rien d'oublié. Toutes les
   migrations des autres modules sont passées aussi, aucune en attente.
@@ -89,7 +90,7 @@ Les derniers correctifs de la quatrième critique et ceux des deux rejeux du pos
 - Sélecteur de date d'un vrai téléphone ; vrai volume (la démonstration a 10 tickets). Production non lue : tickets par mois et par canal, parts sans chantier et en retard.
 
 ### Limites connues
-- La date de tournée ne laisse pas de ligne dans l'historique.
+- La date de tournée ne laisse pas de ligne dans l'historique. Le taux « réglé à distance » peut baisser : résolu sans dire comment ne compte plus.
 - Chaque ticket en pause coûte 2 requêtes de plus ; chaque fiche lit tous les chantiers ; « en retard » : 0,69 s à 2 500 tickets.
 - Un ticket créé par l'API publique n'est pas affecté automatiquement. Brouillon de clôture : photos et pièces ne survivent pas à un rechargement.
 - Contrat sans quota : « à confirmer », exprès, alors que le modèle dit « illimité ». La trace d'une alarme résolue à la clôture n'est que dans l'historique du ticket.
@@ -99,7 +100,6 @@ Les derniers correctifs de la quatrième critique et ceux des deux rejeux du pos
 - Ni la facture ni le devis automatiques ne portent le déplacement (la facture le dit, le devis non), et une facture faite à la main ne se relie pas au ticket : un
   responsable clôt alors « sans facture » en écrivant son numéro.
 - Le lien public d'un ticket résolu, annulé ou fusionné reste ouvert ; il ne s'éteint que 90 jours après une clôture.
-- Un ticket résolu sans dire comment n'est plus compté « à distance » : le taux « réglé à distance » peut baisser.
 
 ### Gestes à jouer à l'écran par le poste (1440, puis 375 pour T)
 Comptes : responsable (R), technicien sans prix (T). Chaque geste : relire après rechargement.
