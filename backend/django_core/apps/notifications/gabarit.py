@@ -112,6 +112,11 @@ def _date_dite(trouvee):
         return trouvee[0]
 
 
+#: Au-delà, un texte n'est pas relu : un motif de 40 000 caractères retenait la
+#: requête vingt secondes.
+TEXTE_MAX = 2000
+
+
 def au_format(event_type, *textes):
     """Les textes d'une ligne à l'écriture de la maison, quel que soit le
     module qui les envoie : « 04/01/2027 », « 1 250 DH »,
@@ -128,7 +133,8 @@ def au_format(event_type, *textes):
         texte = _POURCENT.sub(',', texte)
         return _SANS_VALEUR.sub('à préciser', texte)
 
-    return tuple(_nu(_hors_citation(reecrire, texte)) for texte in textes)
+    return tuple(_nu(_hors_citation(reecrire, str(texte or '')[:TEXTE_MAX]))
+                 for texte in textes)
 
 
 def jours(nombre):
