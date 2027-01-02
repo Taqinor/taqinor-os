@@ -157,11 +157,14 @@ export default function DispositionSuivi({
   const [ordre, setOrdre] = useState(() => lignes.map((e) => e.id))
   // L5S-149 — la dernière ligne passée, tant qu'aucun geste n'a suivi ; `courantes` : les lignes à faire, dans l'ordre.
   const [passe, setPasse] = useState(null)
+  // L5S-187 — aucune ligne ouverte depuis le dernier geste : le bandeau « Annuler » reste à l'écran.
+  const [gesteNeuf, setGesteNeuf] = useState(false)
   const courantes = useRef([])
   useEffect(() => { courantes.current = aFaire(lignes).map((e) => e.id) })
   if (mouvement !== vu) {
     setVu(mouvement)
     setPasse(null)
+    setGesteNeuf(mouvement !== null)
     if (mouvement) setMarque(mouvement.genre === 'annule' ? mouvement.id : suivante(ordre, lignes, mouvement.id))
   }
   const ids = lignes.map((e) => e.id)
@@ -221,6 +224,7 @@ export default function DispositionSuivi({
     ouverte: (id) => {
       const dire = () => { setOuvertes(pile.ids.length); pile.abonnes.forEach((rappel) => rappel()) }
       pile.ids.push(id)
+      setGesteNeuf(false)
       dire()
       return () => { pile.ids.splice(pile.ids.indexOf(id), 1); dire() }
     },
@@ -283,6 +287,17 @@ export default function DispositionSuivi({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois par geste, jamais quand la marque change ensuite
   }, [mouvement])
 
+  // Étroite : la ligne faite, une fois repliée, laisse la page plus courte ; la suivante est ramenée à l'écran.
+  const partie = mouvement?.genre === 'traite' && !lignes.some((e) => e.id === mouvement.id)
+  useEffect(() => {
+    if (large || mouvement?.genre !== 'traite' || marque === null) return
+    const ligne = cadre.current?.querySelector(`[data-ligne="${marque}"]`)
+    const ou = document.activeElement
+    if (ou && ou !== document.body && !ligne?.contains(ou)) return
+    ligne?.scrollIntoView?.({ block: 'nearest' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- au geste, puis au départ de la ligne ; jamais quand la marque change ensuite
+  }, [mouvement, partie])
+
   const racine = useRef(null)
   const [aide, setAide] = useState(false)
   const [clavier, choisirClavier] = useChoixClavier()
@@ -300,7 +315,7 @@ export default function DispositionSuivi({
   const enTete = (tete || filtres) && <div key="tete" className="cs-suivi-tete">{tete}{!apresEtages && filtres}</div>
   const bloc = (contenu) => contenu && <Piece as="div" className="cs-bloc">{contenu}</Piece>
   return (
-    <div className="cs-suivi" ref={racine} data-disposition={large ? 'large' : 'etroite'} data-dore={dore ? 'oui' : undefined} data-fiche={large && aCote ? 'oui' : undefined}>
+    <div className="cs-suivi" ref={racine} data-disposition={large ? 'large' : 'etroite'} data-dore={dore ? 'oui' : undefined} data-geste-neuf={gesteNeuf ? 'oui' : undefined} data-fiche={large && aCote ? 'oui' : undefined}>
       {large ? [
         enTete,
         piece,

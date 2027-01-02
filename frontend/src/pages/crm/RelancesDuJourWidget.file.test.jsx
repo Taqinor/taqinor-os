@@ -1062,7 +1062,7 @@ describe('L5S-146 « Dernier geste »', () => {
     const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
     expect(css).toMatch(/\[data-disposition='large'\] \.cs-dernier \{[^}]*bottom: 16px; left: 50%/)
     expect(css).toMatch(/\[data-disposition='large'\] \.cs-file:has\(\.cs-dernier\) \.cs-file__cadre \{[^}]*scroll-padding-bottom: 96px/)
-    expect(css).toMatch(/\.cs-file:has\(\.cs-dernier\) li\.cs-ligne \{ scroll-margin-bottom: 140px/)
+    expect(css).toMatch(/\.cs-file:has\(\.cs-dernier\) li\.cs-ligne \{ scroll-margin-block: 72px 140px/)
     expect(css).toMatch(/\.cs-dernier \{[^}]*gap: 8px/)
     // `.cs-bandeau` est l'en-tête de la coque : les deux bandeaux ne partagent aucune classe.
     expect(readFileSync('src/features/crm/relances/BandeauAnnuler.jsx', 'utf8')).not.toContain('cs-bandeau')

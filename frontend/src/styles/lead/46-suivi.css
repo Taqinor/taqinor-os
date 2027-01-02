@@ -440,9 +440,10 @@ span.cs-action__forme::before { content: none; }
 .cs-suivi[data-disposition='large'] .cs-dernier { position: absolute; bottom: 16px; left: 50%; width: max-content; max-width: calc(100% - 24px); transform: translateX(-50%); }
 .cs-suivi[data-disposition='large'] .cs-file:has(.cs-dernier) .cs-file__cadre { padding-bottom: 96px; scroll-padding-bottom: 96px; }
 .cs-suivi[data-disposition='etroite'] .cs-file__bandeau:has(.cs-dernier) { position: sticky; bottom: 16px; margin: 0 8px 16px; }
-/* Un panneau ouvert sous une ligne a ses boutons en bas : le bandeau reprend sa place sous la file, sans les couvrir. */
-.cs-suivi[data-disposition='etroite'] .cs-file:has(.cs-ligne__hors, .cs-ligne[data-ouverte]) .cs-file__bandeau:has(.cs-dernier) { position: relative; bottom: auto; }
-.cs-suivi[data-disposition='etroite'] .cs-file:has(.cs-dernier) li.cs-ligne { scroll-margin-bottom: 140px; }
+/* Un panneau ouvert APRÈS le geste a ses boutons en bas : le bandeau reprend sa place sous la file, sans les couvrir. Juste après
+   un geste (L5S-187), « Annuler » reste à l'écran, même si une ligne est encore ouverte. */
+.cs-suivi[data-disposition='etroite']:not([data-geste-neuf]) .cs-file:has(.cs-ligne__hors, .cs-ligne[data-ouverte]) .cs-file__bandeau:has(.cs-dernier) { position: relative; bottom: auto; }
+.cs-suivi[data-disposition='etroite'] .cs-file:has(.cs-dernier) li.cs-ligne { scroll-margin-block: 72px 140px; }
 @media (max-width: 767px) {
   .cs-dernier { flex-wrap: wrap; padding: 10px 10px 10px 16px; }
   .cs-dernier__texte { flex: 1 1 calc(100% - 72px); margin: 0; }

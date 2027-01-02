@@ -289,6 +289,36 @@ base.describe('suivi : les mesures au téléphone', () => {
     })
   }
 
+  for (const chemin of ECRANS) {
+    base(`L5S-187 L5S-145 ${chemin} : une issue notée dans le panneau d’appel, « Annuler » est à l’écran et la ligne suivante n’est pas couverte`, async ({ page }) => {
+      await monter(page, chemin)
+      await poser(page)
+      // Une autre ligne restée ouverte ne chasse pas le bandeau sous la file.
+      await lignes(page).nth(3).locator('.cs-ligne__phrase').click()
+      for (const issue of [/^Pas de réponse/, /^Client joint/]) {
+        // Par son numéro : pendant l'appel, la ligne n'a plus le bouton qui la ferait retrouver.
+        const id = await lignes(page).filter({ has: page.locator('.cs-geste[data-code="appeler"]') }).first().getAttribute('data-ligne')
+        const ligne = page.locator(`.cs-file li[data-ligne="${id}"]`)
+        await ligne.locator('.cs-ligne__phrase').click()
+        await ligne.getByRole('button', { name: /Script d/ }).click()
+        await ligne.getByTestId('issues-appel').getByRole('button', { name: issue }).click()
+        const bandeau = page.getByTestId('bandeau-geste')
+        await expect(bandeau).toBeVisible()
+        await posee(page)
+        // Le repli de la ligne faite (0,2 s), puis la place rendue à la suivante.
+        await page.waitForTimeout(500)
+        await expect(bandeau.getByRole('button', { name: 'Annuler', exact: true })).toBeInViewport({ ratio: 1 })
+        const couvre = await page.evaluate(() => {
+          const b = document.querySelector('.cs-dernier').getBoundingClientRect()
+          const l = document.querySelector('li[data-marquee] > .cs-ligne__rang').getBoundingClientRect()
+          return { couvre: Math.round(Math.min(b.bottom, l.bottom) - Math.max(b.top, l.top)), haut: l.top >= 0 && l.top < window.innerHeight }
+        })
+        expect(couvre.couvre, 'px de la ligne marquée sous le bandeau').toBeLessThanOrEqual(0)
+        expect(couvre.haut, 'ligne marquée à l’écran').toBe(true)
+      }
+    })
+  }
+
   base('L5S-135 la pastille choisie est entière à l’écran', async ({ page }) => {
     await monter(page, '/crm/relances')
     await poser(page)
