@@ -119,7 +119,7 @@ function ChampsDestinataires({ form, maj, erreurs, collegues }) {
     <fieldset className="flex flex-col gap-2 sm:col-span-2">
       <legend className="text-sm font-medium">Destinataires</legend>
       <p className="text-xs text-muted-foreground">
-        Un destinataire ne reçoit que ce que son rôle peut voir.
+        Les collègues qui ont un compte actif avec une adresse. Chacun ne reçoit que ce que son rôle peut voir.
       </p>
       <div className="max-h-40 overflow-y-auto">
         {collegues.map((c) => (
@@ -132,14 +132,12 @@ function ChampsDestinataires({ form, maj, erreurs, collegues }) {
           </label>
         ))}
       </div>
-      <FormField label="Autres adresses e-mail" htmlFor="ep-autres" error={erreurs.recipients} fullWidth>
-        <Textarea
-          id="ep-autres"
-          invalid={!!erreurs.recipients}
-          value={form.autres}
-          onChange={(e) => maj('autres')(e.target.value)}
-        />
-      </FormField>
+      {form.retirees.length > 0 && (
+        <p className="break-words text-sm text-destructive">
+          {`Sans compte actif, ne reçoit plus rien et sera retiré à l'enregistrement : ${form.retirees.join(', ')}.`}
+        </p>
+      )}
+      {erreurs.recipients && <p role="alert" className="text-sm text-destructive">{erreurs.recipients}</p>}
     </fieldset>
   )
 }

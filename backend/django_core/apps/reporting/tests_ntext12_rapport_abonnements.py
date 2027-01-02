@@ -20,6 +20,7 @@ from core import data_explorer
 
 from . import rapport_abonnements as ab
 from .models import RapportAbonnement, RapportDefinition, WebVitalMetric
+from apps.reporting.tests_f25_droits_destinataire import comptes_internes
 
 User = get_user_model()
 
@@ -157,6 +158,7 @@ class ExecutionTests(TestCase):
     def setUp(self):
         self.company = make_company('NTEXT12 Exec')
         self.owner = make_user(self.company, email='owner@example.com')
+        comptes_internes(self.company, 'a@example.com', 'b@example.com')
         data_explorer.register_dataset(
             'vitals_ntext12', 'Vitals (test NTEXT12)',
             ['id', 'route', 'metric', 'value'], _vitals_provider)
@@ -195,11 +197,14 @@ class ExecutionTests(TestCase):
         with mock.patch(f'{MODULE}._email_configure', return_value=True):
             statut = ab.executer_abonnement(self.abonnement, lundi_8h())
         self.assertEqual(statut, RapportAbonnement.Statut.OK)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(sorted(m.to for m in mail.outbox),
+                         [['a@example.com'], ['b@example.com']])
         message = mail.outbox[0]
-        self.assertEqual(sorted(message.to),
-                         ['a@example.com', 'b@example.com'])
         self.assertIn('Pipeline', message.subject)
+        # D16 — même texte que les envois programmés : situation et calcul.
+        self.assertIn('au 05/01/2026', message.subject)
+        self.assertIn('Situation au 05/01/2026.', message.body)
+        self.assertIn('Calculé le 05/01/2026 à 08:', message.body)
         self.assertEqual(len(message.attachments), 1)
         nom, contenu, _type = message.attachments[0]
         if isinstance(contenu, bytes):

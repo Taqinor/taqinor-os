@@ -21,6 +21,7 @@ from . import diffusion_views
 from .models import SavedReport
 from .scheduled_reports import email_saved_reports
 from .tests_envois_periodes import prospects_sur
+from apps.reporting.tests_f25_droits_destinataire import comptes_internes
 
 try:  # pragma: no cover
     from zoneinfo import ZoneInfo
@@ -144,6 +145,7 @@ class DiffusionWhatsAppGateTests(TestCase):
 class CanalEmailInchangeTests(TestCase):
     def setUp(self):
         self.company = Company.objects.create(nom='MailCo')
+        comptes_internes(self.company, 'boss@example.com')
         prospects_sur(self.company, date(2026, 6, 16), date(2026, 6, 16))
 
     def test_defaut_email_et_piece_jointe_conservee(self):

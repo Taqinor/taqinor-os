@@ -24,6 +24,7 @@ from authentication.models import Company
 from .models import EnvoiRapport, SavedReport
 from .scheduled_reports import email_saved_reports
 from .tests_envois_periodes import prospects_sur
+from apps.reporting.tests_f25_droits_destinataire import comptes_internes
 
 User = get_user_model()
 
@@ -57,6 +58,7 @@ def _lancer():
 class JournalDiffusionTests(TestCase):
     def setUp(self):
         self.company = Company.objects.create(nom='JournalCo')
+        comptes_internes(self.company, 'boss@example.com', 'a@example.com')
         prospects_sur(self.company, date(2026, 6, 16), date(2026, 6, 16))
 
     def _rapport(self, **kw):

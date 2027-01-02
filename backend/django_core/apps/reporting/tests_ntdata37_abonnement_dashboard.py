@@ -32,6 +32,7 @@ from authentication.models import Company
 from core import data_explorer
 from core.models import Dashboard, SavedQuery
 from testkit.time import frozen
+from apps.reporting.tests_f25_droits_destinataire import comptes_internes
 
 User = get_user_model()
 
@@ -53,6 +54,7 @@ class AbonnementDashboardTests(TestCase):
         cls.user = User.objects.create_user(
             username='ntdata37_u', password='x', company=cls.company,
             role_legacy='admin')
+        comptes_internes(cls.company, 'direction@taqinor.ma', 'direction@exemple.ma', 'x@exemple.ma', 'x@libre.ma')
 
     def setUp(self):
         data_explorer.register_dataset(

@@ -9,6 +9,7 @@ from unittest import mock
 from django.core import mail
 from django.utils import timezone
 
+from apps.notifications.models import Notification
 from apps.reporting import rapport_abonnements as ab
 from apps.reporting import scheduled_reports as sr
 from apps.reporting.models import RapportAbonnement, RapportDefinition
@@ -37,15 +38,19 @@ class AbonnementDroitsTests(DroitsDestinataireBase):
             'users': [self.patron.pk, self.amina.pk],
             'emails': ['compta@cabinet.ma']})
         self.assertEqual(self.statut, RapportAbonnement.Statut.OK)
-        self.assertEqual(detail['destinataires'], 3)
-        self.assertEqual(detail['detail'], 'Rapport envoyé.')
+        self.assertEqual(detail['destinataires'], 2)
+        self.assertEqual(detail['non_envoyes'],
+                         f'compta@cabinet.ma : {sr.MOTIF_INCONNUE}')
+        avis = Notification.objects.get(recipient=self.patron)  # D16
+        self.assertIn('Prospects', avis.title)
+        self.assertIn(sr.MOTIF_INCONNUE, avis.body)
         self.assertIn('Prospect Badr', self._recu('patron@f25.ma'))
-        self.assertIn('Prospect Badr', self._recu('compta@cabinet.ma'))
+        self.assertIsNone(self._recu('compta@cabinet.ma'))
         recu = self._recu('amina@f25.ma')
         self.assertIn('Prospect Amina', recu)
         self.assertNotIn('Badr', recu)
         self.assertNotIn('77777', recu)
-        self.assertEqual([len(m.to) for m in mail.outbox], [1, 1, 1])
+        self.assertEqual([len(m.to) for m in mail.outbox], [1, 1])
 
     def test_ecartes_nommes_avec_leur_motif(self):
         sans_droit = self._compte('stock', ['stock_voir', 'stock_modifier'])
@@ -74,8 +79,9 @@ class AbonnementDroitsTests(DroitsDestinataireBase):
         self._compte('ext', ['stock_voir'], company=self.autre,
                      email='compta@cabinet.ma', is_active=False)
         detail = self._abonner({'emails': ['compta@cabinet.ma']})
-        self.assertEqual(detail['detail'], 'Rapport envoyé.')
-        self.assertIn('Prospect Badr', self._recu('compta@cabinet.ma'))
+        self.assertEqual(self.statut, RapportAbonnement.Statut.ERREUR)
+        self.assertEqual(mail.outbox, [])
+        self.assertIn(sr.MOTIF_INCONNUE, detail['detail'])
 
     def test_envoi_interrompu_repris_sans_doublon(self):
         vrai = ab._envoyer

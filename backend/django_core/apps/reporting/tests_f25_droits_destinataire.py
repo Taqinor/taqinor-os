@@ -1,8 +1,8 @@
 """F25 / K19 — un rapport envoyé par e-mail suit les droits de qui le REÇOIT.
 
 Un compte interne reçoit un rendu borné par ses droits ET par ceux du
-propriétaire ; une adresse extérieure garde ceux du propriétaire ; un compte
-d'une autre société à la même adresse ne change rien.
+propriétaire ; une adresse sans compte actif de la société ne reçoit rien, un
+compte d'une autre société à la même adresse n'y change rien.
 """
 import io
 from datetime import datetime, timedelta, timezone
@@ -31,6 +31,13 @@ LOCMEM = override_settings(
     ANYMAIL={'SENDINBLUE_API_KEY': 'test-key'})
 COMMERCIAL = ['crm_voir', 'crm_modifier', 'crm_export', 'ventes_voir',
               'reporting_voir', 'reporting_export', 'records_scope_soi']
+
+
+def comptes_internes(company, *adresses):
+    """Un compte interne actif, à tous les droits, par adresse."""
+    return [User.objects.create_user(
+        username=adresse, password='x', company=company, role_legacy='admin',
+        email=adresse) for adresse in adresses]
 
 
 def texte_xlsx(contenu):
@@ -139,13 +146,14 @@ class RequeteTests(DroitsDestinataireBase):
         rapport.refresh_from_db()
         self.assertIsNone(rapport.last_sent_at)
 
-    def test_adresses_exterieures_gardent_les_droits_du_proprietaire(self):
-        self._requete('compta@cabinet.ma, amina@f25.ma, audit@cabinet.ma')
+    def test_adresse_inconnue_ne_recoit_rien(self):
+        rapport = self._requete('compta@cabinet.ma, amina@f25.ma')
         self.assertEqual(self._envoyer(), 1)
-        self.assertIn('Prospect Badr', self._recu('compta@cabinet.ma'))
-        self.assertNotIn('Badr', self._recu('amina@f25.ma'))
-        self.assertEqual(sorted(m.to for m in mail.outbox), [
-            ['amina@f25.ma'], ['compta@cabinet.ma', 'audit@cabinet.ma']])
+        self.assertEqual([m.to for m in mail.outbox], [['amina@f25.ma']])
+        self.assertEqual(self._historique(rapport), {
+            'amina@f25.ma': ('envoye', ''),
+            'compta@cabinet.ma': ('echec', sr.MOTIF_INCONNUE)})
+        self.assertEqual(self._envoyer(1), 0)  # une seule tentative par jour
 
     def test_compte_desactive_ne_recoit_rien(self):
         self.badr.is_active = False
@@ -163,10 +171,10 @@ class RequeteTests(DroitsDestinataireBase):
                          email=adresse, is_active=actif)
         rapport = self._requete('compta@cabinet.ma, amina@f25.ma')
         self.assertEqual(self._envoyer(), 1)
-        self.assertIn('Prospect Badr', self._recu('compta@cabinet.ma'))
         self.assertNotIn('Badr', self._recu('amina@f25.ma'))
-        self.assertEqual(set(self._historique(rapport).values()),
-                         {('envoye', '')})
+        # Ni envoyé, ni révélé : le même motif que toute adresse inconnue.
+        self.assertEqual(self._historique(rapport)['compta@cabinet.ma'],
+                         ('echec', sr.MOTIF_INCONNUE))
 
     def test_jamais_plus_que_le_proprietaire(self):
         """Propriétaire borné, destinataire qui voit tout : la part du
@@ -254,9 +262,9 @@ class RapportFigeTests(DroitsDestinataireBase):
 
     def test_ventes_d_un_proprietaire_borne(self):
         rapport = self._rapport(
-            'compta@cabinet.ma, patron@f25.ma, badr@f25.ma', owner=self.amina)
+            'amina@f25.ma, patron@f25.ma, badr@f25.ma', owner=self.amina)
         self._envoyer()
-        self.assertEqual(self._total(self._recu('compta@cabinet.ma')), 1)
+        self.assertEqual(self._total(self._recu('amina@f25.ma')), 1)
         self.assertEqual(self._total(self._recu('patron@f25.ma')), 1)
         self.assertEqual(self._historique(rapport)['badr@f25.ma'],
                          ('echec', sr.MOTIF_PORTEES))

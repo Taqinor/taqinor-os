@@ -14,6 +14,7 @@ from authentication.models import Company
 from .models import SavedReport
 from .scheduled_reports import email_saved_reports
 from .tests_envois_periodes import prospects_sur
+from apps.reporting.tests_f25_droits_destinataire import comptes_internes
 
 User = get_user_model()
 
@@ -32,6 +33,7 @@ def _auth(user):
 class SavedReportModelTests(TestCase):
     def setUp(self):
         self.company = Company.objects.create(nom='ScopeCo')
+        comptes_internes(self.company, 'a@b.com')
         self.other = Company.objects.create(nom='OtherCo')
         self.user = User.objects.create_user(
             username='owner', password='x', role_legacy='responsable',
@@ -147,6 +149,7 @@ class ScheduledReportSelectionTests(TestCase):
 
     def setUp(self):
         self.company = Company.objects.create(nom='DueCo')
+        comptes_internes(self.company, 'boss@example.com', 'a@example.com')
         hier = date.today() - timedelta(days=1)
         prospects_sur(self.company, hier - timedelta(days=1), hier + timedelta(days=1))
         prospects_sur(self.company, date(2026, 6, 8), date(2026, 6, 14))
@@ -226,6 +229,7 @@ class SavedReportTypesStrictsTests(TestCase):
 
     def setUp(self):
         self.company = Company.objects.create(nom='StrictCo')
+        comptes_internes(self.company, 'a@b.com')
         self.user = User.objects.create_user(
             username='strict_owner', password='x', role_legacy='responsable',
             company=self.company)
@@ -262,6 +266,7 @@ class EnvoisProgrammesContratTests(TestCase):
     def setUp(self):
         self.contrat = json.loads(CONTRAT_RAPPORTS.read_text(encoding='utf-8'))
         self.company = Company.objects.create(nom='AANA45 Co')
+        comptes_internes(self.company, 'direction@exemple.ma')
         self.user = User.objects.create_user(
             username='aana45_resp', password='x', role_legacy='responsable',
             company=self.company)

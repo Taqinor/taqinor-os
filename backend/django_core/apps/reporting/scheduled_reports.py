@@ -52,9 +52,9 @@ def _is_email_configured():
 
 # ── F25 / K19 — les droits de CHAQUE destinataire ───────────────────────────
 #
-# Une adresse d'un compte ACTIF de la société reçoit un rendu borné à la fois
-# par ses droits et par ceux du propriétaire ; une adresse extérieure garde le
-# rendu du propriétaire, qui en répond. Au moindre doute : rien n'est envoyé.
+# Seul un compte interne ACTIF de la société reçoit, un rendu borné à la fois
+# par ses droits et par ceux du propriétaire. Une adresse inconnue n'a aucun
+# droit à lire : rien n'est envoyé. Au moindre doute : rien n'est envoyé.
 
 MOTIF_SANS_DROIT = ("Le destinataire n'a pas le droit de lire ou d'exporter "
                     'les données de ce rapport : rien envoyé.')
@@ -63,6 +63,8 @@ MOTIF_PORTEES = ('Le propriétaire et le destinataire ne voient pas les mêmes '
 MOTIF_FILTRE = ('Ce rapport est filtré sur un champ que le destinataire ne '
                 'peut pas voir : rien envoyé à cette adresse.')
 MOTIF_DESACTIVE = 'Compte désactivé : rien envoyé.'
+MOTIF_INCONNUE = ("Cette adresse n'est pas celle d'un compte actif de la "
+                  'société : rien envoyé.')
 MOTIF_PORTAIL = ('Compte portail : ce rapport est réservé aux comptes '
                  'internes.')
 MOTIF_TABLEAU = ("Aucun bloc de ce tableau de bord n'est ouvert à la fois au "
@@ -103,10 +105,10 @@ def cle_adresse(adresse):
 
 
 def partager_destinataires(company, adresses):
-    """``(extérieures, [(adresse, comptes actifs)], désactivées)``.
+    """``(inconnues, [(adresse, comptes actifs)], désactivées)``.
 
     Un compte d'une AUTRE société n'est pas cherché : l'adresse reste
-    extérieure et rien ne le signale."""
+    inconnue et rien ne le signale."""
     from django.contrib.auth import get_user_model
     from django.db.models.functions import Lower, Trim
 
@@ -117,10 +119,10 @@ def partager_destinataires(company, adresses):
                    .filter(adresse_cle__in=set(cles.values()) - {''})
                    .select_related('role').order_by('pk')):
         comptes.setdefault(compte.adresse_cle, []).append(compte)
-    externes, internes, desactives, vues = [], [], [], set()
+    inconnues, internes, desactives, vues = [], [], [], set()
     for adresse, cle in cles.items():
         if cle not in comptes:
-            externes.append(adresse)
+            inconnues.append(adresse)
             continue
         if cle in vues:
             continue
@@ -130,7 +132,16 @@ def partager_destinataires(company, adresses):
             internes.append((adresse, actifs))
         else:
             desactives.append(adresse)
-    return externes, internes, desactives
+    return inconnues, internes, desactives
+
+
+def adresses_sans_compte(company, adresses):
+    """Les adresses qui ne peuvent rien recevoir : aucun compte interne actif
+    de la société. Contrôlé à l'enregistrement, puis de nouveau à l'envoi."""
+    inconnues, internes, desactives = partager_destinataires(company, adresses)
+    return inconnues + desactives + [
+        adresse for adresse, comptes in internes
+        if any(c.portee != c.PORTEE_INTERNE for c in comptes)]
 
 
 def comptes_du_rendu(owner, lecteurs):
@@ -692,7 +703,7 @@ def rendre_rapport(report, lecteurs=()):
 
     F25 — ``lecteurs`` (comptes internes destinataires) borne AUSSI le rendu à
     leurs droits, ou lève :class:`DestinataireRefuse`. Sans eux : les droits du
-    propriétaire (adresse extérieure, lien public).
+    propriétaire (lien public).
     """
     from .models import SavedReport
 
@@ -791,15 +802,14 @@ def journaliser_envoi(report, canal, destinataires, statut, erreur=''):
         return None
 
 
-def _envoyer_un_lot(report, adresses, lecteurs=()):
+def _envoyer_un_lot(report, adresses, lecteurs):
     """Un rendu, un message, une ligne d'historique. Vrai si le message part."""
     from .envois_periodes import peut_exporter_fichier
 
     erreur, statut = '', ''
     try:
         content, title, filename, content_type = (
-            rendre_rapport(report, lecteurs) if lecteurs
-            else rendre_rapport(report))
+            rendre_rapport(report, lecteurs))
         if content is None:
             erreur = MOTIF_RENDU
         elif not all(peut_exporter_fichier(c) for c in lecteurs):  # D23
@@ -832,20 +842,20 @@ def _horodater(report, now):
 
 
 def _envoyer_a_chacun(report, destinataires, now):
-    """F25 — les adresses extérieures ensemble (droits du propriétaire), chaque
-    compte interne à part. Vrai si au moins un message est parti ;
+    """F25 — chaque compte interne à part, avec SES droits ; jamais une adresse
+    sans compte actif. Vrai si au moins un message est parti ;
     ``last_sent_at`` est posé dès le premier."""
-    externes, internes, desactives = partager_destinataires(
+    inconnues, internes, desactives = partager_destinataires(
         report.company, destinataires)
-    lots = [(externes, ())] if externes else []
-    lots += [([adresse], comptes) for adresse, comptes in internes]
     parti = False
-    for adresses, lecteurs in lots:
-        if _envoyer_un_lot(report, adresses, lecteurs) and not parti:
+    for adresse, comptes in internes:
+        if _envoyer_un_lot(report, [adresse], comptes) and not parti:
             parti = True
             _horodater(report, now)
     for adresse in desactives:
         journaliser_envoi(report, 'email', [adresse], 'echec', MOTIF_DESACTIVE)
+    for adresse in inconnues:
+        journaliser_envoi(report, 'email', [adresse], 'echec', MOTIF_INCONNUE)
     return parti
 
 

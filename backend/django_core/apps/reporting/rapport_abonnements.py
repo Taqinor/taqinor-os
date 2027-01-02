@@ -25,6 +25,7 @@ import csv
 import io
 import logging
 from datetime import timedelta
+from types import SimpleNamespace
 
 from celery import shared_task
 from django.utils import timezone
@@ -301,40 +302,51 @@ def _email_configure():
         return False
 
 
-def _envoyer(abonnement, adresses, filename, contenu, content_type):
+def _envoyer(abonnement, adresses, filename, contenu, content_type, now):
+    """Même texte que les envois programmés (D16) : la date de la situation et
+    l'heure du calcul. Un ancien envoi n'est filtré sur aucune période."""
     from django.conf import settings
     from django.core.mail import EmailMessage, get_connection
 
+    from .envois_periodes import Periode, textes_du_message
+
     titre = abonnement.rapport_def.titre
-    from_email = (getattr(settings, 'DEFAULT_FROM_EMAIL', '')
-                  or 'noreply@erp.local')
+    objet, corps = textes_du_message(
+        titre, 'rapport croisé', Periode(None, now.date()), now)
     message = EmailMessage(
-        subject=f'Rapport : {titre}'[:300],
-        body=(f'Bonjour,\n\nVeuillez trouver ci-joint le rapport '
-              f'« {titre} ».\n\nCordialement.'),
-        from_email=from_email, to=adresses,
-        connection=get_connection(fail_silently=False))
+        subject=objet, body=corps,
+        from_email=(getattr(settings, 'DEFAULT_FROM_EMAIL', '')
+                    or 'noreply@erp.local'),
+        to=adresses, connection=get_connection(fail_silently=False))
     message.attach(filename, contenu, content_type)
     message.send(fail_silently=False)  # AMSG80 — l'échec lève : statut ``erreur``
 
 
+def _prevenir(abonnement, motif):
+    """D16 — même avis d'échec, au propriétaire, que les envois programmés."""
+    from .envois_periodes import prevenir_proprietaire
+
+    definition = abonnement.rapport_def
+    prevenir_proprietaire(SimpleNamespace(
+        pk=abonnement.pk, owner=definition.owner, name=definition.titre,
+        company=abonnement.company), [motif])
+
+
 def _envoyer_a_chacun(abonnement, adresses, now):
-    """F25 — adresses extérieures ensemble (droits du propriétaire), chaque
-    compte interne à part avec SES droits. Renvoie ``(statut, detail)`` ; les
+    """F25 — chaque compte interne à part avec SES droits, jamais une adresse
+    sans compte actif de la société. Renvoie ``(statut, detail)`` ; les
     destinataires écartés sont nommés avec leur motif. Les adresses servies
     sont enregistrées après CHAQUE envoi : un envoi interrompu reprend aux
     suivantes, sans double message."""
     from .models import RapportAbonnement
     from .scheduled_reports import (
-        MOTIF_DESACTIVE, MOTIF_SANS_EXPORT, DestinataireRefuse,
+        MOTIF_DESACTIVE, MOTIF_INCONNUE, MOTIF_SANS_EXPORT, DestinataireRefuse,
         partager_destinataires,
     )
     from .envois_periodes import peut_exporter_fichier
 
-    externes, internes, desactives = partager_destinataires(
+    inconnues, internes, desactives = partager_destinataires(
         abonnement.company, adresses)
-    lots = [(externes, ())] if externes else []
-    lots += [([adresse], comptes) for adresse, comptes in internes]
     creneau = now.strftime('%Y-%m-%dT%H')
     en_cours = _envoi_en_cours(abonnement)
     servies = []
@@ -351,38 +363,38 @@ def _envoyer_a_chacun(abonnement, adresses, now):
 
     _noter()
     fichier, ecarts = '', []
-    for groupe, lecteurs in lots:
-        groupe = [a for a in groupe if a not in servies]
-        if not groupe:
+    for adresse, lecteurs in internes:
+        if adresse in servies:
             continue
         try:
             filename, contenu, content_type = (
-                rendre_abonnement(abonnement, lecteurs) if lecteurs
-                else rendre_abonnement(abonnement))
+                rendre_abonnement(abonnement, lecteurs))
             if not all(peut_exporter_fichier(c) for c in lecteurs):  # D23
                 raise DestinataireRefuse(MOTIF_SANS_EXPORT)
-            _envoyer(abonnement, groupe, filename, contenu, content_type)
+            _envoyer(abonnement, [adresse], filename, contenu, content_type,
+                     now)
         except DestinataireRefuse as exc:
-            ecarts.append((groupe, str(exc)))
+            ecarts.append((adresse, str(exc)))
         except Exception as exc:  # n'arrête pas les destinataires suivants
             logger.warning(
                 "envoyer_rapports_planifies: échec sur l'abonnement %s",
                 abonnement.pk, exc_info=True)
-            ecarts.append((groupe, str(exc)))
+            ecarts.append((adresse, str(exc)))
         else:
             fichier = fichier or filename
-            servies += groupe
+            servies.append(adresse)
             _noter()
     remis = len(servies)
-    ecarts += [([adresse], MOTIF_DESACTIVE) for adresse in desactives]
-    motifs = ' ; '.join(f"{', '.join(groupe)} : {motif}"
-                        for groupe, motif in ecarts)
+    ecarts += [(adresse, MOTIF_DESACTIVE) for adresse in desactives]
+    ecarts += [(adresse, MOTIF_INCONNUE) for adresse in inconnues]
+    motifs = ' ; '.join(f'{adresse} : {motif}' for adresse, motif in ecarts)
     if not remis:
         return RapportAbonnement.Statut.ERREUR, {
             'detail': (motifs or 'Aucun message envoyé.')[:2000]}
     detail = 'Rapport envoyé.' + (f' Non envoyé à {motifs}' if motifs else '')
     return RapportAbonnement.Statut.OK, {
-        'detail': detail[:2000], 'fichier': fichier, 'destinataires': remis}
+        'detail': detail[:2000], 'fichier': fichier, 'destinataires': remis,
+        **({'non_envoyes': motifs[:2000]} if motifs else {})}
 
 
 def executer_abonnement(abonnement, now=None):
@@ -432,6 +444,10 @@ def executer_abonnement(abonnement, now=None):
     abonnement.save(update_fields=[
         'dernier_statut', 'dernier_detail', 'derniere_execution_le',
         'updated_at'])
+    motif = detail.get('non_envoyes') or (
+        detail.get('detail') if statut == RapportAbonnement.Statut.ERREUR else '')
+    if motif:
+        _prevenir(abonnement, motif)
     return statut
 
 

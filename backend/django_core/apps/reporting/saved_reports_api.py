@@ -27,7 +27,9 @@ from .models import (
     EnvoiRapport, RapportAbonnement, RapportDefinition, SavedReport,
 )
 from .rapport_abonnements import destinataires_emails
-from .scheduled_reports import _casablanca_now, _is_email_configured, diffuser
+from .scheduled_reports import (
+    _casablanca_now, _is_email_configured, adresses_sans_compte, diffuser,
+)
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_field, extend_schema_view,
@@ -238,7 +240,30 @@ class SavedReportSerializer(ChampsStrictsEntiersMixin,
         if kind in JEU_DU_GENRE:  # ADRG158 / D-ADRG-15 — à chaque écriture, PATCH compris
             from core.data_explorer import exiger_export_dataset
             exiger_export_dataset(JEU_DU_GENRE[kind], getattr(self.context.get('request'), 'user', None))
+        self._refuser_adresses_sans_compte(attrs, instance)  # après les droits
         return attrs
+
+
+    def _refuser_adresses_sans_compte(self, attrs, instance):
+        """Un destinataire est un compte interne actif de la société. Une liste
+        inchangée ne bloque pas le reste : l'envoi, lui, contrôle toujours."""
+        saisie = attrs.get('recipients')
+        if not saisie or saisie == getattr(instance, 'recipients', None):
+            return
+        company = getattr(getattr(self.context.get('request'), 'user', None),
+                          'company', None)
+        refusees = adresses_sans_compte(
+            company, SavedReport(recipients=saisie).recipient_list())
+        if not refusees:
+            return
+        # ENF51 — requête conforme au schéma, c'est le compte qui manque :
+        # 404 à la création, 409 sur un envoi existant, corps au champ.
+        from rest_framework.exceptions import NotFound
+        from core.champs_stricts import _id_corps_inconnu_409
+        erreurs = {'recipients': [
+            'Aucun compte actif de votre société à cette adresse : '
+            + ', '.join(refusees) + '.']}
+        raise _id_corps_inconnu_409(erreurs) if instance else NotFound(erreurs)
 
 
 #: ERR-ENF11-FUZZ-REPORTING — un abonnement « dashboard »/« query » désigne sa

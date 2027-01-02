@@ -25,6 +25,7 @@ from apps.reporting.rapport_abonnements import executer_abonnement
 from apps.roles.models import Role
 from authentication.models import Company
 from testkit.time import frozen
+from apps.reporting.tests_f25_droits_destinataire import comptes_internes
 
 User = get_user_model()
 CASA = ZoneInfo('Africa/Casablanca')
@@ -88,6 +89,7 @@ class EnvoisTests(TestCase):
         self.patron = User.objects.create_user(
             username='d16_patron', password='x', company=self.company,
             role_legacy='admin', email='patron@d16.ma')
+        comptes_internes(self.company, 'compta@cabinet.ma')
 
     def _compte(self, nom, permissions, **kw):
         role = Role.objects.create(
@@ -215,6 +217,40 @@ class EnvoisTests(TestCase):
         self._piste(date(2026, 12, 30))
         self.assertEqual(executer_abonnement(abonnement, LUNDI), 'erreur')
         self.assertEqual(mail.outbox, [])
+        # D16 — l'auteur est prévenu, comme pour un envoi programmé.
+        avis = Notification.objects.get(recipient=perdu)
+        self.assertIn('Vieux', avis.title)
+        self.assertIn(sr.MOTIF_PROPRIETAIRE_SANS_EXPORT, avis.body)
+
+    def test_adresse_sans_compte_actif_refusee_a_l_enregistrement(self):
+        self._compte('parti', ['reporting_voir'], is_active=False)
+        User.objects.create_user(
+            username='d16_client', password='x', company=self.company,
+            email='client@d16.ma', portee='client')
+        User.objects.create_user(
+            username='d16_voisin', password='x', email='voisin@autre.ma',
+            company=Company.objects.create(nom='Voisine'))
+        client = self._client(self.patron)
+        corps = {'name': 'V', 'target_kind': 'sales', 'schedule': 'weekly'}
+        rapport = self._rapport()
+        for adresse in ('dehors@gmail.com', 'parti@d16.ma', 'client@d16.ma',
+                        'voisin@autre.ma'):
+            with self.subTest(adresse=adresse):
+                liste = f'patron@d16.ma, {adresse}'
+                cree = client.post(
+                    BASE, {**corps, 'recipients': liste}, format='json')
+                self.assertEqual(cree.status_code, 404, cree.data)
+                self.assertIn(adresse, str(cree.data['recipients']))
+                self.assertNotIn('patron', str(cree.data['recipients']))
+                change = client.patch(
+                    f'{BASE}{rapport.pk}/', {'recipients': liste}, format='json')
+                self.assertEqual(change.status_code, 409, change.data)
+        self.assertEqual(SavedReport.objects.count(), 1)
+        # Une liste ancienne, inchangée, ne bloque pas un autre réglage.
+        SavedReport.objects.update(recipients='dehors@gmail.com')
+        renomme = client.patch(f'{BASE}{rapport.pk}/', {
+            'name': 'W', 'recipients': 'dehors@gmail.com'}, format='json')
+        self.assertEqual(renomme.status_code, 200, renomme.data)
 
     def test_lien_whatsapp_ouvre_la_periode_de_l_historique(self):
         rapport = self._rapport(canal='whatsapp')
@@ -236,7 +272,7 @@ class EnvoisTests(TestCase):
             'reporting_export', 'records_scope_soi'])
         rapport = self._rapport()
         client, url = self._client(autre), f'{BASE}{rapport.pk}/'
-        refus = client.patch(url, {'recipients': 'moi@perso.ma'}, format='json')
+        refus = client.patch(url, {'recipients': autre.email}, format='json')
         self.assertEqual(refus.status_code, 403, refus.data)
         self.assertIn('créé ce rapport', str(refus.data['detail']))
         rapport.refresh_from_db()

@@ -49,7 +49,8 @@ export function etatInitial(rapport, collegues) {
     jour_du_mois: String(rapport?.jour_du_mois ?? 1),
     canal: rapport?.canal ?? 'email',
     coches: adresses.filter((a) => connus.has(a.toLowerCase())),
-    autres: adresses.filter((a) => !connus.has(a.toLowerCase())).join(', '),
+    // Adresses sans compte actif : plus servies, retirées à l'enregistrement.
+    retirees: adresses.filter((a) => !connus.has(a.toLowerCase())),
     destinataires_whatsapp: rapport?.destinataires_whatsapp ?? '',
   }
 }
@@ -67,7 +68,7 @@ export function versPayload(form) {
     heure_envoi: form.heure_envoi === '' ? null : Number(form.heure_envoi),
     jour_du_mois: Number(form.jour_du_mois),
     canal: form.canal,
-    recipients: [...form.coches, ...adressesDe(form.autres)].join(', '),
+    recipients: form.coches.join(', '),
     destinataires_whatsapp: form.destinataires_whatsapp,
   }
 }

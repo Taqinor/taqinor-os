@@ -183,7 +183,6 @@ describe('EnvoisProgrammesPage (D16)', () => {
     await userEvent.selectOptions(screen.getByLabelText(/Heure/), '7')
     await userEvent.selectOptions(screen.getByLabelText('Jour du mois'), '15')
     await userEvent.click(screen.getByRole('checkbox', { name: 'Nadia Test' }))
-    await userEvent.type(screen.getByLabelText('Autres adresses e-mail'), 'compta@cabinet.ma')
     expect(await screen.findByTestId('envoi-apercu'))
       .toHaveTextContent(/Le premier envoi partira le .* et couvrira du 26.* au /)
     await programmer()
@@ -196,7 +195,7 @@ describe('EnvoisProgrammesPage (D16)', () => {
       heure_envoi: 7,
       jour_du_mois: 15,
       canal: 'email',
-      recipients: 'nadia@exemple.ma, compta@cabinet.ma',
+      recipients: 'nadia@exemple.ma',
       destinataires_whatsapp: '',
     }))
     await waitFor(() => expect(reportingApi.listSavedReports).toHaveBeenCalledTimes(2))
@@ -245,7 +244,7 @@ describe('EnvoisProgrammesPage (D16)', () => {
     await ouvrirPanneau()
     await userEvent.selectOptions(screen.getByLabelText(/Rapport à envoyer/), 'dashboard:31')
     await userEvent.selectOptions(screen.getByLabelText('Canal'), 'whatsapp')
-    expect(screen.queryByLabelText('Autres adresses e-mail')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Nadia Test' })).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Numéros WhatsApp'), '+212600000000')
     await programmer()
 
@@ -253,6 +252,19 @@ describe('EnvoisProgrammesPage (D16)', () => {
     expect(reportingApi.createSavedReport.mock.calls[0][0]).toMatchObject({
       canal: 'whatsapp', cible_id: 31, destinataires_whatsapp: '+212600000000',
     })
+  })
+
+  it('une adresse sans compte actif est nommée, puis retirée à l’enregistrement', async () => {
+    reportingApi.listSavedReports.mockResolvedValueOnce({
+      data: [{ ...RAPPORT, recipients: 'direction@exemple.ma, compta@cabinet.ma' }],
+    })
+    render(<EnvoisProgrammesPage />)
+    await screen.findByTestId(`envoi-programme-${RAPPORT.id}`)
+    await userEvent.click(screen.getByRole('button', { name: 'Modifier Ventes du lundi' }))
+    expect(screen.getByText(/sera retiré à l'enregistrement : compta@cabinet.ma/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(reportingApi.updateSavedReport).toHaveBeenCalledTimes(1))
+    expect(reportingApi.updateSavedReport.mock.calls[0][1].recipients).toBe('direction@exemple.ma')
   })
 
   it('modifie un envoi existant par PATCH (jamais un second POST)', async () => {
