@@ -1,5 +1,5 @@
-// D1 / D18 — les cinq textes des messages WhatsApp, écrits par la société.
-// Vides au départ : aucun texte n'est proposé, ni en exemple.
+// D1 / D18 — les cinq textes des messages WhatsApp. Le serveur sert les textes
+// approuvés tant que la société n'a rien écrit ; un texte vidé éteint le message.
 import { useEffect, useState } from 'react'
 import api from '../../api/axios'
 import { Button, Card, Skeleton, Textarea, toast } from '../../ui'

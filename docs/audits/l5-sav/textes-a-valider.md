@@ -1,7 +1,8 @@
-# SAV : textes à valider par Reda
+# SAV : textes validés par Reda
 
-Brouillons écrits le 02/01/2027 à la demande de Reda (via le poste : « Claude drafts, I validate »).
-**Rien n'est allumé.** Aucun de ces textes n'est dans le produit : un message sans texte n'est pas proposé, et la fiche 5 n'existe pas.
+**VALIDÉ le 02/01/2027, les six sans changement** : « yes to all six » (fenêtre du poste), « Approve all six texts » (session SAV).
+Ils sont dans le produit, mot pour mot ; un test compare les deux fiches à ce fichier, un autre fixe les quatre messages.
+Votre technicien doit encore lire les deux fiches (D6).
 Les papiers de garantie du distributeur ne sont pas rédigés ici : ils viennent de Reda.
 
 ## Messages au client (WhatsApp)
@@ -10,7 +11,7 @@ Le produit prépare le message ; une personne du bureau l'ouvre d'un clic et l'e
 demandé à ne plus en recevoir. Variables : `{reference}` numéro de suivi, `{date}` date du rendez-vous, `{ancienne_date}` date d'avant,
 `{lien}` page de suivi, `{societe}` nom de la société. Ni heure, ni délai, ni prix : le produit ne connaît que le jour.
 
-Après accord, le texte se colle dans Paramètres SAV, « Messages au client », dans le champ du même nom.
+Ils servent par défaut. Paramètres SAV, « Messages au client » : chacun se modifie ; un texte vidé éteint son message.
 
 ### 1. Demande rouverte
 Proposé depuis la fiche du ticket, quand on rouvre une demande déjà résolue ou clôturée.
@@ -42,11 +43,10 @@ Bonjour, notre visite prévue le {ancienne_date} est annulée. Votre numéro de 
 
 ## Fiches d'entretien
 
-Cochées par le technicien pendant la visite ; les points cochés sortent dans le rapport. Une courte par type (D6). Aucun seuil ni
-intervalle : ils viennent du contrat ou du fabricant. **À relire aussi par votre technicien**, comme prévu en D6.
+Cochées par le technicien pendant la visite, sur la fiche du ticket (le PDF du rapport d'intervention ne les imprime pas). Une courte par type (D6). Aucun seuil ni
+intervalle : ils viennent du contrat ou du fabricant.
 
-Ce qui existe déjà et fonctionne aujourd'hui, sans avoir été relu par Reda dans cette campagne : « Entretien pompage solaire » (10 points) et
-« Entretien site professionnel » (10 points). Il manque seulement la maison raccordée au réseau.
+« Entretien site professionnel » (10 points) ne change pas.
 
 ### 5. Maison raccordée au réseau (nouvelle)
 
@@ -61,7 +61,8 @@ Ce qui existe déjà et fonctionne aujourd'hui, sans avoir été relu par Reda d
 8. Production relevée au compteur, photos de fin, anomalies montrées au client
 ```
 
-### 6. Pompage solaire (version courte, pour remplacer les 10 points actuels)
+### 6. Pompage solaire (remplace les 10 points d'avant)
+Pour les nouvelles visites seulement : une fiche déjà posée sur un ticket garde ses 10 points. Un modèle que la société a retouché n'est pas remplacé.
 
 ```text
 1. Photos de l'installation à l'arrivée
@@ -73,6 +74,3 @@ Ce qui existe déjà et fonctionne aujourd'hui, sans avoir été relu par Reda d
 7. Sonde de marche à sec (si posée) : arrêt de la pompe vérifié
 8. Heures et index m³ relevés, photos de fin, anomalies montrées au client
 ```
-
-## Ce que Reda doit répondre
-Pour chacun des six : « oui », ou le texte corrigé. Pour la fiche 6, « garder les 10 points » est aussi une réponse.

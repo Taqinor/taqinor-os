@@ -13,7 +13,7 @@ from apps.sav.models import (
     MaintenanceChecklistItem, MaintenanceChecklistTemplate,
     TicketChecklistItem,
 )
-from apps.sav.services import (
+from apps.sav.modeles_entretien import (
     MODELE_ENTRETIEN_CI_ETAPES, MODELE_ENTRETIEN_CI_NOM,
     ensure_modele_entretien_ci,
 )

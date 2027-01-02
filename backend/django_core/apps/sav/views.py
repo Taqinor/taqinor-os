@@ -61,6 +61,7 @@ from .models import (
 )
 from .dateutils import add_months
 from .droits_sav import PeutSaisirSuivi, permissions_bureau
+from .modeles_entretien import preparer_modeles
 from .query_params import (
     CORPS_ACTIONS_GROUPEES_VALEUR_REQUISE, CORPS_TICKET_CLIENT_OU_EQUIPEMENT,
     DATE_OU_VIDE, ENTIER_ID, ID_MAX, LIMITE_MAX, ORDRES_PROBLEME, ORDRES_PROBLEME_SCHEMA, ou_vide,
@@ -2960,12 +2961,8 @@ class MaintenanceChecklistTemplateViewSet(EcritureSansMentionMixin, CompanyScope
 
     def get_queryset(self):
         if getattr(self, 'action', None) == 'list':
-            # AGR619 — sème une seule fois « Entretien pompage solaire » à
-            # l'affichage des modèles (même patron que seed_checklist_etapes).
-            company = getattr(self.request.user, 'company', None)
-            sav_services.ensure_modele_entretien_pompage(company)
-            # CIQ641 — et « Entretien site professionnel » (C&I), même patron.
-            sav_services.ensure_modele_entretien_ci(company)
+            # AGR619 / CIQ641 / D6 — listes d'entretien semées une seule fois.
+            preparer_modeles(getattr(self.request.user, 'company', None))
         return actifs_en_liste(self, super().get_queryset())
 
     def perform_create(self, serializer):

@@ -54,6 +54,10 @@ class XSAV4NotificationsClientTest(TestCase):
             client=self.client_obj, installation=self.inst,
             type=Ticket.Type.CORRECTIF, statut=Ticket.Statut.NOUVEAU,
             created_by=self.user)
+        # Ancien mécanisme seul : D18 cède quand ses textes sont vidés.
+        sla = SavSlaSettings.get(self.company)
+        sla.textes_client = {'rouverte': '', 'rdv_pose': ''}
+        sla.save(update_fields=['textes_client'])
 
     def test_off_par_defaut_aucune_notification(self):
         sla = SavSlaSettings.get(self.company)
@@ -274,20 +278,62 @@ class MessagesClientD1D18Test(TestCase):
         return (api or self.api).post(
             url, {'cas': cas, 'texte': 'Bonjour', **corps}, format='json')
 
-    def test_texte_vide_par_defaut_aucun_brouillon(self):
-        for cas in ('rouverte', 'rdv_pose', 'rdv_deplace', 'rdv_annule'):
-            data = self._lire(cas)
-            self.assertEqual(data['code'], 'texte_vide', cas)
-            self.assertNotIn('lien_wa', data)
+    def test_quatre_textes_approuves_mot_pour_mot(self):
+        """D18 — approuvés par Reda le 02/01/2027."""
+        fin = ' Votre numéro de suivi : SAV-D1-1. '
+        rep = ('Si cette date ne vous convient pas, répondez à ce message. '
+               'Soleil du Sud')
+        lundi, dimanche = 'lundi 5 janvier 2099', 'dimanche 4 janvier 2099'
+        Ticket.objects.filter(pk=self.ticket.pk).update(reopen_count=1)
+        self.assertEqual(
+            self._lire('rdv_pose')['texte'],
+            f'Bonjour, notre visite est prévue le {lundi}.{fin}{rep}')
+        self.assertEqual(
+            self._lire('rdv_deplace', ancienne_date='2099-01-04')['texte'],
+            f'Bonjour, notre visite prévue le {dimanche} est déplacée au '
+            f'{lundi}.{fin}{rep}')
+        texte = self._lire('rouverte')['texte']
+        self.ticket.refresh_from_db()
+        self.assertTrue(texte.startswith(
+            f'Bonjour, nous avons rouvert votre demande.{fin}'
+            'Vous pouvez suivre son avancement ici : http'), texte)
+        self.assertTrue(texte.endswith(
+            f'/suivi/{self.ticket.share_token}. Soleil du Sud'), texte)
+        self._jour(None)
+        self.assertEqual(
+            self._lire('rdv_annule', ancienne_date='2099-01-05')['texte'],
+            f'Bonjour, notre visite prévue le {lundi} est annulée.{fin}'
+            'Pour toute question, répondez à ce message. Soleil du Sud')
 
-    def test_les_textes_non_valides_restent_eteints(self):
-        """``docs/audits/l5-sav/textes-a-valider.md`` : rien avant l'accord de Reda."""
-        self.assertEqual(set(TEXTES_PAR_DEFAUT), {'recue'})
-        servis = self.api.get('/api/django/sav/sla-settings/').data['textes_client']
-        self.assertEqual(set(servis), {'recue'})
-        modeles = self.api.get('/api/django/sav/checklist-templates/').data['results']
-        self.assertEqual({(m['nom'], len(m['items'])) for m in modeles}, {
-            ('Entretien pompage solaire', 10), ('Entretien site professionnel', 10)})
+    def test_quatre_textes_jamais_la_nuit_ni_a_un_oppose_ni_vides(self):
+        Ticket.objects.filter(pk=self.ticket.pk).update(reopen_count=1)
+        nuit = patch('apps.notifications.selectors.fenetre_notifications',
+                     return_value=FenetreNotifications(False, None))
+        oppose = patch('apps.sav.messages_client.client_oppose',
+                       return_value=True)
+
+        def verifier():
+            for cas, avant in (('rouverte', None), ('rdv_pose', None),
+                               ('rdv_deplace', '2099-01-04'),
+                               ('rdv_annule', '2099-01-05')):
+                self._jour(None if cas == 'rdv_annule' else date(2099, 1, 5))
+                params = {'ancienne_date': avant} if avant else {}
+                yield cas, self._lire(cas, **params)
+        for cas, data in verifier():
+            self.assertIn('wa.me/212612345678', data['lien_wa'], cas)
+            self.assertNotRegex(data['texte'], r'[{}]', cas)
+        for code, contexte in (('nuit', nuit), ('client_oppose', oppose)):
+            with contexte:
+                for cas, data in verifier():
+                    self.assertEqual(data.get('code'), code, cas)
+                    self.assertNotIn('lien_wa', data)
+        # Ancienne date inconnue : rien, plutôt qu'un message à trou.
+        self._jour(date(2099, 1, 5))
+        self.assertEqual(
+            self._lire('rdv_deplace')['code'], 'variable_sans_valeur')
+        self._textes(rouverte='', rdv_pose='', rdv_deplace='', rdv_annule='')
+        for cas, data in verifier():  # vidé à la main : éteint
+            self.assertEqual(data['code'], 'texte_vide', cas)
 
     def test_demande_recue_texte_choisi_par_le_fondateur(self):
         data = self._lire('recue')
@@ -395,9 +441,11 @@ class MessagesClientD1D18Test(TestCase):
         r = self.api.post(url, {'textes_client': {'recue': 'Réf {reference}'}},
                           format='json')
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual(r.data['textes_client'], {'recue': 'Réf {reference}'})
+        self.assertEqual(r.data['textes_client'],
+                         {**TEXTES_PAR_DEFAUT, 'recue': 'Réf {reference}'})
 
     def test_ancien_mecanisme_cede_quand_un_texte_est_ecrit(self):
+        self._textes(rdv_pose='')  # vidé : l'ancien brouillon revient
         sla = SavSlaSettings.get(self.company)
         sla.notifications_client_sav = True
         sla.save(update_fields=['notifications_client_sav'])

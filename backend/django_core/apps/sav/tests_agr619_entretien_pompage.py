@@ -12,8 +12,10 @@ from apps.sav.models import (
     MaintenanceChecklistItem, MaintenanceChecklistTemplate,
     TicketChecklistItem,
 )
-from apps.sav.services import (
-    MODELE_ENTRETIEN_POMPAGE_ETAPES, MODELE_ENTRETIEN_POMPAGE_NOM,
+from apps.sav.modeles_entretien import (
+    ANCIENNES_ETAPES_POMPAGE, MODELE_ENTRETIEN_POMPAGE_ETAPES,
+    MODELE_ENTRETIEN_POMPAGE_NOM, MODELE_ENTRETIEN_RESEAU_ETAPES,
+    MODELE_ENTRETIEN_RESEAU_NOM, _ecrire_etapes,
     ensure_modele_entretien_pompage,
 )
 from apps.sav.tests_fg81_fg90 import (
@@ -75,7 +77,7 @@ class EntretienPompageTests(TestCase):
         self.assertNotIn(MODELE_ENTRETIEN_POMPAGE_NOM, noms)
         self.assertEqual(self._modeles().count(), 1)
 
-    def test_ticket_preventif_recoit_les_10_etapes(self):
+    def test_ticket_preventif_recoit_les_8_etapes(self):
         modele = ensure_modele_entretien_pompage(self.co)
         inst, client = make_installation(self.co, ref='CHT-AGR619')
         ticket = make_ticket(self.co, self.user, client, inst)
@@ -85,14 +87,88 @@ class EntretienPompageTests(TestCase):
                           {'template_id': modele.pk}, format='json')
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(
-            TicketChecklistItem.objects.filter(ticket=ticket).count(), 10)
+            TicketChecklistItem.objects.filter(ticket=ticket).count(), 8)
 
     def test_aucune_valeur_numerique_dans_les_libelles(self):
         ensure_modele_entretien_pompage(self.co)
         libelles = MaintenanceChecklistItem.objects.filter(
             company=self.co).values_list('libelle', flat=True)
-        self.assertEqual(len(libelles), 10)
+        self.assertEqual(len(libelles), 8)
         for libelle in libelles:
             self.assertIsNone(re.search(r'\d', libelle), libelle)
         self.assertIsNone(
             re.search(r'\d', MODELE_ENTRETIEN_POMPAGE_NOM))
+
+    def test_listes_mot_pour_mot_celles_approuvees(self):
+        """D6 — les deux listes servies sont celles que Reda a approuvées."""
+        from pathlib import Path
+
+        from django.conf import settings
+        doc = Path(settings.BASE_DIR).parents[1].joinpath(
+            'docs/audits/l5-sav/textes-a-valider.md')
+        if not doc.exists():
+            self.skipTest('documents absents de cette image')
+        blocs = [[ligne.split('. ', 1)[1] for ligne in b.splitlines()]
+                 for b in re.findall(r'```text\n(1\. .*?)\n```',
+                                     doc.read_text(encoding='utf-8'), re.S)]
+        servis = {m['nom']: [i['libelle'] for i in m['items']]
+                  for m in self.api.get(URL).data['results']}
+        self.assertEqual(blocs, [servis[MODELE_ENTRETIEN_RESEAU_NOM],
+                                 servis[MODELE_ENTRETIEN_POMPAGE_NOM]])
+        self.api.get(URL)
+        self.assertEqual(MaintenanceChecklistItem.objects.filter(
+            company=self.co, cle__startswith='reseau_').count(),
+            len(MODELE_ENTRETIEN_RESEAU_ETAPES))
+
+    def _ancien_modele(self):
+        modele = MaintenanceChecklistTemplate.objects.create(
+            company=self.co, nom=MODELE_ENTRETIEN_POMPAGE_NOM)
+        _ecrire_etapes(modele, ANCIENNES_ETAPES_POMPAGE)
+        return modele
+
+    def _libelles(self, modele):
+        return list(modele.items.order_by('ordre').values_list(
+            'libelle', flat=True))
+
+    def test_les_dix_anciens_points_remplaces_la_fiche_d_un_ticket_gardee(self):
+        modele = self._ancien_modele()
+        inst, client = make_installation(self.co, ref='CHT-D6')
+        ticket = make_ticket(self.co, self.user, client, inst)
+        r = self.api.post(f'/api/django/sav/tickets/{ticket.pk}/checklist/',
+                          {'template_id': modele.pk}, format='json')
+        self.assertEqual(len(r.data), 10)
+        self.api.get(URL)
+        self.assertEqual(self._libelles(modele),
+                         [t for _, t in MODELE_ENTRETIEN_POMPAGE_ETAPES])
+        self.assertEqual(ticket.checklist_items.count(), 10)
+
+    def test_ancien_modele_retouche_par_la_societe_jamais_ecrase(self):
+        modele = self._ancien_modele()
+        modele.items.filter(cle='pompage_photos').update(libelle='Photos x')
+        self.api.get(URL)
+        self.assertEqual(modele.items.count(), 10)
+        self.assertIn('Photos x', self._libelles(modele))
+        self.assertEqual(MaintenanceChecklistTemplate.objects.filter(
+            company=self.co, nom=MODELE_ENTRETIEN_POMPAGE_NOM).count(), 1)
+
+    def test_nettoyage_date_seulement_par_l_ancien_point(self):
+        """« … nettoyage si besoin » coché ne prouve aucun nettoyage."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.sav.selectors_supervision import dernier_nettoyage_sav
+        inst, client = make_installation(self.co, ref='CHT-NET')
+        ticket = make_ticket(self.co, self.user, client, inst)
+        hier = timezone.now() - timedelta(days=1)
+
+        def cocher(cle):
+            TicketChecklistItem.objects.create(
+                company=self.co, ticket=ticket, cle=cle, libelle='x',
+                coche=True, date_coche=hier)
+            return dernier_nettoyage_sav(
+                self.co, inst.pk, timezone.localdate())
+        self.assertIsNone(cocher('pompage_panneaux'))
+        self.assertIsNone(cocher('reseau_panneaux'))
+        self.assertEqual(cocher('pompage_nettoyage_panneaux'),
+                         timezone.localtime(hier).date())

@@ -49,12 +49,12 @@ Lots 1 et 2, ce qui est construit : `tri.md`, `SYNTHESE.md`.
 
 | Réponse | À l'écran | Éteint ou vide tant que |
 |---|---|---|
-| D1, D18 | Brouillon WhatsApp proposé, ouvert d'un clic ; repris depuis « Suivi client » s'il était retenu la nuit. « Demande reçue » : texte choisi par Reda, par défaut | les quatre autres textes ne sont pas écrits : Paramètres SAV, « Messages au client » |
+| D1, D18 | Brouillon WhatsApp proposé, ouvert d'un clic ; repris depuis « Suivi client » s'il était retenu la nuit. Les cinq textes sont approuvés par Reda et servent par défaut | on vide le texte : Paramètres SAV, « Messages au client » |
 | D2 | Page publique : étapes datées, raison d'une attente, prochaine date, téléphone ; lien éteint 90 jours après la clôture ; QR : type d'appareil seul | |
 | D3, D17 | « Qui paie ? » en trois lignes, décidé par un responsable avec un motif ; deux dates de garantie | |
 | D4 | Retour au fabricant : étapes, pièces attendues, échéances, relance | les papiers du distributeur ne sont pas saisis |
 | D5 | « On attend » et « Revoir le » ; le délai court toujours, sauf quand on attend le client | |
-| D6 | Fiche d'entretien courte, par type | les points ne sont pas écrits avec le technicien |
+| D6 | Fiches de 8 points, réseau et pompage (`textes-a-valider.md`) ; les fiches déjà posées gardent leurs 10 points | |
 | D7, D8 | Le technicien saisit relevés et arrêts sur l'appareil de son ticket ; il ne lit que les contrats et retours des chantiers de son équipe, sans prix ni bouton d'écriture (Reda via le poste, 02/01/2027 : « Readings yes, contracts of his team only ») | |
 | D9 | Alarme « résolue » à la main, case proposée à la clôture (décochée) | |
 | D10 | Ligne « main-d'œuvre, à chiffrer » avec le temps relevé | |
@@ -104,7 +104,7 @@ Les derniers correctifs de la quatrième critique et ceux des deux rejeux du pos
 ### Gestes à jouer à l'écran par le poste (1440, puis 375 pour T)
 Comptes : responsable (R), technicien sans prix (T). Chaque geste : relire après rechargement.
 1. R, nouveau ticket, en journée : le message « demande reçue » s'ouvre avec le texte, le numéro et un lien qui marche.
-   Ouvrir WhatsApp : la trace est dans l'historique, et le message n'est plus proposé. La nuit : il se reprend dans « Suivi client ».
+   Ouvrir WhatsApp : la trace est dans l'historique, et le message n'est plus proposé. La nuit : il se reprend dans « Suivi client ». De même : date posée, déplacée, retirée, ticket rouvert.
 2. R, ticket « Nouveau » : technicien, « Demain », « Mettre à jour ».
 3. R, « On attend : Fabricant » avec une date, puis « Réponse du fabricant reçue » ; la liste annonce la relance.
 4. R, « Décider la couverture » : main-d'œuvre « payant » sous garantie ; clôturer sans facture est refusé, avec quoi faire.
@@ -141,7 +141,7 @@ Joués ici sur la base de démonstration (captures `captures/lot3-*`) : R à 144
    - Public : la page `/e/:token` n'a pas la balise qui interdit l'indexation (l'en-tête du serveur l'a).
 
 ### Ce qui attend le fondateur
-- Son accord sur `textes-a-valider.md` (« Claude drafts, I validate », 02/01) : quatre messages et deux fiches d'entretien, tout éteint d'ici là.
+- La lecture des deux fiches d'entretien par son technicien (D6) ; Reda a dit « yes to all six » le 02/01, elles sont allumées.
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (D4).
 
 ### Où lire le reste

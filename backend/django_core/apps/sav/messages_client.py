@@ -1,16 +1,15 @@
 """D1 + D18 (L5 SAV) — messages au client, écrits par la société.
 
 Rien ne part tout seul : un message est un BROUILLON ``wa.me`` qu'une personne
-ouvre d'un clic. Les textes vivent dans ``SavSlaSettings.textes_client``. Seule
-« demande reçue » a un texte par défaut, choisi par le fondateur ; les autres
-ne sont pas proposés tant que la société ne les a pas écrits.
+ouvre d'un clic. Les textes vivent dans ``SavSlaSettings.textes_client`` ; les
+cinq ont un texte par défaut, approuvé par le fondateur.
 
 Pas de message la nuit : la fenêtre est celle des messages de la société
 (``notifications.selectors.fenetre_notifications`` : jours ouvrés, jours fériés
 et Ramadan compris).
 
 Ancien mécanisme ``notifications_client`` (XSAV4, éteint par défaut) : un seul
-des deux propose le brouillon. Dès que le texte du cas est écrit, c'est CE
+des deux propose le brouillon. Tant que le texte du cas n'est pas vide, c'est CE
 module qui propose ; l'ancien ne prépare plus son brouillon WhatsApp pour ce
 cas (``remplace``). On choisit ce sens parce que l'ancien ne se déclenche ni à
 la création ni à la pose d'une date : le faire gagner laisserait ces moments
@@ -48,12 +47,28 @@ CAS_LIBELLES = {
 }
 VARIABLES = ('reference', 'date', 'ancienne_date', 'societe', 'lien')
 LONGUEUR_MAX = 1000
-#: Texte choisi par le fondateur (D1, 02/01/2027) ; aucun délai promis. Vaut
-#: tant que la société n'a rien écrit ; un texte vidé à la main éteint le message.
+#: Textes approuvés par le fondateur (D1, D18, 02/01/2027) ; aucun délai, aucun
+#: prix. Valent tant que la société n'a rien écrit ; un texte vidé à la main
+#: éteint le message.
 TEXTES_PAR_DEFAUT = {
     'recue': (
         'Bonjour, nous avons bien reçu votre demande. Votre numéro de suivi : '
         '{reference}. Vous pouvez suivre son avancement ici : {lien}. {societe}'),
+    'rouverte': (
+        'Bonjour, nous avons rouvert votre demande. Votre numéro de suivi : '
+        '{reference}. Vous pouvez suivre son avancement ici : {lien}. {societe}'),
+    'rdv_pose': (
+        'Bonjour, notre visite est prévue le {date}. Votre numéro de suivi : '
+        '{reference}. Si cette date ne vous convient pas, répondez à ce '
+        'message. {societe}'),
+    'rdv_deplace': (
+        'Bonjour, notre visite prévue le {ancienne_date} est déplacée au '
+        '{date}. Votre numéro de suivi : {reference}. Si cette date ne vous '
+        'convient pas, répondez à ce message. {societe}'),
+    'rdv_annule': (
+        'Bonjour, notre visite prévue le {ancienne_date} est annulée. Votre '
+        'numéro de suivi : {reference}. Pour toute question, répondez à ce '
+        'message. {societe}'),
 }
 #: Ancien modèle XSAV4 → cas qui le remplace.
 _ANCIENNES_CLES = {'ticket_recu': 'rouverte', 'ticket_planifie': 'rdv_pose'}
