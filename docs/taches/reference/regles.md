@@ -327,6 +327,8 @@ Prio · Autre. Repère §0. Les lignes **en gras** sont corrigées par rapport �
 | D13 | Rapport pour vendredi à 9h du soir | Rapport | | | 20/11 21:00 | | 0 | |
 | D14 | Appeler Ali rappelle-moi à 9h du soir | Appeler Ali | 17/11 | | | | 0 | rappel 17/11 21:00 |
 | D15 | Call Ali tomorrow remind me at 9h du soir | Call Ali | 18/11 | | | | 0 | rappel 21:00 sur le jour prévu |
+| D16 | Rapport pour 9h ce soir | Rapport | | | 17/11 21:00 | | 0 | |
+| D17 | Appeler Ali rappelle-moi à 9h ce soir | Appeler Ali | 17/11 | | | | 0 | rappel 17/11 21:00 |
 | D7 | Anniversaire Karim chaque année le 15 mars | Anniversaire Karim | 15/03/2027 | | | | 0 | annuel, départ dit |
 | D7a | Rapport chaque lundi à partir du 4 janvier | Rapport | 04/01/2027 | | | | 0 | hebdo lundi |
 | D7b | Payer loyer chaque mois dès le 4 janvier | Payer loyer | 04/01/2027 | | | | 0 | mensuel J=4 |

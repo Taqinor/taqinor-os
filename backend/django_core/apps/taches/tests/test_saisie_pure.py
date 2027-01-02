@@ -250,6 +250,9 @@ LIGNES = [
      {'jour_prevu': j(17), 'rappel': {'jour': j(17), 'heure': '21:00'}}),
     ('D15', 'Call Ali tomorrow remind me at 9h du soir', 'Call Ali',
      {'jour_prevu': j(18), 'rappel': {'ancre': 'jour_prevu', 'decalage_jours': 0, 'heure': '21:00'}}),
+    ('D16', 'Rapport pour 9h ce soir', 'Rapport', {'echeance': j(17), 'echeance_heure': '21:00'}),
+    ('D17', 'Appeler Ali rappelle-moi à 9h ce soir', 'Appeler Ali',
+     {'jour_prevu': j(17), 'rappel': {'jour': j(17), 'heure': '21:00'}}),
 ]
 
 

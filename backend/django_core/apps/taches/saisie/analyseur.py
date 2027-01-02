@@ -402,8 +402,10 @@ def retirer_ignores(cands, ignorer, texte):
 
 
 def _heures_qualifiees(masque, bases):
-    """ATCH34 — « 9h du soir » : échéance et rappel lisent l'heure avec son moment, comme l'heure de début."""
-    moments = [m for m in bases if m.type == 'moment' and masque.startswith(('du ', 'de ', "d'"), m.debut)]
+    """ATCH34 — « 9h du soir », « 9h ce soir » : échéance et rappel lisent l'heure avec son moment,
+    comme l'heure de début."""
+    liants = ('du ', 'de ', "d'", 'ce ', 'cet ')
+    moments = [m for m in bases if m.type == 'moment' and masque.startswith(liants, m.debut)]
     lues = []
     for c in bases:
         m = next((m for m in moments if c.type == 'heure' and c.fin < m.debut
