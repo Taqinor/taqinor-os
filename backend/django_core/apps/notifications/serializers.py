@@ -307,13 +307,13 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_lus_count(self, obj):
-        return obj.lectures.count()
+        return len(obj.lectures.all())
 
     @extend_schema_field(OpenApiTypes.BOOL)
     def get_lu_par_moi(self, obj):
         request = self.context.get('request')
-        return request is not None and obj.lectures.filter(
-            utilisateur=request.user.pk).exists()
+        return request is not None and any(
+            x.utilisateur_id == request.user.pk for x in obj.lectures.all())
 
 
 class MessageAccueilSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
