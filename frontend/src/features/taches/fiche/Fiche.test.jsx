@@ -148,6 +148,7 @@ describe('TCH84 — fiche d\'une tâche', () => {
   })
 
   it('passe visuelle n° 29/56 — « ✓ Fait » vert (bouton fait) ; « Plus » avec indice et chevron, nom lu « Plus »', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...tache, rappels: [] } }) // F5 : un rappel posé remplace l'indice
     monter()
     await screen.findByRole('textbox', { name: 'Titre' })
     const fait = screen.getByRole('button', { name: 'Fait' })
@@ -158,6 +159,22 @@ describe('TCH84 — fiche d\'une tâche', () => {
     const plus = screen.getByRole('button', { name: 'Plus' })
     expect(plus).toHaveTextContent('Répéter, durée, étiquettes, en attente de…')
     expect(screen.getByText('1/1')).toBeInTheDocument() // compte de la check-list
+  })
+
+  it('F5 — un rappel posé se lit sur la ligne « Plus » sans l\'ouvrir ; sans rappel, la ligne ne change pas', async () => {
+    const rappel = { id: 31, ancre: '', decalage_jours: 0, statut: 'en_attente', jour: AUJOURDHUI, heure: '14:15' }
+    api.lireTache.mockResolvedValue({ data: { ...tache, rappels: [{ ...rappel, id: 32, jour: '2026-11-20', heure: '08:00' }, rappel] } })
+    const { unmount } = monter()
+    const plus = await screen.findByRole('button', { name: 'Plus' })
+    await waitFor(() => expect(plus).toHaveTextContent('Rappel 14:15'))
+    expect(plus).toHaveAccessibleDescription('Rappel 14:15 (+1)')
+    unmount()
+    api.lireTache.mockResolvedValue({ data: { ...tache, rappels: [{ ...rappel, statut: 'envoye' }] } })
+    monter()
+    await screen.findByText('Encore 10 min')
+    const sans = screen.getByRole('button', { name: 'Plus' })
+    expect(sans).toHaveTextContent('Répéter, durée, étiquettes, en attente de…')
+    expect(sans).not.toHaveAccessibleDescription()
   })
 
   it('une tâche introuvable est dite, la fiche reste montée', async () => {

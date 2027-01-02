@@ -20,7 +20,7 @@ import {
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import {
   ETATS_LIEN, aujourdhuiIso, ecartJours, echeanceTexte, heure, heureDuConflit, jourCourt, jourNomme,
-  phraseAbandon, phraseCloseParErp,
+  phraseAbandon, phraseCloseParErp, phraseRappel,
 } from '../lib/textes'
 import BandeauConflit from '../ui/BandeauConflit'
 import FichePlus from './FichePlus'
@@ -529,6 +529,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   const fait = tache?.statut === 'fait' || Boolean(closeParErp) // TT-74 : fermée par l'ERP, elle se rouvre
   const abandonnee = tache?.statut === 'annule' && !closeParErp
   const rappelEnvoye = (tache?.rappels ?? []).find((r) => r.statut === 'envoye')
+  const rappelPose = phraseRappel(tache?.rappels, aujourdhui)
   const titre = saisie.titre ?? tache?.titre ?? ''
   const notes = saisie.notes ?? tache?.notes ?? ''
   const points = tache?.elements_checklist ?? []
@@ -838,9 +839,9 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
             </div>
 
             {/* « Plus » en gras, son indice et son chevron (ecran-fiche.html) ; le nom lu reste « Plus » */}
-            <button type="button" className="fiche-plus-bouton" aria-expanded={plusOuvert} onClick={() => setPlusOuvert((v) => !v)}>
+            <button type="button" className="fiche-plus-bouton" aria-expanded={plusOuvert} aria-describedby={rappelPose ? `rappel-${id}` : undefined} onClick={() => setPlusOuvert((v) => !v)}>
               Plus
-              <span className="indice" aria-hidden="true">Répéter, durée, étiquettes, en attente de…</span>
+              <span id={`rappel-${id}`} className="indice" aria-hidden="true">{rappelPose || 'Répéter, durée, étiquettes, en attente de…'}</span>
               <ChevronDown className="i i-16" aria-hidden="true" />
             </button>
             {plusOuvert && !complete ? <Squelette nom="plus" lignes={4} /> : null}

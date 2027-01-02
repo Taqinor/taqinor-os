@@ -162,6 +162,16 @@ export const FAMILLES_SUGGESTIONS = [
   ['visite_validee', 'Visite validée : préparer le devis'],
 ]
 
+/** F5 — le prochain rappel en attente, pour la ligne « Plus » : « Rappel 14:15 », « Rappel ven. 20 08:00 » (+n). */
+export function phraseRappel(rappels, aujourdhui) {
+  const poses = (rappels ?? []).filter((r) => r.statut === 'en_attente')
+    .sort((a, b) => `${a.jour} ${a.heure}`.localeCompare(`${b.jour} ${b.heure}`))
+  if (!poses.length) return ''
+  const [r] = poses
+  const jour = r.jour === aujourdhui ? '' : `${jourCourt(r.jour, aujourdhui)} `
+  return `Rappel ${jour}${heure(r.heure)}${poses.length > 1 ? ` (+${poses.length - 1})` : ''}`
+}
+
 /** F9 — « Abandonnée le jeu. 12 nov. » ; sans date servie : « Abandonnée ». */
 export function phraseAbandon(annuleLe, aujourdhui) {
   const jour = annuleLe ? jourCourt(annuleLe.slice(0, 10), aujourdhui) : ''
