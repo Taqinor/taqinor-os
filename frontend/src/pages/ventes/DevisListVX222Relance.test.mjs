@@ -42,11 +42,12 @@ test('VX222 : le clic réel « Ouvrir WhatsApp » en mode relance porte un messa
 })
 
 test('VX222 : la relance est consignée au chatter du devis (noterDevis) et jamais bloquante', () => {
+  // L5V-606 : la note passe par `noterRelanceDevis` (« préparée », puis « envoyée » sur
+  // confirmation) ; son texte et l'échec non bloquant sont EXÉCUTÉS par devisPatch.test.jsx.
   const openBody = SRC.slice(SRC.indexOf('const openWhatsApp = async'),
     SRC.indexOf('const openWhatsApp = async') + 1200)
-  assert.match(openBody, /ventesApi\.noterDevis\(/)
-  assert.match(openBody, /Relance du devis/)
-  assert.match(openBody, /\.catch\(\(\) => \{\}\)/)
+  assert.match(openBody, /if \(relanceMode\) demanderSiEnvoyee\(waTarget\)/)
+  assert.match(SRC, /noterRelanceDevis\(d, 'préparée'\)\.catch\(/)
 })
 
 test('AMSG37 : le message de rappel est le texte SERVI (waData.message_relance), jamais un texte codé', () => {

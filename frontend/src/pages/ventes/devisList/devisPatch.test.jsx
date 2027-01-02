@@ -119,6 +119,15 @@ describe('Relancer depuis la liste — une trace honnête (V-F-02)', () => {
     expect(notes).toHaveBeenLastCalledWith(7, 'Relance du devis DEV-7 envoyée par WhatsApp.')
   })
 
+  it('note refusée par le serveur : la relance continue, la question est posée', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const erreur = vi.spyOn(toast, 'error')
+    notes.mockRejectedValue(new Error('panne'))
+    await ouvrir('handleRelancer')
+    expect(question).toHaveBeenCalledTimes(1)
+    expect(erreur).not.toHaveBeenCalled()
+  })
+
   it('un premier envoi ne laisse aucune trace de relance', async () => {
     await ouvrir('handleEnvoyer')
     expect(ventesApi.whatsappDevis).toHaveBeenCalled()

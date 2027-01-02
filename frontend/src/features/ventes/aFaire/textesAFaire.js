@@ -37,7 +37,7 @@ export const relanceBloquee = (motif) =>
 
 /** Une vente en cours de révision ne se facture qu'une fois la nouvelle version acceptée. */
 export const revisionEnCours = (r) =>
-  `Révision ${r.reference} (${r.statut_libelle.toLowerCase()}) : à faire accepter avant de facturer`
+  `Devis révisé ${r.reference} (${r.statut_libelle.toLowerCase()}) : à faire accepter avant de facturer`
 
 /** Ce que l'on sait de la relance d'une facture. */
 export function suiviFacture(f, jour) {

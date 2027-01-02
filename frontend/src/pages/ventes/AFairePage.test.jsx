@@ -278,7 +278,7 @@ describe('À faire — chaque ligne se règle en deux clics', () => {
     monter({}, '/ventes/a-faire?groupe=chantiers_a_facturer')
     const ligne = (await screen.findByText('Anas Berrada')).closest('li')
     expect(ligne).toHaveTextContent(/16.800 MAD/)
-    expect(ligne).toHaveTextContent('Révision DEV-202701-0006 (brouillon) : à faire accepter avant de facturer')
+    expect(ligne).toHaveTextContent('Devis révisé DEV-202701-0006 (brouillon) : à faire accepter avant de facturer')
     expect(within(ligne).queryByRole('button', { name: /Facturer/ })).not.toBeInTheDocument()
     await userEvent.click(within(ligne).getByRole('button', { name: 'Ouvrir la révision' }))
     expect(screen.getByTestId('adresse')).toHaveTextContent('/ventes/devis?devis=44')
