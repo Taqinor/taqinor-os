@@ -432,59 +432,59 @@ def _segment_serializer(name='PilotageChantiersSegment'):
         OpenApiParameter('fenetre_jours', OpenApiTypes.STR, required=False),
     ],
     responses=inline_serializer(
-    name='PilotageChantiersReport',
-    fields={
-        'cycle_time': inline_serializer(
-            name='PilotageChantiersCycleTime',
-            fields={
-                'segments': serializers.ListField(child=_segment_serializer()),
-                'par_type_installation': serializers.ListField(
-                    child=inline_serializer(
-                        name='PilotageChantiersParType',
+        name='PilotageChantiersReport',
+        fields={
+            'cycle_time': inline_serializer(
+                name='PilotageChantiersCycleTime',
+                fields={
+                    'segments': serializers.ListField(child=_segment_serializer()),
+                    'par_type_installation': serializers.ListField(
+                        child=inline_serializer(
+                            name='PilotageChantiersParType',
+                            fields={
+                                'type_installation': serializers.CharField(
+                                    allow_null=True),
+                                'label': serializers.CharField(),
+                                'segments': serializers.ListField(
+                                    child=_segment_serializer(
+                                        'PilotageChantiersSegmentParType')),
+                            })),
+                    'par_equipe': serializers.ListField(
+                        child=inline_serializer(
+                            name='PilotageChantiersParEquipe',
+                            fields={
+                                'equipe_id': serializers.IntegerField(
+                                    allow_null=True),
+                                'equipe': serializers.CharField(),
+                                'segments': serializers.ListField(
+                                    child=_segment_serializer(
+                                        'PilotageChantiersSegmentParEquipe')),
+                            })),
+                }),
+            'taux_reprise_post_mes': inline_serializer(
+                name='PilotageChantiersReprise',
+                fields={
+                    'fenetre_jours': serializers.IntegerField(),
+                    'nb_eligibles': serializers.IntegerField(),
+                    'nb_avec_reprise': serializers.IntegerField(),
+                    'taux_pct': serializers.FloatField(allow_null=True),
+                }),
+            'chantiers_en_retard': inline_serializer(
+                name='PilotageChantiersRetards',
+                fields={
+                    'total': serializers.IntegerField(),
+                    'items': serializers.ListField(child=inline_serializer(
+                        name='PilotageChantiersRetardItem',
                         fields={
-                            'type_installation': serializers.CharField(
-                                allow_null=True),
-                            'label': serializers.CharField(),
-                            'segments': serializers.ListField(
-                                child=_segment_serializer(
-                                    'PilotageChantiersSegmentParType')),
+                            'installation_id': serializers.IntegerField(),
+                            'reference': serializers.CharField(),
+                            'client': serializers.CharField(allow_null=True),
+                            'date_pose_prevue': serializers.CharField(),
+                            'jours_retard': serializers.IntegerField(),
                         })),
-                'par_equipe': serializers.ListField(
-                    child=inline_serializer(
-                        name='PilotageChantiersParEquipe',
-                        fields={
-                            'equipe_id': serializers.IntegerField(
-                                allow_null=True),
-                            'equipe': serializers.CharField(),
-                            'segments': serializers.ListField(
-                                child=_segment_serializer(
-                                    'PilotageChantiersSegmentParEquipe')),
-                        })),
-            }),
-        'taux_reprise_post_mes': inline_serializer(
-            name='PilotageChantiersReprise',
-            fields={
-                'fenetre_jours': serializers.IntegerField(),
-                'nb_eligibles': serializers.IntegerField(),
-                'nb_avec_reprise': serializers.IntegerField(),
-                'taux_pct': serializers.FloatField(allow_null=True),
-            }),
-        'chantiers_en_retard': inline_serializer(
-            name='PilotageChantiersRetards',
-            fields={
-                'total': serializers.IntegerField(),
-                'items': serializers.ListField(child=inline_serializer(
-                    name='PilotageChantiersRetardItem',
-                    fields={
-                        'installation_id': serializers.IntegerField(),
-                        'reference': serializers.CharField(),
-                        'client': serializers.CharField(allow_null=True),
-                        'date_pose_prevue': serializers.CharField(),
-                        'jours_retard': serializers.IntegerField(),
-                    })),
-            }),
-        **_signature_serializers(),
-    }))
+                }),
+            **_signature_serializers(),
+        }))
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('installations')])
 def pilotage_chantiers_report(request):
