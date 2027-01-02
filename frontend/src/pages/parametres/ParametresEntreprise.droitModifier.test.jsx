@@ -15,7 +15,9 @@ vi.mock('../../api/notificationsApi', () => ({
   default: new Proxy({}, {
     get: (t, k) => {
       if (k === 'then') return undefined
-      if (typeof k === 'string' && !(k in t)) t[k] = vi.fn(() => Promise.resolve({ data: [] }))
+      if (typeof k === 'string' && !(k in t)) {
+        t[k] = vi.fn(() => Promise.resolve({ data: k === 'suivi' ? { lignes: [] } : [] }))
+      }
       return t[k]
     },
   }),

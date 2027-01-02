@@ -26,7 +26,7 @@ Huit étapes sur l'accueil des réglages, à la place de « Il reste à régler 
 
 ### D-PP-51 : ce que « Continuer sans » permet
 
-« Continuer sans » n'était pas dans la décision du fondateur : à lui montrer. Devis et facture ci-dessous ont été réellement produits en PDF, champ par champ vidé, puis leur texte relu (devis résidentiel 3 pages, devis une page, devis commercial 3 pages, facture).
+« Continuer sans » est gardé (décision du fondateur, 02/01/2027) : téléphone, e-mail, logo et RIB se passent ; nom, adresse et mentions légales, non. Un tiret, « N/A » ou un signe invisible ne remplit rien, et toute forme juridique doit dire son capital, sauf celles qui n'en ont pas (auto-entrepreneur, personne physique, entreprise individuelle, profession libérale, association, fondation, GIE). Devis et facture ci-dessous ont été réellement produits en PDF, champ par champ vidé, puis leur texte relu (devis résidentiel 3 pages, devis une page, devis commercial 3 pages, facture).
 
 | Étape | Se passe ? | Si elle est passée, le devis | La facture |
 |---|---|---|---|

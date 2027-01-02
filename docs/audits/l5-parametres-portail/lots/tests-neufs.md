@@ -130,3 +130,4 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 - [x] TT-TELEPHONE — les journées au téléphone, réseau coupé. Nouveau fichier car : les parcours e2e existants se jouent connectés, au bureau ou sur un seul écran : `frontend/e2e/taches-telephone.spec.js`.
 - [x] TT-FOCUS — le focus ne tombe plus dans le vide. Nouveau fichier car : crochet neuf `gardeFocus`, sans module : `frontend/src/features/taches/coquille/gardeFocus.test.jsx`.
 - [x] DR-7 — un modèle de document ne charge que ses images incluses. Nouveau fichier car : nouveau module `html_sans_ressource.py`, et `test_modele_document.py` remplace le moteur de PDF alors que celui-ci le fait tourner : `backend/django_core/apps/ged/tests/test_html_sans_ressource.py`.
+- [x] TP-18 — la recherche ramène le réglage à l'écran quand une liste se charge au-dessus. Nouveau fichier car : `viserChamp.js` n'avait pas de test à lui : `frontend/src/pages/parametres/viserChamp.test.js`.

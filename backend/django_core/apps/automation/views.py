@@ -740,7 +740,8 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
 class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
     """Délégations d'approbation (XKB3). Un employé gère ses propres
     délégations (délégant = lui-même) ; un admin/responsable peut en créer
-    pour un tiers."""
+    pour un tiers, mais un responsable ni à la place du Directeur, ni à son
+    propre profit."""
     queryset = ApprovalDelegation.objects.select_related(
         'delegant', 'suppleant').all()
     serializer_class = ApprovalDelegationSerializer
@@ -767,9 +768,14 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
         if getattr(user, 'menu_tier', None) not in ('admin', 'responsable'):
             serializer.save(company=user.company, delegant=user)
         else:
-            serializer.save(
-                company=user.company,
-                delegant=serializer.validated_data.get('delegant') or user)  # AERR153
+            delegant = serializer.validated_data.get('delegant') or user  # AERR153
+            if delegant != user and not user.is_admin_role and (
+                    delegant.is_admin_role
+                    or serializer.validated_data.get('suppleant') == user):
+                raise PermissionDenied(
+                    'Vous ne pouvez ni déléguer à la place du Directeur, ni '
+                    'vous donner vous-même la délégation de quelqu’un.')
+            serializer.save(company=user.company, delegant=delegant)
 
     def _exiger_le_delegant(self, delegation):
         """Le remplaçant ne prolonge ni ne transfère le droit reçu."""

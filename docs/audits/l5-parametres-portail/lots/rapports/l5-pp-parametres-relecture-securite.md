@@ -46,7 +46,7 @@ Un relecteur neuf (lecture seule) a joué les 208 routes des réglages, des auto
 
 Ce dépôt est public : le détail des requêtes et des réponses n'est pas écrit ici. Le bureau l'a reçu par message.
 
-Une relecture adverse porte aussi sur ce qui a suivi ; ses constats suivent la même règle.
+**Deuxième relecture (02/01/2027)**, par un autre relecteur, sur ce qui a suivi (mise en route, accolades, affichage) et sur les douze corrections : six constats moyens, trois bas, quatre petits écarts. Tous corrigés avec leur test, sauf un, dans les modèles de messages du CRM, transmis à ce module par le bureau. L'un était une régression de la première correction. Aucun écart trouvé entre les droits lus par l'écran et ceux du serveur sur 23 rôles et comptes.
 
 **Ce qui a tenu :** cloisonnement entre sociétés sur les réglages, secrets et jetons, HTML et SVG, formules dans le glossaire Excel, adresses internes pour les notifications, auto-accord. Les écritures qui manquaient au tableau des rôles avaient déjà les bons droits.
 

@@ -13,8 +13,11 @@ def refuser_mise_en_forme(texte):
 
 
 #: « {{mot}} » (l'accolade doublée partirait telle quelle), « {mot » ou « mot} ».
-_DOUBLEES = re.compile(r'\{{2,}[^{}]*\}+|\{[^{}]*\}{2,}')
-_SEULE = re.compile(r'\{[^\s{}\0.,;:!?]*|[^\s{}\0.,;:!?]*\}')
+#: Chaque motif ne part que du début d'un mot : sans cela, un long texte sans
+#: accolade fermante occupait le serveur plusieurs secondes.
+_DOUBLEES = re.compile(r'(?<!\{)\{{2,}[^{}]*\}+|\{[^{}]*\}{2,}')
+_SEULE = re.compile(
+    r'\{[^\s{}\0.,;:!?]*|(?<![^\s{}\0.,;:!?])[^\s{}\0.,;:!?]*\}')
 
 
 def accolade_fautive(texte):
@@ -45,4 +48,5 @@ def refus_accolade(texte):
 def sur_une_ligne(sujet):
     """Un sujet d'e-mail tient sur une ligne : avec un retour, l'envoi est
     refusé et le message se perdait sans prévenir."""
-    return re.sub(r'\s*[\r\n]+\s*', ' ', sujet or '').strip()
+    return ' '.join(filter(None, map(
+        str.strip, re.split(r'[\r\n]+', sujet or ''))))

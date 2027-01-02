@@ -119,10 +119,25 @@ class MiseEnRouteTests(TestCase):
         self._regler(adresse='')
         self.assertEqual(self._statuts()['identite'], 'a_completer')
 
+    def test_un_tiret_ou_un_signe_invisible_ne_remplit_rien(self):
+        for valeur in ('-', '—', '.', 'N/A', 'n.a.', 'à compléter', '\u200b',
+                       '\ufeff', '\u00ad', '\u00a0'):
+            with self.subTest(valeur=valeur):
+                self._regler(**{**REMPLI, 'rc': valeur})
+                self.assertEqual(self._statuts()['mentions'], 'a_faire')
+        self._regler(**{**REMPLI, 'adresse': 'شارع محمد الخامس'})
+        self.assertEqual(self._statuts()['identite'], 'remplie')
+
     def test_le_capital_n_est_demande_qu_aux_formes_qui_en_ont(self):
         for forme, attendu in (
                 ('SARL AU', 'a_faire'), ('S.A.R.L.', 'a_faire'), ('SA', 'a_faire'),
                 ('Société à responsabilité limitée', 'a_faire'),
+                ('S.à r.l.', 'a_faire'), ('S A R L', 'a_faire'),
+                ("SARLd'AU", 'a_faire'), ('SNC', 'a_faire'),
+                ('Société en commandite simple', 'a_faire'),
+                ('coopérative', 'a_faire'),
+                ('Entreprise individuelle à responsabilité illimitée', 'remplie'),
+                ('auto entrepreneur', 'remplie'), ('GIE', 'remplie'),
                 ('Auto-entrepreneur', 'remplie'),
                 ('Personne physique', 'remplie')):
             with self.subTest(forme=forme):

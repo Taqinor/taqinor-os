@@ -445,6 +445,10 @@ def create_draft_rule_from_agent(
         raise DraftRuleError('trigger_config doit être un objet JSON.')
     if not isinstance(action_config, dict):
         raise DraftRuleError('action_config doit être un objet JSON.')
+    from .serializers import _refus_accolades_config
+    accolade = _refus_accolades_config(action_config)
+    if accolade:
+        raise DraftRuleError(accolade)
 
     return AutomationRule.objects.create(
         company=company,

@@ -288,7 +288,12 @@ class WhatsAppTemplateSerializer(ChampsStrictsBornesMixin, serializers.ModelSeri
 
     def validate_body_fr(self, valeur):
         """Une accolade seule est refusée ; Meta écrit ses mots ``{{1}}``."""
-        refus = refus_accolade(re.sub(r'\{\{[^{}]*\}\}', '', valeur or ''))
+        reste = re.sub(r'\{\{\s*\w+\s*\}\}', '', valeur or '')
+        refus = refus_accolade(reste)
+        seul = re.search(r'\{\s*(\w*)\s*\}', reste)
+        if not refus and seul:
+            refus = (f'« {seul.group()} » partirait tel quel. '
+                     f"Écrivez {{{{{seul.group(1) or '1'}}}}}.")
         if refus:
             raise ConflitEtat({'body_fr': [refus.replace(
                 '{reference}', '{{1}}')]})
