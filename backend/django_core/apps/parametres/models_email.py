@@ -150,9 +150,9 @@ EMAIL_TEMPLATE_DEFAULTS = {
 # l'écran Paramètres › E-mails n'y propose aucun corps modifiable.
 CLES_EMAIL_SUJET_SEUL = ('rappel_rdv',)
 
-# APAR83 — clés dont l'envoi joint un document et ne fournit jamais de lien : un
-# texte qui contient {lien} y est remplacé par le texte standard.
-CLES_EMAIL_SANS_LIEN = ('devis', 'facture', 'relance')
+# APAR83 — clés dont l'envoi joint un document : un champ laissé vide y garde
+# le texte standard de l'application.
+CLES_EMAIL_TEXTE_STANDARD = ('devis', 'facture', 'relance')
 
 
 # Placeholders autorisés par clé (parité avec ``MessageTemplate``). On valide au

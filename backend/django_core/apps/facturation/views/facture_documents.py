@@ -241,7 +241,7 @@ class FactureDocumentsActionsMixin:
             to_email=saisie.get('to_email', '').strip() or None,
             sujet=saisie.get('sujet', '').strip() or None,
             corps=saisie.get('corps', '').strip() or None,
-            attach_pdf=saisie.get('attach_pdf', True))
+            attach_pdf=saisie.get('attach_pdf', True), request=request)
         if log.statut == EmailLog.Statut.ECHEC:
             # ENF11 (nocturne 15/10) — corps conforme mais client SANS adresse
             # (aucune n'est saisie) : c'est la fiche qui s'oppose, 409 ; un
