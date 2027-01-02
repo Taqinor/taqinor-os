@@ -632,6 +632,49 @@ class TestDoublonsBudget(TestCase):
         self.assertEqual(sept, un)
 
 
+class TestMesurerLecturesLeads(TestCase):
+    """L5F-064 — la commande de mesure lit, ne nomme personne et n'écrit rien."""
+
+    def setUp(self):
+        self.company = Company.objects.create(slug='mesure-lectures', nom='M')
+        User.objects.create_user(
+            username='mesureur', password='x', role_legacy='admin',
+            company=self.company)
+        Lead.objects.create(company=self.company, nom='Nomsecret',
+                            telephone='+212660000001')
+
+    def _jouer(self, **options):
+        from io import StringIO
+
+        from django.core.management import call_command
+        sortie = StringIO()
+        call_command('mesurer_lectures_leads', utilisateur='mesureur',
+                     essais=1, mots=['Nom'], stdout=sortie, **options)
+        return sortie.getvalue()
+
+    def test_mesure_sans_nommer(self):
+        from unittest import mock
+
+        from apps.crm.management.commands import mesurer_lectures_leads as cmd
+        reel = cmd.lectures
+        with mock.patch.object(cmd, 'lectures', lambda mots: [
+                (n, a, p, 60000) for n, a, p, _ in reel(mots)]):
+            sortie = self._jouer()
+        self.assertIn('1 leads visibles', sortie)
+        self.assertIn('Tous les seuils sont tenus.', sortie)
+        self.assertNotIn('Nomsecret', sortie)
+
+    def test_seuil_depasse_sort_en_erreur(self):
+        from unittest import mock
+
+        from django.core.management.base import CommandError
+
+        from apps.crm.management.commands import mesurer_lectures_leads as cmd
+        with mock.patch.object(cmd, 'SEUIL_RECHERCHE_MS', 0):
+            with self.assertRaisesMessage(CommandError, 'recherche « Nom »'):
+                self._jouer()
+
+
 class TestLecturesDeLaFicheLegeres(TestCase):
     """Ouvrir une fiche ne ramène ni le dessin du toit ni les pièces techniques
     des devis, et n'écrit rien. Mesuré avec trois devis de 1,2 Mo : 2,0 s
@@ -705,7 +748,7 @@ class TestLecturesDeLaFicheLegeres(TestCase):
         Devis.objects.filter(pk=accepte.pk).update(statut=Devis.Statut.ACCEPTE)
         from unittest import mock
         with mock.patch('apps.ventes.domain.scenario.puissance_kwc_du_devis',
-                        side_effect=lambda d: 7.87 if d.pk == accepte.pk else 14.3), \
+                        side_effect=lambda d, **_: 7.87 if d.pk == accepte.pk else 14.3), \
                 mock.patch('apps.ventes.selectors_calepinage._kwc_de_la_conception',
                            return_value=(14.3, True)):
             conception = self._lire(self.base)[0].data['conception']

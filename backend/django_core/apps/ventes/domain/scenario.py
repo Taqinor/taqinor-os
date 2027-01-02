@@ -143,12 +143,14 @@ def ligne_panneau_dominante(lignes, devis=None):
                key=lambda li: float(getattr(li, 'quantite', 0) or 0))
 
 
-def _lignes_du_kwc(devis, *, lignes_prechargees=False):
+def _lignes_du_kwc(devis, *, lignes_prechargees=False, option=''):
     """``(lignes, lignes_kwc)`` : les lignes produit non optionnelles d'un devis et, parmi elles, le panier
     de l'option dont le kWc fait foi (QJR410) — LA sélection de :func:`puissance_kwc_du_devis`, lue aussi
     par :func:`panneaux_composes_du_devis` (jamais une seconde règle de répartition).
     ACAL2085 — ``lignes_prechargees`` (page de liste) : les lignes PRÉCHARGÉES par la vue
-    (mêmes lignes, même ordre ``Meta.ordering``), jamais relues ; sans préchargement, la requête."""
+    (mêmes lignes, même ordre ``Meta.ordering``), jamais relues ; sans préchargement, la requête.
+    ``option`` — l'option à lire d'un devis à deux options (celle que le client a acceptée) ;
+    vide : celle que le document met en avant."""
     prechargees = (lignes_prechargees
                    and 'lignes' in (getattr(devis, '_prefetched_objects_cache', None) or {}))
     source = devis.lignes.all() if prechargees else devis.lignes.select_related(
@@ -177,9 +179,10 @@ def _lignes_du_kwc(devis, *, lignes_prechargees=False):
             # CE2E1 — un C&I porte son total sur l'offre RÉSEAU (CIQ302) : le
             # kWc est celui de l'option du total (``option_effective``), plus
             # celui de l'option « avec ». Nouveaux rendus seulement (niveau 3).
-            option = AVEC_BATTERIE
-            if est_mode_ci(devis) and regles_au_moins(devis, REGLES_CORRIGEES_2710):
-                option = option_effective(devis) or AVEC_BATTERIE
+            if not option:
+                option = AVEC_BATTERIE
+                if est_mode_ci(devis) and regles_au_moins(devis, REGLES_CORRIGEES_2710):
+                    option = option_effective(devis) or AVEC_BATTERIE
             lignes_kwc = filter_lines_for_option(lignes, option, devis=devis)
     except Exception:  # noqa: BLE001 — une lecture de kWc ne casse jamais (D-ENF22-BLE001)
         logger.warning("scenario.puissance_kwc_du_devis : erreur ignorée (mode dégradé)", exc_info=True)
@@ -187,7 +190,7 @@ def _lignes_du_kwc(devis, *, lignes_prechargees=False):
     return lignes, lignes_kwc
 
 
-def puissance_kwc_du_devis(devis, *, avertissements=None, lignes_prechargees=False):
+def puissance_kwc_du_devis(devis, *, avertissements=None, lignes_prechargees=False, option=''):
     """QJR63 — LE kWc D'UN DEVIS. Une règle, un propriétaire, deux sources.
 
     CE QUI ÉTAIT FAUX. ``etude_params['puissance_kwc']`` avait QUATRE
@@ -235,6 +238,9 @@ def puissance_kwc_du_devis(devis, *, avertissements=None, lignes_prechargees=Fal
     ``verdict.cible_dimensionnement`` pour le kWc : les deux canaux de la table
     R4-A restent DISTINCTS, et aucun montant ne bouge de ce côté.
 
+    ``option`` — voir :func:`_lignes_du_kwc`. Le PDF et le kWc rangé ne la
+    passent pas : leur chiffre ne bouge pas à l'acceptation.
+
     LECTURE PURE (règle #4).
     """
     from apps.ventes.domain.overrides import (
@@ -243,8 +249,8 @@ def puissance_kwc_du_devis(devis, *, avertissements=None, lignes_prechargees=Fal
     from apps.ventes.quote_engine.builder import panneaux_et_watt_lu
     from apps.ventes.quote_engine.lignes_classement import kwc_des_lignes
 
-    lignes, lignes_kwc = (_lignes_du_kwc(devis, lignes_prechargees=True) if lignes_prechargees
-                          else _lignes_du_kwc(devis))
+    lignes, lignes_kwc = _lignes_du_kwc(
+        devis, lignes_prechargees=lignes_prechargees, option=option)
     nb_lu, watt_lu = panneaux_et_watt_lu(lignes_kwc)
     # AGNR70 — niveau 12 : Σ quantité × watt lu de chaque ligne (AGNR69).
     auto = kwc_des_lignes(lignes_kwc, nb_lu, watt_lu, devis)

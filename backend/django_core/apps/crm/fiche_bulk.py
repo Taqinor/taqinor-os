@@ -36,6 +36,7 @@ from .fiche_ecritures import enregistrer_geste
 from .leads_score import recompute_lead_score
 from .leads_socle import motifs_relance_en_lot
 from .mesure_cadence import SEAUX_REACTIVATION, trace_reactivation
+from .serializers_communs import nom_affichable_lead
 
 
 BULK_ACTIONS = {
@@ -392,7 +393,7 @@ def _file_whatsapp_en_masse(company, user, leads, params, skip, skipped):
         masque = pii_masquee_pour(user)  # ACVI4
         queue.append({
             'lead_id': lead.id,
-            'nom': str(lead),
+            'nom': nom_affichable_lead(lead),
             'phone': '' if masque else phone,
             'wa_url': None if masque else wa_url,
         })
@@ -471,7 +472,7 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
     updated, unchanged, skipped = 0, 0, []
 
     def skip(lead, reason):
-        skipped.append({'id': lead.id, 'nom': str(lead), 'reason': reason})
+        skipped.append({'id': lead.id, 'nom': nom_affichable_lead(lead), 'reason': reason})
 
     # Pré-validation des paramètres dépendant de l'action.
     target_stage = None

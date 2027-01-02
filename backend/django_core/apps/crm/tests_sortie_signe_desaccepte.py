@@ -331,6 +331,12 @@ class TestSigneVersFroidRefuse(SortieSigneBase):
 
 
 class TestSortieSigneMasse(SortieSigneBase):
+    def _documents(self):
+        r = self.api.get(
+            f'/api/django/crm/clients/{self.client_obj.id}/documents/')
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()
+
     def test_set_stage_masse_ecarte_les_fiches_signees(self):
         """02/01/2027 — le lot refuse Signé → Froid comme la fiche : les signées
         sont écartées, le résumé dit combien et pourquoi, les autres passent."""
@@ -367,6 +373,26 @@ class TestSortieSigneMasse(SortieSigneBase):
                 (lead.stage, lead.parc_raison, devis.statut),
                 (stages.SIGNED, None, Devis.Statut.ACCEPTE))
             self.assertFalse(Installation.objects.get(devis=devis).annule)
+        # Le nom écarté est un nom : jamais « Lead 1 [SIGNED] ».
+        self.assertEqual({s['nom'] for s in r.data['skipped']},
+                         {lead.nom for lead, _devis in signes})
+        # La fiche client dit la même chose : vendu, chantier en place.
+        documents = self._documents()
+        self.assertEqual(
+            {d['statut'] for d in documents['devis']}, {'Accepté'})
+        self.assertNotIn(
+            'Annulé', {c['statut'] for c in documents['chantiers']})
+
+    def test_la_fiche_client_suit_la_sortie_de_signe(self):
+        lead, devis = self._lead_et_devis()
+        self._accepter(devis)
+        lead.refresh_from_db()
+        r = self._patch_stage(lead, stages.FOLLOW_UP)
+        self.assertEqual(r.status_code, 200, r.data)
+        documents = self._documents()
+        self.assertEqual([d['statut'] for d in documents['devis']], ['Envoyé'])
+        self.assertEqual(
+            [c['statut'] for c in documents['chantiers']], ['Annulé'])
 
     def test_le_moteur_ne_range_pas_une_fiche_signee(self):
         """La porte unique du parcage refuse aussi ; une attente datée, qui ne
