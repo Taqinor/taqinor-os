@@ -2,12 +2,12 @@
 // Le dossier et la phrase viennent du serveur (`gabarit.py`) ; une notification
 // plus ancienne n'en a pas : on montre alors son titre et son texte.
 import {
-  Banknote, Bell, BellRing, FileText, HardHat, MessageSquare, MoonStar, Package,
+  Banknote, Bell, BellRing, Clock, FileText, HardHat, MessageSquare, MoonStar, Package,
   ShieldCheck, UserRound, Wrench,
 } from 'lucide-react'
 // Import direct, jamais le barrel `ui` : la cloche est chargée sur chaque page.
 import { initials } from '../../ui/Avatar'
-import { quandCourt } from '../../lib/format'
+import { quandCourt, retourCourt } from '../../lib/format'
 
 const ICONES = {
   ventes: FileText, finance: Banknote, chantier: HardHat, sav: Wrench,
@@ -48,6 +48,11 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
           {phrase && <bdi dir="ltr" className="nb-ligne-phrase">{phrase}</bdi>}
           {n.aussi?.length > 0 && (
             <bdi dir="ltr" className="nb-ligne-phrase">Aussi : {n.aussi.join(' ; ')}</bdi>
+          )}
+          {n.programmee_pour && (
+            <span className="nb-ligne-calme">
+              <Clock size={13} aria-hidden="true" /> Reportée : retour {retourCourt(n.programmee_pour)}
+            </span>
           )}
           {n.rappels > 0 && (
             <span className="nb-ligne-calme">

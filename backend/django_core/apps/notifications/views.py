@@ -192,7 +192,7 @@ def nombre_de_lignes(notifications):
 
 
 # NT-19 — les deux vues de la cloche.
-_VUES = ['a_faire', 'info', 'terminees']  # NT-34 — la dernière : la page complète.
+_VUES = ['a_faire', 'info', 'reportees', 'terminees']
 _REPORT = inline_serializer('NotificationReport', {
     'report': serializers.ChoiceField(choices=CHOIX_REPORT)})
 _REPORTEE = inline_serializer('NotificationReportee', {
@@ -222,7 +222,8 @@ _TEXTE_CHERCHE = Func(
         'unread', OpenApiTypes.STR, 'Ne garder que les non lues '
         '(``0`` / ``false`` : toutes).', enum=_UNREAD_ENUM),
         _q('vue', OpenApiTypes.STR, 'Une seule vue de la cloche : ce qui '
-           'attend un geste, les informations, ou ce qui est terminé.',
+           'attend un geste, les informations, ce que la personne a reporté '
+           '(``programmee_pour`` : le retour), ou ce qui est terminé.',
            enum=_VUES),
         _q('avant', OpenApiTypes.INT, 'La suite de la liste : les lignes plus '
            'anciennes que cette notification.')]),
@@ -247,15 +248,18 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         # de la société) n'existe pas encore pour son destinataire : ni liste,
         # ni compteur, ni « tout marquer comme lu ». Elle apparaît quand le
         # balayage `notifications.livrer_differees` remet ce champ à NULL.
-        retenue = Q(programmee_pour__isnull=False)
-        if self.action == 'rouvrir':
-            retenue &= Q(reportee_le__isnull=True)  # NT-20 : la sienne
-        qs = qs.exclude(retenue)
+        vue = choix_ou_400(self.request, 'vue', _VUES)
+        reportee = Q(programmee_pour__isnull=False, reportee_le__isnull=False)
+        if self.action == 'list' and vue == 'reportees':
+            qs = qs.filter(reportee)
+        elif self.action in ('rouvrir', 'retrieve'):
+            qs = qs.filter(reportee | Q(programmee_pour__isnull=True))
+        else:
+            qs = qs.filter(programmee_pour__isnull=True)
         # Énumération publiée : toute autre valeur -> 400 (lue comme « non »).
         unread = choix_ou_400(self.request, 'unread', _UNREAD_ENUM)
         if unread in ('1', 'true', 'True'):
             qs = qs.filter(read=False)
-        vue = choix_ou_400(self.request, 'vue', _VUES)
         if vue in ('a_faire', 'info'):
             a_faire = Q(event_type__in=ACTION_EVENT_TYPES)
             qs = qs.filter(a_faire if vue == 'a_faire' else ~a_faire)

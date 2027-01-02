@@ -83,6 +83,7 @@ export default function useListe({ vue, nonLues, recherche }) {
       : l.filter((n) => !ids.includes(n.id))))
     return pourChacune(ids, envoyer).then(() => {
       signalerNotificationsTraitees()
+      if (!defaire) return () => {}
       const annuler = () => {
         if (!gestes.current.includes(annuler)) return
         gestes.current = gestes.current.filter((g) => g !== annuler)

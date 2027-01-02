@@ -1145,6 +1145,33 @@ class GestesTests(TestCase):
 
     def test_un_report_s_annule_mais_jamais_une_retenue_de_nuit(self):
         url = f'{CLOCHE}{self.notif.pk}/'
+    def test_une_ligne_reportee_se_retrouve_avec_son_heure(self):
+        """Elle quitte « À faire » mais pas l'application : la vue
+        « Reportées » dit quand elle revient. Une retenue de nuit, non."""
+        retenue = Notification.objects.create(
+            company=self.company, recipient=self.user, title='Nuit',
+            event_type=EventType.LEAD_ASSIGNED,
+            programmee_pour=timezone.now() + datetime.timedelta(hours=9))
+        url = f'{CLOCHE}{self.notif.pk}/'
+        retour = self.api.post(
+            f'{url}reporter/', {'report': 'demain'}, format='json',
+        ).data['retour']
+
+        def reportees():
+            data = self.api.get(f'{CLOCHE}?vue=reportees').data
+            lignes = data['results'] if isinstance(data, dict) else data
+            return [n['id'] for n in lignes]
+        self.assertEqual(reportees(), [self.notif.pk])
+        lue = self.api.get(url)
+        self.assertEqual(
+            datetime.datetime.fromisoformat(lue.data['programmee_pour']),
+            retour)
+        self.assertEqual(
+            self.api.get(f'{CLOCHE}{retenue.pk}/').status_code, 404)
+        self.api.post(f'{url}rouvrir/')
+        self.assertEqual(reportees(), [])
+        self.assertEqual(self.titres(), ['Lead confié'])
+
         self.api.post(f'{url}reporter/', {'report': 'demain'}, format='json')
         self.assertEqual(self.api.post(f'{url}rouvrir/').status_code, 200)
         self.assertEqual(self.titres(), ['Lead confié'])

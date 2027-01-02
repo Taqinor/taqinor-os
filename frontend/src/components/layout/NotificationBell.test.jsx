@@ -541,6 +541,18 @@ describe('La page « Toutes les notifications » (NT-34 à NT-36)', () => {
     expect(screen.queryByRole('button', { name: 'Voir les plus anciennes' })).toBeNull()
   })
 
+  it('« Reportées » dit quand la ligne revient et annule le report', async () => {
+    await ouvrir()
+    notificationsApi.list.mockImplementation(({ vue }) => Promise.resolve({ data: { next: null, results: vue === 'reportees'
+      ? [{ ...lignes[0], title: 'Visite reportée', programmee_pour: new Date(2027, 0, 4, 8, 30).toISOString() }] : [] } }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Reportées' }))
+    expect(await screen.findByText(/Reportée : retour/)).toHaveTextContent(/8 h 30|4 janv/)
+    expect(screen.queryByRole('button', { name: 'Terminé' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler le report' }))
+    await waitFor(() => expect(notificationsApi.rouvrir).toHaveBeenCalledWith(lignes[0].id))
+    expect(screen.queryByText('Visite reportée')).toBeNull()
+  })
+
   it('J, K, E, U et Z : la liste se traite sans souris, et Z annule', async () => {
     await ouvrir()
     touche('j'); touche('j')
