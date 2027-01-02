@@ -65,6 +65,7 @@ class PrefsSollicitation:
     balayage_actif: bool = True
     plafond_atteint: bool = False
     plan_valide: bool = False
+    revue_faite: bool = False
     nb_faites: int = 0
     nb_jour_et_propose: int = 0
     motif_relance: object = None
@@ -110,7 +111,7 @@ def _condition_d_envoi(type_, maintenant, prefs):
         return (not prefs.plan_valide) and prefs.nb_jour_et_propose >= 1
     if type_ == RELANCE:
         return prefs.motif_relance is not None
-    revue = _est_jour_de_revue(maintenant, prefs)
+    revue = _est_jour_de_revue(maintenant, prefs) and not prefs.revue_faite  # déjà faite : le bilan reprend sa place
     if type_ == REVUE_SEMAINE:
         return revue
     return (not revue) and (prefs.plan_valide or prefs.nb_faites >= 1)

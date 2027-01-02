@@ -51,25 +51,30 @@ const texteEcheances = (n) => (n >= 2 ? `${n} échéances` : 'échéance')
 const dessine = (texte) => ({ 'data-texte': texte })
 
 function Points({ jour }) {
-  if (jour?.ferie) return <span className="pts ferie" {...dessine('Férié')} />
   const taches = tachesDuJour(jour)
   const erp = erpDuJour(jour)
+  const garni = taches.length || erp.length || echeancesDuJour(jour).length
+  // un férié qui porte des tâches les montre : sur iPhone les points remplacent le mot (la case reste grisée, son nom lu le dit)
+  const ferie = jour?.ferie ? <span className={garni ? 'pts ferie garni' : 'pts ferie'} {...dessine('Férié')} /> : null
+  if (ferie && !garni) return ferie
   const montrees = taches.slice(0, POINTS_MAX)
   const reste = taches.length - montrees.length
   return (
-    <span className="pts" aria-hidden="true">
-      {montrees.map((t) => <i key={`t${t.id}`} data-p={t.projet?.couleur || undefined} />)}
-      {erp.length ? <i className="erp" /> : null}
-      {echeancesDuJour(jour).length ? <i className="ech" /> : null}
-      {/* au-delà de 99, le nombre déborderait sur le jour voisin : le nom lu de la case garde le compte exact */}
-      {reste > 0 ? <em {...dessine(reste > 99 ? '99+' : `+${reste}`)} /> : null}
-    </span>
+    <>
+      {ferie}
+      <span className="pts" aria-hidden="true">
+        {montrees.map((t) => <i key={`t${t.id}`} data-p={t.projet?.couleur || undefined} />)}
+        {erp.length ? <i className="erp" /> : null}
+        {echeancesDuJour(jour).length ? <i className="ech" /> : null}
+        {/* au-delà de 99, le nombre déborderait sur le jour voisin : le nom lu de la case garde le compte exact */}
+        {reste > 0 ? <em {...dessine(reste > 99 ? '99+' : `+${reste}`)} /> : null}
+      </span>
+    </>
   )
 }
 
 /** R2-109 — au bureau (≥ 1024 px, agenda.css) la case dit les TITRES (3 au plus, puis « +n ») au lieu de points muets. */
 function Titres({ jour }) {
-  if (jour?.ferie) return null
   const taches = tachesDuJour(jour)
   const echeances = echeancesDuJour(jour)
   if (!taches.length && !echeances.length) return null

@@ -392,6 +392,19 @@ class BalayageTests(TestCase):
         notification = self.notifications(EventType.TACHES_BILAN_SOIR).get()
         self.assertEqual((notification.title, notification.link), ('Bilan du soir', '/taches/aujourdhui?ouvrir=bilan'))
 
+    def test_revue_deja_faite_la_cloche_ne_la_reclame_plus(self):
+        from apps.taches.models.projets import RevueProjet
+        self.dire('revue_semaine', J.weekday())
+        projets = [fabriques.projet(self.u1, nom=nom) for nom in ('Salon', 'Dépôt')]
+        lundi = J - datetime.timedelta(days=J.weekday())
+        RevueProjet.objects.create(company=self.u1.company, proprietaire=self.u1, projet=projets[0], semaine=lundi,
+                                   decision='garder')
+        self.assertTrue(balayage._prefs_de_base(self.reglages, a(18, 0), []).revue_faite is False)  # à moitié : due
+        RevueProjet.objects.create(company=self.u1.company, proprietaire=self.u1, projet=projets[1], semaine=lundi,
+                                   decision='garder')
+        balayage.executer(a(18, 0))
+        self.assertFalse(self.notifications().filter(link='/taches/revue').exists())
+
     def test_plafond_trois_par_jour(self):
         self.dire('revue_semaine', J.weekday())
         for type_ in (regles.PLAN_MATIN, regles.RELANCE):
