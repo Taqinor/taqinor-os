@@ -149,6 +149,12 @@ def param_enum_ou_vide(nom, valeurs, description=None):
 
 
 P_LANGUE = param('langue', description='Langue du message (fr, darija…).')
+#: ``lead_ids`` de l'aperçu ``leads/deleguer/`` : 1 à 200 identifiants séparés
+#: par des virgules. Une liste VIDE (``?lead_ids=``) répond 400, comme au POST.
+P_LEAD_IDS = param_texte_motif(
+    'lead_ids', r'^[0-9]{1,18}(,[0-9]{1,18}){0,199}$', 3799,
+    'Aperçu GET de ces fiches seulement : « 12,15 » (1 à 200 fiches) ; '
+    'absent : tous ses dossiers.')
 
 
 def parametres_message(cles, langues):

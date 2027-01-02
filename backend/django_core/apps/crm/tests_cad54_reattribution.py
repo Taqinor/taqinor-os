@@ -30,6 +30,7 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages
+from apps.crm.schema_docs import P_LEAD_IDS
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.cadence_reperes import PASSATION_LIBELLE
 from apps.crm.cadence_reponses import PASSATION_TEMPLATE_CLE, reattribuer_lead
@@ -363,6 +364,9 @@ class DelegationDesDossiersTests(_Base):
             r = self.api.get(self.URL, {'vers': self.nouveau.pk, 'lead_ids': brut})
             self.assertEqual((r.status_code, 'lead_ids' in r.data),
                              (400, True), brut)
+            # Le schéma publié refuse ce que le serveur refuse.
+            self.assertNotRegex(brut, P_LEAD_IDS.type['pattern'])
+        self.assertRegex('12,15', P_LEAD_IDS.type['pattern'])
         self.assertEqual(Lead.objects.filter(owner=self.moi).count(), 7)
         # L5F-067 — la délégation passe par la porte commune : l'écriture est
         # signée et le responsable marqué « saisi à la main ».

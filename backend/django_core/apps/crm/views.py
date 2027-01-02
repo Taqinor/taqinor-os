@@ -104,8 +104,9 @@ def _droits_de_lecture(vue):
 
 
 def _droits_resume_associe(vue):
-    """AGR534 — la permission DÉCLARÉE sur l'@action (responsable ou admin)."""
-    return [IsResponsableOrAdmin()]
+    """AGR534 — les droits DÉCLARÉS sur l'@action : responsable ou admin ET
+    « Modifier » (``crm_modifier``) — le geste écrit une ligne d'historique."""
+    return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_modifier')()]
 
 
 def _droits_locataire(vue):

@@ -11,6 +11,7 @@ from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 
+from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import HasPermissionOrLegacy, IsResponsableOrAdmin
 from core.conflit_etat import ConflitEtat
 
@@ -309,7 +310,8 @@ class LeadChatterMixin:
                        'message': serializers.CharField(),
                    }))
     @action(detail=True, methods=['post'], url_path='resume-associe',
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[IsResponsableOrAdmin,
+                                DroitDeLaGrille('crm_modifier')])
     def resume_associe(self, request, pk=None):
         """AGR534 (contrat ``lead_resume_associe.json``, AGR504) — PRÉPARE le
         lien WhatsApp vers l'ASSOCIÉ (contact secondaire) avec le résumé de la

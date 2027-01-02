@@ -178,7 +178,7 @@ class LeadCadenceActionsMixin:
             return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_modifier')()]
         return super().get_permissions()
 
-    @extend_schema(request=sd.corps('CrmAppliquerPlanRequest', plan_id=serializers.IntegerField()),
+    @extend_schema(request=sd.corps('CrmAppliquerPlanRequest', plan_id=serializers.IntegerField(min_value=1)),
                    responses=sd.liste('CrmPlanActivites'))
     @action(detail=True, methods=['post'], url_path='appliquer-plan',
             permission_classes=[IsResponsableOrAdmin])
@@ -535,7 +535,7 @@ class LeadCadenceActionsMixin:
         parameters=[
             sd.param_entier_ou_vide('vers', 'Collègue qui reçoit (aperçu GET).'),
             sd.param_entier_ou_vide('de', "Propriétaire actuel ; défaut : l'appelant."),
-            sd.param('lead_ids', description='Aperçu GET de ces fiches seulement : « 12,15 ».')],
+            sd.P_LEAD_IDS],
         responses=sd.OBJ)
     @action(detail=False, methods=['get', 'post'], url_path='deleguer',
             permission_classes=[IsResponsableOrAdmin,
