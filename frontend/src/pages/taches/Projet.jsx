@@ -158,9 +158,11 @@ function Objectif({ objectif, onEnregistrer }) {
     else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); valider() }
   }
   if (!edition) {
+    const vu = objectif ? (/^fini quand/i.test(objectif) ? objectif : `Fini quand : ${objectif}`) : 'Ce sera fini quand…'
     return (
-      <button type="button" className={`ep-objectif${objectif ? '' : ' vide'}`} aria-label="Modifier « Fini quand… »" onClick={commencer}>
-        {objectif ? (/^fini quand/i.test(objectif) ? objectif : `Fini quand : ${objectif}`) : 'Ce sera fini quand…'}
+      // le nom lu COMMENCE par ce qui est écrit : la phrase s'entend, et la commande vocale « toucher Fini quand… » la trouve
+      <button type="button" className={`ep-objectif${objectif ? '' : ' vide'}`} aria-label={`${vu} (modifier)`} onClick={commencer}>
+        {vu}
       </button>
     )
   }

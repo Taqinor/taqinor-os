@@ -592,7 +592,7 @@
   }
 }
 .tch .bouton.lien {
-  padding: 0 8px; color: var(--tch-accent);
+  min-width: 44px; padding: 0 8px; color: var(--tch-accent);
 }
 .tch .bouton.rond-micro {
   width: 44px; padding: 0; border-radius: 999px; color: var(--tch-texte-doux);
@@ -1472,6 +1472,8 @@ body:has(.layout-content > .route-fade > .tch[data-hors-ligne]) [data-sonner-toa
 
 /* Focus visible partout (en dernier : bat les ombres propres aux boutons) */
 .tch :focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* la ligne coupe ce qui dépasse (balayage) : l'anneau de l'étoile et du titre y était rogné : il se dessine dedans */
+.tch .ligne-cadre :is(.etoile-bouton, .ligne-corps-bouton):focus-visible { box-shadow: inset 0 0 0 2px var(--tch-accent); }
 .tch .ligne-actions:focus-visible { opacity: 1; pointer-events: auto; }
 
 /* ── Ajouts de la coquille (hors maquette : l'app n'a pas de cadre iPhone) ───── */

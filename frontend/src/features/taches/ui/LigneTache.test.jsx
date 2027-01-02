@@ -192,7 +192,7 @@ describe('TCH44 — case ronde : optimiste, retour arrière si échec', () => {
     expect(screen.getByRole('checkbox')).not.toBeChecked()
   })
 
-  it('sélection : la case se nomme « Sélectionner : titre » et la ligne est aria-selected', async () => {
+  it('sélection : la case se nomme « Sélectionner : titre » ; une ligne de liste n\'a pas d\'aria-selected (interdit sur listitem)', async () => {
     const onBasculer = vi.fn()
     const user = userEvent.setup()
     const onOuvrir = vi.fn()
@@ -203,7 +203,7 @@ describe('TCH44 — case ronde : optimiste, retour arrière si échec', () => {
     onBasculer.mockClear()
     await user.click(screen.getByRole('checkbox', { name: 'Sélectionner : Devis Settat' }))
     expect(onBasculer).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('listitem')).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('listitem')).not.toHaveAttribute('aria-selected')
   })
 })
 

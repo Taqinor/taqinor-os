@@ -22,6 +22,7 @@ import {
 import { heureDuConflit, lirePartage } from '../lib/textes'
 import { MARQUE_FICHE } from '../lib/fiche'
 import { lettreCoupee, raccourcisLettre } from '../lib/clavierListe'
+import useGardeFocus from './gardeFocus'
 
 /* ============================================================================
    TCH43 — LA coquille de l'app Tâches : UNE seule, montée par chaque page de
@@ -363,6 +364,7 @@ export default function CoquilleTaches({
   const barre = useRef(null)
   const titreH1 = useRef(null)
   const replie = useTitreReplie(barre, titreH1)
+  useGardeFocus()
 
   const ouvrirSaisie = useCallback(() => setSaisieOuverte(true), [])
   const fermerSaisie = useCallback(() => {

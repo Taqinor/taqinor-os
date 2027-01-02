@@ -366,7 +366,6 @@ export default function LigneTache({
       ref={cadre}
       className="ligne-cadre"
       role={roleCadre}
-      aria-selected={selection?.actif ? Boolean(selection.selectionnee) : undefined}
       data-ligne={`${item.type}:${item.id}`}
       draggable={glissable && item.type === 'tache' && !fait ? true : undefined}
       onDragStart={glissable && item.type === 'tache' && !fait ? (e) => {
