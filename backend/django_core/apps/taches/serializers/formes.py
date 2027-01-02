@@ -457,6 +457,16 @@ class TacheSerializer(ItemSerializer):
         return RappelSerializer(rappels, many=True).data
 
 
+class TacheFicheSerializer(TacheSerializer):
+    """TACHE lue pour la fiche (et `actuel` d'un conflit) : « Reporter » y lit le jour que la journée propose."""
+
+    prochain_jour_ouvre = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.DateField(allow_null=True))
+    def get_prochain_jour_ouvre(self, obj):
+        return _date(self.context.get('prochain_jour_ouvre'))
+
+
 # --- TACHE_ECRITE, PROGRESSION ------------------------------------------------------------------
 
 class DetailProgressionSerializer(serializers.Serializer):

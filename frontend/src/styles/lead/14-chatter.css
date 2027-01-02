@@ -53,6 +53,38 @@
 
 .chatter-note-box .form-control { width: 100%; }
 
+/* NT-03 — collègues proposés après un « @ » : dans le flux, sous le champ (rien
+   ne recouvre les boutons, rien ne sort de la feuille du téléphone). */
+.chatter-citations {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.chatter-citation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.chatter-citation[aria-selected="true"] { background: var(--accent); color: var(--accent-foreground); }
+@media (hover: hover) {
+  .chatter-citation:hover { background: var(--accent); color: var(--accent-foreground); }
+}
+
+.chatter-citation-poste,
+.chatter-citations-vide,
+.chatter-note-aide { font-size: 0.78rem; color: var(--muted-foreground, #5a6488); margin: 0; }
+.chatter-citation[aria-selected="true"] .chatter-citation-poste { color: inherit; }
+
 /* ORDRE FONDATEUR 2026-08-01 — « la zone de NOTE de la fenêtre lead est trop
    petite ». C'était une ligne unique de 36 px pour y écrire le compte rendu
    d'un appel : on ne relisait jamais que les derniers mots tapés.

@@ -327,7 +327,7 @@ describe('ODY2 — HomeMenu (rendu)', () => {
     renderHome({ role: 'admin', modulesDesactives: ['crm', 'ventes', 'rh'] })
     expect(screen.getByText('Aucune app activée')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ouvrir Applications' }))
-      .toHaveAttribute('href', '/parametres')
+      .toHaveAttribute('href', '/parametres?onglet=applications')
   })
 
   it('ODY14 — état vide NON-ADMIN : aucun CTA, renvoi vers l’administrateur', () => {

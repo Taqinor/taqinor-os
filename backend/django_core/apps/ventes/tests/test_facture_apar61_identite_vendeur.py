@@ -365,3 +365,38 @@ class IdentiteVendeurFigeeTests(TestCase):
                 for attendu in ('ICE : 001122334455667', 'IF : IF-39',
                                 'RC : RC-39', 'Patente : PAT-39'):
                     self.assertIn(attendu, texte)
+
+    def _images_imprimees(self, facture):
+        """Logo et signature du contexte remis au modèle de la facture."""
+        from apps.ventes.utils import pdf
+        contextes = []
+        with patch.object(pdf, '_download',
+                          side_effect=lambda _seau, cle: cle.encode()), \
+                patch.object(pdf, '_render_html',
+                             side_effect=lambda _modele, ctx:
+                             contextes.append(ctx) or '<p></p>'):
+            pdf.generate_facture_pdf(facture.id)
+        return contextes[0]['logo_uri'], contextes[0]['signature_uri']
+
+    def test_logo_et_signature_figes_a_l_emission(self):
+        """« Une facture garde le logo / la signature du jour de son
+        émission », « seules les plus anciennes peuvent encore suivre vos
+        changements ». Mutant : sauter la boucle logo/signature de
+        ``_appliquer_identite_figee`` ⇒ rouge."""
+        self.profile.logo_key = 'logos/ancien.png'
+        self.profile.signature_key = 'signatures/ancienne.png'
+        self.profile.save()
+        emise = self._emettre(self._facture('FAC-APAR61-0410'))
+        brouillon = self._facture('FAC-APAR61-0411')
+        sans_instantane = self._facture('FAC-APAR61-0412', statut='emise')
+        avant = self._images_imprimees(emise)
+        self.assertEqual(self._images_imprimees(brouillon), avant)
+        self.profile.logo_key = 'logos/nouveau.png'
+        self.profile.signature_key = 'signatures/nouvelle.png'
+        self.profile.save()
+        emise.refresh_from_db()
+        self.assertEqual(self._images_imprimees(emise), avant)
+        for suivante in (brouillon, sans_instantane):
+            logo, signature = self._images_imprimees(suivante)
+            self.assertNotEqual(logo, avant[0])
+            self.assertNotEqual(signature, avant[1])

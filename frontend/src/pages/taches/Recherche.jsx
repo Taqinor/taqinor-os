@@ -3,10 +3,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ChevronDown, CircleX, Search } from 'lucide-react'
 
 import CoquilleTaches from '../../features/taches/coquille/CoquilleTaches'
+import { BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
+import { estEnLigne, useEnLigne } from '../../features/taches/lib/enLigne'
+import { cocherTache } from '../../features/taches/horsligne/captureQueue'
 import { frenchError } from '../../lib/frenchError'
 import {
   annulerGeste, classerErreur, creerVue, listerToutesLesEtiquettes, listerTousLesProjets, listerVues, rouvrirTache,
-  terminerTache, listerTaches, rechercher, listerToutesLesTaches } from '../../api/tachesApi'
+  listerTaches, rechercher, listerToutesLesTaches } from '../../api/tachesApi'
 import { proposerAnnuler } from '../../features/taches/lib/gestes'
 import { parcourir, useClavierListe } from '../../features/taches/lib/clavierListe'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
@@ -222,6 +225,11 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   const [resultat, setResultat] = useState({ projets: [], taches: [] })
   const [lu, setLu] = useState(false)
   const [erreur, setErreur] = useState('')
+  // TT-59 — la lecture des résultats ratée en ligne : le bandeau, qui la relance
+  const [echecLecture, setEchecLecture] = useState(false)
+  const [derniere, setDerniere] = useState('')
+  const [relire, setRelire] = useState(0)
+  const enLigne = useEnLigne()
   const [vues, setVues] = useState([])
   const [nomVue, setNomVue] = useState('')
   const [erreurVue, setErreurVue] = useState('')
@@ -273,23 +281,26 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
     // Liste paginée (50) : la page 1 suffit tant que `next` est vide, sinon on lit tout (api.md §0).
     // R3-093 — « Ajoutées récemment » lit TOUTES les ouvertes (les dernières notées peuvent être sur n'importe quelle page).
     // parametres-requete: q, projet, etiquette, priorite_min, inclure_faites, vue, periode, tri
-    const toutes = recentes ? listerToutesLesTaches(filtres).then((taches) => ({ projets: [], taches })) : null
+    const silence = { suppressErrorToast: true } // TT-59 — le bandeau le dit
+    const toutes = recentes ? listerToutesLesTaches(filtres, silence).then((taches) => ({ projets: [], taches })) : null
     const lecture = toutes ?? (serveur
-      ? listerTaches(filtres).then(async (r) => ({
+      ? listerTaches(filtres, silence).then(async (r) => ({
         projets: [],
-        taches: r.data?.next ? await listerToutesLesTaches(filtres) : (r.data?.results ?? []),
+        taches: r.data?.next ? await listerToutesLesTaches(filtres, silence) : (r.data?.results ?? []),
         // R3-093 (contrat L1, `faites_semaine.json`) : `total` et `activites_closes` sont servis sur chaque page de
         // `periode=faites_semaine` — la page 1 suffit pour eux ; la liste, elle, est lue en entier
         semaineServie: periode === FAITES_SEMAINE && Number.isInteger(r.data?.total)
           ? { total: r.data.total, activites: Array.isArray(r.data.activites_closes) ? r.data.activites_closes : [] }
           : null,
       }))
-      : rechercher({ q: mots, limite: 25 }).then((r) => ({ projets: r.data?.projets ?? [], taches: r.data?.taches ?? [] })))
+      : rechercher({ q: mots, limite: 25 }, silence).then((r) => ({ projets: r.data?.projets ?? [], taches: r.data?.taches ?? [] })))
     lecture
-      .then((suite) => { if (courant) { setResultat(suite); setLu(true); setErreur('') } })
-      .catch((err) => { if (courant) setErreur(frenchError(err)) })
+      .then((suite) => {
+        if (courant) { setResultat(suite); setLu(true); setErreur(''); setEchecLecture(false); setDerniere(new Date().toTimeString().slice(0, 5)) }
+      })
+      .catch((err) => { if (courant) { setEchecLecture(estEnLigne()); setErreur(estEnLigne() ? '' : frenchError(err)) } })
     return () => { courant = false }
-  }, [mots, serveur, recentes, faites, haute, reserve, projetId, etiquetteId, periode, triServi])
+  }, [mots, serveur, recentes, faites, haute, reserve, projetId, etiquetteId, periode, triServi, relire])
 
   // Rien trouvé par les mots seuls : une seconde lecture, tolérante aux accents et à une faute de frappe
   const aucunResultat = lu && !serveur && mots.length > 0 && resultat.taches.length === 0 && resultat.projets.length === 0
@@ -381,9 +392,9 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   const majLigne = (id, suite) => setResultat((r) => ({ ...r, taches: r.taches.map((t) => (t.id === id ? { ...t, ...suite } : t)) }))
 
   const terminer = async (item, suivant) => {
-    const { data } = await (suivant ? terminerTache(item.id, {}) : rouvrirTache(item.id))
+    const { data } = await (suivant ? cocherTache(item) : rouvrirTache(item.id))
     majLigne(item.id, { statut: data?.tache?.statut ?? (suivant ? 'fait' : 'a_faire') })
-    if (suivant) {
+    if (suivant && !data?.enFile) {
       proposerAnnuler({
         message: 'Faite',
         onAnnuler: data?.geste_id ? async () => {
@@ -523,6 +534,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
         </div>
       ) : null}
 
+      {echecLecture && enLigne && (serveur || mots) ? <BandeauPasAJour derniere={derniere} onReessayer={() => setRelire((n) => n + 1)} /> : null}
       {erreur ? <p className="erreur-champ" role="alert">{erreur}</p> : null}
 
       {projetsTrouves.length > 0 ? (

@@ -20,8 +20,10 @@ from celery import shared_task
 from django.utils.timezone import localdate
 
 from .calendar_utils import is_jour_ouvre
+from .etats import mettre_a_jour, reserver_emission as _reserver_emission
+from .traitees import dossier_du_lien
 from .types_evenements import EventType
-from .services import notify
+from .services import notify, resolve_recipients
 
 logger = logging.getLogger(__name__)
 
@@ -265,7 +267,7 @@ def _sweep_chantier_due(company):
     CHANTIER_DUE_DAYS jours
     et dont le statut est encore en préparation (signé / matériel / à planifier).
 
-    Notifie les managers (l'Installation n'a pas d'owner FK dédié)."""
+    Notifie le technicien responsable, sinon les managers."""
     try:
         from apps.installations.models import Installation
         from apps.installations.selectors_lot import chantiers_poses_entre
@@ -279,7 +281,7 @@ def _sweep_chantier_due(company):
         qs = Installation.objects.filter(
             company=company,
             statut__in=statuts_planif,
-        ).select_related('client')
+        ).select_related('client', 'technicien_responsable')
         count = 0
         for chantier, pose_le in _une_par_une(
                 chantiers_poses_entre(qs, today, horizon, today)):
@@ -303,9 +305,9 @@ def _sweep_chantier_due(company):
                         company, EventType.CHANTIER_DUE, f'installation:{chantier.pk}',
                         pose_le.isoformat()):
                     continue
-                for mgr in _managers(company, EventType.CHANTIER_DUE):
-                    notify(mgr, EventType.CHANTIER_DUE, title,
-                           body=body, link=link, company=company)
+                _notify_user_or_managers(  # NT-06 — son technicien d'abord
+                    chantier.technicien_responsable, company,
+                    EventType.CHANTIER_DUE, title, body, link)
                 count += 1
             except Exception:  # pragma: no cover
                 logger.warning('sweeps: chantier_due %s échoué',
@@ -319,31 +321,6 @@ def _sweep_chantier_due(company):
 
 # ── FACTURE_OVERDUE sweep (YEVNT3) ────────────────────────────────────────────
 
-def _reserver_emission(company, event_type, cle, periode=''):
-    """APAR23 — réserve l'émission ``(event_type, cle, periode)`` pour la
-    société. True = première fois (le balayage diffuse), False = déjà émise.
-
-    Marqueur INDÉPENDANT des préférences de canal (``MarqueurEmissionBalayage``)
-    : in-app coupé, aucune ligne ``Notification`` ne reste, mais le marqueur,
-    lui, reste. L'unicité en base rend deux passages concurrents sûrs.
-    Best-effort : une erreur de lecture/écriture laisse diffuser (False
-    négatif plutôt qu'une alerte perdue)."""
-    from django.db import IntegrityError, transaction
-
-    from .models import MarqueurEmissionBalayage
-    try:
-        with transaction.atomic():
-            _obj, cree = MarqueurEmissionBalayage.objects.get_or_create(
-                company=company, event_type=event_type, cle=cle[:255],
-                periode=periode)
-        return cree
-    except IntegrityError:
-        return False
-    except Exception:  # pragma: no cover - défensif
-        logger.warning('sweeps: marqueur d\'émission illisible', exc_info=True)
-        return True
-
-
 def _une_par_une(elements):
     """ACEL75 — chaque élément d'un balayage est traité dans SA transaction :
     le marqueur d'émission (``_reserver_emission``) et la diffusion
@@ -356,37 +333,12 @@ def _une_par_une(elements):
             yield element
 
 
-def _already_notified_today(company, event_type, link):
-    """True si `event_type` pour ce `link` a déjà été émis AUJOURD'HUI pour
-    cette société — idempotence stricte (une émission/jour), plus stricte que
-    les autres sweeps de ce fichier (qui tolèrent une ré-émission par
-    exécution).
-
-    APAR23 — lu sur le marqueur d'émission (réservé ici : un False RÉSERVE
-    l'émission du jour), plus sur la présence d'une ``Notification`` (absente
-    quand l'in-app est coupé). Une notification du jour émise AVANT le
-    marqueur compte encore (pas de re-diffusion au déploiement)."""
-    try:
-        from .models import Notification
-        today = date.today()
-        if Notification.objects.filter(
-                company=company, event_type=event_type, link=link,
-                created_at__date=today).exists():
-            return True
-    except Exception:  # pragma: no cover - défensif
-        logger.warning("already notified today : échec ignoré, comportement dégradé", exc_info=True)
-    return not _reserver_emission(
-        company, event_type, link, periode=date.today().isoformat())
-
-
 def _sweep_facture_overdue(company):
     """Factures en retard (échéance dépassée, non payées) → notifie
     l'auteur (`created_by`) de la facture, sinon les managers.
 
-    Idempotence stricte : une notification par facture par jour (vérifiée via
-    `_already_notified_today` sur le lien de la facture) — contrairement aux
-    autres sweeps de ce fichier, une facture en retard ne doit pas spammer à
-    chaque exécution du sweep si celui-ci tourne plusieurs fois par jour."""
+    NT-26 : une alerte par échéance manquée ; ensuite la ligne reste dans
+    « À faire » et son texte compte les jours."""
     try:
         from apps.ventes.selectors import factures_echues
         today = date.today()
@@ -402,9 +354,6 @@ def _sweep_facture_overdue(company):
                 # WIR176 — `/ventes/factures/<pk>` n'existe pas côté front ;
                 # FactureList consomme `?facture=<pk>`.
                 link = f'/ventes/factures?facture={facture.pk}'
-                if _already_notified_today(
-                        company, EventType.FACTURE_OVERDUE, link):
-                    continue
                 client_nom = (
                     getattr(facture.client, 'nom', '')
                     or str(facture.client_id)
@@ -415,6 +364,13 @@ def _sweep_facture_overdue(company):
                     f"(client : {client_nom}) est en retard de {jours} "
                     f"jour(s) (échéance : {facture.echeance_exigible})."
                 )
+                if not _reserver_emission(
+                        company, EventType.FACTURE_OVERDUE,
+                        f'facture:{facture.pk}',
+                        facture.echeance_exigible.isoformat()):
+                    mettre_a_jour(company, EventType.FACTURE_OVERDUE,
+                                  f'facture:{facture.pk}', title, body)
+                    continue
                 _notify_user_or_managers(
                     facture.created_by, company, EventType.FACTURE_OVERDUE,
                     title, body, link)
@@ -438,8 +394,8 @@ def _sweep_da_soumise_stale(company):
 
     Miroir de ``_sweep_sav_breaching`` : cross-app lecture seule via le
     sélecteur ``installations.selectors.demandes_achat_soumises_stale`` (jamais
-    un import du modèle installations). Idempotence stricte : une relance par DA
-    par jour (dédup par ``link`` via ``_already_notified_today``)."""
+    un import du modèle installations). NT-26 : une alerte par soumission, puis
+    la ligne reste dans « À faire » et son texte compte les jours."""
     try:
         from django.utils import timezone as tz
         from apps.installations.selectors import demandes_achat_soumises_stale
@@ -454,13 +410,9 @@ def _sweep_da_soumise_stale(company):
         for da in _une_par_une(qs):
             try:
                 # WIR176 — `/installations/demandes-achat` n'existe pas côté
-                # front (préfixe réel : `/chantiers/…`) ; DemandesAchatList
-                # ne consomme pas encore `?demande=` (aucun filtrage
-                # fabriqué), mais l'écran cible est le bon.
-                link = f'/chantiers/demandes-achat?demande={da.pk}'
-                if _already_notified_today(
-                        company, EventType.DA_SOUMISE_STALE, link):
-                    continue
+                # front (préfixe réel : `/chantiers/…`) ; NT-08 :
+                # DemandesAchatList ouvre la demande de `?da=`.
+                link = f'/chantiers/demandes-achat?da={da.pk}'
                 # Ancienneté depuis la dernière touche (soumission).
                 dm = da.date_modification
                 if dm is not None:
@@ -472,6 +424,12 @@ def _sweep_da_soumise_stale(company):
                     f"La demande d'achat « {da.reference} » ({da.objet}) est "
                     f"soumise depuis {anciennete} jour(s) sans décision."
                 )
+                if not _reserver_emission(
+                        company, EventType.DA_SOUMISE_STALE, f'da:{da.pk}',
+                        tz.localdate(dm).isoformat() if dm else ''):
+                    mettre_a_jour(company, EventType.DA_SOUMISE_STALE,
+                                  dossier_du_lien(link), title, body)
+                    continue
                 for mgr in _managers(company, EventType.DA_SOUMISE_STALE):
                     notify(mgr, EventType.DA_SOUMISE_STALE, title,
                            body=body, link=link, company=company)
@@ -562,7 +520,8 @@ def _sweep_stock_expiration_soon(company):
                 if not _reserver_emission(  # ASOC23 — une fois par péremption
                         company, EventType.STOCK_EXPIRATION_SOON, f'lot:{lot.pk}', lot.date_peremption.isoformat()):
                     continue
-                for mgr in _managers(company, EventType.STOCK_EXPIRATION_SOON):
+                for mgr in resolve_recipients(  # NT-06
+                        company, EventType.STOCK_EXPIRATION_SOON):
                     notify(mgr, EventType.STOCK_EXPIRATION_SOON, title,
                            body=body, link='/stock', company=company)
                 count += 1
@@ -672,6 +631,17 @@ def _sweep_approval_reminders(company):
         return sweep_approval_reminders(company)
     except Exception:  # pragma: no cover
         logger.warning('sweeps: approval_reminders société %s échouée',
+                       getattr(company, 'pk', None), exc_info=True)
+        return 0
+
+
+def _sweep_a_faire_sans_suite(company):
+    """NT-41 — rappel puis montée d'un « à faire » laissé sans suite."""
+    try:
+        from .rappels import relancer
+        return relancer(company)
+    except Exception:  # pragma: no cover
+        logger.warning('sweeps: a_faire_sans_suite société %s échouée',
                        getattr(company, 'pk', None), exc_info=True)
         return 0
 
@@ -931,9 +901,18 @@ def livrer_differees(now=None):
     5 minutes : une notification de nuit arrive au plus 5 minutes après
     l'ouverture. Idempotent (réclamation atomique par ligne), best-effort."""
     from .services import livrer_notifications_differees
+    from .envois import relayer
     total = livrer_notifications_differees(now=now)
+    relayer(now)  # NT-42
     logger.info('livrer_differees: %s notification(s) livrée(s)', total)
     return total
+
+
+@shared_task(name='notifications.envoyer_apres_retouches')
+def envoyer_apres_retouches(pk, touchee):
+    """NT-28 — l'envoi d'une ligne, une minute après sa dernière retouche."""
+    from .regroupement import envoyer
+    return envoyer(pk, touchee)
 
 
 @shared_task(name='notifications.sweep_hot_leads')
@@ -979,6 +958,7 @@ def sweep_daily():
             total += _sweep_facture_overdue(company)
             total += _sweep_annonce_reminders(company)
             total += _sweep_approval_reminders(company)
+            total += _sweep_a_faire_sans_suite(company)
             total += _sweep_workflow_step_reminders(company)
             total += _sweep_da_soumise_stale(company)
             total += _sweep_sav_activite_due(company)

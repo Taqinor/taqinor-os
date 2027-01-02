@@ -478,19 +478,21 @@ async function pagePrivee(page, suivi, testInfo) {
   return { ctx, p: suivi.surveiller(await ctx.newPage()) }
 }
 const PUBLIC = /\/api\/django\/ged\/public\//
+// DT-16 — la page lit d'abord `/infos/` ; le fichier ne part qu'au geste.
+const FICHIER = (x) => PUBLIC.test(x.url()) && !x.url().endsWith('/infos/')
 
 etape('V4.77', ['ASEC77'], async ({ page, suivi, testInfo }) => {
   const r = page.request
   const m = marque()
   const MDP = 'Partage-Acc-2026!'
   const { partage, token } = await partageGed(r, m, MDP)
-  // Échecs DÉCLARÉS : 403 du GET initial (protégé) et du mauvais mot de passe / du gel, 404 du jeton inconnu.
+  // Échecs DÉCLARÉS : 403 du mauvais mot de passe / du gel, 404 du jeton inconnu.
   for (const s of [403, 404, 410, 429]) suivi.attendre(PUBLIC, s)
   const { ctx, p } = await pagePrivee(page, suivi, testInfo)
   await p.goto(`/ged/partage/${token}`)
   const mdp = p.getByLabel('Mot de passe')
   await expect(mdp, 'formulaire de mot de passe').toBeVisible({ timeout: 60_000 })
-  const bouton = p.getByRole('button', { name: /Ouvrir le document/ })
+  const bouton = p.getByRole('button', { name: 'Télécharger' })
   // Mauvais mot de passe : le message du serveur.
   await mdp.fill('faux-mot-de-passe')
   const [faux] = await Promise.all([p.waitForResponse((x) => PUBLIC.test(x.url()) && x.request().method() === 'POST'), bouton.click()])
@@ -516,11 +518,12 @@ sortie(1)`)
   expect(bon.request().postDataJSON(), 'mot de passe dans le corps').toEqual({ password: MDP })
   expect(bon.url(), 'jamais dans l\'adresse').not.toContain(MDP)
   expect((await bon.body()).subarray(0, 5).toString(), 'octets PDF').toBe('%PDF-')
-  await expect.poll(() => p.url().startsWith('blob:') || p.getByText("Le document s'ouvre").count().then((n) => n > 0).catch(() => false), { timeout: 30_000, message: 'le PDF s\'ouvre' }).toBeTruthy()
+  await expect(p.getByText('Le document est téléchargé.'), 'le PDF est remis').toBeVisible({ timeout: 30_000 })
   // Sans mot de passe : GET direct ; jeton inconnu : message honnête.
   const libre = await partageGed(r, `${m}l`)
   const p2 = suivi.surveiller(await ctx.newPage())
-  const [direct] = await Promise.all([p2.waitForResponse((x) => PUBLIC.test(x.url())), p2.goto(`/ged/partage/${libre.token}`)])
+  await p2.goto(`/ged/partage/${libre.token}`)
+  const [direct] = await Promise.all([p2.waitForResponse(FICHIER), p2.getByRole('button', { name: 'Télécharger' }).click()])
   expect([direct.request().method(), direct.status()], 'partage libre : GET direct 200').toEqual(['GET', 200])
   const p3 = suivi.surveiller(await ctx.newPage())
   await p3.goto('/ged/partage/jeton-inconnu-asec77')
@@ -549,7 +552,7 @@ etape('V4.78', ['ASEC78'], async ({ page, suivi, testInfo }) => {
   const { ctx, p } = await pagePrivee(page, suivi, testInfo)
   await p.goto(lien)
   await p.getByLabel('Mot de passe').fill(MDP)
-  const [bon] = await Promise.all([p.waitForResponse((x) => PUBLIC.test(x.url()) && x.request().method() === 'POST'), p.getByRole('button', { name: /Ouvrir le document/ }).click()])
+  const [bon] = await Promise.all([p.waitForResponse((x) => PUBLIC.test(x.url()) && x.request().method() === 'POST'), p.getByRole('button', { name: 'Télécharger' }).click()])
   expect([bon.status(), bon.headers()['content-type']], 'PDF servi').toEqual([200, 'application/pdf'])
   await ctx.close()
 })
