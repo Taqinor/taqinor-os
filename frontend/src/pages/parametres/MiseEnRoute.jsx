@@ -70,6 +70,7 @@ export default function MiseEnRoute({ profile, onOuvrir }) {
   if (liste.terminee) return <ResteARegler profile={profile} onOuvrir={onOuvrir} />
   const faites = liste.etapes.filter((e) => FAITES.includes(e.statut))
   const restantes = liste.etapes.filter((e) => e.statut === 'a_faire')
+  const aCompleter = liste.etapes.filter((e) => e.statut === 'a_completer')
   const plusTard = liste.etapes.filter((e) => e.statut === 'a_savoir')
   const ligne = (e) => (
     <Etape key={e.cle} etape={e} occupe={occupe} onOuvrir={onOuvrir} onConfirmer={confirmer} />
@@ -80,9 +81,18 @@ export default function MiseEnRoute({ profile, onOuvrir }) {
       <CardContent className="flex flex-col gap-2 pt-4 sm:pt-5">
         <h3 className="text-sm font-semibold text-foreground">Première mise en route</h3>
         <p role="status" className="text-xs text-muted-foreground">
-          {restantes.length === 1 ? 'Il reste 1 étape.' : `Il reste ${restantes.length} étapes.`}
+          {restantes.length === 0 ? 'Il manque encore des mentions obligatoires.'
+            : restantes.length === 1 ? 'Il reste 1 étape.' : `Il reste ${restantes.length} étapes.`}
         </p>
-        <ol className="m-0 flex list-none flex-col gap-2 p-0">{restantes.map(ligne)}</ol>
+        {aCompleter.length > 0 && (
+          <>
+            <p className="text-xs font-semibold text-destructive">À compléter</p>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">{aCompleter.map(ligne)}</ul>
+          </>
+        )}
+        {restantes.length > 0 && (
+          <ol className="m-0 flex list-none flex-col gap-2 p-0">{restantes.map(ligne)}</ol>
+        )}
         {plusTard.length > 0 && (
           <>
             <p className="pt-1 text-xs font-medium text-foreground">Cela peut attendre</p>

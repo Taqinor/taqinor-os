@@ -184,7 +184,7 @@ export const SAVE_MODEL_BY_TAB = {
 }
 export const SAVE_MODEL_HINTS = {
   form:    'Le bouton « Enregistrer » apparaît en bas de l’écran dès que vous modifiez un réglage.',
-  section: 'Chaque bloc de cet écran s’enregistre à part, avec son propre bouton.',
+  section: 'Un bloc qui se modifie s’enregistre avec son propre bouton.',
   tout_de_suite: 'Un interrupteur s’enregistre dès que vous le touchez.',
   guide:   'Onglet d’assistance — aucun réglage à enregistrer ici.',
 }

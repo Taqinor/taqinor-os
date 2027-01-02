@@ -51,6 +51,19 @@ describe('Première mise en route', () => {
     expect(screen.queryByText('4. TVA')).toBeNull()
   })
 
+  it('une mention exigée passée reste affichée « À compléter », sans « Continuer sans »', async () => {
+    const etapes = contrat.exemple.etapes.map((e) => (
+      e.cle === 'mentions' ? { ...e, statut: 'a_completer', confirmer: '', detail: 'Il manque : RC.' }
+        : e.statut === 'a_faire' ? { ...e, statut: 'remplie', confirmer: '' } : e))
+    parametresApi.getMiseEnRoute.mockResolvedValue({ data: { terminee: false, etapes } })
+    render(<MiseEnRoute onOuvrir={() => {}} />)
+    expect(await screen.findByText('À compléter')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Il manque encore des mentions obligatoires.')
+    expect(screen.getByRole('button', { name: /^2\. Mentions légales/ })).toHaveTextContent('Il manque : RC.')
+    expect(screen.queryByText('Continuer sans')).toBeNull()
+    expect(screen.queryByText('Il reste à régler')).toBeNull()
+  })
+
   it('finie, elle laisse la place à « Il reste à régler »', async () => {
     parametresApi.getMiseEnRoute.mockResolvedValue({ data: finie })
     render(<MiseEnRoute onOuvrir={() => {}} />)

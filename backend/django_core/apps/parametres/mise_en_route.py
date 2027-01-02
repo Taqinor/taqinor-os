@@ -2,17 +2,29 @@
 sur l'accueil des réglages (décision du fondateur, 02/01/2027).
 
 Une étape est faite quand ses champs sont REMPLIS, ou quand le Directeur la
-CONFIRME d'un clic. La liste est finie quand les étapes 1 à 6 sont faites ; les
-étapes 7 et 8 informent et ne la retiennent jamais. Rien ici ne bloque un envoi.
+CONFIRME d'un clic. Une mention que la loi exige ne se passe pas en silence :
+l'étape reste affichée « à compléter » tant qu'elle manque. La liste est finie
+quand les étapes 1 à 6 sont faites ; les étapes 7 et 8 informent et ne la
+retiennent jamais. Rien ici ne bloque un envoi.
 
 La confirmation est une ligne du journal des réglages (qui, quand), jamais
 purgée (``retention``) : aucune colonne de plus.
 """
+import re
+
 from core.conflit_etat import ConflitEtat
 
 SECTION = 'mise_en_route'
-A_FAIRE, REMPLIE, CONFIRMEE, A_SAVOIR = (
-    'a_faire', 'remplie', 'confirmee', 'a_savoir')
+A_FAIRE, A_COMPLETER, REMPLIE, CONFIRMEE, A_SAVOIR = (
+    'a_faire', 'a_completer', 'remplie', 'confirmee', 'a_savoir')
+
+#: Ce qui ne se passe pas en silence : ICE, IF, RC, patente, forme et capital
+#: (D-PP-51), et le nom et l'adresse de la société (siège).
+_EXIGEES = {'nom', 'adresse', 'ice', 'identifiant_fiscal', 'rc', 'patente',
+            'forme_juridique', 'capital_social'}
+#: Les formes qui ont un capital à imprimer.
+_A_CAPITAL = re.compile(
+    r'\b(SA|SARL|SARLAU|SAS|SASU|SASAU|SCA)\b|ANONYME|RESPONSABILIT|ACTIONS')
 
 #: (clé, titre, où c'est imprimé, [(champ du profil, libellé, champ à l'écran)]).
 _ETAPES_A_REMPLIR = (
@@ -38,9 +50,31 @@ def _nombre(valeur):
     return f'{valeur:f}'.rstrip('0').rstrip('.').replace('.', ',')
 
 
+def _vide(profil, champ):
+    """Le champ manque-t-il ? Le capital ne manque pas à qui n'en a pas."""
+    if (getattr(profil, champ, '') or '').strip():
+        return False
+    forme = (profil.forme_juridique or '').replace('.', '').upper().strip()
+    return champ != 'capital_social' or not forme or bool(
+        _A_CAPITAL.search(forme))
+
+
+def _passer(etape, profil):
+    """« Continuer sans » : l'étape est confirmée, ou reste « à compléter » si
+    une mention exigée par la loi manque."""
+    champs = next((e[3] for e in _ETAPES_A_REMPLIR if e[0] == etape['cle']), ())
+    exigees = [(libelle, ecran) for champ, libelle, ecran in champs
+               if champ in _EXIGEES and _vide(profil, champ)]
+    etape.update(confirmer='', statut=A_COMPLETER if exigees else CONFIRMEE)
+    if exigees:
+        noms = ', '.join(nom for nom, _ecran in exigees)
+        etape.update(detail=f'Il manque : {noms}.', champ=exigees[0][1],
+                     imprime='Obligatoire sur vos factures.')
+
+
 def _etape_a_remplir(profil, cle, titre, ou, champs):
     vides = [(libelle, ecran) for champ, libelle, ecran in champs
-             if not (getattr(profil, champ, '') or '').strip()]
+             if _vide(profil, champ)]
     detail = f"Il manque : {', '.join(nom for nom, _e in vides)}." if vides else ou
     return {
         'cle': cle, 'titre': titre, 'detail': detail,
@@ -109,11 +143,12 @@ def etapes(company):
         company=company, section=SECTION).values_list('field', flat=True))
     for etape in a_regler:
         if etape['statut'] == A_FAIRE and etape['cle'] in confirmees:
-            etape.update(statut=CONFIRMEE, confirmer='')
+            _passer(etape, profil)
     toutes = a_regler + _etapes_a_savoir()
     for numero, etape in enumerate(toutes, start=1):
         etape['numero'] = numero
-    return {'terminee': all(e['statut'] != A_FAIRE for e in a_regler),
+    return {'terminee': all(e['statut'] not in (A_FAIRE, A_COMPLETER)
+                            for e in a_regler),
             'etapes': toutes}
 
 

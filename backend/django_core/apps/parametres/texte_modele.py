@@ -32,7 +32,9 @@ def refus_accolade(texte):
     """La phrase qui nomme le mot fautif et dit comment l'écrire, ou ``None``."""
     fautif = accolade_fautive(texte)
     if fautif is None:
-        return None
+        mot = re.search(r'\{([^{}:!]*)[:!][^{}]*\}', texte or '')
+        return mot and (f'Mise en forme interdite : « {mot.group()} ». '
+                        f'Écrivez {{{mot.group(1)}}}.')
     mot = fautif.strip('{}').strip()
     return (f'Accolade seule ou mal fermée : « {fautif} ». '
             + (f'Écrivez {{{mot}}}.' if mot else

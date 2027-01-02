@@ -60,6 +60,23 @@ Un relecteur neuf (lecture seule) a joué les 208 routes des réglages, des auto
 | Moyenne | 131 routes absentes du tableau des rôles, sans qu'aucun test le voie | toutes listées (`routes_hors_sections.json`) ; une route neuve non listée fait échouer le test |
 | Basse | webhook public avec un caractère nul ou 100 000 crochets : 500 | 400 |
 
+### Requête et réponse, avant et après
+
+« Après » a été rejoué le 02/01/2027, requête par requête.
+
+1. **Dernier Directeur.** Avant : `POST config-import/?mode=overwrite {"roles":[{"nom":"Patron","permissions":["crm_voir"]}]}` → 200, rôle réécrit. Après : même requête → 400 `roles[0].detail` « Ce rôle est celui des derniers Directeurs… », rien d'écrit.
+2. **Compte sans société.** Avant : `GET parametres/` → 200 avec le RIB de la société n° 1 ; `PATCH parametres/update/ {"nom":"PIRATE","rib":"999"}` → 200. Après : les deux, et `document-templates/update/`, `tarification/update/`, `delete-logo/`, `delete-signature/`, `working-hours/1/` → 409 « Votre compte n'est rattaché à aucune société. »
+3. **Simulation.** Avant : `POST automation/rules/<id>/simuler/ {"target_model":"adminops.demandeinscription","target_id":1}` → 200 avec l'e-mail d'une autre société. Après : même requête → 409 « Aucun enregistrement… dans cette société. »
+4. **Approbations.** Avant : `PATCH approval-requests/<id>/ {"payload":{"montant":999999}}` par l'approbateur → 200, `DELETE` → 204 ; `PATCH approval-delegations/<id>/ {"date_fin":"2036-01-01"}` par le remplaçant → 200. Après : les trois → 403, et `DELETE` de la délégation par un autre responsable → 403.
+5. **Import.** Avant : `POST config-import/` avec des permissions inventées → 200, règle `"enabled":"false"` → en marche, `"corps_fr":5` ou un nom de 999 signes → 500. Après : 400 sous le champ de la ligne ; une ligne sans nom lisible → 200, zéro créée.
+6. **Règle démesurée.** Avant : `POST automation/rules/` avec `{client_nom:>300000000}` → 201, puis un e-mail de 300 Mo. Après : même requête → 409 « Mise en forme interdite… Écrivez {client_nom}. » ; une règle déjà enregistrée n'envoie pas et écrit la raison au journal.
+7. **Modèle d'e-mail.** Avant : `PUT email-templates/bulk/` avec `{reference:>99999999999999}` → 500. Après : même requête, et l'aperçu → 400 sous le champ.
+8. **Sujet sur deux lignes.** Avant : `PUT email-templates/bulk/` avec `"sujet":"Objet\nsuite"` → 200, e-mail jamais parti. Après : 200, sujet envoyé « Objet suite ».
+9. **Logo déguisé.** Avant : `POST upload-logo/` d'un PNG suivi de HTML, annoncé `text/html` → 200, rangé en `text/html`. Après : 200, rangé en `image/png`, nom en `.png`.
+10. **Profil.** Avant : `GET parametres/` par un Commercial ou un Technicien → 200 avec RIB, banque, CNSS, `signature_url`, règles de mot de passe. Après : 200 sans ces champs ; les responsables et le Directeur les lisent toujours.
+11. **Tableau des rôles.** Avant : 131 des 208 routes absentes, test vert. Après : toutes listées ; une route neuve non listée → test rouge (`tests_acces_par_role.py`).
+12. **Webhook public.** Avant : `{"event_id":"a\u0000b"}` ou 100 000 `[` → 500. Après : les deux → 400 « JSON invalide. »
+
 Les 79 écritures qui manquaient au tableau avaient déjà les bons droits : réglages de la société au Directeur seul, gestes personnels à chacun.
 
 **Ce qui a tenu :** réglages d'une autre société par leur numéro, secrets et jetons (ni en clair, ni au journal, ni dans une erreur), HTML et SVG, formules dans le glossaire Excel, adresses internes pour les notifications, auto-accord.
@@ -73,4 +90,3 @@ Les 79 écritures qui manquaient au tableau avaient déjà les bons droits : ré
 | Sécurité (`authentication/`) | `GET /users/` rend l'e-mail et les permissions de toute l'équipe aux deux responsables |
 | Sécurité (`core/`) | un corps JSON de 100 000 crochets donne 500 sur les routes ordinaires : `RecursionError` à traiter dans l'analyseur commun |
 | CRM | `crm/assignable-users/` propose encore le compte du portail client |
-| Bureau | `dump.rdb` dans `.gitignore` |

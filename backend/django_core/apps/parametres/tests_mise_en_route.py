@@ -84,11 +84,51 @@ class MiseEnRouteTests(TestCase):
         self.assertEqual(statuts['tva'], 'remplie')
         self.assertEqual(statuts['numerotation'], 'remplie')
 
-    def test_ce_que_la_societe_n_a_pas_se_confirme(self):
-        self._regler(**{**REMPLI, 'capital_social': ''})
-        self.assertEqual(self._statuts()['mentions'], 'a_faire')
-        self._confirmer('mentions')
-        self.assertEqual(self._statuts()['mentions'], 'confirmee')
+    def test_logo_rib_telephone_et_email_se_passent(self):
+        self._regler(**{**REMPLI, 'logo_key': '', 'rib': '', 'telephone': '',
+                        'email': '', 'tva_standard': 14,
+                        'doc_prefixes': {'devis': 'OFF'}})
+        for cle in ('logo', 'rib', 'identite'):
+            self.assertEqual(self._statuts()[cle], 'a_faire')
+            self._confirmer(cle)
+            self.assertEqual(self._statuts()[cle], 'confirmee')
+        self.assertTrue(self.corps['terminee'])
+
+    def test_une_mention_exigee_passee_reste_a_completer(self):
+        """Ni ICE, IF, RC, patente, forme, capital, nom ou adresse ne se
+        passent en silence, et la liste n'est pas finie sans eux."""
+        for cle, champ in (
+                ('mentions', 'ice'), ('mentions', 'identifiant_fiscal'),
+                ('mentions', 'rc'), ('mentions', 'patente'),
+                ('mentions', 'forme_juridique'), ('mentions', 'capital_social'),
+                ('identite', 'adresse'), ('identite', 'nom')):
+            with self.subTest(champ=champ):
+                self._regler(**{**REMPLI, champ: ''})
+                for etape in ('tva', 'numerotation', cle):
+                    self._confirmer(etape)
+                self.assertEqual(self._statuts()[cle], 'a_completer')
+                self.assertFalse(self.corps['terminee'])
+                self._regler(**REMPLI)
+                self.assertEqual(self._statuts()[cle], 'remplie')
+                self.assertTrue(self.corps['terminee'])
+
+    def test_une_mention_effacee_plus_tard_revient(self):
+        self._regler(**{**REMPLI, 'telephone': ''})
+        self._confirmer('identite')
+        self.assertEqual(self._statuts()['identite'], 'confirmee')
+        self._regler(adresse='')
+        self.assertEqual(self._statuts()['identite'], 'a_completer')
+
+    def test_le_capital_n_est_demande_qu_aux_formes_qui_en_ont(self):
+        for forme, attendu in (
+                ('SARL AU', 'a_faire'), ('S.A.R.L.', 'a_faire'), ('SA', 'a_faire'),
+                ('Société à responsabilité limitée', 'a_faire'),
+                ('Auto-entrepreneur', 'remplie'),
+                ('Personne physique', 'remplie')):
+            with self.subTest(forme=forme):
+                self._regler(**{**REMPLI, 'capital_social': '',
+                                'forme_juridique': forme})
+                self.assertEqual(self._statuts()['mentions'], attendu)
 
     def test_confirmer_deux_fois_n_ecrit_qu_une_ligne_au_journal(self):
         self._confirmer('tva')

@@ -212,6 +212,12 @@ class TextesTests(Base):
                 {'cle': 'devis', champ: '{reference:>99999999999999}'}]},
                 format='json')
             self.assertEqual(r.status_code, 400, r.content[:200])
+        r = self.api().post(A + 'rules/', {
+            'nom': 'R', 'trigger_type': TriggerType.DEVIS_ACCEPTED,
+            'action_type': ActionType.SEND_EMAIL,
+            'action_config': {'body': texte}}, format='json')
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('Écrivez {client_nom}.', r.json()['detail'])
         self.assertIsNotNone(erreur_de_rendu('{nom!r}'))
         self.assertIsNone(erreur_de_rendu('Bonjour {nom}'))
 

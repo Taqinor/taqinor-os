@@ -1,11 +1,11 @@
 // ZSAL3 — Équipes commerciales dans Paramètres → Leads. TP-34 : la liste seule,
 // on les modifie dans « Équipe ». Les réglages d'attribution des leads de chaque
 // équipe restent ici (le responsable d'équipe les règle).
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import ReglesAttributionEditor from './ReglesAttributionEditor'
 import crmApi from '../../api/crmApi'
 import { apiErrorMessage } from '../../lib/apiError'
-import useDroitsReglages from './useDroitsReglages'
+import useDroitsReglages, { lectureSi } from './useDroitsReglages'
 import EquipesLecture from './EquipesLecture'
 import useEquipesLues, { personnes } from './useEquipesLues'
 import { PhraseLectureSeule } from './SectionEnregistrement'
@@ -24,7 +24,9 @@ const NOMS_REGLAGES = {
 }
 
 export default function EquipesCommercialesSection({ assignables = [] }) {
-  const { equipes, loading, echec, relire } = useEquipesLues(lireCommerciales)
+  const { auth, admin, reglages, litCrm } = useDroitsReglages()
+  const lire = useCallback((params) => lectureSi(litCrm, () => lireCommerciales(params)), [litCrm])
+  const { equipes, loading, echec, relire } = useEquipesLues(lire)
   const [error, setError] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const verifier = useEcritureSure()
@@ -32,9 +34,8 @@ export default function EquipesCommercialesSection({ assignables = [] }) {
   // TP-42 — les réglages d'attribution s'écrivent par l'administrateur, le
   // responsable de l'équipe (ou celui de son département, que le serveur nomme
   // dans `equipes_reglables`), avec l'écriture du CRM.
-  const { auth, admin, reglages } = useDroitsReglages()
   const [reglables, setReglables] = useState([])
-  const demanderReglables = !!auth && !admin
+  const demanderReglables = !!auth && !admin && litCrm
   useEffect(() => {
     if (!demanderReglables) return
     Promise.resolve()
