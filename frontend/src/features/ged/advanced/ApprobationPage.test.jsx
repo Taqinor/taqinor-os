@@ -249,6 +249,10 @@ describe('ADOC63 ApprobationPage — lien de signature', () => {
     await userEvent.type(champs[1], 'a@x.ma')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Créer la demande' }))
 
+    // F6 — l'identifiant part en NOMBRE : le serveur refuse « 4 » en texte.
+    expect(gedApi.createDemandeSignature).toHaveBeenCalledWith({
+      document: 4, signataire_nom: 'Client A', signataire_email: 'a@x.ma',
+    })
     const lien = await screen.findByLabelText('Lien de signature')
     expect(lien).toHaveValue(LIEN)
     const writeText = vi.fn(() => Promise.resolve())
