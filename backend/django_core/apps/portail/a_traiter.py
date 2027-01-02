@@ -19,19 +19,20 @@ def _liens(company, clients, dossier):
     return sorted((x for x in lignes if x['demande_le']), key=lambda x: x['demande_le'])
 
 
-def _pannes(user):
+def _pannes(user, tickets, demandes):
     """Les pannes dites par un lien, et les demandes de l'espace à onglets : à confier d'abord.
     Mêmes fiches que les deux écrans où elles s'ouvrent : tickets visibles, demandes de la société."""
     from apps.installations.nom_client import nom_affiche_client
     from apps.sav.signalement_client import pannes_ouvertes_du_bureau
-    lignes = [{**p, 'lien': f"/sav?id={p.pop('ticket_id')}"} for p in pannes_ouvertes_du_bureau(user)]
+    dites = pannes_ouvertes_du_bureau(user) if tickets else []
+    lignes = [{**p, 'lien': f"/sav?id={p.pop('ticket_id')}"} for p in dites]
     lignes += [{
         'client_nom': nom_affiche_client(d.client.prenom, d.client.nom), 'objet': d.sujet, 'texte': d.description or '',
         'etat': d.get_statut_display(), 'confie_a': None, 'depuis': d.date_creation,
         'lien': '/portail/administration?onglet=demandes-ticket',
     } for d in DemandeTicketPortail.objects.filter(
         company=user.company, client__is_anonymized=False,
-        statut=DemandeTicketPortail.Statut.SOUMISE).select_related('client')]
+        statut=DemandeTicketPortail.Statut.SOUMISE).select_related('client')] if demandes else []
     return sorted(lignes, key=lambda x: (x['confie_a'] is not None, x['depuis']))
 
 
@@ -53,13 +54,12 @@ def _invites(company, clients):
     return lignes
 
 
-def du_bureau(user, clients, *, responsable, ventes, sav, crm):
-    """Chaque partie, ou ``None`` si la personne n'a pas le droit de la lire."""
+def du_bureau(user, clients, *, dossier, virements, liens, tickets, demandes, invites):
+    """Chaque partie, ou ``None`` si l'écran où elle vit est fermé à la personne."""
     from .avis_virement import pour_le_bureau
-    company = user.company
-    virements = pour_le_bureau(company, clients) if responsable and ventes else None
+    company, joignables = user.company, clients.filter(is_anonymized=False)
     return {
-        'virements': virements and [v for v in virements if v['a_verifier']],
-        'liens': _liens(company, clients, responsable) if ventes else None,
-        'pannes': _pannes(user) if responsable and sav else None,
-        'invites': _invites(company, clients) if responsable and crm else None}
+        'virements': [v for v in pour_le_bureau(company, clients) if v['a_verifier']] if virements else None,
+        'liens': _liens(company, joignables, dossier) if liens else None,
+        'pannes': _pannes(user, tickets, demandes) if tickets or demandes else None,
+        'invites': _invites(company, joignables) if invites else None}

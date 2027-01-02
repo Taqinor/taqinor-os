@@ -38,7 +38,12 @@ _LIEN_ENVOYE = inline_serializer('LienEnvoye', {
 def _clients_visibles(user):
     from apps.crm.selectors import client_base_qs
     from core.scoping import scope_client_queryset
-    return scope_client_queryset(client_base_qs(user.company).filter(is_anonymized=False), user)
+    return scope_client_queryset(client_base_qs(user.company), user)
+
+
+def _clients_joignables(user):
+    """À qui un lien s'envoie encore. Un client anonymisé garde son virement à vérifier, et son lien se coupe."""
+    return _clients_visibles(user).filter(is_anonymized=False)
 
 
 class LienDossierClientView(APIView):
@@ -47,7 +52,8 @@ class LienDossierClientView(APIView):
 
     @staticmethod
     def _client(request, client_id):
-        client = _clients_visibles(request.user).filter(pk=client_id).first()
+        clients = _clients_visibles if request.method == 'DELETE' else _clients_joignables
+        client = clients(request.user).filter(pk=client_id).first()
         if client is None:
             raise NotFound('Client introuvable.')
         return client
@@ -107,7 +113,7 @@ class LiensEnvoyesView(APIView):
     @extend_schema(responses=_LIEN_ENVOYE)
     def get(self, request):
         from apps.installations.liens_envoyes import liens_de_suivi
-        clients = _clients_visibles(request.user)
+        clients = _clients_joignables(request.user)
         lignes = liens_de_suivi(request.user.company, clients)
         if IsAdminOrResponsableTier().has_permission(request, self):
             lignes += lien_dossier.liens_de_dossier(request.user.company, clients)
@@ -143,7 +149,7 @@ class CouperLienSuiviView(APIView):
         from apps.installations.liens_envoyes import a_remettre
         corps = RemiseLienRequete(data=request.data)
         corps.is_valid(raise_exception=True)
-        lien = a_remettre(request.user.company, _clients_visibles(request.user),
+        lien = a_remettre(request.user.company, _clients_joignables(request.user),
                           intervention_id, request.user, request, corps.validated_data['remis'])
         if lien is None:
             raise NotFound('Lien de suivi introuvable.')
@@ -227,11 +233,14 @@ class ATraiterView(APIView):
     @extend_schema(responses=_A_TRAITER)
     def get(self, request):
         from .a_traiter import du_bureau
+        from .views import ComptePortailClientViewSet, DemandeTicketPortailViewSet
 
+        def ouvre(ecran):
+            vue = ecran()
+            return all(p().has_permission(request, vue) for p in ecran.permission_classes)
         responsable = IsAdminOrResponsableTier().has_permission(request, self)
-
-        def peut(code):
-            return HasPermissionOrLegacy(code)().has_permission(request, self)
         return Response(du_bureau(
-            request.user, _clients_visibles(request.user), responsable=responsable,
-            ventes=peut('ventes_voir'), sav=peut('sav_voir'), crm=peut('crm_voir')))
+            request.user, _clients_visibles(request.user), dossier=responsable,
+            virements=ouvre(VirementsAnnoncesView), liens=ouvre(LiensEnvoyesView),
+            tickets=responsable and HasPermissionOrLegacy('sav_voir')().has_permission(request, self),
+            demandes=ouvre(DemandeTicketPortailViewSet), invites=ouvre(ComptePortailClientViewSet)))

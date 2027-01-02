@@ -891,7 +891,7 @@ nginx dans son image Docker ; partage et dépôt sur un vrai téléphone ; l'ara
 
 ### Ce que la relecture a trouvé
 Un relecteur neuf a rejoué chaque route neuve : tous les rôles livrés, comptes clients, partenaires, fournisseurs, sans compte, une autre
-société, le client d'un autre. **Aucune lecture ni aucun geste au-delà du droit de la personne.** Cinq défauts, chacun réparé avec un essai qui
+société, le client d'un autre. **Aucune lecture ni aucun geste au-delà du droit de la personne.** Six défauts, chacun réparé avec un essai qui
 échouait avant :
 
 | Défaut | Maintenant |
@@ -899,7 +899,8 @@ société, le client d'un autre. **Aucune lecture ni aucun geste au-delà du dro
 | Facture réglée ou annulée pendant que le client envoie son reçu : un virement restait « à vérifier » pour toujours | l'annonce est refusée, et le dit ; aucune tâche |
 | Correction au moment même où le bureau vérifie : erreur du serveur | refus clair, « déjà vérifié » |
 | « À traiter » disait « rien » au Technicien responsable alors qu'une panne lui était confiée | les mêmes fiches que ses écrans SAV et Demandes |
-| Client anonymisé : ses liens restaient proposés à l'envoi, vers une page fermée | ils ne le sont plus |
+| Client anonymisé : ses liens restaient proposés à l'envoi, vers une page fermée | ils ne le sont plus ; son virement à vérifier reste, et son lien se coupe encore |
+| Rôle sur mesure en lecture seule : « À traiter » lui montrait plus que ses écrans (trouvé au second passage ; aucun rôle livré concerné) | chaque partie suit la règle exacte de l'écran où elle vit |
 | Journaux d'accès : le masquage des adresses ne couvrait que les liens de chantier | toutes les adresses de client dans `frontend/nginx.conf`, joué sur un vrai nginx 1.24 |
 
 **Demande à Déploiement** : la même règle dans ses deux fichiers, patch prêt (`demande-deploy-journaux-liens-client.md`).
@@ -924,4 +925,11 @@ Au téléphone : boutons et onglets passés de 32 à 44 px, débordement 0.
 `sav/signalement_client.py` (exception du bureau), `frontend/nginx.conf` et son essai. `origin/l5-pp/pr5-lots` est fusionné.
 
 ### Sortie réelle
-755 essais serveur (portail, suivi de chantier) et 183 écrans du portail verts ; essais nginx et Caddy verts.
+756 essais serveur (portail, suivi de chantier) et 183 écrans du portail verts ; essais nginx et Caddy verts.
+
+### Question V
+Une commerciale peut redonner à son client un lien de suivi que le Directeur a coupé (une nouvelle adresse ; l'ancienne reste morte).
+Est-ce voulu ? Recommandation : oui, et l'écran lui dit d'abord qui l'a coupé.
+
+### Pas vérifié
+Un vrai Caddy, et les journaux du serveur : tant que Déploiement n'a pas appliqué son patch, seul le conteneur du front est couvert.

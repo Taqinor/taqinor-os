@@ -244,6 +244,23 @@ class BureauPortailTests(TestCase):
         self.assertEqual(api.post(f'{P}liens-envoyes/suivi/{self.pose.pk}/').status_code, 404)
         self.assertEqual(api.post(f'{P}clients/{self.client_a.pk}/lien-dossier/').status_code, 404)
         self.assertEqual(api.get(f'{P}a-traiter/').json()['pannes'], [])
+        # L'argent annoncé reste à vérifier, et son lien se coupe encore.
+        avis = avis_virement.annoncer(self.facture, date.today(), Decimal('100'))
+        for liste in (api.get(f'{P}virements-annonces/').json(), api.get(f'{P}a-traiter/').json()['virements']):
+            self.assertEqual([v['id'] for v in liste], [avis.pk])
+        self.assertEqual(api.delete(f'{P}liens-envoyes/suivi/{self.pose.pk}/').status_code, 204)
+
+    def test_matin_un_role_qui_ne_fait_que_lire_n_y_lit_rien_de_plus_que_ses_ecrans(self):
+        role = Role.objects.create(company=self.co, nom='Lecteur', permissions=[
+            'users_voir', 'sav_voir', 'ventes_voir', 'crm_voir'])
+        api = APIClient()
+        api.force_authenticate(CustomUser.objects.create_user(
+            username='bur-lecteur', password='x', company=self.co, role=role))
+        avis_virement.annoncer(self.facture, date.today(), Decimal('100'))
+        self.assertEqual([api.get(f'{P}{liste}/').status_code for liste in (
+            'virements-annonces', 'liens-envoyes', 'demandes-ticket-portail', 'comptes-portail')], [403] * 4)
+        self.assertEqual(api.get(f'{P}a-traiter/').json(),
+                         {'virements': None, 'liens': None, 'pannes': [], 'invites': None})
 
     def test_matin_la_commerciale_ne_lit_que_les_demandes_de_ses_clients(self):
         from apps.portail import lien_dossier
