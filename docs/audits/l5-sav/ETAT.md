@@ -21,8 +21,13 @@ Chaque essai ajouté échouait sur le code d'avant. Le tout rejoué dans un vrai
 Portes vers « Résolu », chacune essayée sans cause ni remède (refusée) puis avec (acceptée) : « Résoudre » ; « Réglé à distance » ;
 « Plus > Statut », qui est l'action en lot ; réponse type ; assistant. Un PATCH du statut est ignoré (essai déjà présent). Le Kanban n'a pas
 de glisser, et la « clôture rapide » n'existe plus.
-Exemptées exprès, car personne n'y choisit : intervention terminée, réserve levée. **Reste ouvert, à trancher par le poste :** un ticket
-résolu ainsi peut ensuite être clôturé sans cause ni remède (par l'API ou en lot ; la fenêtre de clôture, elle, les demande).
+Exemptées exprès, car personne n'y choisit : intervention terminée, réserve levée.
+
+**Clôturer l'exige aussi (Reda via le poste, 02/01/2027 : « Yes, require them »)**, quoi que ce soit qui ait résolu le ticket. Portes
+essayées sans (refusées, le code d'avant acceptait) puis avec (acceptées) : « Clôturer », « Clôturer sans facture », lot « Statut → Clôturé »,
+réponse type, assistant, **et le balayage qui clôt seul les tickets dormants** (éteint par défaut) : sans cause, le ticket reste « Résolu ».
+Le refus nomme ce qui manque et où le saisir. Un motif écrit en résolvant vaut encore à la clôture, sauf si le ticket a été rouvert depuis.
+Les tickets déjà clôturés ne changent pas. Vaut aussi pour l'entretien préventif : un motif écrit suffit. Vu dans un vrai navigateur : API, lot, fenêtre.
 
 Premier rejeu (`f12c4cb25`) : D2 à D6, « Qui paie », « Suivi client » et droits du technicien vus bons par le poste. Date vide après rechargement :
 non reproduite par lui sur 8 enregistrements ; ici, seulement en rechargeant entre les deux envois, avant « Ticket mis à jour ».
@@ -31,17 +36,13 @@ Changé aussi pour la CI : refus dépendant des données en 409 ; attente sous v
 `sav_gerer` (avant, tout responsable le pouvait) ; les autres droits par action sont ceux d'avant, et testés un par un.
 
 ### À appliquer par le poste (dossier `a-appliquer/`, hors du périmètre SAV)
-- `LOT4-essais-navigateur-resoudre.patch` : **nouveau.** Deux essais d'`asav.spec.js` résolvent sans cause ni remède ; ils envoient maintenant un
-  motif. Sans lui ils échouent sur la nouvelle règle. Joué ici : verts.
-
+- `LOT5-essai-navigateur-cloture.patch` : **nouveau.** ACSV111 (`acsv.spec.js`) clôture un ticket sans cause ni remède ; il envoie maintenant un
+  motif. Sans lui il devrait échouer sur la nouvelle règle (non essayé). Avec lui, joué ici : vert.
 Les trois lots partent ensemble dans la PR 1823. Migration `0078` : champs facultatifs, rien de modifié ni supprimé.
-
-### Autres correctifs (`LOT1-*`, `LOT2-*`, `LOT3-*`, `MEMOIRE-*`) : APPLIQUÉS (`d5caf7c50b`, `fa8886bb4`), ne pas les rejouer
+### Autres correctifs (`LOT1-*`, `LOT2-*`, `LOT3-*`, `LOT4-*`, `MEMOIRE-*`) : APPLIQUÉS (`d5caf7c50b`, `fa8886bb4`, `74527041c`), ne pas les rejouer
 Adresse de notification (ASAV115), chemin de la fiche (EZ15), dix fichiers d'essais navigateur et leur aide, mémoire du SAV.
 
-### Lot 1 et lot 2 : ce qui est construit (détail : `tri.md`, `SYNTHESE.md`)
-Lot 1 : dix corrections sans nouvel écran. Lot 2 : vues du matin et filtres dans l'adresse (`/sav`), création en une fenêtre avec les tickets
-déjà ouverts, décision en tête de fiche, clôture sur un écran, historique d'équipement, pages publiques, garantie jugée à l'ouverture.
+Lots 1 et 2, ce qui est construit : `tri.md`, `SYNTHESE.md`.
 
 ### Lot 3 : ce que chaque réponse a construit
 
@@ -72,15 +73,14 @@ déjà ouverts, décision en tête de fiche, clôture sur un écran, historique 
 Téléphone, technicien, réseau coupé pendant la photo : l'écran la nomme, « Réessayer » n'envoie qu'elle.
 
 ### Tests joués ici le 02/01/2027, dans le conteneur (pas la CI GitHub)
-- Code final, `main` du 02/01 avec Reporting : module SAV, agent et un fichier Facturation, 1 637 essais serveur verts ; écrans SAV et Reporting, 598
-  verts ; 4 596 essais node verts ; lint sans erreur. Juste avant cette fusion, tous les écrans : 20 813 verts. Gardes : vertes sauf
-  deux auto-tests d'outillage (pas de PowerShell ici ; `test_ci_guards`), que la CI n'a pas signalés.
+- Code final : serveur, modules SAV, agent, Chantiers (`tests`) et un fichier Facturation, 1 708 essais verts, plus 128 dans les modules voisins ;
+  écrans SAV, 488 verts ; lint sans erreur. Avant la règle de clôture, tous les écrans : 20 813 verts. Gardes : vertes sauf deux
+  auto-tests d'outillage (pas de PowerShell ici ; `test_ci_guards`), que la CI n'a pas signalés.
 - `apps.onboarding` : 14 échecs et 17 erreurs ici, les mêmes sur `main` seul : base d'essai d'ici, pas ce travail.
 - Migration `0078` sur une base vide : appliquée, défaite, refaite ; rien d'oublié. Toutes les
   migrations des autres modules sont passées aussi, aucune en attente.
 - Navigateur, passe entière (141 essais, code du 01/01) : 112 verts, 29 rouges : 8 dus au stockage arrêté ou essais réécrits, verts depuis ; 21 rouges sur `main` aussi.
-- Navigateur, `asav` et `acsv` rejoués sur le code de ce jour avec `LOT4` : 22 essais, 19 verts ; ACSV114, ACSV115 et P114.10 rouges, comme sur `main`.
-  Les autres essais navigateur n'ont pas été rejoués depuis.
+- Navigateur, `asav` et `acsv` rejoués sur le code de ce jour avec `LOT4` et `LOT5` : 22 essais, 19 verts ; ACSV114, ACSV115 et P114.10 rouges, comme sur `main`. Les autres n'ont pas été rejoués depuis.
 
 ### Relectures par un critique séparé
 Six passes (lots 2 et 3, poste comprise) ; tous les défauts du périmètre corrigés, deux rendus à Chantiers et Reporting (plus bas).
@@ -120,7 +120,7 @@ Joués ici sur la base de démonstration (captures `captures/lot3-*`) : R à 144
 375 : lecture de 10 ; 11 : ticket en attente seulement. Jamais joués ici : 1 en journée, 7 sur ce lot, saisies de 10.
 
 ### Ce qui attend le poste, dans l'ordre
-1. Appliquer `LOT4`, rejouer les points du deuxième rejeu ; restent aussi jamais joués : lot « Clôturé », envoi WhatsApp.
+1. Appliquer `LOT5`, rejouer les points du deuxième rejeu et la clôture ; jamais joué : envoi WhatsApp.
 2. Lot 2 : rejouer les trois gestes du tableau à 1440 et 375 sur l'ERP d'essai, regarder chaque écran à côté de sa
    maquette (`maquettes/`), puis PR.
 3. Lot 3 : jouer les gestes ci-dessus, la migration `0078` sur une vraie base, puis PR.
