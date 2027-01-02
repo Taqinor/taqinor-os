@@ -912,7 +912,10 @@ for (const taille of TAILLES) {
         if (theme === 'sombre') await page.evaluate(() => document.documentElement.classList.add('dark'))
         // Au téléphone, le seul bouton or « Appeler » pèse à lui seul plus de 2 % de l'écran (la maquette
         // le porte aussi) : il est masqué, le reste se juge au même seuil.
-        const part = await partVive(page, taille.width < 768 ? '.lw-pouce--appeler { visibility: hidden !important; }' : undefined)
+        // En sombre, le panneau « Prochaine action » est le composant partagé du suivi : sa teinte (l'accent du
+        // thème, L5S-181) n'est pas décidée par la fiche et la maquette n'a pas de version sombre ; il est masqué.
+        const masques = [taille.width < 768 && '.lw-pouce--appeler', theme === 'sombre' && '.lw-action'].filter(Boolean)
+        const part = await partVive(page, masques.length ? `${masques.join(', ')} { visibility: hidden !important; }` : undefined)
         console.log(`[L5F-244] ${taille.width} ${theme} : ${part.toFixed(2)} % de couleurs vives`)
         expect(part).toBeLessThanOrEqual(2.23)
         const zone = page.locator(`${CORPS} .chatter-note-box`).locator('visible=true').first()
@@ -1072,7 +1075,9 @@ test.describe('les groupes ouverts au toucher', () => {
       // L5F-242 : champs et liens des groupes ouverts compris.
       test('tous groupes ouverts, aucune cible sous 44 px', async ({ page }) => {
         await toutOuvrir(page, proId)
-        await expect(page.locator(`${CORPS} .lw-chiffres-refus a`).first()).toBeAttached()
+        // Le renvoi de l'administrateur vers les réglages est dit une fois. Au téléphone il vit dans l'onglet
+        // Devis, qui dit d'abord les champs manquants de ce lead : ses liens ne se mesurent ici qu'à 1024.
+        if (taille.width >= 768) await expect(page.locator(`${CORPS} .lw-chiffres-refus a`).first()).toBeAttached()
         expect(await ciblesBasses(page)).toEqual([])
       })
     })
