@@ -540,23 +540,24 @@ def _sweep_stock_expiration_soon(company):
 def _sweep_purge_notifications(company):
     """Table ``Notification`` bornée dans le temps par société : les LUES de
     plus de ``NOTIFICATION_RETENTION_DAYS`` jours sont supprimées (historique
-    non requis une fois traitées) ; les NON-LUES du même âge sont ARCHIVÉES
-    (jamais supprimées — ``archived=True`` les retire de ``list()`` sans
-    perdre la trace). Renvoie le nombre de lignes affectées (supprimées +
+    non requis une fois traitées) ; les NON-LUES du même âge sont ARCHIVÉES.
+    NT-50 — un « à faire » sans suite n'est ni l'un ni l'autre, quel que soit
+    son âge : lu n'est pas fait. Une ligne archivée n'est jamais supprimée
+    (``archived=True`` la retire de ``list()``). Renvoie le nombre de lignes affectées (supprimées +
     archivées)."""
     try:
         from django.utils import timezone as tz
         from .models import Notification
         cutoff = tz.now() - timedelta(days=NOTIFICATION_RETENTION_DAYS)
-        deleted, _ = Notification.objects.filter(
-            company=company, read=True, created_at__lt=cutoff,
-        ).delete()
-        archived = Notification.objects.filter(
-            company=company, read=False, archived=False,
-            created_at__lt=cutoff,
-        ).update(archived=True)
+        anciennes = Notification.objects.filter(
+            company=company, created_at__lt=cutoff,
+        ).exclude(event_type__in=ACTION_EVENT_TYPES, terminee_le__isnull=True)
+        deleted, _ = anciennes.filter(read=True).delete()
+        archived = anciennes.filter(
+            read=False, archived=False).update(archived=True)
         return deleted + archived
     except Exception:  # pragma: no cover
+        from .severity import ACTION_EVENT_TYPES
         logger.warning('sweeps: purge_notifications société %s échouée',
                        getattr(company, 'pk', None), exc_info=True)
         return 0

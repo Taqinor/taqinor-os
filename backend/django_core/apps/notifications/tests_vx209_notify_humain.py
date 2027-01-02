@@ -152,6 +152,32 @@ class PurgeNotificationsAnciennesTests(TestCase):
         old.refresh_from_db()
         self.assertTrue(old.archived)
 
+    def test_un_a_faire_sans_suite_reste(self):
+        """NT-50 — lu ou non, un « à faire » ouvert ne disparaît pas ; la
+        liste et la purge s'arrêtent au même âge."""
+        from rest_framework.test import APIClient
+
+        from .sweeps import _sweep_purge_notifications
+        lue, non_lue, faite, info = (
+            self._create_at(read=lu, days_old=61)
+            for lu in (True, False, True, False))
+        Notification.objects.filter(
+            pk__in=[lue.pk, non_lue.pk, faite.pk]).update(
+            event_type=EventType.APPROVAL_REQUESTED)
+        Notification.objects.filter(pk=faite.pk).update(
+            terminee_le=timezone.now())
+        api = APIClient()
+        api.force_authenticate(info.recipient)
+
+        def montrees():
+            return {n['id'] for n in api.get(
+                '/api/django/notifications/notifications/').data['results']}
+        self.assertEqual(montrees(), {lue.pk, non_lue.pk})
+        _sweep_purge_notifications(self.company)
+        self.assertEqual(montrees(), {lue.pk, non_lue.pk})
+        self.assertFalse(Notification.objects.filter(pk=faite.pk).exists())
+        self.assertTrue(Notification.objects.get(pk=info.pk).archived)
+
     def test_recent_notifications_untouched(self):
         from .sweeps import _sweep_purge_notifications
         recent_read = self._create_at(read=True, days_old=10)

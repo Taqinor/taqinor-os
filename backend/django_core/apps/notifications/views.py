@@ -249,16 +249,21 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         if self.action in (
                 'list', 'unread_count', 'mark_all_read', 'marquer_vues'):
             # VX209(c) — `list()` renvoyait TOUT sans borne (croissance sans
-            # fin). Bornée à 90 j + non archivées (la purge quotidienne
-            # supprime les lues > 60 j et archive les non-lues > 60 j — cette
-            # borne est un filet de sécurité, pas le mécanisme principal).
+            # fin). NT-50 — bornée à la durée de la purge quotidienne, sauf un
+            # « à faire » sans suite, qui reste jusqu'à ce qu'il soit fait.
             # Les autres actions (detail, read/unread, read-all) restent SUR
             # LA QUERYSET COMPLÈTE : un lien profond envoyé par email vers une
             # notification plus ancienne doit continuer de fonctionner.
             from datetime import timedelta as _timedelta
-            horizon = timezone.now() - _timedelta(days=90)
+
+            from .sweeps import NOTIFICATION_RETENTION_DAYS
+            horizon = timezone.now() - _timedelta(
+                days=NOTIFICATION_RETENTION_DAYS)
             qs = qs.filter(
-                archived=False, created_at__gte=horizon,
+                Q(created_at__gte=horizon) | Q(
+                    event_type__in=ACTION_EVENT_TYPES,
+                    terminee_le__isnull=True),
+                archived=False,
                 terminee_le__isnull=vue != 'terminees')  # NT-20
         if self.action == 'list':
             qs = self._suite(qs).alias(cherche=_TEXTE_CHERCHE)
