@@ -999,6 +999,46 @@ class TraiteesTests(SocleRoles):
         autre.refresh_from_db()
         self.assertIsNone(autre.terminee_le)
 
+    def test_un_chantier_fini_et_une_facture_annulee_quittent_la_liste(self):
+        from apps.installations.models import Installation
+        from apps.ventes.models import Facture
+        client = Client.objects.create(company=self.company, nom='Essai')
+        chantier, annule = [Installation.objects.create(
+            company=self.company, reference=f'CH-{n}', client=client)
+            for n in (22, 23)]
+        facture = Facture.objects.create(
+            company=self.company, client=client, reference='FAC-22')
+        technicien = self.compte_role(
+            'nt-tech', ['installation_voir'], 'Technicien')
+        Notification.objects.all().delete()
+        pose = {EventType.CHANTIER_ASSIGNE, EventType.CHANTIER_DUE}
+        a_facturer = {EventType.TRANCHE_A_FACTURER}
+        for dossier, user in ((chantier, self.directeur),
+                              (annule, technicien)):
+            for type_ in sorted(pose | a_facturer):
+                self.prevenir(user, type_, f'/chantiers?id={dossier.pk}')
+        self.prevenir(self.directeur, EventType.FACTURE_OVERDUE,
+                      f'/ventes/factures?facture={facture.pk}')
+        du = {EventType.FACTURE_OVERDUE} | a_facturer
+
+        chantier.save()
+        self.assertEqual(self.ouvertes(self.directeur), pose | du)
+        chantier.statut = Installation.Statut.EN_COURS
+        chantier.save()
+        self.assertEqual(
+            self.ouvertes(self.directeur), {EventType.CHANTIER_DUE} | du)
+        chantier.statut = Installation.Statut.CLOTURE
+        chantier.save(update_fields=['statut'])
+        self.assertEqual(self.ouvertes(self.directeur), du)
+        facture.statut = Facture.Statut.ANNULEE
+        facture.save(update_fields=['statut'])
+        self.assertEqual(self.ouvertes(self.directeur), a_facturer)
+
+        self.assertTrue(pose <= self.ouvertes(technicien))
+        annule.annule = True
+        annule.save(update_fields=['annule'])
+        self.assertFalse(pose & self.ouvertes(technicien))
+
     def test_une_intervention_partie_ou_annulee_quitte_la_liste(self):
         """SEM-26 — sept interventions faites restaient « À faire »."""
         from apps.installations.models import Installation, Intervention

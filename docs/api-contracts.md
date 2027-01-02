@@ -458,6 +458,8 @@
     detail:texte, roles:liste, types:inconnu
 - frontend/src/api/notificationsApi.js :: reporter -> /api/django/notifications/notifications/<>/reporter
     retour:inconnu
+- frontend/src/api/notificationsApi.js :: suivi -> /api/django/notifications/suivi
+    lignes:liste, suite:booleen
 - frontend/src/api/notificationsApi.js :: unreadCount -> /api/django/notifications/notifications/unread-count
     a_faire:inconnu, actions:inconnu, infos:nombre, non_vues:nombre, unread:inconnu
 - frontend/src/api/offlinesyncApi.js :: resoudreConflit -> /api/django/offlinesync/operations/<>/resoudre

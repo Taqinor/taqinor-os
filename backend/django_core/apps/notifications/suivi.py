@@ -14,14 +14,16 @@ from .models import Notification
 from .serializers import nom_de
 
 PAR_PAGE = 30
+AU_RESUME = 'compté dans le résumé du jour'
 TOUT, ECHECS, ATTENTE = 'tout', 'echecs', 'attente'
 FILTRES = {
     TOUT: Q(),
     ECHECS: Q(envois__push__etat=envois.ECHEC)
     | Q(envois__email__etat=envois.ECHEC),
-    ATTENTE: Q(programmee_pour__isnull=False) | Q(envois={}),
+    ATTENTE: Q(programmee_pour__isnull=False) | Q(envois={}, au_resume=False),
 }
-ETATS_CLOCHE = ['attente', 'resume', 'coupee', 'recue', 'vue', 'ouverte', 'terminee']
+#: « resume » : attend le résumé du Directeur ; « resumee » : il l'a compté.
+ETATS_CLOCHE = ['attente', 'resume', 'resumee', 'recue', 'vue', 'ouverte', 'terminee']
 ETATS_ENVOI = ['attente', 'parti', 'ouvert', 'echec', 'non_envoye', 'inconnu']
 
 
@@ -36,11 +38,10 @@ def noter_ouverture(ligne, canal):
 
 def _cloche(ligne):
     if ligne.programmee_pour:
-        if ligne.au_resume:
-            return 'resume', None
-        if ligne.retenue_le or ligne.reportee_le:
-            return 'attente', ligne.programmee_pour
-        return 'coupee', None
+        return ('resume', None) if ligne.au_resume else (
+            'attente', ligne.programmee_pour)
+    if ligne.au_resume and not (ligne.terminee_le or ligne.vue_le):
+        return 'resumee', ligne.read_at
     for etat, le in (('terminee', ligne.terminee_le), ('ouverte', ligne.read_at),
                      ('vue', ligne.vue_le)):
         if le:
@@ -51,6 +52,8 @@ def _cloche(ligne):
 def _envoi(ligne, canal):
     envoi = (ligne.envois or {}).get(canal)
     if envoi is None:
+        if ligne.au_resume:
+            return {'etat': 'non_envoye', 'le': None, 'motif': AU_RESUME}
         if ligne.programmee_pour or ligne.envois == {}:
             etat = 'attente'
         else:

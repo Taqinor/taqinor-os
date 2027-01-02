@@ -5,6 +5,8 @@ import { quandCourt, retourCourt } from '../../../lib/format'
 
 const FILTRES = [['tout', 'Toutes'], ['echecs', 'Ratées'], ['attente', 'En attente']]
 const CANAUX = [['cloche', 'Cloche'], ['push', 'Téléphone'], ['email', 'E-mail']]
+// « 14 h 55 », « 5 min » : un nombre ne quitte pas son unité en fin de ligne.
+const uni = (texte) => texte.replace(/(\d) (h|min)\b(?: (?=\d))?/g, (m) => m.replaceAll(' ', '\u00a0'))
 const PAR = { push: 'sur le téléphone', email: 'par e-mail' }
 
 /* Ce qu'un état veut dire, dans les mots du bureau. « Envoyée » n'est pas
@@ -12,7 +14,7 @@ const PAR = { push: 'sur le téléphone', email: 'par e-mail' }
 const ETATS = {
   attente: ['neutral', 'En attente'],
   resume: ['neutral', 'Attend le résumé de 7 h 30'],
-  coupee: ['neutral', 'Coupée par la personne'],
+  resumee: ['neutral', 'Comptée dans le résumé'],
   recue: ['info', 'Reçue, pas encore vue'],
   vue: ['success', 'Vue'],
   ouverte: ['success', 'Ouverte'],
@@ -26,8 +28,8 @@ const ETATS = {
 
 function Canal({ nom, canal }) {
   const [tone, mot] = ETATS[canal.etat]
-  const quand = canal.le && (canal.etat === 'attente'
-    ? `jusqu’à ${retourCourt(canal.le)}` : quandCourt(canal.le))
+  const quand = canal.etat !== 'non_envoye' && canal.le && (canal.etat === 'attente'
+    ? uni(`jusqu’à ${retourCourt(canal.le)}`) : uni(quandCourt(canal.le)))
   return (
     <div>
       <dt className="text-muted-foreground">{nom}</dt>
@@ -54,7 +56,7 @@ function Envoi({ e }) {
       {e.reprise && (
         <p className="mt-2">
           Nouvel essai {e.reprise.canaux.map((c) => PAR[c]).join(', sinon ')}{' '}
-          à partir de {retourCourt(e.reprise.le)}, essai {e.reprise.essai} sur {e.reprise.sur}.
+          à partir de {uni(retourCourt(e.reprise.le))}, essai {e.reprise.essai} sur {e.reprise.sur}.
         </p>
       )}
     </li>
@@ -83,7 +85,7 @@ export default function SuiviEnvois() {
         <h3 className="text-lg font-semibold">Suivi des envois</h3>
         <p className="py-2 text-muted-foreground">
           « Envoyée » : le service d’envoi l’a acceptée. « Ouverte » : la personne l’a touchée.
-          Un « à faire » que personne n’a vu est retenté trois fois. Aucun WhatsApp ne part tout seul.
+          Un envoi raté, ou un « à faire » pas encore vu, est retenté trois fois au plus. Aucun WhatsApp ne part tout seul.
         </p>
         <div role="group" aria-label="Filtrer les envois" className="flex flex-wrap gap-2 pb-3">
           {FILTRES.map(([cle, nom]) => (

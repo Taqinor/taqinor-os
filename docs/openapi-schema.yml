@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5702, operations: 8610, components: 4509}
+counts: {paths: 5704, operations: 8612, components: 4516}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2543,6 +2543,7 @@ operations:
 - get /api/django/notifications/routing-rules/{id}/ -> django_notifications_routing_rules_retrieve
 - patch /api/django/notifications/routing-rules/{id}/ -> django_notifications_routing_rules_partial_update
 - put /api/django/notifications/routing-rules/{id}/ -> django_notifications_routing_rules_update
+- get /api/django/notifications/suivi/ -> django_notifications_suivi_retrieve
 - get /api/django/notifications/whatsapp-templates/ -> django_notifications_whatsapp_templates_list
 - post /api/django/notifications/whatsapp-templates/ -> django_notifications_whatsapp_templates_create
 - delete /api/django/notifications/whatsapp-templates/{id}/ -> django_notifications_whatsapp_templates_destroy
@@ -6899,6 +6900,7 @@ operations:
 - get /api/v1/notifications/routing-rules/{id}/ -> v1_notifications_routing_rules_retrieve
 - patch /api/v1/notifications/routing-rules/{id}/ -> v1_notifications_routing_rules_partial_update
 - put /api/v1/notifications/routing-rules/{id}/ -> v1_notifications_routing_rules_update
+- get /api/v1/notifications/suivi/ -> v1_notifications_suivi_retrieve
 - get /api/v1/notifications/whatsapp-templates/ -> v1_notifications_whatsapp_templates_list
 - post /api/v1/notifications/whatsapp-templates/ -> v1_notifications_whatsapp_templates_create
 - delete /api/v1/notifications/whatsapp-templates/{id}/ -> v1_notifications_whatsapp_templates_destroy
@@ -9144,6 +9146,7 @@ query_params:
   get /api/django/notifications/messages-accueil/: ordering page page_size search
   get /api/django/notifications/notifications/: avant ordering page page_size search unread vue
   get /api/django/notifications/routing-rules/: enabled event_type ordering page page_size search
+  get /api/django/notifications/suivi/: avant filtre
   get /api/django/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/django/offlinesync/operations/: module ordering page page_size search statut
   get /api/django/onboarding/prise-en-main/referents/: employe role
@@ -10045,6 +10048,7 @@ query_params:
   get /api/v1/notifications/messages-accueil/: ordering page page_size search
   get /api/v1/notifications/notifications/: avant ordering page page_size search unread vue
   get /api/v1/notifications/routing-rules/: enabled event_type ordering page page_size search
+  get /api/v1/notifications/suivi/: avant filtre
   get /api/v1/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/v1/offlinesync/operations/: module ordering page page_size search statut
   get /api/v1/onboarding/prise-en-main/referents/: employe role
@@ -11750,6 +11754,7 @@ components:
 - EnvoiRapport
 - EnvoiRapportStatutEnum
 - EnvoiResume
+- EnvoiSuivi
 - EnvoiWhatsapp
 - EnvoisClients
 - EnvoyerEmailCorpsRequest
@@ -12248,6 +12253,7 @@ components:
 - LeadTag
 - LeadTagRequest
 - LeadgenAbonnement
+- LectureRequest
 - LegalHold
 - LettrerGrIrRequeteRequest
 - LeverReserveRequeteRequest
@@ -14295,6 +14301,11 @@ components:
 - SubventionDossierStatutEnum
 - SuggererCreneauRequeteRequest
 - SuiteAbimeEnum
+- SuiviCloche
+- SuiviDesEnvois
+- SuiviEmail
+- SuiviPush
+- SuiviReprise
 - SupprimerLigneConsommationRequeteRequest
 - SupprimerMemoRequeteRequest
 - SupprimerPhotoRequeteRequest

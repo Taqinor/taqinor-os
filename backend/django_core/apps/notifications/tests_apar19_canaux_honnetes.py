@@ -24,6 +24,7 @@ from testkit.time import frozen
 from .envois import COUPE, INTERROMPU, relayer
 from .liens import lien_suivi
 from .regroupement import envoyer
+from .resume_directeur import ranger
 from .models import (
     Notification, NotificationPreference, PushSubscription)
 from .services import (
@@ -509,6 +510,18 @@ class SuiviDesEnvoisTests(TestCase):
         self.assertEqual(
             self.etats(filtre='attente'), ('attente', 'attente', 'attente'))
         self.assertIsNotNone(self.suivi()[0]['cloche']['le'])
+
+    def test_comptee_dans_le_resume_du_directeur(self):
+        ligne = Notification.objects.create(
+            company=self.company, recipient=self.chef, title='x', envois={},
+            event_type=EventType.LEAD_NEW, au_resume=True,
+            programmee_pour=_MERCREDI_14H)
+        self.assertEqual(self.etats(filtre='attente'),
+                         ('resume', 'non_envoye', 'non_envoye'))
+        self.assertIn('résumé', self.suivi()[0]['push']['motif'])
+        ranger(self.company, [ligne.pk])
+        self.assertEqual(self.etats()[0], 'resumee')
+        self.assertEqual(self.suivi(filtre='attente'), [])
 
     def test_d_avant_le_suivi(self):
         self.prevenir()
