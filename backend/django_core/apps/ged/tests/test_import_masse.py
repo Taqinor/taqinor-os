@@ -17,6 +17,7 @@ from django.test import TestCase
 
 from authentication.models import Company
 from apps.ged import services
+from apps.ged.fichiers_zip import FichiersZip
 from apps.ged.models import Cabinet, Document, DocumentVersion, Folder
 
 User = get_user_model()
@@ -54,13 +55,14 @@ class CsvZipParsingTests(TestCase):
 
     def test_zip_entries_ignore_dossiers(self):
         z = _zip({'a.txt': b'hello', 'sub/b.txt': b'world'})
-        entries = services._zip_entries(z)
-        self.assertEqual(entries['a.txt'], b'hello')
-        self.assertEqual(entries['sub/b.txt'], b'world')
+        entries = FichiersZip(z)
+        self.assertEqual(entries.lire('a.txt'), b'hello')
+        self.assertEqual(entries.lire('sub/b.txt'), b'world')
+        self.assertNotIn('sub/', entries)
 
     def test_zip_invalide_renvoie_vide(self):
-        self.assertEqual(services._zip_entries(b'not a zip'), {})
-        self.assertEqual(services._zip_entries(None), {})
+        self.assertNotIn('a.txt', FichiersZip(b'not a zip'))
+        self.assertNotIn('a.txt', FichiersZip(None))
 
 
 class ImportMasseServiceTests(TestCase):

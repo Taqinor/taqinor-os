@@ -12,6 +12,7 @@ n'y déplace et n'y supprime aucun dossier ; responsable et direction, oui.
 from rest_framework.exceptions import PermissionDenied
 
 from . import selectors
+from .garde_ecriture import exiger_dossier, exiger_ecriture
 from .models import Cabinet, Folder, RoutageDocumentaire
 from .services import CABINET_ROUTAGES_DEFAUT
 
@@ -75,15 +76,19 @@ class DroitsArmoireMixin:
 
 
 class DroitsDossierMixin:
-    """``FolderViewSet`` : aucun geste d'écriture dans une armoire de l'ERP."""
+    """``FolderViewSet`` : aucun geste d'écriture dans une armoire de l'ERP, ni
+    sur un dossier réservé (ACL GED19) que la personne ne fait que lire."""
 
     def get_object(self):
         dossier = super().get_object()
         if self.action in _ACTIONS_ECRITURE:
             exiger_rangement(self.request.user, dossier.cabinet)
+            exiger_ecriture(dossier, self.request.user)
         return dossier
 
     def perform_create(self, serializer):
+        if parent := serializer.validated_data.get('parent'):
+            exiger_dossier(parent, self.request.user)
         exiger_rangement(self.request.user, serializer.validated_data['cabinet'])
         # company posée côté serveur (jamais du corps).
         serializer.save(company=self.request.user.company)

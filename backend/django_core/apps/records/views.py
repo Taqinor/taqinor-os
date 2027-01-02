@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from datetime import timedelta
 
 from django.db import models, transaction
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -36,6 +37,7 @@ from .auteurs_textes import CHAMPS_ACTIVITE, CHAMPS_COMMENTAIRE, journaliser_ret
 from .corbeille_pieces import (
     RestaurationPieceMixin, exiger_retrait, retirer as mettre_a_la_corbeille,
 )
+from .portee_fiches import fiches_hors_portee
 from .renommer_pieces import PieceDeposeeSerializer, RenommerPieceMixin
 from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
@@ -281,7 +283,6 @@ def pieces_visibles(qs, user, garder=None):
     auteur ou assigné reste visible. APFS20 — ni celles d'une cible dont le
     module n'est pas dans le rôle, ni celles d'une fiche qu'il n'ouvre pas
     (``portee_fiches``, règle de ``resolve_target``)."""
-    from .portee_fiches import fiches_hors_portee
 
     hors = fiches_hors_portee(user)
     if not getattr(user, 'is_admin_role', False):  # ALEC4 — cible non déclarée : comme ``resolve_target``
@@ -1454,6 +1455,8 @@ class TaggedItemViewSet(viewsets.ModelViewSet):
             qs = TaggedItem.objects.select_related('tag', 'content_type').all()
         else:
             return TaggedItem.objects.none()
+        # L'étiquette d'une fiche fermée ne se lit ni ne se retire.
+        qs = qs.exclude(fiches_hors_portee(user))
         model, oid = cible_requete_ou_400(self.request)
         if model and oid:
             try:
@@ -1527,6 +1530,8 @@ class FollowerViewSet(viewsets.ModelViewSet):
         qs = _scoped(
             Follower.objects.select_related('user', 'content_type'),
             self.request.user)
+        # Qui suit une fiche fermée ne se lit pas ; ses propres suivis restent.
+        qs = qs.filter(~fiches_hors_portee(self.request.user) | Q(user=self.request.user))
         model, oid = cible_requete_ou_400(self.request)
         if model and oid:
             try:

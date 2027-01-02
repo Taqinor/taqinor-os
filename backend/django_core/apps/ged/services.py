@@ -17,6 +17,7 @@ from core.conflit_etat import ConflitEtat
 from core.parseurs import sans_nul
 from core.pdf import render_pdf
 
+from .copies import proteger_comme, verifier_coffres
 from .demandes_pieces import matcher_depot_demandes
 from .liens import fin_de_lien, nom_libre
 from .models import (
@@ -1356,8 +1357,8 @@ def assembler_photos_pdf(images_bytes):
             if img.mode != 'RGB':
                 img = img.convert('RGB')
             pages.append(img)
-    except UnidentifiedImageError as exc:
-        raise ValueError("Une des photos est illisible (format non supporté).") from exc
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as exc:
+        raise ValueError("Une des photos est illisible ou trop grande.") from exc
 
     buf = io.BytesIO()
     first, rest = pages[0], pages[1:]
@@ -1445,28 +1446,6 @@ def parser_csv_metadonnees(csv_text):
     return lignes
 
 
-def _zip_entries(zip_bytes):
-    """GED32 — Dictionnaire {nom_entrée: octets} d'un ZIP (stdlib `zipfile`).
-
-    Ignore les répertoires. Renvoie {} si `zip_bytes` est vide/invalide (jamais
-    d'erreur — un import sans zip reste possible)."""
-    import io
-    import zipfile
-
-    entries = {}
-    if not zip_bytes:
-        return entries
-    try:
-        with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
-            for info in zf.infolist():
-                if info.is_dir():
-                    continue
-                entries[info.filename] = zf.read(info.filename)
-    except (zipfile.BadZipFile, OSError):
-        return {}
-    return entries
-
-
 def importer_en_masse(*, company, folder, lignes, zip_bytes=None,
                       created_by=None, valider_custom=None):
     """GED32 — Import en masse de documents depuis des métadonnées (+ZIP optionnel).
@@ -1486,7 +1465,8 @@ def importer_en_masse(*, company, folder, lignes, zip_bytes=None,
 
     Renvoie `{'documents': [...], 'erreurs': [{'ligne', 'detail'}], 'crees': n}`.
     """
-    entries = _zip_entries(zip_bytes)
+    from .fichiers_zip import FichiersZip
+    entries = FichiersZip(zip_bytes)
     documents = []
     erreurs = []
     for idx, ligne in enumerate(lignes or [], start=1):
@@ -1515,7 +1495,11 @@ def importer_en_masse(*, company, folder, lignes, zip_bytes=None,
                     'ligne': idx,
                     'detail': f"Fichier « {fichier} » absent du ZIP."})
                 continue
-            contenu_bytes = entries[fichier]
+            try:
+                contenu_bytes = entries.lire(fichier)
+            except ValueError as exc:
+                erreurs.append({'ligne': idx, 'detail': str(exc)})
+                continue
             mime = _guess_mime(fichier)
         document = create_document(
             company=company, folder=folder, nom=nom,
@@ -3274,7 +3258,7 @@ def resolve_signature_publique(token):
                .select_related('document', 'document__company', 'company')
                .filter(token=token)
                .first())
-    if demande is None or demande.signataires.exists():
+    if demande is None or demande.document.supprime_le is not None or demande.signataires.exists():
         return SIGNATURE_PUBLIQUE_INTROUVABLE, None
     if demande.statut not in (SIGNATURE_EN_ATTENTE, SIGNATURE_ANNULE):
         return SIGNATURE_PUBLIQUE_DEJA_TRAITEE, demande
@@ -4024,7 +4008,7 @@ def notifier_emetteur_expiration_proche(company, *, seuil_jours=3, now=None):
     now = now or timezone.now()
     seuil = now + timedelta(days=seuil_jours)
     candidats = (DemandeSignatureDocument.objects
-                 .filter(company=company, statut=SIGNATURE_EN_ATTENTE,
+                 .filter(company=company, statut=SIGNATURE_EN_ATTENTE, document__supprime_le__isnull=True,
                          expires_at__isnull=False, expires_at__gt=now,
                          expires_at__lte=seuil,
                          emetteur_notifie_expiration_le__isnull=True)
@@ -4094,7 +4078,7 @@ def relancer_signataires_dus(company, *, now=None):
 
     now = now or timezone.now()
     candidats = (SignataireDemande.objects
-                 .filter(company=company, statut=SIGNATAIRE_NOTIFIE,
+                 .filter(company=company, statut=SIGNATAIRE_NOTIFIE, demande__document__supprime_le__isnull=True,
                          demande__statut=SIGNATURE_EN_ATTENTE,  # AMSG74 — demande close : jamais relancée
                          demande__relance_cadence_jours__isnull=False)
                  .exclude(demande__relance_cadence_jours=0)
@@ -5419,6 +5403,7 @@ def scinder_pdf(version, points_de_coupe, *, created_by=None):
                 description=document.description,
                 custom_data=dict(document.custom_data or {}),
                 coffre=document.coffre, created_by=created_by)
+            proteger_comme(new_doc, [document])
             key, _meta = _store_bytes(seg_bytes, mime='application/pdf')
             add_version(
                 new_doc, file_key=key, company=document.company,
@@ -5445,9 +5430,7 @@ def fusionner_pdf(documents_ordonnes, *, cible=None, company=None,
         import fitz  # PyMuPDF
     except Exception:
         raise ValueError(_pdf_lib_indisponible_message())
-    # ADOC4 — on ne mélange jamais des confidentialités différentes.
-    if len({doc.coffre_id for doc in documents_ordonnes}) > 1:
-        raise ValueError("Les documents viennent de coffres différents.")
+    verifier_coffres(documents_ordonnes, cible)
     out = fitz.open()
     try:
         for doc in documents_ordonnes:
@@ -5469,6 +5452,7 @@ def fusionner_pdf(documents_ordonnes, *, cible=None, company=None,
     if cible is not None:
         assert_not_archive_legalement(cible)
         assert_not_legal_hold(cible)
+        proteger_comme(cible, documents_ordonnes, neuf=False)
         # ADOC17 — la fusion vers une cible respecte son check-out.
         add_version(
             cible, file_key=key, company=company,
@@ -5481,6 +5465,7 @@ def fusionner_pdf(documents_ordonnes, *, cible=None, company=None,
     nouveau = create_document(
         company=company, folder=premier.folder, nom=nom,
         created_by=created_by, coffre=premier.coffre)
+    proteger_comme(nouveau, documents_ordonnes)
     add_version(
         nouveau, file_key=key, company=company, filename=f'{nom}.pdf',
         size=len(out_bytes), mime='application/pdf', uploaded_by=created_by)
@@ -5710,8 +5695,9 @@ def operation_lot(documents, *, operation, params, user):
             elif operation == 'deplacer':
                 folder = Folder.objects.filter(
                     company=user.company, pk=params.get('folder')).first()
-                if folder is None:
+                if folder is None or not _selectors.folder_lisible(folder, user):
                     raise ValueError('Dossier cible inconnu.')
+                _selectors.assert_acl_niveau(folder, user, 'ecriture')
                 move_document(document, folder, user=user)
                 resultats.append({'document': document.pk, 'ok': True})
             elif operation == 'corbeille':
@@ -6384,7 +6370,8 @@ def caviarder_document(version, zones, *, created_by=None):
         company=document.company, folder=document.folder, nom=nom,
         description=document.description,
         custom_data={'caviarde_depuis': document.pk},
-        created_by=created_by)
+        created_by=created_by, coffre=document.coffre)
+    proteger_comme(new_doc, [document])
     key, _meta = _store_bytes(out_bytes, mime='application/pdf')
     add_version(
         new_doc, file_key=key, company=document.company,
