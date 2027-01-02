@@ -50,6 +50,7 @@ describe('APAR38 — droit parametres_modifier', () => {
     })
     await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
     expect(screen.queryByTestId('parametres-lecture-seule')).toBeNull()
+    fireEvent.change(container.querySelector('input[name="nom"]'), { target: { name: 'nom', value: 'Autre' } })
     expect(screen.getByRole('button', { name: /Enregistrer/ })).not.toBeDisabled()
     expect(container.querySelector('input[name="nom"]')).not.toBeDisabled()
   })

@@ -17,7 +17,7 @@ export default function StockSection({
   categories, fournisseurs, dispatch,
   marques, newMarque, setNewMarque, addMarque, delMarque,
   echecs = {}, relire = {},
-  form, setForm, boutonEnregistrer, lectureSeule = false,
+  form, setForm, lectureSeule = false,
 }) {
   return (
     <>
@@ -51,7 +51,7 @@ export default function StockSection({
                       onCheckedChange={v => setForm(f => ({ ...f, stock_scan_actif: v }))} />
               Scan code-barres (panneaux de réception scan-first)
             </label>
-            {lectureSeule ? <PhraseLectureSeule /> : boutonEnregistrer}
+            {lectureSeule && <PhraseLectureSeule />}
           </div>
       </CarteSection>
       {/* Stock — Marques */}

@@ -8,7 +8,7 @@ import useDirtyGuard from '../../ui/useDirtyGuard'
 import useEchecsLecture from './useEchecsLecture'
 import viserChamp from './viserChamp'
 import DerniereModification from './DerniereModification'
-import { PhrasePortee } from './SectionEnregistrement'
+import { PhrasePortee, BarreEnregistrement } from './SectionEnregistrement'
 import ResteARegler from './ResteARegler'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { isDirty } from '../../ui/form-utils'
@@ -39,6 +39,7 @@ import {
   CHAMP_ECART_RECETTE, nombreOuNull, payloadTermes, diffProfilePayload,
 } from './peConstants'
 import SettingsSidebar from './SettingsSidebar'
+import { useOngletVisible } from './droitsOnglets'
 import { usePagesConsultation } from './etatSysteme'
 import { estUnReglage, lireReglage } from './valeursReglages'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
@@ -136,7 +137,8 @@ export default function ParametresEntreprise() {
   // + XPLT23 (confidentialité) + ODX5 (applications).
   // PEM50 — l'onglet « Démo » n'a de contenu que sur une société de démonstration.
   const estDemo = useSelector(s => Boolean(s.auth?.user?.company_est_demo))
-  const allTabs = estDemo ? TOUS_LES_ONGLETS : TOUS_LES_ONGLETS.filter(t => t.key !== 'demo_onboarding')
+  const visible = useOngletVisible()
+  const allTabs = TOUS_LES_ONGLETS.filter(t => (estDemo || t.key !== 'demo_onboarding') && visible(t.key))
   // TP-19 — la section ouverte EST celle de l'adresse (`?onglet=<clé>`, liens
   // déjà partagés) : Retour et Avancer la changent. Absente, inconnue ou non
   // proposée : « societe ». Le chemin ne bouge pas, la garde de saisie non plus.
@@ -929,7 +931,7 @@ export default function ParametresEntreprise() {
   // affiche un spinner, l'état « Enregistré ! » n'apparaît qu'après succès.
   const boutonProfil = (props) => (
     <Button {...props} loading={saving}
-      variant={saved ? 'success' : 'default'} className="self-start">
+      variant={saved ? 'success' : 'default'}>
       {saving ? 'Enregistrement…' : saved ? (
         <><CheckCircle2 className="size-4" aria-hidden="true" /> Enregistré !</>
       ) : (
@@ -937,7 +939,11 @@ export default function ParametresEntreprise() {
       )}
     </Button>
   )
-  const saveButton = boutonProfil({ type: 'submit', disabled: saving || lectureSeule })
+  // TP-38 — le bouton n'existe qu'à partir du premier changement, une seule
+  // fois, dans la barre collée en bas. L'onglet Stock écrit par `type="button"` :
+  // ses référentiels (marques…) ne doivent jamais soumettre le formulaire.
+  const aEnregistrer = (showSave || tab === 'stock') && canModifier
+    && (dirty || saving || saved)
 
   // Tout l'état + tous les handlers passés tels quels aux sections. Chaque
   // section ne destructure que ce dont elle a besoin ; comme le sac contient
@@ -1127,16 +1133,7 @@ export default function ParametresEntreprise() {
           <SectionGardee actif={tab === 'documents'} vue={vues.documents}><DocumentsSection /></SectionGardee>
           {/* N64/N65 — section autonome (barème ONEE + ROI/productible). */}
           <SectionGardee actif={tab === 'tarification'} vue={vues.tarification}><TarificationSection /></SectionGardee>
-          {/* L'onglet Stock enregistre ses capacités par SON bouton : `type`
-              « button », car ses référentiels (marques, catégories…) ne doivent
-              jamais écrire le profil en soumettant le formulaire. */}
-          {tab === 'stock' && (
-            <StockSection {...ctx} lectureSeule={!canModifier}
-              boutonEnregistrer={boutonProfil({
-                type: 'button', onClick: enregistrerProfil,
-                disabled: saving || !canModifier,
-              })} />
-          )}
+          {tab === 'stock' && <StockSection {...ctx} lectureSeule={!canModifier} />}
           {/* WR5 — opérations stock avancées + export/sauvegarde (admin). */}
           <SectionGardee actif={tab === 'donnees'} vue={vues.donnees}><DonneesSection /></SectionGardee>
           {/* N58 — section autonome (charge & enregistre sa propre config). */}
@@ -1191,8 +1188,14 @@ export default function ParametresEntreprise() {
           <SectionGardee actif={tab === 'exports_planifies'} vue={vues.exports_planifies}><ExportsPlanifiesSection /></SectionGardee>
 
           {/* Bouton d'enregistrement du profil (onglets porteurs de champs) */}
-          {showSave && !lectureSeule && saveButton}
-          {showSave && !lectureSeule && <PhrasePortee section={tab} className="mt-2" />}
+          {showSave && !lectureSeule && <PhrasePortee section={tab} />}
+          {aEnregistrer && (
+            <BarreEnregistrement>
+              {boutonProfil(tab === 'stock'
+                ? { type: 'button', onClick: enregistrerProfil, disabled: saving }
+                : { type: 'submit', disabled: saving })}
+            </BarreEnregistrement>
+          )}
           </fieldset>
         </form>
 

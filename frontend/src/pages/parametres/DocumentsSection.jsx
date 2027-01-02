@@ -15,7 +15,7 @@ import { Card, CardContent, Input, Textarea, Button, IconButton, Spinner } from 
 import { SectionTitle, CarteSection } from './peComponents'
 import { BoutonEnregistrer, ChargementSection, LectureEchouee } from './SectionEnregistrement'
 import { useResultatEnregistrement } from './enregistrement'
-import useBrouillonGarde from './useBrouillonGarde'
+import { useBrouillon } from './useBrouillonGarde'
 
 // Aperçu (placeholder) du littéral historique de chaque champ. Affiché en
 // indice quand le champ est vide : c'est EXACTEMENT le texte imprimé par défaut.
@@ -132,7 +132,7 @@ export default function DocumentsSection() {
   const peutModifier = useCanModifierParametres() // TP-42
   // AERR56 — lecture rejetée : jamais de formulaire vide enregistrable.
   const [lectureEchouee, setLectureEchouee] = useState(false)
-  const recaler = useBrouillonGarde([form, bullets, cgvPro])
+  const { recaler, modifie } = useBrouillon([form, bullets, cgvPro])
 
   const charger = useCallback(() => {
     parametresApi.getDocumentTemplates()
@@ -307,7 +307,7 @@ export default function DocumentsSection() {
         </CarteSection>
       )}
 
-      <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
+      <BoutonEnregistrer save={save} saving={saving} resultat={resultat} modifie={modifie}
         lectureSeule={!peutModifier} desactive={lectureEchouee} portee="documents" />
     </>
   )

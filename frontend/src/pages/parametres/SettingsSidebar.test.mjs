@@ -50,7 +50,13 @@ test('chaque onglet de TABS porte un champ group', () => {
 test('tout group référencé par un onglet existe dans SETTINGS_GROUPS', () => {
   const groupsBlock = arrayBlock(CONST, 'SETTINGS_GROUPS')
   const groupKeys = new Set([...groupsBlock.matchAll(/key:\s*'([^']+)'/g)].map(m => m[1]))
-  assert.ok(groupKeys.size >= 5 && groupKeys.size <= 6, 'attendu 5-6 familles')
+  assert.ok(groupKeys.size >= 5 && groupKeys.size <= 10, 'attendu 5-10 familles')
+  // D-PP-37 : plus de famille « Avancé » ; tout onglet a une famille déclarée.
+  assert.ok(!groupKeys.has('avance'), 'pas de famille « Avancé »')
+  assert.doesNotMatch(groupsBlock, /Avancé/)
+  const ajouts = [...CONST.matchAll(/_TAB = \{ key: '[^']+', label: '[^']+', group: '([^']+)' \}/g)]
+  assert.ok(ajouts.length >= 10, 'ajouts locaux non lus')
+  for (const [, g] of ajouts) assert.ok(groupKeys.has(g), `group inconnu: ${g}`)
   const tabsBlock = arrayBlock(CONST, 'TABS')
   const usedGroups = [...tabsBlock.matchAll(/group:\s*'([^']+)'/g)].map(m => m[1])
   for (const g of usedGroups) assert.ok(groupKeys.has(g), `group inconnu: ${g}`)
@@ -61,8 +67,8 @@ test('groupTabs conserve tous les onglets, en ordre de SETTINGS_GROUPS, sans en 
   // filtre par famille + retire les familles vides.
   assert.match(CONST, /SETTINGS_GROUPS\s*\n?\s*\.map\(g => \(\{/)
   assert.match(CONST, /\.filter\(g => g\.tabs\.length > 0\)/)
-  // un onglet sans group connu retombe dans « avance » (jamais perdu).
-  assert.match(CONST, /const fallback = 'avance'/)
+  // un onglet sans group connu retombe dans « general » (jamais perdu).
+  assert.match(CONST, /const fallback = 'general'/)
 })
 
 test('searchSettings et son index restent intacts (la recherche saute au bon endroit)', () => {
