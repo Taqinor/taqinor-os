@@ -38,6 +38,8 @@ export default function ApercuSimulation({
   apercuEcoAvec, apercuPaybackAvecJamais, apercuPaybackAvec, capaciteBatterieInconnue,
   apercuPaybackSansAbsent = 'N/A', apercuPaybackAvecAbsent = 'N/A',
   facturesSaisies, chartData, apercuAvecAbsent = null, leadId = '',
+  // L93K-1 — `{ enCours, message, reessayer }` : « sans batterie » est servie, le calcul de l'option batterie tarde ou a échoué.
+  apercuAvecIndisponible = null,
   // EDC9 — repli en Édition complète (état tenu par l'écran, choix mémorisé).
   editDevis = null, simulationRepliee = false, basculerCarte = () => {},
 }) {
@@ -453,7 +455,7 @@ export default function ApercuSimulation({
             )}
             <div className="mb-3 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success"
                  data-testid="bandeau-modele-conception">
-              Conception du moteur unique{roi.chargement ? ' — calcul en cours…' : ''} :{' '}
+              Conception du moteur unique{roi.chargement && !(apercuAvecIndisponible && !apercuAvecIndisponible.enCours) ? ' — calcul en cours…' : ''} :{' '}
               {roi.surPose
                 ? 'chiffres de la pose simulée du calepinage, ceux du devis enregistré.'
                 : roi.surPoseDuLead
@@ -483,6 +485,7 @@ export default function ApercuSimulation({
                 <CarteMetrique label="Production annuelle"
                                valeur={moteur(fmtNum(Math.round(apercuProductionKwh)))}
                                unit="kWh / an" accent
+                               precision={apercuAvecIndisponible ? '(sans batterie)' : null}
                                motifAbsent={motifSiAbsent(apercuProductionKwh)}
                                figure="production_annuelle_kwh" />
               )}
@@ -575,7 +578,17 @@ export default function ApercuSimulation({
                     <>
                       {/* E7d — option avec non chiffrée par la conception servie : la
                           raison à la place de l'économie et du ROI ; le coût (lignes) reste. */}
-                      {apercuAvecAbsent ? (
+                      {apercuAvecIndisponible ? (
+                        // L93K-1 — la colonne « Sans batterie » reste chiffrée ; celle-ci dit qu'elle se calcule, ou pourquoi elle manque.
+                        <p className="text-xs text-muted-foreground" role="status" data-testid="apercu-avec-indisponible">
+                          {apercuAvecIndisponible.message}
+                          {apercuAvecIndisponible.reessayer && (<>
+                            {' '}Les chiffres « Sans batterie » sont calculés.{' '}
+                            <Button type="button" size="sm" variant="outline" className="min-h-11 min-w-11"
+                                    onClick={apercuAvecIndisponible.reessayer}>Réessayer</Button>
+                          </>)}
+                        </p>
+                      ) : apercuAvecAbsent ? (
                         <p className="text-xs text-muted-foreground" data-testid="apercu-avec-non-chiffree">
                           {apercuAvecAbsent}
                         </p>
@@ -649,7 +662,7 @@ export default function ApercuSimulation({
                           stroke="var(--gen-chart-sans)" strokeWidth={sansRec ? 3.5 : 2.2}
                           dot={{ r: sansRec ? 5 : 4 }} />
                   )}
-                  {showAvec && (
+                  {showAvec && !apercuAvecIndisponible && (
                     <Line type="monotone" dataKey="ecoAvec"
                           name={'Option 2 – Avec batterie' + (avecRec ? ' ⭐' : '')}
                           stroke="var(--gen-chart-avec)" strokeWidth={avecRec ? 3.5 : 2.2}

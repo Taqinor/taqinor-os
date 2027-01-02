@@ -240,6 +240,11 @@ class Calepinage(TenantModel):
     #: ``services.jugement_simulation.ranger_nature`` par ``update()``. ``None`` = jamais jugée.
     jugement_simulation = models.JSONField('Dernier verdict sur la simulation',
                                            null=True, blank=True)
+    #: D-ACAL-414 (suite) — les chaînes automatiques et le refus « chaîne trop courte » suivent la température de la
+    #: pose réelle. ``None`` : dossier d'avant la règle, il garde ses chaînes. Écrivains : ``services.layout`` (pose
+    #: changée) et ``services.chaud_de_pose.recomposer_a_la_pose`` (matériel changé, « Raccorder automatiquement »).
+    chaines_a_la_pose = models.BooleanField(
+        'Chaînes composées à la température de la pose réelle', null=True, blank=True, default=True)
 
     class Meta:
         verbose_name = 'Calepinage'
