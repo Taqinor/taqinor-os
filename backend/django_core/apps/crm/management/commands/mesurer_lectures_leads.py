@@ -76,7 +76,7 @@ class Command(BaseCommand):
         essais = max(options['essais'], 1)
         depassements = []
         with transaction.atomic():
-            if connection.vendor == 'postgresql' and not connection.savepoint_ids:
+            if connection.vendor == 'postgresql' and len(connection.savepoint_ids) == 0:
                 with connection.cursor() as curseur:
                     curseur.execute('SET TRANSACTION READ ONLY')
             nombre = leads_visibles(user, user.company).count()
