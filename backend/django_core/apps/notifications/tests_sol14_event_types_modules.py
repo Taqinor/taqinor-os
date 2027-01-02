@@ -79,9 +79,7 @@ class GrilleDesPreferencesTests(TestCase):
             - set(FAMILLES[ADMINISTRATION])
             # Des files qu'un compte sans rôle ne peut pas ouvrir.
             - {EventType.PORTAIL_DEMANDE_CLIENT,
-               EventType.VISITE_TERRAIN_A_VALIDER,
-               # L'outillage exige « installation_voir », comme le routeur.
-               EventType.OUTILLAGE_CALIBRATION_PROCHE})
+               EventType.VISITE_TERRAIN_A_VALIDER})
         self.assertEqual(event_types_masques(self.company), frozenset())
 
     def test_aucun_type_sans_emetteur_n_est_propose(self):
