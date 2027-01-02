@@ -20,7 +20,7 @@ from apps.crm.services import notify_devis_opened
 from apps.notifications import gestes, regroupement, resume_directeur
 from apps.notifications.models import (
     Notification, NotificationPreference)
-from apps.notifications.rappels import relancer
+from apps.notifications.rappels import relancer, terminer_rappels_perimes
 from apps.notifications.selectors import _CASABLANCA
 from apps.notifications.services import (
     livrer_notifications_differees, notify)
@@ -995,6 +995,29 @@ class RappelDuJourTests(SocleRoles):
             sorted(self.recues(self.commercial).filter(
                 terminee_le__isnull=True).values_list('title', flat=True)),
             ['6 relances à faire', 'Visite sans retour'])
+
+    def test_le_rappel_du_jour_ne_survit_pas_au_lendemain(self):
+        """SEM-17 — relances faites, aucun rappel neuf : celui de la veille
+        se termine ; celui du jour, un report et une alerte propre à un
+        prospect restent."""
+        maintenant = timezone.now()
+        hier = maintenant - datetime.timedelta(days=1)
+
+        def dire(titre, quand, link='/crm/cockpit', **champs):
+            Notification.objects.create(
+                company=self.company, recipient=self.commercial, title=titre,
+                event_type=EventType.RELANCE_DUE, link=link, **champs)
+            Notification.objects.filter(title=titre).update(created_at=quand)
+        dire('Veille', hier)
+        dire('Jour', maintenant)
+        dire('Reportée', hier, programmee_pour=maintenant)
+        dire('Prospect', hier, '/crm/leads?lead=7', dossier='lead:7')
+        self.assertEqual(
+            terminer_rappels_perimes(self.company, maintenant), 1)
+        self.assertEqual(
+            sorted(self.recues(self.commercial).filter(
+                terminee_le__isnull=True).values_list('title', flat=True)),
+            ['Jour', 'Prospect', 'Reportée'])
 
     def test_un_prospect_sans_contact_n_a_qu_une_alerte_par_personne(self):
         """SEM-11 — 5 minutes, 30 minutes, puis chaque jour : une ligne."""
