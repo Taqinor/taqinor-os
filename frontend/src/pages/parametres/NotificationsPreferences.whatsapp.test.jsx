@@ -287,3 +287,18 @@ describe('Lu par un lecteur d’écran', () => {
     expect(screen.getAllByRole('status')[0]).toHaveTextContent('Enregistré : Stock bas coupé sur mes appareils')
   })
 })
+
+describe('« Mes notifications » au clavier (NT-37)', () => {
+  it('un bouton qui disparaît laisse le focus sur sa ligne', async () => {
+    const recues = [{ ...LISTE[0], recues_7_jours: 4 }, { ...LISTE[2], recues_7_jours: 2 }]
+    notificationsApi.getPreferences.mockResolvedValue({ data: recues })
+    notificationsApi.regler.mockResolvedValue({
+      data: [{ ...recues[0], push: false }, recues[1]] })
+    ouvrir()
+    const couper = await screen.findByRole('button', { name: 'Couper : Devis accepté' })
+    couper.focus()
+    fireEvent.keyDown(couper, { key: 'Enter' })
+    fireEvent.click(couper)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Couper : Stock bas' })).toHaveFocus())
+  })
+})

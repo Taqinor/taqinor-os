@@ -45,9 +45,9 @@ vi.mock('../../api/adminopsApi', () => ({
 import notificationsApi from '../../api/notificationsApi'
 import reportingApi from '../../api/reportingApi'
 import crmApi from '../../api/crmApi'
-import { choisirSon } from '../../features/notifications/son'
+import { choisirSon, clesDe } from '../../features/notifications/son'
 import NotificationBell from './NotificationBell'
-import { messageTermine } from './clocheVues'
+import { annonceArrivee, messageTermine } from './clocheVues'
 import NotificationsPage from '../../features/notifications/NotificationsPage'
 import { signalerNotificationsRecues } from '../../lib/evenementsNotification'
 import * as push from '../../features/pwa/pushSubscribe'
@@ -508,6 +508,80 @@ describe('L’invite de la cloche abonne vraiment l’appareil (NT-29)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Réactiver' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Réactiver' })).toBeNull())
     expect(abonner).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('La cloche sans souris ni écran (NT-37)', () => {
+  const lignes = [
+    { id: 9, title: 'Lead confié', objet: 'Villa Alaoui', phrase: 'Salma vous confie ce prospect.', read: false, is_action: true, created_at: '2027-01-02T09:00:00Z', link: '/crm/leads?lead=9' },
+    { id: 8, title: 'Ticket ouvert', read: false, is_action: true, created_at: '2027-01-01T09:00:00Z', link: '/sav?id=8' },
+    { id: 7, title: 'Stock bas', read: false, is_action: true, created_at: '2026-12-31T09:00:00Z', link: '/stock' },
+  ]
+  const ouvrir = async () => {
+    vi.clearAllMocks()
+    notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 3, actions: 3, infos: 0, a_faire: 3 } })
+    notificationsApi.choixDeReport.mockResolvedValue({ data: [{ report: 'demain', libelle: 'Demain', quand: '2027-01-03T08:30:00Z' }] })
+    servir(lignes)
+    renderBell()
+    await waitFor(() => expect(notificationsApi.list).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await screen.findByText('Villa Alaoui')
+  }
+  const presser = (nom, rang = 0) => {
+    const bouton = screen.getAllByRole('button', { name: nom })[rang]
+    bouton.focus()
+    fireEvent.keyDown(bouton, { key: 'Enter' })
+    fireEvent.click(bouton)
+  }
+  const surLigne = (id) => waitFor(() => expect(
+    document.activeElement.closest('[data-ligne]')?.dataset.ligne).toBe(id))
+  afterEach(cleanup)
+
+  it('ouverte, la cloche prend le focus ; « Fermer » le rend à son bouton', async () => {
+    await ouvrir()
+    expect(screen.getByRole('dialog', { name: 'Notifications' })).toHaveFocus()
+    presser('Fermer')
+    await waitFor(() => expect(screen.getByRole('button', { name: /Notifications/ })).toHaveFocus())
+  })
+
+  it('« Terminé » puis « Reporter » : le focus va à la ligne qui prend la place', async () => {
+    await ouvrir()
+    presser('Terminé')
+    await surLigne('8')
+    presser('Reporter')
+    await waitFor(() => expect(screen.getByRole('button', { name: /Demain/ })).toHaveFocus())
+    presser(/Demain/)
+    await surLigne('7')
+  })
+
+  it('« Marquer comme lu » garde la même ligne ; à la souris, rien ne bouge', async () => {
+    await ouvrir()
+    presser('Marquer comme lu', 1)
+    await surLigne('8')
+    const bouton = screen.getAllByRole('button', { name: 'Terminé' })[0]
+    fireEvent.pointerDown(bouton)
+    bouton.focus()
+    fireEvent.click(bouton)
+    await waitFor(() => expect(screen.queryByText('Villa Alaoui')).toBeNull())
+    expect(document.body).toHaveFocus()
+  })
+
+  it('chaque ligne a son nom, et l’onglet désigne la liste qu’il montre', async () => {
+    await ouvrir()
+    expect(screen.getByRole('group', { name: 'Villa Alaoui' })).toHaveAttribute('data-ligne', '9')
+    const onglet = screen.getByRole('tab', { name: /À faire/ })
+    expect(onglet).toHaveAttribute('aria-controls', screen.getByRole('tabpanel', { name: /À faire/ }).id)
+    fireEvent.keyDown(onglet, { key: 'End' })
+    expect(screen.getByRole('tab', { name: /Pour information/ })).toHaveFocus()
+    fireEvent.keyDown(document.activeElement, { key: 'Home' })
+    expect(screen.getByRole('tab', { name: /À faire/ })).toHaveFocus()
+  })
+
+  it('l’arrivée dit le dossier et la phrase ; à plusieurs, leur nombre', () => {
+    expect(annonceArrivee(lignes, clesDe(lignes.slice(1)))).toEqual(
+      ['Nouvelle notification', { description: 'Villa Alaoui : Salma vous confie ce prospect.' }])
+    expect(annonceArrivee(lignes, clesDe([]))).toEqual(['3 nouvelles notifications'])
+    expect(annonceArrivee([], null)).toEqual(['Nouvelle notification'])
   })
 })
 

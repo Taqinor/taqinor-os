@@ -82,7 +82,7 @@ export default function Canaux({ canaux, setCanaux, emailActif, basculerEmail })
   }
 
   return (
-    <ul className="grid gap-3 lg:grid-cols-3" aria-label="Par où vous êtes prévenu">
+    <ul className="grid grid-cols-1 gap-3 lg:grid-cols-3" aria-label="Par où vous êtes prévenu">
       <Canal titre={surTelephone() ? 'Sur ce téléphone' : 'Sur cet ordinateur'} texte={texte}>
         {geste && (
           <Button variant={canaux.push === 'actif' ? 'outline' : 'default'}

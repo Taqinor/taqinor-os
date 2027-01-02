@@ -33,10 +33,10 @@ export default function useFocusGarde(racine, lignes = '[data-ligne]', repli = n
       // Le bouton s'était seulement mis en attente : il reprend la main.
       if (element.isConnected) { if (!element.disabled) element.focus(); return }
       const toutes = [...zone.querySelectorAll(lignes)]
-      const place = (ligne?.isConnected && ligne)
-        || (id && toutes.find((l) => l.dataset.ligne === id))
-        || toutes[Math.min(rang, toutes.length - 1)]
-      const cible = place?.querySelector(PEUT) ?? (repli && zone.querySelector(repli))
+      const place = (ligne?.isConnected && ligne) || (id && toutes.find((l) => l.dataset.ligne === id))
+      // Une ligne sans plus aucun bouton passe la main à la suivante, puis à la précédente.
+      const cible = [place, ...toutes.slice(rang), ...toutes.slice(0, rang).reverse()]
+        .map((l) => l?.querySelector(PEUT)).find(Boolean) ?? (repli && zone.querySelector(repli))
       cible?.focus()
     }
     const observateur = new MutationObserver(rendre)
