@@ -34,7 +34,7 @@ function Apercu({ piece, onPhoto }) {
     return <Button type="button" size="sm" variant="outline" aria-label={nom} onClick={onPhoto}>{contenu}</Button>
   }
   return (
-    <Button size="sm" variant="outline" asChild>
+    <Button size="sm" variant="outline" className="max-md:min-h-11" asChild>
       <a href={piece.url} target="_blank" rel="noopener noreferrer" aria-label={nom}>{contenu}</a>
     </Button>
   )
