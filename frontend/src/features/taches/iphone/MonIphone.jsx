@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useState, useRef } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import { Check, ChevronDown } from 'lucide-react'
 import api from '../../../api/axios'
@@ -69,7 +69,7 @@ function permissionNotifications() {
 
 /* ── Un jeton : créer → copier (une seule fois) → régénérer / révoquer ───────────────────────── */
 
-function BlocJeton({ usage, jeton, revele, copie, libelleCreer, libelleCopie, valeurCopiee, onCreer, onCopie, onRevoquer, erreur }) {
+function BlocJeton({ usage, jeton, revele, copie, libelleCreer, libelleCopie, valeurCopiee, onCreer, onCopie, onRevoquer, erreur, enCours }) {
   const [confirme, setConfirme] = useState(false)
   const [echecCopie, setEchecCopie] = useState(false)
 
@@ -84,9 +84,9 @@ function BlocJeton({ usage, jeton, revele, copie, libelleCreer, libelleCopie, va
     <div className="ep-jeton">
       {revele ? <code className="ep-jeton-valeur">{revele.jeton}</code> : null}
       <div className="ep-jeton-actions">
-        {!jeton ? <button type="button" className="bouton second" onClick={() => onCreer(usage)}>{libelleCreer}</button> : null}
+        {!jeton ? <button type="button" className="bouton second" disabled={enCours} onClick={() => onCreer(usage)}>{enCours ? 'Création…' : libelleCreer}</button> : null}
         {revele ? <button type="button" className="bouton plein" onClick={copierLeJeton}>{libelleCopie}</button> : null}
-        {jeton ? <button type="button" className="bouton second" onClick={() => setConfirme(true)}>Régénérer</button> : null}
+        {jeton ? <button type="button" className="bouton second" disabled={enCours} onClick={() => setConfirme(true)}>Régénérer</button> : null}
         {jeton ? <button type="button" className="bouton second" onClick={() => onRevoquer(jeton)}>Révoquer</button> : null}
       </div>
       {jeton ? <p className="rassure">{`${dernierUsage(jeton)} · ${jeton.prefixe}…`}</p> : null}
@@ -338,6 +338,8 @@ function useJetons() {
   const [erreurs, setErreurs] = useState({})
   const [echec, setEchec] = useState(false)
   const [pret, setPret] = useState(false)
+  const [enCours, setEnCours] = useState({})
+  const partis = useRef(new Set()) // ATCH15 — lu tout de suite : le 2e toucher précède le rendu
 
   useEffect(() => {
     let vivant = true
@@ -350,6 +352,9 @@ function useJetons() {
 
   const poser = (usage, message) => setErreurs((anciennes) => ({ ...anciennes, [usage]: message }))
   const creer = async (usage) => {
+    if (partis.current.has(usage)) return
+    partis.current.add(usage)
+    setEnCours((c) => ({ ...c, [usage]: true }))
     poser(usage, '')
     try {
       const { data } = await creerJeton({ usage, libelle: '' })
@@ -358,6 +363,8 @@ function useJetons() {
       setCopies((c) => ({ ...c, [usage]: false }))
       setJetons((liste) => [...liste.filter((j) => j.usage !== usage), fiche])
     } catch (err) { poser(usage, messageDe(err, 'usage')) }
+    partis.current.delete(usage)
+    setEnCours((c) => ({ ...c, [usage]: false }))
   }
   const revoquer = async (fiche) => {
     poser(fiche.usage, '')
@@ -371,7 +378,7 @@ function useJetons() {
     setReveles((r) => ({ ...r, [usage]: null }))
     setCopies((c) => ({ ...c, [usage]: true }))
   }
-  return { jetons, reveles, copies, erreurs, echec, pret, creer, revoquer, copie }
+  return { jetons, reveles, copies, erreurs, echec, pret, enCours, creer, revoquer, copie }
 }
 
 // `etapeDemandee` : numéro (0-4) d'une étape à ouvrir d'emblée, en plus de celle du départ (adresse `?etape=calendrier`).
@@ -420,7 +427,7 @@ export default function MonIphone({ reglages, onReglage, erreur = {}, etapeDeman
   const bloc = (usage, libelleCreer, libelleCopie, valeurCopiee) => (
     <BlocJeton usage={usage} jeton={actif(jetons.jetons, usage)} revele={jetons.reveles[usage]} copie={jetons.copies[usage]}
       libelleCreer={libelleCreer} libelleCopie={libelleCopie} valeurCopiee={valeurCopiee}
-      onCreer={jetons.creer} onCopie={jetons.copie} onRevoquer={jetons.revoquer} erreur={jetons.erreurs[usage]} />
+      onCreer={jetons.creer} onCopie={jetons.copie} onRevoquer={jetons.revoquer} erreur={jetons.erreurs[usage]} enCours={jetons.enCours[usage]} />
   )
   const contenus = [
     <EtapeNotifications key="1" etat={permission} onAutoriser={autoriser} onTest={envoyerTest} test={test}
