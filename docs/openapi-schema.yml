@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5597, operations: 8485, components: 4378}
+counts: {paths: 5607, operations: 8497, components: 4393}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -483,6 +483,7 @@ operations:
 - patch /api/django/auth/me/langue/ -> django_auth_me_langue_partial_update
 - patch /api/django/auth/me/telephone/ -> django_auth_me_telephone_partial_update
 - get /api/django/auth/mes-appareils/ -> django_auth_mes_appareils_list
+- post /api/django/auth/mes-appareils/deconnecter/ -> django_auth_mes_appareils_deconnecter_create
 - post /api/django/auth/mobile-home-route/ -> django_auth_mobile_home_route_create
 - post /api/django/auth/register-company/ -> django_auth_register_company_create
 - get /api/django/auth/sessions/ -> django_auth_sessions_list
@@ -2479,12 +2480,16 @@ operations:
 - get /api/django/notifications/approbations-a-moi/ -> django_notifications_approbations_a_moi_list
 - get /api/django/notifications/attention-summary/ -> django_notifications_attention_summary_retrieve
 - get /api/django/notifications/calendar/check/ -> django_notifications_calendar_check_retrieve
+- post /api/django/notifications/essai/ -> django_notifications_essai_create
+- post /api/django/notifications/etat-canaux/ -> django_notifications_etat_canaux_create
 - get /api/django/notifications/holidays/ -> django_notifications_holidays_list
 - post /api/django/notifications/holidays/ -> django_notifications_holidays_create
 - delete /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_destroy
 - get /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_retrieve
 - patch /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_partial_update
 - put /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_update
+- get /api/django/notifications/mes-heures/ -> django_notifications_mes_heures_retrieve
+- put /api/django/notifications/mes-heures/ -> django_notifications_mes_heures_update
 - get /api/django/notifications/messages-accueil/ -> django_notifications_messages_accueil_list
 - post /api/django/notifications/messages-accueil/ -> django_notifications_messages_accueil_create
 - get /api/django/notifications/messages-accueil/a-lire/ -> django_notifications_messages_accueil_a_lire_retrieve
@@ -2504,6 +2509,7 @@ operations:
 - post /api/django/notifications/notifications/{id}/terminer/ -> django_notifications_notifications_terminer_create
 - post /api/django/notifications/notifications/{id}/unread/ -> django_notifications_notifications_unread_create
 - get /api/django/notifications/preferences/ -> django_notifications_preferences_list
+- post /api/django/notifications/preferences/lot/ -> django_notifications_preferences_lot_create
 - patch /api/django/notifications/preferences/{id}/ -> django_notifications_preferences_partial_update
 - put /api/django/notifications/preferences/{id}/ -> django_notifications_preferences_update
 - post /api/django/notifications/push/subscribe/ -> django_notifications_push_subscribe_create
@@ -4773,6 +4779,7 @@ operations:
 - patch /api/v1/auth/me/langue/ -> v1_auth_me_langue_partial_update
 - patch /api/v1/auth/me/telephone/ -> v1_auth_me_telephone_partial_update
 - get /api/v1/auth/mes-appareils/ -> v1_auth_mes_appareils_list
+- post /api/v1/auth/mes-appareils/deconnecter/ -> v1_auth_mes_appareils_deconnecter_create
 - post /api/v1/auth/mobile-home-route/ -> v1_auth_mobile_home_route_create
 - post /api/v1/auth/register-company/ -> v1_auth_register_company_create
 - get /api/v1/auth/sessions/ -> v1_auth_sessions_list
@@ -6769,12 +6776,16 @@ operations:
 - get /api/v1/notifications/approbations-a-moi/ -> v1_notifications_approbations_a_moi_list
 - get /api/v1/notifications/attention-summary/ -> v1_notifications_attention_summary_retrieve
 - get /api/v1/notifications/calendar/check/ -> v1_notifications_calendar_check_retrieve
+- post /api/v1/notifications/essai/ -> v1_notifications_essai_create
+- post /api/v1/notifications/etat-canaux/ -> v1_notifications_etat_canaux_create
 - get /api/v1/notifications/holidays/ -> v1_notifications_holidays_list
 - post /api/v1/notifications/holidays/ -> v1_notifications_holidays_create
 - delete /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_destroy
 - get /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_retrieve
 - patch /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_partial_update
 - put /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_update
+- get /api/v1/notifications/mes-heures/ -> v1_notifications_mes_heures_retrieve
+- put /api/v1/notifications/mes-heures/ -> v1_notifications_mes_heures_update
 - get /api/v1/notifications/messages-accueil/ -> v1_notifications_messages_accueil_list
 - post /api/v1/notifications/messages-accueil/ -> v1_notifications_messages_accueil_create
 - get /api/v1/notifications/messages-accueil/a-lire/ -> v1_notifications_messages_accueil_a_lire_retrieve
@@ -6794,6 +6805,7 @@ operations:
 - post /api/v1/notifications/notifications/{id}/terminer/ -> v1_notifications_notifications_terminer_create
 - post /api/v1/notifications/notifications/{id}/unread/ -> v1_notifications_notifications_unread_create
 - get /api/v1/notifications/preferences/ -> v1_notifications_preferences_list
+- post /api/v1/notifications/preferences/lot/ -> v1_notifications_preferences_lot_create
 - patch /api/v1/notifications/preferences/{id}/ -> v1_notifications_preferences_partial_update
 - put /api/v1/notifications/preferences/{id}/ -> v1_notifications_preferences_update
 - post /api/v1/notifications/push/subscribe/ -> v1_notifications_push_subscribe_create
@@ -9008,7 +9020,7 @@ query_params:
   get /api/django/notifications/calendar/check/: date
   get /api/django/notifications/holidays/: ordering page page_size search year
   get /api/django/notifications/messages-accueil/: ordering page page_size search
-  get /api/django/notifications/notifications/: ordering page page_size search unread vue
+  get /api/django/notifications/notifications/: avant page page_size search unread vue
   get /api/django/notifications/routing-rules/: enabled event_type ordering page page_size search
   get /api/django/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/django/offlinesync/operations/: module ordering page page_size search statut
@@ -9888,7 +9900,7 @@ query_params:
   get /api/v1/notifications/calendar/check/: date
   get /api/v1/notifications/holidays/: ordering page page_size search year
   get /api/v1/notifications/messages-accueil/: ordering page page_size search
-  get /api/v1/notifications/notifications/: ordering page page_size search unread vue
+  get /api/v1/notifications/notifications/: avant page page_size search unread vue
   get /api/v1/notifications/routing-rules/: enabled event_type ordering page page_size search
   get /api/v1/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/v1/offlinesync/operations/: module ordering page page_size search statut
@@ -10504,6 +10516,7 @@ components:
 - AppareilEquipe
 - AppareilEquipeCeNavigateurRequestRequest
 - AppareilEquipeRequest
+- AppareilsDeconnectes
 - AppelCommande
 - AppelCommandeRequest
 - AppliesToEnum
@@ -11260,6 +11273,7 @@ components:
 - DeclarerConsommationCorpsRequest
 - DeclarerRebutRequeteRequest
 - DeclencheurEnum
+- DeconnecterRequest
 - Defi
 - DefiRequest
 - DegradedModeEntree
@@ -11582,6 +11596,10 @@ components:
 - ErreurRelanceWhatsappAssistant
 - ErreurReponseDatePose
 - ErreurTailleAssistant
+- EssaiCanalEnum
+- EssaiRequest
+- EssaiResultat
+- EssaiResultatEtatEnum
 - EtapeApprobationAchat
 - EtapeAssemblage
 - EtapeAssemblageRequest
@@ -11590,6 +11608,7 @@ components:
 - EtapePlanActivite
 - EtapePlanActiviteRequest
 - EtatActePublic
+- EtatCanaux
 - EtatConstateEnum
 - EtatEssaiRecetteEnum
 - EtatEtapeDemarrageEnum
@@ -12151,6 +12170,9 @@ components:
 - MesDocumentsPortailLigneRequest
 - MesFacturesPortailLigne
 - MesFacturesPortailListe
+- MesHeures
+- MesHeuresRefusees
+- MesHeuresRequest
 - MesLivraisonsPortail
 - MesLivraisonsPortailArticle
 - MesLivraisonsPortailLigne
@@ -13810,6 +13832,7 @@ components:
 - SchemaUnifilaireJson
 - SchemaUnifilaireRequestRequest
 - ScopesEnum
+- SeanceCouranteInconnue
 - SearchGlobalSearchReponse
 - SearchNotificationsReponse
 - SearchSuggestReponse
@@ -14618,6 +14641,7 @@ components:
 - _Equipe
 - _Etape
 - _EtapeCleEnum
+- _EtatCanauxRequest
 - _Fait
 - _Import
 - _ImportAnnule
@@ -14628,5 +14652,8 @@ components:
 - _Lieux
 - _LigneACorriger
 - _LigneServie
+- _ReglageEventTypeEnum
+- _ReglageRequest
+- _ReglagesRequest
 - _ResoudreRequeteRequest
 - _TransitionRequeteRequest
