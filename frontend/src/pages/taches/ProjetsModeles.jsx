@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Ellipsis } from 'lucide-react'
 import { annulerGeste, lireModele, listerTousLesModeles } from '../../api/tachesApi'
@@ -12,7 +12,7 @@ import { naviguerApresFeuille } from '../../features/taches/ui/FeuilleACrans'
 import { DialogueRenommerModele, DialogueSupprimerModele, DialogueUtiliser } from '../../features/taches/projets/Dialogues'
 import { annoncer, proposerAnnuler } from '../../features/taches/lib/gestes'
 import { etapesDuModele } from '../../features/taches/lib/projets'
-import { accord, aujourdhuiIso } from '../../features/taches/lib/textes'
+import { accord, useJourCourant } from '../../features/taches/lib/textes'
 
 /* ============================================================================
    TCH157 — Écran « Modèles » (`/taches/projets/modeles`) : les modèles de projet du compte, « Utiliser ce modèle »
@@ -25,7 +25,7 @@ import { accord, aujourdhuiIso } from '../../features/taches/lib/textes'
 
 export default function ProjetsModeles() {
   const navigate = useNavigate()
-  const aujourdhui = useMemo(() => aujourdhuiIso(), [])
+  const aujourdhui = useJourCourant()
   const [modeles, setModeles] = useState(null)
   const [erreur, setErreur] = useState('')
   const [dialogue, setDialogue] = useState(null)

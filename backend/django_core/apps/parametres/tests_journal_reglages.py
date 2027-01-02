@@ -136,6 +136,108 @@ class JournalDesReglagesTests(TestCase):
         self.assertEqual(ligne['avant'], 'Libellé : 30 jours, Actif : oui')
         self.assertEqual(ligne['apres'], 'Libellé : 45 jours, Actif : non')
 
+    def test_la_ligne_nomme_la_personne_le_role_et_le_droit(self):
+        self._ecrire('utilisateurs', 'user:omar:role',
+                     "Rôle de l'utilisateur", 'Technicien', 'Commercial')
+        self._ecrire('roles', 'role:Chef: toiture', 'Rôle modifié', None,
+                     '{"ajoutees": ["reporting_export", "crm_voir"]}')
+        role, personne = self._lire()
+        self.assertEqual(personne['reglage'], "Rôle de l'utilisateur : omar")
+        self.assertEqual(role['reglage'], 'Rôle modifié : Chef: toiture')
+        self.assertEqual(
+            role['apres'],
+            'Droits ajoutés : « Rapports : exporter », « CRM : voir »')
+
+    def test_un_import_se_lit_sans_cle_technique(self):
+        # Les deux premières : lignes écrites avant ce changement.
+        for champ, libelle in (
+                ('a', 'Statut « chantier/signe » — libelle'),
+                ('b', 'Modèle de message « facture » — corps FR'),
+                ('c', 'Statut de chantier « Signé » — libelle')):
+            self._ecrire('config_import', champ, libelle, 'x', 'y')
+        recent, message, ancien = (x['reglage'] for x in self._lire())
+        self.assertEqual(ancien, recent)
+        self.assertEqual(recent, 'Statut de chantier « Signé » : libellé')
+        self.assertRegex(message, r'^Modèle de message « Facture.* » : texte français$')
+
+    def test_un_statut_renomme_seul_au_journal(self):
+        url = f'{BASE}statuts/'
+        lus = self.api.get(f'{url}effective/', {'domaine': 'sav'}).data['results']
+        envoi = [{k: x[k] for k in ('cle', 'libelle', 'ordre', 'actif')} for x in lus]
+        envoi[1]['libelle'] = 'Mon nom'
+        r = self.api.put(f'{url}bulk/', {'domaine': 'sav', 'statuts': envoi},
+                         format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        ligne, = self._lire()
+        self.assertEqual(ligne['reglage'], f"Statut de SAV « {lus[1]['libelle']} »")
+        self.assertTrue(ligne['avant'].startswith(lus[1]['libelle']))
+        self.assertTrue(ligne['apres'].startswith('Mon nom'))
+
+    def test_aucune_valeur_ne_montre_de_code(self):
+        self._ecrire('profil', 'payment_terms', 'x', None, {
+            'residentiel': [{'jalon': 'acompte', 'libelle': 'Acompte', 'pct': 40},
+                            {'jalon': 'solde', 'libelle': 'Solde', 'pct': 60}]})
+        self._ecrire('profil', 'doc_prefixes', 'x', None,
+                     {'devis': 'ATL', 'bon_commande': 'BC'})
+        self._ecrire('documents', 'cgv_bullets', 'x', "{date} {nom}",
+                     ['Acompte : {acompte}%', "L'offre"])
+        self._ecrire('notifications', 'notifications:1', 'Règle de routage créé', '',
+                     'event_type=lead_assigned; target_role=normal; '
+                     'target_user=None; enabled=True')
+        self._ecrire('notifications', 'notifications:2', 'Jours ouvrés modifié',
+                     'working_days=31', 'working_days=63')
+        jours, regle, puces, prefixes, jalons = self._lire()
+        self.assertEqual(jalons['apres'], 'Résidentiel : Acompte 40 % ; Solde 60 %')
+        self.assertEqual(prefixes['apres'], 'Devis : ATL, Bon de commande : BC')
+        self.assertEqual(puces['avant'], '{date} {nom}')
+        self.assertEqual(puces['apres'], "Acompte : {acompte}% ; L'offre")
+        self.assertEqual(
+            regle['apres'],
+            'Événement : Nouveau lead assigné, Rôle prévenu : Utilisateur '
+            'normal, Personne prévenue : vide, En service : oui')
+        self.assertEqual(jours['avant'],
+                         'Jours ouvrés : lun., mar., mer., jeu., ven.')
+        self.assertTrue(jours['apres'].endswith('ven., sam.'))
+
+    def test_logo_et_signature_dans_l_historique_de_societe(self):
+        for champ, nom in (('logo_key', 'Logo'), ('signature_key', 'Signature')):
+            self._ecrire('profil', champ, nom, '', '(image téléversée)')
+        self.assertEqual(
+            {(x['reglage'], x['apres']) for x in self._lire(onglet='societe')},
+            {('Logo', 'Nouvelle image'), ('Signature', 'Nouvelle image')})
+
+    def test_chaque_reglage_a_un_nom_francais(self):
+        from .views_profile import _PROFILE_AUDIT_FIELDS
+        bruts = [c for c, nom in _PROFILE_AUDIT_FIELDS.items()
+                 if '_' in c and nom.lower() == c.replace('_', ' ')
+                 and c not in ('tva_intra', 'tva_standard', 'tva_panneaux',
+                               'forme_juridique', 'capital_social', 'site_web',
+                               'identifiant_fiscal', 'couleur_principale',
+                               'rendement_global', 'fuseau_horaire')]
+        self.assertEqual(bruts, [])
+
+    def test_un_refus_dit_le_nom_et_l_onglet_du_reglage(self):
+        for corps, attendu in (
+                ({'tva_standard': '150'}, 'TVA standard (onglet Devis & Factures) : '),
+                ({'payment_terms': {'residentiel': [
+                    {'jalon': 'acompte', 'pct': 110}]}}, 'Résidentiel, ligne 1 : '),
+                ({'rappel_pre_echeance_jours': -3},
+                 "Rappel avant l'échéance d'une facture (jours) "
+                 '(onglet Ce que vos clients reçoivent) : ')):
+            r = self.api.patch(f'{BASE}update/', corps, format='json')
+            self.assertIn(r.status_code, (400, 409), r.data)
+            self.assertIn(attendu, str(r.data['detail']))
+            champ, = corps
+            self.assertIn(champ, r.data)
+            self.assertNotIn(champ, str(r.data['detail']))
+
+    def test_un_fichier_qui_n_est_pas_une_configuration_est_refuse(self):
+        for corps in ({'bonjour': 1}, {'version': 1}):
+            r = self.api.post(f'{BASE}config-import/?dry_run=1', corps,
+                              format='json')
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertIn("n'est pas une configuration", r.data['detail'])
+
     def test_texte_long_la_difference_se_voit(self):
         debut = 'Bonjour ' * 40
         self._ecrire('messages', 'facture', 'Message facture (FR)',

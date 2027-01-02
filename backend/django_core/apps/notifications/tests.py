@@ -1,20 +1,26 @@
 """Tests du moteur de notifications (N75)."""
+import datetime
 from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase, override_settings, SimpleTestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework.parsers import JSONParser
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 
+from testkit.time import frozen
+
 from .models import (
     Annonce,
     Notification,
     NotificationPreference,
     NotificationRoutingRule,
+    PushSubscription,
 )
 from .serializers import NotificationRoutingRuleSerializer
 from .types_evenements import EventType
@@ -146,7 +152,12 @@ class NotifyServiceTests(TestCase):
         prefs = merged_preferences(self.user)
         self.assertEqual(
             {p['event_type'] for p in prefs},
-            set(FAMILLE_DE) - set(FAMILLES[ADMINISTRATION]))
+            set(FAMILLE_DE) - set(FAMILLES[ADMINISTRATION])
+            # Des files qu'un compte sans rôle ne peut pas ouvrir.
+            - {EventType.PORTAIL_DEMANDE_CLIENT,
+               EventType.VISITE_TERRAIN_A_VALIDER,
+               # L'outillage exige « installation_voir », comme le routeur.
+               EventType.OUTILLAGE_CALIBRATION_PROCHE})
         # Un type envoyé a sa famille ; ajouter un type sans la choisir échoue.
         self.assertEqual(
             set(EventType.values) - SANS_EMETTEUR - POUR_LE_PORTAIL,
@@ -246,6 +257,45 @@ class NotificationApiTests(TestCase):
         self.assertEqual(ids(avant=chez_bob.id), [])
         self.assertEqual(
             self.client.get(url, {'avant': 'x'}).status_code, 400)
+
+    def test_classer_les_anciennes_une_seule_fois(self):
+        """D-PP-33 — « À faire » repart vide, rien n'est perdu."""
+        from io import StringIO
+
+        from django.core.management import CommandError, call_command
+
+        from .chiffres import par_type
+
+        def lancer(avant, *options):
+            sortie = StringIO()
+            call_command('classer_anciennes_notifications',
+                         f'--avant={avant}', *options, stdout=sortie)
+            return sortie.getvalue()
+        vieille, lue, retenue = (self._notify_alice() for _ in range(3))
+        Notification.objects.filter(pk=lue.pk).update(read=True)
+        Notification.objects.filter(pk=retenue.pk).update(
+            programmee_pour=timezone.now() + datetime.timedelta(hours=8))
+        instant = timezone.now().isoformat()
+        recente = self._notify_alice()
+        self.assertIn('2 ligne(s) seraient', lancer(instant))
+        vieille.refresh_from_db()
+        self.assertFalse(vieille.read)
+        sortie = lancer(instant, '--appliquer')
+        self.assertIn('2 ligne(s) classée(s)', sortie)
+        self.assertIn('1 non lue(s) ; 1 retenue(s)', sortie)
+        url = '/api/django/notifications/notifications/'
+
+        def ids(vue):
+            return {r['id'] for r in self.client.get(
+                url, {'vue': vue}).data['results']}
+        self.assertEqual(ids('a_faire'), {recente.pk})
+        self.assertEqual(ids('terminees'), {vieille.pk, lue.pk})
+        suivi = {c['event_type']: c for c in par_type(self.company)}
+        self.assertEqual(suivi['lead_assigned']['suivies'], 0)
+        self.assertIn('0 ligne(s) classée(s)', lancer(instant, '--appliquer'))
+        for faux in ('demain', '2027-01-03T08:00:00', '2999-01-01T00:00:00Z'):
+            with self.assertRaises(CommandError):
+                lancer(faux)
 
     def test_cannot_mark_others_notification(self):
         n = notify(self.bob, EventType.LEAD_ASSIGNED, 'B')
@@ -361,6 +411,10 @@ class DigestTaskTests(TestCase):
         self.manager = _make_user(self.company, username='manager')
         self.manager.role_legacy = 'admin'
         self.manager.save(update_fields=['role_legacy'])
+        # NT-48 — le quotidien ne part que s'il y a du nouveau non lu.
+        Notification.objects.create(
+            company=self.company, recipient=self.manager, title='N',
+            event_type=EventType.STOCK_LOW)
         # ASOC22 — jour figé ouvré (mardi) : le récap ne part qu'un jour ouvré.
         from datetime import date
         jour = mock.patch('apps.notifications.digests.localdate',
@@ -488,6 +542,7 @@ class DigestTaskTests(TestCase):
         other_mgr = _make_user(other, username='othermgr')
         other_mgr.role_legacy = 'admin'
         other_mgr.save(update_fields=['role_legacy'])
+        notify(other_mgr, EventType.STOCK_LOW, 'N')
         self._seed_data()  # données uniquement dans self.company
         daily_digest()
         # L'autre société n'a aucune donnée : son résumé est tout à zéro.
@@ -496,6 +551,44 @@ class DigestTaskTests(TestCase):
         self.assertIsNotNone(other_notif)
         self.assertIn('Chantiers à planifier : 0', other_notif.body)
         self.assertNotIn('Chantiers à planifier : 1', other_notif.body)
+
+    def test_le_resume_ne_part_que_sur_du_nouveau(self):
+        """NT-48 — rien de neuf depuis le précédent : rien ne part ; l'objet
+        tient sur un téléphone et l'e-mail a un bouton et son motif."""
+        from .digests import OBJET_EMAIL_MAX, daily_digest
+        self._seed_data()
+        pour_lui = Notification.objects.filter(
+            recipient=self.manager, event_type=EventType.DIGEST)
+        Notification.objects.filter(recipient=self.manager).update(
+            created_at=timezone.make_aware(datetime.datetime(2026, 11, 9, 15)))
+        with frozen('2026-11-10T07:30:00Z'):
+            daily_digest()
+        premier = pour_lui.get()
+        self.assertLessEqual(len(premier.title), OBJET_EMAIL_MAX)
+        self.assertIn('2 à faire', premier.title)
+        with frozen('2026-11-10T10:00:00Z'):
+            daily_digest()
+            self.assertEqual(pour_lui.count(), 1)
+            notify(self.manager, EventType.APPROVAL_REQUESTED, 'Remise de 12 %')
+        NotificationPreference.objects.create(
+            user=self.manager, company=self.company,
+            event_type=EventType.DIGEST, email=True)
+        self.manager.email = 'patron@exemple.test'
+        self.manager.save(update_fields=['email'])
+        with frozen('2026-11-10T11:00:00Z'), \
+                override_settings(PUBLIC_BASE_URL='https://erp.exemple.test'), \
+                mock.patch('apps.notifications.services._is_email_configured',
+                           return_value=True), \
+                self.captureOnCommitCallbacks(execute=True):
+            daily_digest()
+        self.assertIn('1 à faire', pour_lui.first().title)
+        message = mail.outbox[-1]
+        html = message.alternatives[0][0]
+        for texte in (message.body, html):
+            self.assertIn('https://erp.exemple.test/notifications', texte)
+            self.assertIn('Vous recevez «', texte)
+            self.assertNotIn('Remise de 12 %', texte)
+        self.assertEqual(html.count('Ouvrir ma liste'), 1)
 
     def test_digest_noop_without_recipients(self):
         """Société sans utilisateur → aucune notification, aucune erreur."""
@@ -893,7 +986,10 @@ class SweepTaskTests(TestCase):
             recipient=self.manager,
             event_type=EventType.CHANTIER_DUE).first()
         self.assertIsNotNone(n)
-        self.assertIn('5 jours', n.body)
+        pose = f'{date.today() + timedelta(days=5):%d/%m/%Y}'  # SEM-07
+        self.assertIn(f'dans 5 jours ({pose})', n.body)
+        self.assertEqual(n.objet, 'ClientCH')
+        self.assertIn(f'Pose le {pose}', n.phrase)
 
     def test_sweep_chantier_due_suit_la_date_de_pose(self):
         """Échouerait sans la correction : le rappel disait la colonne
@@ -1419,7 +1515,7 @@ class BadgePushTests(TestCase):
         import json as json_module
         capture = {}
 
-        def faux_webpush(subscription_info, data, vapid_private_key, vapid_claims):
+        def faux_webpush(subscription_info, data, vapid_private_key, vapid_claims, **_):
             capture['data'] = json_module.loads(data)
 
         with mock.patch('pywebpush.webpush', side_effect=faux_webpush):
@@ -1436,3 +1532,119 @@ class BadgePushTests(TestCase):
 
     def test_sans_badge_aucun_champ(self):
         self.assertNotIn('badge', self._charge())
+
+
+@override_settings(VAPID_PUBLIC_KEY='pub', VAPID_PRIVATE_KEY='priv')
+class VolumeEtDeuxSocietesTests(TestCase):
+    """La cloche reste rapide et vraie : beaucoup de lignes, une rafale, une
+    personne de deux sociétés."""
+    URL = '/api/django/notifications/notifications/'
+
+    def setUp(self):
+        from apps.roles.models import Role
+        self.company = _make_company('Volume')
+        self.role = Role.objects.create(
+            nom='Vente', company=self.company, permissions=['crm_voir'])
+        self.user = User.objects.create_user(
+            username='volume', password='x', company=self.company,
+            role=self.role)
+        PushSubscription.objects.create(
+            company=self.company, user=self.user, p256dh='p', auth='a',
+            endpoint='https://push.example/volume')
+        envoi = mock.patch('pywebpush.webpush')
+        self.push = envoi.start()
+        self.addCleanup(envoi.stop)
+
+    def lire(self, suite='', user=None, requetes=None):
+        """``requetes`` : le nombre attendu, droits de la personne compris."""
+        api = APIClient()
+        api.force_authenticate(
+            user or User.objects.get(pk=self.user.pk))
+        if requetes is None:
+            return api.get(self.URL + suite).data
+        with self.assertNumQueries(requetes):
+            return api.get(self.URL + suite).data
+
+    def _lignes(self, nombre):
+        types = [
+            (EventType.LEAD_ASSIGNED, '/crm/leads?lead={}'),
+            (EventType.SAV_TICKET_OPENED, '/sav?ticket={}'),
+            (EventType.DEVIS_OPENED, '/ventes/devis?devis={}'),
+            (EventType.STOCK_LOW, '/stock?produit={}'),
+            (EventType.CHAT_MENTION, '')]
+        Notification.objects.all().delete()
+        Notification.objects.bulk_create([
+            Notification(
+                company=self.company, recipient=self.user, auteur=self.user,
+                event_type=types[i % 5][0], title=f'Ligne {i}',
+                link=types[i % 5][1].format(i)) for i in range(nombre)])
+
+    def test_le_nombre_de_requetes_ne_depend_pas_du_nombre_de_lignes(self):
+        for nombre in (5, 500):
+            self._lignes(nombre)
+            page = self.lire(requetes=4)
+            lignes = page['results'] if isinstance(page, dict) else page
+            self.assertEqual(len(lignes), min(nombre, 50))
+            compte = self.lire('unread-count/', requetes=4)
+            self.assertEqual(compte['unread'], nombre)
+            self.assertEqual(
+                compte['actions'] + compte['infos'], nombre)
+
+    def _rafale(self, event_type, dossier, lien):
+        with self.captureOnCommitCallbacks(execute=True):
+            for i in range(50):
+                notify(self.user, event_type, f'Message {i}',
+                       dossier=dossier.format(i), link=lien.format(i),
+                       company=self.company)
+
+    def test_cinquante_fois_le_meme_dossier_une_ligne_un_push(self):
+        self.role.permissions = ['crm_voir', 'ventes_voir']
+        self.role.save()
+        self.user.refresh_from_db()
+        NotificationPreference.objects.create(
+            user=self.user, company=self.company, push=True,
+            event_type=EventType.DEVIS_OPENED)
+        self._rafale(
+            EventType.DEVIS_OPENED, 'devis:3', '/ventes/devis?devis=3')
+        ligne = Notification.objects.get()
+        self.assertEqual((ligne.occurrences, ligne.title),
+                         (50, 'Message 49'))
+        self.assertEqual(self.lire('unread-count/')['unread'], 1)
+        self.assertEqual(self.push.call_count, 1)
+
+    def test_cinquante_dossiers_differents_restent_cinquante(self):
+        self._rafale(EventType.PREMIER_CONTACT_DEPASSE, 'lead:{}',
+                     '/crm/leads?lead={}')
+        self.assertEqual(self.lire('unread-count/')['unread'], 50)
+        self.assertEqual(self.push.call_count, 50)
+
+    def test_une_personne_de_deux_societes(self):
+        """Chaque cloche ne compte que la sienne, et le rôle qui décide est
+        celui que la personne tient dans la société du message."""
+        from apps.roles.models import Role
+        from authentication.active_company import resolve_active_company
+        from authentication.models import AppartenanceSociete
+        autre = _make_company('Volume bis')
+        AppartenanceSociete.objects.create(
+            user=self.user, company=autre, role=Role.objects.create(
+                nom='SAV', company=autre, permissions=['sav_voir']))
+        for company in (self.company, autre):
+            with self.captureOnCommitCallbacks(execute=True):
+                notify(self.user, EventType.PREMIER_CONTACT_DEPASSE,
+                       'Prospect', link='/crm/leads?lead=1', company=company)
+                notify(self.user, EventType.SAV_ACTIVITE_DUE, 'Ticket',
+                       link='/sav?ticket=1', company=company)
+        self.assertEqual(
+            sorted(Notification.objects.values_list('company', 'title')),
+            sorted([(self.company.pk, 'Prospect'), (autre.pk, 'Ticket')]))
+        self.assertEqual(self.push.call_count, 2)
+        ici = User.objects.get(pk=self.user.pk)
+        la = User.objects.get(pk=self.user.pk)
+        la.company = resolve_active_company(la, autre.pk)
+        for user, titre in ((ici, 'Prospect'), (la, 'Ticket')):
+            self.assertEqual(
+                self.lire('unread-count/', user)['unread'], 1)
+            page = self.lire(user=user)
+            lignes = page['results'] if isinstance(page, dict) else page
+            self.assertEqual([x['title'] for x in lignes], [titre])
+            self.assertTrue(lignes[0]['link'])

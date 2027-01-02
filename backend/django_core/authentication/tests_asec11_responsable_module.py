@@ -308,7 +308,7 @@ class ResponsableParModuleTests(TestCase):
 
 def _compte_en_memoire(permissions, **champs):
     """APFS28 — un compte INTERNE à rôle fin, en mémoire (patron ACHT79)."""
-    valeurs = dict(is_authenticated=True, portee='interne', is_superuser=False,
+    valeurs = dict(is_authenticated=True, portee='interne', est_externe=False, is_superuser=False,
                    is_admin_role=False, role_id=1,
                    role=SimpleNamespace(permissions=list(permissions)))
     valeurs.update(champs)

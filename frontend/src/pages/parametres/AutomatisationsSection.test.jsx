@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { CONVERSION_STAGE } from '../../features/crm/stages'
 
 /* XPLT18 — "Générer une règle (IA)" : propose→confirme. La proposition
    appelle POST /api/django/agent/actions/automation-draft/ (via
@@ -139,6 +140,29 @@ describe('AutomatisationsSection — AMSG94 refus du serveur sous « Config acti
     // L'erreur s'efface à la frappe dans ce champ.
     fireEvent.change(config, { target: { value: '{"subject": "Relance", "body": "x"}' } })
     expect(screen.queryByText(/corps obligatoire/)).toBeNull()
+  })
+})
+
+describe('AutomatisationsSection — M-17 des choix, jamais du JSON à écrire', () => {
+  it('l’étape se choisit, le texte se tape, la règle part avec les clés du moteur', async () => {
+    const user = userEvent.setup({ delay: null })
+    render(<AutomatisationsSection />)
+    await user.type(await screen.findByPlaceholderText('Nom de la règle'), 'Rappel')
+    await user.click(screen.getByRole('combobox', { name: 'Nouvelle étape du lead' }))
+    await user.click(await screen.findByRole('option', { name: 'Signé' }))
+    await user.type(screen.getByLabelText('Texte de la note'), 'Appeler')
+    await user.click(screen.getByRole('button', { name: /Ajouter la règle/ }))
+    await waitFor(() => expect(saveRule).toHaveBeenCalled())
+    expect(saveRule.mock.calls.at(-1)[1]).toMatchObject({
+      trigger_config: { stage: CONVERSION_STAGE }, action_config: { body: 'Appeler' } })
+  })
+
+  it('une règle enregistrée dit son étape', async () => {
+    getRules.mockResolvedValueOnce({ data: { results: [{ id: 1, nom: 'R', enabled: true,
+      trigger_type: 'lead_stage_change', action_type: 'create_activity',
+      trigger_config: { stage: CONVERSION_STAGE }, action_config: {} }] } })
+    render(<AutomatisationsSection />)
+    expect(await screen.findByText('Signé')).toBeInTheDocument()
   })
 })
 

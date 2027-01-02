@@ -25,6 +25,7 @@ from apps.taches.models.presence import ReglagesSociete
 from apps.taches.models.rythme import IncitationCoach, Preference
 from apps.taches.models.taches import Rappel
 from apps.taches.moteur import sollicitations as regles
+from apps.taches.services.taches import terminer_tache
 from apps.taches.tests import fabriques
 from authentication.models import AppartenanceSociete
 
@@ -81,6 +82,27 @@ class BalayageTests(TestCase):
         self.assertEqual(notification.title, 'Rappel')
         self.assertEqual(notification.link, f'/taches/aujourdhui?tache={rappel.tache_id}')
 
+    def insister(self, rappel):
+        client = APIClient()
+        client.force_authenticate(self.u1)
+        reponse = client.post(f'/api/django/taches/rappels/{rappel.pk}/repeter/', {'insister': True},
+                              format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+
+    def test_un_rappel_insistant_sonne_trois_fois_au_plus(self):
+        self.insister(self.rappel(16, 30))
+        for minute in range(30, 75):
+            balayage.executer(a(16 + minute // 60, minute % 60))
+        self.assertEqual(self.notifications(EventType.TACHES_RAPPEL).count(), 3)
+
+    def test_un_rappel_insistant_se_tait_une_fois_la_tache_faite(self):
+        rappel = self.rappel(16, 30)
+        self.insister(rappel)
+        terminer_tache(self.u1, rappel.tache_id, maintenant=a(16, 0), aujourdhui=J)
+        for minute in range(30, 60):
+            balayage.executer(a(16, minute))
+        self.assertFalse(self.notifications(EventType.TACHES_RAPPEL).exists())
+
     def test_rappels_de_la_meme_minute_groupes(self):
         premier, second = self.rappel(15, 0), self.rappel(15, 0)
         self.assertEqual(balayage.executer(a(15, 0))['rappels'], 1)
@@ -89,6 +111,23 @@ class BalayageTests(TestCase):
         self.assertEqual(notification.link, '/taches/aujourdhui')
         self.assertEqual(set(Rappel.objects.filter(pk__in=[premier.pk, second.pk]).values_list('statut', flat=True)),
                          {StatutRappel.ENVOYE})
+
+    def test_la_notification_dit_l_heure_de_la_tache_pas_celle_de_l_envoi(self):
+        # semaine simulée : tâche à 16 h rappelée à 15 h, la cloche disait « 1 tâche à 15 h »
+        def corps(*rappels):
+            balayage.executer(a(15, 0))
+            notification = self.notifications(EventType.TACHES_RAPPEL).latest('pk')
+            self.assertFalse(Rappel.objects.filter(pk__in=[r.pk for r in rappels], statut=StatutRappel.EN_ATTENTE))
+            return notification.body
+
+        def tache(heure, jour=J):
+            return fabriques.tache(self.u1, jour_prevu=jour, heure_debut=datetime.time(heure))
+
+        self.assertEqual(corps(self.rappel(15, 0, tache=tache(16))), 'Une tâche à 16 h.')
+        self.assertEqual(corps(self.rappel(15, 0, tache=tache(16)), self.rappel(15, 0, tache=tache(17))),
+                         'Rappel de 15 h : 2 tâches.')
+        demain = tache(9, J + datetime.timedelta(days=1))
+        self.assertEqual(corps(self.rappel(15, 0, tache=demain)), 'Rappel de 15 h : 1 tâche.')
 
     def test_rappel_manque_au_dela_de_deux_heures_jamais_envoye(self):
         en_retard, juste = self.rappel(12, 59), self.rappel(13, 0)
@@ -352,6 +391,19 @@ class BalayageTests(TestCase):
         self.assertEqual(balayage.executer(a(18, 0))['sollicitations'], 1)
         notification = self.notifications(EventType.TACHES_BILAN_SOIR).get()
         self.assertEqual((notification.title, notification.link), ('Bilan du soir', '/taches/aujourdhui?ouvrir=bilan'))
+
+    def test_revue_deja_faite_la_cloche_ne_la_reclame_plus(self):
+        from apps.taches.models.projets import RevueProjet
+        self.dire('revue_semaine', J.weekday())
+        projets = [fabriques.projet(self.u1, nom=nom) for nom in ('Salon', 'Dépôt')]
+        lundi = J - datetime.timedelta(days=J.weekday())
+        RevueProjet.objects.create(company=self.u1.company, proprietaire=self.u1, projet=projets[0], semaine=lundi,
+                                   decision='garder')
+        self.assertTrue(balayage._prefs_de_base(self.reglages, a(18, 0), []).revue_faite is False)  # à moitié : due
+        RevueProjet.objects.create(company=self.u1.company, proprietaire=self.u1, projet=projets[1], semaine=lundi,
+                                   decision='garder')
+        balayage.executer(a(18, 0))
+        self.assertFalse(self.notifications().filter(link='/taches/revue').exists())
 
     def test_plafond_trois_par_jour(self):
         self.dire('revue_semaine', J.weekday())

@@ -286,7 +286,7 @@ function LigneTitreEnTache({ cle, nom, modifs, onCocher, onTitre }) {
 
 export default function ApercuListe({
   apercu, modifs, priorites = {}, projets = [], onCocher, onTitre, onRelire, onRetirer, onEnTache, onSousTaches, onPriorite,
-  onProjet, nbCreer, nbProjets,
+  onProjet, nbCreer, nbProjets, actions,
 }) {
   // R3-043 — l'en-tête dont le sélecteur de projet est ouvert (une clé de groupe), un seul à la fois
   const [changeant, setChangeant] = useState(null)
@@ -305,6 +305,7 @@ export default function ApercuListe({
         <span className="feuille-titre">{TITRE_APERCU}</span>
         <span className="raccourci chiffres">{`${accord(nbCreer, 'tâche')} · ${accord(nbProjets, 'projet')}`}</span>
       </div>
+      {actions}
       {collages.map((c) => {
         const commun = communs.find((p) => p.collage === c)
         const deCollage = lignes.filter((l) => l.collage === c)

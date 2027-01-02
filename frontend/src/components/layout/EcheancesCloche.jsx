@@ -3,7 +3,11 @@
 // lignes n'ont pas de notification : elles partent quand le dossier est traité.
 import { createElement } from 'react'
 import ApprobationsCloche from './ApprobationsCloche'
+import { formatDate } from '../../lib/format'
 import { parUrgence, visibles } from './echeances'
+
+// Le serveur envoie ses dates en AAAA-MM-JJ ; le détail d'une facture est un nom.
+const lisible = (detail) => (/^\d{4}-\d{2}-\d{2}$/.test(detail) ? formatDate(detail) : detail)
 
 export default function EcheancesCloche({ data, approbations, isPathVisible, onOuvrir, onDecidee }) {
   return (
@@ -22,7 +26,7 @@ export default function EcheancesCloche({ data, approbations, isPathVisible, onO
             <button key={e.id} type="button" className="nb-item"
                     onClick={() => onOuvrir(lien ? lien(e) : chemin)}>
               <span className={retard(e) ? 'nb-overdue' : undefined}>{e.label}</span>
-              {detail(e) && <span className="nb-item-date">{detail(e)}</span>}
+              {detail(e) && <span className="nb-item-date">{lisible(detail(e))}</span>}
             </button>
           ))}
         </details>

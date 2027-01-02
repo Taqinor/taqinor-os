@@ -13,6 +13,7 @@ from apps.installations import tests_suivi_client
 from apps.installations.models import Installation, Intervention
 from apps.installations.models_equipe import Equipe
 from apps.installations.models_indispo import IndisponibiliteRessource
+from apps.installations.public_views import REPONSE_DEMANDE_LIEN
 from apps.installations.tasks import alerter_poses_depassees
 from apps.installations.tests_suivi_client import CONTRAT, PUBLIC, _auth
 from apps.notifications.models import Notification
@@ -81,11 +82,11 @@ class LienEtDateDepasseeTests(TestCase):
         Installation.objects.filter(pk=self.inst.pk).update(technicien_responsable=self.chef)
         self._tuer_le_lien()
         r = self._demander_lien()
-        self.assertEqual((r.status_code, r.json()), (200, {'detail': 'Demande envoyée.'}))
+        self.assertEqual((r.status_code, r.json()), (200, {'detail': REPONSE_DEMANDE_LIEN}))
         tache = self._demandes().get()
         self.assertEqual((tache.assigned_to, tache.company, tache.done), (self.chef, self.company, False))
         recues = Notification.objects.filter(recipient=self.chef, link=f'/chantiers?id={self.inst.pk}')
-        self.assertEqual(recues.count(), 1)
+        self.assertEqual([n.event_type for n in recues], ['chantier_lien_demande'])
         # un deuxième appui : même réponse, rien de plus
         self.assertEqual(self._demander_lien().json(), r.json())
         self.assertEqual((self._demandes().count(), recues.count()), (1, 1))
@@ -102,6 +103,19 @@ class LienEtDateDepasseeTests(TestCase):
         vivant = self._demander_lien()
         self.assertEqual((vivant.status_code, vivant.json()), (mort.status_code, mort.json()))
         self.assertFalse(self._demandes().exists())
+
+    def test_pt18_annule_la_tache_demande_un_appel_jamais_un_lien_refuse(self):
+        for objet, mot in ((Installation.objects.filter(pk=self.inst.pk), 'chantier est annulé'),
+                           (Intervention.objects.filter(pk=self.interv.pk), 'intervention est annulée')):
+            champ = 'annule' if objet.model is Installation else 'annulee'
+            objet.update(**{champ: True})
+            self.assertEqual(self._lien_du_bureau().status_code, 409)  # le geste est bien refusé
+            self._demander_lien()
+            tache = self._demandes().get()
+            self.assertIn(mot, tache.note)
+            self.assertNotIn('Générer', tache.note)
+            self._demandes().delete()
+            objet.update(**{champ: False})
 
     def test_pt18_sans_responsable_ni_createur_actif_la_demande_va_au_conseiller(self):
         self._tuer_le_lien()

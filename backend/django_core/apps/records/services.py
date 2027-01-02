@@ -14,7 +14,9 @@ pour les @mentions du chatter (FG7).
 import logging
 
 from django.core.exceptions import FieldDoesNotExist
+from django.http import Http404
 
+from core.conflit_etat import ConflitEtat
 from core.texte_libre import sans_montant
 
 from .models import Activity, Follower
@@ -435,3 +437,54 @@ def rouvrir_a_faire_personnel(activite, user):
     qs.filter(done=True).update(done=False, done_at=None, done_by=None)
     activite.refresh_from_db(fields=['done', 'done_at', 'done_by'])
     return activite
+
+
+def rouvrir_activite(activite):
+    """TT-50 — annule un « Fait ». L'appelant a déjà borné ``activite`` à la
+    société et à la visibilité. Idempotent (déjà ouverte : rien ne bouge)."""
+    Activity.objects.filter(pk=activite.pk, done=True).update(
+        done=False, done_at=None, done_by=None)
+    activite.refresh_from_db(fields=['done', 'done_at', 'done_by'])
+    return activite
+
+
+def phrase_deja_faite(activite):
+    """CONC — « Déjà faite par Karim à 10:42. » (avec la date hors du jour)."""
+    from django.utils import timezone
+
+    qui = activite.done_by
+    nom = (qui.first_name or qui.username) if qui else ''
+    texte = f'Déjà faite par {nom}' if nom else 'Déjà faite'
+    if activite.done_at:
+        quand = timezone.localtime(activite.done_at)
+        if quand.date() != timezone.localdate():
+            texte += f' le {quand:%d/%m}'
+        texte += f' à {quand:%H:%M}'
+    return f'{texte}.'
+
+
+def verrouiller_activite(activite):
+    """CONC — verrou de ligne puis relecture : l'écran qui a lu avant un autre
+    geste n'écrit jamais par-dessus. À appeler dans une transaction. Rend
+    ``activite`` rafraîchie (404 si supprimée entre-temps)."""
+    if not Activity.objects.select_for_update().filter(
+            pk=activite.pk).values_list('pk', flat=True):
+        raise Http404
+    activite.refresh_from_db()
+    return activite
+
+
+def refuser_si_faite(activite):
+    if activite.done:
+        raise ConflitEtat(
+            {'detail': phrase_deja_faite(activite), 'code': 'deja_faite'})
+
+
+def refuser_si_deplacee(activite, attendue):
+    """L'écran envoie l'échéance qu'il affichait : changée ailleurs, refus."""
+    actuelle = activite.due_date
+    if attendue == actuelle:
+        return
+    message = (f'Déjà reportée au {actuelle:%d/%m/%Y} sur un autre écran.'
+               if actuelle else 'Échéance retirée sur un autre écran.')
+    raise ConflitEtat({'detail': message, 'code': 'deja_modifiee'})

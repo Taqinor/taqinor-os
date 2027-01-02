@@ -53,7 +53,8 @@ const savApi = {
   updateTicket: (id, data) => api.patch(`/sav/tickets/${id}/`, data),
   deleteTicket: (id, config) => api.delete(`/sav/tickets/${id}/`, config), // passe-outre du directeur (03/12/2026)
   getTicketHistorique: (id) => api.get(`/sav/tickets/${id}/historique/`),
-  noterTicket: (id, body) => api.post(`/sav/tickets/${id}/noter/`, { body }),
+  noterTicket: (id, body, pourLeClient = false) => // PT-35 — `visible_client` : le client la lit
+    api.post(`/sav/tickets/${id}/noter/`, pourLeClient ? { body, visible_client: true } : { body }),
   // XSAV23 — insère une réponse type (macro) en un clic ; body reste
   // optionnel (le serveur rend la macro s'il est vide).
   noterTicketAvecMacro: (id, reponseTypeId, body) =>

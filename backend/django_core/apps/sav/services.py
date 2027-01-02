@@ -8,6 +8,7 @@ Helpers SAV — arithmétique de garantie (sans dépendance externe).
 import json
 import logging
 import os
+from datetime import timedelta
 
 import requests
 from django.db import IntegrityError, connection, transaction
@@ -378,7 +379,6 @@ def compute_sla_reponse_due_at(company, client, priorite, date_ouverture):
     """ASAV19 — échéance de PREMIÈRE RÉPONSE, ou None quand la société n'a
     pas activé le SLA. Même service et même calendrier (jours ouvrés si
     ``sla_jours_ouvres``) que l'échéance de résolution."""
-    from datetime import timedelta
 
     from .models import SavSlaSettings
 
@@ -430,7 +430,6 @@ def compute_sla_echeance(company, client, priorite, date_ouverture,
     (fenêtre intra-journée incluse) et la DATE obtenue est renvoyée. Aucune
     configuration existante ne porte cette clé : sans elle, le calcul en
     jours est strictement inchangé."""
-    from datetime import timedelta
 
     from .models import SavSlaSettings
 
@@ -2544,20 +2543,10 @@ def demander_action_portail_maintenance(contrat, *, type_demande, message='',
     if message:
         texte = f'{texte} — {message[:2000]}'
 
-    from django.contrib.contenttypes.models import ContentType
-
-    from apps.records.models import Activity
-
-    activite = Activity.objects.create(
-        company=contrat.company,
-        content_type=ContentType.objects.get_for_model(type(contrat)),
-        object_id=contrat.id,
-        kind=Activity.Kind.NOTE,
-        summary=libelle[:255],
-        body=f'[Portail client] {texte}',
-        created_by=demandeur,
-    )
-    _notifier_demande_contrat_maintenance(contrat, libelle)
+    from .signalement_client import noter_demande_contrat
+    activite, nouvelle = noter_demande_contrat(contrat, libelle, texte, demandeur)
+    if nouvelle:
+        _notifier_demande_contrat_maintenance(contrat, libelle)
     return activite
 
 

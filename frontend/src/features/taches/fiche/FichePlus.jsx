@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link as LienIcone, X } from 'lucide-react'
+import { Hourglass, X } from 'lucide-react'
 
 import { frenchError } from '../../../lib/frenchError'
 import {
-  annulerGeste, attendreTache, classerErreur, creerEtiquette, creerTache, listerToutesLesEtiquettes, modifierRecurrence,
-  nouvelleCle, poserRappel, recevoirTache, restaurerTache, retirerRappel, sauterTache, supprimerTache, trancherTache,
+  annulerGeste, attendreTache, classerErreur, creerEtiquette, creerTache, listerToutesLesEtiquettes, modifierEtiquette, modifierRecurrence,
+  nouvelleCle, poserRappel, recevoirTache, repeterRappel, restaurerTache, retirerRappel, sauterTache, supprimerEtiquette, supprimerTache, trancherTache,
   rechercher } from '../../../api/tachesApi'
 import { signalerEcrite } from '../lib/fiche'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
-import { ETATS_LIEN, accord, duree, heure, jourCourt } from '../lib/textes'
+import { accord, duree, grouperRappels, heure, jourCourt } from '../lib/textes'
+import { versionVue } from '../lib/versions'
+import { ChampRelance, useRelance } from '../ui/ActionsLigne'
 import CaseRonde from '../ui/CaseRonde'
+import NomModifiable from '../ui/NomModifiable'
 import { ajouterJours } from '../ui/SelecteurQuand'
 
 /* ============================================================================
    TCH85 — « Plus » d'une fiche : Rappel (avec la question du titre au 1er rappel) · Répéter ·
-   Durée · En attente de… · Étiquettes (TCH166) · Jalon · Lié à · Confidentielle · Sous-tâches · Abandonner ·
+   Durée · En attente de… · Étiquettes (TCH166) · Jalon · Confidentielle · Sous-tâches · Abandonner ·
    Supprimer (dialogue qui NOMME la tâche). Source : textes.md
    « Fiche d'une tâche, Quand, Rappel » ; maquettes ecran-fiche-plus.html, etat-question-rappel.html.
    Rouvrir ce volet montre les MÊMES valeurs : tout est lu de la tâche, rien n'est gardé ici sauf
@@ -59,24 +62,35 @@ function texteRappelAncre(r) {
 const SANS_JOUR = "Cette tâche n'a pas de jour : choisis la date du rappel."
 const JOUR_MANQUANT = 'Choisis le jour du rappel.'
 
+const HEURE_MAROC = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** TT-60 — « 09:00 », sauf quand le jour visé est aujourd'hui et que 9 h est passée : la prochaine heure pleine. */
+function heureProposee(jour, aujourdhui) {
+  const maintenant = HEURE_MAROC.format(new Date())
+  if (jour !== aujourdhui || maintenant < '09:00') return '09:00'
+  const suivante = Number(maintenant.slice(0, 2)) + 1
+  return suivante > 23 ? '23:59' : `${String(suivante).padStart(2, '0')}:00`
+}
+
 function Rappel({ tache, aujourdhui, ecrire, annulable, onPoserJour, refus }) {
   const [choix, setMode] = useState('meme')
-  const [heureRappel, setHeureRappel] = useState('09:00')
+  const [heureTapee, setHeureRappel] = useState(null)
   const [jourChoisi, setJourChoisi] = useState('')
   const [manque, setManque] = useState(false)
-  const ancre = Boolean(tache.echeance)
   const pivot = tache.echeance ?? tache.jour_prevu
   // R4-24 — ni jour ni échéance : « Le jour même » / « La veille » n'ont rien à quoi s'accrocher (le serveur refusait
   // `jour: null` d'un « Jour : Ce champ ne peut être nul. » en toast) ; seul le jour choisi est proposé
   const sansJour = !pivot
   const mode = sansJour ? 'choisir' : choix
+  const jourVise = mode === 'choisir' ? jourChoisi : mode === 'veille' ? ajouterJours(pivot, -1) : pivot
+  const heureRappel = heureTapee ?? heureProposee(jourVise, aujourdhui)
 
   const poser = async () => {
     let corps
     if (mode === 'choisir' && !jourChoisi) { setManque(true); return }
     if (mode === 'choisir') corps = { jour: jourChoisi, heure: heureRappel }
-    else if (ancre) corps = { ancre: 'echeance', decalage_jours: mode === 'veille' ? -1 : 0, heure: heureRappel }
-    else corps = { jour: mode === 'veille' ? ajouterJours(pivot, -1) : pivot, heure: heureRappel }
+    // ancré : « Le jour même » et « La veille » suivent la tâche quand on la reporte
+    else corps = { ancre: tache.echeance ? 'echeance' : 'jour_prevu', decalage_jours: mode === 'veille' ? -1 : 0, heure: heureRappel }
     const r = await ecrire(() => poserRappel(tache.id, corps, { erreurSousLeChamp: true }), 'rappel')
     if (r) {
       const pose = r.data?.rappel ?? corps
@@ -85,18 +99,33 @@ function Rappel({ tache, aujourdhui, ecrire, annulable, onPoserJour, refus }) {
     }
   }
   const retirer = (rappel) => ecrire(() => retirerRappel(rappel.id), 'rappel', undefined, true)
-  const actifs = (tache.rappels ?? []).filter((r) => r.statut === 'en_attente')
+  const insister = async (rappel, oui) => {
+    const r = await ecrire(() => repeterRappel(rappel.id, { insister: oui }, { erreurSousLeChamp: true }), 'rappel', undefined, true)
+    if (r) annulable(oui ? 'Le rappel insiste' : "Le rappel n'insiste plus", r.geste)
+  }
+  const rang = (g) => tache.rappels.indexOf(g.premier) // l'ordre servi est gardé
+  const groupes = grouperRappels(tache.rappels).sort((a, b) => rang(a) - rang(b))
+  // Un décalage positif n'existe que pour une relance passée minuit : elle se lit comme un jour et une heure
+  const quandSonne = (r) => (r.ancre && !(r.decalage_jours > 0) ? texteRappelAncre(r) : `${jourCourt(r.jour, aujourdhui)} ${heure(r.heure)}`)
 
   return (
     <section className="fiche-bloc" aria-label="Rappel">
       <h3 className="fiche-bloc-titre">Rappel</h3>
-      {actifs.map((r) => (
-        <p key={r.id} className="fiche-rappel-ligne chiffres">
-          {r.ancre ? texteRappelAncre(r) : `${jourCourt(r.jour, aujourdhui)} ${heure(r.heure)}`}
-          <button type="button" className="bouton-icone" aria-label={`Retirer le rappel de ${heure(r.heure)}`} onClick={() => retirer(r)}>
-            <X className="i i-16" aria-hidden="true" />
-          </button>
-        </p>
+      {groupes.map(({ premier: r, suite }) => (
+        <div key={r.id}>
+          <p className="fiche-rappel-ligne chiffres">
+            {suite.length ? `${quandSonne(r)}, insiste jusqu'à ${heure(suite.at(-1).heure)}` : quandSonne(r)}
+            <button type="button" className="bouton-icone" aria-label={`Retirer le rappel de ${heure(r.heure)}`} onClick={() => retirer(r)}>
+              <X className="i i-16" aria-hidden="true" />
+            </button>
+          </p>
+          <label className="fiche-ajout">
+            <input type="checkbox" checked={suite.length > 0} aria-label={`Insister sur le rappel de ${heure(r.heure)}`}
+              onChange={(e) => insister(r, e.target.checked)} />
+            <span>Insister</span>
+            <span className="aide-champ">toutes les 10 min, 3 fois au plus</span>
+          </label>
+        </div>
       ))}
       {sansJour ? (
         <p className="aide-champ">
@@ -177,7 +206,7 @@ function Repeter({ tache, aujourdhui, ecrire, patcher, erreur }) {
 /** Les étiquettes de la tâche : celles du compte (`etiquettes/`) en puces à bascule, et un champ pour en créer une
  *  à la volée. Poser ou retirer = `PATCH taches/{id}/ {etiquettes:[ids]}` (la réponse remplace la tâche, aucune
  *  relecture de liste) ; « Annuler » défait le geste. Un nom refusé s'affiche sous le champ. */
-function Etiquettes({ tache, patcher, erreur, annulable }) {
+function Etiquettes({ tache, patcher, erreur, annulable, charger }) {
   const [toutes, setToutes] = useState([])
   const [nom, setNom] = useState('')
   const ids = (tache.etiquettes ?? []).map((e) => e.id)
@@ -190,6 +219,34 @@ function Etiquettes({ tache, patcher, erreur, annulable }) {
     return () => { courant = false }
   }, [erreur])
 
+  // TT-118 — renommer / supprimer : la fiche et les listes dessous se relisent, « Annuler » aussi
+  const ecrite = async (message, geste) => {
+    signalerEcrite()
+    await charger()
+    proposerAnnuler({
+      message,
+      onAnnuler: geste ? async () => {
+        await annulerGeste(geste)
+        setToutes(await listerToutesLesEtiquettes())
+        signalerEcrite()
+        await charger()
+      } : undefined,
+    })
+  }
+  const renommer = async (id, neuf) => {
+    const { data } = await modifierEtiquette(id, { nom: neuf }, { erreurSousLeChamp: true })
+    setToutes((liste) => liste.map((e) => (e.id === id ? { ...e, nom: data.nom } : e)))
+    await ecrite('Renommée', data.geste_id)
+  }
+  const supprimer = async (id) => {
+    try {
+      const { data } = await supprimerEtiquette(id)
+      setToutes((liste) => liste.filter((e) => e.id !== id))
+      await ecrite('Supprimée', data?.geste_id)
+    } catch (err) {
+      erreur('etiquettes', frenchError(err))
+    }
+  }
   const basculer = async (id) => {
     const suite = ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]
     const r = await patcher({ etiquettes: suite }, 'etiquettes')
@@ -219,17 +276,18 @@ function Etiquettes({ tache, patcher, erreur, annulable }) {
       <h3 className="fiche-bloc-titre">Étiquettes</h3>
       <div className="puces" role="group" aria-label="Étiquettes de la tâche">
         {toutes.map((e) => (
-          <button
-            key={e.id}
-            type="button"
-            className={ids.includes(e.id) ? 'puce active' : 'puce'}
-            data-p={e.couleur}
-            aria-pressed={ids.includes(e.id)}
-            onClick={() => basculer(e.id)}
-          >
-            <i className="point" aria-hidden="true" />
-            {e.nom}
-          </button>
+          <NomModifiable key={e.id} nom={e.nom} max={40} onRenommer={(neuf) => renommer(e.id, neuf)} onSupprimer={() => supprimer(e.id)}>
+            <button
+              type="button"
+              className={ids.includes(e.id) ? 'puce active' : 'puce'}
+              data-p={e.couleur}
+              aria-pressed={ids.includes(e.id)}
+              onClick={() => basculer(e.id)}
+            >
+              <i className="point" aria-hidden="true" />
+              {e.nom}
+            </button>
+          </NomModifiable>
         ))}
       </div>
       <input
@@ -246,23 +304,50 @@ function Etiquettes({ tache, patcher, erreur, annulable }) {
   )
 }
 
-function Attente({ tache, ecrire, patcher, erreur }) {
-  const [qui, setQui] = useState(tache.en_attente_de ?? '')
+/** TT-78 — en haut de la fiche : qui on attend, et « Reçu » (sous « Plus », rien ne disait qu'on attendait quelqu'un). */
+export function AttenteEnTete({ tache, aujourdhui, ecrire, annulable }) {
+  if (!tache.en_attente_de && !tache.bloquee_par) return null
+  const recevoir = async () => {
+    const r = await ecrire(() => recevoirTache(tache.id), 'attente', undefined, true)
+    if (r) annulable(tache.jour_prevu > aujourdhui ? "Reçue · à faire aujourd'hui" : 'Reçue', r.geste)
+  }
+  return (
+    <p className="fiche-lien fiche-attente">
+      <Hourglass className="i i-16" aria-hidden="true" />
+      <span>{tache.en_attente_de ? `En attente de : ${tache.en_attente_de}` : `attend : ${tache.bloquee_par.titre}`}</span>
+      {tache.en_attente_de ? <button type="button" className="bouton second" onClick={recevoir}>Reçu</button> : null}
+    </p>
+  )
+}
+
+function Attente({ tache, aujourdhui, ecrire, patcher, erreur }) {
+  const servi = tache.en_attente_de ?? ''
+  const [qui, setQui] = useState(servi)
+  const [vu, setVu] = useState(servi)
+  if (vu !== servi) { setVu(servi); setQui(servi) } // reçu, ou annulé : le champ suit ce que le serveur garde
   const [mode, setMode] = useState(tache.bloquee_par ? 'tache' : 'quelquun')
   const [q, setQ] = useState('')
   const [resultats, setResultats] = useState([])
+  const enAttente = tache.statut === 'en_attente'
+  const datable = mode === 'quelquun' && Boolean(qui.trim() || tache.en_attente_de)
+  const relance = useRelance(enAttente ? tache.jour_prevu : null, aujourdhui, datable)
 
   const chercher = async (texte) => {
     setQ(texte)
     if (!texte.trim()) { setResultats([]); return }
     try {
-      const { data } = await rechercher({ q: texte, limite: 8 })
+      // TT-59 — dit sous le champ : le toast commun ne le redit pas
+      const { data } = await rechercher({ q: texte, limite: 8 }, { suppressErrorToast: true })
       setResultats((data.taches ?? []).filter((t) => t.id !== tache.id))
+      erreur('attente', '')
     } catch (err) {
       erreur('attente', frenchError(err))
     }
   }
-  const attendreQui = () => ecrire(() => attendreTache(tache.id, { en_attente_de: qui }), 'attente', undefined, true)
+  const attendreQui = (le) => ecrire((lock) => attendreTache(tache.id, { en_attente_de: qui, relancer_le: le, ...versionVue({ lock_version: lock }) }),
+    'attente', undefined, true)
+  // TT-78 — la date changée après la personne s'enregistre ; une date vide ou passée ne part pas
+  const dater = (le) => { if (qui.trim() && le >= aujourdhui && le !== tache.jour_prevu) attendreQui(le) }
   const attendreTache2 = async (autre) => {
     setResultats([]); setQ('')
     await patcher({ bloquee_par_id: autre.id }, 'attente')
@@ -278,10 +363,8 @@ function Attente({ tache, ecrire, patcher, erreur }) {
       {mode === 'quelquun' ? (
         <>
           <input type="text" className="champ-discret" aria-label="De qui ou de quoi ?" placeholder="De qui ou de quoi ?" value={qui}
-            onChange={(e) => setQui(e.target.value)} onBlur={() => { if (qui !== (tache.en_attente_de ?? '')) attendreQui() }} />
-          {tache.en_attente_de ? (
-            <button type="button" className="bouton second" onClick={() => ecrire(() => recevoirTache(tache.id), 'attente', undefined, true)}>Reçu</button>
-          ) : null}
+            onChange={(e) => setQui(e.target.value)} onBlur={() => { if (qui !== (tache.en_attente_de ?? '')) attendreQui(relance.valeur) }} />
+          {datable ? <ChampRelance id={`attente-quand-${tache.id}`} relance={relance} aujourdhui={aujourdhui} onFin={dater} /> : null}
         </>
       ) : (
         <>
@@ -373,17 +456,6 @@ function Supprimer({ tache, onFermer, erreur, demande = 0, avant = null }) {
   )
 }
 
-function Lien({ lien }) {
-  if (!lien) return null
-  const message = ETATS_LIEN[lien.etat]
-  return (
-    <p className="fiche-lien">
-      <LienIcone className="i i-16" aria-hidden="true" />
-      {message ? <span>{message}</span> : <a href={lien.url}>{`Lié à : ${lien.libelle}`}</a>}
-    </p>
-  )
-}
-
 export default function FichePlus({
   tache, aujourdhui, ecrire, patcher, erreur, erreurs, annulable, charger, onFermer, supprimerDemande = 0, onPoserJour,
 }) {
@@ -391,7 +463,7 @@ export default function FichePlus({
   const minutes = duree2 ?? (tache.estimation_minutes ?? '')
 
   const abandonner = async () => {
-    const r = await ecrire(() => trancherTache(tache.id, { choix: 'abandonner' }), 'general', undefined, true)
+    const r = await ecrire((lock) => trancherTache(tache.id, { choix: 'abandonner', ...versionVue({ lock_version: lock }) }), 'general', undefined, true)
     if (r) { annulable('Abandonnée', r.data?.geste_id); onFermer?.() }
   }
   const enregistrerDuree = () => {
@@ -406,7 +478,7 @@ export default function FichePlus({
       <Repeter tache={tache} aujourdhui={aujourdhui} ecrire={ecrire} patcher={patcher} erreur={erreur} />
       {erreurs.repeter ? <p className="erreur-champ" role="alert">{erreurs.repeter}</p> : null}
 
-      <Etiquettes tache={tache} patcher={patcher} erreur={erreur} annulable={annulable} />
+      <Etiquettes tache={tache} patcher={patcher} erreur={erreur} annulable={annulable} charger={charger} />
       {erreurs.etiquettes ? <p className="erreur-champ" role="alert">{erreurs.etiquettes}</p> : null}
 
       <div className="fiche-champ">
@@ -427,7 +499,7 @@ export default function FichePlus({
         {erreurs.duree ? <p className="erreur-champ" role="alert">{erreurs.duree}</p> : null}
       </div>
 
-      <Attente tache={tache} ecrire={ecrire} patcher={patcher} erreur={erreur} />
+      <Attente tache={tache} aujourdhui={aujourdhui} ecrire={ecrire} patcher={patcher} erreur={erreur} />
       {erreurs.attente ? <p className="erreur-champ" role="alert">{erreurs.attente}</p> : null}
 
       <div className="fiche-champ">
@@ -437,8 +509,6 @@ export default function FichePlus({
             onClick={() => patcher({ jalon: !tache.jalon }, 'jalon')} />
         </div>
       </div>
-
-      <Lien lien={tache.lien} />
 
       <div className="fiche-champ">
         <div className="fiche-ligne">
@@ -456,7 +526,7 @@ export default function FichePlus({
         tache={tache}
         onFermer={onFermer}
         erreur={erreur}
-        avant={<button type="button" className="bouton discret" onClick={abandonner}>Abandonner</button>}
+        avant={tache.statut === 'annule' ? null : <button type="button" className="bouton discret" onClick={abandonner}>Abandonner</button>}
       />
     </div>
   )

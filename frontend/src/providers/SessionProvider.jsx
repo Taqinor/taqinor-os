@@ -18,10 +18,13 @@ import { refusDeConnexion } from '../features/auth/refusConnexion'
 import {
   SESSION_EXPIRED_EVENT, subscribeToSessionLogout, emitAuthLogout, prendreEcritureRefusee, emitSessionRestored,
 } from './session-bridge'
+import { AccesArrete } from './AccesArrete'
+import { useDroitsAJour } from './useDroitsAJour'
 import { toastInfo } from '../lib/toast'
 import { isAnyFormDirty, confirmLeaveIfDirty, useConfirmationSortie } from '../ui/useDirtyGuard'
 
 export function SessionProvider({ children }) {
+  useDroitsAJour()
   useConfirmationSortie() // AERR155 — boîte « Quitter sans enregistrer ? » pour toute l'application
   const [open, setOpen] = useState(false)
   const [username, setUsername] = useState('')
@@ -111,7 +114,9 @@ export function SessionProvider({ children }) {
   // VX62 — un rechargement dur (`window.location.href`) détruit tout formulaire
   // en cours : si un formulaire modifié est monté, on confirme d'abord.
   const goToLogin = useCallback(() => {
-    confirmLeaveIfDirty(isAnyFormDirty()).then((ok) => {
+    confirmLeaveIfDirty(isAnyFormDirty(),
+      "Ce que vous avez tapé n'est pas enregistré et sera perdu. Pour le garder, restez et reconnectez-vous ici.",
+    ).then((ok) => {
       if (!ok) return
       dismiss()
       // R105-11 — même `?next=` que les loaders du routeur (VX65) : Login y revient.
@@ -125,6 +130,7 @@ export function SessionProvider({ children }) {
   return (
     <>
       {children}
+      <AccesArrete />
       <Dialog
         open={open}
         onOpenChange={(v) => { if (!v) dismiss() }}
@@ -133,7 +139,8 @@ export function SessionProvider({ children }) {
           <DialogHeader>
             <DialogTitle>Session expirée</DialogTitle>
             <DialogDescription>
-              Votre session a expiré. Reconnectez-vous pour continuer — votre travail en cours est conservé.
+              Reconnectez-vous ici : ce que vous avez tapé est gardé.
+              {open && isAnyFormDirty() && ' En passant par la page de connexion, il serait perdu.'}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">

@@ -48,8 +48,32 @@ export function emitSessionExpired() {
   // « Session expirée » s'ouvrait par-dessus toute la page et son overlay
   // bloquait TOUS les clics. Un 401 sans session n'est pas une expiration :
   // c'est simplement « pas connecté » — le routeur, lui, mène au login.
-  if (!sessionEstActive()) return
+  // `accesArrete` : la séance est déjà arrêtée pour une raison que se reconnecter ne lèverait pas.
+  if (!sessionEstActive() || accesArrete) return
   window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT))
+}
+
+// La société est suspendue, ou le compte fermé, pendant le travail : le serveur le dit par un `code` stable. L'écran
+// s'arrête une seule fois et dit pourquoi (AccesArrete), au lieu d'un avis par appel refusé, ou d'une demande de mot
+// de passe à quelqu'un qui n'a plus de compte.
+export const ACCES_ARRETE_EVENT = 'taqinor:acces-arrete'
+const RAISONS_D_ARRET = ['societe_suspendue', 'compte_ferme']
+let accesArrete = false
+export const raisonDArret = (erreur) => RAISONS_D_ARRET.find((r) => r === erreur?.response?.data?.code)
+/** Vrai si ce refus arrête la séance : l'écran le dit, l'appelant n'ajoute rien. */
+export function signalerArret(erreur) {
+  const raison = raisonDArret(erreur)
+  if (!raison || typeof window === 'undefined' || !sessionEstActive()) return false
+  accesArrete = true
+  window.dispatchEvent(new CustomEvent(ACCES_ARRETE_EVENT, { detail: raison }))
+  return true
+}
+export function noterAccesRouvert() { accesArrete = false }
+
+// Un appel vient d'être refusé faute de droit : le rôle a pu changer pendant la séance (useDroitsAJour relit le profil).
+export const DROIT_REFUSE_EVENT = 'taqinor:droit-refuse'
+export function emitDroitRefuse() {
+  if (typeof window !== 'undefined' && sessionEstActive()) window.dispatchEvent(new CustomEvent(DROIT_REFUSE_EVENT))
 }
 
 // La reconnexion SUR PLACE a réussi (SessionProvider) : les écrans restés ouverts retirent leur phrase

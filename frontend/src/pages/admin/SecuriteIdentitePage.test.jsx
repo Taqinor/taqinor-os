@@ -8,7 +8,7 @@ import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { confirmerSuppression } from './confirmation.testHelpers.js'
 
 /* WIR134 — l'écran Sécurité & Identité monte ses onglets, liste/crée une règle
-   IP, révoque un appareil, lit la posture. */
+   IP, lit la posture. */
 
 const H = vi.hoisted(() => ({
   npList: vi.fn(() => Promise.resolve({ data: [] })),
@@ -16,8 +16,6 @@ const H = vi.hoisted(() => ({
   ipList: vi.fn(() => Promise.resolve({ data: [] })),
   ipCreate: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
   ipRemove: vi.fn(() => Promise.resolve({ data: {} })),
-  devList: vi.fn(() => Promise.resolve({ data: [{ id: 3, label: 'iPhone', is_active: true }] })),
-  devForget: vi.fn(() => Promise.resolve({ data: {} })),
   posture: vi.fn(() => Promise.resolve({ data: { score: 72, mfa_pct: 90, sso: true, dormant: 1, sod_open: 0, items_faibles: ['1 compte dormant'] } })),
   bgList: vi.fn(() => Promise.resolve({ data: [] })),
   bgGrant: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
@@ -32,12 +30,16 @@ vi.mock('../../api/identityApi', () => ({
   default: {
     networkPolicies: { list: H.npList, create: H.npCreate },
     ipRules: { list: H.ipList, create: H.ipCreate, remove: H.ipRemove },
-    trustedDevices: { list: H.devList, forget: H.devForget },
     posture: H.posture,
     breakGlass: { list: H.bgList, grant: H.bgGrant },
     serviceAccounts: { list: H.saList, create: H.saCreate, remove: H.saRemove },
   },
 }))
+vi.mock('../../api/axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: [
+  { id: 5, username: 'admin', first_name: 'Dina', last_name: 'Saidi', is_active: true },
+  { id: 6, username: 'nour', first_name: 'Nour', last_name: 'Alaoui', is_active: true, role_nom: 'Viewer' },
+  { id: 7, username: 'parti', is_active: false },
+] })) } }))
 vi.mock('../../api/parametresApi', () => ({
   default: { getProfile: H.getProfile, updateProfile: H.updateProfile },
 }))
@@ -95,7 +97,7 @@ describe('WIR134 SecuriteIdentitePage', () => {
   it('lit la posture de sécurité', async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('tab', { name: /Posture/ }))
+    await user.click(screen.getByRole('tab', { name: /Niveau de sécurité/ }))
     await waitFor(() => expect(H.posture).toHaveBeenCalled())
     expect(await screen.findByText('72')).toBeInTheDocument()
     expect(screen.getByText('1 compte dormant')).toBeInTheDocument()
@@ -124,18 +126,29 @@ describe('WIR134 SecuriteIdentitePage', () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(screen.getByRole('tab', { name: /Bannière/ }))
-    const champ = await screen.findByLabelText(/comptes dormants/)
+    const champ = await screen.findByLabelText(/sans connexion depuis/)
     expect(champ).toHaveValue(45)
     await user.clear(champ)
     await user.type(champ, '60')
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(H.updateProfile).toHaveBeenCalledWith(
-      { login_banner_text: 'Accès réservé', lockout_max_attempts: 5, dormant_days: 60 }))
+      { login_banner_text: 'Accès réservé', lockout_max_attempts: 5, dormant_days: 60, allow_device_trust: false }))
     await user.clear(champ)
     await new Promise((r) => setTimeout(r, 450)) // verrou anti-double-clic du Button (CAD177)
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(H.updateProfile).toHaveBeenLastCalledWith(
       expect.objectContaining({ dormant_days: 0 })))
+  })
+
+  it('TR-67 : « ne plus taper le code » est éteint par défaut et se règle ici', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('tab', { name: /Bannière/ }))
+    const laCase = await screen.findByRole('checkbox', { name: /ne plus taper le code/ })
+    expect(laCase).not.toBeChecked()
+    await user.click(laCase)
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(H.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ allow_device_trust: true })))
   })
 
   it('AERR64 — Supprimer puis Annuler : aucune suppression ; confirmation nommée', async () => {
@@ -156,21 +169,19 @@ describe('WIR134 SecuriteIdentitePage', () => {
     H.ipList.mockImplementation(() => Promise.resolve({ data: [] }))
   })
 
-  it('D-CHL5-73 — accès d’urgence à soi-même : bouton éteint et raison dite ; à un autre : accordé', async () => {
+  it('TR-75, D-CHL5-73 : l’accès d’urgence se donne par le nom, jamais à soi-même', async () => {
+    H.bgList.mockResolvedValue({ data: [{ id: 1, user: 6, motif: 'serveur en panne', actif: false }] })
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('tab', { name: /Break-glass/ }))
-    const cible = await screen.findByLabelText('ID utilisateur cible')
+    await user.click(screen.getByRole('tab', { name: /Accès d'urgence/ }))
+    expect(await screen.findByText('Nour Alaoui')).toBeInTheDocument()
+    await user.click(screen.getByRole('combobox', { name: 'Personne' }))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Nour Alaoui (Lecture seule)'])
+    await user.click(screen.getByRole('option', { name: /Nour/ }))
+    const donner = screen.getByRole('button', { name: 'Donner l\'accès' })
+    expect(donner).toBeDisabled()
     await user.type(screen.getByLabelText('Motif'), 'panne')
-    await user.type(cible, '5')
-    const octroyer = screen.getByRole('button', { name: 'Octroyer' })
-    expect(octroyer).toBeDisabled()
-    expect(octroyer).toHaveAccessibleDescription(/demandez à un autre Directeur ou Administrateur/)
-    await user.clear(cible)
-    await user.type(cible, '6')
-    expect(octroyer).toBeEnabled()
-    expect(screen.queryByText(/à soi-même/)).toBeNull()
-    await user.click(octroyer)
-    await waitFor(() => expect(H.bgGrant).toHaveBeenCalledWith({ user_id: '6', motif: 'panne', duree_minutes: 60 }))
+    await user.click(donner)
+    await waitFor(() => expect(H.bgGrant).toHaveBeenCalledWith({ user_id: 6, motif: 'panne', duree_minutes: 60 }))
   })
 })

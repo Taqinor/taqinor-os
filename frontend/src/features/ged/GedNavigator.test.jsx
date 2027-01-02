@@ -101,6 +101,7 @@ import { formatDate } from '../../lib/format'
 // VX152 — GedNavigator rend désormais le moteur DataTable partagé, qui lit la
 // densité via useTheme : comme tout écran consommant DataTable, le test doit
 // fournir le ThemeProvider (cf. flotte/*Screen.test.jsx, RolesManagement.test.jsx).
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../design/ThemeProvider'
 // Le moteur DataTable appelle TOUJOURS useSearchParams (hook, même sans
 // persistToUrl) → il lui faut aussi un <Router>, en plus du <ThemeProvider>.
@@ -132,7 +133,7 @@ const renderGed = (auth = AUTH_RESPONSABLE, adresse = '/ged') =>
     <Provider store={configureStore({ reducer: { auth: (state = auth) => state } })}>
       <ThemeProvider>
         <MemoryRouter initialEntries={[adresse]}>
-          <GedNavigator />
+          <ConfirmProvider><GedNavigator /></ConfirmProvider>
         </MemoryRouter>
       </ThemeProvider>
     </Provider>,
@@ -229,13 +230,20 @@ describe('GedNavigator — écriture (U14)', () => {
     const dialog = await screen.findByRole('dialog')
     const input = dialog.querySelector('input[type="file"]')
     const file = new File(['%PDF-1.4'], 'cni.pdf', { type: 'application/pdf' })
+    // DT-56 — un nom de scanner reçoit une proposition ; l'ancien se reprend.
+    await userEvent.upload(input, new File(['%PDF-1.4'], 'Scan_0042.pdf', { type: 'application/pdf' }))
+    const nom = within(dialog).getByLabelText('Nom du document')
+    expect(nom.value).toMatch(/^Document - Docs - [\d-]{10} \(Scan_0042\)\.pdf$/)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Garder le nom d’origine' }))
+    expect(nom).toHaveValue('Scan_0042.pdf')
     await userEvent.upload(input, file)
+    expect(nom).toHaveValue('cni.pdf')
 
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Téléverser' }))
 
     await waitFor(() => expect(gedApi.uploadDocument).toHaveBeenCalled())
-    expect(gedApi.uploadDocument.mock.calls[0][0]).toMatchObject({ folder: 5 })
+    expect(gedApi.uploadDocument.mock.calls[0][0]).toMatchObject({ folder: 5, nom: 'cni.pdf' })
     expect(gedApi.uploadDocument.mock.calls[0][0].file).toBeInstanceOf(File)
   })
 
@@ -519,6 +527,22 @@ describe('GedNavigator — écriture (U14)', () => {
     }))
   })
 
+  it('DT-52 — les documents cochés partent dans un seul lien', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([{ id: 8, nom: 'a.pdf' }, { id: 9, nom: 'b.png' }, { id: 10, nom: 'c.pdf' }]))
+    gedApi.createPartage.mockResolvedValueOnce({ data: { public_url: '/ged/partage/jeton-5' } })
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Sélectionner a.pdf' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner c.pdf' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Partager' }))
+    const fenetre = await screen.findByRole('dialog', { name: 'Partager 2 documents' })
+    await userEvent.click(within(fenetre).getByRole('button', { name: 'Créer et copier le lien' }))
+    await waitFor(() => expect(gedApi.createPartage).toHaveBeenCalledWith(
+      expect.objectContaining({ document: 8, autres_documents: [10] })))
+  })
+
   it('ADOC22 — « Fusionner » absent pour une sélection non PDF', async () => {
     gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
     gedApi.getDossiers.mockResolvedValue(ok([
@@ -634,22 +658,52 @@ describe('GedNavigator — écriture (U14)', () => {
     gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Contrats', parent: null }]))
     gedApi.getDocuments.mockResolvedValue(ok([{ id: 8, nom: 'contrat.pdf', version_count: 1 }]))
     gedApi.getPartages.mockResolvedValue(ok([{
-      id: 2, created_at: '2027-01-02T10:00:00Z', created_by_nom: 'Salma', telechargements: 2,
+      id: 2, created_at: '2027-01-02T10:00:00Z', created_by_nom: 'Salma', telechargements: 2, derniere_ouverture: '2027-01-02T14:10:00Z',
       expires_at: '2099-02-01T12:00:00Z', is_accessible: true,
     }]))
     renderGed()
     await userEvent.click(await screen.findByRole('button', { name: /Contrats/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Partager contrat.pdf' }))
     const fenetre = await screen.findByRole('dialog')
-    expect(await within(fenetre).findByText('Ouvert 2 fois · se termine le 01/02/2099')).toBeInTheDocument()
+    expect(await within(fenetre).findByText('Ouvert le 02/01/2027, 2 fois en tout · se termine le 01/02/2099')).toBeInTheDocument()
     await userEvent.click(within(fenetre).getByRole('button', { name: 'Créer et copier le lien' }))
     const adresse = `${window.location.origin}/ged/partage/jeton-4`
     expect(await within(fenetre).findByText(adresse)).toBeInTheDocument()
     expect(ecrire).toHaveBeenCalledWith(adresse)
     expect(gedApi.createPartage.mock.calls[0][0]).toMatchObject({ document: 8, password: undefined })
-    await userEvent.click(within(fenetre).getByRole('button', { name: /^Couper le lien/ }))
-    await waitFor(() => expect(gedApi.revoquerPartage).toHaveBeenCalledWith(2))
-    await waitFor(() => expect(within(fenetre).queryByText(/Ouvert 2 fois/)).toBeNull())
+    // DT-40 — jamais en un geste : la question d'abord.
+    // SEM-07 — le lien qui vient de partir est dans la liste, et se coupe d'ici.
+    const couper = within(fenetre).getAllByRole('button', { name: /^Couper le lien créé/ })
+    expect(couper).toHaveLength(2)
+    await userEvent.click(couper[0])
+    const question = await screen.findByRole('alertdialog')
+    expect(gedApi.revoquerPartage).not.toHaveBeenCalled()
+    await userEvent.click(within(question).getByRole('button', { name: 'Couper le lien' }))
+    await waitFor(() => expect(gedApi.revoquerPartage).toHaveBeenCalledWith(4))
+    // L'adresse coupée ne reste pas sous les yeux.
+    await waitFor(() => expect(screen.queryByText(adresse)).toBeNull())
+  })
+
+  it('SEM-06 — au téléphone la liste des dossiers n’attend pas sous un encart vide ; un seul bouton doré', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Clients' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Contrats', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([]))
+    renderGed()
+    const invite = await screen.findByText('Choisissez un dossier')
+    expect(invite.closest('.max-md\\:hidden')).not.toBeNull()
+    await userEvent.click(screen.getByText('Contrats'))
+    const milieu = await screen.findByRole('button', { name: 'Téléverser un document' })
+    expect(milieu.closest('.max-md\\:hidden')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Téléverser' }).className).not.toBe(milieu.className)
+    expect(screen.getByRole('button', { name: 'Téléverser' })).not.toHaveClass('bg-primary')
+  })
+
+  it('SEM-06 — une armoire sans dossier ne demande pas d’en choisir un', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Clients' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([]))
+    renderGed()
+    expect(await screen.findByText('Les documents se rangent dans des dossiers.')).toBeInTheDocument()
+    expect(screen.queryByText('Choisissez un dossier')).toBeNull()
   })
 
   it('DT-20 — documents en panne : « Chargement impossible », jamais « dossier vide » ; un refus se dit', async () => {
@@ -1087,7 +1141,7 @@ describe('GedNavigator — écriture (U14)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /^Appliquer$/i }))
 
     await waitFor(() => expect(gedApi.operationsLot).toHaveBeenCalledWith({
-      documents: [8, 9], operation: 'tagger', params: { tag: '3' },
+      documents: [8, 9], operation: 'tagger', params: { tag: 3 },
     }))
     expect(await within(dialog).findByText(/Document archivé légalement\./)).toBeInTheDocument()
   })

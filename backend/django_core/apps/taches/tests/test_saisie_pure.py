@@ -6,6 +6,7 @@ Repère §0 : mardi 17/11/2026 10:00 ; projets Polydesign (id 3, actif) et Maiso
 actif, étape Achats id 8) ; aucun férié, aucune étiquette existante.
 """
 import unittest
+import unicodedata
 from datetime import date, datetime, time
 from pathlib import Path
 
@@ -194,6 +195,112 @@ LIGNES = [
     ('R6l', 'Commander les rails le 15', 'Commander les rails', {'jour_prevu': j(15, 12)}),
     ('R6m', 'Acheter le 25 kg de ciment', 'Acheter le 25 kg de ciment', {}),
     ('R6n', 'Payer le loyer le 31', 'Payer le loyer', {'jour_prevu': j(31, 12)}),
+    # ATCH30 — la date complète gagne sur le jour de semaine qui la précède
+    ('D1', 'Réunion avec Karim mardi 15 décembre à 10h', 'Réunion avec Karim',
+     {'jour_prevu': j(15, 12), 'heure_debut': '10:00', 'moment': 'matin'}),
+    ('D1a', 'Réunion le mardi 15/12', 'Réunion', {'jour_prevu': j(15, 12)}),
+    ('D1b', 'Réunion lundi 15 décembre', 'Réunion', {'jour_prevu': j(15, 12)}, ('deux_jour',)),
+    ('D2', 'Call Monday, Dec 14', 'Call', {'jour_prevu': j(14, 12)}, (), None, 'capture', 'journee'),
+    # ATCH31 — le quantième écrit AVANT « de chaque mois »
+    ('D3', 'Payer loyer le 1er de chaque mois', 'Payer loyer',
+     {'jour_prevu': j(1, 12), 'recurrence': rec('mensuel', 1, jour_du_mois=1)}),
+    ('D3a', 'Payer loyer le 10 de chaque mois', 'Payer loyer',
+     {'jour_prevu': j(10, 12), 'recurrence': rec('mensuel', 1, jour_du_mois=10)}),
+    ('D4', 'Pay rent on the 1st of every month', 'Pay rent',
+     {'jour_prevu': j(1, 12), 'recurrence': rec('mensuel', 1, jour_du_mois=1)}),
+    # ATCH34 — « du soir / du matin » juste après une heure
+    ('D5', 'Rappeler Karim à 8h du soir', 'Rappeler Karim',
+     {'jour_prevu': j(17), 'heure_debut': '20:00', 'moment': 'soir'}),
+    ('D6', 'Dîner 9h du soir', 'Dîner',
+     {'jour_prevu': j(17), 'heure_debut': '21:00', 'moment': 'soir'}),
+    # ATCH36 — une heure de 0 à 4 h après « soir » est la nuit qui suit
+    # ATCH35 — la date dite avec une récurrence est le départ de la série
+    ('D7', 'Anniversaire Karim chaque année le 15 mars', 'Anniversaire Karim',
+     {'jour_prevu': j(15, 3, 2027), 'recurrence': {**rec('annuel'), 'date_debut': j(15, 3, 2027)}}),
+    ('D7a', 'Rapport chaque lundi à partir du 4 janvier', 'Rapport',
+     {'jour_prevu': j(4, 1, 2027),
+      'recurrence': {**rec('hebdo', 1, '1000000'), 'date_debut': j(4, 1, 2027)}}),
+    ('D7b', 'Payer loyer chaque mois dès le 4 janvier', 'Payer loyer',
+     {'jour_prevu': j(4, 1, 2027),
+      'recurrence': {**rec('mensuel', jour_du_mois=4), 'date_debut': j(4, 1, 2027)}}),
+    ('D7c', 'Payer loyer chaque mois le 10 from january 4', 'Payer loyer',
+     {'jour_prevu': j(10, 1, 2027),
+      'recurrence': {**rec('mensuel', jour_du_mois=10), 'date_debut': j(4, 1, 2027)}}),
+    ('D7d', 'Arroser chaque semaine à partir du 4 janvier', 'Arroser',
+     {'jour_prevu': j(4, 1, 2027),
+      'recurrence': {**rec('hebdo', 1, '1000000'), 'date_debut': j(4, 1, 2027)}}),
+    ('D7e', 'Bilan chaque année le 15 mars 2020', 'Bilan le 15 mars 2020',
+     {'jour_prevu': j(17), 'recurrence': rec('annuel')}, ('deux_jour', 'date_passee')),
+    ('D8', 'Sauvegarde ce soir à 1h', 'Sauvegarde',
+     {'jour_prevu': j(18), 'heure_debut': '01:00', 'moment': 'matin'}),
+    ('D9', 'Sauvegarde ce soir à 0h30', 'Sauvegarde',
+     {'jour_prevu': j(18), 'heure_debut': '00:30', 'moment': 'matin'}),
+    ('D9a', 'Sauvegarde lundi soir à 1h', 'Sauvegarde',
+     {'jour_prevu': j(24), 'heure_debut': '01:00', 'moment': 'matin'}),
+    # ATCH41 — « à minuit » vaut « à 0h »
+    ('D10', 'Envoyer à minuit', 'Envoyer',
+     {'jour_prevu': j(18), 'heure_debut': '00:00', 'moment': 'matin'}, ('heure_passee',)),
+    ('D10a', 'Call demain at midnight', 'Call',
+     {'jour_prevu': j(18), 'heure_debut': '00:00', 'moment': 'matin'}),
+    ('D11', 'Préparer la messe de minuit', 'Préparer la messe de minuit', {}),
+    # ATCH34 — « du soir » vaut aussi pour l'heure d'une échéance et d'un rappel
+    ('D12', 'Rapport pour 9h du soir', 'Rapport', {'echeance': j(17), 'echeance_heure': '21:00'}),
+    ('D13', 'Rapport pour vendredi à 9h du soir', 'Rapport', {'echeance': j(20), 'echeance_heure': '21:00'}),
+    ('D14', 'Appeler Ali rappelle-moi à 9h du soir', 'Appeler Ali',
+     {'jour_prevu': j(17), 'rappel': {'jour': j(17), 'heure': '21:00'}}),
+    ('D15', 'Call Ali tomorrow remind me at 9h du soir', 'Call Ali',
+     {'jour_prevu': j(18), 'rappel': {'ancre': 'jour_prevu', 'decalage_jours': 0, 'heure': '21:00'}}),
+    ('D16', 'Rapport pour 9h ce soir', 'Rapport', {'echeance': j(17), 'echeance_heure': '21:00'}),
+    ('D17', 'Appeler Ali rappelle-moi à 9h ce soir', 'Appeler Ali',
+     {'jour_prevu': j(17), 'rappel': {'jour': j(17), 'heure': '21:00'}}),
+]
+
+
+def _relatif(ident, saisie, titre, heure_tache, rappel, moment='matin', jour=18, decalage=0):
+    return (ident, saisie, titre, {'jour_prevu': j(jour), 'heure_debut': heure_tache, 'moment': moment,
+            'rappel': {'ancre': 'jour_prevu', 'decalage_jours': decalage, 'heure': rappel}})
+
+
+# C2, C3, F4 — rappels relatifs à l'heure de la tâche (jamais une durée, rien ne reste dans le titre).
+LIGNES += [
+    _relatif('R1', 'Rappeler Mehdi demain à 10h rappel 15 min avant', 'Rappeler Mehdi', '10:00', '09:45'),
+    _relatif('R2', 'Livrer demain 9h rappelle-moi 1h avant', 'Livrer', '09:00', '08:00'),
+    _relatif('R3', 'Appeler demain à 10h rappelle-moi 30 min avant', 'Appeler', '10:00', '09:30'),
+    _relatif('R4', 'Appeler demain 10h avec un rappel une heure avant', 'Appeler', '10:00', '09:00'),
+    _relatif('R5', 'Appeler demain à 10h rappel 15 minutes avant', 'Appeler', '10:00', '09:45'),
+    _relatif('R6', 'Rappeler Mehdi Idrissi demain à 10h rappelle-moi', 'Rappeler Mehdi Idrissi', '10:00', '10:00'),
+    _relatif('R7', 'Rappelle-moi de rappeler Karim demain à 9h', 'rappeler Karim', '09:00', '09:00'),
+    _relatif('R8', "rappelle-moi d'appeler Karim demain à 9h", 'appeler Karim', '09:00', '09:00'),
+    _relatif('R9', 'Vol demain à minuit rappel 1h avant', 'Vol', '00:00', '23:00', decalage=-1),
+    ('R10', "Rappelle-moi aujourd'hui à 11h de rappeler X", 'rappeler X',
+     {'rappel': {'jour': j(17), 'heure': '11:00'}}),
+    ('R11', 'Appeler demain rappel 15 min avant', 'Appeler rappel 15 min avant', {'jour_prevu': j(18)}),
+    ('R12', 'Appeler demain rappelle-moi', 'Appeler rappelle-moi', {'jour_prevu': j(18)}),
+    ('R13', 'Rappelle-moi de payer demain', 'Rappelle-moi de payer', {'jour_prevu': j(18)}),
+    ('R14', 'Lait demain 9h rappel 1h avant', 'Lait rappel 1h avant',
+     {'jour_prevu': j(18), 'heure_debut': '09:00', 'moment': 'matin'}, (), None, 'capture'),
+]
+
+
+# C14 — « échéance … » se lit comme « avant … » ; pas d'espace avant la virgule. Repère mardi 17/11.
+LIGNES += [
+    ('X1', 'Préparer le devis Bouazza vendredi, échéance lundi 23', 'Préparer le devis Bouazza',
+     {'jour_prevu': j(20), 'echeance': j(23)}),
+    ('X2', 'Devis échéance vendredi', 'Devis', {'echeance': j(20)}),
+    ('X3', 'Devis échéance le 25', 'Devis', {'echeance': j(25)}),
+    ('X4', 'Devis avant lundi 23', 'Devis', {'echeance': j(23)}),
+    ('X5', 'Devis échéance lundi 24', 'Devis', {'echeance': j(24)}, ('deux_jour',)),
+    ('X6', "Revoir l'échéance demain", "Revoir l'échéance", {'jour_prevu': j(18)}),
+    ('X7', 'Appeler Ali demain, puis Sara', 'Appeler Ali, puis Sara', {'jour_prevu': j(18)}),
+    # C18 — « lundi 23 » (sans mois) : le prochain 23, sauf si une unité ou un nom suit le nombre.
+    ('X8', 'Vérifier onduleur Tazi lundi 23', 'Vérifier onduleur Tazi', {'jour_prevu': j(23)}),
+    ('X9', 'Relancer lundi 23 à 10h', 'Relancer', {'jour_prevu': j(23), 'heure_debut': '10:00', 'moment': 'matin'}),
+    ('X10', 'Relancer mardi 23', 'Relancer', {'jour_prevu': j(23)}, ('deux_jour',)),
+    ('X11', 'Poser lundi 18 panneaux', 'Poser 18 panneaux', {'jour_prevu': j(23)}),
+    ('X12', 'Poser lundi 3 rails', 'Poser 3 rails', {'jour_prevu': j(23)}),
+    ('X13', 'Poser lundi 18h', 'Poser', {'jour_prevu': j(23), 'heure_debut': '18:00', 'moment': 'soir'}),
+    ('X14', 'Vérifier onduleur Tazi lundi 18', 'Vérifier onduleur Tazi',
+     {'jour_prevu': '2027-01-18'}, (), (date(2027, 1, 6), MARDI[1])),
 ]
 
 
@@ -252,6 +359,18 @@ def lire(saisie, repere=MARDI, **kw):
 class SortieEtOptionsTests(unittest.TestCase):
     """Ce que la table ne dit pas : jetons, ignorer, existants, rappel, portes, bornes."""
 
+    def test_texte_nfd_lu_comme_nfc(self):
+        def nfd(texte):
+            return unicodedata.normalize('NFD', texte)
+        a = lire(nfd('Relancer après-demain'))
+        self.assertEqual((a.titre, a.champs['jour_prevu']), ('Relancer', j(19)))
+        a = lire(nfd('Point chaque jour ouvré'))
+        self.assertEqual(a.titre, 'Point')
+        self.assertIn('recurrence', a.champs)
+        apercu = coller(nfd('Réunions\nAppeler après-demain'), taches_ouvertes=[(11, 'Réunions', None)])
+        self.assertEqual(titres(apercu), ['Réunions', 'Appeler'])
+        self.assertEqual(apercu['lignes'][0]['doublon_de'], 11)
+
     def test_jetons_disent_ou_et_quoi(self):
         a = lire('Appeler Karim demain #SiteWeb')
         jour, projet = a.jetons
@@ -261,6 +380,21 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual((projet['type'], projet['debut'], projet['fin']), ('projet', 21, 29))
         self.assertEqual(projet['libelle'], 'Nouveau projet : SiteWeb')
         self.assertEqual(projet['valeur']['priorite'], 2)
+
+    def test_une_date_de_l_autre_annee_dit_son_annee(self):
+        # « 02/01 » relu en novembre 2026 part en 2027 : la puce le dit ; cette année, l'année se tait
+        def puces(texte):
+            return [j['libelle'] for j in lire(texte).jetons]
+        self.assertEqual(puces('Appeler Tazi 02/01'), ['sam. 2 janv. 2027'])
+        self.assertEqual(puces('Appeler Tazi 2 janvier'), ['sam. 2 janv. 2027'])
+        self.assertEqual(puces('Appeler Tazi 02/12'), ['mer. 2 déc.'])
+        self.assertEqual(puces('Payer Tazi avant le 02/01'), ['échéance sam. 2 janv. 2027'])
+
+    def test_une_date_a_presque_un_an_dit_son_annee(self):
+        from apps.taches.saisie.grammaire import libelle_jour
+        janvier = datetime(2027, 1, 6).date()
+        self.assertEqual(libelle_jour(datetime(2027, 12, 28).date(), janvier), 'mar. 28 déc. 2027')
+        self.assertEqual(libelle_jour(datetime(2027, 3, 12).date(), janvier), 'ven. 12 mars')
 
     def test_ignorer_remet_le_jeton_dans_le_titre(self):
         a = lire('Appeler Karim demain', ignorer=[{'type': 'jour', 'source': 'demain'}])
@@ -300,7 +434,7 @@ class SortieEtOptionsTests(unittest.TestCase):
         for saisie, attendu, titre in (
                 ('Visite #Chantier Benali 9 kWc demain', 12, 'Visite'),
                 ('Photos #Site web', 13, 'Photos'),
-                ('Stand #salon solaire expo, vite', 11, 'Stand , vite'),
+                ('Stand #salon solaire expo, vite', 11, 'Stand, vite'),
                 ('#Site Polydesign relancer', 14, 'relancer')):
             with self.subTest(saisie=saisie):
                 a = lire(saisie, projets=self.PROJETS_LONGS)
@@ -378,11 +512,35 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual(
             a.erreurs, {'titre': ['Le titre est vide une fois la date et le projet retirés.']})
 
+    def test_rappel_en_jours_avant(self):
+        # semaine simulée (F4) : « la veille » et « 2 jours avant » restaient dans le titre, sans rappel
+        for texte, jours, heure, titre, ancre in (
+            ('Déposer le dossier vendredi rappelle-moi la veille', -1, '09:00', 'Déposer le dossier', 'jour_prevu'),
+            ('Envoyer le contrat vendredi 16h rappel 2 jours avant', -2, '16:00', 'Envoyer le contrat', 'jour_prevu'),
+            ('Envoyer le contrat vendredi 16h rappel la veille à 18h', -1, '18:00', 'Envoyer le contrat', 'jour_prevu'),
+            ('Payer la CNSS avant le 30/11 rappelle-moi trois jours avant', -3, '09:00', 'Payer la CNSS', 'echeance'),
+        ):
+            with self.subTest(texte):
+                a = lire(texte)
+                self.assertEqual(a.champs['rappel'], {'ancre': ancre, 'decalage_jours': jours, 'heure': heure})
+                self.assertEqual(a.titre, titre)
+        self.assertIn('Rappel jeu. 19 nov. 09:00',
+                      [x['libelle'] for x in lire('Déposer le dossier vendredi rappelle-moi la veille').jetons])
+        sans_jour = lire('Déposer le dossier rappelle-moi la veille')
+        self.assertNotIn('rappel', sans_jour.champs)
+        self.assertEqual(sans_jour.titre, 'Déposer le dossier rappelle-moi la veille')
+
     def test_rappel_avec_sa_propre_date_est_absolu(self):
         a = lire('Appeler Karim rappel demain 9h')
         self.assertEqual(a.champs['rappel'], {'jour': j(18), 'heure': '09:00'})
         self.assertNotIn('jour_prevu', a.champs)
         self.assertEqual(a.titre, 'Appeler Karim')
+
+    def test_la_puce_d_un_rappel_relatif_dit_l_heure_calculee(self):
+        puces = [x['libelle'] for x in lire('Appeler demain à 10h rappel 15 min avant').jetons]
+        self.assertIn('Rappel 09:45', puces)
+        veille = lire('Vol demain à minuit rappel 1h avant').jetons[-1]['libelle']
+        self.assertEqual(veille, 'Rappel mar. 17 nov. 23:00')
 
     def test_rappel_sans_jour_pose_le_jour_prevu(self):
         a = lire('Appeler rappel 9h')
@@ -395,9 +553,15 @@ class SortieEtOptionsTests(unittest.TestCase):
     def test_recurrence_prime_sur_le_jour(self):
         a = lire('Appeler demain chaque lundi')
         self.assertEqual(a.champs['jour_prevu'], j(23))
-        self.assertEqual(a.titre, 'Appeler demain')
-        self.assertEqual(a.alertes, ('deux_jour',))
-        self.assertEqual([t['type'] for t in a.jetons], ['recurrence'])
+        self.assertEqual(a.titre, 'Appeler')
+        self.assertEqual(a.alertes, ())
+        self.assertEqual([t['type'] for t in a.jetons], ['jour', 'recurrence'])
+        self.assertEqual(a.champs['recurrence']['date_debut'], j(18))
+
+    def test_ignorer_la_recurrence_laisse_le_prefixe_de_depart(self):
+        a = lire('Rapport à partir du 4 janvier chaque lundi',
+                 ignorer=[{'type': 'recurrence', 'source': 'chaque lundi'}])
+        self.assertEqual(a.titre, 'Rapport à partir du chaque lundi')
 
     def test_recurrence_jours_ouvres_lit_est_ouvre_injecte(self):
         def ferie_aujourdhui(d):
@@ -576,6 +740,16 @@ class CollageTests(unittest.TestCase):
                          [False, True, True, True, False, True, True])
         self.assertEqual(apercu['lignes'][1]['champs']['jour_prevu'], '2026-11-18')
 
+    def test_export_whatsapp_horodatage_et_auteur_retires(self):
+        apercu = coller('[17/11/2026, 09:14] Reda: appeler Karim demain\n'
+                        '[17/11/26, 09:15:02] Reda: envoyer devis lundi\n'
+                        '17/11/2026 09:16 - Reda: relancer banque demain')
+        self.assertEqual(titres(apercu), ['appeler Karim', 'envoyer devis', 'relancer banque'])
+        self.assertEqual([ligne['champs'] for ligne in apercu['lignes']],
+                         [{'priorite': 0, 'jour_prevu': jour} for jour in (j(18), j(23), j(18))])
+        self.assertEqual([ligne['alertes'] for ligne in apercu['lignes']], [[], [], []])
+        self.assertEqual([p['source'] for p in apercu['projets_communs']], [])
+
     def test_lignes_vides_et_ponctuation_seule_retirees(self):
         apercu = coller('---\n\n***\n  \nPremière tâche\n…\n- \nSeconde tâche',
                         projet_impose={'id': 5, 'nom': 'Maison', 'nouveau': False})
@@ -733,6 +907,17 @@ class CollageTests(unittest.TestCase):
             with self.subTest(nom):
                 self.assertEqual(coller(texte)['projets_communs'], [])
 
+    def test_une_liste_de_taches_sans_titre_ne_perd_pas_sa_premiere(self):
+        # semaine simulée : « Demander le devis… » devenait le NOM d'un projet et n'était plus une tâche
+        apercu = coller('Demander le devis assurance\nTrier les factures\nAppeler la mairie')
+        self.assertEqual(apercu['projets_communs'], [])
+        self.assertEqual(titres(apercu), ['Demander le devis assurance', 'Trier les factures', 'Appeler la mairie'])
+        for texte in ('Chantier Benali\nAppeler Karim\nTrier les factures',
+                      'Préparer le salon\n- Commander le stand\n- Payer la salle',
+                      'Préparer le salon\nStand\nKakémonos'):
+            with self.subTest(texte):
+                self.assertEqual(len(coller(texte)['projets_communs']), 1)
+
     def test_premiere_ligne_de_60_caracteres_reste_un_projet(self):
         apercu = coller('C' * 60 + '\nLait\nPain')
         self.assertEqual(len(apercu['projets_communs']), 1)
@@ -750,12 +935,25 @@ class CollageTests(unittest.TestCase):
 
     def test_doublons_avec_une_tache_ouverte_et_dans_la_liste(self):
         apercu = coller('Appeler Karim\nappeler  KARIM\nPayer\npayer',
-                        taches_ouvertes=[(11, 'Payer')],
+                        taches_ouvertes=[(11, 'Payer', 5)],
                         projet_impose={'id': 5, 'nom': 'Maison', 'nouveau': False})
         lignes = apercu['lignes']
         self.assertEqual([ligne['doublon_de'] for ligne in lignes], [None, None, 11, 11])
         self.assertEqual([ligne['doublon_de_ligne'] for ligne in lignes], [None, 0, None, None])
         self.assertEqual([ligne['cochee'] for ligne in lignes], [True, False, False, False])
+
+    def test_meme_titre_dans_deux_projets_n_est_pas_un_doublon(self):
+        ouvertes = [(11, 'Commander panneaux', 7), (12, 'Lait', 7)]
+        apercu = coller('Chantier Benali:\n- Commander panneaux\n- Appeler Ali lundi\n'
+                        'Chantier Sami:\n- Commander panneaux\n- Appeler Ali jeudi',
+                        taches_ouvertes=ouvertes)
+        lignes = apercu['lignes']
+        self.assertEqual([ligne['cochee'] for ligne in lignes], [True] * 4)
+        self.assertEqual([(ligne['doublon_de'], ligne.get('doublon_de_ligne')) for ligne in lignes],
+                         [(None, None)] * 4)
+        # Sans projet : le titre seul suffit.
+        lait = coller('lait\nlait', taches_ouvertes=ouvertes)['lignes'][-1]
+        self.assertEqual((lait['doublon_de'], lait['cochee']), (12, False))
 
     def test_projet_suggere_sans_ia(self):
         texte = 'Tâche demain\nPeindre la maison\nAppeler Polydesign et la Maison\nRien'
@@ -824,6 +1022,12 @@ class PlanCollePlanTests(unittest.TestCase):
         self.assertEqual([t['titre'] for t in taches], ['Réception', 'Câbler', 'Finir'])
         self.assertEqual([t['jalon'] for t in taches], [True, False, False])
         self.assertEqual(taches[1]['sous_taches'], ['test 1', 'test 2'])
+
+    def test_tirets_sous_une_tache_a_tiret_sont_des_taches_soeurs(self):
+        """TT-39 : « Achats: / - Panneaux / - Onduleur » = 2 tâches ; sous une tâche sans tiret, une sous-tâche."""
+        plan = decouper_plan('Achats:\n- Panneaux\n- Onduleur\nÉtudes :\n- Plan\nVisite\n- photos')
+        self.assertEqual([[(t['titre'], t['sous_taches']) for t in s['taches']] for s in plan['sections']],
+                         [[('Panneaux', []), ('Onduleur', [])], [('Plan', []), ('Visite', ['photos'])]])
 
     def test_plusieurs_etapes_et_taches_avant_la_premiere(self):
         plan = decouper_plan('Réserver le stand\nÉtudes:\nVisite\nMontage :\nPoser')

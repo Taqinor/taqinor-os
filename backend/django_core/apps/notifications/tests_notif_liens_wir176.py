@@ -350,16 +350,15 @@ class DaDecideeLinkTests(TestCase):
             objet='Câbles WIR176', statut=DemandeAchat.Statut.SOUMISE,
             created_by=self.demandeur)
 
-    def test_approuver_link_lands_on_chantiers_demandes_achat_sans_param(self):
+    def test_approuver_link_ouvre_la_demande(self):
+        """SEM-03 — l'écran des demandes lit `?da=` depuis NT-08."""
         da = self._demande()
         r = self.api.post(
             f'/api/django/installations/demandes-achat/{da.id}/approuver/')
         self.assertEqual(r.status_code, 200, r.data)
         notif = Notification.objects.get(
             recipient=self.demandeur, event_type=EventType.DA_DECIDEE)
-        self.assertEqual(notif.link, '/chantiers/demandes-achat')
-        self.assertNotIn('/installations/demandes-achat', notif.link)
-        self.assertNotIn('?', notif.link)
+        self.assertEqual(notif.link, f'/chantiers/demandes-achat?da={da.id}')
 
 
 # ── CHT9 — INTERVENTION_REPLANIFIEE / _ANNULEE / TRANCHE_A_FACTURER ───────
@@ -702,6 +701,21 @@ class LienServiTests(TestCase):
             self.responsable, EventType.BCF_LATE),
             '/stock/bons-commande-fournisseur')
 
+    def test_ancienne_alerte_d_appareil_devient_lisible(self):
+        brut = ('Nouvelle connexion depuis un appareil inconnu : ')
+        ligne = Notification.objects.create(
+            company=self.company, recipient=self.limite,
+            event_type=EventType.SECURITY_ALERT,
+            title='Nouvelle connexion depuis un appareil inconnu',
+            body=brut + 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                        'HeadlessChrome/140.0 Safari/537.36')
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION='Bearer '
+                        + str(AccessToken.for_user(self.limite)))
+        rep = api.get(f'/api/django/notifications/notifications/{ligne.pk}/')
+        self.assertEqual(rep.data['body'], brut + 'Chrome sur Windows')
+        self.assertEqual(rep.data['link'], '/mes-appareils')
+
     def test_nouvel_appareil_ouvre_mes_appareils_et_dit_quoi_faire(self):
         from authentication.device import note_login_device
         from authentication.models import UserSession
@@ -714,4 +728,208 @@ class LienServiTests(TestCase):
                 recipient=user, event_type=EventType.SECURITY_ALERT)
             self.assertIn('prévenez tout de suite', ligne.body)
             self.assertEqual(self.lien_servi(
-                user, ligne.event_type, ligne.link), '/mes-appareils')
+                user, ligne.event_type, ligne.link), f'/mes-appareils?alerte={session.pk}')
+
+
+class ChacunOuvreSaPageTests(TestCase):
+    """Un lien reçu ne mène jamais à « accès refusé », quel que soit le rôle."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        cls.company = Company.objects.create(nom='Chacun', slug='nt-chacun')
+        cls.comptes = {}
+        for rang, (nom, codes) in enumerate(CANONICAL_SYSTEM_ROLES):
+            if nom.startswith('Portail'):
+                continue
+            role, _ = Role.objects.get_or_create(
+                company=cls.company, nom=nom,
+                defaults={'permissions': list(codes), 'est_systeme': True})
+            cls.comptes[nom] = _make_user(
+                cls.company, f'nt-page-{rang}', role=role)
+        for palier in ('normal', 'responsable'):
+            cls.comptes[f'sans rôle, {palier}'] = _make_user(
+                cls.company, f'nt-page-{palier}', palier)
+
+    def test_la_regle_dit_ce_que_le_serveur_repond(self):
+        from .acces import peut_ouvrir, regles
+        ecarts, vus = [], 0
+        for nom, user in self.comptes.items():
+            api = APIClient()
+            api.force_authenticate(user)
+            for regle in regles():
+                if 'api' not in regle:
+                    continue
+                vus += 1
+                code = api.get(f"/api/django/{regle['api']}").status_code
+                self.assertNotEqual(code, 404, regle['api'])
+                ouvre = peut_ouvrir(user, regle['chemin'])
+                # Le routeur ferme des écrans que le serveur laisserait lire
+                # (un palier, un compte sans rôle) : la règle suit le plus
+                # strict des deux.
+                if code != 403 and not ouvre and (
+                        'paliers' in regle
+                        or user.role is None and not user.is_responsable):
+                    continue
+                if (code != 403) != ouvre:
+                    ecarts.append((nom, regle['chemin'], code))
+        self.assertGreater(vus, 300)
+        self.assertEqual(ecarts, [])
+
+    def test_chaque_page_visee_a_sa_regle_ou_est_ouverte_a_tous(self):
+        from . import acces
+        from .liens import DESTINATIONS, normaliser
+        ouverts = acces.ouverts()
+        visees = {normaliser(lien) for lien in _liens_emis()}
+        visees |= set(DESTINATIONS.values())
+        self.assertEqual(sorted(
+            lien for lien in visees
+            if lien and not acces.regle_de(lien)
+            and not lien.startswith(('/api/', '/portail/client', *ouverts))),
+            [])
+
+    def test_sans_acces_la_page_du_type_ou_aucun_lien(self):
+        from .liens import lien_a_ouvrir
+        E = EventType
+        attendus = [
+            ('Commercial responsable', E.IMPERSONATION_REQUESTED, '', ''),
+            ('Directeur', E.IMPERSONATION_REQUESTED, '',
+             '/admin/impersonation'),
+            ('Technicien', E.CHAT_MENTION, '/crm/leads?lead=3', ''),
+            # Le lien de parrainage prêt : cette adresse n'a pas d'écran.
+            ('Commercial', E.DEVIS_ACCEPTED, '/ventes/devis/890',
+             '/ventes/devis?devis=890'),
+            ('Commercial', E.CHAT_MENTION, '/crm/leads?lead=3',
+             '/crm/leads?lead=3'),
+            ('Technicien', E.CHAT_MENTION, '/calepinage/3', '/calepinage/3'),
+            ('Commercial terrain', E.SECURITY_CHANGE, '', '/mes-appareils'),
+            ('Commercial terrain', E.VISITE_TERRAIN_ASSIGNEE, '/visites/3',
+             '/visites/3'),
+            ('Viewer', E.VISITE_TERRAIN_ASSIGNEE, '/visites/3', ''),
+            ('Directeur', E.SLA_CREDIT_RECALCULE, '', '/parametres/sla'),
+            ('Directeur', E.DOSSIER_ECHEANCE_DEPASSEE, '', ''),
+            ('Technicien', E.APPOINTMENT_REMINDER, '/crm/leads?lead=3',
+             '/calendrier'),
+            ('Technicien responsable', E.PORTAIL_DEMANDE_CLIENT,
+             '/portail/administration?onglet=demandes-ticket',
+             '/portail/administration?onglet=demandes-ticket'),
+            ('Technicien responsable', E.PORTAIL_DEMANDE_CLIENT,
+             '/portail/administration?onglet=documents-client', ''),
+            # Elle ouvre l'écran, pas l'onglet des demandes de ticket.
+            ('Admin Ventes', E.PORTAIL_DEMANDE_CLIENT,
+             '/portail/administration?onglet=demandes-ticket', ''),
+            ('Admin Ventes', E.ADSENGINE_ALERT, '/publicite/regles', ''),
+            ('Commercial responsable', E.INTERVENTION_REPLANIFIEE,
+             '/planification/suivi-gps', ''),
+        ]
+        self.assertEqual(
+            [(nom, str(t), lien_a_ouvrir(self.comptes[nom], t, lien))
+             for nom, t, lien, _ in attendus],
+            [(nom, str(t), voulu) for nom, t, _, voulu in attendus])
+
+    def test_une_file_ne_previent_que_qui_peut_l_ouvrir(self):
+        from .services import notify
+        tech = self.comptes['Technicien responsable']
+        chef = self.comptes['Directeur']
+        for event_type, lien in (
+                (EventType.BON_COMMANDE_CREE, '/ventes/bons-commande'),
+                (EventType.VISITEUR_CONCURRENT_SUSPECTE,
+                 '/crm/visiteurs?appareil=a')):
+            self.assertIsNone(
+                notify(tech, event_type, 'T', link=lien), event_type)
+            self.assertIsNotNone(
+                notify(chef, event_type, 'T', link=lien), event_type)
+        # Ce qui lui est confié lui parvient, même sans page à ouvrir.
+        self.assertIsNotNone(notify(
+            self.comptes['Commercial terrain'],
+            EventType.INTERVENTION_ASSIGNEE, 'T', link='/interventions?id=3'))
+        # Une activité sans fiche confiée à un technicien, oui ; un prospect,
+        # non.
+        self.assertIsNotNone(
+            notify(self.comptes['Technicien'], EventType.LEAD_ASSIGNED, 'T'))
+        self.assertIsNone(notify(
+            self.comptes['Technicien'], EventType.LEAD_ASSIGNED, 'T',
+            link='/crm/leads?lead=3'))
+
+    def test_un_rappel_de_produit_suit_le_module_stock(self):
+        """Seul le stock l'émet : couper la qualité ne doit pas le taire."""
+        from core.models import ModuleToggle
+
+        from .services import notify
+
+        def recu():
+            return notify(self.comptes['Directeur'],
+                          EventType.INCIDENT_CRITICAL, 'Rappel produit')
+        ModuleToggle.objects.create(
+            company=self.company, module='qhse', actif=False)
+        self.assertIsNotNone(recu())
+        ModuleToggle.objects.create(
+            company=self.company, module='stock', actif=False)
+        self.assertIsNone(recu())
+
+    def test_une_demande_n_est_annoncee_qu_a_qui_peut_la_decider(self):
+        from apps.installations.models import DemandeAchat
+        da = DemandeAchat.objects.create(
+            company=self.company, reference='DA-NT-1', objet='Câble',
+            created_by=self.comptes['Technicien'])
+        da.statut = DemandeAchat.Statut.SOUMISE
+        da.save()
+        prevenus = set(Notification.objects.filter(
+            event_type=EventType.APPROVAL_REQUESTED).values_list(
+                'recipient__role__nom', flat=True))
+        self.assertIn('Directeur', prevenus)
+        self.assertNotIn('Commercial responsable', prevenus)
+        self.assertNotIn('Technicien responsable', prevenus)
+
+    def test_chaque_emetteur_du_stock_atteint_la_bonne_personne(self):
+        """Le vrai code d'envoi : qui est prévenu, et la page qui s'ouvre."""
+        from apps.stock import services, services_wms
+        from apps.stock.models import (
+            AlerteRappel, BonCommandeFournisseur, Fournisseur, Produit)
+
+        from .liens import lien_a_ouvrir
+        magasinier = self.comptes['Magasinier']
+        fournisseur = Fournisseur.objects.create(
+            company=self.company, nom='Câbles du Nord')
+        services.notify_bcf_annule(BonCommandeFournisseur.objects.create(
+            company=self.company, reference='BCF-NT-1',
+            fournisseur=fournisseur, created_by=magasinier))
+        services.enregistrer_candidature_fournisseur(
+            self.company, {'nom': 'Structures Atlas'})
+        services_wms.notifier_rappel(AlerteRappel.objects.create(
+            company=self.company, motif='Connecteur défectueux',
+            produit=Produit.objects.create(
+                company=self.company, nom='Connecteur', prix_vente=1)))
+
+        def recus(event_type):
+            lignes = Notification.objects.filter(
+                event_type=event_type).select_related('recipient__role')
+            return {(ligne.recipient_id,
+                     lien_a_ouvrir(ligne.recipient, event_type, ligne.link))
+                    for ligne in lignes}
+        self.assertEqual(recus(EventType.BCF_CANCELLED), {
+            (magasinier.pk, '/stock/bons-commande-fournisseur')})
+        self.assertEqual(recus(EventType.FOURNISSEUR_CANDIDATURE), {
+            (self.comptes[nom].pk, '/stock/fournisseurs')
+            for nom in ('Directeur', 'Administrateur')})
+        self.assertIn(
+            (self.comptes['sans rôle, responsable'].pk,
+             '/stock/entrepot/qualite'), recus(EventType.INCIDENT_CRITICAL))
+
+    def test_un_prospect_meta_rattrape_previent_la_direction(self):
+        from django.core.cache import cache
+
+        from apps.adsengine.tasks import _alerter_lead_rattrape
+        from apps.crm.models import Lead
+
+        cache.delete(f'adsengine.lead_rattrape.{self.company.pk}')
+        lead = Lead.objects.create(company=self.company, nom='Rattrapé')
+        _alerter_lead_rattrape(self.company, lead, {
+            'created_time': timezone.now().timestamp() - 3600})
+        self.assertEqual(
+            set(Notification.objects.filter(
+                event_type=EventType.LEAD_RATTRAPE).values_list(
+                    'recipient__role__nom', 'link')),
+            {(nom, f'/crm/leads?lead={lead.pk}')
+             for nom in ('Directeur', 'Administrateur')})

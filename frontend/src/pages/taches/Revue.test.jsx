@@ -112,11 +112,37 @@ describe('TCH93 — Revue : en tête et carte', () => {
     expect(await screen.findByText('Aucun projet actif')).toBeInTheDocument()
   })
 
-  it('une revue illisible est dite, sans carte inventée', async () => {
-    api.lireRevue.mockRejectedValue(new Error('Network Error'))
+  it('une revue illisible hors ligne est dite, sans carte inventée ni « Réessayer »', async () => {
+    const enLigne = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      api.lireRevue.mockRejectedValue(new Error('Network Error'))
+      monter()
+      expect(await screen.findByRole('alert')).toHaveTextContent('Connexion perdue')
+      expect(screen.queryByRole('region')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+    } finally { enLigne.mockRestore() }
+  })
+
+  it('lecture de la revue en échec : « Réessayer » la relit, la carte arrive', async () => {
+    const user = userEvent.setup()
+    api.lireRevue.mockRejectedValueOnce(new Error('Network Error'))
     monter()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Connexion perdue')
-    expect(screen.queryByRole('region')).toBeNull()
+    await user.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('region', { name: 'Ventes' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('tâches du projet illisibles : « Réessayer » sur la carte les relit', async () => {
+    const user = userEvent.setup()
+    api.lireVueProjet.mockRejectedValueOnce(new Error('Network Error'))
+    monter()
+    const carte = await screen.findByRole('region', { name: 'Ventes' })
+    await user.click(within(carte).getByRole('button', { name: 'Changer' }))
+    await user.click(await within(carte).findByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(within(carte).getAllByRole('option').length).toBeGreaterThan(1))
+    expect(within(carte).queryByRole('button', { name: 'Réessayer' })).toBeNull()
+    expect(api.lireVueProjet).toHaveBeenLastCalledWith(3, { vue: 'liste' }, { suppressErrorToast: true })
   })
 })
 

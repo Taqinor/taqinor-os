@@ -117,6 +117,21 @@ class TestNotificationTransit(TestCase):
         self.assertEqual(len(mail.outbox), 1)
 
     @AVEC_CLE
+    def test_livraison_coupee_par_la_societe_rien_ne_part(self):
+        """TP-52 — la livraison avance, le client ne reçoit rien."""
+        from apps.records.models import Activity
+        from apps.parametres.models import CompanyProfile
+        profil = CompanyProfile.get(company=self.company)
+        profil.envois_client_coupes = ['livraison']
+        profil.save()
+        for geste in ('expedier', 'livrer'):
+            r = self.api.post(f'{BASE}/livraisons/{self.liv.id}/{geste}/')
+            self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(Activity.objects.filter(
+            summary='Envoyer ce WhatsApp').exists())
+
+    @AVEC_CLE
     def test_client_arabe_recoit_la_livraison_en_arabe(self):
         """ASOC83 — client ``langue_document='ar'`` : e-mail et WhatsApp de
         livraison en transit dans l'arabe de la société ; vide → repli FR."""

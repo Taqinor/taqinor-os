@@ -1,0 +1,98 @@
+"""DT-54 — « À classer » : les documents que rien ne rattache à une fiche, avec
+trois fiches proposées au plus. L'ERP propose, il ne relie et ne déplace jamais
+seul : c'est le lien posé par une personne qui sort le document de la liste.
+"""
+import re
+from collections import Counter
+
+from django.db.models import Q
+
+from core.recherche_fts import sans_accents
+
+from . import selectors
+from .models import DocumentLien
+from .pieces_fiche import avec_details, fiches_liees, ligne_de_document
+from .recherche_pieces import _fiches_par_cle, _modele
+from .routage_source import CLE_CLIENT
+
+#: Documents montrés à la fois, les plus récents d'abord.
+LIMITE = 20
+PROPOSITIONS = 3
+MOTS_PAR_DOCUMENT = 8
+
+# Mots qui disent la nature du fichier, jamais la personne ou l'affaire.
+GENERIQUES = frozenset((
+    'attestation bon chantier client copie des devis doc docx document documents dossier facture factures fichier '
+    'image img jpeg jpg lead les livraison par photo photos pdf piece pieces plan png pour recu recues reception scan '
+    'signe sur version whatsapp').split())
+# À égalité, la personne d'abord, puis l'affaire.
+RANGS = ('crm.client', 'crm.lead', 'installations.installation', 'ventes.devis', 'facturation.facture')
+REFERENCE = re.compile(r'[A-Za-z]{2,}-\d[\d-]*\d')
+
+
+def _simple(texte):
+    return sans_accents(texte).lower()
+
+
+def _mots(texte):
+    """Références (« FAC-202701-0007 ») et noms propres possibles d'un texte."""
+    texte = (texte or '').replace('_', ' ')
+    # « Tazi-2027-12 » a la forme d'une référence, et c'est un nom suivi d'une date :
+    # au-delà de trois lettres, le mot est gardé aussi.
+    reste = REFERENCE.sub(lambda r: f" {r[0].split('-')[0]} " if r[0].index('-') > 3 else ' ', texte)
+    return [trouvee.upper() for trouvee in REFERENCE.findall(texte)] + [
+        mot for mot in re.findall(r'[^\W\d]{3,}', reste) if _simple(mot) not in GENERIQUES]
+
+
+def sans_fiche(user):
+    """Documents visibles sans lien posé ni fiche d'origine connue."""
+    # `has_key` et non une valeur vide : une donnée présente dit l'origine.
+    produit = Q(pk__in=[])
+    for cle in (CLE_CLIENT, 'routage_reference', 'source_type'):
+        produit |= Q(custom_data__has_key=cle)
+    return selectors.documents_visible_to_user(user).exclude(
+        pk__in=DocumentLien.objects.filter(company_id=user.company_id).values('document_id')).exclude(produit)
+
+
+def _voisins(user, documents):
+    """``{dossier: {fiches auxquelles d'autres documents du dossier sont liés}}``."""
+    par_dossier = {}
+    for lien in DocumentLien.objects.filter(
+            company_id=user.company_id, document__folder__in={d.folder_id for d in documents},
+            document__in=selectors.document_ids_visibles(user)).select_related('content_type', 'document'):
+        par_dossier.setdefault(lien.document.folder_id, set()).add((_modele(lien), lien.object_id))
+    return par_dossier
+
+
+def _proposer(mots, candidates, voisines):
+    """Les fiches qui partagent le plus de mots avec le document ; une fiche
+    déjà liée dans le même dossier compte pour un mot."""
+    voulus = {_simple(mot) for mot in mots}
+    points = Counter()
+    for cle, fiche in candidates.items():
+        siens = {_simple(mot) for mot in _mots(f"{fiche['client_nom']} {fiche['libelle']}")}
+        points[cle] = len(voulus & siens) + (cle in voisines)
+    meilleures = sorted(
+        (cle for cle, total in points.items() if total), key=lambda cle: (-points[cle], RANGS.index(cle[0]), -cle[1]))
+    return [{'model': model, 'id': pk, 'libelle': _nom(candidates[model, pk])}
+            for model, pk in meilleures[:PROPOSITIONS]]
+
+
+def _nom(fiche):
+    """« client Benali », « devis DEV-202701-0004, Benali »."""
+    nom = fiche['client_nom']
+    return fiche['libelle'] if not nom or nom in fiche['libelle'] else f"{fiche['libelle']}, {nom}"
+
+
+def a_classer(user):
+    """``(total, lignes)`` ; chaque ligne porte ses ``propositions``."""
+    tous = sans_fiche(user)
+    documents = list(avec_details(tous.select_related('folder').order_by('-created_at', '-pk')[:LIMITE]))
+    mots = {d.pk: _mots(f"{d.nom} {d.folder.nom if d.folder_id else ''}")[:MOTS_PAR_DOCUMENT] for d in documents}
+    voisins = _voisins(user, documents)
+    cherches = sorted({mot for liste in mots.values() for mot in liste})
+    candidates = {(f['model'], f['id']): f for f in fiches_liees(user, mots=cherches)} if cherches else {}
+    candidates.update(_fiches_par_cle(user, {cle for cles in voisins.values() for cle in cles}))
+    return tous.count(), [
+        {**ligne_de_document(d, None), 'propositions': _proposer(
+            mots[d.pk], candidates, voisins.get(d.folder_id, ()))} for d in documents]

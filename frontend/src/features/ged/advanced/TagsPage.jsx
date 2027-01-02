@@ -34,7 +34,7 @@ export default function TagsPage() {
   const [tags, setTags] = useState([])
   const [assignments, setAssignments] = useState([])
   const [liens, setLiens] = useState([])
-  const [documents, setDocuments] = useState([])
+  const [documents, setDocuments] = useState(null) // null : pas encore lus
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -101,7 +101,7 @@ export default function TagsPage() {
       cell: (v) => <Tag>{v}</Tag>,
     },
     {
-      id: 'created_at', header: 'Affecté le', width: 150, align: 'right',
+      id: 'created_at', header: 'Affecté le', width: 150,
       accessor: (r) => r.created_at, cell: (v) => formatDateTime(v),
     },
   ], [])
@@ -126,7 +126,7 @@ export default function TagsPage() {
     },
     { id: 'type', header: 'Type', accessor: (r) => cibleLabel(r.target_model), width: 160 },
     {
-      id: 'created_at', header: 'Lié le', width: 150, align: 'right',
+      id: 'created_at', header: 'Lié le', width: 150,
       accessor: (r) => r.created_at, cell: (v) => formatDateTime(v),
     },
   ], [])

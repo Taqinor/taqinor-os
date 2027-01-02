@@ -62,16 +62,30 @@ export function matchesAccept(file, accept) {
   })
 }
 
+/** Photo HEIC/HEIF (iPhone, certains Android) ; un téléphone ne dit pas toujours le type. */
+export function estHeic(file) {
+  const type = String(file?.type ?? '').toLowerCase()
+  return type ? /^image\/hei[cf]/.test(type) : ['heic', 'heif'].includes(fileExtension(file?.name))
+}
+
+/** Une photo que `compressImage` peut alléger ou convertir avant l'envoi. */
+export function estPhoto(file) {
+  const type = String(file?.type ?? '').toLowerCase()
+  return estHeic(file) || (type.startsWith('image/') && type !== 'image/svg+xml')
+}
+
 /**
  * Valide un fichier contre `{ accept, maxSize }` (maxSize en octets).
  * Renvoie `{ ok: true }` ou `{ ok: false, code, message }` (message fr-FR).
+ * `allegees` : l'appelant allège les photos (`lib/photoAEnvoyer`) ; leur poids
+ * d'origine et le format HEIC ne les écartent donc pas ici.
  */
-export function validateFile(file, { accept, maxSize } = {}) {
+export function validateFile(file, { accept, maxSize, allegees = false } = {}) {
   if (!file) return { ok: false, code: 'missing', message: 'Aucun fichier.' }
-  if (accept && !matchesAccept(file, accept)) {
+  if (accept && !matchesAccept(file, accept) && !(allegees && estHeic(file))) {
     return { ok: false, code: 'type', message: `Type de fichier non autorisé (${file.name}).` }
   }
-  if (maxSize && Number(file.size) > maxSize) {
+  if (maxSize && Number(file.size) > maxSize && !(allegees && estPhoto(file))) {
     return {
       ok: false,
       code: 'size',
@@ -85,12 +99,12 @@ export function validateFile(file, { accept, maxSize } = {}) {
  * Valide une liste de fichiers. Renvoie `{ accepted: [], rejected: [{file,error}] }`.
  * Si `multiple` est faux, seul le premier fichier valide est retenu.
  */
-export function validateFiles(files, { accept, maxSize, multiple = true } = {}) {
+export function validateFiles(files, { accept, maxSize, multiple = true, allegees = false } = {}) {
   const list = Array.from(files || [])
   const accepted = []
   const rejected = []
   for (const file of list) {
-    const res = validateFile(file, { accept, maxSize })
+    const res = validateFile(file, { accept, maxSize, allegees })
     if (res.ok) accepted.push(file)
     else rejected.push({ file, error: res.message })
     if (!multiple && accepted.length >= 1) break
@@ -124,11 +138,12 @@ export const JPEG_QUALITY = 0.75
  * compression (rare mais possible sur un PNG déjà optimisé), ou tout
  * environnement sans `document`/`Image`/canvas `toBlob` (SSR, vieux
  * navigateur, jsdom en test) — ne DOIT jamais faire échouer un upload.
+ * `forcer` : garder le JPEG même plus lourd (un HEIC est refusé par le serveur).
  */
 export async function compressImage(file, {
-  maxDimension = MAX_DIMENSION, quality = JPEG_QUALITY,
+  maxDimension = MAX_DIMENSION, quality = JPEG_QUALITY, forcer = false,
 } = {}) {
-  if (!file || !String(file.type ?? '').startsWith('image/')) return file
+  if (!file || (!forcer && !String(file.type ?? '').startsWith('image/'))) return file
   // SVG n'a pas de dimensions bitmap fiables via <img> pour ce cas d'usage
   // (et n'a pas besoin de compression) — passthrough.
   if (file.type === 'image/svg+xml') return file
@@ -150,7 +165,7 @@ export async function compressImage(file, {
     if (!blob || blob.size <= 0) return file
     // N'utilise le résultat compressé QUE s'il est réellement plus petit —
     // évite de gonfler un petit fichier déjà optimisé.
-    if (blob.size >= file.size) return file
+    if (!forcer && blob.size >= file.size) return file
 
     const newName = renameToJpeg(file.name)
     return new File([blob], newName, { type: 'image/jpeg', lastModified: Date.now() })

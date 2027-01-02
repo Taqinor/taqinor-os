@@ -22,7 +22,8 @@ from apps.taches.selectors import journee as sel
 from apps.taches.selectors.base import jours_travailles_de, projets_de, taches_de
 from apps.taches.serializers import journee as formes_journee
 from apps.taches.serializers.formes import charger_items
-from apps.taches.views.base import PARSEURS, PERMISSIONS, est_assistant, forme_echantillon, parametre, reponses
+from apps.taches.views.base import (
+    PARSEURS, PERMISSIONS, est_assistant, feries_manquants_pour, forme_echantillon, parametre, reponses)
 from apps.taches.views.journee import MESSAGE_DATE, date_de, maintenant
 from apps.taches.entrees import refus_etat
 
@@ -124,12 +125,16 @@ def _du_projet(journee, cles, projet_id):
     return [cle for cle in cles if cle[0] == TACHE and journee.items[cle].projet_id == projet_id]
 
 
-def a_placer(journee, projet_id=None):
-    """À placer : tâches du jour sans heure (Essentiel, Prévu, Ce soir), puis À revoir."""
+def a_placer(journee, items_du_jour, projet_id=None):
+    """À placer : tâches du jour sans heure (Essentiel, Prévu, Ce soir), puis À revoir, puis toute tâche à faire
+    dont le jour prévu est passé (C27 : « Tout est placé » doit être vrai)."""
     du_jour = [cle for cle in sel.gardes_ouverts(journee)
                if cle[0] == TACHE and journee.items[cle].heure_debut is None]
     a_revoir = [cle for cle in journee.sections.get(SectionJournee.A_DECIDER, ()) if cle[0] == TACHE]
-    return _du_projet(journee, du_jour + a_revoir, projet_id)
+    passees = [(TACHE, item.id) for item in sorted(
+        (i for i in items_du_jour if i.type == TACHE and i.statut == StatutTache.A_FAIRE
+         and i.jour_prevu is not None and i.jour_prevu < journee.jour), key=lambda i: (i.jour_prevu, i.id))]
+    return _du_projet(journee, dict.fromkeys(du_jour + a_revoir + passees), projet_id)
 
 
 def candidates_du_tour(journee, projet_id=None):
@@ -201,7 +206,7 @@ def lire_agenda(user, du, au, vue, maintenant_, *, projet_id=None, assistant=Fal
     volet = vue in (VUE_JOUR, VUE_SEMAINE)
     return {
         'du': du.isoformat(), 'au': au.isoformat(), 'jours': jours,
-        'a_placer': rendu.items(a_placer(journee, projet_id)),
+        'a_placer': rendu.items(a_placer(journee, items_du_jour, projet_id)),
         'mes_projets': formes_journee.mes_projets(rendu, candidates_du_tour(journee, projet_id)) if volet else [],
         # La capacité d'un jour travaillé (« {h} pour {cap} ») : celle d'aujourd'hui, même calcul que la
         # PROGRESSION d'`aujourdhui/` (réglage dit, sinon médiane des 9 derniers jours travaillés, sinon 240) ; un jour
@@ -226,5 +231,7 @@ class AgendaVue(APIView):
         heure = maintenant()
         du, au, vue = bornes(request.query_params, heure.date())
         projet_id = _projet_du_compte(request.user, request.query_params.get('projet'))
-        return Response(lire_agenda(request.user, du, au, vue, heure, projet_id=projet_id,
-                                    assistant=est_assistant(request)))
+        forme = lire_agenda(request.user, du, au, vue, heure, projet_id=projet_id,
+                            assistant=est_assistant(request))
+        forme['feries_manquants'] = feries_manquants_pour(request, heure.date())
+        return Response(forme)

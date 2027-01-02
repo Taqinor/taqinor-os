@@ -4,6 +4,8 @@ retire à qui n'a pas le droit des montants (``core.texte_libre``).
 Une clé d'argent est RETIRÉE de la réponse (jamais mise à ``null`` : un écran
 croirait le réglage vide) et, à l'écriture, ignorée puis dite dans
 ``champs_ignores``."""
+import re
+
 from core import audit_registry
 from core.passe_outre import est_directeur
 from core.texte_libre import noter_ignore, voit_montants_vente
@@ -51,7 +53,10 @@ def montants_visibles(requete=None):
 def valeur_de_journal_reservee(champ, user):
     """JOURNAL — le changement de ``champ`` se lit, mais ses valeurs sont-elles
     fermées à ``user`` ? Commission, parrainage et prix cible vont au Directeur
-    seul ; un lecteur inconnu (``None``) n'est pas Directeur."""
+    seul ; un lecteur inconnu (``None``) n'est pas Directeur. Le seuil d'accord
+    d'une règle se tait à qui ne voit pas les montants (D-CHL5-69)."""
+    if CLES_ARGENT_REGLE & set(re.split('[:.]', champ or '')):
+        return not voit_montants_vente(user)
     return champ in CHAMPS_ADMINISTRATEUR and not est_directeur(user)
 
 

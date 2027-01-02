@@ -125,10 +125,16 @@ class TrustedDeviceSerializer(serializers.ModelSerializer):
     (jamais l'empreinte complète, qui vaut un jeton de contournement MFA)."""
 
     is_active = serializers.BooleanField(read_only=True)
+    appareil = serializers.SerializerMethodField()
+
+    def get_appareil(self, obj) -> str:
+        """TR-67 — « Chrome sur Windows », comme dans « Mes appareils »."""
+        from authentication.appareils import nom_appareil
+        return nom_appareil(obj.label)
 
     class Meta:
         model = TrustedDevice
-        fields = ['id', 'label', 'approuve_le', 'expire_le', 'revoque_le',
+        fields = ['id', 'label', 'appareil', 'approuve_le', 'expire_le', 'revoque_le',
                   'is_active']
         read_only_fields = fields
 

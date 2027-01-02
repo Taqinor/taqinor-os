@@ -1,0 +1,7 @@
+{
+  "endpoint": "POST /api/django/installations/public/intervention/<token>/panne/",
+  "pourquoi": "PT-35 (D-PP-24) — la panne signalée par le client depuis son lien de suivi : corps multipart `{description, photo?}`. 201 : la référence et le jeton de la page `/suivi/<jeton>` où il suit sa demande et y répond. 400 `{champ: [message]}`, 404 lien inconnu ou expiré, 409 `{detail}` installation pas encore en service. Dans `suivi_client` : `panne_signalable` ouvre le formulaire, `pannes` liste les demandes ouvertes (`exemple_pannes`).",
+  "corps_post": {"description": "L'onduleur affiche un voyant rouge."},
+  "exemple": {"reference": "SAV-2026-12-0042", "jeton": "jeton-du-ticket"},
+  "exemple_pannes": [{"reference": "SAV-2026-12-0042", "statut": "En cours", "jeton": "jeton-du-ticket"}]
+}
