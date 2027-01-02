@@ -33,6 +33,7 @@ vi.mock('../api/portailApi', () => ({ default: { themePublic } }))
 
 import api from '../api/axios'
 import Login from './Login'
+import { noterAccesRouvert, signalerArret } from '../providers/session-bridge'
 import MotDePasseOublie from '../features/auth/MotDePasseOublie'
 import NouveauMotDePasse from '../features/auth/NouveauMotDePasse'
 
@@ -483,4 +484,41 @@ describe('Mot de passe oublié', () => {
       ouvrir('/nouveau-mot-de-passe#x')
       expect(await screen.findByRole('heading', { name: titre })).toBeInTheDocument()
     })
+})
+
+describe('Login — application rouverte après la fin de l’accès', () => {
+  afterEach(() => {
+    cleanup()
+    noterAccesRouvert()
+  })
+  const refus = (code) => ({ response: { status: 401, data: { code } } })
+
+  it('dit que le compte est fermé, au lieu de laisser essayer un mot de passe', () => {
+    expect(signalerArret(refus('compte_ferme'))).toBe(false)
+    renderLogin()
+    expect(screen.getByText(/Le compte ouvert sur cet appareil est fermé/)).toBeInTheDocument()
+  })
+
+  it('dit que la société est suspendue', () => {
+    signalerArret(refus('societe_suspendue'))
+    renderLogin()
+    expect(screen.getByText(/L'accès de votre société est suspendu/)).toBeInTheDocument()
+  })
+
+  it('une séance simplement finie ne dit rien, et une connexion réussie efface la phrase', async () => {
+    signalerArret(refus('token_not_valid'))
+    const { unmount } = renderLogin()
+    expect(screen.queryByText(/est fermé|est suspendu/)).toBeNull()
+    unmount()
+    signalerArret(refus('compte_ferme'))
+    renderLogin()
+    api.post.mockResolvedValueOnce({ data: { role: 'normal', permissions: [] } })
+    fireEvent.change(screen.getByLabelText('Identifiant'), { target: { value: 'autre' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe', { selector: 'input' }), { target: { value: 'Mdp-essai-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    cleanup()
+    renderLogin()
+    expect(screen.queryByText(/est fermé/)).toBeNull()
+  })
 })

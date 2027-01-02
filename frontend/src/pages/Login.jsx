@@ -16,9 +16,16 @@ import { refusDeConnexion } from '../features/auth/refusConnexion'
 // résolution passe par `lib/apps/landing.js`, partagé avec la garde `/` du
 // routeur pour que les deux ne divergent jamais.
 import { resolveLandingFromAuth } from '../lib/apps/landing'
+import { noterAccesRouvert, raisonAuDemarrage } from '../providers/session-bridge'
 
 // ASEC13 / D-ASEC-2 — inscription libre parquée par défaut (lien masqué).
 const TENANT_SIGNUP_ENABLED = import.meta.env.VITE_TENANT_SIGNUP_ENABLED === '1'
+
+// La séance gardée par cet appareil s'est arrêtée pour une raison qu'un mot de passe ne lève pas.
+const ARRETS = {
+  compte_ferme: "Le compte ouvert sur cet appareil est fermé. Si c'est une erreur, prévenez la personne qui gère votre accès.",
+  societe_suspendue: "L'accès de votre société est suspendu. Prévenez la personne qui gère votre accès.",
+}
 
 // VX65 — Garde anti-open-redirect pour `?next=` : on ne suit la destination
 // d'origine que si c'est un chemin interne (`/...`), jamais un `//host` ou une
@@ -55,6 +62,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error,    setError]    = useState(null)
   const [loading,  setLoading]  = useState(false)
+  const [arret] = useState(() => ARRETS[raisonAuDemarrage()])
   // WIR134 / NTSEC28 — bannière/mention légale de connexion, résolue par
   // username (pré-auth, AllowAny). Vide = aucun bandeau (écran inchangé).
   const [banner, setBanner] = useState('')
@@ -87,6 +95,7 @@ export default function Login() {
       if (otpRequired) body.otp = otp.trim()
       if (confianceJours && retenir) body.trust_device = true
       const res = await api.post('/token/', body, { suppressErrorToast: true })
+      noterAccesRouvert()
       // WIR134 / NTSEC28 — accuse la bannière légale (best-effort) si affichée.
       if (banner) { identityApi.loginBanner.acknowledge(username).catch(() => {}) }
       dispatch(setCredentials({
@@ -158,6 +167,8 @@ export default function Login() {
       <h1>Connectez-vous</h1>
 
       {annonce && <p className="cnx-note cnx-note--bien" role="status">{annonce}</p>}
+
+      {arret && <p className="cnx-note" role="status">{arret}</p>}
 
       {/* WIR134 / NTSEC28 — mention légale de connexion (si configurée). */}
       {banner && <p className="cnx-note" data-testid="login-banner">{banner}</p>}
