@@ -1,5 +1,146 @@
 # Lot 3 de la liste des leads — rapport de la session « écran »
 
+**leads-density vert : 927da6415f**
+
+**prêt pour refusion : 927da6415f** (code jugé ; seul ce rapport le suit). Aucune fusion depuis 4834c8be8c.
+
+## Les trois rouges de `leads-density` (vus sur 552508a6b9)
+
+| Test | Cause | Correction |
+|---|---|---|
+| `:832`, 7 fiches pour 8 au téléphone | le test a raison : la 8e fiche tenait à **0,2 px** près au-dessus de « Nouveau lead ». Le 7 n'a pas été reproduit ici ; un écart de rendu entre postes suffit à l'expliquer (déduction) | produit : 6,2 px de marge, aucune information retirée |
+| `:206`, kanban à 1440 et au téléphone | reproduit avec 192 leads dont 86 en retard. Le test disait « la base tient sur une page », mais lisait la vraie page 2 : un lead en retard y passait devant la première carte | test : sa page 2 est maintenant fournie par lui, dans l'ordre promis par le serveur. La vérification (la première carte ne bouge pas) est inchangée |
+
+**Le défaut réel derrière `:206` reste ouvert, côté serveur (L5F-188).** Au-delà de 50 leads, en « Par étape », la première carte peut encore changer pendant la lecture, et un menu ouvert sur elle se fermer. Le test « Déplacer vers… » attend pour cela la fin de la lecture.
+
+Trouvé en rejouant : avec des leads en retard, la zone de frappe de l'étape mesurait 47×44 px mais le test la comptait sous 44 (arrondi) ; corrigé dans `24-liste.css`.
+
+Joué : `leads-density` seul sur la base de 192 leads, 34 réussis et 1 ignoré ; les quatre suites sur base neuve, 56 réussis et 1 ignoré. Pas joué sur le code fusionné de la fiche.
+
+## Réponses à l'essai 4
+
+L'essai 4 servait 2555fddc4, qui ne contient aucun de mes commits sur L5F-247 : ses 6,5 à 7,7 s sont à remesurer.
+
+| Point | État |
+|---|---|
+| L5F-121, « Déplacer vers… » au téléphone | corrigé (e40c556042) : les étapes s'ouvrent dans le même menu. Test à 358 et 390 px, rouge sans la correction |
+| L5F-247, première ligne | la page 1 part avant la coque et les compteurs (e40c556042), tableau ci-dessous |
+| L5F-064, recherche | écran : la demande part 0,32 s après la frappe au lieu de 0,58 s. Serveur : demande ci-dessous |
+| L5F-115, devis à deux options | **pas fait**, attend le serveur : demande ci-dessous |
+| L5F-176, textes coupés | « Casablanca · Résidentiel · 6,5 kWc » passe à la ligne au lieu d'être coupé. La carte prend 16 px de plus dans ce cas ; toujours 5 cartes à 1440 et 4 à 1366 avec un nom court. La limite de trois lignes est donc dépassée sur ces cartes |
+| L5F-168, cinq gestes au clavier | saisie express, import, doublons, export et plein écran joués au clavier seul : tous passent ; nouveau test |
+| Message de la fiche, sombre, téléphone | lu sur capture à 390 px : « Passée de Nouveau à Contacté / Annuler », blanc sur bleu nuit, au-dessus de la barre |
+
+### L5F-247 : mesures
+
+Médianes de 5 passages, 1440, pile locale, à e40c556042. **Pas mesuré sur l'ERP d'essai.**
+
+| | Avant 329c489090 | Maintenant |
+|---|---|---|
+| Liste, réponses du serveur à 800 ms | 2 817 ms | 1 831 ms |
+| Par étape, réponses à 800 ms | 2 774 ms | 1 716 ms |
+| Requêtes finies avant la première ligne | 23 | 2 |
+
+Sans attente ajoutée, aucun gain (1 153 puis 1 165 ms). Sur un processeur 4 fois plus lent avec 100 ms de réseau : 5 534 ms, au-dessus des 3 s visées.
+
+### L5F-064 : ce qui est à l'écran, ce qui est au serveur
+
+- Écran : deux attentes se suivaient, 250 ms (fin de frappe) puis 300 ms. La seconde passe à 50 ms. Chaque nouvelle frappe annule la demande précédente dans le navigateur ; le serveur, lui, finit son calcul.
+- **Demande au serveur** : `GET /api/django/crm/leads/?search=<texte>&page=1&page_size=50` sous 300 ms sur l'ERP d'essai (relevé à l'essai 4 : 226 à 2 351 ms, réseau compris). Jouer `mesurer_lectures_leads` sur cette base, puis indexer ou alléger `q_recherche_leads` ; les textes courts (« Nou ») sont les plus lents.
+
+### L5F-115 : demande au serveur
+
+Dans `lead_devis_payload.py` et les documents de `clients_views.py` (fiche client), servir à côté de `total_ttc` : `nb_options`, et le total TTC de chaque option (sans et avec batterie), calculés comme `DevisSerializer` les donne à la liste des devis. L'écran client s'y branchera ensuite ; l'onglet Devis de la fiche lead revient à la session fiche.
+
+### L5F-188 : demande au serveur
+
+`GET /crm/leads/?ordering=retard` : d'abord les leads « En retard » (même règle que `trier_par_urgence`), puis tous les autres, chaque groupe par `-date_creation, id`. `liste_views.py` ne connaît que `urgence` et ignore `retard`, que l'écran envoie déjà.
+
+### Pour la session fiche
+
+À 390 px, le bouton « Appeler » de la barre du bas de la fiche est rogné à droite (vu en sombre, à 36017f24d4).
+
+### Contrôles
+
+| Contrôle | Résultat |
+|---|---|
+| ESLint, build, budget de taille | 0 erreur (2 avertissements anciens, hors CRM) ; réussis |
+| Tests d'écran, suite entière par dossier | 21 125 réussis, 0 échec, à 36017f24d4 ; `pages/crm/leads` rejoué à 927da6415f : 864 réussis |
+| `node --test` | 4 673 réussis, 0 échec |
+| `backend-lint-fast`, CODEMAP | 0 échec |
+| `stage-names` | deux rouges déjà connus : PowerShell absent ici, et un test aussi rouge sur `main` |
+| Safari mobile, vrai téléphone, ERP d'essai | non joués |
+
+## Suite demandée après l'essai 3 (02/01/2027)
+
+État à 637ec8928b ; en cas d'écart, le haut du rapport fait foi.
+
+### Où en est chaque point
+
+| Point | État |
+|---|---|
+| L5F-247 | première ligne plus tôt d'environ 0,4 s sur un serveur lent ; le reste vient de la coque (tableau plus bas) |
+| L5F-253, L5F-168, L5F-076, étape enregistrée au choix, motifs internes retirés | faits à 4834c8be8c, preuves plus bas dans ce rapport |
+| L5F-115 | **attend le serveur** : les documents servis (`clients_views.py`) n'ont que `total_ttc`, pas le montant de chaque option. Vu à 765fc562a5 et 1af29f4cb8 |
+| L5F-188 | **attend le serveur** : l'écran envoie déjà `ordering=retard`, que le serveur ignore |
+| L5F-064 | **attend le serveur** : `mesurer_lectures_leads` à jouer sur l'ERP d'essai |
+| L5F-156 | la carte ne reçoit plus `onArchive` ; ce nom reste au tableau, qui s'en sert. `StageMover` ne reste que dans deux fichiers de test, qui notent sa suppression |
+| L5F-158 | fait, tableaux « Requêtes à l'ouverture » ; recompté dans L5F-247 |
+| L5F-167, 170, 171, 178, 179 | mesures plus bas ; deux cas ne tiennent pas |
+
+### L5F-247 : première ligne
+
+Cause : la page attendait que React montre l'écran (environ 0,65 s) avant de demander les leads. Elle les demande maintenant dès son premier rendu (`store/premiereLecture.js`). Médianes de 5 passages, 1440, pile locale ; **pas remesuré sur l'ERP d'essai**.
+
+| | Avant | Après |
+|---|---|---|
+| Liste, réponses du serveur à 800 ms | 2 817 ms | 2 416 ms |
+| Par étape, réponses à 800 ms | 2 774 ms | 2 421 ms |
+| Requêtes avant la première ligne (800 ms) | 23 | 19 |
+| Départ de la lecture des leads, sans attente ajoutée | 1 001 ms | 598 ms |
+| Liste, sans attente ajoutée | 1 135 ms | 1 074 ms |
+| Liste, réponses à 800 ms et processeur 4 fois plus lent | 4 219 ms | 4 149 ms |
+| Calcul en tâches longues | 196 ms | 236 ms (pas de gain) |
+
+18 requêtes viennent de la coque (compte, traductions, notifications ×4, produits, utilisateurs, paramètres…) : hors de mon périmètre. Avec un processeur lent, le gain est presque nul.
+
+### Densité : ce qu'on voit sans défiler
+
+Mesuré sur des leads inventés. Aucune information retirée des cartes, aucun seuil baissé.
+
+| Demandé | Avant | Après |
+|---|---|---|
+| 167, liste, première ligne ≤ 225 px, 1440×900 et 1366×768 | 242 et 234 | 194 ; **224** avec un titre de groupe |
+| 167, par étape, première carte ≤ 225 px | 267 et 259 | 215 |
+| 171, 16 rangées entières à 1440×900 | 16 | 17 ; 16 avec un titre de groupe |
+| 171, 13 rangées à 1366×768 | 12 | 13, titre de groupe compris |
+| 178, 5 cartes par colonne à 1440×900 | 4 | 5 si les noms tiennent sur une ligne ; **4 dans une colonne de noms sur deux lignes** |
+| 178, à 1366×768 | 3 | 4 ; 3 avec des noms sur deux lignes |
+| 179, 8 leads entiers à 390×844 | 5 | 8 ; **avec un titre de groupe, la 8e fiche se voit mais « Nouveau lead » couvre ses boutons (7 utilisables)** |
+| 170, action jamais coupée | « Relance commercia… » sur la carte | entière, carte, tableau et téléphone |
+
+Ce qui a bougé à l'écran :
+
+- au bureau (fenêtre de 1 000 px de haut au plus), marges, bandeau, rangée des vues et en-tête du tableau resserrés ;
+- au téléphone, recherche, « Filtres », archives et « ⋯ » sur une seule ligne. Le titre « Leads », déjà dans la barre de l'ERP, n'y est plus répété ; il reste lu par les lecteurs d'écran ;
+- au téléphone, la liste descend jusqu'à la barre d'onglets, et « Lecture des leads en cours… » se pose à gauche de « Nouveau lead ».
+
+**À faire accepter par Reda** : les deux cas en gras (noms sur deux lignes, titre de groupe au téléphone).
+
+Tests : `leads-density.spec.js`, « Place donnée aux leads » (6 tailles, rouges sans le changement), et 13 rangées au lieu de 12 pour le rappel dépassé. Un test existant a changé : « la mention ne recouvre rien » ne compte plus les fiches défilées hors de la zone de vue, donc invisibles.
+
+### Contrôles de cette étape
+
+| Contrôle | Résultat |
+|---|---|
+| ESLint, build | 0 erreur (2 avertissements anciens, hors CRM) ; réussi |
+| Tests d'écran, suite entière par dossier | 21 120 réussis, 0 échec, avant deux retouches de style ; dossiers des leads rejoués après : 911 réussis |
+| `node --test` | 4 673 réussis, 0 échec |
+| Playwright `leads`, `leads-board`, `leads-density`, `mobile` | 51 réussis, 1 ignoré, 0 échec |
+| `backend-lint-fast` | 0 échec |
+| `stage-names` | les deux mêmes rouges que plus bas (PowerShell absent, et un test déjà rouge sur `main`) ; joué avant les deux retouches de style |
+| Safari mobile, vrai téléphone | non joués |
+
 ## Message à l'orchestrateur (02/01/2027)
 
 **PR liste-serveur prête : 183bcb486c** (code jugé ; la tête de la branche y ajoute seulement ce rapport). Deux gardes restent rouges sur ce poste, aucune à cause de ce lot : voir « Contrôles ».
