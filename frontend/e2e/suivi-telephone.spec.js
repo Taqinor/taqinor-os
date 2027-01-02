@@ -428,6 +428,20 @@ base.describe('suivi : les mesures au téléphone', () => {
     expect(await dores(page)).toEqual([])
   })
 
+  for (const chemin of ECRANS) {
+    base(`N4 ${chemin} pendant l’appel : la suite de chaque réponse est entière, cibles 44 px à 8 px`, async ({ page }) => {
+      await monter(page, chemin)
+      await lignes(page).first().locator('.cs-ligne__phrase').click()
+      await lignes(page).first().getByRole('button', { name: /Script d/ }).click()
+      const issues = page.getByTestId('issues-appel')
+      await expect(issues).toBeVisible()
+      const coupes = await issues.locator('.cs-issue > span').evaluateAll((es) => es.map((e) => e.scrollHeight - e.clientHeight))
+      expect(coupes.length).toBeGreaterThanOrEqual(6)
+      expect(coupes.filter((d) => d > 1), `suites coupées (px cachés) : ${coupes}`).toEqual([])
+      expect((await ciblesFautives(page, '[data-testid="issues-appel"]')).fautes).toEqual([])
+    })
+  }
+
   base('L5S-178 au retour d’un appel : la feuille tient sans défiler, et l’issue se note en deux touchers', async ({ page }) => {
     const { ecritures } = await monter(page, '/crm/relances')
     const id = await lignes(page).first().getAttribute('data-ligne')
