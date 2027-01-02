@@ -49,8 +49,10 @@ export function regrouperParFiche(items) {
       existing.count += 1
       existing.ids.push(n.id)
       existing.read = existing.read && n.read
+      // SEM-16 — « Terminé » les ferme toutes : la ligne nomme ce qu'elle réunit.
+      if (n.title !== existing.title && !existing.aussi.includes(n.title)) existing.aussi.push(n.title)
     } else {
-      const entry = { ...n, count: 1, ids: [n.id] }
+      const entry = { ...n, count: 1, ids: [n.id], aussi: [] }
       byKey.set(key, entry)
       order.push(entry)
     }

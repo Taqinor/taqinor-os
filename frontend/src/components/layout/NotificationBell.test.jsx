@@ -172,6 +172,8 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(screen.getByText('Disjoncteur bas')).toBeInTheDocument()
     expect(screen.getByText('Ticket résolu')).toBeInTheDocument()
     expect(screen.queryByText('Ticket ouvert')).not.toBeInTheDocument()
+    // SEM-16 — la ligne nomme l'autre fait qu'elle réunit : « Terminé » le ferme aussi.
+    expect(screen.getByText('Aussi : Ticket ouvert')).toBeInTheDocument()
   })
 
   it('une ligne dit le dossier, la phrase, l’auteur et l’heure ; un nom arabe reste dans le sens de la ligne (NT-11)', async () => {

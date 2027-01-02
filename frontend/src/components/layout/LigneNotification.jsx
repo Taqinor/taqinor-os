@@ -46,6 +46,9 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
             )}
           </span>
           {phrase && <bdi dir="ltr" className="nb-ligne-phrase">{phrase}</bdi>}
+          {n.aussi?.length > 0 && (
+            <bdi dir="ltr" className="nb-ligne-phrase">Aussi : {n.aussi.join(' ; ')}</bdi>
+          )}
           {n.rappels > 0 && (
             <span className="nb-ligne-calme">
               <BellRing size={13} aria-hidden="true" /> Rappel : toujours à faire
