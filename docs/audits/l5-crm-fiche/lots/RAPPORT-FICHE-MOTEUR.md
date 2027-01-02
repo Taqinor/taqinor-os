@@ -1,5 +1,59 @@
 # Rapport — moteur d'enregistrement de la fiche du lead
 
+**tête pour essai 7 : 414485468d** (branche `l5-crm-fiche/fiche-moteur` ; le commit qui porte cette ligne n'ajoute que ce rapport). Aucune PR ouverte.
+
+**Branche `l5-crm-fiche/lot-4` NON créée.** Mon droit de pousser, donné par Reda, ne couvre que `l5-crm-fiche/fiche-moteur` ; une autre session ne peut pas l'élargir. L'assemblage demandé est fait sur ma branche. Pour avoir `lot-4` : `git push origin 414485468d:refs/heads/l5-crm-fiche/lot-4` depuis la session qui en a le droit.
+
+### Ce que contient cette tête (02/01/2027)
+
+Fusionnés dans cet ordre : `origin/l5-crm-fiche/fiche` 4b7e02b1ad (main e5f14b91ef dedans, « conflit résolu : e8c20b1211 » lu dans son rapport), `origin/claude/focused-ramanujan-syzdet` 86f8913def (la liste ; le message annonçait d9c6fb9f52, la tête avait avancé), `origin/l5-crm-fiche/lot-3-serveur` 7ee9d5c20c. Deux conflits : `workspace/LeadWorkspace.conflitUnMessage.test.jsx` (même correction des deux côtés, version de la fiche gardée) ; `docs/CODEMAP.md` (empreinte recalculée par `codemap_fingerprint.py --write`). `docs/openapi-schema.yml` a fusionné sans conflit et n'est PAS régénéré ici.
+
+### Contrôles sur 414485468d
+
+| Contrôle | Résultat |
+|---|---|
+| `npm run lint` | code 0 |
+| `npx vitest run` | 1 331 fichiers, 21 908 tests, **1 rouge** : `workspace/PanneauAction.test.jsx` « étape WhatsApp : WhatsApp ouvre le message de l'étape ». Rejoué seul trois fois : 31 sur 31 verts. Vert aussi dans la suite entière précédente (1a5a75ca8a, 21 906 tests, 0 rouge). Instable sous charge, cause non cherchée. |
+| `node --test "src/**/*.test.mjs"` | 4 681 réussis, 0 échec |
+| `npm run build` | code 0 |
+| `check_stages`, `check_api_contract` (2 564 appels résolus), `check_frontend_errors`, empreinte CODEMAP | 0 |
+| forme du code, placement des tests, doublons, routes appelées, formes d'API, liste page 1, paramètres de requête | 0 |
+| `check_openapi_schema.py --strict` | **NON joué** : Django n'est pas installé dans ce conteneur (`ModuleNotFoundError: No module named 'django'`). À jouer par la session serveur. |
+| Playwright | **NON joué**. `e2e/fiche-forme.spec.js` lancé sur build neuf, aucun `vite preview` ouvert : arrêt à `auth.setup.js` (il faut un vrai serveur sur le port 8000, et le navigateur de la version de Playwright du projet n'est pas installé ici). 81 tests non lancés. |
+| Tests serveur | NON joués (même raison). |
+
+### Tâches que cette tête prétend tenir, et le geste pour le voir
+
+| Tâche | Geste à l'écran | Attendu |
+|---|---|---|
+| L5F-197 | Liste des leads, « Nouveau lead », « Formulaire complet », cliquer chaque repère | La rangée de repères reste en haut, le repère cliqué est marqué. Mesuré ici (Chromium, 1440, API simulée) : rangée à 80 px après chaque clic ; avant : 1 736 px au-dessus |
+| L5F-246 | Ouvrir une fiche par son adresse, 8 fois, ordinateur et téléphone | Étape lisible et note utilisable en 3 s. NON mesuré sur l'ERP d'essai ; banc simulé : étapes à 0,30 s au lieu de 2,22 s |
+| « Annuler » de deux déplacements | Nouveau, Contacté, puis Relance aussitôt | Le message « Annuler » du premier disparaît dès le second clic ; plus de « vérifiez votre connexion » sur un refus |
+| Mots interdits | Fiche, ouvrir « événements automatiques », « Tout le détail », « Journal du plan de relance » (leads 2887, 2885, 2873) | « Suivi arrêté (1 étape) », « suivi « contact » (8 étapes prévues…) » ; ni « cadence » ni « touche » |
+| NF6-2 | Ajouter un point de contact sur un lead sans note | Pas de « Dernière note », « Notes 0 » ; la ligne est sous « événements automatiques » |
+| NF6-3 | Ajouter un point de contact avec un détail, puis cliquer « N contacts » sous la zone de note | La liste s'ouvre : date, canal, source, détail |
+| NF6-4 (conflit) | Deux onglets, même champ ; laisser le choix ouvert, changer encore dans l'autre onglet, « Prendre la sienne » | La valeur la plus récente s'affiche |
+| L5F-223 | Épingler un appel sur un lead qui a une note | En haut : l'appel épinglé ET la dernière note |
+| « 0 sur 11 » | Lead vide auquel il manque un champ hors Énergie | « 0 sur 10 · 1 à compléter ailleurs » au-dessus de dix lignes |
+| Deux puissances | Lead sorti de « Signé » après un changement de facture (2889, 2890, 2891) | Sous la puissance du haut : « devis envoyé : 7,87 kWc » |
+| « Échec d'enregistrement » | Couper le réseau, taper, rétablir | Plus de bulle d'échec à côté de « ✓ Enregistré ». Cause de l'essai 5 non trouvée : à rejouer |
+| Félicitations | Signer, lire le montant pendant la montée | Jamais de centimes avant le total final |
+| L5F-269 | Suivi, ouvrir une fiche, taper un champ, flèche suivante | Le champ est enregistré avant le changement ; « 2 sur 3 » juste |
+| L5F-211 | Rien à l'écran | Preuve par test : `workspace/fieldLabels.test.jsx`, quatre listes comparées |
+| L5F-115 | Lead avec un devis à deux options envoyé | « 42 500 MAD / 75 500 MAD » SEULEMENT si le serveur sert `nb_options` et `comparaison_options` sur `devis[]` de la fiche ; je n'ai pas vérifié que lot-3-serveur le fait |
+| Chantier annulé (liste des devis) | Sortir un lead de « Signé », ouvrir la liste des devis | Plus de « Chantier en cours » SEULEMENT si le serveur sert `chantier.annule` ; non vérifié |
+
+### Ce que je ne fais pas, et pourquoi
+
+- **NF6-1** (« AFFAIRE SIGNÉE » 1 s après le clic, serveur à 19 s) : décision de Reda du 08/10/2026, écrite dans `pages/crm/leads/SigneDialog.jsx` (« la fête part dès le clic ; l'acceptation se fait pendant la fête »). L'essai confirme qu'un refus retire la fête et dit l'erreur. Rien changé.
+- **NF6-5** : pas à nous, pas touché.
+- **L5F-233** : la page attend toujours la réponse du suivi ; je ne peux pas l'écrire à sa place. Rien à corriger dans le produit.
+- **L5F-210** : le journal refuse côté serveur un canal ajouté aux Paramètres ; pas jouable à l'essai sans changer un réglage partagé.
+- **L5F-270, « Cockpit d'équipe »** : texte exact du suivi non reçu.
+- **Bandeau « À compléter » 265 px** (essai 5) : non reproduit.
+- **L5F-235, 261, 262** : aucun code changé, tenues d'après lecture et tests.
+
+
 **lot suivant moteur prêt : ff3014bb16** — `npm run lint` code 0 sur cette tête. Sur a3c1c1dbd8, la tête d'avant : `npx vitest run` 1 301 fichiers, 21 228 tests, 0 rouge ; `node --test` 4 680 réussis, 0 échec ; `npm run build` réussi ; huit gardes à 0 (placement des tests compris) ; mais le lint y était ROUGE (`process` non défini dans `workspace/fieldLabels.test.jsx`, que j'avais annoncé vert à tort). ff3014bb16 ne change que ce fichier de test, rejoué seul : 56 tests verts ; la suite entière n'est pas rejouée après lui. Non joué : Playwright, ERP d'essai, serveur. La branche `l5-crm-fiche/fiche` n'est pas touchée.
 
 | Tâche | Preuve | sha |
