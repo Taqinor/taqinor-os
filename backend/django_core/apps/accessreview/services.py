@@ -68,7 +68,11 @@ def attester(item, *, decision, reviewer, commentaire=''):
     if decision == AccessReviewItem.Decision.REVOQUE:
         from apps.roles.services import remove_role_from_user
         role_id = (item.role_snapshot or {}).get('role_id') or item.user.role_id
-        remove_role_from_user(item.user, role_id, acteur=reviewer)
+        avant = item.user.role.nom if item.user.role else '—'
+        if remove_role_from_user(item.user, role_id, acteur=reviewer):
+            from authentication.journal_comptes import tracer
+            tracer(reviewer, item.user, 'Rôle retiré à la revue des accès',
+                   item.user.role.nom, champ='role', avant=avant)
     return item
 
 
@@ -79,6 +83,9 @@ def _exiger_revocation_permise(acteur, cible):
     from apps.roles.services import role_utilisateur
     from authentication.role_tiers import (
         MESSAGES_REFUS_GESTION, exiger_retrait_directeur, peut_gerer)
+    if cible.est_externe:
+        raise PermissionDenied("Ce compte est celui d'un client, d'un fournisseur ou d'un "
+                               "partenaire : désactivez-le, son rôle ne se retire pas.")
     ok, code = peut_gerer(acteur, cible)
     if not ok:
         raise PermissionDenied(MESSAGES_REFUS_GESTION[code])
@@ -89,3 +96,24 @@ def _exiger_revocation_permise(acteur, cible):
         raise PermissionDenied('Impossible de rétrograder le dernier propriétaire : '
                                "le système doit toujours garder un administrateur.")
     exiger_retrait_directeur(acteur, cible, role_utilisateur(cible.company))  # D-CHL5-89
+
+
+_CHAMP_REVUE = 'constats:revus'
+
+
+def noter_revue(acteur):
+    """TR-74 — « Revu le, par » : une ligne au journal des changements."""
+    from apps.parametres.models import SettingsAuditLog
+    SettingsAuditLog.log_change(
+        company=acteur.company, user=acteur, section='utilisateurs',
+        field=_CHAMP_REVUE, field_label='Constats sur les comptes', old=None, new='revus')
+
+
+def derniere_revue(company):
+    from apps.parametres.journal_lisible import nom_de
+    from apps.parametres.models import SettingsAuditLog
+    ligne = (SettingsAuditLog.objects.filter(
+        company=company, section='utilisateurs', field=_CHAMP_REVUE)
+        .select_related('user').order_by('-timestamp').first())
+    return {'revu_le': ligne.timestamp if ligne else None,
+            'revu_par': nom_de(ligne.user) if ligne else None}

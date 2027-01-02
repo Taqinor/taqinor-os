@@ -6,9 +6,12 @@ e-mail, reçu, réponse à un ticket, invitation à l'espace client…) n'y est 
 un brouillon WhatsApp remis à un collègue n'est pas un envoi au client, et la
 ligne concernée le dit.
 
+Un envoi ``interrupteur=True`` se coupe ici (TP-48) : son code de départ lit
+``selectors.envoi_client_coupe(company, cle)``.
+
 L'état est LU, jamais supposé : réglage de la société, réglage du module
 propriétaire (par son ``selectors.py``) et branchement réel du canal. Un envoi
-sans interrupteur porte ``SANS_INTERRUPTEUR``.
+sans interrupteur dit dans ``reglage`` où il se règle, ou pourquoi il part.
 
 Ajouter un envoi au client = ajouter son entrée ici ; le test
 ``tests_envois_clients`` échoue si une tâche planifiée, un modèle d'e-mail ou
@@ -20,7 +23,7 @@ EN_MARCHE, COUPE, IMPOSSIBLE = 'en_marche', 'coupe', 'impossible'
 
 EMAIL = 'E-mail'
 CLIENT = 'Le client'
-SANS_INTERRUPTEUR = "Ne peut pas être coupé aujourd'hui."
+COUPE_ICI = 'Coupé par votre réglage, sur cette page.'
 EMAIL_NON_BRANCHE = "L'envoi d'e-mails n'est pas branché : rien ne part."
 BROUILLON_EQUIPE = (
     "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : "
@@ -138,22 +141,28 @@ class Envoi:
     lire_etat: object = _par_email
     destinataire: str = CLIENT
     canal: str = EMAIL
-    reglage: str = SANS_INTERRUPTEUR
+    reglage: str = ''
     lien_reglage: str = ''
     texte: tuple = (TEXTE_FIXE,)
     note: str = ''
     taches: tuple = ()
     gabarits: tuple = ()
     evenements: tuple = ()
+    interrupteur: bool = False
+    raison_coupe: str = COUPE_ICI
 
     def ligne(self, company):
+        from .selectors import envoi_client_coupe
+        coupe = self.interrupteur and envoi_client_coupe(company, self.cle)
         return {
             'cle': self.cle, 'titre': self.titre, 'quand': self.quand,
             'destinataire': self.destinataire, 'canal': self.canal,
             'raison': '',
             'reglage': {'texte': self.reglage, 'lien': self.lien_reglage},
             'textes': [dict(t) for t in self.texte], 'note': self.note,
+            'interrupteur': self.interrupteur, 'actif': not coupe,
             **self.lire_etat(company),
+            **(_coupe(self.raison_coupe) if coupe else {}),
         }
 
 
@@ -171,20 +180,25 @@ ENVOIS = (
           lien_reglage='/parametres?onglet=messages', texte=(MESSAGES,),
           note='Un niveau « WhatsApp », « courrier » ou « appel » donne une '
                'tâche à votre équipe : rien ne part au client tout seul.',
-          taches=('ventes.relance_reminders',), gabarits=('relance',)),
+          taches=('ventes.relance_reminders',), gabarits=('relance',),
+          interrupteur=True),
     Envoi('releve_mensuel', 'Relevé de compte du mois',
           "Le 1er de chaque mois, tant que le client a un reste à payer.",
           _releve,
           reglage='Se choisit client par client, sur sa fiche.',
           lien_reglage='/crm',
-          taches=('ventes.releve_mensuel_reminders',)),
+          taches=('ventes.releve_mensuel_reminders',), interrupteur=True),
     Envoi('rappel_rendez_vous', "Rappel d'un rendez-vous",
           "La veille d'une visite ou d'une intervention.",
-          texte=(MODELES_EMAIL, MESSAGES), note=BROUILLON_EQUIPE,
-          taches=('installations.rappel_rdv_j1',), gabarits=('rappel_rdv',)),
+          reglage='', texte=(MODELES_EMAIL, MESSAGES), note=BROUILLON_EQUIPE,
+          taches=('installations.rappel_rdv_j1',), gabarits=('rappel_rdv',),
+          interrupteur=True),
     Envoi('devis_accepte', "Confirmation d'un devis accepté",
           "Dès que le devis est accepté, avec le devis en pièce jointe.",
-          destinataire='Le signataire et le client'),
+          destinataire='Le signataire et le client', reglage='',
+          interrupteur=True,
+          raison_coupe='Coupé par votre réglage : le client ne reçoit plus '
+                       'son exemplaire du devis signé.'),
     Envoi('code_signature_devis', 'Code pour signer un devis',
           'Quand le client demande à signer son devis en ligne.',
           _code_signature, reglage='Se règle sur le serveur, pas ici.'),
@@ -194,11 +208,13 @@ ENVOIS = (
     Envoi('lien_mot_de_passe', 'Lien pour choisir un nouveau mot de passe',
           'Quand le client clique sur « Mot de passe oublié ».',
           destinataire='Le client avec un espace en ligne',
+          reglage='Part seulement quand le client le demande.',
           taches=('authentication.envoyer_lien_mot_de_passe',)),
     Envoi('livraison', 'Livraison en route, puis livrée',
           'Quand la livraison passe en route, puis livrée.',
-          texte=(MODELES_EMAIL, MESSAGES), note=BROUILLON_EQUIPE,
-          gabarits=('livraison_en_transit', 'livraison_livree')),
+          reglage='', texte=(MODELES_EMAIL, MESSAGES), note=BROUILLON_EQUIPE,
+          gabarits=('livraison_en_transit', 'livraison_livree'),
+          interrupteur=True),
     Envoi('suivi_sav', "Suivi d'une demande de dépannage",
           'Quand la demande est reçue, planifiée, puis résolue.', _sav,
           reglage="Se règle dans les réglages du service après-vente.",
@@ -209,9 +225,10 @@ ENVOIS = (
     Envoi('etape_chantier', 'Étape du chantier atteinte',
           "Quand le chantier passe une étape visible par le client.",
           destinataire='Le client avec un espace en ligne',
-          reglage='Seul le client peut le couper, dans son espace en ligne.',
+          reglage='Chaque client peut aussi le couper, dans son espace en '
+                  'ligne.',
           taches=('notifications.livrer_differees',),
-          evenements=('portail_jalon_chantier_atteint',)),
+          evenements=('portail_jalon_chantier_atteint',), interrupteur=True),
     Envoi('document_a_signer', 'Document à signer, et ses rappels',
           'Quand vous envoyez la demande, puis aux rappels que vous avez '
           'choisis.',
@@ -219,7 +236,9 @@ ENVOIS = (
           reglage='Les rappels se choisissent pour chaque demande.',
           lien_reglage='/ged',
           taches=('ged.signature_relances_expiration',
-                  'ged.relancer_signataires_societe')),
+                  'ged.relancer_signataires_societe'), interrupteur=True,
+          raison_coupe='Les rappels sont coupés par votre réglage ; la '
+                       'demande que vous envoyez part toujours.'),
     Envoi('code_document', 'Code pour signer un document',
           'Quand le signataire demande son code.', _code_document,
           destinataire='Le signataire', canal='E-mail ou SMS',
@@ -231,8 +250,11 @@ ENVOIS = (
           destinataire='La personne qui a rempli le formulaire',
           canal='WhatsApp', reglage='Se branche sur le serveur, pas ici.',
           taches=('adsengine.pull_meta_leads',
-                  'adsengine.pull_meta_leads_recent')),
+                  'adsengine.pull_meta_leads_recent'), interrupteur=True),
 )
+
+#: TP-48 — les seules clés que la page accepte de couper ou de remettre.
+TITRES_COUPABLES = {e.cle: e.titre for e in ENVOIS if e.interrupteur}
 
 #: Ce qui fait partir les e-mails des règles d'automatisation (TP-55) : une
 #: ligne par règle active, pas une entrée fixe.
@@ -254,6 +276,7 @@ def _lignes_automatisation(company):
                     'lien': '/parametres?onglet=automatisations'}],
         'note': ("Peut attendre l'accord d'une personne avant de partir."
                  if regle['avec_accord'] else ''),
+        'interrupteur': False, 'actif': True,
         **_par_email(company),
     } for regle in regles_qui_ecrivent_au_client(company)]
 

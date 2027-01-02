@@ -50,6 +50,7 @@ describe('APAR38 — droit parametres_modifier', () => {
     })
     await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
     expect(screen.queryByTestId('parametres-lecture-seule')).toBeNull()
+    fireEvent.change(container.querySelector('input[name="nom"]'), { target: { name: 'nom', value: 'Autre' } })
     expect(screen.getByRole('button', { name: /Enregistrer/ })).not.toBeDisabled()
     expect(container.querySelector('input[name="nom"]')).not.toBeDisabled()
   })
@@ -78,6 +79,17 @@ describe("CCAT101 — ?onglet=<clé> ouvre l'onglet demandé", () => {
     const autre = rendreParametresEntreprise({ role: 'admin', permissions: [] })
     await waitFor(() => expect(autre.container.querySelector('input[name="nom"]')).not.toBeNull())
     expect(screen.queryByTestId('prestations-ci')).toBeNull()
+  })
+})
+
+describe('Sécurité du compte — changer son mot de passe part vraiment', () => {
+  beforeEach(() => definirProfil(PROFIL))
+  afterEach(cleanup)
+
+  it('son formulaire n’est dans aucun autre (Chrome rechargerait la page sans rien envoyer)', async () => {
+    rendreParametresEntreprise({ role: 'admin', permissions: [] }, '/parametres?onglet=securite_compte')
+    const champ = await screen.findByLabelText('Mot de passe actuel')
+    expect(champ.form.parentElement.closest('form')).toBeNull()
   })
 })
 

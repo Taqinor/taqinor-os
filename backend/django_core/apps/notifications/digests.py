@@ -24,12 +24,17 @@ from celery import shared_task
 from django.utils.timezone import localdate
 
 from .calendar_utils import is_jour_ouvre
+from .models import Notification
 from .types_evenements import EventType
 from .droits import a_le_droit
 from .resume_directeur import destinataires_en_attente
 from .services import notify
 
 logger = logging.getLogger(__name__)
+
+
+#: NT-48 — au-delà, une messagerie de téléphone coupe l'objet.
+OBJET_EMAIL_MAX = 50
 
 
 def _companies():
@@ -150,33 +155,57 @@ def build_summary(company):
 
 
 def _resume_personnel(user, company, summary, periode, quotidien):
-    """Corps du récapitulatif de ``user`` et les lignes masquées qu'il annonce
-    (D-PP-7 : le quotidien du Directeur reprend ce qui n'a pas sonné)."""
-    from .resume_directeur import en_attente, lignes_du_resume
+    """Suite de l'objet, corps et phrase du récapitulatif de ``user``, puis
+    les lignes masquées qu'il annonce (D-PP-7 : le quotidien du Directeur
+    reprend ce qui n'a pas sonné). Corps vide : rien ne part. NT-48 — le
+    quotidien ne part que s'il y a du nouveau non lu."""
+    from .resume_directeur import en_attente, lignes_du_resume, nouvelles
     lignes = [(label, compte) for label, compte in summary
               if a_le_droit(user, _DROIT_SECTION[label])]
     attente = en_attente(user, company)
     pks = list(attente.values_list('pk', flat=True)) if quotidien else []
-    if not lignes and not pks:
-        return '', '', []
+    faire, lire = nouvelles(user, company) if quotidien else (0, 0)
+    lire += len(pks)
+    if not (faire or lire if quotidien else lignes):
+        return '', '', '', []
+    suite = ', '.join(f'{nombre} {mot}' for nombre, mot in (
+        (faire, 'à faire'), (lire, 'à lire')) if nombre)
     corps = format_body(lignes, periode)
+    if suite:
+        corps = f'Nouveau depuis votre dernier récapitulatif : {suite}.\n\n{corps}'
     if pks:
         corps += '\n\nDepuis le dernier récapitulatif :\n' + '\n'.join(
             lignes_du_resume(attente.filter(pk__in=pks)))
-    phrase = ', '.join(f'{label.lower()} : {compte}'
+    phrase = ', '.join(f'{label[:1].lower()}{label[1:]} : {compte}'
                        for label, compte in lignes if compte)
-    return corps, phrase[:1].upper() + phrase[1:] or 'Rien en attente.', pks
+    phrase = phrase[:1].upper() + phrase[1:] or 'Rien en attente.'
+    return suite, corps, phrase, pks
+
+
+def _objet(title):
+    return f'{title} du {localdate():%d/%m}'
+
+
+def _deja_servis(company, title):
+    """Une tâche rejouée par la file n'envoie pas deux fois le même
+    récapitulatif."""
+    return set(Notification.objects.filter(
+        company=company, event_type=EventType.DIGEST, objet=_objet(title),
+        created_at__date=localdate()).values_list('recipient_id', flat=True))
 
 
 def _envoyer(user, company, title, summary, periode, quotidien):
     """Émet le récapitulatif de ``user`` ; rend 1 s'il est parti. Celui du
     Directeur part à l'heure dite, sans attendre l'ouverture des bureaux."""
     from .resume_directeur import a_un_resume, ranger
-    body, phrase, pks = _resume_personnel(user, company, summary, periode, quotidien)
+    suite, body, phrase, pks = _resume_personnel(
+        user, company, summary, periode, quotidien)
     if not body or notify(
-            user, EventType.DIGEST, title, body=body, link='/',
+            user, EventType.DIGEST,
+            (f'{title} : {suite}' if suite else title)[:OBJET_EMAIL_MAX],
+            body=body, link='/notifications',
             company=company,
-            objet=f'{title} du {localdate():%d/%m}', phrase=phrase,
+            objet=_objet(title), phrase=phrase,
             respect_quiet_hours=not a_un_resume(user)) is None:
         return 0
     ranger(company, pks)
@@ -206,7 +235,11 @@ def _run_digest(periode_label, title, quotidien=False):
             if not recipients or not is_jour_ouvre(localdate(), company):  # ASOC22
                 continue
             summary = build_summary(company)
+            # Le quotidien ne répète déjà que du nouveau (NT-48).
+            servis = set() if quotidien else _deja_servis(company, title)
             for user in recipients:
+                if user.pk in servis:
+                    continue
                 emitted += _envoyer(
                     user, company, title, summary, periode_label, quotidien)
         except Exception:  # pragma: no cover - défensif par société

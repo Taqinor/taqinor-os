@@ -75,16 +75,15 @@ export const MODE_LABELS = { residentiel: 'Résidentiel', agricole: 'Agricole', 
 // ── Familles d'onglets (VX35) ──────────────────────────────────────────────────
 // Architecture d'information ≤ 2 niveaux (façon Stripe/Linear) : la sidebar
 // verticale regroupe les onglets par domaine via le champ `group` ci-dessous.
-// L'ORDRE de cette liste = l'ordre des sections dans la sidebar. Aucun réglage
-// courant n'est caché derrière un mode avancé (erreur Odoo n°3) : « Avancé » ne
-// contient que des réglages réellement techniques/rares.
+// L'ORDRE de cette liste = l'ordre des sections dans la sidebar. D-PP-37 : la
+// liste reste visible à gauche et aucune famille fourre-tout (pas d'« Avancé »).
 export const SETTINGS_GROUPS = [
   { key: 'general',        label: 'Général' },
   { key: 'ventes',         label: 'Ventes & Devis' },
   { key: 'terrain',        label: 'Terrain & Stock' },
   { key: 'equipe',         label: 'Équipe & Sécurité' },
   { key: 'automatisation', label: 'Automatisation' },
-  { key: 'avance',         label: 'Avancé' },
+  { key: 'connexions',     label: 'Données & connexions' },
 ]
 
 // ── Onglets de la page Paramètres (D1) ─────────────────────────────────────────
@@ -100,7 +99,7 @@ export const TABS = [
   { key: 'documents',  label: 'Modèles de documents',     group: 'ventes' },
   { key: 'tarification', label: 'Tarification & ROI',     group: 'ventes' },
   { key: 'stock',      label: 'Stock',                    group: 'terrain' },
-  { key: 'donnees',    label: 'Données',                  group: 'avance' },
+  { key: 'donnees',    label: 'Données',                  group: 'connexions' },
   { key: 'statuts',    label: 'Statuts',                  group: 'automatisation' },
   { key: 'monitoring', label: 'Supervision',              group: 'terrain' },
   { key: 'checklists', label: 'Checklists',               group: 'terrain' },
@@ -114,8 +113,8 @@ export const TABS = [
   { key: 'messages',   label: 'Messages & relances',      group: 'ventes' },
   { key: 'envois',     label: 'Ce que vos clients reçoivent', group: 'automatisation' },
   { key: 'email',      label: 'Email',                    group: 'automatisation' },
-  { key: 'api',        label: 'API & Webhooks',           group: 'avance' },
-  { key: 'avance',     label: 'Avancé',                   group: 'avance' },
+  { key: 'api',        label: 'API & Webhooks',           group: 'connexions' },
+  { key: 'avance',     label: 'Calculs, chantiers et champs', group: 'general' },
 ]
 
 // N96 — onglet « Sécurité du compte » (double authentification 2FA, opt-in).
@@ -124,18 +123,18 @@ export const TABS = [
 const SECURITE_COMPTE_TAB = { key: 'securite_compte', label: 'Sécurité du compte', group: 'equipe' }
 // N94 — onglet « Traductions » (surcharges d'interface par langue, sans code).
 // Ajouté localement, même logique que l'onglet N96 (hors peConstants.TABS).
-const TRADUCTIONS_TAB = { key: 'traductions', label: 'Traductions', group: 'avance' }
+const TRADUCTIONS_TAB = { key: 'traductions', label: 'Traductions', group: 'general' }
 // NTI18N28 — rapport de couverture i18n (lecture seule), à côté de « Traductions ».
-const I18N_COUVERTURE_TAB = { key: 'i18n_couverture', label: 'Couverture des traductions', group: 'avance' }
+const I18N_COUVERTURE_TAB = { key: 'i18n_couverture', label: 'Couverture des traductions', group: 'general' }
 // XPLT23 — onglet « Confidentialité » (registre CNDP + demandes de personnes
 // concernées). Ajouté localement, même logique que N96/N94.
 const CONFIDENTIALITE_TAB = { key: 'confidentialite', label: 'Confidentialité', group: 'equipe' }
 // ODX5 — onglet « Applications » (catalogue de modules ODX3, admin-gated).
 // Ajouté localement, même logique que N96/N94/XPLT23.
-const APPLICATIONS_TAB = { key: 'applications', label: 'Applications', group: 'avance' }
+const APPLICATIONS_TAB = { key: 'applications', label: 'Applications', group: 'general' }
 // WIR66 — onglet « Référentiels » (taux de TVA / conditions de paiement /
 // unités de mesure). Ajouté localement, même logique que N96/N94/XPLT23/ODX5.
-const REFERENTIELS_TAB = { key: 'referentiels', label: 'Référentiels', group: 'avance' }
+const REFERENTIELS_TAB = { key: 'referentiels', label: 'Référentiels', group: 'ventes' }
 // Catalogue « Réalisations » (08/09/2026) — installations réelles + page
 // publique, source de la preuve envoyée par la touche J4 du suivi après devis.
 // Rangé dans « Ventes & Devis » : c'est un argument commercial, pas un réglage
@@ -150,7 +149,7 @@ const REALISATIONS_TAB = { key: 'realisations', label: 'Réalisations', group: '
 const MODELES_BRANDES_TAB = { key: 'modeles_brandes', label: 'Modèles brandés', group: 'ventes' }
 // PACT123 — onglet « Exports planifiés » (core.ScheduledExport FG383 : livraison
 // récurrente SFTP/S3, distincte de l'export manuel de l'onglet « Données »).
-const EXPORTS_PLANIFIES_TAB = { key: 'exports_planifies', label: 'Exports planifiés', group: 'avance' }
+const EXPORTS_PLANIFIES_TAB = { key: 'exports_planifies', label: 'Exports planifiés', group: 'connexions' }
 // NTDMO27 — onglet « Démo & Onboarding » (mode présentation NTDMO10, reset
 // démo NTDMO7). Ajouté localement, même logique que N96/N94/etc.
 const DEMO_ONBOARDING_TAB = { key: 'demo_onboarding', label: 'Démo & Onboarding', group: 'general' }
@@ -182,8 +181,8 @@ export const SAVE_MODEL_BY_TAB = {
   avance: 'form',
 }
 export const SAVE_MODEL_HINTS = {
-  form:    'Cet onglet s’enregistre avec le bouton « Enregistrer » en bas de page.',
-  section: 'Cet onglet dispose de ses propres boutons d’enregistrement dans la section.',
+  form:    'Le bouton « Enregistrer » apparaît en bas de l’écran dès que vous modifiez un réglage.',
+  section: 'Cet onglet s’enregistre section par section, dans la page elle-même.',
   guide:   'Onglet d’assistance — aucun réglage à enregistrer ici.',
 }
 export function saveModelForTab(tab) {
@@ -282,10 +281,10 @@ export const SETTINGS_SEARCH_INDEX = [
 
 // VX35 — regroupe une liste d'onglets par famille, dans l'ordre de
 // SETTINGS_GROUPS. Un onglet sans `group` (ou avec un group inconnu) tombe dans
-// « Avancé » — ainsi aucun onglet ne disparaît jamais de la sidebar. Renvoie
+// « Général » — ainsi aucun onglet ne disparaît jamais de la sidebar. Renvoie
 // uniquement les familles non vides, chacune avec ses onglets.
 export function groupTabs(tabs) {
-  const fallback = 'avance'
+  const fallback = 'general'
   const known = new Set(SETTINGS_GROUPS.map(g => g.key))
   return SETTINGS_GROUPS
     .map(g => ({

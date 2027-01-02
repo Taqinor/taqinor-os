@@ -32,6 +32,9 @@ REFUS_ROLE_DERNIERS_DIRECTEURS = (
     'à un autre compte un rôle qui garde les pouvoirs du Directeur.')
 
 
+REFUS_ROLE_SANS_DROIT = 'Un rôle ouvre au moins un droit : cochez-en un.'
+
+
 class CodePermission(serializers.CharField):
     """Code de permission d'un rôle (catalogue ou « app visible »). Pas de
     rognage : un code à blancs de bord est HORS motif, pas corrigé.
@@ -69,16 +72,22 @@ class _CodePermission(OpenApiSerializerFieldExtension):
 class RoleSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
     # ENF11 — liste de codes TEXTE déclarée au schéma : `null`, un objet ou un
     # code non texte répondent 400 (le JSONField du modèle acceptait tout).
-    permissions = serializers.ListField(child=CodePermission(), required=False)
+    # TR-47 — au moins un droit, dit au schéma (``minItems``) ; un PATCH qui ne
+    # touche pas aux droits (renommer un ancien rôle vide) reste possible.
+    permissions = serializers.ListField(
+        child=CodePermission(), min_length=1, error_messages={
+            'required': REFUS_ROLE_SANS_DROIT, 'min_length': REFUS_ROLE_SANS_DROIT})
     users_count = serializers.SerializerMethodField()
     # Liste légère des utilisateurs portant ce rôle (id + nom d'affichage), pour
     # l'expansion « Utilisateurs » dans l'éditeur de rôles (Feature RBAC).
     users = serializers.SerializerMethodField()
+    refus_gestion = serializers.SerializerMethodField()
 
     class Meta:
         model = Role
         fields = ('id', 'nom', 'permissions', 'est_systeme',
-                  'users_count', 'users', 'entites_visibles', 'perimetre')
+                  'users_count', 'users', 'entites_visibles', 'perimetre',
+                  'refus_gestion')
         read_only_fields = ('id', 'est_systeme', 'users_count', 'users')
         extra_kwargs = {
             'entites_visibles': {'required': False},
@@ -102,12 +111,31 @@ class RoleSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
 
     @extend_schema_field(inline_serializer('RoleUtilisateur', {
         'id': serializers.IntegerField(),
-        'username': serializers.CharField()}, many=True))
+        'username': serializers.CharField(),
+        'nom': serializers.CharField(),
+        'actif': serializers.BooleanField()}, many=True))
     def get_users(self, obj):
+        # TR-33 — ``actif`` : l'écran compte les inactifs à part.
         return [
-            {'id': u.id, 'username': u.username}
+            {'id': u.id, 'username': u.username,
+             'nom': u.get_full_name() or u.username, 'actif': u.is_active}
             for u in obj.users.all()
         ]
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_refus_gestion(self, obj):
+        """TR-10 — pourquoi la personne connectée ne peut ni modifier ni
+        supprimer ce rôle, ou ``null`` : l'écran le dit avant le geste."""
+        from authentication.role_tiers import role_plus_large
+        user = self._request_user()
+        if user is None or getattr(user, 'is_admin_role', False):
+            return None
+        if role_plus_large(user, obj.permissions):
+            return ("Ce rôle porte des droits que vous n'avez pas : vous pouvez "
+                    "le lire, pas le modifier ni le supprimer.")
+        if obj.est_systeme:
+            return 'Seul un administrateur peut modifier un rôle système.'
+        return None
 
     def _request_user(self):
         request = self.context.get('request')

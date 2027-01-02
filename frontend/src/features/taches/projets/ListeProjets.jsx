@@ -14,7 +14,9 @@ import LigneProjet, { PRIORITES } from './LigneProjet'
 import FeuilleACrans, { naviguerApresFeuille } from '../ui/FeuilleACrans'
 import ChargementTardif from '../ui/ChargementTardif'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
-import { accord, aujourdhuiIso } from '../lib/textes'
+import { lettreCoupee } from '../lib/clavierListe'
+import { useApresCreation } from '../lib/fiche'
+import { accord, useJourCourant } from '../lib/textes'
 import { estEnLigne, useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { BandeauPasAJour } from '../aujourdhui/Sections'
 import { ecrireProjetsCache, lireProjetsCache, viderCacheProjetsALaDeconnexion } from '../horsligne/cacheProjets'
@@ -130,7 +132,7 @@ function FormulaireNouveau({ onCreer, onModeles }) {
  */
 export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
   const navigate = useNavigate()
-  const aujourdhui = useMemo(() => aujourdhuiIso(), [])
+  const aujourdhui = useJourCourant()
   const { userId, societe } = useCompteTaches()
   const depart = useMemo(() => (hydrater ? lireProjetsCache(userId, societe, 'liste')?.donnees ?? null : null), [hydrater, userId, societe])
   const [actifs, setActifs] = useState(() => depart?.actifs ?? [])
@@ -203,6 +205,7 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement à l'ouverture de l'écran (D-ENF22)
   useEffect(() => { lire() }, [lire])
+  useApresCreation(lire) // une liste collée crée des projets : ils s'affichent sans recharger
   useEffect(() => viderCacheProjetsALaDeconnexion(), [])
 
   const remplacer = (projet) => {
@@ -466,7 +469,7 @@ export function AsideProjets({ ouvertId }) {
 
   const navigables = useMemo(() => [...actifsOrdonnes, ...(pauseOuverte ? enPause : [])], [actifsOrdonnes, enPause, pauseOuverte])
   const surTouche = (e) => {
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || lettreCoupee(e)) return
     if (e.target.closest?.('input, textarea, select, [role="menu"], [role="dialog"]')) return
     const suivant = e.key === 'j' || e.key === 'ArrowDown'
     const precedent = e.key === 'k' || e.key === 'ArrowUp'

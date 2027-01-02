@@ -20,6 +20,7 @@ from .heures import fenetre_de
 from .models import Notification, NotificationReason
 from .regroupement import TITRE_LEAD_ASSIGNE
 from .severity import ACTION_EVENT_TYPES
+from .traitees import terminer
 from .types_evenements import EventType as E
 
 logger = logging.getLogger(__name__)
@@ -29,6 +30,8 @@ SUIVIS = frozenset({
     E.LEAD_CALLBACK_REQUESTED, E.SAV_TICKET_OPENED, E.SAV_TICKET_ASSIGNE,
 })
 RAPPELEE, MONTEE = 1, 2
+#: Où mène le rappel quotidien des relances, sans prospect désigné.
+COCKPIT = '/crm/cockpit'
 
 
 def _ouvertes(company):
@@ -37,6 +40,18 @@ def _ouvertes(company):
         company=company, event_type__in=SUIVIS, terminee_le__isnull=True,
         programmee_pour__isnull=True, archived=False,
         au_resume=False).exclude(dossier='')
+
+
+def terminer_rappels_perimes(company, maintenant):
+    """SEM-17 — « 1 relance à faire aujourd'hui » d'un jour passé : quand la
+    relance est faite, aucun rappel neuf ne vient prendre sa place. Une ligne
+    reportée par la personne reste à elle."""
+    jour = timezone.localtime(maintenant).replace(
+        hour=0, minute=0, second=0, microsecond=0)
+    return terminer(Notification.objects.filter(
+        company=company, event_type=E.RELANCE_DUE, dossier='',
+        link=COCKPIT, created_at__lt=jour, terminee_le__isnull=True,
+        programmee_pour__isnull=True))
 
 
 def _deja_relancee(ligne):
@@ -87,6 +102,7 @@ def relancer(company, maintenant=None):
     """Balayage quotidien ; rend le nombre de rappels et de montées."""
     maintenant = maintenant or timezone.now()
     jour = timezone.localtime(maintenant).date()
+    terminer_rappels_perimes(company, maintenant)
     rappel, montee = services.approval_reminder_thresholds(company)
     faits = 0
     for ligne in _ouvertes(company).filter(rappels__lt=MONTEE).select_related(

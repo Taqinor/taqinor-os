@@ -448,6 +448,8 @@ owners:
       - frontend/src/features/visites/**
       - frontend/src/lib/appareilEquipe*
       - frontend/src/pages/CalendarPage*
+      - frontend/src/pages/CalendrierJours*
+      - frontend/src/pages/useVueCalendrier*
       - frontend/src/pages/CartePage*
       - frontend/src/pages/activities/**
       - frontend/src/pages/parametres/CadenceRelanceEditor*
@@ -650,6 +652,7 @@ owners:
       - frontend/src/api/gedApi*
       - frontend/src/api/portailApi*
       - frontend/src/features/ged/**
+      - frontend/src/features/lien/**
       - frontend/src/features/portail/**
       - frontend/src/pages/ged/**
     fallback:

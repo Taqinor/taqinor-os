@@ -20,7 +20,8 @@ const { default: PlanifierProjet, QUESTION_COPILOTE } = await import('./Planifie
    est identique ; une erreur du serveur s'affiche sous le champ nommé. */
 
 const AUJOURDHUI = '2026-11-17'
-const projet = (suite = {}) => ({ ...exempleContrat('taches', 'projet'), ...suite })
+// un projet encore vide : ni objectif ni échéance (le contrat en porte, F2 les reprend à l'écran)
+const projet = (suite = {}) => ({ ...exempleContrat('taches', 'projet'), objectif: '', echeance: null, ...suite })
 const CLE = 'taqinor:draft:taches:plan-projet:3'
 
 const monter = (props = {}) => render(
@@ -97,13 +98,34 @@ describe('TCH91 — Planifier le projet : pas 1 et pas 2', () => {
       priorite: 3,
       objectif: 'Stand monté',
       echeance: '2026-12-01',
-      risque: '',
       sections: [],
       actions: [{ titre: 'Réserver le stand', quand: 'aujourdhui' }],
       lock_version: 4,
     })
     expect(onTermine).toHaveBeenCalledWith(expect.objectContaining({ geste_id: 85 }))
     expect(window.localStorage.getItem(CLE)).toBeNull()
+  })
+
+  it("F2 — l'objectif et l'échéance du projet sont repris à l'écran ; Terminer sans rien toucher ne les envoie pas", async () => {
+    monter({ projet: projet({ objectif: 'Le dépôt est ouvert', echeance: '2027-01-18' }) })
+    const user = utilisateur()
+    expect(screen.getByLabelText('Ce sera fini quand…')).toHaveValue('Le dépôt est ouvert')
+    expect(screen.getByLabelText('Choisir')).toHaveValue('2027-01-18')
+    await user.click(screen.getByRole('button', { name: 'Suivant' }))
+    await user.click(screen.getByRole('button', { name: 'Terminer' }))
+    const corps = api.planifierProjet.mock.calls[0][1]
+    expect(corps).not.toHaveProperty('echeance')
+    expect(corps).not.toHaveProperty('objectif')
+    expect(corps).not.toHaveProperty('risque')
+  })
+
+  it('F2 — une échéance effacée à la main part bien vide', async () => {
+    monter({ projet: projet({ echeance: '2027-01-18' }) })
+    const user = utilisateur()
+    await user.clear(screen.getByLabelText('Choisir'))
+    await user.click(screen.getByRole('button', { name: 'Suivant' }))
+    await user.click(screen.getByRole('button', { name: 'Terminer' }))
+    expect(api.planifierProjet.mock.calls[0][1].echeance).toBeNull()
   })
 
   it('Raccord F2 — une action laissée « Sans jour » part en `quand` vide (valeur du serveur ; `sans_jour` est refusé)', async () => {
@@ -187,7 +209,7 @@ describe('R4-27 — « Premières actions » : les dates lues comme dans la sais
     }))
     expect(api.planifierTache).toHaveBeenCalledTimes(1)
     expect(api.planifierTache).toHaveBeenCalledWith(71, {
-      jour_prevu: '2026-11-21', moment: '', heure_debut: null, quelque_jour: false, lock_version: 1,
+      jour_prevu: '2026-11-21', moment: '', quelque_jour: false, lock_version: 1,
     })
     // l'écran reçoit la tâche du samedi à son jour
     expect(onTermine.mock.calls[0][0].creees.find((c) => c.id === 71).jour_prevu).toBe('2026-11-21')
@@ -274,6 +296,22 @@ describe('TCH91 — Planifier le projet : liste collée, risque, Copilote', () =
     expect(within(lues).getByText('Visite')).toBeInTheDocument()
     expect(screen.getByText('Jalons').parentElement).toHaveTextContent('Mise en service')
     expect(api.planifierProjet).not.toHaveBeenCalled()
+  })
+
+  it('F3 — la liste lue montre la date de chaque tâche, et Terminer la renvoie', async () => {
+    const tache = { titre: 'Assurer le local', jalon: false, sous_taches: [], echeance: '2030-01-11' }
+    api.apercuPlanification.mockResolvedValue({ data: { projet: { id: 3, lock_version: 4 }, sections: [
+      { nom: 'Transport', taches: [tache] }] } })
+    monter()
+    const user = utilisateur()
+    await user.click(screen.getByRole('button', { name: 'Suivant' }))
+    await user.click(screen.getByText('Plus'))
+    await user.type(screen.getByLabelText('Étapes'), 'Transport')
+    await user.click(screen.getByRole('button', { name: 'Lire la liste' }))
+    const lues = await screen.findByRole('list', { name: 'Étapes lues' })
+    expect(within(lues).getByText(/échéance .*11\/01\/2030/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Terminer' }))
+    expect(api.planifierProjet.mock.calls[0][1].sections[0].taches).toEqual([tache])
   })
 
   it('R2-062 — « Transport / Hébergement / Sur place » : l\'aperçu dit « 3 étapes · 0 tâche » et Terminer envoie ces 3 étapes', async () => {

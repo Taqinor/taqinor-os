@@ -28,7 +28,8 @@ from rest_framework.parsers import JSONParser
 from rest_framework.permissions import BasePermission
 
 from apps.taches.entrees import MOTIF_ANNEE_BORNEE
-from authentication.permissions import IsAuthenticatedInterne
+from apps.taches.selectors.base import feries_manquants
+from authentication.permissions import IsAdminRole, IsAuthenticatedInterne
 
 DROIT = 'taches_voir'
 #: En-tête posé par le relais de l'assistant (`fastapi_ia/.../action_tools.py`, `headers=`).
@@ -363,3 +364,10 @@ def page_de(nom, enfant):
 def liste_de(nom, enfant):
     """Liste à plafond, non paginée : `{"results":[…]}` (api.md §0)."""
     return inline_serializer(f'TachesListe{nom}', {'results': serializers.ListField(child=enfant)})
+
+
+def feries_manquants_pour(request, J):
+    """F15 — servi au seul Directeur ou Administrateur ; vide, sans lecture, pour les autres."""
+    if not IsAdminRole().has_permission(request, None):
+        return []
+    return feries_manquants(request.user.company, J)

@@ -1,8 +1,11 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: dcc4f07ea9843702ecf2483ee57f7419748400f0d5e20aeab35c3e6e2a87e44e
+Structure fingerprint: 2d7f028e1558511b98697552bf92841183cc03d6f1369c130b9040f04eb1cd88
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
+<<<<<<< HEAD
+=======
+>>>>>>> origin/main
 
 
 
@@ -428,7 +431,8 @@ Model counts are the real class count across `models*.py`/`models/`.
 - **installations** : `serializers_bornes.py` (bornes publiées en mixins, hors du fichier-mur `serializers.py`), `services_bornes.py`, `views/_openapi.py` (corps `NoterRequete`, `AnnulerChantierRequete`…, filtres texte sans NUL).
 - **installations — vue « état » (ACHT1427, D-CHL5-20)** : le commercial lit l'état de ses chantiers seulement. Serveur : `permissions.py` (`lit_seulement_l_etat`, garde `LectureDeLEtatSeulement`), `serializers_etat.py` (forme `vue: "etat"`, contrat `contract_samples/chantier_vue_etat.json`), `selectors.scoper_chantiers_etat`. Écran : `pages/installations/views/VueEtatChantiers.jsx` (cartes + frise), rail retiré par `CoqueChantiers` sur la `vue` servie.
 - **sav** : `champs_corps.py` (`TexteSansSubstitut`, `QuantitePositive`), `query_params.py` (« valeur ou vide »).
-- **ged** : `pdf_etat.py` (`PdfInexploitable`), `corps_requete.py` (arbres de conditions typés, `nom_fichier_sur`).
+- **ged** : `pdf_etat.py` (`PdfInexploitable`), `corps_requete.py` (arbres de conditions typés, `nom_fichier_sur`), `pieces_comptables.py` (effacement définitif refusé, passe-outre du Directeur), `armoires.py` (armoires rangées par l'ERP, lecture des dossiers), `vues_publiques.py` + `infos_publiques.py` (qui envoie, quoi, jusqu'à quand : ce que montre un lien public avant tout téléchargement), `vues_pieces.py` (toutes les pièces d'une fiche, jointes et bibliothèque, en une liste : `ged/pieces/…` ; recherche, demandes de pièces, « À classer », « déjà là »), `partage_plusieurs.py` (plusieurs documents dans un lien), `vignettes.py`. Pages publiques en français et en arabe : textes dans `features/ged/public/textesAr.js`. Menu réduit à trois entrées (D-PP-13) : les autres écrans gardent leur adresse.
+- **records** : `corbeille_pieces.py` (pièce retirée d'un lead ou d'un client : corbeille commune, `POST records/attachments/<id>/restaurer/`), `renommer_pieces.py` (`…/renommer/`).
 - **crm** : `params_requete.py` (`rejeter_param_repete`, corps `reorder`), `schema_docs.py` (`param_*_ou_vide`), `champs_api.CoordonneeGps`.
 
 ### agent / crm / ventes / reporting / fastapi_ia / frontend ia — Copilote commercial (14/11/2026, tâches AIC60-AIC99, dossier `docs/assistant-copilote.md`)
@@ -594,7 +598,7 @@ pagination/inline edit/bulk bar/saved views/URL persistence/virtualization/CSV+X
 mobile cards), demoed at `/ui`. i18n (`i18n/`, `LOCALES` fr/en/ar) is a light zero-dependency
 framework with RTL via Radix `DirectionProvider`, a lazily injected Arabic font, per-user
 interface language, document output language (`apps/parametres/i18n_resolver.py`) and an
-additive hijri display built on `Intl`.
+additive hijri display built on `Intl`. Automatic client messages: registry `envois_clients.py`, per-company switches read by `selectors.envoi_client_coupe`; Directeur alerts on bank details and rights: `alertes.py`; settings tabs hidden by role/module: `frontend/src/pages/parametres/droitsOnglets.js`.
 
 ---
 

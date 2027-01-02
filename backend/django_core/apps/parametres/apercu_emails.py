@@ -4,7 +4,7 @@ Le texte vient de l'écran ; il est rendu par ``EmailTemplate.textes_de`` puis
 ``EmailTemplate.rendre``, les deux étapes de l'envoi : rien n'est réécrit ici.
 """
 from .models_email import (
-    CLES_EMAIL_SANS_LIEN, CLES_EMAIL_SUJET_SEUL, EmailTemplate,
+    CLES_EMAIL_TEXTE_STANDARD, CLES_EMAIL_SUJET_SEUL, EmailTemplate,
 )
 
 LANGUES = ('fr', 'en', 'ar')
@@ -34,9 +34,8 @@ def apercu_email(company, cle, textes, langue):
     """L'e-mail tel qu'il partirait si ``textes`` était enregistré.
 
     ``remplaces`` : champs que l'envoi remplace par le texte standard de
-    l'application (laissés vides ici). Devis, facture et relance partent avec
-    un document joint et sans lien, donc un texte qui contient {lien} n'y est
-    jamais utilisé.
+    l'application (laissés vides ici) : pour devis, facture et relance, les
+    champs laissés vides.
     """
     brouillon = EmailTemplate(company=company, cle=cle, **{
         champ: valeur or '' for champ, valeur in textes.items()})
@@ -44,8 +43,8 @@ def apercu_email(company, cle, textes, langue):
     rendu = EmailTemplate.rendre(company, cle, choisis, **valeurs_exemple(cle))
     remplaces = [
         champ for champ in ('sujet', 'corps')
-        if cle in CLES_EMAIL_SANS_LIEN and (
-            '{lien}' in choisis[champ] or not getattr(brouillon, champ).strip())]
+        if cle in CLES_EMAIL_TEXTE_STANDARD
+        and not getattr(brouillon, champ).strip()]
     if cle in CLES_EMAIL_SUJET_SEUL:
         rendu['corps'] = ''
     rendu.update({champ: '' for champ in remplaces})

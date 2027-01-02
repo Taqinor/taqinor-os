@@ -2,8 +2,8 @@
 // les filtres, la suite, les arrivées tenues à part (NT-35) et l'annulation.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import notificationsApi from '../../../api/notificationsApi'
-import { fusionner } from '../../../components/layout/clocheVues'
-import { toastError } from '../../../lib/toast'
+import { fusionner, pourChacune } from '../../../components/layout/clocheVues'
+import { toastErreurNonAffichee } from '../../../lib/toast'
 import {
   ecouterNotificationsRecues, signalerNotificationsTraitees,
 } from '../../../lib/evenementsNotification'
@@ -29,7 +29,7 @@ export default function useListe({ vue, nonLues, recherche }) {
     vue, page_size: PAR_PAGE,
     ...(nonLues && { unread: 1 }), ...(recherche && { search: recherche }),
     ...(avant && { avant }),
-  }).then((r) => ({ lues: r.data?.results ?? [], reste: Boolean(r.data?.next) })),
+  }, { suppressErrorToast: !avant }).then((r) => ({ lues: r.data?.results ?? [], reste: Boolean(r.data?.next) })),
   [vue, nonLues, recherche])
 
   const charger = useCallback(() => {
@@ -55,7 +55,7 @@ export default function useListe({ vue, nonLues, recherche }) {
       setPage((p) => ({ ...p, lignes: fusionner(p.lignes, recue.lues), reste: recue.reste }))
     }).catch((err) => {
       console.warn('useListe.suite : suite illisible', err)
-      toastError('La suite n’a pas pu être chargée. Réessayez.')
+      toastErreurNonAffichee(err, 'La suite n’a pas pu être chargée. Réessayez.')
     })
   }
 
@@ -81,16 +81,17 @@ export default function useListe({ vue, nonLues, recherche }) {
     setLignes((l) => (change
       ? l.map((n) => (ids.includes(n.id) ? { ...n, ...change } : n))
       : l.filter((n) => !ids.includes(n.id))))
-    return Promise.all(ids.map((id) => envoyer(id))).then(() => {
+    return pourChacune(ids, envoyer).then(() => {
       signalerNotificationsTraitees()
+      if (!defaire) return () => {}
       const annuler = () => {
         if (!gestes.current.includes(annuler)) return
         gestes.current = gestes.current.filter((g) => g !== annuler)
         surAnnulation?.()
-        Promise.all(ids.map((id) => defaire(id))).then(() => { remettre(); signalerNotificationsTraitees() })
+        pourChacune(ids, defaire).then(() => { remettre(); signalerNotificationsTraitees() })
           .catch((err) => {
             console.warn('useListe.annuler : refusé', err)
-            toastError('Le geste n’a pas pu être annulé.')
+            toastErreurNonAffichee(err, 'Le geste n’a pas pu être annulé.')
           })
       }
       gestes.current = [...gestes.current, annuler]
@@ -98,7 +99,7 @@ export default function useListe({ vue, nonLues, recherche }) {
     }).catch((err) => {
       console.warn('useListe.agir : refusé', err)
       remettre()
-      toastError('Le geste n’a pas été enregistré. Réessayez.')
+      toastErreurNonAffichee(err, 'Le geste n’a pas été enregistré. Réessayez.')
       return null
     })
   }

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 // Harnais partagé en premier : ses `vi.mock` couvrent les API du montage.
-import { rendreParametresEntreprise } from '../../test/parametresEntrepriseHarness'
+import { rendreParametresEntreprise, echouerProfil } from '../../test/parametresEntrepriseHarness'
 import { screen, waitFor, cleanup, fireEvent } from '@testing-library/react'
 import crmApi from '../../api/crmApi'
 import ventesApi from '../../api/ventesApi'
@@ -73,5 +73,23 @@ describe('TP-09 — messages clients illisibles', () => {
     fireEvent.click(bouton)
     expect(await screen.findByDisplayValue('Bonjour relu')).toBeTruthy()
     expect(screen.queryByText(ECHEC)).toBeNull()
+  })
+})
+
+// C7 — lire n'est pas enregistrer : une lecture ratée du profil ne dit plus
+// « Enregistrement impossible ».
+describe('C7 — profil de la société illisible', () => {
+  afterEach(() => { echouerProfil(null); cleanup(); vi.clearAllMocks() })
+
+  it('dit « Chargement impossible », puis « Réessayer » relit le profil', async () => {
+    echouerProfil(500)
+    ouvrir('societe')
+    expect(await screen.findByText('Les réglages de la société n’ont pas pu être lus.')).toBeTruthy()
+    expect(screen.queryByText(/Enregistrement impossible/)).toBeNull()
+    expect(screen.queryByText('Erreur interne.')).toBeNull()
+    echouerProfil(null)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Réessayer' })[0])
+    await waitFor(() => expect(
+      screen.queryByText('Les réglages de la société n’ont pas pu être lus.')).toBeNull())
   })
 })

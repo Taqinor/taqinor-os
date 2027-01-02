@@ -22,7 +22,8 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.taches.choix import (
-    CibleLiable, Frequence, LienEtat, ModeRecurrence, Priorite, Source, StatutRappel, StatutTache,
+    CibleLiable, Frequence, LienEtat, ModeRecurrence, Priorite, RaisonClotureErp, Source, StatutRappel,
+    StatutTache,
 )
 from apps.taches.confidentialite import ECRAN, est_confidentielle, nom_pour
 from apps.taches.entrees import MESSAGE_DATE, introuvable, jour_dans_bornes, refus_etat
@@ -36,7 +37,7 @@ from apps.taches.selectors.base import (
     sections_de, taches_de,
 )
 from apps.taches.selectors.base import normalise_sql
-from apps.taches.selectors.journee import ROUTINE, faites_de_la_semaine
+from apps.taches.selectors.journee import ROUTINE, bornes_du_jour, faites_de_la_semaine, lundi_de
 from apps.taches.selectors.liens import cible_visible, libelle_de_cible
 from apps.taches.serializers.formes import charger_items
 from apps.taches.services.creation import creer_taches
@@ -45,11 +46,10 @@ from apps.taches.services.gestes import (
     op_suppression_dure,
 )
 from apps.taches.services.planification import (
-    MESSAGE_CONFLIT, planifier, etat_minimal, avertissements_du_jour,
+    CODE_DEJA_CLOSE, avertissements_du_jour, phrase_close, planifier, refus_close, verifier_version,
 )
 from apps.taches.services.rappels import est_hors_fenetre
-from apps.taches.services.rappels import annuler_rappels, recalculer_ancres, reposer_rappels
-from core.verrou_optimiste import CHAMP_VERSION, CODE_CONFLIT_VERSION, ConflitVersion
+from apps.taches.services.rappels import annuler_rappels, heriter_rappels, recalculer_ancres, reposer_rappels
 
 OUVERTES = (StatutTache.A_FAIRE, StatutTache.EN_ATTENTE)
 PAS_RANG = 1024
@@ -59,7 +59,12 @@ VUES = ('boite', 'quelque_jour')
 #: `faites_semaine` (R2-124, « Faites cette semaine » de la Recherche) : les FAITES depuis lundi 0 h de la semaine du
 #: jour, la plus récente d'abord (statut et tri par défaut imposés par la période).
 FAITES_SEMAINE = 'faites_semaine'
-PERIODES = ('aujourdhui', 'semaine', 'retard', FAITES_SEMAINE)
+#: TT-55 : la semaine d'avant, du lundi au dimanche ; même forme.
+FAITES_SEMAINE_DERNIERE = 'faites_semaine_derniere'
+#: TT-83 : les 28 derniers jours, aujourd'hui compris ; même forme.
+FAITES_4_SEMAINES = 'faites_4_semaines'
+SEMAINES_FAITES = (FAITES_SEMAINE, FAITES_SEMAINE_DERNIERE, FAITES_4_SEMAINES)
+PERIODES = ('aujourdhui', 'semaine', 'retard', *SEMAINES_FAITES)
 #: `fait_le` : la plus récemment faite d'abord (« Faites (n) » d'un projet : `?projet=&statut=fait&tri=fait_le`).
 TRIS = ('rang', 'echeance', 'priorite', 'fait_le')
 GROUPES = ('projet',)
@@ -139,34 +144,47 @@ def _filtrer_vue(qs, vue):
     return qs
 
 
+def _semaine_faite(periode, aujourdhui):
+    """(premier, dernier jour) de la période que `periode` (`SEMAINES_FAITES`) demande."""
+    if periode == FAITES_4_SEMAINES:
+        return aujourdhui - datetime.timedelta(days=27), aujourdhui
+    lundi = lundi_de(aujourdhui)
+    if periode == FAITES_SEMAINE_DERNIERE:
+        return lundi - datetime.timedelta(days=7), lundi - datetime.timedelta(days=1)
+    return lundi, aujourdhui
+
+
 def _filtrer_periode(qs, periode, aujourdhui):
     if periode == 'aujourdhui':
         return qs.filter(jour_prevu=aujourdhui)
     if periode == 'semaine':
         return qs.filter(jour_prevu__gte=aujourdhui, jour_prevu__lte=aujourdhui + datetime.timedelta(days=6))
     if periode == 'retard':
-        return qs.filter(Q(jour_prevu__lt=aujourdhui) | Q(echeance__lt=aujourdhui))
-    if periode == FAITES_SEMAINE:
+        # TT-87 : « Plus tard » ne compte jamais comme retard, même échéance passée
+        return qs.filter(Q(jour_prevu__lt=aujourdhui) | Q(echeance__lt=aujourdhui), quelque_jour=False)
+    if periode in SEMAINES_FAITES:
         # R3-003 : la liste ne porte que ce que `total` compte (`compte_du_jour` : une routine et une sous-tâche
         # valent 0 — la sous-tâche est exclue ICI, même quand `cible=` garde les sous-tâches des autres listes)
-        lundi = aujourdhui - datetime.timedelta(days=aujourdhui.weekday())
-        return (qs.filter(fait_le__gte=timezone.make_aware(datetime.datetime.combine(lundi, datetime.time.min)),
-                          parent__isnull=True)
-                .exclude(ROUTINE))
+        du, au = _semaine_faite(periode, aujourdhui)
+        debut, fin = bornes_du_jour(du)[0], bornes_du_jour(au)[1]
+        return qs.filter(fait_le__gte=debut, fait_le__lt=fin, parent__isnull=True).exclude(ROUTINE)
     return qs
 
 
 def entete_de_liste(user, params, *, aujourdhui=None):
-    """Les clés que `GET taches/` ajoute à sa page : pour `periode=faites_semaine` seulement, `total` (LA somme des
+    """Les clés que `GET taches/` ajoute à sa page : pour les `SEMAINES_FAITES` seulement, `total` (LA somme des
     faites de la semaine, celle de la Revue et de l'Agenda) et `activites_closes` `[{jour, titre}]` (comptées dans
     `total`, absentes de `results`) — R3-003, choix C-16 ; `{}` sinon (aucune requête)."""
-    if _choix(params, 'periode', PERIODES) != FAITES_SEMAINE:
+    periode = _choix(params, 'periode', PERIODES)
+    if periode not in SEMAINES_FAITES:
         return {}
-    return faites_de_la_semaine(user, aujourdhui or timezone.localdate())
+    aujourdhui = aujourdhui or timezone.localdate()
+    du, au = _semaine_faite(periode, aujourdhui)
+    return faites_de_la_semaine(user, au, du)
 
 
 def _filtrer_lien(qs, params):
-    cible = _choix(params, 'cible', ('crm.lead', 'crm.client', 'ventes.devis'))
+    cible = _choix(params, 'cible', CibleLiable.values)
     identifiant = _entier(params, 'cible_id')
     if cible is None:
         return qs.filter(parent__isnull=True)
@@ -191,7 +209,7 @@ def liste_taches(user, params, *, assistant=False, aujourdhui=None):
     tâches liées à une fiche ERP (✓+). Un compte ne lit jamais que SES tâches."""
     aujourdhui = aujourdhui or timezone.localdate()
     periode = _choix(params, 'periode', PERIODES)
-    faites_semaine = periode == FAITES_SEMAINE
+    faites_semaine = periode in SEMAINES_FAITES
     qs = taches_de(user).filter(statut__in=(StatutTache.FAIT,) if faites_semaine else _statuts(params))
     qs = _filtrer_lien(_filtrer_vue(qs, _choix(params, 'vue', VUES)), params)
     qs = _filtrer_periode(qs, periode, aujourdhui)
@@ -238,11 +256,7 @@ def verrouiller(user, pk, version):
     """La tâche de `user` relue SOUS VERROU ; la version envoyée est comparée sous ce verrou (409
     `conflit_version` : la vue remplace `actuel` par la forme TACHE complète de `exc.tache`)."""
     tache = tache_du_compte(user, pk, verrou=True)
-    if version is not None and tache.lock_version != int(version):
-        exc = ConflitVersion({'detail': MESSAGE_CONFLIT, 'code': CODE_CONFLIT_VERSION,
-                              CHAMP_VERSION: tache.lock_version, 'actuel': etat_minimal(tache)})
-        exc.tache = tache
-        raise exc
+    verifier_version(tache, version)
     return tache
 
 
@@ -528,10 +542,12 @@ MESSAGE_ATTENTE_VIDE = 'Dis de qui ou de quoi tu attends.'
 MESSAGE_ATTENTE_LONGUE = '200 caractères au plus.'
 #: Début du message du geste « En attente de : {qui} » (textes.md « Messages servis par le serveur »).
 MESSAGE_ATTENTE = 'En attente de : '
+MESSAGE_RELANCE_REQUISE = 'Dis quand relancer : choisis une date.'
+MESSAGE_RELANCE_PASSEE = "Choisis aujourd'hui ou un jour à venir."
 MESSAGE_PAS_RECURRENTE = 'Cette tâche ne se répète pas.'
 MESSAGE_JOUR_REQUIS = 'Requis.'
 FENETRE_SUPPRESSION_GROUPEE = datetime.timedelta(seconds=5)
-CHAMPS_STATUT = ('statut', 'fait_le', 'annule_le', 'triee_le')
+CHAMPS_STATUT = ('statut', 'fait_le', 'annule_le', 'triee_le', 'clos_par_erp')
 
 
 def est_ouvre_de(user, aujourdhui):
@@ -542,13 +558,15 @@ def est_ouvre_de(user, aujourdhui):
     return lambda jour: (jour in travailles) if jour <= fin else jour.weekday() < 5
 
 
-def _poser_statut(t, statut, maintenant, ops):
+def _poser_statut(t, statut, maintenant, ops, *, clos_par_erp=''):
     """Pose `statut` (`fait` ⇔ `fait_le`, `annule` ⇔ `annule_le` : invariant 16) et ajoute les opérations ;
-    clore une tâche la sort d'À trier (`triee_le`, invariant 1)."""
+    clore une tâche la sort d'À trier (`triee_le`, invariant 1). Seul l'ERP donne `clos_par_erp` : tout geste
+    de la personne l'efface."""
     avant = {champ: getattr(t, champ) for champ in CHAMPS_STATUT}
     t.statut = statut
     t.fait_le = maintenant if statut == StatutTache.FAIT else None
     t.annule_le = maintenant if statut == StatutTache.ANNULE else None
+    t.clos_par_erp = clos_par_erp
     if t.triee_le is None and statut in (StatutTache.FAIT, StatutTache.ANNULE):
         t.triee_le = maintenant
     t.save(update_fields=[*CHAMPS_STATUT, 'updated_at'])
@@ -599,21 +617,38 @@ def _clore(user, t, statut, maintenant, ops, *, enfants):
             annuler_rappels(enfant, collecte=ops)
 
 
+def fermer_par_erp(user, t, raison, maintenant=None):
+    """TT-74 : l'ERP ferme `t` (verrouillée, ouverte) parce que sa fiche a avancé ; un geste annulable pour son
+    propriétaire. Une occurrence suivante ne naît pas : la raison de la série est tombée."""
+    ops = []
+    _poser_statut(t, StatutTache.ANNULE, maintenant or timezone.now(), ops, clos_par_erp=raison)
+    annuler_rappels(t, collecte=ops)
+    return enregistrer_geste(user, 'decision', f"Close par l'ERP : {RaisonClotureErp(raison).label}", ops)
+
+
 def _fin_de_serie(user, t, maintenant, aujourdhui, ops, *, apres_fait):
     suivante = _occurrence_suivante(user, t, maintenant, aujourdhui, apres_fait=apres_fait)
     if suivante is not None:
         ops.append(op_creation('tache', suivante))
+        heriter_rappels(user, t, suivante.pk, suivante.jour_prevu, ops)
     return suivante
+
+
+def _deja_close(t):
+    """Geste sans effet sur une tâche close ailleurs : la réponse le dit, rien n'est écrit."""
+    return ResultatEcriture(t, avertissements=({'code': CODE_DEJA_CLOSE, 'message': phrase_close(t)},))
 
 
 def terminer_tache(user, pk, *, maintenant=None, aujourdhui=None):
     """Coche `pk` : fait, sous-tâches ouvertes faites, rappels annulés, occurrence suivante née (série) —
-    en UN geste annulable. Déjà faite : rien ne bouge (idempotent)."""
+    en UN geste annulable. Déjà faite : rien ne bouge (idempotent) ; abandonnée ailleurs : 409."""
     maintenant, aujourdhui = maintenant or timezone.now(), aujourdhui or timezone.localdate()
     with transaction.atomic():
         t = tache_du_compte(user, pk, verrou=True)
         if t.statut == StatutTache.FAIT:
-            return ResultatEcriture(t)
+            return _deja_close(t)
+        if t.statut == StatutTache.ANNULE:
+            raise refus_close(t)
         ops = []
         suivante = _terminer_dans(user, t, maintenant, aujourdhui, ops)
         message = 'Faite'
@@ -638,7 +673,7 @@ def sauter_occurrence(user, pk, *, maintenant=None, aujourdhui=None):
         if t.recurrence_id is None:
             raise refus_etat({'recurrence': [MESSAGE_PAS_RECURRENTE]})
         if t.statut not in OUVERTES:
-            return ResultatEcriture(t)
+            return _deja_close(t)
         ops = []
         _clore(user, t, StatutTache.ANNULE, maintenant, ops, enfants=False)
         suivante = _fin_de_serie(user, t, maintenant, aujourdhui, ops, apres_fait=False)
@@ -685,33 +720,56 @@ def _attente(valeur):
     return texte
 
 
-def attendre_tache(user, pk, texte):
-    """« En attente de… » quelqu'un ou quelque chose (une autre tâche passe par `PATCH bloquee_par_id`)."""
+def _jour_de_relance(t, relancer_le):
+    """Le jour où relancer : celui donné (aujourd'hui ou après), sinon un jour prévu encore à venir."""
+    aujourdhui = timezone.localdate()
+    if relancer_le is not None:
+        if relancer_le < aujourdhui:
+            raise refus_etat({'relancer_le': [MESSAGE_RELANCE_PASSEE]})
+        return relancer_le
+    if t.jour_prevu is None or t.jour_prevu <= aujourdhui:
+        raise refus_etat({'relancer_le': [MESSAGE_RELANCE_REQUISE]})
+    return t.jour_prevu
+
+
+def attendre_tache(user, pk, texte, relancer_le=None, *, version=None):
+    """« En attente de… » quelqu'un ou quelque chose (une autre tâche passe par `PATCH bloquee_par_id`) :
+    qui = `en_attente_de`, quand relancer = `jour_prevu` (l'heure et le moment s'effacent)."""
     texte = _attente(texte)
     with transaction.atomic():
         t = tache_du_compte(user, pk, verrou=True)
         if t.statut not in OUVERTES:
-            raise refus_etat({'statut': [MESSAGE_VALEUR_INCONNUE]})  # tâche close : état
+            raise refus_close(t)
+        verifier_version(t, version)
+        ops = []
+        t = planifier(t, acteur=user, jour_prevu=_jour_de_relance(t, relancer_le), heure_debut=None,
+                      compter_report=False, collecte=ops).tache
         avant = {'statut': t.statut, 'en_attente_de': t.en_attente_de}
         t.statut, t.en_attente_de = StatutTache.EN_ATTENTE, texte
         t.save(update_fields=['statut', 'en_attente_de', 'updated_at'])
-        ops = [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()
-               if getattr(t, champ) != valeur]
+        ops += [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()
+                if getattr(t, champ) != valeur]
         geste = enregistrer_geste(user, 'modification', f'{MESSAGE_ATTENTE}{texte}', ops) if ops else None
     return ResultatEcriture(t, geste)
 
 
 def recevoir_tache(user, pk):
-    """« Reçu » : la tâche en attente redevient à faire (`en_attente_de` vidé)."""
+    """« Reçu » : la tâche en attente redevient à faire (`en_attente_de` vidé), dès aujourd'hui si sa relance
+    était encore à venir (TT-78) — sinon elle resterait cachée jusque-là."""
+    aujourdhui = timezone.localdate()
     with transaction.atomic():
         t = tache_du_compte(user, pk, verrou=True)
         if t.statut != StatutTache.EN_ATTENTE:
-            return ResultatEcriture(t)
+            return ResultatEcriture(t) if t.statut in OUVERTES else _deja_close(t)
+        ops, libelle = [], 'Reçue'
+        if t.en_attente_de and t.jour_prevu is not None and t.jour_prevu > aujourdhui:
+            t = planifier(t, acteur=user, jour_prevu=aujourdhui, compter_report=False, collecte=ops).tache
+            libelle = "Reçue · à faire aujourd'hui"
         avant = {'statut': t.statut, 'en_attente_de': t.en_attente_de}
         t.statut, t.en_attente_de = StatutTache.A_FAIRE, ''
         t.save(update_fields=['statut', 'en_attente_de', 'updated_at'])
-        ops = [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()]
-        geste = enregistrer_geste(user, 'modification', 'Reçue', ops)
+        ops += [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()]
+        geste = enregistrer_geste(user, 'modification', libelle, ops)
     return ResultatEcriture(t, geste)
 
 
@@ -736,7 +794,16 @@ def _message_tranche(choix, t, aujourdhui):
     return f'Prévue {format_jour(t.jour_prevu, aujourdhui)}'
 
 
-def trancher_tache(user, pk, choix, jour=None, *, maintenant=None, aujourdhui=None):
+def _garde_trancher(t, choix, version):
+    """Décision prise sur un écran périmé : rien n'est rouvert ni re-daté. Abandonner une tâche FAITE reste
+    possible depuis un écran à jour (`version` égale)."""
+    if t.statut in OUVERTES:
+        verifier_version(t, version)
+    elif choix != 'abandonner' or version is None or t.lock_version != int(version):
+        raise refus_close(t)
+
+
+def trancher_tache(user, pk, choix, jour=None, *, version=None, maintenant=None, aujourdhui=None):
     """« À revoir » : `aujourdhui`, `garder`, `jour` (une date), `un_jour` (Plus tard) ou `abandonner`.
     `aujourdhui`, `garder` et `jour` posent `reports_tranches = reports` : la question ne revient que
     3 reports plus tard (invariant 4). Un seul geste."""
@@ -745,6 +812,9 @@ def trancher_tache(user, pk, choix, jour=None, *, maintenant=None, aujourdhui=No
     maintenant, aujourdhui = maintenant or timezone.now(), aujourdhui or timezone.localdate()
     with transaction.atomic():
         t = tache_du_compte(user, pk, verrou=True)
+        if choix == 'abandonner' and t.statut == StatutTache.ANNULE:
+            return _deja_close(t)
+        _garde_trancher(t, choix, version)
         ops = []
         if choix == 'abandonner':
             _clore(user, t, StatutTache.ANNULE, maintenant, ops, enfants=False)
@@ -1017,17 +1087,20 @@ def _regle_de_la_tache(edition, spec, aujourdhui):
 
 # --- Lot : une action sur une sélection -------------------------------------------------------------
 
-ACTIONS_LOT = ('deplacer', 'planifier', 'prioriser', 'etiqueter', 'terminer', 'supprimer', 'garder_sans_projet')
+ACTIONS_LOT = ('deplacer', 'planifier', 'prioriser', 'etiqueter', 'terminer', 'supprimer', 'garder_sans_projet',
+               'abandonner')
 MAX_LOT = 200
 MESSAGE_LOT_LONG = '200 au plus.'
 RAISON_INTROUVABLE = 'introuvable'
 RAISON_SOUS_TACHE = 'sous_tache'
 RAISON_CLOSE = 'close'
+RAISON_MODIFIEE = 'modifiee'
 #: Le message du geste d'un lot : (singulier, pluriel) du participe, `{n}` devant.
 MOTS_LOT = {
     'deplacer': ('déplacée', 'déplacées'), 'prioriser': ('priorisée', 'priorisées'),
     'etiqueter': ('étiquetée', 'étiquetées'), 'terminer': ('faite', 'faites'),
     'supprimer': ('supprimée', 'supprimées'), 'garder_sans_projet': ('gardée sans projet', 'gardées sans projet'),
+    'abandonner': ('abandonnée', 'abandonnées'),
 }
 
 
@@ -1132,6 +1205,8 @@ def _lot_etiqueter(user, t, v, ctx, ops):
 
 
 def _lot_terminer(user, t, v, ctx, ops):
+    if t.statut == StatutTache.ANNULE:
+        return RAISON_CLOSE
     if t.statut != StatutTache.FAIT:
         _terminer_dans(user, t, ctx['maintenant'], ctx['aujourdhui'], ops)
     return None
@@ -1149,10 +1224,18 @@ def _lot_garder_sans_projet(user, t, v, ctx, ops):
     return None
 
 
+def _lot_abandonner(user, t, v, ctx, ops):
+    """TT-80 — comme « Abandonner » de `trancher` : la tâche ouverte passe en annulée."""
+    if t.statut not in OUVERTES:
+        return RAISON_CLOSE
+    _clore(user, t, StatutTache.ANNULE, ctx['maintenant'], ops, enfants=False)
+    return None
+
+
 TRAITEMENTS_LOT = {
     'deplacer': _lot_deplacer, 'planifier': _lot_planifier, 'prioriser': _lot_prioriser,
     'etiqueter': _lot_etiqueter, 'terminer': _lot_terminer, 'supprimer': _lot_supprimer,
-    'garder_sans_projet': _lot_garder_sans_projet,
+    'garder_sans_projet': _lot_garder_sans_projet, 'abandonner': _lot_abandonner,
 }
 
 
@@ -1174,9 +1257,18 @@ def _ids_du_lot(ids):
     return ids
 
 
+def _perimee(t, versions):
+    """La raison de refus d'une ligne changée depuis que l'écran l'a lue, sinon `None`."""
+    vue = versions.get(str(t.pk))
+    if vue is None or t.lock_version == vue:
+        return None
+    return RAISON_MODIFIEE if t.statut in OUVERTES else RAISON_CLOSE
+
+
 def _traiter_le_lot(user, action, ids, valeurs, ctx):
     """`(appliquées, refusées, opérations)` : chaque tâche relue sous verrou, puis refusée avec sa raison
-    (`introuvable` : inconnue ou d'un autre compte ; `sous_tache` ; `close`) ou appliquée."""
+    (`introuvable` : inconnue ou d'un autre compte ; `sous_tache` ; `close` ; `modifiee` : changée depuis la version
+    que l'écran envoie) ou appliquée."""
     par_id = {t.pk: t for t in taches_de(user).select_for_update().filter(pk__in=ids)}
     ops, appliquees, refusees = [], [], []
     for pk in ids:
@@ -1184,7 +1276,8 @@ def _traiter_le_lot(user, action, ids, valeurs, ctx):
         if t is not None:
             t.refresh_from_db()
         raison = RAISON_INTROUVABLE if t is None else (
-            None if t.is_deleted else TRAITEMENTS_LOT[action](user, t, valeurs, ctx, ops))
+            None if t.is_deleted else
+            _perimee(t, ctx['versions']) or TRAITEMENTS_LOT[action](user, t, valeurs, ctx, ops))
         if raison is None:
             appliquees.append(pk)
         else:
@@ -1192,22 +1285,26 @@ def _traiter_le_lot(user, action, ids, valeurs, ctx):
     return appliquees, refusees, ops
 
 
-def lot_taches(user, ids, action, valeurs=None, *, maintenant=None, aujourdhui=None):
+def lot_taches(user, ids, action, valeurs=None, *, versions=None, maintenant=None, aujourdhui=None):
     """`POST taches/lot/` : applique `action` à `ids` (≤ 200) en UN geste → `{"appliquees", "refusees",
-    "geste_id"}` (`lot.json`). Un id étranger est refusé `introuvable` ; une tâche refusée ne bloque pas
-    les autres. Les arguments sont revérifiés AVANT d'écrire quoi que ce soit."""
+    "geste_id", "versions"}` (`lot.json` ; `versions` : celle de chaque tâche appliquée, que le geste suivant
+    enverra). Un id étranger est refusé `introuvable` ; une tâche refusée ne bloque pas les autres. Les arguments
+    sont revérifiés AVANT d'écrire quoi que ce soit."""
     if action not in ACTIONS_LOT:
         raise serializers.ValidationError({'action': [MESSAGE_VALEUR_INCONNUE]})
     ids = _ids_du_lot(ids)
     valeurs = _valeurs_du_lot(user, action, valeurs or {})
-    ctx = {'maintenant': maintenant or timezone.now(), 'aujourdhui': aujourdhui or timezone.localdate()}
+    ctx = {'maintenant': maintenant or timezone.now(), 'aujourdhui': aujourdhui or timezone.localdate(),
+           'versions': versions or {}}
     with transaction.atomic():
         appliquees, refusees, ops = _traiter_le_lot(user, action, ids, valeurs, ctx)
         geste = None
         if appliquees and ops:
             message = _message_lot(action, len(appliquees), valeurs, ctx['aujourdhui'])
             geste = enregistrer_geste(user, 'lot', message, ops)
-    return {'appliquees': appliquees, 'refusees': refusees, 'geste_id': geste.pk if geste is not None else None}
+        rendues = {str(pk): v for pk, v in taches_de(user).filter(pk__in=appliquees).values_list('pk', 'lock_version')}
+    return {'appliquees': appliquees, 'refusees': refusees, 'geste_id': geste.pk if geste is not None else None,
+            'versions': rendues}
 
 
 # --- Check-list --------------------------------------------------------------------------------------
@@ -1321,7 +1418,7 @@ def _limite(params):
 
 
 def _projets_trouves(user, termes, limite, assistant):
-    """Les projets du compte dont le nom porte TOUS les mots (sans accents si la base le permet) ; jamais un
+    """Les projets du compte dont le nom porte TOUS les mots (sans accents ni casse) ; jamais un
     projet confidentiel pour l'assistant."""
     from apps.stock.selectors import recherche_sans_accents_disponible
     sans_accents = recherche_sans_accents_disponible()

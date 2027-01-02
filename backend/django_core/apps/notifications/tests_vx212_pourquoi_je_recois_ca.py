@@ -70,7 +70,7 @@ class NotifyReasonTests(TestCase):
         results = resp.data.get('results', resp.data)
         item = results[0]
         self.assertEqual(item['reason'], 'assigne_a_vous')
-        self.assertEqual(item['reason_label'], 'Assigné à vous')
+        self.assertEqual(item['reason_label'], 'Confié à vous')
 
 
 class LeadAssignedReasonTests(TestCase):
@@ -120,7 +120,7 @@ class ManagerApprovalReasonTests(TestCase):
         # VX212(b) — le corps (email ET in-app, même pipeline `notify()`)
         # embarque le montant estimé + l'objet — contexte décisionnel,
         # jamais un bouton « Approuver » par lien email.
-        self.assertIn('6000', notif.body)
+        self.assertIn('6 000 DH', ' '.join(notif.body.split()))
         self.assertIn('Onduleurs solaires', notif.body)
 
 
@@ -187,3 +187,119 @@ class FollowerReasonTests(TestCase):
         notif = Notification.objects.filter(recipient=follower).first()
         self.assertIsNotNone(notif)
         self.assertEqual(notif.reason, NotificationReason.FOLLOWING)
+
+
+class TextesLusParUnePersonneTests(TestCase):
+    """Ce qu'une personne lit : l'écriture de la maison, aucun nom de code,
+    aucun numéro interne, un texte par famille de types."""
+
+    def setUp(self):
+        from apps.crm.models import Client
+        self.company = _make_company('Textes Co')
+        self.user = _make_user(self.company, 'textes', role_legacy='admin')
+        self.client_ = Client.objects.create(
+            company=self.company, nom='Bennani', prenom='Karim')
+
+    def ligne(self, event_type):
+        return Notification.objects.get(
+            recipient=self.user, event_type=event_type)
+
+    def devis(self, reference):
+        from apps.ventes.models import Devis
+        return Devis.objects.create(
+            company=self.company, client=self.client_, reference=reference,
+            created_by=self.user, statut=Devis.Statut.ENVOYE)
+
+    def test_ecriture_de_la_maison_quel_que_soit_l_emetteur(self):
+        from .services import notify
+        n = notify(
+            self.user, EventType.RELANCE_DUE, '1 relance(s) à faire',
+            body='2 chantier(s) livré(s) le 2026-07-10, 0 unité(s). Coût : 12 390 MAD. '
+                 'Nouvelle date : None. Note : « le 2026-07-10, 3 devis(s) ».',
+            phrase='Prévue le 2026-07-10, FAC-2026-07-10.')
+        self.assertEqual(n.title, '1 relance à faire')
+        self.assertEqual(
+            n.body, '2 chantiers livrés le 10/07/2026, 0 unité. Coût : 12 390 DH. '
+            'Nouvelle date : à préciser. Note : « le 2026-07-10, 3 devis(s) ».')
+        self.assertEqual(n.phrase, 'Prévue le 10/07/2026, FAC-2026-07-10.')
+
+    def test_montant_et_pourcentage_bruts(self):
+        from .services import notify
+        n = notify(self.user, EventType.RELANCE_DUE, '26.96 % de la production',
+                   body='Montant estimé : 50000.0000 DH.')
+        self.assertEqual(n.title, '26,96 % de la production')
+        self.assertEqual(
+            n.body.replace('\u202f', ' ').replace('\xa0', ' '),
+            'Montant estimé : 50 000 DH.')
+
+    def test_les_mots_d_une_personne_ne_changent_pas(self):
+        from .services import notify
+        n = notify(self.user, EventType.CHAT_MENTION, 'Nadia vous cite',
+                   body='Voir : None, 2 chose(s) du 2026-07-10')
+        self.assertEqual(n.body, 'Voir : None, 2 chose(s) du 2026-07-10')
+
+    def test_devis_expire(self):
+        from .signals import devis_expired_receiver
+        devis = self.devis('DEV-TXT-1')
+        devis_expired_receiver(None, devis, 'envoye')
+        n = self.ligne(EventType.DEVIS_EXPIRED)
+        self.assertEqual(
+            (n.objet, n.phrase, n.body),
+            ('Karim Bennani', 'Devis DEV-TXT-1 expiré : client à relancer.',
+             'Le devis DEV-TXT-1 a expiré : sa date de validité est passée. '
+             'Pensez à relancer le client.'))
+
+    def test_facture_reglee_et_bon_de_commande(self):
+        from types import SimpleNamespace
+
+        from .signals import bon_commande_cree_receiver, facture_payee_receiver
+        piece = SimpleNamespace(
+            pk=7, reference='FAC-TXT-1', created_by=self.user,
+            client=self.client_)
+        facture_payee_receiver(None, piece, self.company)
+        n = self.ligne(EventType.FACTURE_PAYEE)
+        self.assertEqual((n.objet, n.phrase), (
+            'Karim Bennani', 'Facture FAC-TXT-1 réglée en entier.'))
+        piece.reference = 'BC-TXT-1'
+        bon_commande_cree_receiver(None, piece, self.company)
+        n = self.ligne(EventType.BON_COMMANDE_CREE)
+        self.assertEqual((n.objet, n.phrase), (
+            'Karim Bennani', 'Bon de commande BC-TXT-1 : matériel à préparer.'))
+
+    def test_ticket_resolu_et_equipement_sans_numero(self):
+        from types import SimpleNamespace
+
+        from .signals import equipement_remplace_receiver, ticket_resolu_receiver
+        ticket = SimpleNamespace(
+            pk=9, reference='SAV-TXT-1', client=self.client_,
+            technicien_responsable=self.user)
+        ticket_resolu_receiver(None, ticket, self.company, None, 'en_cours')
+        n = self.ligne(EventType.SAV_TICKET_RESOLU)
+        self.assertEqual(
+            (n.objet, n.phrase), ('Karim Bennani', 'Ticket SAV-TXT-1 résolu.'))
+        equipement_remplace_receiver(
+            None, SimpleNamespace(pk=41, numero_serie=''), ticket,
+            self.company, None)
+        self.assertEqual(
+            self.ligne(EventType.SAV_EQUIPEMENT_REMPLACE).body,
+            'Équipement sans numéro de série remplacé (ticket SAV-TXT-1).')
+
+    def test_approbation_demandee_puis_refusee(self):
+        from apps.automation.models import AutomationApproval
+        demande = AutomationApproval.objects.create(
+            company=self.company, description='Remise de 12 %',
+            requested_by=self.user)
+        demande.status = AutomationApproval.Status.REJECTED
+        demande.save()
+        n = self.ligne(EventType.APPROVAL_DECIDED)
+        self.assertEqual((n.title, n.body), (
+            'Demande refusée',
+            'Votre demande « Remise de 12 % » a été refusée.'))
+
+    def test_les_libelles_ne_portent_aucun_jargon(self):
+        jargon = ('webhook', 'pull', 'MAPE', 'S&OP', 'DTC', 'RIB paie ↔ RH',
+                  'Run ', 'Feedback', 'Trust Center', 'géofencing', 'O&M',
+                  'feu vert', 'Post social', 'BCF', '⏰')
+        fautifs = [str(t.label) for t in EventType
+                   if any(mot.lower() in str(t.label).lower() for mot in jargon)]
+        self.assertEqual(fautifs, [])

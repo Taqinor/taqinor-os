@@ -1,3 +1,5 @@
+import { useT } from '../../lien/langueLien'
+
 /* PC3-04 — le pied « à qui parler », le même sur la page de suivi et sur le compte rendu.
    Rien sans nom ni numéro servi. */
 export const Icone = ({ d, taille = 18, trait = 2 }) => (
@@ -6,12 +8,13 @@ export const Icone = ({ d, taille = 18, trait = 2 }) => (
 )
 
 export default function PiedContact({ nom = null, role = 'votre installateur', e164 = null }) {
+  const t = useT()
   if (!nom && !e164) return null
   return (
     <footer className="ch-suivi__contact">
       <span className="ch-suivi__qui">
         {nom && <span className="ch-suivi__qui-nom">{nom}</span>}
-        {nom && <span className="ch-suivi__qui-role">{role}</span>}
+        {nom && <span className="ch-suivi__qui-role">{t(role)}</span>}
       </span>
       {e164 && (
         <>
@@ -21,7 +24,7 @@ export default function PiedContact({ nom = null, role = 'votre installateur', e
           </a>
           <a className="ch-suivi__appel" href={`tel:+${e164}`}>
             <Icone d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2" />
-            Appeler
+            {t('Appeler')}
           </a>
         </>
       )}

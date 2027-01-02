@@ -201,7 +201,6 @@ frontend/src/lib/mutateWithUndo.adoption.test.mjs  # ATST53 stock gele
 frontend/src/pages/CalendarPageVX25.test.mjs  # ATST53 stock gele
 frontend/src/pages/activities/MesActivitesPage.test.mjs  # ATST53 stock gele
 frontend/src/pages/activities/MesActivitesPageCallReady.test.mjs  # ATST53 stock gele
-frontend/src/pages/admin/RolesManagementDataTable.test.mjs  # ATST53 stock gele
 frontend/src/pages/approbations/demandes-adhoc-wir261.test.mjs  # ATST53 stock gele
 frontend/src/pages/approbations/demandes-adhoc-wir62.test.mjs  # ATST53 stock gele
 frontend/src/pages/ia/OcrUploadKeyValueTable.test.mjs  # ATST53 stock gele

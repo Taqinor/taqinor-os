@@ -386,6 +386,7 @@ backend/django_core/apps/portail/views.py::_PortailBaseViewSet.update
 backend/django_core/apps/records/views.py::ActivityViewSet.create
 backend/django_core/apps/records/views.py::ActivityViewSet.destroy
 backend/django_core/apps/records/views.py::ActivityViewSet.marquer_fait
+backend/django_core/apps/records/views.py::ActivityViewSet.rouvrir
 backend/django_core/apps/records/views.py::ActivityViewSet.partial_update
 backend/django_core/apps/records/views.py::ActivityViewSet.snooze
 backend/django_core/apps/records/views.py::ActivityViewSet.snooze_approbation
@@ -408,10 +409,6 @@ backend/django_core/apps/reporting/dashboard_config_api.py::DashboardConfigViewS
 backend/django_core/apps/reporting/dashboard_config_api.py::DashboardConfigViewSet.destroy
 backend/django_core/apps/reporting/dashboard_config_api.py::DashboardConfigViewSet.partial_update
 backend/django_core/apps/reporting/dashboard_config_api.py::DashboardConfigViewSet.update
-backend/django_core/apps/reporting/kpi_alertes.py::KpiAlerteViewSet.create
-backend/django_core/apps/reporting/kpi_alertes.py::KpiAlerteViewSet.destroy
-backend/django_core/apps/reporting/kpi_alertes.py::KpiAlerteViewSet.partial_update
-backend/django_core/apps/reporting/kpi_alertes.py::KpiAlerteViewSet.update
 backend/django_core/apps/reporting/saved_reports_api.py::SavedReportViewSet.create
 backend/django_core/apps/reporting/saved_reports_api.py::SavedReportViewSet.destroy
 backend/django_core/apps/reporting/saved_reports_api.py::SavedReportViewSet.partial_update

@@ -46,6 +46,7 @@ mois, jour_semaine, rang)` (−1 = dernier) · `semaine_iso(d)`.
 
 | Étape | Règle | Source |
 |---|---|---|
+| Composition | à l'entrée (`analyser`, `decouper_collage`, `cle_nom`), le texte est composé (NFC) : une lettre accentuée = un caractère, même collée décomposée | ATCH37 |
 | Apostrophes | `’` U+2019, `‘` U+2018, `ʼ` U+02BC, `′` U+2032 → `'` | verif-specs-2-3 M12 |
 | Espaces | U+00A0, U+202F, U+2007, U+2009 → espace ; tabulation → espace APRÈS la mesure du retrait (§1.10) | M12 |
 | Traits d'union | U+2010, U+2011 → `-` (« après‑demain ») | IR3 |
@@ -76,19 +77,21 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `jour` de semaine | lundi…dimanche [prochain], le lundi | monday…sunday, next monday, on monday | prochaine date de ce jour, **J exclu** (dit un lundi : J+7) |
 | `jour` période | semaine prochaine ; ce week-end, ce weekend ; fin de semaine | next week ; this weekend ; end of week | lundi suivant (J exclu) ; J si J est samedi ou dimanche, sinon samedi suivant ; vendredi de la semaine courante (J si J est vendredi), samedi/dimanche → vendredi suivant |
 | `jour` décalage | dans N jour(s) / semaine(s) / mois (N ≥ 1 ; N en chiffres, ou en lettres de un à trente : « dans quinze jours », « dans vingt et un jours », « dans une semaine » — R3-047) | in N day(s) / week(s) / month(s) | J+N ; J+7N ; même quantième N mois plus tard, borné à la fin du mois |
-| `jour` date | [le] JJ/MM[/AAAA], [le] JJ mois [AAAA], [le] 1er mois | DD MMM, MMM DD, AAAA-MM-JJ | **jour d'abord** ; sans année : prochaine date ≥ J ; avec année passée : gardée + alerte `date_passee` |
+| `jour` date | [le] JJ/MM[/AAAA], [le] JJ mois [AAAA], [le] 1er mois | DD MMM, MMM DD, AAAA-MM-JJ | **jour d'abord** ; sans année : prochaine date ≥ J, l'année dite sur la puce si ce n'est pas celle de J ou à plus de six mois ; avec année passée : gardée + alerte `date_passee` |
+| `jour` de semaine + date | [le] mardi[,] 15 décembre, le mardi 15/12 | Monday, Dec 14 ; on Monday 14 December | la date gagne et le tout quitte le titre ; jour de semaine qui ne concorde pas : date gardée + alerte `deux_jour` |
+| `jour` nom du jour + numéro | lundi 11, le lundi 11, lundi 11 à 10h | monday 11 | le prochain 11 (numéro 1 à 31) ; jour de semaine discordant : le numéro gagne, `deux_jour` ; pas un numéro s'il est suivi d'une unité ou d'un nom (« lundi 18 panneaux », « lundi 18h », « vendredi 15 min ») |
 | `jour` fin de mois | fin de mois | end of month | dernier jour du mois courant (J si c'est aujourd'hui) |
-| `heure` | à 15h, 15h, 15 h, 15h30, 15 h 30, 15:30, à 15 heures, à midi | at 3pm, 3pm, 3:30pm, 15:30, at noon | `heure_debut` ; `Nh` nu seulement si 7 ≤ N ≤ 23 ; `NhMM` nu seulement si 5 ≤ N ≤ 23 (IR5) |
+| `heure` | à 15h, 15h, 15 h, 15h30, 15 h 30, 15:30, à 15 heures, à midi, à minuit | at 3pm, 3pm, 3:30pm, 15:30, at noon, at midnight | `heure_debut` ; `Nh` nu seulement si 7 ≤ N ≤ 23 ; `NhMM` nu seulement si 5 ≤ N ≤ 23 (IR5) |
 | `moment` | ce matin, cet après-midi, ce soir ; matin, après-midi, soir (contexte §1.4) | this morning, this afternoon, this evening, tonight ; morning, afternoon, evening, in the morning… | `moment` ; ce/cet/this/tonight posent J |
-| `echeance` | pour / avant / d'ici + date [heure], ou + heure seule | due / by / for / deadline + date [heure], ou + heure | `echeance`, `echeance_heure` ; `jour_prevu` intact |
+| `echeance` | pour / avant / d'ici / échéance [:] + date [heure], ou + heure seule (« l'échéance », « la / une / cette échéance » ne déclenchent rien) | due / by / for / deadline + date [heure], ou + heure | `echeance`, `echeance_heure` ; `jour_prevu` intact |
 | `quelque_jour` | « un jour » ou « pour plus tard » en fin de ligne | someday (partout) | `quelque_jour = true` (montré « Plus tard ») |
 | `projet` | `#mot` (lettre après `#`, `_` = espace, tiret permis) ; le nom d'un projet EXISTANT écrit avec ses espaces est lu en entier (le plus long de deux mots ou plus, comparé par `cle_nom` : « #Chantier Benali 9 kWc » — c'est ainsi que la liste `#` l'insère ; R3-047) | idem | §1.9 |
 | `section` | `/mot` après un `#projet` de la même ligne | idem | étape existante (par `cle_nom`), sinon créée |
 | `priorite` | `!!` = 2, `!!!` = 3 ; `p1` = 3, `p2` = 2, `p3` = 1 | idem | `priorite` |
 | `etiquette` | `%mot` (lettre après `%`) | idem | existante (par `cle_nom`), sinon créée |
 | `duree` | N min, N mn, N minutes, ~Nm, ~Nh ; `Nh`/`NhMM` nus si N ≤ 6 (NhMM : N ≤ 4) ; après « pendant / durée » : Nh, NhMM, N heures jusqu'à 16 h ; après « pour » : formes ≤ 6 h | N min, ~30m, N hours ; après « for » : formes ≤ 6 h ; après « during » : jusqu'à 16 h | `estimation_minutes`, borné 5-960 |
-| `recurrence` | tous les [N] jours ; chaque lundi ; tous les lundis [et jeudis] ; toutes les N semaines ; chaque jour ouvré, chaque jour travaillé, en semaine ; chaque mois [le J] ; tous les N mois ; chaque fin de mois ; chaque premier / deuxième / troisième / quatrième / dernier vendredi ; chaque année ; suffixe « après fait » | every [N] day(s), every monday, every weekday, every N weeks, every month [on the J], every N months, every year ; `every!` = après fait | `RegleRecurrence` (§2) ; 1re occurrence → `jour_prevu` |
-| `rappel` | rappel [date] [à] heure ; rappelle-moi [date] [à] heure | remind [me] [date] at heure | `rappel` (§1.6) |
+| `recurrence` | tous les [N] jours ; chaque lundi ; tous les lundis [et jeudis] ; toutes les N semaines ; chaque jour ouvré, chaque jour travaillé, en semaine ; chaque mois [le J] ; le J[er] de chaque mois ; tous les N mois ; chaque fin de mois ; chaque premier / deuxième / troisième / quatrième / dernier vendredi ; chaque année ; suffixe « après fait » | every [N] day(s), every monday, every weekday, every N weeks, every month [on the J], on the Jth of every month, every N months, every year ; `every!` = après fait | `RegleRecurrence` (§2) ; 1re occurrence → `jour_prevu` |
+| `rappel` | rappel [date] [à] heure ; rappelle-moi [date] [à] heure ; [avec un] rappel / rappelle-moi N min (heures) avant (N en chiffres ou en lettres) ; « rappelle-moi » en fin de ligne ; « rappelle-moi de … » en tête | remind [me] [date] at heure ; remind me en fin de ligne | `rappel` (§1.6) |
 
 Ambiguïtés tranchées : « 5/6 » = 5 juin (jamais 6 mai, même en anglais : choix Maroc) ; « 2h » = durée, « à 2h » =
 heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pour 15h » = échéance J 15:00, « pour 9h » à
@@ -100,9 +103,14 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
 - **Moment nu** (matin, après-midi, soir, morning, afternoon, evening) : lu seulement s'il suit immédiatement un
   jeton `jour` (« demain matin », « lundi soir », « tomorrow morning »), OU s'il finit la ligne et n'est précédé ni
   de « du, de, d', le, la, au, the, of ». « Préparer le soir de gala », « Réunion du matin » : rien lu.
-- **midi / noon** : lus seulement après « à / at » ou juste après un jeton `jour`.
+  Exception : « du / de / d' » + moment (français) juste après un jeton `heure` (espaces seulement) est lu, et
+  « du » quitte le titre avec lui (« à 8h du soir » → 20:00).
+  Une échéance et un rappel lisent l'heure avec ce moment (« pour 9h du soir » → échéance 21:00) ; le moment n'est
+  alors pas posé sur la tâche.
+- **midi / noon, minuit / midnight** : lus seulement après « à / at » ou juste après un jeton `jour`.
 - **Heure et moment** : un moment `apres_midi` ou `soir` (posé par la phrase) ajoute 12 h à une heure 1-11
-  (« ce soir 9h » → 21:00). L'heure prime ensuite : `moment` = dérivé de l'heure (< 12 h `matin`, < 18 h
+  (« ce soir 9h » → 21:00). Sauf après `soir` une heure de 0 à 4 h sans am/pm : c'est la nuit qui suit, sans
+  +12 h (§1.6.2). L'heure prime ensuite : `moment` = dérivé de l'heure (< 12 h `matin`, < 18 h
   `apres_midi`, sinon `soir`, invariant 15) même si la phrase disait autre chose.
 - **Frontières** : `#`, `/`, `%`, `!` n'ouvrent un jeton qu'en début de mot ; `!!`/`!!!` ne doivent pas être suivis
   d'un `!`.
@@ -116,21 +124,33 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
 3. Parcours : un candidat qui chevauche un candidat retenu est écarté ; un type déjà retenu → le second reste du
    texte et l'alerte `deux_<type>` est posée (« Appeler demain et vendredi » : `deux_jour`, titre « Appeler et
    vendredi »).
-4. Titre = original moins les jetons retenus, espaces fusionnés. Titre vide → erreur `titre` « Le titre est vide une
+4. Titre = original moins les jetons retenus, espaces fusionnés ; ni espace devant la virgule ou le point qui suivait un jeton retiré, ni virgule finale devant un jeton retiré. Titre vide → erreur `titre` « Le titre est vide une
    fois la date et le projet retirés. » (imbriquée par ligne).
 
 ### 1.6 Assembler (dérivations, dans cet ordre)
 
-1. `recurrence` présente → `jour_prevu` = `premiere_occurrence(regle)` (prime sur tout jeton `jour`, qui reste texte
-   avec `deux_jour`) ; `date_debut` = J.
+1. `recurrence` présente → `jour_prevu` = `premiere_occurrence(regle)` ; `date_debut` = J. Un jeton
+   `jour` ≥ J est le DÉPART de la série : `date_debut` = cette date (`jour_prevu` = 1re occurrence à partir d'elle),
+   sans `deux_jour` ; « à partir du / de, dès (le), from, starting » collé devant quitte le titre avec lui ; un
+   mensuel sans quantième écrit et un hebdo sans jour de semaine écrit prennent ceux de la date. Une date < J reste du
+   texte avec `deux_jour`.
 2. `heure` sans jour : J si heure > maintenant (strictement), sinon J+1 + alerte `heure_passee` ; si le moment
    commence par ce/cet/this/tonight : J, et `heure_passee` si l'heure est passée. Avec un jour venu d'une
    récurrence ou d'un jeton : le jour ne bouge pas ; `heure_passee` si jour = J et heure ≤ maintenant.
+   Nuit qui suit (moment `soir`, heure 0-4 sans am/pm) : jour dit (ou J) + 1, sans `heure_passee`
+   (« ce soir à 1h » → demain 01:00) ; avec une récurrence, son jour ne bouge pas.
 3. `echeance` avec heure seule : même règle que 2 (J ou J+1). `echeance_heure` n'existe jamais sans `echeance`.
 4. `moment` dérivé de l'heure quand une heure est posée (§1.4).
 5. `rappel` : avec sa propre date → `{jour, heure}` absolu ; sans date et `jour_prevu` posé → `{ancre:"jour_prevu",
    decalage_jours:0, heure}` ; sans date ni jour prévu → jour = J si heure à venir, sinon J+1, absolu, ET
    `jour_prevu` = ce jour (A14-M6).
+   **Rappel relatif** (« … avant », « rappelle-moi » seul en fin de ligne ou « rappelle-moi de X » en tête, délai nul) :
+   il faut une heure de tâche (`heure_debut`) ; `{ancre:"jour_prevu", decalage_jours, heure}` = heure de la tâche moins
+   le délai (`decalage_jours` −1 si l'on passe minuit ; 6 jours au plus). Jamais une durée. Sans heure de tâche, ou à la
+   porte `capture`, rien n'est lu : tous les mots restent dans le titre. En jours (« la veille [à 18h] », « N jours avant », 1 à 6) : l'heure dite,
+   sinon celle de la tâche, sinon 09:00 (celle que propose la fiche), avant le jour prévu ou, à défaut, l'échéance ; sans
+   aucun jour, rien n'est lu. « rappelle-moi [jour] à 11h de X » : le « de »
+   part avec le rappel.
 6. Projet, étape, étiquettes (§1.9). Priorité absente → 0.
 7. `triee_le` : posé par `creer_taches()` dès qu'un projet, un jour (`jour_prevu`) ou « Plus tard » est reconnu,
    par toute porte (invariant 1). Une échéance seule ne range PAS la tâche (elle reste À trier).
@@ -174,6 +194,8 @@ Réponse de la capture : `dans` = `journee` si un jour est posé (quel qu'il soi
 
 1. Découpe par lignes ; le RETRAIT est mesuré avant normalisation (tabulation = 4 espaces).
 2. Retirées : lignes vides ou de ponctuation seule ; puces de tête `- * • – — · N. N) [ ] ☐ □`.
+   Avant la puce, le préfixe d'un export WhatsApp (« [jj/mm/aa(aa), hh:mm(:ss)] Nom: » ou « jj/mm/aa(aa)[,] hh:mm -
+   Nom: », nom ≤ 40 caractères sans « : ») est retiré ; la ligne compte comme ayant une puce.
 3. `[x] [X] ✓ ✔ ☑` en tête → ligne « déjà faite », décochée dans l'aperçu.
 4. **Titre de groupe** : ligne finissant par « : » suivie d'au moins une ligne → pas une tâche ; les lignes
    suivantes, jusqu'au titre suivant, prennent ce projet (§1.9) sauf `#` propre. Le nom du titre de groupe (et celui de
@@ -186,25 +208,29 @@ Réponse de la capture : `dans` = `journee` si un jour est posé (quel qu'il soi
 5. **Première ligne = projet (A14-M9)**, PAR collage (`textes[i]` → l'élément de `projets_communs[]` d'index
    `collage = i`, champ `collage` sur chaque ligne de l'aperçu) : la première ligne retenue est proposée comme projet
    commun de son collage (`source = "premiere_ligne"`, `priorite` 2) si (a) elle n'est pas un titre de groupe, (b) elle n'avait ni puce
-   ni case, (c) aucun jeton n'y est reconnu, (d) ≤ 60 caractères, (e) au moins deux lignes la suivent. Projet
+   ni case, (c) aucun jeton n'y est reconnu, (d) ≤ 60 caractères, (e) au moins deux lignes la suivent, (f) elle n'est pas une tâche comme les
+   autres : sans puce en dessous, elle et la suivante commencent toutes deux par un verbe (liste fermée, `_VERBES_DE_TACHE`). Projet
    existant par `cle_nom` → `nouveau:false`, sinon « Nouveau projet : … ». Un tap la rend tâche.
 6. **Retrait** : ligne plus en retrait que la précédente (≥ 2 espaces de plus) → point de check-list de la dernière
    ligne non en retrait (bascule « En faire des sous-tâches »).
 7. Chaque ligne passe par `analyser` (porte `rapide`) ; le projet commun de SON collage vaut pour ses lignes sans
    projet.
 8. **Doublon** : `cle_nom(titre)` égale à celle d'une tâche ouverte du propriétaire (`doublon_de` = son id) ou d'une
-   autre ligne du collage → décochée.
+   autre ligne du collage → décochée. Une ligne À PROJET ne se compare qu'aux tâches et lignes du même projet ; une
+   ligne sans projet se compare au titre seul.
 9. **Projet suggéré sans IA** : exactement un nom de projet actif (≥ 4 caractères) contenu comme mot entier dans le
    titre → puce « Projet suggéré : X », non appliquée tant qu'il ne la touche pas.
 
 **Liste collée de « Planifier le projet »** (`planification/apercu/`, spec-4 §B) — autre grammaire, même module :
-ligne finissant par « : » = étape ; lignes suivantes = tâches ; « - » ou « * » sous une tâche = sous-tâche ; « ◆ »
-ou « jalon: » en tête = jalon ; vides ignorées ; 200 lignes au plus. Rien n'est analysé en dates.
+ligne finissant par « : » = étape ; lignes suivantes = tâches ; « - » ou « * » sous une tâche écrite
+SANS tiret = sous-tâche, sous une tâche à tiret = une tâche de plus (TT-39) ; « ◆ » ou « jalon: » en tête = jalon ; vides ignorées ; 200 lignes au plus. Rien n'est analysé en dates.
 **Champ « Étapes »** de l'écran (R2-062, `mode: "etapes"`) — le « : » n'est plus exigé : une ligne NON indentée, sans
 puce ni jalon, EST une étape (un « : » final est toléré et retiré) ; ses lignes en retrait (tabulation = 4 espaces) ou à
 tiret sont ses tâches ; une puce plus en retrait que la tâche qui la précède en est la sous-tâche ; « ◆ » ou « jalon: »
-= jalon. « Transport / Hébergement / Sur place » = 3 étapes, 0 tâche. Sans `mode` (ou `mode: "plan"`), la grammaire
-ci-dessus ne change pas. La réponse a la même forme dans les deux modes.
+= jalon. « Transport / Hébergement / Sur place » = 3 étapes, 0 tâche. Dans ce mode seulement, les dates écrites
+dans une tâche (jour, échéance) sont lues comme dans la saisie et quittent son titre (pas celles des sous-tâches). Sans `mode` (ou `mode: "plan"`), la grammaire
+ci-dessus ne change pas. La réponse a la même forme dans les deux modes (en `etapes`, une tâche datée porte en plus
+`jour_prevu` ou `echeance`).
 
 ### 1.11 Table de test (critère : `analyser` rend exactement ces champs ; vide = nul, 0 ou absent)
 
@@ -299,8 +325,63 @@ Prio · Autre. Repère §0. Les lignes **en gras** sont corrigées par rapport �
 | C4 | *capture* appeler le fournisseur demain 10 h | appeler le fournisseur | 18/11 | 10:00 · matin | | | 0 | Siri : « Ajouté pour demain 10 h : appeler le fournisseur » |
 | C5 | *capture* projet Maison acheter du lait demain | acheter du lait | 18/11 | | | 5 | 0 | « projet <nom> » en tête ; `dans:"journee"` |
 | C6 | *capture* Rapport pour vendredi | Rapport | | | 20/11 | | 0 | échéance seule : `dans:"a_trier"` |
+| D1 | Réunion avec Karim mardi 15 décembre à 10h | Réunion avec Karim | 15/12 | 10:00 · matin | | | 0 | la date gagne sur le jour de semaine |
+| D1a | Réunion le mardi 15/12 | Réunion | 15/12 | | | | 0 | |
+| D1b | Réunion lundi 15 décembre | Réunion | 15/12 | | | | 0 | le 15 est un mardi : `deux_jour` |
+| D2 | *capture* Call Monday, Dec 14 | Call | 14/12 | | | | 0 | `dans:"journee"` |
+| D3 | Payer loyer le 1er de chaque mois | Payer loyer | 01/12 | | | | 0 | mensuel J=1 |
+| D3a | Payer loyer le 10 de chaque mois | Payer loyer | 10/12 | | | | 0 | mensuel J=10 |
+| D4 | Pay rent on the 1st of every month | Pay rent | 01/12 | | | | 0 | mensuel J=1 |
+| D5 | Rappeler Karim à 8h du soir | Rappeler Karim | 17/11 | 20:00 · soir | | | 0 | « du soir » collé à l'heure |
+| D6 | Dîner 9h du soir | Dîner | 17/11 | 21:00 · soir | | | 0 | |
+| D12 | Rapport pour 9h du soir | Rapport | | | 17/11 21:00 | | 0 | |
+| D13 | Rapport pour vendredi à 9h du soir | Rapport | | | 20/11 21:00 | | 0 | |
+| D14 | Appeler Ali rappelle-moi à 9h du soir | Appeler Ali | 17/11 | | | | 0 | rappel 17/11 21:00 |
+| D15 | Call Ali tomorrow remind me at 9h du soir | Call Ali | 18/11 | | | | 0 | rappel 21:00 sur le jour prévu |
+| D16 | Rapport pour 9h ce soir | Rapport | | | 17/11 21:00 | | 0 | |
+| X1 | Préparer le devis Bouazza vendredi, échéance lundi 23 | Préparer le devis Bouazza | 20/11 | | 23/11 | | 0 | |
+| X2 | Devis échéance vendredi | Devis | | | 20/11 | | 0 | |
+| X3 | Devis échéance le 25 | Devis | | | 25/11 | | 0 | |
+| X4 | Devis avant lundi 23 | Devis | | | 23/11 | | 0 | |
+| X5 | Devis échéance lundi 24 | Devis | | | 24/11 | | 0 | `deux_jour` |
+| X6 | Revoir l'échéance demain | Revoir l'échéance | 18/11 | | | | 0 | |
+| X7 | Appeler Ali demain, puis Sara | Appeler Ali, puis Sara | 18/11 | | | | 0 | |
+| X8 | Vérifier onduleur Tazi lundi 23 | Vérifier onduleur Tazi | 23/11 | | | | 0 | |
+| X9 | Relancer lundi 23 à 10h | Relancer | 23/11 | 10:00 · matin | | | 0 | |
+| X10 | Relancer mardi 23 | Relancer | 23/11 | | | | 0 | `deux_jour` |
+| X11 | Poser lundi 18 panneaux | Poser 18 panneaux | 23/11 | | | | 0 | |
+| X12 | Poser lundi 3 rails | Poser 3 rails | 23/11 | | | | 0 | |
+| X13 | Poser lundi 18h | Poser | 23/11 | 18:00 · soir | | | 0 | |
+| X14 | Vérifier onduleur Tazi lundi 18 (saisi le mer. 06/01/2027) | Vérifier onduleur Tazi | 18/01 | | | | 0 | |
+| R1 | Rappeler Mehdi demain à 10h rappel 15 min avant | Rappeler Mehdi | 18/11 | 10:00 · matin | | | 0 | rappel 0, 09:45 |
+| R2 | Livrer demain 9h rappelle-moi 1h avant | Livrer | 18/11 | 09:00 · matin | | | 0 | rappel 0, 08:00 |
+| R3 | Appeler demain à 10h rappelle-moi 30 min avant | Appeler | 18/11 | 10:00 · matin | | | 0 | rappel 0, 09:30 |
+| R4 | Appeler demain 10h avec un rappel une heure avant | Appeler | 18/11 | 10:00 · matin | | | 0 | rappel 0, 09:00 |
+| R5 | Appeler demain à 10h rappel 15 minutes avant | Appeler | 18/11 | 10:00 · matin | | | 0 | rappel 0, 09:45 |
+| R6 | Rappeler Mehdi Idrissi demain à 10h rappelle-moi | Rappeler Mehdi Idrissi | 18/11 | 10:00 · matin | | | 0 | rappel 0, 10:00 |
+| R7 | Rappelle-moi de rappeler Karim demain à 9h | rappeler Karim | 18/11 | 09:00 · matin | | | 0 | rappel 0, 09:00 |
+| R8 | rappelle-moi d'appeler Karim demain à 9h | appeler Karim | 18/11 | 09:00 · matin | | | 0 | rappel 0, 09:00 |
+| R9 | Vol demain à minuit rappel 1h avant | Vol | 18/11 | 00:00 · matin | | | 0 | rappel −1, 23:00 |
+| R10 | Rappelle-moi aujourd'hui à 11h de rappeler X | rappeler X | | | | | 0 | rappel 17/11 11:00 |
+| R11 | Appeler demain rappel 15 min avant | Appeler rappel 15 min avant | 18/11 | | | | 0 | sans heure : rien inventé |
+| R12 | Appeler demain rappelle-moi | Appeler rappelle-moi | 18/11 | | | | 0 | |
+| R13 | Rappelle-moi de payer demain | Rappelle-moi de payer | 18/11 | | | | 0 | |
+| R14 | *capture* Lait demain 9h rappel 1h avant | Lait rappel 1h avant | 18/11 | 09:00 · matin | | | 0 | |
+| D17 | Appeler Ali rappelle-moi à 9h ce soir | Appeler Ali | 17/11 | | | | 0 | rappel 17/11 21:00 |
+| D7 | Anniversaire Karim chaque année le 15 mars | Anniversaire Karim | 15/03/2027 | | | | 0 | annuel, départ dit |
+| D7a | Rapport chaque lundi à partir du 4 janvier | Rapport | 04/01/2027 | | | | 0 | hebdo lundi |
+| D7b | Payer loyer chaque mois dès le 4 janvier | Payer loyer | 04/01/2027 | | | | 0 | mensuel J=4 |
+| D7c | Payer loyer chaque mois le 10 from january 4 | Payer loyer | 10/01/2027 | | | | 0 | mensuel J=10 |
+| D7d | Arroser chaque semaine à partir du 4 janvier | Arroser | 04/01/2027 | | | | 0 | hebdo lundi |
+| D7e | Bilan chaque année le 15 mars 2020 | Bilan le 15 mars 2020 | 17/11 | | | | 0 | date passée : `deux_jour`, `date_passee` |
+| D8 | Sauvegarde ce soir à 1h | Sauvegarde | 18/11 | 01:00 · matin | | | 0 | la nuit qui suit, sans `heure_passee` |
+| D9 | Sauvegarde ce soir à 0h30 | Sauvegarde | 18/11 | 00:30 · matin | | | 0 | |
+| D9a | Sauvegarde lundi soir à 1h | Sauvegarde | 24/11 | 01:00 · matin | | | 0 | la nuit de lundi à mardi |
+| D10 | Envoyer à minuit | Envoyer | 18/11 | 00:00 · matin | | | 0 | comme « à 0h » : `heure_passee` |
+| D10a | Call demain at midnight | Call | 18/11 | 00:00 · matin | | | 0 | |
+| D11 | Préparer la messe de minuit | Préparer la messe de minuit | | | | | 0 | « minuit » nu : non lu |
 
-Total : 39 (annexe A, dont 5 corrigées) + 16 anglaises et mixtes + 25 pièges + 6 captures = **86 phrases**.
+Total : 39 (annexe A, dont 5 corrigées) + 16 anglaises et mixtes + 25 pièges + 6 captures = **86 phrases**, puis les phrases ajoutées depuis (R6, D).
 
 ### 1.12 Découpage du code (≤ 60 lignes logiques par fonction)
 
@@ -319,7 +400,7 @@ contexte)` (§1.6, appelle `deriver_heure`, `deriver_rappel`) · `analyser` (orc
 `libelle_regle(regle)` (textes : `textes.md` §2.10).
 
 - **Séries** : `quotidien` = début + k·n jours ; `jours_ouvres` = jours où `est_ouvre` (le seul type qui consulte
-  les fériés) ; `hebdo` = jours du masque dont la semaine (comptée depuis le lundi de `date_debut`) est multiple de n ;
+  les fériés), un sur n (la suivante = n-ième jour ouvré après max(occurrence_du, aujourdhui)) ; `hebdo` = jours du masque dont la semaine (comptée depuis le lundi de `date_debut`) est multiple de n ;
   `mensuel` = quantième borné à la fin du mois (−1 = dernier jour ; absent = quantième de `date_debut`), ou N-ième /
   dernier jour de semaine (`rang_dans_mois` avec un seul jour au masque), tous les n mois ; `annuel` = jour et mois de
   `date_debut`, 29/02 → 28/02 les années non bissextiles (retour au 29/02 les années bissextiles).
@@ -335,8 +416,8 @@ contexte)` (§1.6, appelle `deriver_heure`, `deriver_rappel`) · `analyser` (orc
   née si sa `lock_version` n'a pas bougé.
 - **Routine** (compte du rythme 0, puce « routine ») ⇔ `frequence ∈ {quotidien, jours_ouvres}` ET `intervalle = 1`.
 
-**Les 25 cas datés (annexe B d'origine, recalculés exacts par `verif23/recurrence.py`, 25/25, relancé dans cette
-session) — repris tels quels.** Fériés injectés 18/11/2026 et 01/01/2027.
+**Les 26 cas datés (B1-B25 : annexe B d'origine, recalculés exacts par `verif23/recurrence.py`, 25/25 — repris
+tels quels ; B26 ajouté).** Fériés injectés 18/11/2026 et 01/01/2027.
 
 | # | Règle | Occurrence ouverte | Fait / sauté le | Suivante attendue |
 |---|---|---|---|---|
@@ -365,6 +446,7 @@ session) — repris tels quels.** Fériés injectés 18/11/2026 et 01/01/2027.
 | B23 | premier vendredi du mois, créée 17/11 | — | — | ven 04/12/2026 |
 | B24 | idem | ven 04/12/2026 | 04/12 | ven 01/01/2027 (férié ignoré : seul `jours_ouvres` lit les fériés) |
 | B25 | dernier vendredi du mois, créée 17/11 | — | — | ven 27/11/2026 |
+| B26 | 2 jours ouvrés, calendrier, début lun 23/11 | lun 23/11 | 23/11 | mer 25/11, puis ven 27/11, puis mar 01/12 |
 
 ## 3. Le classement et Proposé — `apps/taches/moteur/classement.py`
 
@@ -675,7 +757,7 @@ saisie gardé) juste après `retour`, et l'astuce de geste avant la révélation
 | `retour` | carte `retour` du jour non répondue (§4.8) | PROPOSITION |
 | `bilan_hier` | avant 12:00, hier a des restes et le `cloture_le` d'hier est nul | `{"jour"}` |
 | `faire_bilan` | à partir de `heure_soir`, `cloture_le` nul, plan validé ou ≥ 1 faite — R4-02 : il passe AVANT `garder` et `alleger` (le soir d'un jour en retard est celui où il sert le plus) | `{}` |
-| `garder` | rien n'est encore gardé (`planifie_le` nul) et `pour_objectif` non vide | `{"n","objectif"}` |
+| `garder` | rien n'est encore gardé (`planifie_le` nul), le bilan n'est pas fait (`cloture_le` nul) et `pour_objectif` non vide | `{"n","objectif"}` |
 | `alleger` | R4-04 — entre `relance_jour` et `heure_soir` (jamais le soir : le bilan prend la place) ; objectif DIT (`nb` non nul et `source` ≠ `defaut` : jamais le premier jour ni sur l'objectif par défaut, on ne lit pas « 0 sur 5 ») ; ni `allege_le` ni `cloture_le` (jamais après « Bilan enregistré ») ; au moins une tâche qu'Alléger peut renvoyer (gardée ouverte prévue aujourd'hui sans échéance ≤ aujourd'hui, §4.5) ; et la journée est en retard (`faites` < objectif / 2, le seuil de la dérive, §7) OU trop pleine (`progression.charge.deborde_minutes` > 0, §4.9) | `{"faites","prevues"}` |
 | `rythme` | une PROPOSITION ouverte (`proposition_palier`, `derive_tenir`, `garde_taille`, ou un `constat` qui pose une QUESTION — jamais C5) et aucun conseil répondu aujourd'hui | PROPOSITION |
 | `pause` | une carte `pause` non répondue (type de sollicitation mis en pause) et aucun conseil répondu aujourd'hui | PROPOSITION |
@@ -993,13 +1075,13 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
 | `plan_matin` | `heure_matin` 08:30 | aucun plan validé ce jour ET (tâches du jour + Proposé) ≥ 1 | `TACHES_PLAN_DU_JOUR` |
 | `relance` « Message de 15 h » | `relance_jour` 15:00 | `choisir_relance` rend un motif | `TACHES_RELANCE` |
 | `bilan_soir` | `heure_soir` 18:00 | plan validé ou ≥ 1 faite, et pas jour de revue | `TACHES_BILAN_SOIR` |
-| `revue_semaine` | `heure_soir`, jour `revue_semaine` (« auto » = dernier jour travaillé de la semaine) | à la place du bilan, jamais en plus | `TACHES_BILAN_SOIR` |
+| `revue_semaine` | `heure_soir`, jour `revue_semaine` (« auto » = dernier jour travaillé de la semaine) | à la place du bilan, jamais en plus ; revue déjà faite (chaque projet actif décidé cette semaine) : le bilan, pas la revue | `TACHES_BILAN_SOIR` |
 
 - **Dû** (`due(type, maintenant, prefs, fenetre)`) : tick du balayage dans [heure, heure + 15 min).
 - **Ramadan** (D-ATCH-10) : pendant la période saisie par la société, une heure hors de la fenêtre des messages
   est ramenée au bord, dans [début, fin − 15 min] (`heure_effective`) ; hors période, l'heure dite.
 - **Le droit, relu à chaque passage** (`views/base.a_le_droit`, LA garde du module) : un compte sans `taches_voir`
-  ne reçoit ni sollicitation ni rappel ; ses rappels dus ne partent pas et deviennent `manque` après 2 h ; la
+  (ou dont l'accès est terminé, « Accès jusqu'au ») ne reçoit ni sollicitation ni rappel ; ses rappels dus ne partent pas et deviennent `manque` après 2 h ; la
   nuit ne lui sert ni carte ni révélation.
 - **Sauté, jamais différé** si l'une est vraie : fenêtre de la société fermée ; maintenant ≥ `heure_limite` (20:00) ;
   jour non travaillé pour lui ; congé ; type `off` ou dans `pauses_sollicitations` ; compte inactif ou non interne ;
@@ -1027,7 +1109,11 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
   en congé (`NOTIFICATIONS_TOUJOURS_IMMEDIATES`) ; groupés par minute ; dus = `jour < J` ou (`jour = J` ∧ `heure ≤`
   maintenant) ; retard > 2 h → `manque`, jamais envoyé ; tâche close, abandonnée ou supprimée → `annule` ; ≤ 5 en
   attente par tâche, ≤ 100 par utilisateur ; posé hors fenêtre → avertissement `hors_fenetre` (par le Copilote :
-  carte-écho, verif-securite m9) ; ancré : `jour` recalculé quand l'ancre bouge, ancre effacée → `annule`.
+  carte-écho, verif-securite m9) ; ancré : `jour` recalculé quand l'ancre bouge, ancre effacée → `annule` ; déjà envoyé et tâche reportée plus loin → un
+  nouveau rappel, même heure ; posé dans l'heure qui précède celle de la tâche (« rappelle-moi », « 15 min avant »),
+  il garde cet écart quand l'heure de la tâche change ; l'occurrence suivante d'une série reprend les rappels ancrés
+  de celle qui se clôt ; deux poses du même rappel (même tâche, même minute) n'en font qu'un ; un « Annuler » qui
+  referme une tâche fait taire ses rappels ; l'envoi relit compte actif et tâche ouverte.
 - **Question du premier rappel (A17-T4)** : à la pose d'un rappel tant que `titres_notifications_demande_le` est nul,
   la réponse porte `question_titres: true` ; l'écran demande « Montrer le titre sur l'écran verrouillé ? » ; la
   réponse passe par `PATCH reglages/` (`titres_notifications`, qui pose `titres_notifications_demande_le`) ; sans
@@ -1083,7 +1169,15 @@ l'explication d'une confidentielle omet le fait « en attente de : {qui} », et 
   sa propre ligne, mêmes contrôles.
 - **Anti-doublon** : `get_or_create` sur (`company`, `proprietaire`, `cle`) ; refusée ou acceptée = jamais reproposée ; retirée (annulation de l'événement) = reproposée, comme neuve, quand l'événement se reproduit ; accepter une suggestion dont la cible n'est plus lisible crée la tâche sans lien.
   `devis_acceptation_annulee` → suggestion `proposee` du devis → `retiree`.
-- **Vie** : visible 7 jours (`suggestions/` ≤ 20, les plus récentes), purgée à 30 ; aucun push, hors plafond. Accepter
+- **Close par l'ERP** (TT-74, D-PP-29) : une tâche OUVERTE née d'une suggestion ajoutée se ferme quand sa fiche avance seule
+  (`statut = annule`, `clos_par_erp` = la raison, rappels annulés, un geste « Close par l'ERP : {raison} » annulable
+  7 jours dans Derniers gestes, « Rouvrir » sur la fiche) ; une tâche écrite à la main ne bouge jamais.
+  Devis refusé ou expiré → « Préparer le chantier » de ce devis ; devis accepté (hors avenant), refusé ou expiré, né APRÈS la
+  suggestion → « Préparer le devis : visite validée » du même lead ; chantier annulé → « Préparer le chantier » de son
+  devis et « Demander un avis » de ce chantier. Ses sous-tâches et la série ne bougent pas.
+- **Société** (D-PP-31) : un compte rattaché à une autre société reçoit les suggestions de celle où il travaille, avec le
+  rôle qu'il y a (`_poser_societe`).
+- **Vie** : visible 7 jours (`suggestions/` ≤ 20, les plus récentes), purgée à 30 sauf si la tâche qui en est née est ouverte ; aucun push, hors plafond. Accepter
   → `creer_taches(source='suggestion', lien=cible)` avec `titre_propose` (ou le titre édité) ; Refuser → `refusee`.
 - **Effacement 09-08, deux portes** (verif-plan M24) : (1) récepteur `lead_erased(company, crm_lead_id)` ; (2)
   fournisseur `register_dsr_provider('taches', export=None, erase=effacer_sujet)` : `effacer_sujet(company,

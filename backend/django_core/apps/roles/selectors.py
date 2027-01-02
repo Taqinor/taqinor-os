@@ -25,6 +25,18 @@ def est_compte_portail(user):
     return bool(user.role_id and user.role.nom in ROLES_PORTAIL)
 
 
+def role_change_pour_externe(user, role):
+    """Ce changement ferait-il du compte portail ``user`` un compte de
+    l'équipe ? Son rôle actuel et les rôles livrés du portail restent admis ;
+    « aucun rôle » non : ``init_roles`` le remplacerait par un rôle de l'équipe."""
+    if role is None:
+        return user.role_id is not None
+    codes = role.permissions or []
+    du_portail = role.nom in ROLES_PORTAIL or (
+        bool(codes) and all(c.startswith('portail_') for c in codes))
+    return role.pk != user.role_id and not du_portail
+
+
 def personne(user):
     """``{id, nom, fonction, role}`` d'un compte, ou None."""
     if user is None:

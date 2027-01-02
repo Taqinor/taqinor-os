@@ -150,9 +150,9 @@ EMAIL_TEMPLATE_DEFAULTS = {
 # l'écran Paramètres › E-mails n'y propose aucun corps modifiable.
 CLES_EMAIL_SUJET_SEUL = ('rappel_rdv',)
 
-# APAR83 — clés dont l'envoi joint un document et ne fournit jamais de lien : un
-# texte qui contient {lien} y est remplacé par le texte standard.
-CLES_EMAIL_SANS_LIEN = ('devis', 'facture', 'relance')
+# APAR83 — clés dont l'envoi joint un document : un champ laissé vide y garde
+# le texte standard de l'application.
+CLES_EMAIL_TEXTE_STANDARD = ('devis', 'facture', 'relance')
 
 
 # Placeholders autorisés par clé (parité avec ``MessageTemplate``). On valide au
@@ -321,6 +321,11 @@ class EmailTemplate(models.Model):
                 nom = (getattr(company, 'nom', '') or '').strip()
             context['entreprise'] = nom or _ENTREPRISE_FALLBACKS.get(
                 cle, _ENTREPRISE_FALLBACK_DEFAULT)
+        # TXT-3 — une civilité ou un nom vide emporte son espace :
+        # « Bonjour Nadia Alaoui, », jamais « Bonjour  Nadia Alaoui, ».
+        for cle_vide in ('civilite', 'nom'):
+            if cle_vide in context and not str(context[cle_vide] or '').strip():
+                tpl = {k: (v or '').replace(f' {{{cle_vide}}}', '') for k, v in tpl.items()}
         return {
             'sujet': garder_le_sens(_safe_format(tpl['sujet'], context)),
             'corps': garder_le_sens(_safe_format(tpl['corps'], context)),

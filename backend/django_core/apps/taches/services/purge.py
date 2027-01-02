@@ -12,7 +12,7 @@ import datetime
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
-from apps.taches.choix import StatutRappel
+from apps.taches.choix import StatutRappel, StatutTache
 from apps.taches.models.erp import SuggestionTache
 from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.journee import LignePlanJour, PlanJour
@@ -68,7 +68,9 @@ def purger(company_id, jour):
         'gestes': GesteAnnulable.objects.filter(
             company_id=company_id, created_at__lt=_instant(jour, JOURS_GESTE)),
         'suggestions': SuggestionTache.objects.filter(
-            company_id=company_id, created_at__lt=_instant(jour, JOURS_SUGGESTION)),
+            company_id=company_id, created_at__lt=_instant(jour, JOURS_SUGGESTION),
+        ).exclude(tache__isnull=False, tache__is_deleted=False,  # TT-74 : elle dit de quel événement naît la tâche
+                  tache__statut__in=(StatutTache.A_FAIRE, StatutTache.EN_ATTENTE)),
     }
     comptes = {nom: qs.delete()[0] for nom, qs in purges.items()}
     comptes.update(_supprimes(company_id, jour))

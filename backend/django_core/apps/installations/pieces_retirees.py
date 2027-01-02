@@ -183,6 +183,23 @@ def restaurer_piece(element):
     return marque
 
 
+def remettre(piece, user):
+    """PUBLIC — « Annuler » un retrait : la pièce revient sur la fiche par la
+    corbeille commune, qui ferme son entrée et écrit au fil. 409 si elle ne
+    peut plus revenir."""
+    from apps.trash.selectors import entree_de
+    from apps.trash.services import restaurer
+    from core.conflit_etat import ConflitEtat
+    with transaction.atomic():
+        marque = _marques_en_vigueur().filter(attachment_id=piece.pk).first()
+        if marque is None:
+            return piece
+        entree = entree_de(marque)
+        if entree is None or restaurer(entree, user=user) is None:
+            raise ConflitEtat('Cette pièce a quitté la corbeille : elle ne peut plus être remise sur la fiche.')
+    return piece
+
+
 def noter_restauration(marque, user):
     """Ligne au fil : qui a remis la pièce sur la fiche. Une pièce
     d'intervention : la ligne aussi au journal de l'intervention, qui dit
