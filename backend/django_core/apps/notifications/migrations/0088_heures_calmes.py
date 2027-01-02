@@ -31,14 +31,17 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
                 ("debut", models.TimeField()),
                 ("fin", models.TimeField()),
                 (
                     "company",
                     models.ForeignKey(
                         on_delete=django.db.models.deletion.CASCADE,
-                        related_name="+",
+                        related_name="%(app_label)s_%(class)s_set",
                         to="authentication.company",
+                        verbose_name="Société",
                     ),
                 ),
                 (
@@ -53,6 +56,7 @@ class Migration(migrations.Migration):
             options={
                 "verbose_name": "Heures de notification",
                 "verbose_name_plural": "Heures de notification",
+                "abstract": False,
             },
         ),
     ]
