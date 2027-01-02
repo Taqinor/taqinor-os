@@ -43,6 +43,7 @@ def lire_pdf(source, au_premier_mot=False):
                 # Sans les ligatures : « ﬁche » s'écrit « fiche ».
                 morceaux.append(page.get_text('text', flags=fitz.TEXTFLAGS_TEXT & ~fitz.TEXT_PRESERVE_LIGATURES))
                 taille += len(morceaux[-1].encode('utf-8', 'ignore'))
+                fitz.TOOLS.store_shrink(100)  # les images de la page ne restent pas en mémoire
                 if taille >= OCTETS or (au_premier_mot and sans_nul(morceaux[-1]).strip()):
                     break
     except Exception:  # noqa: BLE001 — un fichier illisible reste trouvable par son nom (D-ENF22-BLE001)

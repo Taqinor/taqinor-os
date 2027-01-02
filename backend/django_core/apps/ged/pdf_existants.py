@@ -70,8 +70,6 @@ def _traiter(client, version, appliquer):
 
 def lire(*, appliquer=False, company=None, apres=0, lot=50, limite=None):
     """Rend ``(dernier document vu, bilan du lot)`` après chaque lot."""
-    import fitz
-
     from apps.ventes.utils.minio_client import get_minio_client
     client, vus = get_minio_client(), 0
     while limite is None or vus < limite:
@@ -80,6 +78,5 @@ def lire(*, appliquer=False, company=None, apres=0, lot=50, limite=None):
         if not versions:
             return
         bilan = Counter(_traiter(client, version, appliquer) for version in versions)
-        fitz.TOOLS.store_shrink(100)
         vus, apres = vus + len(versions), versions[-1].document_id
         yield apres, bilan
