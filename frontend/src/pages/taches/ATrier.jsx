@@ -58,7 +58,7 @@ function MetaATrier({ tache, propose, aujourdhui }) {
   if (tache.lien?.libelle) {
     mentions.push(<span key="lien"><LienIcone className="i i-14" aria-hidden="true" /><span className="sr">Lié à : </span>{tache.lien.libelle}</span>)
   }
-  if (ech) mentions.push(<span key="ech" className={ech.ton === 'alerte' ? 'alerte chiffres' : 'fort chiffres'}>{ech.texte}</span>)
+  if (ech) mentions.push(<span key="ech" className={tache.echeance === aujourdhui ? 'alerte chiffres' : 'fort chiffres'}>{ech.texte}</span>) // TT-112
   // une tâche gardée pour plus tard peut avoir un projet (« Comparer deux devis d'impression » · ● Salon Solaire Expo)
   if (tache.projet) {
     mentions.push(<span key="projet" data-p={tache.projet.couleur}><i className="point" aria-hidden="true" /><span className="projet-nom">{tache.projet.nom}</span></span>)

@@ -223,7 +223,8 @@ function metaDe(item, { contexte, aujourdhui, propose, groupeTitre }) {
   const raison = propose ? item.raison?.texte : ''
   if (raison) puces.push(<span key="raison" className="explique">{raison}</span>)
   const ech = item.echeance && !raison ? echeanceTexte(item.echeance, aujourdhui) : null
-  if (ech) puces.push(<span key="ech" className={ech.ton === 'alerte' ? 'alerte chiffres' : 'fort chiffres'}>{ech.texte}</span>)
+  // TT-112 — le rouge gras ne vaut que pour aujourd'hui ; un retard se dit en mots
+  if (ech) puces.push(<span key="ech" className={item.echeance === aujourdhui ? 'alerte chiffres' : 'fort chiffres'}>{ech.texte}</span>)
   const d = duree(item.estimation_minutes)
   // R2-018 — « 2 h » nu se lisait « à 2 h » : la durée porte son sablier (et « Durée : » pour la lecture d'écran)
   if (d && item.heure_debut) {

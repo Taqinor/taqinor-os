@@ -50,7 +50,7 @@ describe('TCH44 — LigneTache rend l\'ITEM du contrat', () => {
     expect(screen.getByRole('checkbox', { name: 'Marquer « Devis Settat » comme faite' })).toBeChecked()
   })
 
-  it('priorité haute = drapeau (jamais une teinte), échéance du jour = rouge, dépassée = rouge', () => {
+  it('priorité haute = drapeau (jamais une teinte), échéance du jour = rouge (le retard : TT-112)', () => {
     const urgente = { ...item(), priorite: 3, essentielle: false, echeance: AUJOURDHUI }
     const { container } = render(<LigneTache item={urgente} aujourdhui={AUJOURDHUI} />)
     expect(screen.getByRole('img', { name: 'Priorité haute' })).toBeInTheDocument()
@@ -612,5 +612,20 @@ describe('TT-102 — un titre tapé en arabe se lit de droite à gauche', () => 
     const { container } = render(<LigneTache item={{ ...item(), titre: TITRE }} aujourdhui={AUJOURDHUI} />)
     expect(container.querySelector('.titre')).toHaveAttribute('dir', 'auto')
     expect(container.querySelector('.meta')).not.toHaveAttribute('dir')
+  })
+})
+
+describe('TT-112 — le retard se dit en mots, sans mur rouge', () => {
+  it('dix lignes en retard : dix échéances dites « dépassée le … », aucune en rouge gras', () => {
+    const { container } = render(
+      <div role="list">
+        {Array.from({ length: 10 }, (_, i) => (
+          <LigneTache key={i} item={{ ...item(), id: i + 1, echeance: '2026-11-12' }} aujourdhui={AUJOURDHUI} />
+        ))}
+      </div>,
+    )
+    expect(container.querySelectorAll('.meta .alerte')).toHaveLength(0)
+    const dites = [...container.querySelectorAll('.meta .fort')].filter((el) => el.textContent === 'échéance dépassée le 12/11')
+    expect(dites).toHaveLength(10)
   })
 })

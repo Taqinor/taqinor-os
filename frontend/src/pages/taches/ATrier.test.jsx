@@ -448,3 +448,13 @@ describe('R2-036 — j / k parcourent les cartes d\'À trier, Entrée ouvre la f
   })
 })
 
+
+describe('TT-112 — À trier : le retard se dit en mots', () => {
+  it('une échéance dépassée s\'écrit comme les autres, jamais en rouge gras', async () => {
+    api.listerToutesLesTaches.mockImplementation(({ vue }) => Promise.resolve(
+      vue === 'quelque_jour' ? [] : [{ ...ligne(41, 'Appeler Karim'), echeance: '2020-01-06' }],
+    ))
+    monter()
+    expect(await screen.findByText('échéance dépassée le 06/01')).not.toHaveClass('alerte')
+  })
+})
