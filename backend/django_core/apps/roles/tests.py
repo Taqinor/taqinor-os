@@ -1939,7 +1939,8 @@ class Apod1RegistreTests(SimpleTestCase):
         directeur = compte('Directeur', DIRECTEUR_PERMISSIONS)
         for avant, apres, refuse in (
                 ([], [self.CODE], True), ([self.CODE], [], True), ([self.CODE], None, True),
-                ([self.CODE], [self.CODE, 'crm_voir'], True), ([self.CODE], [self.CODE], False), (None, ['crm_voir'], False)):
+                ([self.CODE], [self.CODE, 'crm_voir'], True), ([self.CODE], [self.CODE], False),
+                (None, ['crm_voir'], False)):
             with self.subTest(avant=avant, apres=apres):
                 self.assertIs(passe_outre.octroi_refuse(admin, avant, apres), refuse)
                 self.assertFalse(passe_outre.octroi_refuse(directeur, avant, apres))

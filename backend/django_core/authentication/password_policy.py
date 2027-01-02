@@ -2,7 +2,8 @@
 
 La politique vit sur ``parametres.CompanyProfile`` (longueur min., complexité,
 verrouillage après N échecs, expiration). Tous les défauts sont INERTES :
-``min_length=8`` (= Django ; l'équipe a son plancher, ``LONGUEUR_EQUIPE``), ``require_complexity=False``, ``lockout=0`` (off),
+``min_length=8`` (= Django ; l'équipe a son plancher, ``LONGUEUR_EQUIPE``),
+``require_complexity=False``, ``lockout=0`` (off),
 ``expiry=0`` (jamais). Tant qu'une société n'édite rien, la connexion et le
 changement de mot de passe se comportent EXACTEMENT comme avant.
 

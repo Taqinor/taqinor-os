@@ -278,7 +278,8 @@ class InvitationTests(TestCase):
         self.assertNotIn(self._jeton(), str(resp.data))
         etat = self.public.post(
             f'{self.OUBLI}lien/', {'jeton': self._jeton()}, format='json').data
-        self.assertEqual(etat, {'etat': 'valide', 'identifiant': 'salma.b', 'invitation': True, 'longueur_minimale': 12})
+        self.assertEqual(etat, {'etat': 'valide', 'identifiant': 'salma.b', 'invitation': True,
+                                'longueur_minimale': 12})
         self.assertEqual(self._choisir(self._jeton()).status_code, 200)
         self.assertEqual(self._connexion('salma.b'), 200)
         self.assertEqual(self._etat(self._jeton()), 'utilise')
