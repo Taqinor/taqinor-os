@@ -170,11 +170,12 @@ describe('WIR134 SecuriteIdentitePage', () => {
   })
 
   it('TR-75, D-CHL5-73 : l’accès d’urgence se donne par le nom, jamais à soi-même', async () => {
-    H.bgList.mockResolvedValue({ data: [{ id: 1, user: 6, motif: 'serveur en panne', actif: false }] })
+    H.bgList.mockResolvedValue({ data: [{ id: 1, user: 6, motif: 'serveur en panne', actif: false, active_jusqu_a: '2027-01-02T10:00:00', revoque_le: '2027-01-02T09:30:00', accorde_par: 6 }] })
     const user = userEvent.setup()
     renderPage()
     await user.click(screen.getByRole('tab', { name: /Accès d'urgence/ }))
     expect(await screen.findByText('Nour Alaoui')).toBeInTheDocument()
+    expect(screen.getByText(/^Terminé le samedi 2 janvier.* à 09:30, donné par Nour Alaoui$/)).toBeInTheDocument()
     await user.click(screen.getByRole('combobox', { name: 'Personne' }))
     expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Nour Alaoui (Lecture seule)'])
     await user.click(screen.getByRole('option', { name: /Nour/ }))

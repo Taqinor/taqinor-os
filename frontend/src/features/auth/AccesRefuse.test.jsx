@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import api from '../../api/axios'
 import MesDroits from '../../pages/admin/MesDroits'
@@ -18,6 +18,9 @@ describe('Ce qu’un rôle ne peut pas ouvrir', () => {
     expect(screen.getByText('Technicien')).toBeInTheDocument()
     expect(await screen.findByText('Nadia Essai')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Retour à l\'accueil' })).toHaveAttribute('href', '/')
+    const ouvre = screen.getByRole('heading', { name: 'Ce que vous pouvez ouvrir' }).closest('section')
+    expect(within(ouvre).getByRole('link', { name: 'Stock' })).toBeInTheDocument() // pas « STOCK »
+    expect(within(ouvre).queryByRole('link', { name: /Ventes/i })).toBeNull()
   })
 
   it('TR-59 : sans droit nommé, ou sans la liste, la page reste juste', async () => {
@@ -33,6 +36,8 @@ describe('Ce qu’un rôle ne peut pas ouvrir', () => {
     const user = userEvent.setup()
     renderAvecAuth(<MesDroits />, TECHNICIEN, { adresse: '/mes-droits' })
     expect(screen.getByText(/Tout vient du rôle/)).toHaveTextContent('Technicien')
+    expect(screen.getByRole('heading', { name: 'Vous ne faites jamais' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Ses dossiers/)).toBeNull()
     await user.type(screen.getByLabelText('Chercher un droit'), 'tickets')
     const reponse = (nom) => screen.getByText(nom, { selector: 'p > span' })
     expect(reponse(/Traiter les tickets/)).toHaveTextContent(/^Oui/)

@@ -218,6 +218,22 @@ class TestRoleLegacyStaysConsistent(RoleTierBase):
         self.assertEqual(promoted.role_legacy, 'admin')
         self.assertEqual(promoted.menu_tier, 'admin')
 
+    def test_aucun_geste_ne_laisse_un_compte_sans_role(self):
+        """Sans rôle, un compte lirait les prix d'achat et les marges par
+        le repli hérité : « Utilisateur » prend la place."""
+        api = self._client_for(self.owner)
+        cible = User.objects.create_user(
+            username='retire', password='x', role=self.commercial_role,
+            role_legacy='normal', company=self.company)
+        self.assertEqual(api.patch(f'/api/django/users/{cible.id}/',
+                                   {'role': None}, format='json').status_code, 200)
+        self.assertEqual(api.post('/api/django/users/', {
+            'username': 'sansrole', 'password': 'Sup3rSecret!'}, format='json').status_code, 201)
+        for nom in ('retire', 'sansrole'):
+            compte = User.objects.get(username=nom)
+            self.assertEqual(compte.role, self.user_role, nom)
+            self.assertFalse(compte.can_view_buy_prices or compte.can_view_marge, nom)
+
 
 class TestBackfillExistingAccounts(RoleTierBase):
     """Les comptes existants déjà dérivés (role_legacy figé) sont réalignés sans

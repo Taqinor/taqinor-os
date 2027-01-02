@@ -23,14 +23,20 @@ function Liste({ titre, phrases, icone, teinte, fond }) {
   )
 }
 
-/** Les trois colonnes : voit, fait, ne fait jamais. */
-export function Resume({ permissions }) {
+const TITRES = ['Voit', 'Fait', 'Ne fait jamais']
+const TITRES_VOUS = ['Vous voyez', 'Vous faites', 'Vous ne faites jamais']
+const enVous = (phrase) => phrase.replace(/^Ses /, 'Vos ').replace('son équipe', 'votre équipe')
+  .replace('sa responsabilité', 'votre responsabilité')
+
+/** Les trois colonnes : voit, fait, ne fait jamais. `moi` : la page parle à la personne. */
+export function Resume({ permissions, moi = false }) {
   const { voit, fait, jamais } = roleEnClair({ permissions })
+  const titres = moi ? TITRES_VOUS : TITRES
   return (
     <div className="grid gap-3 md:grid-cols-3">
-      <Liste titre="Voit" phrases={voit} icone={Search} teinte="text-foreground" fond="bg-muted/50" />
-      <Liste titre="Fait" phrases={fait} icone={Check} teinte="text-success" fond="bg-success/10" />
-      <Liste titre="Ne fait jamais" phrases={jamais} icone={X} teinte="text-destructive" fond="bg-destructive/10" />
+      <Liste titre={titres[0]} phrases={moi ? voit.map(enVous) : voit} icone={Search} teinte="text-foreground" fond="bg-muted/50" />
+      <Liste titre={titres[1]} phrases={fait} icone={Check} teinte="text-success" fond="bg-success/5" />
+      <Liste titre={titres[2]} phrases={jamais} icone={X} teinte="text-destructive" fond="bg-destructive/10" />
     </div>
   )
 }

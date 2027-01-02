@@ -497,7 +497,11 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                     "partenaire : il ne reçoit pas un rôle de l'équipe. Invitez "
                     'la personne comme collègue.')
         if value is None:
-            return value
+            if self.instance is None or not self.instance.role_id:
+                return value
+            # Retirer un rôle ne laisse pas « aucun rôle » : ce compte lirait prix d'achat et marges.
+            from apps.roles.services import role_utilisateur
+            return role_utilisateur(self.instance.company)
         company = getattr(actor, 'company', None)
         # Multi-tenant : le rôle doit être de la société de l'assignateur.
         if company is not None and value.company_id != company.id:
@@ -685,6 +689,9 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                 })
             return attrs
         self._exiger_mot_de_passe(attrs)
+        if attrs.get('role') is None:
+            from apps.roles.services import role_utilisateur
+            attrs['role'] = role_utilisateur(self.context['request'].user.company)
         return attrs
 
     def _exiger_mot_de_passe(self, attrs):
@@ -733,7 +740,8 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         validated_data.pop('password', None)
         fonction_avant = instance.fonction_id
         actif_avant = instance.is_active
-        role_avant, fin_avant = instance.role_id, instance.acces_jusquau
+        avant = {champ: getattr(instance, champ) for champ in (
+            'role_id', 'acces_jusquau', 'email', 'username')}
         # Sans rôle avant ni après : rien ne change, le palier hérité reste.
         role_change = 'role' in validated_data and (
             instance.role_id is not None or validated_data['role'] is not None)
@@ -755,19 +763,25 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                 # geste : elles ne se rouvrent pas à la réactivation (TR-03).
                 from .selectors import revoke_user_sessions
                 revoke_user_sessions(instance)
-        self._tracer(instance, role_avant, fin_avant)
+        self._tracer(instance, avant)
         return instance
 
-    def _tracer(self, instance, role_avant, fin_avant):
-        """TR-73, TR-76 — le motif d'un changement de rôle et la fin d'accès."""
+    def _tracer(self, instance, avant):
+        """TR-73, TR-76 — le motif d'un changement de rôle, la fin d'accès, et
+        ce qui sert à se connecter : l'identifiant et l'adresse."""
         from .journal_comptes import tracer
         acteur = getattr(self.context.get('request'), 'user', None)
-        if self._motif_role and instance.role_id != role_avant:
+        if self._motif_role and instance.role_id != avant['role_id']:
             tracer(acteur, instance, f'Motif du changement de rôle de {instance.username}',
                    self._motif_role, champ='motif_role')
-        if instance.acces_jusquau != fin_avant:
-            tracer(acteur, instance, "Accès jusqu'au", instance.acces_jusquau or 'sans fin',
-                   champ='acces_jusquau', avant=fin_avant)
+        if instance.acces_jusquau != avant['acces_jusquau']:
+            jour = [f'{j:%d/%m/%Y}' if j else 'sans fin' for j in (avant['acces_jusquau'], instance.acces_jusquau)]
+            tracer(acteur, instance, "Accès jusqu'au", jour[1], champ='acces_jusquau', avant=jour[0])
+        for colonne, champ, libelle in (
+                ('username', 'identifiant', "Nom d'utilisateur"), ('email', 'courriel', 'Adresse e-mail')):
+            if getattr(instance, colonne) != avant[colonne]:
+                tracer(acteur, instance, libelle, getattr(instance, colonne),
+                       champ=champ, avant=avant[colonne])
 
 
 class UserModificationSerializer(UserSerializer):

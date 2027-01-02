@@ -1,6 +1,7 @@
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
-from django.core.exceptions import PermissionDenied
+from django.contrib.auth.forms import UserChangeForm
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 
@@ -111,6 +112,41 @@ class CompanyAdmin(admin.ModelAdmin):
         raise PermissionDenied(SUPPRESSION_SOCIETE_INTERDITE)
 
 
+class CompteChangeForm(UserChangeForm):
+    """D-CHL5-95 — la fiche de /admin/ passe par les gardes de l'écran des
+    comptes : le dernier Directeur d'une société n'en sort pas d'ici non plus."""
+
+    def clean(self):
+        donnees = super().clean()
+        if self.instance.pk:
+            self._garder(CustomUser.objects.get(pk=self.instance.pk), donnees)
+        return donnees
+
+    def _garder(self, avant, donnees):
+        from rest_framework.exceptions import APIException
+
+        from core.passe_outre import est_directeur
+
+        from .role_tiers import exiger_un_autre_directeur
+        from .services import exiger_compte_conserve
+        champs = ('is_active', 'is_superuser', 'role', 'role_legacy', 'company')
+        apres = CustomUser.objects.get(pk=avant.pk)
+        for champ in champs:
+            if champ in donnees:
+                setattr(apres, champ, donnees[champ])
+        acteur = getattr(self, 'acteur', None)
+        try:
+            if avant.is_active and not apres.is_active:
+                exiger_compte_conserve(acteur, avant, desactive=True)
+            elif avant.is_admin_role and not apres.is_admin_role:
+                exiger_compte_conserve(
+                    acteur, avant, desactive=False, role_apres=apres.role)
+            if not est_directeur(apres) or apres.company_id != avant.company_id:
+                exiger_un_autre_directeur(avant)
+        except APIException as refus:
+            raise ValidationError(str(refus.detail['detail'])) from refus
+
+
 # AUD417 — le répertoire des COMPTES est lui aussi borné à la société de
 # l'appelant : `CustomUser.company` est un FK, et cette liste expose e-mails,
 # noms et rôles. Le mixin s'insère AVANT `UserAdmin` pour que son
@@ -118,6 +154,8 @@ class CompanyAdmin(admin.ModelAdmin):
 # société — opérateur plateforme — n'est pas filtré, comportement inchangé).
 @admin.register(CustomUser)
 class CustomUserAdmin(CompanyScopedAdminMixin, UserAdmin):
+    form = CompteChangeForm
+
     list_display = (
         'username', 'email', 'company', 'role_display',
         'is_staff', 'is_active',
@@ -153,6 +191,12 @@ class CustomUserAdmin(CompanyScopedAdminMixin, UserAdmin):
         if obj is not None and obj.pk == request.user.pk:
             champs += ('is_active',)
         return champs
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        formulaire = super().get_form(request, obj, change=change, **kwargs)
+        if obj is not None:
+            formulaire.acteur = request.user  # classe créée pour cette requête
+        return formulaire
 
     def save_model(self, request, obj, form, change):
         """TR-02 (D-PP-5) — désactiver ferme les séances, d'ici aussi."""

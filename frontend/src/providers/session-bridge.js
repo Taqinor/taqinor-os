@@ -63,12 +63,23 @@ export const raisonDArret = (erreur) => RAISONS_D_ARRET.find((r) => r === erreur
 /** Vrai si ce refus arrête la séance : l'écran le dit, l'appelant n'ajoute rien. */
 export function signalerArret(erreur) {
   const raison = raisonDArret(erreur)
-  if (!raison || typeof window === 'undefined' || !sessionEstActive()) return false
+  if (!raison || typeof window === 'undefined') return false
+  if (!sessionEstActive()) {
+    arretAuDemarrage = raison
+    return false
+  }
   accesArrete = true
   window.dispatchEvent(new CustomEvent(ACCES_ARRETE_EVENT, { detail: raison }))
   return true
 }
-export function noterAccesRouvert() { accesArrete = false }
+// L'application rouverte après coup : aucune séance à arrêter, c'est la page de connexion qui dit la raison, au lieu
+// de laisser la personne essayer son mot de passe.
+let arretAuDemarrage = null
+export const raisonAuDemarrage = () => arretAuDemarrage
+export function noterAccesRouvert() {
+  accesArrete = false
+  arretAuDemarrage = null
+}
 
 // Un appel vient d'être refusé faute de droit : le rôle a pu changer pendant la séance (useDroitsAJour relit le profil).
 export const DROIT_REFUSE_EVENT = 'taqinor:droit-refuse'
