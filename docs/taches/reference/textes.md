@@ -148,6 +148,7 @@ référence données/API.
 | Aucun projet, aucune tâche | « Colle ou dicte tes listes : je les range par projet. » · **Coller mes listes** |
 | Rien de gardé, des tâches À trier | « Rien de prévu aujourd'hui. {n} tâches attendent dans À trier. » · Trier |
 | Aucune tâche, mais un rendez-vous ou une obligation | « Aucune tâche prévue aujourd'hui. » au-dessus ; aucune astuce sur des lignes absentes |
+| Recherche : plus de 25 tâches trouvées | « Seulement les 25 premières tâches trouvées : précise ta recherche. » |
 | Rafraîchissement en échec | bandeau « Pas à jour · {HH:MM} » [Réessayer] ({HH:MM} = dernière mise à jour réussie ; la liste reste) |
 | Hors ligne | « Hors ligne · dernière synchro à {HH:MM} » ; envois en file : « En attente d'envoi ({n}) » ; geste grisé touché : « Possible une fois connecté » |
 | Envoi en cours (R3-030) | section « Envoi en cours » : les tâches d'aujourd'hui qui partent de la saisie, grisées « envoi… », à l'écran dès le toucher ; la vraie ligne prend leur place au retour du serveur ; un échec ou la mise en file les retire (« En attente d'envoi » reste la section des envois hors ligne) |

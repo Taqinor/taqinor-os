@@ -53,9 +53,9 @@ afterEach(() => {
 
 const Lieu = () => <span data-testid="lieu">{useLocation().pathname}</span>
 
-const rendre = (permissions = []) => {
+const rendre = (permissions = [], compte = { role: 'admin', role_nom: 'Directeur' }) => {
   const store = configureStore({
-    reducer: { auth: (s = { role: 'admin', role_nom: 'Directeur', permissions, user: { id: 1 } }) => s },
+    reducer: { auth: (s = { ...compte, permissions, user: { id: 1 } }) => s },
   })
   return render(
     <Provider store={store}>
@@ -79,6 +79,23 @@ describe('AMSG102 — brouillon WhatsApp de la note', () => {
     const lien = await screen.findByTitle('Ouvrir WhatsApp')
     expect(lien).toHaveAttribute('href', WA)
     expect(screen.getAllByTitle('Ouvrir WhatsApp')).toHaveLength(1)
+  })
+})
+
+describe('états extrêmes — une fiche que le compte ne peut pas ouvrir', () => {
+  it('un technicien sans accès aux leads lit le nom, sans bouton vers « Accès refusé » ; sa fiche de chantier reste un bouton', async () => {
+    mine.value = {
+      en_retard: [],
+      a_venir: [],
+      aujourdhui: [
+        { id: 1, summary: 'Mesurer le toit', target_model: 'crm.lead', object_id: 9, target_label: 'Bouazza Hamid', target_phone: null, note: '' },
+        { id: 2, summary: 'Poser', target_model: 'installations.intervention', object_id: 4, target_label: 'Pose Tazi', target_phone: null, note: '' },
+      ],
+    }
+    rendre(['installation_voir', 'intervention_gerer', 'taches_voir'], { role: 'normal', role_nom: 'Technicien' })
+    expect(await screen.findByText('Bouazza Hamid')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Bouazza Hamid/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /Pose Tazi/ })).toBeInTheDocument()
   })
 })
 

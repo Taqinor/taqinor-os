@@ -36,6 +36,7 @@ import useEstTelephone from '../../hooks/useEstTelephone'
 import CartesTelephone from './CartesTelephone'
 import FaitesSemaine from './FaitesSemaine'
 import ActiviteOuverte from './ActiviteOuverte'
+import usePeutOuvrirLien from './usePeutOuvrirLien'
 import { toastWithUndo } from '../../lib/toast'
 // VX156 — la file vide porte la voix Taqinor (moment « file vide »).
 import { voice } from '../../lib/voice'
@@ -180,7 +181,7 @@ function resumeEcran(file, data) {
 }
 
 // Colonnes de la « File de travail » (bureau : tableau ; téléphone : cartes, TT-49).
-const colonnesFile = ({ navigate, reporterApprobation, tactile }) => [
+const colonnesFile = ({ navigate, peutOuvrir, reporterApprobation, tactile }) => [
   {
     key: 'urgence',
     header: '',
@@ -198,7 +199,7 @@ const colonnesFile = ({ navigate, reporterApprobation, tactile }) => [
       return (
         // VX217(a) — aperçu sans naviguer (déjà les données de
         // l'item : client/montant/échéance quand présents).
-        <AttentionPeek item={it} onOpen={(x) => x.link && navigate(x.link)}>
+        <AttentionPeek item={it} onOpen={(x) => x.link && peutOuvrir(x.link) && navigate(x.link)}>
           <span className="inline-flex items-center gap-2">
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span>{it.title}</span>
@@ -247,7 +248,7 @@ const colonnesFile = ({ navigate, reporterApprobation, tactile }) => [
             ⏰
           </Button>
         )}
-        {it.link && (
+        {it.link && peutOuvrir(it.link) && (
           <Button size="sm" variant="outline" className={tactile && 'min-h-11'} onClick={() => navigate(it.link)}>
             <ExternalLinkIcon /> Ouvrir
           </Button>
@@ -265,7 +266,7 @@ const reportsRapides = () => [
 ]
 
 // Colonnes de « Mes activités » (bureau : tableau ; téléphone : cartes, TT-49).
-const colonnesActivites = ({ navigate, tactile, report, markDone }) => [
+const colonnesActivites = ({ navigate, peutOuvrir, tactile, report, markDone }) => [
   { key: 'type', zone: 'info', header: 'Type', cell: (a) => [a.activity_type_icone, a.activity_type_nom].filter(Boolean).join(' ') || '—' },
   { key: 'summary', zone: 'titre', header: 'Résumé', cell: (a) => a.summary || '—' },
   { key: 'due_date', zone: 'info', header: 'Échéance', cellClassName: 'tabular-nums', cell: (a) => jourEcheanceSociete(a.due_date) },
@@ -275,7 +276,7 @@ const colonnesActivites = ({ navigate, tactile, report, markDone }) => [
     header: 'Enregistrement',
     cell: (a) => {
       const link = targetLink(a)
-      return link ? (
+      return link && peutOuvrir(link) ? (
         <Button size="sm" variant="outline" className={tactile && 'min-h-11'} onClick={() => navigate(link)}>
           <ExternalLinkIcon /> {a.target_label || 'Ouvrir'}
         </Button>
@@ -388,6 +389,7 @@ export default function MesActivitesPage() {
   // VX211 — persona (ordre des `kind`) déduite de `state.auth.role_nom` ;
   // départage « Victoires rapides d'abord » opt-in, persisté localStorage.
   const roleNom = useSelector((s) => s.auth.role_nom)
+  const peutOuvrir = usePeutOuvrirLien()
   const [quickWinsFirst, setQuickWinsFirst] = useState(getQuickWinsPref)
   const toggleQuickWins = () => {
     setQuickWinsFirst((v) => {
@@ -611,7 +613,7 @@ export default function MesActivitesPage() {
         <p className="form-error mb-3" role="alert">{actionError}</p>
       )}
 
-      <ActiviteOuverte version={versionFaites} liste={Liste} columns={colonnesActivites({ navigate, tactile, report, markDone })} />
+      <ActiviteOuverte version={versionFaites} liste={Liste} columns={colonnesActivites({ navigate, peutOuvrir, tactile, report, markDone })} />
 
       {/* VX83 — quick-add « + À faire » : promesse XKB4 rendue concrète. Une
           file où l'on ne peut pas s'ajouter une tâche est une demi-file. */}
@@ -687,7 +689,7 @@ export default function MesActivitesPage() {
             <Liste
               aria-label="Ma file"
               getRowKey={(it, i) => `${it.kind}-${it.activity_id ?? it.notification_id ?? it.source_id ?? it.link ?? i}`}
-              columns={colonnesFile({ navigate, reporterApprobation: snoozeApprobationItem, tactile })}
+              columns={colonnesFile({ navigate, peutOuvrir, reporterApprobation: snoozeApprobationItem, tactile })}
               rows={lignesFile}
             />
           </CardContent>
@@ -768,7 +770,7 @@ export default function MesActivitesPage() {
                   <Liste
                     aria-label={label}
                     getRowKey={(a) => a.id}
-                    columns={colonnesActivites({ navigate, tactile, report, markDone })}
+                    columns={colonnesActivites({ navigate, peutOuvrir, tactile, report, markDone })}
                     rows={groupes[key]}
                   />
                 </CardContent>

@@ -99,11 +99,24 @@ describe('TCH87 — Recherche', () => {
     monter()
     expect(await screen.findByRole('region', { name: 'Ouvertes (2)' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Faites (1)' })).toBeInTheDocument()
-    expect(api.rechercher).toHaveBeenCalledWith({ q: 'devis', limite: 25 }, { suppressErrorToast: true })
+    expect(api.rechercher).toHaveBeenCalledWith({ q: 'devis', limite: 26 }, { suppressErrorToast: true })
     expect(screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' })).toHaveValue('devis')
     const projets = screen.getByRole('list', { name: 'Projets trouvés' })
     expect(within(projets).getByText('Ventes')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Faites (1)' })).getByText('Dossier subvention')).toBeInTheDocument()
+  })
+
+  it('états extrêmes — plus de 25 tâches trouvées : l\'écran dit qu\'il n\'en montre que 25 ; à 25 tout juste, rien', async () => {
+    const taches = Array.from({ length: 26 }, (_, i) => item(900 + i, `Devis ${i}`))
+    api.rechercher.mockResolvedValue({ data: { projets: [], taches } })
+    const { unmount } = monter()
+    expect(await screen.findByText('Seulement les 25 premières tâches trouvées : précise ta recherche.')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Ouvertes (25)' })).toBeInTheDocument()
+    unmount()
+    api.rechercher.mockResolvedValue({ data: { projets: [], taches: taches.slice(0, 25) } })
+    monter()
+    expect(await screen.findByRole('region', { name: 'Ouvertes (25)' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Seulement les 25/)).toBeNull()
   })
 
   it('F9 — une tâche abandonnée est sous « Abandonnées », jamais sous « Faites »', async () => {
@@ -156,7 +169,7 @@ describe('TCH87 — Recherche', () => {
     monter('/taches/recherche')
     await user.type(screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' }), 'Karim  é')
     expect(screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' })).toHaveValue('Karim  é')
-    await waitFor(() => expect(api.rechercher).toHaveBeenLastCalledWith({ q: 'Karim  é', limite: 25 }, { suppressErrorToast: true }))
+    await waitFor(() => expect(api.rechercher).toHaveBeenLastCalledWith({ q: 'Karim  é', limite: 26 }, { suppressErrorToast: true }))
   })
 
   it('Faites aussi et Priorité haute passent par la liste paginée avec les filtres de l\'API', async () => {
@@ -512,7 +525,7 @@ describe('TCH87 — Recherche', () => {
     api.rechercher.mockRejectedValue(erreurHttp({ detail: 'Erreur du serveur.' }, 500))
     monter('/taches/recherche?q=essai')
     await screen.findByRole('button', { name: 'Réessayer' })
-    expect(api.rechercher).toHaveBeenCalledWith({ q: 'essai', limite: 25 }, { suppressErrorToast: true })
+    expect(api.rechercher).toHaveBeenCalledWith({ q: 'essai', limite: 26 }, { suppressErrorToast: true })
     expect(screen.getAllByRole('button', { name: 'Réessayer' })).toHaveLength(1)
     expect(screen.getByText('Pas à jour')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()

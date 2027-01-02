@@ -48,6 +48,8 @@ const ouverte = (t) => t.statut !== 'fait' && t.statut !== 'annule'
    (ordre de création = numéro croissant), les RECENTES_MAX premières. La ligne d'une tâche ne porte pas sa date de
    création (forme ITEM) : la fenêtre « 7 jours » demandera ce champ au serveur ; aucune date n'est devinée ici. */
 const RECENTES_MAX = 10
+// une de plus est demandée au serveur : elle dit, sans la montrer, que la liste est coupée
+const RESULTATS_MAX = 25
 
 /* R2-124 — « Faites cette semaine » (le Journal de Things) : `GET taches/?periode=faites_semaine` sert les faites depuis
    lundi, la plus récente d'abord ; l'écran les groupe par jour de `fait_le` (heure murale servie : la date est la
@@ -324,7 +326,9 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
           ? { total: r.data.total, activites: Array.isArray(r.data.activites_closes) ? r.data.activites_closes : [] }
           : null,
       }))
-      : rechercher({ q: mots, limite: 25 }, silence).then((r) => ({ projets: r.data?.projets ?? [], taches: r.data?.taches ?? [] })))
+      : rechercher({ q: mots, limite: RESULTATS_MAX + 1 }, silence).then((r) => ({
+        projets: r.data?.projets ?? [], taches: (r.data?.taches ?? []).slice(0, RESULTATS_MAX), deborde: r.data?.taches?.length > RESULTATS_MAX,
+      })))
     lecture
       .then((suite) => {
         if (courant) { setResultat(suite); setLu(true); setErreur(''); setEchecLecture(false); setDerniere(new Date().toTimeString().slice(0, 5)) }
@@ -617,6 +621,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
 
       {/* passe visuelle n° 46 (recherche.html) : le mot cherché surligné, la méta de statut de chaque résultat */}
       {approches ? <p className="es-sous es-approche" role="status">{`Rien de tel pour « ${mots} » : voici ce qui s'en approche.`}</p> : null}
+      {actif && !approches && resultat.deborde ? <p className="es-sous" role="status">{`Seulement les ${RESULTATS_MAX} premières tâches trouvées : précise ta recherche.`}</p> : null}
       {semaine && totalSemaine > 0 ? <p className="es-sous" role="status">{`${accord(totalSemaine, 'faite')} ${SEMAINES[semaine].fin}`}</p> : null}
       <div ref={racine} className="es-resultats">
         {semaine ? joursFaits.map((groupe) => (
