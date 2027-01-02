@@ -48,9 +48,11 @@ describe('POI-2 — entrée des liens client', () => {
     for (const adresse of ADRESSES_CLIENT) {
       const lien = adresse.replace(':token', 'r20260901_zhFDbpVJ5Za-S4uBjvmD1JMG')
       expect([estAdresseClient(lien), estAdresseClient(`${lien}/`)], lien).toEqual([true, true])
+      // abîmé (segment en trop) : la page du client le dit, jamais « Se connecter »
+      if (lien !== adresse) expect(estAdresseClient(`${lien}/abc`), lien).toBe(true)
     }
     for (const bureau of ['/', '/login', '/dashboard', '/interventions', '/interventions/12', '/dossiers/4', '/equipements/4',
-      '/portail/client', '/portail/client/devis', '/ged/partage/abc', '/assets/client-abc.js', '/client.html']) {
+      '/portail/client', '/portail/client/devis', '/ged/partage/abc', '/ged', '/ged/signatures', '/ged/signature', '/dossier', '/portail/invitation/accepter/abc', '/assets/client-abc.js', '/client.html']) {
       expect(estAdresseClient(bureau), bureau).toBe(false)
     }
   })

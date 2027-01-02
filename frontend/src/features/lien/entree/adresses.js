@@ -15,6 +15,7 @@ export const PAGES_CLIENT = {
 }
 export const ADRESSES_CLIENT = Object.keys(PAGES_CLIENT)
 
-/** Cette adresse (sans paramètres) reçoit-elle client.html ? Même réponse que nginx.conf. */
+/** Cette adresse (sans paramètres) reçoit-elle client.html ? Même réponse que nginx.conf : un lien abîmé
+    (segment en trop) aussi, pour dire qu'il est incomplet au lieu de montrer « Se connecter ». */
 export const estAdresseClient = (chemin) => ADRESSES_CLIENT.some((adresse) => (
-  new RegExp(`^${adresse.replace(':token', '[^/]+')}/?$`).test(chemin)))
+  new RegExp(`^${adresse.replace(':token', '[^/]+(/.*)?')}/?$`).test(chemin)))
