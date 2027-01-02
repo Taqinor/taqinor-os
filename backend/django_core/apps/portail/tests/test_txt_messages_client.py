@@ -1,0 +1,107 @@
+"""TXT-1 à TXT-5 — chaque e-mail écrit au client du portail, rendu pour un cas
+complet : aucun lien mort, le client nommé, une phrase juste, une date avec
+son année."""
+import re
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from django.core import mail
+from django.test import TestCase, override_settings
+
+from apps.crm.models import Client
+from apps.installations.models import Installation, JalonProjet
+from apps.installations.services import _notifier_client_jalon_atteint
+from apps.notifications.services import pied_de_l_email
+from apps.notifications.types_evenements import POUR_LE_PORTAIL, EventType
+from apps.parametres.models_email import EmailTemplate
+from apps.portail.services import inviter_membre_portail, provisionner_compte_portail_client
+from authentication.models import Company
+
+
+@override_settings(
+    PUBLIC_BASE_URL='https://erp.exemple.test',
+    ANYMAIL={'SENDGRID_API_KEY': 'sg-test-key'},
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class MessagesAuClientTests(TestCase):
+    def setUp(self):
+        self.co = Company.objects.create(slug='txt-messages', nom='Soleil Atlas')
+        self.cl = Client.objects.create(
+            company=self.co, prenom='Nadia', nom='Alaoui', email='nadia@example.invalid')
+
+    def _acces(self):
+        user, _cree = provisionner_compte_portail_client(self.co, self.cl.pk)
+        return user
+
+    def test_txt1_aucun_lien_vers_les_reglages_de_l_erp(self):
+        for type_ in POUR_LE_PORTAIL:
+            with self.subTest(type_):
+                pied = pied_de_l_email(type_, '/portail/client/chantiers')
+                self.assertNotIn('reglage', pied)
+                self.assertEqual(pied['bouton'], (
+                    'Ouvrir votre espace client', 'https://erp.exemple.test/portail/client/chantiers'))
+        # Un collaborateur garde son réglage.
+        self.assertIn('/parametres/notifications#', pied_de_l_email(EventType.LEAD_ASSIGNED, '/crm')['reglage'])
+
+    def test_txt2_l_etape_franchie_nomme_le_client_et_s_accorde(self):
+        self._acces()
+        mail.outbox = []
+        chantier = Installation.objects.create(company=self.co, client=self.cl, reference='CHT-202701-0002')
+        jalon = JalonProjet.objects.create(
+            company=self.co, installation=chantier, phase=JalonProjet.Phase.POSE, libelle='Pose')
+        with patch('apps.notifications.services._report_hors_fenetre', return_value=None), \
+                self.captureOnCommitCallbacks(execute=True):
+            _notifier_client_jalon_atteint(chantier, jalon)
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, 'Chantier CHT-202701-0002 : étape « Pose » franchie')
+        self.assertTrue(message.body.startswith('Bonjour Nadia'), message.body)
+        html = message.alternatives[0][0]
+        for texte in (message.body, html):
+            self.assertIn('https://erp.exemple.test/portail/client/chantiers', texte)
+            self.assertNotIn('/parametres/', texte)
+
+    def test_txt3_sans_civilite_ni_nom_la_salutation_reste_propre(self):
+        cle = 'livraison_en_transit'
+        for ctx, attendu in (
+                ({'civilite': '', 'nom': 'Nadia Alaoui'}, 'Bonjour Nadia Alaoui,'),
+                ({'civilite': 'Mme', 'nom': 'Alaoui'}, 'Bonjour Mme Alaoui,'),
+                ({'civilite': '', 'nom': ''}, 'Bonjour,')):
+            with self.subTest(attendu):
+                corps = EmailTemplate.render(self.co, cle, reference='BL-1', lien='x', **ctx)['corps']
+                self.assertTrue(corps.startswith(attendu), corps)
+
+    def test_txt4_les_identifiants_nomment_le_client_et_disent_ou_entrer(self):
+        self._acces()
+        corps = mail.outbox[0].body
+        self.assertTrue(corps.startswith('Bonjour Nadia Alaoui,\n'), corps)
+        self.assertIn('https://erp.exemple.test/portail/client\n', corps)
+
+    def test_txt5_l_invitation_dit_quel_espace_et_date_avec_l_annee(self):
+        self._acces()
+        mail.outbox = []
+        invitation = inviter_membre_portail(
+            self.co, self.cl.pk, 'collegue@example.invalid', 'lecture', base_url='https://erp.exemple.test/')
+        corps = mail.outbox[0].body
+        self.assertIn("l'espace client de Nadia Alaoui chez Soleil Atlas", corps)
+        self.assertRegex(corps, r'expire le \d{2}/\d{2}/20\d{2} à \d{2}:\d{2}\.')
+        self.assertIn(invitation.token_invitation, corps)
+
+    def test_aucun_message_ne_laisse_un_champ_vide_ou_brut(self):
+        """Français et arabe (le texte arabe saisi par la société prime, sinon
+        le français) : ni accolade, ni double espace, ni « None »."""
+        from apps.sav.notifications_client import build_ticket_transition_message
+        EmailTemplate.objects.create(
+            company=self.co, cle='ticket_recu', sujet_ar='{reference}', corps_ar='مرحبا {civilite} {nom}، {reference}')
+        for langue in ('fr', 'ar'):
+            self.cl.langue_document = langue
+            self.cl.save(update_fields=['langue_document'])
+            for cle in ('ticket_recu', 'ticket_planifie', 'ticket_resolu'):
+                ticket = SimpleNamespace(
+                    pk=1, company=self.co, client=self.cl, reference='SAV-202701-0003',
+                    installation=None, ensure_share_token=lambda: 'jeton', share_token='jeton')
+                texte, courriel = build_ticket_transition_message(ticket, cle)
+                self.assertIn('SAV-202701-0003', courriel['corps'])
+                for dit in (texte, courriel['sujet'], courriel['corps']):
+                    with self.subTest(langue=langue, cle=cle):
+                        self.assertIsNone(re.search(r'[{}]|  |None', dit), dit)
+        self.assertTrue(build_ticket_transition_message(
+            ticket, 'ticket_recu')[1]['corps'].startswith('مرحبا Nadia Alaoui'))

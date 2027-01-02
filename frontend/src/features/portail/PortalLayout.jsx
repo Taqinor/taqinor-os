@@ -108,6 +108,12 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
   return (
     <div className="min-h-screen w-full min-w-0 self-start bg-background text-foreground"
          lang={langue} dir={directionLangue(langue)}>
+      {!doitChanger && (
+        <a href="#contenu"
+           className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-md focus:bg-card focus:px-4 focus:py-3 focus:text-sm focus:shadow-card">
+          {chrome(langue, 'contenu')}
+        </a>
+      )}
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
           {marque.logoUrl
@@ -176,8 +182,9 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
           </nav>
         )}
       </header>
+      {/* Le routeur enveloppe la page dans `.route-fade` : c'est elle qui espace titre, texte et cartes. */}
       <main id="contenu" tabIndex={-1}
-            className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 pointer-coarse:[&_:is(a,button).bg-primary]:min-h-14 pointer-coarse:[&_:is(a,button).bg-primary]:min-w-28">
+            className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 [&>.route-fade]:flex [&>.route-fade]:flex-col [&>.route-fade]:gap-4 pointer-coarse:[&_:is(a,button).bg-primary]:min-h-14 pointer-coarse:[&_:is(a,button).bg-primary]:min-w-28">
         {children}
       </main>
     </div>

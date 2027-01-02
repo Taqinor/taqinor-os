@@ -1,0 +1,150 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Copy, Link2, Send, Unlink } from 'lucide-react'
+import portailApi from '../../../api/portailApi'
+import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
+import { formatDate, formatDateTime } from '../../../lib/format'
+import { Button, DataTable, EmptyState, StatusPill, toast } from '../../../ui'
+import { useConfirmDialog } from '../../../ui/confirm'
+import EtatChargementAdmin from './EtatChargementAdmin'
+
+/* PT-44, PT-45 — les liens remis aux clients : ouverts ou non, et ceux qu'ils redemandent.
+   Rien ne part tout seul : « Envoyer » prépare le message, la personne l'envoie dans WhatsApp.
+   Le lien « Votre dossier » montre des montants : il se copie, sans être proposé au numéro du
+   chantier, qui peut être celui d'un contact sur place. */
+const nomDuLien = (r) => (r.type === 'dossier' ? 'Votre dossier'
+  : ['Suivi du chantier', r.lieu, r.objet].filter(Boolean).join(' · '))
+
+const etat = (r) => {
+  if (r.demande_le) return { tone: 'warning', label: r.annule ? 'Client à rappeler' : r.ouvert ? 'Nouveau lien prêt, à envoyer' : 'Nouveau lien demandé' }
+  return { tone: 'success', label: r.expire_le ? `Ouvert jusqu'au ${formatDate(r.expire_le)}` : 'Ouvert' }
+}
+
+const erreurDite = (err, defaut) => toast.error(err?.response?.data?.detail ?? defaut)
+
+export default function LiensEnvoyesAdmin() {
+  const { confirm } = useConfirmDialog()
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [occupe, setOccupe] = useState(null)
+  const [apercu, setApercu] = useState(null)
+
+  const lire = () => portailApi.admin.liensEnvoyes.liste()
+    .then((r) => { setRows(r.data); setLoadError(false) })
+    .catch(() => setLoadError(true))
+    .finally(() => setLoading(false))
+  useEffect(() => { lire() }, [])
+  const relire = () => { setLoading(true); return lire() }
+
+  const faire = async (row, geste, echec) => {
+    setOccupe(`${row.type}-${row.id}`)
+    try { await geste() } catch (err) { erreurDite(err, echec) } finally { setOccupe(null) }
+  }
+  // Un lien mort est refait par la même lecture : le serveur en rend un neuf.
+  const adresse = async (row) => (row.type === 'dossier'
+    ? (await portailApi.dossier.lien(row.client)).data.url
+    : (await portailApi.admin.liensEnvoyes.remettreSuivi(row.id)).data.url)
+
+  const copier = (row) => faire(row, async () => {
+    const url = await adresse(row)
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success('Lien copié')
+    } catch {
+      toast.error(`Copie impossible. Le lien : ${url}`)
+    }
+    if (!row.ouvert) lire()
+  }, "Le lien n'a pas pu être copié.")
+
+  const envoyer = (row) => faire(row, async () => {
+    const { data } = await portailApi.admin.liensEnvoyes.remettreSuivi(row.id)
+    if (data.wa_url) setApercu({ message: data.message, url: null, wa_url: data.wa_url, client: row.client_nom })
+    else toast.error(`${data.motif} Copiez le lien pour l'envoyer autrement.`)
+    if (!row.ouvert) lire()
+  }, "Le message n'a pas pu être préparé. Réessayez.")
+
+  const couper = async (row) => {
+    const ok = await confirm({
+      title: `Couper le lien de ${row.client_nom} ?`,
+      description: `${nomDuLien(row)} : l'ancien lien cesse aussitôt de s'ouvrir, pour toute personne qui l'a reçu. `
+        + 'Pour en donner un nouveau : '
+        + (row.type === 'dossier' ? 'la fiche du client.' : "l'intervention, « Générer le lien de suivi »."),
+      confirmLabel: 'Couper le lien', cancelLabel: 'Garder le lien', destructive: true,
+    })
+    if (!ok) return
+    await faire(row, async () => {
+      if (row.type === 'dossier') await portailApi.dossier.fermerLien(row.client)
+      else await portailApi.admin.liensEnvoyes.couperSuivi(row.id)
+      toast.success("Lien coupé : il n'ouvre plus rien")
+      await lire()
+    }, "Le lien n'a pas pu être coupé.")
+  }
+
+  const columns = [
+    { id: 'client', header: 'Client', width: 170, accessor: (r) => r.client_nom || '—' },
+    { id: 'lien', header: 'Lien', width: 250, accessor: nomDuLien },
+    {
+      id: 'etat', header: 'État', width: 200, sortable: false, exportValue: (r) => etat(r).label,
+      cell: (_v, r) => <StatusPill {...etat(r)} />,
+    },
+    {
+      id: 'ouverture', header: 'Ouvert par le client', width: 200, sortable: false,
+      exportValue: (r) => (r.derniere_ouverture ? formatDateTime(r.derniere_ouverture) : 'Pas encore'),
+      cell: (_v, r) => (r.premiere_ouverture ? (
+        <span className="flex flex-col text-sm">
+          <span>{`Dernière fois : ${formatDateTime(r.derniere_ouverture)}`}</span>
+          <span className="text-muted-foreground">{`Première fois : ${formatDateTime(r.premiere_ouverture)}`}</span>
+        </span>
+      ) : 'Pas encore'),
+    },
+    {
+      id: 'actions', header: '', width: 290, sortable: false, searchable: false, hideable: false,
+      cell: (_v, r) => {
+        const pris = occupe === `${r.type}-${r.id}`
+        if (r.annule) {
+          return <Link className="font-medium underline" to={`/chantiers?id=${r.chantier}`}>Chantier annulé : voir la fiche</Link>
+        }
+        return (
+          <span className="flex flex-wrap items-center gap-1.5">
+            {r.type === 'suivi' && (
+              <Button size="sm" variant="outline" disabled={pris} onClick={() => envoyer(r)}
+                      aria-label={`Envoyer à ${r.client_nom} : ${nomDuLien(r)}`}><Send /> Envoyer</Button>
+            )}
+            <Button size="sm" variant="outline" disabled={pris} onClick={() => copier(r)}
+                    aria-label={`Copier le lien de ${r.client_nom} : ${nomDuLien(r)}`}><Copy /> Copier</Button>
+            {r.ouvert && (
+              <Button size="sm" variant="ghost" disabled={pris} onClick={() => couper(r)}
+                      aria-label={`Couper le lien de ${r.client_nom} : ${nomDuLien(r)}`}><Unlink /> Couper</Button>
+            )}
+          </span>
+        )
+      },
+    },
+  ]
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        Les pages que vos clients ouvrent sans mot de passe. Ceux qui demandent un nouveau lien
+        sont en tête, jusqu'à ce que la tâche du chantier soit close : « Envoyer » le refait et prépare le message WhatsApp, que vous envoyez
+        vous-même. « Couper » ferme un lien parti à la mauvaise personne. Une ouverture faite
+        par l'équipe compte aussi.
+      </p>
+      <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={relire}
+                           erreur="Les liens n'ont pas pu être chargés. Réessayez.">
+        {rows.length === 0 ? (
+          <EmptyState icon={Link2} title="Aucun lien ouvert"
+                      description="Un lien paraît ici dès qu'il est généré sur une intervention ou sur la fiche d'un client." />
+        ) : (
+          <DataTable data={rows} columns={columns} getRowId={(r) => `${r.type}-${r.id}`}
+                     exportName="liens-envoyes" emptyTitle="Aucun lien" />
+        )}
+      </EtatChargementAdmin>
+      <ApercuWhatsAppDialog apercu={apercu} titre={`Envoyer le lien à ${apercu?.client ?? ''}`}
+        description="Rien n'est encore envoyé : relisez le message, puis envoyez-le vous-même dans WhatsApp."
+        libelleAnnuler="Ne pas envoyer" onFermer={() => setApercu(null)}
+        onOuvrir={() => { window.open(apercu.wa_url, '_blank', 'noopener'); setApercu(null) }} />
+    </div>
+  )
+}

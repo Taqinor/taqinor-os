@@ -30,6 +30,12 @@ const accessReviewApi = {
     seedStandard: () => api.post('/accessreview/sod-rules/seed_standard/'),
   },
 
+  // TR-74 — « Revu le, par » de la page de constats.
+  constats: {
+    lire: () => api.get('/accessreview/constats/'),
+    marquerRevus: () => api.post('/accessreview/constats/', {}, { suppressErrorToast: true }),
+  },
+
   // XPLT12 — rapport de certification des accès (roles), JSON + export CSV.
   revueAcces: () => api.get('/roles/revue-acces/'),
   revueAccesCsv: () =>

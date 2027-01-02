@@ -1,0 +1,157 @@
+"""PT-24 — ``GET|POST|DELETE portail/clients/<id>/lien-dossier/`` : le bureau
+relit, ouvre ou ferme le lien « Votre dossier ». La page montre des montants :
+réservé aux responsables et au Directeur, comme les autres partages (D-PP-20)."""
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers, status
+from rest_framework.exceptions import NotFound
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from authentication.permissions import (
+    HasPermissionOrLegacy, IsAdminOrResponsableTier, IsResponsableOrAdmin,
+)
+
+from . import lien_dossier
+
+_LIEN = inline_serializer('LienDossierClient', {
+    'url': serializers.CharField(allow_null=True),
+    'expire_le': serializers.DateTimeField(allow_null=True)})
+
+
+_LIEN_ENVOYE = inline_serializer('LienEnvoye', {
+    'type': serializers.ChoiceField(choices=('suivi', 'dossier')),
+    'id': serializers.IntegerField(),
+    'client': serializers.IntegerField(),
+    'client_nom': serializers.CharField(),
+    'chantier': serializers.IntegerField(allow_null=True),
+    'objet': serializers.CharField(allow_null=True),
+    'lieu': serializers.CharField(allow_null=True),
+    'ouvert': serializers.BooleanField(),
+    'annule': serializers.BooleanField(),
+    'expire_le': serializers.DateTimeField(allow_null=True),
+    'premiere_ouverture': serializers.DateTimeField(allow_null=True),
+    'derniere_ouverture': serializers.DateTimeField(allow_null=True),
+    'demande_le': serializers.DateField(allow_null=True)}, many=True)
+
+
+def _clients_visibles(user):
+    from apps.crm.selectors import client_base_qs
+    from core.scoping import scope_client_queryset
+    return scope_client_queryset(client_base_qs(user.company), user)
+
+
+class LienDossierClientView(APIView):
+    permission_classes = [IsAdminOrResponsableTier, IsResponsableOrAdmin, HasPermissionOrLegacy('ventes_voir')]
+    permission_module = 'ventes'
+
+    @staticmethod
+    def _client(request, client_id):
+        client = _clients_visibles(request.user).filter(pk=client_id).first()
+        if client is None:
+            raise NotFound('Client introuvable.')
+        return client
+
+    @staticmethod
+    def _servi(request, lien):
+        from apps.ventes.services import public_url
+        return {'url': public_url(f'/dossier/{lien.token}', request) if lien else None,
+                'expire_le': lien.expire_le if lien else None}
+
+    @extend_schema(responses=_LIEN)
+    def get(self, request, client_id):
+        client = self._client(request, client_id)
+        return Response(self._servi(request, lien_dossier.lien_ouvert(client.company, client.pk)))
+
+    @extend_schema(request=None, responses={201: _LIEN})
+    def post(self, request, client_id):
+        from apps.audit.models import AuditLog
+
+        from .views_client import _auditer_portail
+        client = self._client(request, client_id)
+        lien = lien_dossier.ouvrir(client.company, client, request.user)
+        _auditer_portail(AuditLog.Action.CREATE, request, instance=lien,
+                         detail=f'Lien « Votre dossier » ouvert pour le client #{client.pk}')
+        return Response(self._servi(request, lien), status=status.HTTP_201_CREATED)
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request, client_id):
+        client = self._client(request, client_id)
+        lien_dossier.fermer(client.company, client.pk)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class LiensEnvoyesView(APIView):
+    """PT-44 — ``GET portail/liens-envoyes/`` : par client, les liens qu'il a reçus,
+    ouverts par lui ou non, et ceux dont il demande un nouveau (contrat
+    ``contract_samples/liens_envoyes.json``). L'adresse n'y figure jamais (AUD141) :
+    elle se copie par le geste de chaque lien."""
+    permission_classes = LienDossierClientView.permission_classes
+    permission_module = 'ventes'
+
+    @extend_schema(responses=_LIEN_ENVOYE)
+    def get(self, request):
+        from apps.installations.liens_envoyes import liens_de_suivi
+        clients = _clients_visibles(request.user)
+        lignes = (liens_de_suivi(request.user.company, clients)
+                  + lien_dossier.liens_de_dossier(request.user.company, clients))
+        # Ce qui attend un geste d'abord, puis par client.
+        return Response(sorted(lignes, key=lambda x: (
+            x['demande_le'] is None, x['client_nom'].casefold(), x['client'], x['type'])))
+
+
+_LIEN_A_REMETTRE = inline_serializer('LienSuiviARemettre', {
+    'url': serializers.CharField(),
+    'message': serializers.CharField(),
+    'wa_url': serializers.CharField(allow_null=True),
+    'motif': serializers.CharField(allow_null=True)})
+_REFUS_LIEN = inline_serializer('LienSuiviRefuse', {'detail': serializers.CharField()})
+
+
+class CouperLienSuiviView(APIView):
+    """PT-44, BUR-3 — ``POST|DELETE portail/liens-envoyes/suivi/<intervention>/`` : le lien
+    et son message prêt (contrat ``lien_suivi_a_remettre.json``), ou sa coupure."""
+    permission_classes = LienDossierClientView.permission_classes
+    permission_module = 'ventes'
+
+    @extend_schema(request=None, responses={200: _LIEN_A_REMETTRE, 409: _REFUS_LIEN})
+    def post(self, request, intervention_id):
+        from apps.installations.liens_envoyes import a_remettre
+        lien = a_remettre(request.user.company, _clients_visibles(request.user),
+                          intervention_id, request.user, request)
+        if lien is None:
+            raise NotFound('Lien de suivi introuvable.')
+        return Response(lien)
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request, intervention_id):
+        from apps.installations.liens_envoyes import couper
+        if couper(request.user.company, _clients_visibles(request.user),
+                  intervention_id, request.user) is None:
+            raise NotFound('Aucun lien de suivi à couper.')
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+_VIREMENT_ANNONCE = inline_serializer('VirementAnnonceBureau', {
+    'id': serializers.IntegerField(),
+    'facture': serializers.IntegerField(),
+    'facture_reference': serializers.CharField(),
+    'client_nom': serializers.CharField(),
+    'date_virement': serializers.DateField(),
+    'montant': serializers.DecimalField(max_digits=14, decimal_places=2),
+    'reste_du': serializers.DecimalField(max_digits=14, decimal_places=2),
+    'recu_joint': serializers.BooleanField(),
+    'annonce_le': serializers.DateTimeField(),
+    'a_verifier': serializers.BooleanField()}, many=True)
+
+
+class VirementsAnnoncesView(APIView):
+    """BUR-5 — ``GET portail/virements-annonces/`` : ce que les clients disent avoir viré
+    (contrat ``virements_annonces.json``). Lecture seule : le règlement s'enregistre
+    sur la facture."""
+    permission_classes = LienDossierClientView.permission_classes
+    permission_module = 'ventes'
+
+    @extend_schema(responses=_VIREMENT_ANNONCE)
+    def get(self, request):
+        from .avis_virement import pour_le_bureau
+        return Response(pour_le_bureau(request.user.company, _clients_visibles(request.user)))

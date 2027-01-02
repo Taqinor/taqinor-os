@@ -4,9 +4,11 @@ import { cn } from '../lib/cn'
    VX6 — discipline d'élévation F122 : une carte se DÉFINIT par son liseré 1px
    (shadow-card), elle ne « flotte » plus au repos (fin de shadow-ui-sm) ;
    seuls les calques au-dessus du flux (menu/modal/toast) portent une ombre. */
-export function Card({ className, ...props }) {
+// `as="li"` : une carte enfant directe d'une liste (A11Y-4).
+export function Card({ className, as = 'div', ...props }) {
+  const Racine = as
   return (
-    <div
+    <Racine
       className={cn(
         'rounded-xl border border-border bg-card text-card-foreground shadow-card',
         className,

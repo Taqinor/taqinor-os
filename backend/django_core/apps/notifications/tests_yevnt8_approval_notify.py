@@ -80,7 +80,7 @@ class AutomationApprovalNotifyTests(TestCase):
         notifs = Notification.objects.filter(
             recipient=self.requester, event_type=EventType.APPROVAL_DECIDED)
         self.assertEqual(notifs.count(), 1)
-        self.assertIn('rejetée', notifs.first().body)
+        self.assertIn('refusée', notifs.first().body)
 
     def test_resave_while_still_pending_does_not_reemit(self):
         from apps.automation.models import AutomationApproval

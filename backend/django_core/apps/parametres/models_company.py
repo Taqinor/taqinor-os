@@ -707,6 +707,13 @@ class CompanyProfile(models.Model):
         help_text="Jours avant échéance pour le rappel de courtoisie "
                   "(0 = désactivé).")
 
+    # TP-48 — écrit SEULEMENT par la page « Ce que vos clients reçoivent »
+    # (``views_envois``), lu par ``selectors.envoi_client_coupe``.
+    envois_client_coupes = models.JSONField(
+        'Messages automatiques coupés', default=list, db_default=[], blank=True,
+        help_text='Clés des envois automatiques au client que la '
+                  'société a coupés (vide = tout part).')
+
     # ── XFAC12 — escompte pour règlement anticipé (ex. 2/10 net 30) ──
     # Défauts PROPOSÉS à la création d'une facture (surchargeables par
     # facture) ; NULL = pas de proposition automatique (comportement actuel

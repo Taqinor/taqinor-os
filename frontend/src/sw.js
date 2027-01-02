@@ -12,6 +12,7 @@ import { precacheAndRoute, cleanupOutdatedCaches, matchPrecache } from 'workbox-
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { StaleWhileRevalidate } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
+import { afficherRegroupee } from './features/pwa/regrouperPush.js'
 
 cleanupOutdatedCaches()
 
@@ -142,7 +143,7 @@ self.addEventListener('push', (event) => {
   // TCH120 — pastille de l'icône de l'app : le serveur envoie `badge` (un NOMBRE) seulement
   // quand l'appelant le fournit (rappels et messages de l'app Tâches). Absent : rien ne change.
   const pastille = typeof data.badge === 'number' ? appliquerBadgeApp(data.badge) : undefined
-  const affichee = self.registration.showNotification(title, options)
+  const affichee = afficherRegroupee(self.registration, title, options)
   // NT-43 — l'essai demandé depuis les réglages : la page apprend qu'il est arrivé ici.
   event.waitUntil(Promise.all([
     data.essai ? affichee.then(() => prevenirLesPages({ type: 'ESSAI_ARRIVE' })) : affichee,

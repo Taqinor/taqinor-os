@@ -5,16 +5,20 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Eye, Link2, Share2, Trash2, Unlink } from 'lucide-react'
 import gedApi from '../api/gedApi'
 import { useDroitGed, usePeutEnvoyerUnLien } from '../features/ged/droits'
+import PiecesDemandees from '../features/ged/PiecesDemandees'
 import { LierDocumentDialog } from '../features/ged/LierDialog'
 import { toastSiMuet } from '../features/ged/listesGed'
+import useLier from '../features/ged/useLier'
 import PartageDialog from '../features/ged/PartageDialog'
-import { Button, IconButton, toast } from '../ui'
+import { Button, IconButton } from '../ui'
 import { FileUpload } from '../ui/FileUpload'
 import NomDeFichier from '../ui/NomDeFichier'
 import useEstTelephone from '../hooks/useEstTelephone'
 import { useAjoutPieces, useSuppressionPiece } from '../hooks/usePiecesJointes'
+import { annonceAnnulable } from './annonceAnnulable'
 import BoutonsPhotoFichier from './BoutonsPhotoFichier'
 import { estPhoto, provenance } from './provenancePiece'
+import NomsProposes from './NomsProposes'
 import SuiviEnvois from './SuiviEnvois'
 import Vignette from './Vignette'
 import VisionneusePhoto from './VisionneusePhoto'
@@ -33,7 +37,7 @@ function Apercu({ piece, onPhoto }) {
     return <Button type="button" size="sm" variant="outline" aria-label={nom} onClick={onPhoto}>{contenu}</Button>
   }
   return (
-    <Button size="sm" variant="outline" asChild>
+    <Button size="sm" variant="outline" className="max-md:min-h-11" asChild>
       <a href={piece.url} target="_blank" rel="noopener noreferrer" aria-label={nom}>{contenu}</a>
     </Button>
   )
@@ -93,12 +97,8 @@ function usePieces(model, id) {
 function retirer(piece, { model, id, apres }) {
   return gedApi.deleteLien(piece.lien).then(() => {
     apres()
-    toast.success(`« ${piece.nom} » n'est plus sur la fiche. Il reste dans la bibliothèque.`, {
-      action: {
-        label: 'Annuler',
-        onClick: () => gedApi.createLien({ document: piece.id, model, id }).then(apres, toastSiMuet),
-      },
-    })
+    annonceAnnulable(`« ${piece.nom} » n'est plus sur la fiche. Il reste dans la bibliothèque.`,
+      () => gedApi.createLien({ document: piece.id, model, id }).then(apres, toastSiMuet))
   }, (err) => toastSiMuet(err, 'Le document n’a pas pu être retiré.'))
 }
 
@@ -112,7 +112,8 @@ export default function VoletPieces({ model, id, onChange }) {
   const peutLier = useDroitGed('ged_gerer')
   const peutPartager = usePeutEnvoyerUnLien()
   const apres = useCallback(() => { lire(); onChange?.() }, [lire, onChange])
-  const { envois, deposer } = useAjoutPieces(model, id, apres)
+  const { envois, noms, deposer } = useAjoutPieces(model, id, apres)
+  const [relier] = useLier(apres)
   const supprimer = useSuppressionPiece(apres)
   const visibles = useMemo(() => pieces.filter(FILTRES.find(([cle]) => cle === filtre)[2]), [pieces, filtre])
   const photos = visibles.filter(estPhoto)
@@ -120,12 +121,14 @@ export default function VoletPieces({ model, id, onChange }) {
   return (
     <section aria-label="Pièces" className="flex flex-col gap-3">
       {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} multiple busy={envois.enCours} />}
-      <SuiviEnvois envois={envois} />
+      <SuiviEnvois envois={envois} onRelier={peutLier ? (doc) => relier(doc, model, { id, label: 'cette fiche' }) : null} />
+      <NomsProposes noms={noms} />
       {peutLier && (
         <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => setLier(true)}>
           <Link2 className="size-4" aria-hidden="true" /> Lier un document existant
         </Button>
       )}
+      <PiecesDemandees model={model} id={id} />
       {pieces.length > 0 && <Filtres pieces={pieces} filtre={filtre} onFiltre={setFiltre} />}
       {etat === 'lecture' && <p role="status" className="text-sm text-muted-foreground">Chargement des pièces…</p>}
       {etat === 'panne' && (

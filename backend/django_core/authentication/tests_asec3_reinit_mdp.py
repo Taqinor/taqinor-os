@@ -392,6 +392,18 @@ class MotDePasseOublieTests(TestCase):
         self._demander()
         self.assertNotIn(self._jeton(), str(LienMotDePasse.objects.values().get()))
 
+    def test_l_ancienne_version_cree_encore_un_lien_pendant_un_deploiement(self):
+        """La base remplit seule les colonnes ajoutées par la migration 0038 :
+        l'ancienne version écrit un lien sans les connaître."""
+        from django.db import connection
+        with connection.cursor() as cur:
+            table = LienMotDePasse._meta.db_table  # nom de table du modèle, jamais une saisie
+            cur.execute(
+                f'INSERT INTO {table} (company_id, user_id, token_hash, cree_le, expire_le) '  # nosec B608
+                'VALUES (%s, %s, %s, now(), now())', [self.salma.company_id, self.salma.pk, 'x' * 64])
+        lien = LienMotDePasse.objects.get(token_hash='x' * 64)
+        self.assertEqual((lien.nature, lien.adresse, lien.role_id), (LienMotDePasse.OUBLI, '', None))
+
     def test_sans_envoi_configure_aucun_lien_en_production(self):
         with override_settings(ANYMAIL={}), \
                 self.assertLogs('authentication.lien_mot_de_passe', 'ERROR') as journal:
@@ -416,12 +428,25 @@ class MotDePasseOublieTests(TestCase):
             self.assertEqual(self._demander('personne').status_code, 503)
 
     # ── Le lien ouvert ───────────────────────────────────────────────────
+    def test_trop_court_une_seule_phrase_avec_la_vraie_longueur(self):
+        from apps.parametres.models import CompanyProfile
+        from authentication.password_policy import validate_new_password
+        self.assertEqual(
+            validate_new_password('123', self.co),
+            ['Le mot de passe doit comporter au moins 8 caractères.'])
+        profil, _ = CompanyProfile.objects.get_or_create(company=self.co)
+        profil.password_min_length = 12
+        profil.save()
+        self.assertEqual(
+            validate_new_password('Toiture-27', self.co),
+            ['Le mot de passe doit comporter au moins 12 caractères.'])
+
     def test_le_lien_change_le_mot_de_passe_une_seule_fois(self):
         seance = UserSession.objects.create(
             company=self.co, user=self.salma, jti='vieux-telephone')
         self._demander()
         jeton = self._jeton()
-        self.assertEqual(self._etat(jeton), {'etat': 'valide', 'identifiant': 'salma'})
+        self.assertEqual(self._etat(jeton), {'etat': 'valide', 'identifiant': 'salma', 'invitation': False})
         self.assertEqual(self._choisir(jeton).status_code, 200)
 
         self.assertEqual(self._connexion('Ancien-123').status_code, 401)
@@ -447,7 +472,7 @@ class MotDePasseOublieTests(TestCase):
         self._demander()
         LienMotDePasse.objects.update(expire_le=timezone.now())
         self.assertEqual(self._etat(self._jeton()),
-                         {'etat': 'expire', 'identifiant': 'salma'})
+                         {'etat': 'expire', 'identifiant': 'salma', 'invitation': False})
         refus = self._choisir(self._jeton())
         self.assertEqual((refus.status_code, refus.data['code']), (404, 'lien_expire'))
         self.assertEqual(refus.data['detail'], 'Ce lien a expiré.')
@@ -461,7 +486,7 @@ class MotDePasseOublieTests(TestCase):
         self._demander()
         User.objects.filter(pk=self.salma.pk).update(is_active=False)
         for jeton in ('n-importe-quoi', self._jeton()):
-            self.assertEqual(self._etat(jeton), {'etat': 'inconnu', 'identifiant': ''})
+            self.assertEqual(self._etat(jeton), {'etat': 'inconnu', 'identifiant': '', 'invitation': False})
             self.assertEqual(self._choisir(jeton).status_code, 404)
 
     def test_la_double_verification_reste_demandee(self):

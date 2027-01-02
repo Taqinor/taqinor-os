@@ -98,3 +98,23 @@ test('NTMOB20: /stock?scan=1 ouvre bien le panneau de scan', () => {
   const stockList = readFileSync(resolve(racine, 'src/pages/stock/StockList.jsx'), 'utf8')
   assert.match(stockList, /searchParams\.get\('scan'\) === '1'/)
 })
+
+// TT-82 — le partage du téléphone (Android) : GET vers une route réelle de Tâches, avec les paramètres
+// que `lirePartage` lit (Safari ne sait pas recevoir un partage : sur iPhone, c'est le raccourci).
+test('TT-82: le manifeste reçoit le partage sur une route réelle de Tâches, aux paramètres lus', () => {
+  const genere = resolve(racine, 'dist/manifest.webmanifest')
+  const manifeste = existsSync(genere)
+    ? JSON.stringify(JSON.parse(readFileSync(genere, 'utf8'))).replaceAll('"', "'")
+    : readFileSync(resolve(racine, 'vite.config.js'), 'utf8').replace(/\s+/g, '')
+  const net = manifeste.replace(/\s+/g, '')
+  assert.ok(net.includes("share_target':{") || net.includes('share_target:{'), 'share_target absent')
+  assert.match(net, /action'?:'\/taches\/a-trier'/)
+  assert.match(net, /method'?:'GET'/)
+  const module = readFileSync(resolve(racine, 'src/features/taches/module.config.jsx'), 'utf8')
+  assert.ok(module.includes("path: '/taches/a-trier'"), 'route /taches/a-trier absente')
+  const textes = readFileSync(resolve(racine, 'src/features/taches/lib/textes.js'), 'utf8')
+  for (const cle of ['partage_titre', 'partage_texte', 'partage_adresse']) {
+    assert.ok(net.includes(`'${cle}'`), `${cle} absent du manifeste`)
+    assert.ok(textes.includes(`'${cle}'`), `${cle} non lu`)
+  }
+})

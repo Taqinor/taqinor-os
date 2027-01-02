@@ -2,9 +2,11 @@
    deploy/16-p67-composants.css : le panneau y prend les jetons du thème. */
 .nb-panel { background: var(--card); color: var(--card-foreground); border-color: var(--border); }
 .nb-header { color: inherit; }
+/* La cloche ouverte prend la hauteur de l'écran ; « Voir toute la liste » reste en bas. */
 @media (min-width: 769px) {
-  .nb-panel { width: min(480px, calc(100vw - 16px)); padding: 0 0 6px; border-radius: 16px; }
+  .nb-panel { width: min(480px, calc(100vw - 16px)); max-height: calc(100dvh - 72px); padding: 0; border-radius: 16px; }
 }
+.nb-tout-voir { position: sticky; bottom: 0; }
 .nb-ligne { padding: 10px 14px 4px; border-top: 1px solid var(--border); }
 .nb-ligne-critique { box-shadow: inset 3px 0 0 var(--destructive); }
 .nb-ligne-ouvrir {
@@ -42,7 +44,7 @@
 .nb-ligne-geste {
   display: inline-flex; align-items: center; justify-content: center; padding: 0 6px;
   background: none; border: none; cursor: pointer; border-radius: 8px;
-  color: var(--info); font-size: 0.8rem; font-weight: 600;
+  color: var(--info); font-size: 0.8rem; font-weight: 600; white-space: nowrap;
 }
 @media (hover: hover) {
   .nb-ligne-ouvrir:hover .nb-ligne-objet { text-decoration: underline; }
@@ -119,7 +121,6 @@
   background: var(--card); color: inherit; font: inherit; font-size: 1rem; resize: vertical;
 }
 .nb-saisie-pied { display: flex; gap: 8px; }
-.nb-saisie-erreur { margin: 0; color: var(--destructive); }
 .nb-geste:disabled { opacity: 0.55; cursor: default; }
 
 /* NT-23 — à jour, ou en panne. */
@@ -135,12 +136,12 @@
 .nl-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px; }
 .nl-filtres .nb-vues { margin: 0; }
 .nl-filtres .nb-vue { padding: 0 12px; white-space: nowrap; }
-.nl-recherche { flex: 1 1 180px; width: auto; min-height: 44px; }
+.nl-recherche { flex: 1 1 320px; width: auto; min-height: 44px; }
 .nl-suite { margin: 8px 14px; min-height: 44px; }
 .nl-clavier { margin: 0; padding: 12px 14px; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--muted-foreground); }
 .nb-tout-voir {
   display: block; width: 100%; min-height: 44px; border: none; border-top: 1px solid var(--border);
-  background: none; color: var(--info); cursor: pointer; font-size: 0.875rem; font-weight: 600;
+  background: var(--card); color: var(--info); cursor: pointer; font-size: 0.875rem; font-weight: 600;
 }
 @media (max-width: 768px), (pointer: coarse) {
   .nl-clavier { display: none; }
@@ -157,6 +158,7 @@
 .nb-ligne-objet { font-weight: 600; }
 .nb-ligne-critique .nb-ligne-objet { color: var(--destructive); }
 .nb-link-btn { color: var(--info); }
+.nb-link-btn:has(> svg) { color: var(--muted-foreground); }
 .nb-panel :is(.nb-link-btn, .nb-empty, .nb-item, .nb-annonce-entete),
 .nl-carte :is(.nb-empty, .nb-item), .nb-push-title, .nb-push-btn { font-size: 0.875rem; }
 .nb-item-date, .nb-group-title, .nb-annonce-corps, .nb-annonce-titre, .nb-push-text, .nb-tab-count { font-size: 0.8rem; }
@@ -180,3 +182,69 @@
   background: var(--foreground); color: var(--background); font-size: 0.875rem; font-weight: 600;
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
 }
+
+/* NT-56 — la liste compacte : une ligne de texte et, à la souris, une seule
+   rangée de gestes.
+   Au doigt, chaque geste garde ses 44 px. */
+.nl-filtres .nb-filtre { padding: 0; }
+.nl-densite { margin-left: auto; }
+.nl-densite button { min-height: 40px; }
+.nl-compact .nb-ligne { padding-top: 4px; padding-bottom: 0; }
+.nl-compact .nb-ligne-avatar { width: 28px; height: 28px; font-size: 0.7rem; }
+.nl-compact .nb-ligne-type { display: none; }
+.nl-compact .nb-ligne-phrase { margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nl-compact .nb-ligne-pied, .nl-compact .nb-gestes { padding-left: 40px; }
+/* Quatre vues sur un téléphone : deux par rang, chacune sur une ligne. */
+@media (max-width: 560px) {
+  .nl-filtres .nb-vues { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .nl-densite button { min-height: 44px; }
+  .nl-compact .nb-gestes { padding-left: 0; }
+}
+@media (min-width: 769px) and (pointer: fine) {
+  .nl-compact .nb-ligne { display: flex; flex-wrap: wrap; align-items: center; padding-bottom: 4px; }
+  .nl-compact .nb-gestes { padding-top: 0; }
+  .nl-compact .nb-gestes + .nb-ligne-pied { margin-left: auto; padding-left: 8px; }
+  .nl-compact .nb-geste { min-height: 32px; }
+  .nl-compact .nb-ligne-geste { min-height: 28px; }
+}
+
+/* Au téléphone : une feuille presque aussi haute que l'écran, un voile derrière
+   elle (le toucher ferme), et une carte par ligne. */
+@media (max-width: 768px) {
+  .nb-wrap:has(> .nb-panel)::before { content: ''; position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); }
+  .nb-panel {
+    display: flex; flex-direction: column; height: calc(100dvh - 32px); max-height: none;
+    padding: 0 0 env(safe-area-inset-bottom); border-radius: 20px 20px 0 0;
+  }
+  .nb-panel > * { flex: none; }
+  .nb-panel::before {
+    content: ''; flex: none; width: 40px; height: 4px; margin: 8px auto 0;
+    border-radius: 999px; background: var(--border);
+  }
+  .nb-tout-voir { margin-top: auto; }
+  .nb-geste > svg { display: none; }
+  .nb-ligne { margin: 0 12px 10px; padding: 12px 12px 4px; border: 1px solid var(--border); border-radius: 14px; }
+  .nb-ligne-pied { padding-left: 0; }
+}
+
+/* La page, à la souris : les gestes à gauche, la raison et « Régler » à droite. */
+@media (min-width: 769px) and (pointer: fine) {
+  .nl-carte .nb-ligne { display: flex; flex-wrap: wrap; align-items: center; padding-bottom: 10px; }
+  .nl-carte .nb-gestes { flex: 1; padding-top: 6px; }
+  .nl-carte .nb-gestes:has(.nb-reports, .nb-saisie) { flex-basis: 100%; }
+  .nl-carte .nb-gestes + .nb-ligne-pied { margin-left: auto; padding-left: 8px; }
+  .nl-compact .nb-ligne { padding-bottom: 4px; }
+  .nl-compact .nb-gestes { flex: none; padding-top: 0; }
+}
+.nl-carte .nb-section { background: var(--muted); border-top: 1px solid var(--border); }
+
+/* NT-23 — la panne se voit, « à jour » aussi. */
+.nb-panne { margin: 8px 14px; border-radius: 12px; background: color-mix(in srgb, var(--destructive) 8%, var(--card)); }
+.nb-panne > svg, .nb-panne strong { color: var(--destructive); }
+.nb-a-jour {
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
+  background: color-mix(in srgb, var(--success) 12%, var(--card)); color: var(--success);
+}
+@media (max-width: 768px) { .nl-carte .nb-section { margin-bottom: 10px; } }

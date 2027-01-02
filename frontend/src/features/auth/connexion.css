@@ -37,7 +37,7 @@
   font-size: 20px; font-weight: 700;
 }
 .cnx-tuile--initiale { background: var(--login-azur); color: white; }
-.cnx-tuile--grande { width: 60px; height: 60px; border-radius: 18px; }
+.cnx-tuile--grande { width: 60px; height: 60px; margin-top: 20px; border-radius: 18px; }
 .cnx-nom { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
 .cnx h1 {
   margin: 36px 0 0; font-family: var(--font-display);
@@ -74,6 +74,8 @@
 .cnx-message p { margin: 0; }
 .cnx-message p:first-child { font-weight: 600; }
 .cnx-message p + p, .cnx-aide { margin-top: 2px; color: var(--muted-foreground); }
+.cnx-champ .cnx-case { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; margin-top: 14px; font-weight: 400; }
+.cnx-case input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--foreground); }
 .cnx-aide { margin-bottom: 0; font-size: 14px; }
 .cnx-principal, .cnx-second {
   display: flex; align-items: center; justify-content: center; flex: none;

@@ -387,6 +387,15 @@ class ObligationsTests(TestCase):
         self.assertEqual(len(interventions), 1)
         self.assertEqual(interventions[0]['url'], f'/chantiers?id={chantier.pk}')
 
+    def test_intervention_passee_et_pas_finie_dit_depuis_quand(self):
+        # semaine simulée : une pose du vendredi se montrait chaque jour « Toute la journée », comme prévue ce jour-là
+        from apps.installations.models import Installation, Intervention
+        chantier = Installation.objects.create(company=self.societe, reference='INS-T-0043')
+        Intervention.objects.create(company=self.societe, installation=chantier, type_intervention='pose',
+                                    technicien=self.admin, date_prevue=J - datetime.timedelta(days=3))
+        ligne, = [x for x in sel.obligations_du_jour(self.admin, J).lignes if x['famille'] == 'intervention']
+        self.assertEqual(ligne['en_retard_depuis'], (J - datetime.timedelta(days=3)).isoformat())
+
     def test_famille_en_echec_absente_les_autres_servies(self):
         from unittest import mock
         touche(self.societe, lead(self.societe, self.admin), J)
@@ -465,6 +474,12 @@ class AujourdhuiTests(_Base):
         groupe = rendu['propose']['suite_par_projet'][0]
         self.assertEqual(set(groupe), set(modele['propose']['suite_par_projet'][0]))
 
+    def test_proposee_en_retard_dit_son_echeance_depassee(self):
+        """C23 : prévue avant, échéance passée : la raison est l'échéance, pas « prévue … »."""
+        self.tache(jour_prevu=jours(-3), echeance=jours(-1))
+        self.assertEqual([item['raison']['texte'] for item in self.get()['propose']['pour_objectif']],
+                         [f'échéance dépassée le {jours(-1):%d/%m}'])
+
     def test_sections_et_mots(self):
         self.scenario()
         rendu = self.get()
@@ -529,6 +544,18 @@ class AujourdhuiTests(_Base):
         self.assertNotIn('Rachat Dupont', corps)
         self.assertNotIn('Signer la promesse', corps)
 
+    def test_activite_en_retard_dit_son_jour_et_sa_fiche(self):
+        """C17 / T2 : la ligne d'À revoir d'une activité ERP dit « prévue hier » et pour qui."""
+        from django.contrib.contenttypes.models import ContentType
+        self.u.role.permissions = ['taches_voir', 'crm_voir']
+        self.u.role.save(update_fields=['permissions'])
+        fiche = lead(self.u.company, self.u)
+        act = fabriques.activite(self.u, due_date=jours(-1), content_type=ContentType.objects.get_for_model(fiche),
+                                 object_id=fiche.pk)
+        item = next(i for i in self.get()['a_decider'] if (i['type'], i['id']) == ('activite', act.pk))
+        self.assertEqual(item['explication'], 'prévue hier')
+        self.assertIn('Benali', item['lien']['libelle'])
+
 
 class CarteDuMomentTests(_Base):
     """regles.md « La carte du moment » : une carte, la première vraie dans l'ordre."""
@@ -540,6 +567,11 @@ class CarteDuMomentTests(_Base):
     def test_garder_tant_que_rien_n_est_garde(self):
         self.tache()
         self.assertEqual(self.carte(), {'type': 'garder', 'proposition': None, 'donnees': {'n': 1, 'objectif': 5}})
+
+    def test_bilan_fait_on_ne_propose_plus_de_remplir_la_journee(self):
+        self.tache()
+        fabriques.plan(self.u, J, cloture_le=a(J, 17, 30))
+        self.assertIsNone(self.carte(17, 35))
 
     def test_rythme_a_la_forme_de_l_echantillon(self):
         from apps.taches.models.rythme import IncitationCoach
@@ -975,6 +1007,7 @@ class EssentielTests(_Base):
         rendu = self.etoile(t)
         self.assertEqual(set(rendu), set(exemple('tache_ecrite')))
         self.assertIsNotNone(rendu['geste_id'])
+        self.assertTrue(rendu['tache']['essentielle'])  # la fiche allume son étoile de cette réponse
         lig = self.ligne_de(t)
         self.assertTrue(lig.essentielle)
         self.assertTrue(lig.prevue_au_plan)
@@ -1091,7 +1124,7 @@ class BilanTests(_Base):
         self.assertEqual({i['id'] for i in rendu['restes']}, {self.reste.pk, self.reste2.pk})
         self.assertEqual([i['id'] for i in rendu['a_trancher']], [self.a_trancher.pk])
         self.assertEqual([i['id'] for i in rendu['activites_a_clore']], [self.activite.pk])
-        self.assertEqual(rendu['bilan']['texte'], '1 sur 5 · essentiel 0 sur 1')
+        self.assertEqual(rendu['bilan']['texte'], '1 faite · objectif 5 · essentiel 0 sur 1')
         self.assertEqual(rendu['bilan']['texte_gardees'], '')  # R3-001 : plus de « x des y gardées »
         self.assertFalse(rendu['bilan']['objectif_atteint'])
         from apps.taches.services.journee import _possible_jusqua
@@ -1519,7 +1552,7 @@ class ChiffresDuJourTests(_Base):
         from apps.taches.services.projets import terminer_projet
         self.garder_et_faire()
         avant = self.chiffres()
-        self.assertEqual(avant, ((3, 3, 3, 3, 1, 1), ('3 sur 5 · essentiel 1 sur 1', '')))
+        self.assertEqual(avant, ((3, 3, 3, 3, 1, 1), ('3 faites · objectif 5 · essentiel 1 sur 1', '')))
         terminer_projet(self.u, self.pr.pk, issue='atteint')
         self.assertEqual(self.chiffres(), avant)
         self.assertEqual(self.nuit(), (3, 3, 3, 1, 1))
@@ -1528,7 +1561,7 @@ class ChiffresDuJourTests(_Base):
         from apps.taches.services.projets import modifier_projet
         self.garder_et_faire(n=2, essentielles=0)
         avant = self.chiffres()
-        self.assertEqual(avant, ((2, 2, 2, 2, 0, 0), ('2 sur 5', '')))
+        self.assertEqual(avant, ((2, 2, 2, 2, 0, 0), ('2 faites · objectif 5', '')))
         self.pr.refresh_from_db()
         modifier_projet(self.u, self.pr.pk, {'statut': StatutProjet.EN_PAUSE}, version=self.pr.lock_version)
         self.assertEqual(self.chiffres(), avant)
@@ -1548,7 +1581,7 @@ class ChiffresDuJourTests(_Base):
         terminer_tache(self.u, t.pk, maintenant=a(J, 11), aujourdhui=J)
         activite.done, activite.done_by, activite.done_at = True, self.u, a(J, 12)
         activite.save(update_fields=['done', 'done_by', 'done_at'])
-        self.assertEqual(self.chiffres(), ((1, 2, 2, 2, 0, 0), ('2 sur 5', '')))
+        self.assertEqual(self.chiffres(), ((1, 2, 2, 2, 0, 0), ('2 faites · objectif 5', '')))
         self.assertEqual(sel.progression_courante(self.u, J)['plan_tenues'], 2)
         self.assertEqual(self.nuit(), (2, 2, 2, 0, 0))
 
@@ -1629,7 +1662,7 @@ class ChiffresDuJourTests(_Base):
         t = fabriques.tache(self.u, projet=fabriques.projet(self.u), jour_prevu=vendredi)
         self.assertEqual(services.proposition_du_jour(self.u, vendredi, a_heure(8))['objectif']['nb'], 4)
         services.planifier_express(self.u, vendredi, a_heure(9), lignes=[{'type': 'tache', 'id': t.pk}])
-        attendu = (4, '4', 4, 4, '0 sur 4 (jour court : objectif 4)')
+        attendu = (4, '4', 4, 4, '0 faite · objectif 4 (jour court)')
         self.assertEqual(partout(), attendu)
         rythme.regler_rythme(self.u, {'mode': 'pousser', 'sens': 'plus'}, vendredi)
         rythme.regler_rythme(self.u, {'mode': 'pousser', 'sens': 'moins'}, vendredi)
@@ -1641,7 +1674,7 @@ class ChiffresDuJourTests(_Base):
         fabriques.reglages(self.u)
         rythme.poser_preference(self.u, 'jours_courts', [4], 'ecran')  # vendredi ; J est un mardi
         self.assertEqual(services.aujourdhui(self.u, J, maintenant_a(18))['objectif']['nb'], 5)
-        self.assertEqual(services.cloture(self.u, J, maintenant_a(18))['bilan']['texte'], '0 sur 5')
+        self.assertEqual(services.cloture(self.u, J, maintenant_a(18))['bilan']['texte'], '0 faite · objectif 5')
 
     def test_4_la_nuit_pose_l_objectif_du_jour_juge_s_il_manque(self):
         from apps.taches.models.journee import PlanJour
@@ -1722,7 +1755,7 @@ class UneSourceTests(_Base):
             'ecriture': (ecriture['essentiel_faites'], ecriture['essentiel_prevues']),
         }
         self.assertEqual(lectures, {nom: (1, 2) for nom in lectures})
-        self.assertEqual(bilan['texte'], '1 sur 5 · essentiel 1 sur 2')
+        self.assertEqual(bilan['texte'], '1 faite · objectif 5 · essentiel 1 sur 2')
         self.assertEqual(bilan['texte_gardees'], '')
         clore_jour_precedent(self.societe.pk, jours(1))
         nuit = PlanJour.objects.get(proprietaire=self.u, jour=J)

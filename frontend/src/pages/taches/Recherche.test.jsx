@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
+import { signalerEcrite } from '../../features/taches/lib/fiche'
 import { reinitialiserGestes } from '../../features/taches/lib/gestes'
 import Layout from '../../components/layout/Layout'
 import { I18nProvider, useI18n } from '../../i18n'
@@ -60,7 +61,7 @@ beforeEach(() => {
   api.listerToutesLesTaches.mockResolvedValue(MIXTE.taches)
   api.listerTousLesProjets.mockResolvedValue(projetsListe.results)
   api.listerToutesLesEtiquettes.mockResolvedValue(etiquettes.results)
-  api.listerVues.mockResolvedValue({ data: exempleContrat('taches', 'vues') }) // TCH166 : lues à l'ouverture des filtres repliés
+  api.listerVues.mockResolvedValue({ data: exempleContrat('taches', 'vues') }) // TCH166 : lues à l'arrivée
   api.listerSupprimees.mockResolvedValue({ data: supprimees })
   api.listerGestes.mockResolvedValue({ data: gestes })
   api.restaurerProjet.mockResolvedValue({ data: {} })
@@ -74,15 +75,62 @@ afterEach(() => {
 })
 
 describe('TCH87 — Recherche', () => {
+  it('les vues enregistrées se retrouvent en arrivant, filtres repliés', async () => {
+    monter('/taches/recherche')
+    expect(await screen.findByRole('button', { name: 'Haute cette semaine' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Plus de filtres' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('C6 — une tâche supprimée depuis sa fiche quitte les résultats sans nouvelle recherche, et revient par « Annuler »', async () => {
+    monter()
+    expect(await screen.findByText('Déclaration TVA')).toBeInTheDocument()
+    api.rechercher.mockResolvedValue({ data: { ...MIXTE, taches: MIXTE.taches.filter((t) => t.id !== 21) } })
+    act(() => signalerEcrite()) // ce que la fiche émet après « Supprimer »
+    await waitFor(() => expect(screen.queryByText('Déclaration TVA')).not.toBeInTheDocument())
+    api.rechercher.mockResolvedValue({ data: MIXTE })
+    act(() => signalerEcrite())
+    expect(await screen.findByText('Déclaration TVA')).toBeInTheDocument()
+  })
+
+  it('C6 — les résultats approchants suivent aussi la suppression', async () => {
+    api.rechercher.mockResolvedValue({ data: { projets: [], taches: [] } })
+    monter('/taches/recherche?q=declaratoin')
+    expect(await screen.findByText('Déclaration TVA')).toBeInTheDocument()
+    api.listerToutesLesTaches.mockResolvedValue([])
+    act(() => signalerEcrite())
+    await waitFor(() => expect(screen.queryByText('Déclaration TVA')).not.toBeInTheDocument())
+  })
+
   it('deux groupes « Ouvertes (n) » puis « Faites (n) », et les projets trouvés', async () => {
     monter()
     expect(await screen.findByRole('region', { name: 'Ouvertes (2)' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Faites (1)' })).toBeInTheDocument()
-    expect(api.rechercher).toHaveBeenCalledWith({ q: 'devis', limite: 25 }, { suppressErrorToast: true })
+    expect(api.rechercher).toHaveBeenCalledWith({ q: 'devis', limite: 26 }, { suppressErrorToast: true })
     expect(screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' })).toHaveValue('devis')
     const projets = screen.getByRole('list', { name: 'Projets trouvés' })
     expect(within(projets).getByText('Ventes')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Faites (1)' })).getByText('Dossier subvention')).toBeInTheDocument()
+  })
+
+  it('états extrêmes — plus de 25 tâches trouvées : l\'écran dit qu\'il n\'en montre que 25 ; à 25 tout juste, rien', async () => {
+    const taches = Array.from({ length: 26 }, (_, i) => item(900 + i, `Devis ${i}`))
+    api.rechercher.mockResolvedValue({ data: { projets: [], taches } })
+    const { unmount } = monter()
+    expect(await screen.findByText('Seulement les 25 premières tâches trouvées : précise ta recherche.')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Ouvertes (25)' })).toBeInTheDocument()
+    unmount()
+    api.rechercher.mockResolvedValue({ data: { projets: [], taches: taches.slice(0, 25) } })
+    monter()
+    expect(await screen.findByRole('region', { name: 'Ouvertes (25)' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Seulement les 25/)).toBeNull()
+  })
+
+  it('F9 — une tâche abandonnée est sous « Abandonnées », jamais sous « Faites »', async () => {
+    api.rechercher.mockResolvedValue({ data: { ...MIXTE, taches: [...MIXTE.taches, item(13, 'Acheter du café', { statut: 'annule' })] } })
+    monter()
+    const abandonnees = await screen.findByRole('region', { name: 'Abandonnées (1)' })
+    expect(within(abandonnees).getByText('Acheter du café')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Faites (1)' })).queryByText('Acheter du café')).toBeNull()
   })
 
   it('passe visuelle n° 46 — la loupe est DANS le champ (recherche.html), champ et filtres dans la rangée alignée', async () => {
@@ -127,7 +175,7 @@ describe('TCH87 — Recherche', () => {
     monter('/taches/recherche')
     await user.type(screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' }), 'Karim  é')
     expect(screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' })).toHaveValue('Karim  é')
-    await waitFor(() => expect(api.rechercher).toHaveBeenLastCalledWith({ q: 'Karim  é', limite: 25 }, { suppressErrorToast: true }))
+    await waitFor(() => expect(api.rechercher).toHaveBeenLastCalledWith({ q: 'Karim  é', limite: 26 }, { suppressErrorToast: true }))
   })
 
   it('Faites aussi et Priorité haute passent par la liste paginée avec les filtres de l\'API', async () => {
@@ -150,6 +198,29 @@ describe('TCH87 — Recherche', () => {
     expect(await screen.findByRole('button', { name: 'Projet : Ventes ×' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Projet : Ventes ×' }))
     expect(await screen.findByRole('button', { name: 'Projet' })).toBeInTheDocument()
+  })
+
+  it('TT-55 — « En retard » est au premier niveau : le serveur ne sert que les retards', async () => {
+    const user = userEvent.setup()
+    const retard = item(50, 'Relancer Alami', { jour_prevu: '2026-11-18' })
+    const plusTard = item(52, 'Ranger le dépôt', { jour_prevu: null, quelque_jour: true, echeance: '2026-11-10' }) // TT-87
+    api.listerTaches.mockResolvedValue({ data: { results: [retard, plusTard], count: 2, next: null } })
+    render(<MemoryRouter initialEntries={['/taches/recherche']}><Recherche aujourdhui="2026-11-19" /></MemoryRouter>)
+    await user.click(within(screen.getByLabelText('Filtres')).getByRole('checkbox', { name: 'En retard' }))
+    expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ periode: 'retard' }), { suppressErrorToast: true })
+    expect(await screen.findByRole('region', { name: 'Ouvertes (1)' })).toHaveTextContent('Relancer Alami')
+  })
+
+  it('TT-55 — « Faites la semaine dernière » : ses jours et sa phrase ; une seule des deux semaines à la fois', async () => {
+    const user = userEvent.setup()
+    const faite = item(51, 'Devis Settat', { statut: 'fait', fait_le: '2026-11-13T09:05:00Z', jour_prevu: null, heure_debut: null })
+    api.listerTaches.mockResolvedValue({ data: { results: [faite], count: 1, next: null, total: 1, activites_closes: [] } })
+    render(<MemoryRouter initialEntries={['/taches/recherche?periode=faites_semaine']}><Recherche aujourdhui="2026-11-19" /></MemoryRouter>)
+    await user.click(screen.getByRole('checkbox', { name: 'Faites la semaine dernière' }))
+    expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ periode: 'faites_semaine_derniere' }), { suppressErrorToast: true })
+    expect(screen.getByRole('checkbox', { name: 'Faites cette semaine' })).toHaveAttribute('aria-checked', 'false')
+    expect(await screen.findByRole('region', { name: 'ven. 13 (1)' })).toBeInTheDocument()
+    expect(screen.getByText('1 faite la semaine dernière')).toBeInTheDocument()
   })
 
   it('R2-124 — « Faites cette semaine » (puce visible) : les faites depuis lundi, par jour, le plus récent en haut, compte par jour', async () => {
@@ -209,6 +280,29 @@ describe('TCH87 — Recherche', () => {
     expect(await screen.findByText('Rien de fait depuis lundi')).toBeInTheDocument()
     expect(api.listerTaches).toHaveBeenCalledWith(expect.objectContaining({ periode: 'faites_semaine' }), { suppressErrorToast: true })
     expect(screen.getByRole('checkbox', { name: 'Faites cette semaine' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('TT-83 — « Faites depuis 4 semaines » (replié) : par jour avec son mois, toutes les pages lues', async () => {
+    const user = userEvent.setup()
+    const faite = (id, faitLe) => item(id, `Faite ${id}`, { statut: 'fait', fait_le: faitLe, jour_prevu: null, heure_debut: null })
+    const toutes = [faite(60, '2026-11-19T09:00:00Z'), faite(61, '2026-11-12T09:00:00Z'), faite(62, '2026-10-23T09:00:00Z')]
+    api.listerTaches.mockResolvedValue({ data: { results: toutes.slice(0, 1), count: 3, next: 'page=2', total: 3, activites_closes: [] } })
+    api.listerToutesLesTaches.mockResolvedValue(toutes)
+    const { unmount } = render(<MemoryRouter initialEntries={['/taches/recherche']}><Recherche aujourdhui="2026-11-19" /></MemoryRouter>)
+    expect(screen.queryByRole('checkbox', { name: 'Faites depuis 4 semaines' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Plus de filtres' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Faites depuis 4 semaines' }))
+    await screen.findByRole('region', { name: "Aujourd'hui (1)" })
+    expect(api.listerToutesLesTaches).toHaveBeenCalledWith(expect.objectContaining({ periode: 'faites_4_semaines' }), { suppressErrorToast: true })
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label')))
+      .toEqual(["Aujourd'hui (1)", 'jeu. 12 nov. (1)', 'ven. 23 oct. (1)'])
+    expect(screen.getByText('3 faites depuis 4 semaines')).toHaveClass('es-sous')
+    unmount()
+    // relu depuis l'adresse : les filtres s'ouvrent, la puce est cochée
+    api.listerTaches.mockResolvedValue({ data: { results: [], count: 0, next: null, total: 0, activites_closes: [] } })
+    monter('/taches/recherche?periode=faites_4_semaines')
+    expect(await screen.findByText('Rien de fait depuis 4 semaines')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Faites depuis 4 semaines' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('R2-129 — le curseur est dans le champ à l\'ouverture : on tape directement', async () => {
@@ -437,7 +531,7 @@ describe('TCH87 — Recherche', () => {
     api.rechercher.mockRejectedValue(erreurHttp({ detail: 'Erreur du serveur.' }, 500))
     monter('/taches/recherche?q=essai')
     await screen.findByRole('button', { name: 'Réessayer' })
-    expect(api.rechercher).toHaveBeenCalledWith({ q: 'essai', limite: 25 }, { suppressErrorToast: true })
+    expect(api.rechercher).toHaveBeenCalledWith({ q: 'essai', limite: 26 }, { suppressErrorToast: true })
     expect(screen.getAllByRole('button', { name: 'Réessayer' })).toHaveLength(1)
     expect(screen.getByText('Pas à jour')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
@@ -560,5 +654,34 @@ describe('TCH87 — Supprimées récemment', () => {
     monterSupprimees()
     await screen.findByRole('alert')
     expect(screen.queryByText('Rien de supprimé')).toBeNull()
+  })
+})
+
+describe('TT-78 — « En attente » : la liste par personne', () => {
+  const att = (id, titre, qui, jour, plus = {}) => item(id, titre, { statut: 'en_attente', en_attente_de: qui, jour_prevu: jour, echeance: null, bloquee_par: null, ...plus })
+  const ATTENTES = [
+    att(31, 'Accord mairie', 'Karim', '2026-11-27'),
+    att(32, 'Plan signé', 'Éléonore', null),
+    att(33, 'Retour banque', '  eleonore ', '2026-11-19'),
+    att(34, 'Pose compteur', '', null, { statut: 'a_faire', bloquee_par: { id: 9, titre: 'Visite' } }),
+    item(35, 'Rien à attendre', { en_attente_de: '', bloquee_par: null }),
+  ]
+
+  it('coché sans aucun mot, il lit toutes les pages et range par personne (casse et accents ignorés), au jour prévu', async () => {
+    api.listerTaches.mockResolvedValue({ data: { results: ATTENTES.slice(0, 1), count: 5, next: 'page2' } })
+    api.listerToutesLesTaches.mockResolvedValue(ATTENTES)
+    const user = userEvent.setup()
+    monter('/taches/recherche')
+    await user.click(screen.getByRole('button', { name: 'Plus de filtres' }))
+    await user.click(screen.getByRole('checkbox', { name: 'En attente' }))
+    const eleonore = await screen.findByRole('region', { name: 'Éléonore (2)' })
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label')))
+      .toEqual(['Éléonore (2)', 'Karim (1)', 'Après une autre tâche (1)'])
+    // dans un groupe, le jour prévu le plus proche d'abord, les tâches sans jour en dernier
+    const lignes = within(eleonore).getAllByRole('listitem')
+    expect(lignes[0]).toHaveTextContent('Retour banque')
+    expect(lignes[0]).toHaveTextContent('19')
+    expect(lignes[1]).toHaveTextContent('Plan signé')
+    expect(screen.queryByText('Rien à attendre')).toBeNull()
   })
 })

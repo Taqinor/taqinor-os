@@ -110,9 +110,15 @@ class Candidat:
 
 # ---------------------------------------------------------------- libellés
 
-def libelle_jour(d):
-    """« mer. 18 nov. » (puce de jeton)."""
-    return f'{_JOURS_ABREGES[d.weekday()]} {d.day} {_MOIS_ABREGES[d.month - 1]}'
+JOURS_SANS_ANNEE = 183
+
+
+def libelle_jour(d, aujourdhui=None):
+    """« mer. 18 nov. » (puce de jeton) ; l'année se dit si ce n'est pas celle d'`aujourdhui`, ou à plus de
+    six mois : « 28/12 » écrit début janvier part presque un an plus loin."""
+    loin = aujourdhui and (d.year != aujourdhui.year or (d - aujourdhui).days > JOURS_SANS_ANNEE)
+    annee = f' {d.year}' if loin else ''
+    return f'{_JOURS_ABREGES[d.weekday()]} {d.day} {_MOIS_ABREGES[d.month - 1]}{annee}'
 
 
 def libelle_duree(minutes):
@@ -232,7 +238,7 @@ def _date_lue(jj, mm, annee_txt, ctx):
         return Rejet(AlerteSaisie.DATE_INVALIDE.value)
     if annee_txt is None:
         d = prochaine_date_sans_annee(jj, mm, ctx.aujourdhui)
-        return Lu(d, libelle_jour(d)) if d else Rejet(AlerteSaisie.DATE_INVALIDE.value)
+        return Lu(d, libelle_jour(d, ctx.aujourdhui)) if d else Rejet(AlerteSaisie.DATE_INVALIDE.value)
     annee = int(annee_txt)
     annee += 2000 if annee < 100 else 0
     try:
@@ -240,7 +246,7 @@ def _date_lue(jj, mm, annee_txt, ctx):
     except ValueError:
         return Rejet(AlerteSaisie.DATE_INVALIDE.value)
     alertes = (AlerteSaisie.DATE_PASSEE.value,) if d < ctx.aujourdhui else ()
-    return Lu(d, libelle_jour(d), alertes)
+    return Lu(d, libelle_jour(d, ctx.aujourdhui), alertes)
 
 
 def conv_jour_date_slash(m, ctx, texte):
@@ -249,6 +255,17 @@ def conv_jour_date_slash(m, ctx, texte):
 
 def conv_jour_date_texte(m, ctx, texte):
     return _date_lue(int(m.group('d')), MOIS[m.group('mois')], m.group('y'), ctx)
+
+
+def conv_jour_semaine_date(m, ctx, texte):
+    """« mardi 15 décembre » : la date gagne ; un jour de semaine qui ne concorde pas pose `deux_jour`."""
+    conv = conv_jour_date_texte if 'mois' in m.groupdict() else conv_jour_date_slash
+    lu = conv(m, ctx, texte)
+    if not isinstance(lu, Lu):
+        return None  # date refusée : le motif de date seul la signale, le jour de semaine reste lu
+    if lu.valeur.weekday() != JOURS_SEMAINE[m.group('j')]:
+        return lu._replace(alertes=(*lu.alertes, alerte_deux('jour')))
+    return lu
 
 
 def conv_jour_date_iso(m, ctx, texte):
@@ -275,6 +292,14 @@ def conv_jour_quantieme(m, ctx, texte):
         if d >= j:
             return Lu(d, libelle_jour(d))
     return None
+
+
+def conv_jour_semaine_quantieme(m, ctx, texte):
+    """C14, C18 — « lundi 11 » : le prochain 11 ; un jour de semaine qui ne concorde pas pose `deux_jour`."""
+    lu = conv_jour_quantieme(m, ctx, texte)
+    if lu is not None and lu.valeur.weekday() != JOURS_SEMAINE[m.group('j')]:
+        return lu._replace(alertes=(alerte_deux('jour'),))
+    return lu
 
 
 # ----------------------------------------------------- convertisseurs : heure
@@ -318,6 +343,11 @@ def conv_heure_ampm(m, ctx, texte):
 
 def conv_heure_midi(m, ctx, texte):
     return Lu(HeureLue(12, 0, midi=True), '12:00')
+
+
+def conv_heure_minuit(m, ctx, texte):
+    """« à minuit » = « à 0h » ; nu, il suit la règle de « midi » (`_est_midi_nu`)."""
+    return Lu(HeureLue(0, 0, midi=True), '00:00')
 
 
 def conv_heure_ce_midi(m, ctx, texte):
@@ -413,12 +443,15 @@ CONVERTISSEURS = {
     'jour_date_slash': conv_jour_date_slash,
     'jour_date_texte': conv_jour_date_texte,
     'jour_date_iso': conv_jour_date_iso,
+    'jour_semaine_date': conv_jour_semaine_date,
     'jour_fin_mois': conv_jour_fin_mois,
     'jour_quantieme': conv_jour_quantieme,
+    'jour_semaine_quantieme': conv_jour_semaine_quantieme,
     'heure_hm': conv_heure_hm,
     'heure_colon': conv_heure_colon,
     'heure_ampm': conv_heure_ampm,
     'heure_midi': conv_heure_midi,
+    'heure_minuit': conv_heure_minuit,
     'heure_ce_midi': conv_heure_ce_midi,
     'moment_ce': conv_moment_ce,
     'moment_nu': conv_moment_nu,
@@ -440,7 +473,14 @@ _HM = (r'\d{1,2}(?:h(?:\d{2})?|\s+h(?:\s+\d{2})?'
        r'|\s*(?:heures?|hours?|hrs?)(?:\s+\d{2})?)')
 _JOUR_DEBUT = r"(?:(?<!\w)le\s+|(?<![\w/]))"   # « le » optionnel, sinon frontière de nombre
 _PREFIXE_DUREE = r'(?P<pre>(?<!\w)(?:pendant|duree|during|pour|for)\s*:?\s+)'
+_APRES_QUANTIEME = r'(?=\s*(?:$|[.,;!?)]|(?:a|at)\s|\d{1,2}\s*h|\d{1,2}:))'  # rien, ou une heure
 _ANCRE_HEURE = r'(?P<a>(?<!\w)(?:a|at)\s+)?'
+# « [le|on] <jour de semaine>[,] » devant une date écrite
+_AVANT_DATE = rf'(?<!\w)(?:(?:le|on)\s+)?(?P<j>{_DOW}),?\s+'
+_FORMES_DATE = (
+    r'(?:le\s+)?(?P<d>\d{1,2})/(?P<m>\d{1,2})(?:/(?P<y>\d{4}|\d{2}))?(?![\w/])',
+    rf'(?P<d>\d{{1,2}})(?:er|st|nd|rd|th)?\s+(?P<mois>{_ALT_MOIS})(?:\s+(?P<y>\d{{4}}))?(?![\w/])',
+    rf'(?P<mois>{_ALT_MOIS})\s+(?P<d>\d{{1,2}})(?:er|st|nd|rd|th)?(?:,?\s+(?P<y>\d{{4}}))?(?![\w/:])')
 
 
 def _m(type_, regex, convertisseur):
@@ -469,8 +509,12 @@ MOTIFS = (
     _m('jour', r'(?<![\w-])(?P<y>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})(?![\w-])', 'jour_date_iso'),
     _m('jour', r'(?<!\w)(?:fin\s+d(?:e|u)\s+mois|end\s+of\s+(?:the\s+)?month)(?!\w)', 'jour_fin_mois'),
     # R2-006 — « le 25 » seul : le prochain 25, quand rien ne suit (fin, ponctuation) ou qu'une heure suit
-    _m('jour', r'(?<!\w)le\s+(?P<d>\d{1,2})(?:er)?(?=\s*(?:$|[.,;!?)]|(?:a|at)\s|\d{1,2}\s*h|\d{1,2}:))',
-       'jour_quantieme'),
+    _m('jour', r'(?<!\w)le\s+(?P<d>\d{1,2})(?:er)?' + _APRES_QUANTIEME, 'jour_quantieme'),
+    # C18 — « lundi 11 » = le prochain 11 ; « lundi 18 panneaux », « lundi 18h », « vendredi 15 min » n'en sont pas
+    _m('jour', rf'(?<![\w/-])(?:(?:le|on)\s+)?(?P<j>{_DOW})\s+(?:le\s+)?(?P<d>\d{{1,2}})(?:er)?(?!\d|[.,:/-]\d)'
+       + _APRES_QUANTIEME,
+       'jour_semaine_quantieme'),
+    *(_m('jour', _AVANT_DATE + forme, 'jour_semaine_date') for forme in _FORMES_DATE),
     # heure
     _m('heure', _ANCRE_HEURE + rf'(?<![\w:.,])(?P<hm>{_HM})(?![\w:])',
        'heure_hm'),
@@ -479,12 +523,14 @@ MOTIFS = (
     _m('heure', _ANCRE_HEURE + r'(?<![\w:.,])(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ap>am|pm)(?!\w)',
        'heure_ampm'),
     _m('heure', _ANCRE_HEURE + r'(?<!\w)(?:midi|noon)(?!\w)', 'heure_midi'),
+    _m('heure', _ANCRE_HEURE + r'(?<!\w)(?:minuit|midnight)(?!\w)', 'heure_minuit'),
     _m('heure', r'(?<!\w)(?:ce|this)\s+(?:midi|noon)(?!\w)', 'heure_ce_midi'),
     # moment
     _m('moment', r'(?<!\w)(?P<m>ce\s+matin|cet\s+apres[- ]midi|cet\s+aprem|ce\s+soir|this\s+morning'
        r'|this\s+afternoon|this\s+evening|tonight)(?!\w)', 'moment_ce'),
     _m('moment', r'(?<!\w)(?:in\s+the\s+)?(?P<m>matin|apres[- ]midi|aprem|soir|morning|afternoon|evening)(?!\w)',
        'moment_nu'),
+    _m('moment', r"(?<!\w)(?:du\s+|de\s+|d')(?P<m>matin|apres[- ]midi|aprem|soir)(?!\w)", 'moment_nu'),
     # durée
     _m('duree', _PREFIXE_DUREE + rf'(?<![\w:.,])(?P<hm>{_HM})(?![\w:])', 'duree_prefixee'),
     _m('duree', r'(?:' + _PREFIXE_DUREE + r')?(?<![\w.,~])(?P<n>\d+)\s*(?:minutes?|mins?|mn)(?!\w)',
@@ -544,8 +590,10 @@ def _suit_un_jour(c, masque, jours):
 _AVANT_MOMENT_NON_LU = re.compile(r"(?:(?<!\w)(?:du|de|le|la|au|the|of)\s+|(?<!\w)d')$")
 
 
-def _moment_nu_lu(c, masque, jours):
+def _moment_nu_lu(c, masque, jours, heures):
     """§1.4 : un moment nu suit un jour, ou finit la ligne sans article devant."""
+    if masque.startswith(('du ', 'de ', "d'"), c.debut):
+        return _suit_un_jour(c, masque, heures)  # « du soir » : seulement collé à une heure
     if _suit_un_jour(c, masque, jours):
         return True
     if masque[c.fin:].strip(' .!?,;') != '':
@@ -557,9 +605,10 @@ def filtrer_contexte(cands, masque):
     """Règles de contexte §1.4 : moments nus, midi/noon, étape après un projet."""
     jours = [c for c in cands if c.type == 'jour']
     projets = [c for c in cands if c.type == 'projet']
+    heures = [c for c in cands if c.type == 'heure']
     gardes = []
     for c in cands:
-        if c.type == 'moment' and not c.valeur[1] and not _moment_nu_lu(c, masque, jours):
+        if c.type == 'moment' and not c.valeur[1] and not _moment_nu_lu(c, masque, jours, heures):
             continue
         if c.type == 'heure' and c.valeur.midi and _est_midi_nu(c, masque, jours):
             continue
@@ -577,7 +626,8 @@ def _est_midi_nu(c, masque, jours):
 
 # ------------------------------------------------------ échéances composées
 
-_DECLENCHEUR_ECHEANCE = re.compile(r"(?<!\w)(?:pour|avant|d'ici|due|by|for|deadline)\s+")
+_DECLENCHEUR_ECHEANCE = re.compile(  # « l'échéance », « la / une / cette échéance » sont un nom, pas un déclencheur
+    r"(?<!\w)(?:pour|avant|d'ici|due|by|for|deadline|(?<!l')(?<!la )(?<!une )(?<!cette )echeance(?:\s*:)?)\s+")
 
 
 def _heure_apres(masque, position, heures):

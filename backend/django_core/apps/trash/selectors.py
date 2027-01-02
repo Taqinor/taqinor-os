@@ -29,6 +29,13 @@ def corbeille(company, *, type_libelle=None, depuis=None, jusqua=None,
     return qs.select_related('content_type', 'supprime_par')
 
 
+def entree_de(instance):
+    """L'entrée encore ouverte de ``instance``, ou ``None``."""
+    from django.contrib.contenttypes.models import ContentType
+    return corbeille(instance.company).filter(
+        content_type=ContentType.objects.get_for_model(instance), object_id=instance.pk).first()
+
+
 def expirees(company=None, *, now=None):
     """Entrées dont la rétention est dépassée (candidates à la purge dure)."""
     from django.utils import timezone

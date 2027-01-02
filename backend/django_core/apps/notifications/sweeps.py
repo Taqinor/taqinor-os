@@ -21,6 +21,7 @@ from django.utils.timezone import localdate
 
 from .calendar_utils import is_jour_ouvre
 from .etats import mettre_a_jour, reserver_emission as _reserver_emission
+from .gabarit import jours, le_jour, objet_de
 from .traitees import dossier_du_lien
 from .types_evenements import EventType
 from .services import notify, resolve_recipients
@@ -75,15 +76,18 @@ def _is_manager(user):
     return est_manager(user)
 
 
-def _notify_user_or_managers(user, company, event_type, title, body, link=''):
+def _notify_user_or_managers(user, company, event_type, title, body, link='',
+                             objet='', phrase=''):
     """Notifie `user` s'il est valide ET actif (ASOC1), sinon les managers
-    de la société."""
+    de la société. `objet`/`phrase` : la ligne de la cloche (`gabarit.py`)."""
     if (user is not None and getattr(user, 'pk', None)
             and getattr(user, 'is_active', True)):
-        notify(user, event_type, title, body=body, link=link, company=company)
+        notify(user, event_type, title, body=body, link=link, company=company,
+               objet=objet, phrase=phrase)
         return
     for mgr in _managers(company, event_type):
-        notify(mgr, event_type, title, body=body, link=link, company=company)
+        notify(mgr, event_type, title, body=body, link=link, company=company,
+               objet=objet, phrase=phrase)
 
 
 # ── WARRANTY_EXPIRING sweep ───────────────────────────────────────────────────
@@ -113,7 +117,7 @@ def _sweep_warranty_expiring(company):
             date_fin_garantie__isnull=False,
             date_fin_garantie__gte=today,
             date_fin_garantie__lte=horizon,
-        ).select_related('produit', 'installation')
+        ).select_related('produit', 'installation__client')
         count = 0
         for eq in _une_par_une(qs):
             try:
@@ -121,13 +125,12 @@ def _sweep_warranty_expiring(company):
                     getattr(eq.produit, 'designation', '')
                     or str(eq.produit_id)
                 )
-                delta = (eq.date_fin_garantie - today).days
+                quand = le_jour(eq.date_fin_garantie, today)
                 title = 'Garantie bientôt expirée'
                 body = (
                     f"L'équipement « {produit_nom} » "
                     f"(n° série : {eq.numero_serie or '—'}) "
-                    f"voit sa garantie expirer dans {delta} jours "
-                    f"({eq.date_fin_garantie})."
+                    f"voit sa garantie expirer {quand}."
                 )
                 # WIR176 — `/sav/equipements/<pk>` n'existe pas côté front
                 # (route réelle : `/equipements`, sans deep-link par id
@@ -136,14 +139,13 @@ def _sweep_warranty_expiring(company):
                 if not _reserver_emission(  # ASOC23 — une fois par fin de garantie
                         company, EventType.WARRANTY_EXPIRING, f'equipement:{eq.pk}', eq.date_fin_garantie.isoformat()):
                     continue
-                owner = _owner_of_equipement(eq)
-                if owner is not None:
-                    notify(owner, EventType.WARRANTY_EXPIRING, title,
-                           body=body, link=link, company=company)
-                else:
-                    for mgr in _managers(company, EventType.WARRANTY_EXPIRING):
-                        notify(mgr, EventType.WARRANTY_EXPIRING, title,
-                               body=body, link=link, company=company)
+                _notify_user_or_managers(
+                    _owner_of_equipement(eq), company,
+                    EventType.WARRANTY_EXPIRING, title, body, link,
+                    objet=objet_de(getattr(eq.installation, 'client', None),
+                                   produit_nom),
+                    phrase=(f'Garantie de « {produit_nom} » : fin le '
+                            f'{eq.date_fin_garantie:%d/%m/%Y}.'))
                 count += 1
             except Exception:  # pragma: no cover
                 logger.warning('sweeps: warranty eq %s échoué', eq.pk,
@@ -182,9 +184,9 @@ def _sweep_maintenance_due(company):
                 )
                 title = 'Visite de maintenance due'
                 body = (
-                    f"Le contrat de maintenance pour « {client_nom} » "
-                    f"(périodicité : {contrat.get_periodicite_display()}) "
-                    f"a une visite due aujourd'hui."
+                    f"Une visite de maintenance est à faire aujourd'hui chez "
+                    f"« {client_nom} » "
+                    f"(contrat : {contrat.get_periodicite_display()})."
                 )
                 # WIR176 — `/sav/maintenances/<pk>` n'existe pas côté front
                 # (route réelle : `/sav/contrats`, sans deep-link par id
@@ -193,13 +195,11 @@ def _sweep_maintenance_due(company):
                 owner = getattr(
                     getattr(contrat, 'installation', None),
                     'technicien_responsable', None)
-                if owner is not None:
-                    notify(owner, EventType.MAINTENANCE_DUE, title,
-                           body=body, link=link, company=company)
-                else:
-                    for mgr in _managers(company, EventType.MAINTENANCE_DUE):
-                        notify(mgr, EventType.MAINTENANCE_DUE, title,
-                               body=body, link=link, company=company)
+                _notify_user_or_managers(
+                    owner, company, EventType.MAINTENANCE_DUE, title, body,
+                    link, objet=objet_de(contrat.client, 'Client'),
+                    phrase=('Visite de maintenance due le '
+                            f'{contrat.prochaine_visite():%d/%m/%Y}.'))
                 count += 1
             except Exception:  # pragma: no cover
                 logger.warning('sweeps: maintenance contrat %s échoué',
@@ -239,8 +239,8 @@ def _sweep_sav_breaching(company):
                 title = 'Ticket SAV en retard'
                 body = (
                     f"Le ticket SAV « {ticket.reference} » "
-                    f"({client_nom}) a dépassé son délai SLA "
-                    f"(ouvert depuis {anciennete} jours, "
+                    f"({client_nom}) a dépassé son délai "
+                    f"(ouvert depuis {jours(anciennete)}, "
                     f"priorité : {ticket.get_priorite_display()})."
                 )
                 # WIR176 — `/sav/tickets/<pk>` n'existe pas côté front ;
@@ -248,7 +248,10 @@ def _sweep_sav_breaching(company):
                 link = f'/sav?id={ticket.pk}'
                 _notify_user_or_managers(
                     user, company, EventType.SAV_TICKET_BREACHING,
-                    title, body, link)
+                    title, body, link,
+                    objet=objet_de(ticket.client, f'Ticket {ticket.reference}'),
+                    phrase=(f'Ticket {ticket.reference} en retard, ouvert le '
+                            f'{ticket.date_ouverture or today:%d/%m/%Y}.'))
                 count += 1
             except Exception:  # pragma: no cover
                 logger.warning('sweeps: breach ticket %s échoué', ticket.pk,
@@ -290,12 +293,11 @@ def _sweep_chantier_due(company):
                     getattr(chantier.client, 'nom', '')
                     or str(chantier.client_id)
                 )
-                delta = (pose_le - today).days
+                quand = le_jour(pose_le, today)
                 title = 'Chantier à installer bientôt'
                 body = (
                     f"Le chantier « {chantier.reference} » "
-                    f"(client : {client_nom}) est prévu dans {delta} jours "
-                    f"({pose_le}). "
+                    f"(client : {client_nom}) est prévu {quand}. "
                     f"Statut : {chantier.get_statut_display()}."
                 )
                 # WIR176 — `/installations/<pk>` n'existe pas côté front ;
@@ -307,7 +309,10 @@ def _sweep_chantier_due(company):
                     continue
                 _notify_user_or_managers(  # NT-06 — son technicien d'abord
                     chantier.technicien_responsable, company,
-                    EventType.CHANTIER_DUE, title, body, link)
+                    EventType.CHANTIER_DUE, title, body, link,
+                    objet=objet_de(chantier.client, chantier.reference),
+                    phrase=(f'Pose le {pose_le:%d/%m/%Y}, {chantier.reference} '
+                            f'({chantier.get_statut_display()}).'))
                 count += 1
             except Exception:  # pragma: no cover
                 logger.warning('sweeps: chantier_due %s échoué',
@@ -348,8 +353,8 @@ def _sweep_facture_overdue(company):
             try:
                 # AARG53 — le retard de la part encore due, pas celui de la
                 # date brute. Avant le marqueur : rien à émettre, rien à poser.
-                jours = facture.jours_retard
-                if not jours:
+                retard = facture.jours_retard
+                if not retard:
                     continue
                 # WIR176 — `/ventes/factures/<pk>` n'existe pas côté front ;
                 # FactureList consomme `?facture=<pk>`.
@@ -361,19 +366,25 @@ def _sweep_facture_overdue(company):
                 title = 'Facture en retard'
                 body = (
                     f"La facture « {facture.reference} » "
-                    f"(client : {client_nom}) est en retard de {jours} "
-                    f"jour(s) (échéance : {facture.echeance_exigible})."
+                    f"(client : {client_nom}) est en retard de "
+                    f"{jours(retard)} "
+                    f"(échéance : {facture.echeance_exigible:%d/%m/%Y})."
                 )
+                ligne = {
+                    'objet': objet_de(
+                        facture.client, f'Facture {facture.reference}'),
+                    'phrase': (f'Facture {facture.reference} en retard de '
+                               f'{jours(retard)}.')}
                 if not _reserver_emission(
                         company, EventType.FACTURE_OVERDUE,
                         f'facture:{facture.pk}',
                         facture.echeance_exigible.isoformat()):
                     mettre_a_jour(company, EventType.FACTURE_OVERDUE,
-                                  f'facture:{facture.pk}', title, body)
+                                  f'facture:{facture.pk}', title, body, **ligne)
                     continue
                 _notify_user_or_managers(
                     facture.created_by, company, EventType.FACTURE_OVERDUE,
-                    title, body, link)
+                    title, body, link, **ligne)
                 count += 1
             except Exception:  # pragma: no cover
                 logger.warning('sweeps: facture_overdue %s échouée',
@@ -422,17 +433,21 @@ def _sweep_da_soumise_stale(company):
                 title = "Demande d'achat en attente d'approbation"
                 body = (
                     f"La demande d'achat « {da.reference} » ({da.objet}) est "
-                    f"soumise depuis {anciennete} jour(s) sans décision."
+                    f"soumise depuis {jours(anciennete)} sans décision."
                 )
+                ligne = {
+                    'objet': f"Demande d'achat {da.reference}",
+                    'phrase': (f'« {da.objet} » attend une décision depuis '
+                               f'{jours(anciennete)}.')}
                 if not _reserver_emission(
                         company, EventType.DA_SOUMISE_STALE, f'da:{da.pk}',
                         tz.localdate(dm).isoformat() if dm else ''):
                     mettre_a_jour(company, EventType.DA_SOUMISE_STALE,
-                                  dossier_du_lien(link), title, body)
+                                  dossier_du_lien(link), title, body, **ligne)
                     continue
                 for mgr in _managers(company, EventType.DA_SOUMISE_STALE):
                     notify(mgr, EventType.DA_SOUMISE_STALE, title,
-                           body=body, link=link, company=company)
+                           body=body, link=link, company=company, **ligne)
                 count += 1
             except Exception:  # pragma: no cover
                 logger.warning('sweeps: da_soumise_stale %s échouée',
@@ -465,7 +480,8 @@ def _sweep_sav_activite_due(company):
                 title = 'Activité SAV à échéance'
                 body = (
                     f"{taf.get_type_display()} « {taf.titre} » sur le ticket "
-                    f"« {ticket_ref} » était due le {taf.echeance}."
+                    f"« {ticket_ref} » : à faire pour le "
+                    f"{taf.echeance:%d/%m/%Y}."
                 )
                 # WIR176 — `/sav/tickets/<pk>` n'existe pas côté front ;
                 # TicketsPage (`/sav`) consomme `?id=<pk>`.
@@ -505,17 +521,26 @@ def _sweep_stock_expiration_soon(company):
             date_peremption__gte=today,
             date_peremption__lte=horizon,
         ).select_related('produit')
+        # NT-51 — la même péremption, connue par la réception, part déjà avec
+        # l'alerte groupée de ``stock.expiration_alerts``.
+        from apps.parametres.models import CompanyProfile
+        from apps.stock.services import produits_expirant_bientot
+        jours = CompanyProfile.lire(company=company).jours_alerte_peremption
+        annoncees = {
+            (e['produit_id'], e['date_peremption'])
+            for e in produits_expirant_bientot(company, jours=jours or 30)}
         count = 0
         for lot in _une_par_une(qs):
+            if (lot.produit_id, lot.date_peremption.isoformat()) in annoncees:
+                continue
             try:
                 produit_nom = getattr(lot.produit, 'nom', '') or str(
                     lot.produit_id)
-                delta = (lot.date_peremption - today).days
                 title = 'Lot bientôt périmé'
                 body = (
                     f"Le lot « {lot.numero_lot} » de « {produit_nom} » "
-                    f"({lot.quantite_restante} restant(s)) expire dans "
-                    f"{delta} jours ({lot.date_peremption})."
+                    f"({lot.quantite_restante} restant(s)) expire "
+                    f"{le_jour(lot.date_peremption, today)}."
                 )
                 if not _reserver_emission(  # ASOC23 — une fois par péremption
                         company, EventType.STOCK_EXPIRATION_SOON, f'lot:{lot.pk}', lot.date_peremption.isoformat()):
@@ -540,21 +565,22 @@ def _sweep_stock_expiration_soon(company):
 def _sweep_purge_notifications(company):
     """Table ``Notification`` bornée dans le temps par société : les LUES de
     plus de ``NOTIFICATION_RETENTION_DAYS`` jours sont supprimées (historique
-    non requis une fois traitées) ; les NON-LUES du même âge sont ARCHIVÉES
-    (jamais supprimées — ``archived=True`` les retire de ``list()`` sans
-    perdre la trace). Renvoie le nombre de lignes affectées (supprimées +
+    non requis une fois traitées) ; les NON-LUES du même âge sont ARCHIVÉES.
+    NT-50 — un « à faire » sans suite n'est ni l'un ni l'autre, quel que soit
+    son âge : lu n'est pas fait. Une ligne archivée n'est jamais supprimée
+    (``archived=True`` la retire de ``list()``). Renvoie le nombre de lignes affectées (supprimées +
     archivées)."""
     try:
         from django.utils import timezone as tz
         from .models import Notification
+        from .severity import ACTION_EVENT_TYPES
         cutoff = tz.now() - timedelta(days=NOTIFICATION_RETENTION_DAYS)
-        deleted, _ = Notification.objects.filter(
-            company=company, read=True, created_at__lt=cutoff,
-        ).delete()
-        archived = Notification.objects.filter(
-            company=company, read=False, archived=False,
-            created_at__lt=cutoff,
-        ).update(archived=True)
+        anciennes = Notification.objects.filter(
+            company=company, created_at__lt=cutoff,
+        ).exclude(event_type__in=ACTION_EVENT_TYPES, terminee_le__isnull=True)
+        deleted, _ = anciennes.filter(read=True).delete()
+        archived = anciennes.filter(
+            read=False, archived=False).update(archived=True)
         return deleted + archived
     except Exception:  # pragma: no cover
         logger.warning('sweeps: purge_notifications société %s échouée',
@@ -813,13 +839,14 @@ def _sweep_hot_leads(company, now=None):
             if owner is not None and owner.pk not in {
                     u.pk for u in destinataires}:
                 destinataires.append(owner)
-            body = (f'Un lead à fort potentiel (score {lead.score}) attend un '
-                    f'premier contact depuis {ecoulees} minute(s) ouvrée(s) '
-                    f'(seuil : {minutes}). Contactez-le vite.')
+            body = (f'Ce prospect très intéressé attend un premier contact '
+                    f'depuis {ecoulees} minutes de travail (objectif : '
+                    f'{minutes}). Appelez-le maintenant.')
             lien = f'/crm/leads?lead={lead.pk}'
             for utilisateur in destinataires:
                 notify(utilisateur, EventType.HOT_LEAD_UNREAD, HOT_LEAD_TITRE,
-                       body, link=lien, company=company)
+                       body, link=lien, company=company,
+                       objet=objet_de(lead, 'Prospect sans nom'), phrase=body)
                 posted += 1
     return posted
 
@@ -859,7 +886,7 @@ def _sweep_reveiller_snoozes_approbations(company):
             try:
                 notify(
                     item.user, EventType.SNOOZE_REVEIL,
-                    '⏰ De retour : approbation en attente',
+                    "De retour : une approbation attend votre décision",
                     link='/approbations', company=company)
             except Exception:  # pragma: no cover - défensif
                 logger.warning(

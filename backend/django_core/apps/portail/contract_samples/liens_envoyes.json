@@ -1,0 +1,35 @@
+{
+  "_doc": "PT-44 — GET portail/liens-envoyes/ : les liens remis aux clients. Jamais l'adresse (AUD141). Un lien de suivi fermé n'y figure que si le client en demande un nouveau. premiere/derniere_ouverture (PT-45) : l'heure seulement, null = pas encore ouvert.",
+  "endpoint": "GET /api/django/portail/liens-envoyes/",
+  "forme_serveur": "element",
+  "exemple": {
+    "type": "suivi",
+    "id": 31,
+    "client": 9,
+    "client_nom": "Nadia Alaoui",
+    "chantier": 12,
+    "objet": "CHT-202701-0004",
+    "lieu": "Tanger",
+    "ouvert": false,
+    "annule": false,
+    "expire_le": null,
+    "premiere_ouverture": "2027-01-01T10:00:00Z",
+    "derniere_ouverture": "2027-01-02T08:30:00Z",
+    "demande_le": "2027-01-02"
+  },
+  "exemple_dossier": {
+    "type": "dossier",
+    "id": 4,
+    "client": 9,
+    "client_nom": "Nadia Alaoui",
+    "chantier": null,
+    "objet": null,
+    "lieu": null,
+    "ouvert": true,
+    "annule": false,
+    "expire_le": "2027-02-01T08:00:00Z",
+    "premiere_ouverture": null,
+    "derniere_ouverture": null,
+    "demande_le": null
+  }
+}

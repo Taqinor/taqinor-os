@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import notificationsApi from '../../../api/notificationsApi'
-import { Button, toast } from '../../../ui'
+import { toastErreurNonAffichee } from '../../../lib/toast'
+import { Button } from '../../../ui'
 
 const enFrancais = (hhmm) => {
   const [h, m] = hhmm.split(':').map(Number)
@@ -17,11 +18,11 @@ function demiHeures({ societe_debut: debut, societe_fin: fin }) {
   return [...liste].sort()
 }
 
-function Choix({ nom, valeur, offertes, onChange }) {
+function Choix({ nom, complet = nom, valeur, offertes, onChange }) {
   return (
     <label className="flex items-center gap-2">
       {nom}
-      <select value={valeur} onChange={(e) => onChange(e.target.value)}
+      <select value={valeur} aria-label={complet} onChange={(e) => onChange(e.target.value)}
               className="min-h-11 rounded-md border border-input bg-card px-3 text-base sm:text-sm">
         {offertes.map((h) => <option key={h} value={h}>{enFrancais(h)}</option>)}
       </select>
@@ -30,7 +31,7 @@ function Choix({ nom, valeur, offertes, onChange }) {
 }
 
 /* NT-40 — les heures calmes de la personne ; par défaut, celles de la société.
-   `noter(texte, annuler)` : la ligne « Enregistré » de la page. */
+   `noter(texte, annuler)` : la ligne « Enregistré » de la page ; `null` l'efface. */
 export default function Heures({ noter }) {
   const [heures, setHeures] = useState(null)
   const [ouvert, setOuvert] = useState(false)
@@ -52,7 +53,8 @@ export default function Heures({ noter }) {
     })
     .catch((err) => {
       console.warn('Heures.regler : échec', err)
-      toast.error('Ces heures n’ont pas été enregistrées.')
+      noter(null)
+      toastErreurNonAffichee(err, 'Ces heures n’ont pas été enregistrées.')
     })
 
   const offertes = [...new Set([...demiHeures(heures), debut, fin])].sort()
@@ -63,7 +65,8 @@ export default function Heures({ noter }) {
           Heures calmes : de {enFrancais(fin)} à {enFrancais(debut)} et les jours non travaillés.
           Ce qui arrive alors attend votre retour, sauf une alerte de sécurité.
         </p>
-        <Button variant="ghost" className="min-h-11" aria-expanded={ouvert}
+        <Button variant="ghost" className="min-h-11 text-info" aria-expanded={ouvert}
+                aria-label={ouvert ? 'Fermer le choix des heures' : undefined}
                 onClick={() => setOuvert(!ouvert)}>
           {ouvert ? 'Fermer' : 'Changer mes heures'}
         </Button>
@@ -72,7 +75,7 @@ export default function Heures({ noter }) {
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <Choix nom="Me prévenir de" valeur={debut} offertes={offertes.filter((h) => h < fin)}
                  onChange={(h) => regler({ debut: h, fin })} />
-          <Choix nom="à" valeur={fin} offertes={offertes.filter((h) => h > debut)}
+          <Choix nom="à" complet="Me prévenir jusqu’à" valeur={fin} offertes={offertes.filter((h) => h > debut)}
                  onChange={(h) => regler({ debut, fin: h })} />
           {personnelles && (
             <Button variant="outline" className="min-h-11" onClick={() => regler({})}>
