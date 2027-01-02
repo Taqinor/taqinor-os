@@ -448,6 +448,16 @@ class NotificationsTests(_Canari):
         self.assertEqual(len(servies), attendues, servies)
         return servies, incitations
 
+    def test_la_relance_d_un_projet_neglige_ouvre_ce_projet(self):
+        """TCH-L1 : sa fiche, pas la liste du jour ; une relance d'échéance garde Aujourd'hui."""
+        for scenario, lien in (('neglige', f'/taches/projets/{self.m.P.pk}'), ('echeance', '/taches/aujourdhui')):
+            with self.subTest(scenario=scenario), transaction.atomic():
+                for instant in SCENARIOS[scenario][0](self.m):
+                    with frozen(instant):
+                        balayage.executer(instant)
+                self.assertEqual([n.link for n in Notification.objects.filter(recipient=self.m.compte)], [lien])
+                transaction.set_rollback(True)
+
     def test_aucune_notification_ne_porte_le_canari(self):
         for scenario in SCENARIOS:
             with self.subTest(scenario=scenario):

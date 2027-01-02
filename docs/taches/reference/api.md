@@ -1644,7 +1644,7 @@ facultative `nuls` (liste de chemins) dit ce que l'exemple ne montre pas nul mai
 | `/taches/revue` · `/taches/rythme` · `/taches/recherche` · `/taches/supprimees` | Revue · Mon rythme · Recherche (`q`, `periode=faites_semaine` : « Faites cette semaine », R2-124) · Supprimées | — |
 | `/taches/reglages[/:rubrique]` | Réglages | `notifications`, `iphone`, `vie-privee`, `suggestions`, `donnees`, `avance` |
 
-Notifications (A15, spec-7 r3 §2) : `plan_matin`, `relance` → `/taches/aujourdhui` sans paramètre · `bilan_soir` →
+Notifications (A15, spec-7 r3 §2) : `plan_matin`, `relance` → `/taches/aujourdhui` sans paramètre (projet négligé → `/taches/projets/<id>`) · `bilan_soir` →
 `/taches/aujourdhui?ouvrir=bilan` · `revue_semaine` → `/taches/revue` · rappel → `/taches/aujourdhui?tache=<id>`
 (« Encore 10 min · 1 h · Demain 9 h ») · test → `/taches/reglages/iphone`. Touches : `g j` = ALLER à
 `/taches/aujourdhui` (`shortcut:'j'` du module) ; `c t` = événement `taqinor:taches:saisir` (feuille de saisie).

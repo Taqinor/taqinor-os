@@ -1137,7 +1137,7 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
   ouverture remet la série à zéro.
 - **Rotation** : `variante(J.toordinal())` = `% 3` (17/11/2026 → 2).
 - **Liens** (`api.md` §7) : `plan_matin`, `relance` → `/taches/aujourdhui` (la carte du moment y porte Garder ou
-  Alléger) ; `bilan_soir` → `/taches/aujourdhui?ouvrir=bilan` (critique m1) ; `revue_semaine` → `/taches/revue` ; rappel → `/taches/aujourdhui?tache=<id>`
+  Alléger), sauf la relance « projet négligé » → `/taches/projets/<id>` ; `bilan_soir` → `/taches/aujourdhui?ouvrir=bilan` (critique m1) ; `revue_semaine` → `/taches/revue` ; rappel → `/taches/aujourdhui?tache=<id>`
   (fiche avec « Encore 10 min · 1 h · Demain 9 h » en tête) ; test → `/taches/reglages/iphone`.
 - **Rappels posés par l'utilisateur** : hors plafond, à l'heure demandée même hors fenêtre, après l'heure limite et
   en congé (`NOTIFICATIONS_TOUJOURS_IMMEDIATES`) ; groupés par minute ; dus = `jour < J` ou (`jour = J` ∧ `heure ≤`

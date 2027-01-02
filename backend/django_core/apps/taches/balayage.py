@@ -467,6 +467,12 @@ def _message(type_, lecture, prefs):
     return replace(message, heure=format_heure_dite(prefs.relance_jour)) if type_ == regles.RELANCE else message
 
 
+def _lien(type_, message):
+    """La relance « projet négligé » ouvre CE projet (demande TCH-L1 de Notifications) ; les autres, leur écran."""
+    projet_id = message.nombres.get('projet_id')
+    return f'/taches/projets/{projet_id}' if projet_id else LIENS[type_]
+
+
 def _envoyer(reglages, type_, message, maintenant, lecture):
     """Marqueur `IncitationCoach` (`get_or_create`) + `notify` dans la même transaction → 1, ou 0 si un
     autre passage l'a déjà pris. La fenêtre est déjà contrôlée : `respect_quiet_hours=False`."""
@@ -482,7 +488,7 @@ def _envoyer(reglages, type_, message, maintenant, lecture):
             defaults={'canal': CanalIncitation.PUSH, 'donnees': dict(message.nombres), 'montre_le': maintenant})
         if not cree:
             return 0
-        notify(user, EVENEMENTS[type_], titre, body=corps, link=LIENS[type_], company=user.company,
+        notify(user, EVENEMENTS[type_], titre, body=corps, link=_lien(type_, message), company=user.company,
                respect_quiet_hours=False, skip_email=True, badge=badge,
                phrase=_pour_la_cloche(message.cle, variables, _variante(maintenant), corps))
     return 1
