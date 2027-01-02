@@ -131,7 +131,8 @@ describe('ACHT77 équipes terrain (dans Équipe) — refus du serveur', () => {
     fireEvent.change(screen.getByLabelText("Type d'équipe"), { target: { value: 'terrain' } })
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'E1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    expect(await screen.findByText('Nom : Cette équipe existe déjà.')).toBeInTheDocument() // AERR52
+    // AERR52 — le refus se lit sous son champ.
+    expect(await screen.findByTestId('erreur-nom')).toHaveTextContent('Cette équipe existe déjà.')
   })
 })
 

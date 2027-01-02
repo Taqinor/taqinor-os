@@ -29,6 +29,8 @@ from .types_evenements import EventType
 from .droits import a_le_droit
 from .resume_directeur import destinataires_en_attente
 from .services import notify
+from .silence import en_nombre
+from .traitees import terminer
 
 logger = logging.getLogger(__name__)
 
@@ -194,13 +196,24 @@ def _deja_servis(company, title):
         created_at__date=localdate()).values_list('recipient_id', flat=True))
 
 
+def _terminer_precedents(user, company, title):
+    """SEM-27 — le récapitulatif du jour remplace celui d'avant : chaque ligne
+    qu'il annonçait est déjà dans la liste, à son nom. Par titre : l'hebdomadaire
+    reste à côté du quotidien."""
+    terminer(Notification.objects.filter(
+        recipient=user, company=company, event_type=EventType.DIGEST,
+        title__startswith=title, created_at__date__lt=localdate(),
+        terminee_le__isnull=True))
+
+
 def _envoyer(user, company, title, summary, periode, quotidien):
     """Émet le récapitulatif de ``user`` ; rend 1 s'il est parti. Celui du
     Directeur part à l'heure dite, sans attendre l'ouverture des bureaux."""
-    from .resume_directeur import a_un_resume, ranger
+    from .resume_directeur import (
+        a_un_resume, deja_parti_sans_cloche, ranger)
     suite, body, phrase, pks = _resume_personnel(
         user, company, summary, periode, quotidien)
-    if not body or notify(
+    if not body or deja_parti_sans_cloche(user, _objet(title)) or notify(
             user, EventType.DIGEST,
             (f'{title} : {suite}' if suite else title)[:OBJET_EMAIL_MAX],
             body=body, link='/notifications',
@@ -209,6 +222,7 @@ def _envoyer(user, company, title, summary, periode, quotidien):
             respect_quiet_hours=not a_un_resume(user)) is None:
         return 0
     ranger(company, pks)
+    _terminer_precedents(user, company, title)
     return 1
 
 
@@ -237,11 +251,12 @@ def _run_digest(periode_label, title, quotidien=False):
             summary = build_summary(company)
             # Le quotidien ne répète déjà que du nouveau (NT-48).
             servis = set() if quotidien else _deja_servis(company, title)
-            for user in recipients:
-                if user.pk in servis:
-                    continue
-                emitted += _envoyer(
-                    user, company, title, summary, periode_label, quotidien)
+            with en_nombre():
+                for user in recipients:
+                    if user.pk in servis:
+                        continue
+                    emitted += _envoyer(
+                        user, company, title, summary, periode_label, quotidien)
         except Exception:  # pragma: no cover - défensif par société
             logger.warning('digest: échec pour la société %s',
                            getattr(company, 'pk', None), exc_info=True)

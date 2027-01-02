@@ -20,6 +20,8 @@ vi.mock('../../api/ventesApi', () => ({
 const { getPretDevisCi } = vi.hoisted(() => ({ getPretDevisCi: vi.fn() }))
 vi.mock('../../api/stockApi', () => ({ default: { getPretDevisCi } }))
 
+import { ThemeProvider } from '../../design/ThemeProvider'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import DevisSection from './DevisSection'
 import { formDevisBase } from '../../test/fixtures/devisSectionForm'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
@@ -54,7 +56,7 @@ function rendre(formInitial = baseForm) {
                     numberingPreview={() => 'DEV-1'} canManageSensitive />
     )
   }
-  render(<MemoryRouter><Provider store={store}><Harnais /></Provider></MemoryRouter>)
+  render(<MemoryRouter><Provider store={store}><ThemeProvider><ConfirmProvider><Harnais /></ConfirmProvider></ThemeProvider></Provider></MemoryRouter>)
   return journal
 }
 
@@ -223,13 +225,28 @@ describe('CIQ106 — prestations C&I et bande prix/kWc', () => {
 })
 
 describe('AERR74 — variante de prix servie, jamais arrondie', () => {
-  it('17.50 affichée 17,5 ; enregistrer sans toucher renvoie 17.5, pas 18', async () => {
+  it('17.50 affichée 17,5, pas 18 ; rien à enregistrer tant que rien ne change', async () => {
     ventesApi.getVarianteConfig.mockResolvedValueOnce({ data: { variante_pct: '17.50' } })
     rendre()
     const champ = await screen.findByLabelText('% de variation par défaut des variantes')
     await waitFor(() => expect(champ).toHaveValue(17.5))
+    expect(within(champ.parentElement).queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+    fireEvent.change(champ, { target: { value: '18' } })
+    fireEvent.change(champ, { target: { value: '17.5' } })
+    expect(within(champ.parentElement).queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+  })
+
+  it('changée entre-temps par quelqu’un d’autre : demande laquelle garder', async () => {
+    ventesApi.setVarianteConfig.mockClear()
+    rendre()
+    const champ = await screen.findByLabelText('% de variation par défaut des variantes')
+    await waitFor(() => expect(champ).toHaveValue(20))
+    ventesApi.getVarianteConfig.mockResolvedValueOnce({ data: { variante_pct: '25.00' } })
+    fireEvent.change(champ, { target: { value: '12' } })
     fireEvent.click(within(champ.parentElement).getByRole('button', { name: 'Enregistrer' }))
-    await waitFor(() => expect(ventesApi.setVarianteConfig).toHaveBeenCalledWith('17.5'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ne pas enregistrer' }))
+    expect(ventesApi.setVarianteConfig).not.toHaveBeenCalled()
+    expect(champ).toHaveValue(12)
   })
 })
 
@@ -272,6 +289,7 @@ describe('TP-39 variante : le résultat reste près du bouton', () => {
     rendre()
     const champ = await screen.findByLabelText('% de variation par défaut des variantes')
     await waitFor(() => expect(champ).toHaveValue(20))
+    fireEvent.change(champ, { target: { value: '12' } })
     fireEvent.click(within(champ.parentElement).getByRole('button', { name: 'Enregistrer' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Enregistré')
   })

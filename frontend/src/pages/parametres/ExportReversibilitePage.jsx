@@ -143,7 +143,7 @@ export default function ExportReversibilitePage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-6">
+    <div className="pe-ecran mx-auto max-w-2xl space-y-4 p-6">
       <h1 className="text-xl font-semibold">Export de réversibilité</h1>
       <p className="text-sm text-muted-foreground">
         Exportez toutes les données de votre société (leads, clients, devis, factures,

@@ -43,7 +43,7 @@ from apps.taches.serializers.formes import charger_items
 from apps.taches.services.creation import creer_taches
 from apps.taches.services.gestes import (
     detacher_d_un_parent_supprime, enregistrer_geste, op_champ, op_creation, op_suppression_douce,
-    op_suppression_dure,
+    op_suppression_dure, quitter_une_activite_prise,
 )
 from apps.taches.services.planification import (
     CODE_DEJA_CLOSE, avertissements_du_jour, phrase_close, planifier, refus_close, verifier_version,
@@ -848,6 +848,7 @@ def restaurer_tache(user, pk):
         detacher_d_un_parent_supprime(morte)
         ops, supprimee_le = [], morte.deleted_at
         for t in groupe:
+            quitter_une_activite_prise(t)
             t.restore()
             ops.append(op_creation('tache', t))
         reposer_rappels(groupe, supprimee_le, FENETRE_SUPPRESSION_GROUPEE, collecte=ops)

@@ -31,6 +31,7 @@ class Command(BaseCommand):
         from apps.parametres.models import CompanyProfile
         from apps.stock.models import Categorie, Fournisseur, Produit
         from apps.crm.models import Client
+        from apps.roles.services import role_administrateur
         from apps.ventes.models import Devis, BonCommande, Facture
 
         nom = options['nom']
@@ -73,9 +74,10 @@ class Command(BaseCommand):
         if admin_username:
             try:
                 user = CustomUser.objects.get(username=admin_username)
-                user.role = CustomUser.ROLE_ADMIN
+                user.role_legacy = CustomUser.ROLE_ADMIN
+                user.role = role_administrateur(company)
                 user.company = company
-                user.save(update_fields=['role', 'company'])
+                user.save(update_fields=['role_legacy', 'role', 'company'])
                 self.stdout.write(
                     self.style.SUCCESS(
                         f'Promoted {admin_username} to admin.'

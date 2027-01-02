@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import ConfirmProvider from '../../providers/ConfirmProvider'
 
 /* PACT140 — Écran générique des enregistrements d'un objet personnalisé
    (XPLT16/NTEXT2/NTEXT3). Le point structurant prouvé ici : l'écran ne connaît
@@ -52,11 +53,11 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 function afficher(code = 'cles') {
   return render(
-    <MemoryRouter initialEntries={[`/objets/${code}`]}>
+    <ConfirmProvider><MemoryRouter initialEntries={[`/objets/${code}`]}>
       <Routes>
         <Route path="/objets/:code" element={<CustomObjectRecordsPage />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter></ConfirmProvider>,
   )
 }
 
@@ -121,6 +122,34 @@ describe('CustomObjectRecordsPage (PACT140)', () => {
       '/custom-fields/custom-objects/cles/records/21/',
       { data: { nom: 'Clé bureau 3', rendue: true } },
     ))
+  })
+
+  it('le bouton attend un changement ; un refus se lit sous son champ', async () => {
+    const user = userEvent.setup()
+    mockSchemas()
+    patch.mockRejectedValue({ response: { status: 400, data: { data: { nom: 'Le champ « Nom » est obligatoire.' } } } })
+    afficher()
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }))
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+    await user.clear(screen.getByLabelText('Nom *'))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByTestId('erreur-nom')).toHaveTextContent('est obligatoire')
+  })
+
+  it('à deux sur la même fiche : le champ de l’autre est gardé, le même champ est demandé', async () => {
+    const user = userEvent.setup()
+    mockSchemas()
+    patch.mockResolvedValue({ data: {} })
+    afficher()
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }))
+    await user.type(screen.getByLabelText('Nom *'), ' bis')
+    mockSchemas({ pages: [[{ id: 21, data: { nom: 'Clé du toit', rendue: false } }]] })
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByText(/Nom « Clé du toit »/)).toBeInTheDocument()
+    expect(patch).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Garder ma version' }))
+    await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.any(String),
+      { data: { nom: 'Clé bureau 2 bis', rendue: false } }))
   })
 
   it('affiche un état vide quand l\'objet n\'a encore aucun champ', async () => {

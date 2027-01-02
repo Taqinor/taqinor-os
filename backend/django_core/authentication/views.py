@@ -23,7 +23,7 @@ from .corps_requetes import (
     ID_COMPTE, REPONSE_400_COMPTE, SCHEMA_PATCH_HEGIRIEN, SCHEMA_PATCH_LANGUE, SwitchCompanyRequete,
     TwoFactorDisableRequete, TwoFactorEnableRequete, nom_requetable, role_demande,
 )
-from .journal_comptes import tracer
+from .journal_comptes import nom_de, tracer
 from .models import CustomUser, Company, UserSession
 from .serializers import (
     MeSerializer,
@@ -1202,7 +1202,7 @@ class UserViewSet(viewsets.ModelViewSet):
         target = serializer.instance
         old_role_id = target.role_id
         old_active = target.is_active
-        old_sup_id = target.supervisor_id
+        old_sup = target.supervisor
         self._garde_role_plus_large(serializer)
         instance = serializer.save()
         uname = instance.username
@@ -1212,13 +1212,13 @@ class UserViewSet(viewsets.ModelViewSet):
             prevenir_changement_de_role(instance, *roles)
         if instance.is_active != old_active:
             self._audit_user(
-                field=f'user:{uname}:actif', label='Compte actif',
+                field=f'user:{uname}:actif', label='Accès au compte',
                 old='actif' if old_active else 'désactivé',
                 new='actif' if instance.is_active else 'désactivé')
-        if instance.supervisor_id != old_sup_id:
+        if instance.supervisor_id != getattr(old_sup, 'pk', None):
             self._audit_user(
                 field=f'user:{uname}:superviseur', label='Superviseur',
-                old=old_sup_id, new=instance.supervisor_id)
+                old=nom_de(old_sup), new=nom_de(instance.supervisor))
 
     def perform_destroy(self, instance):
         uname = instance.username

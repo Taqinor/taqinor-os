@@ -420,6 +420,12 @@ class DemandeDePiece(s.Serializer):
     peut_annuler = s.BooleanField()
 
 
+class PieceAttendue(s.Serializer):
+    """DT-49 — une pièce que le chantier attend, et si elle est là."""
+    libelle = s.CharField()
+    presente = s.BooleanField()
+
+
 class CibleObligatoire(s.Serializer):
     """DT-35 — la fiche dont on veut les pièces : les deux sont exigés."""
     model = CibleModelField(help_text='Cible « app.modele ».')
@@ -460,17 +466,24 @@ PUBLIC_DEPOT_CORPS = S('DepotPublicCorps', {
 })
 PUBLIC_DEPOT_OK = S('DepotPublicReponse', {
     'detail': s.CharField(), 'document': s.IntegerField()})
+_DE_QUI = {
+    'societe': s.CharField(),
+    'telephone': s.CharField(allow_blank=True),
+    'envoye_par': s.CharField(allow_blank=True),
+    'expires_at': s.DateTimeField(allow_null=True),
+}
 PUBLIC_SIGNATURE = S('SignaturePublique', {
+    **_DE_QUI,
     'document_nom': s.CharField(),
     'document_id': s.IntegerField(),
     'signataire_nom': s.CharField(),
     'statut': s.CharField(),
-    'expires_at': s.DateTimeField(allow_null=True),
     'champs': s.ListField(child=s.DictField()),
     'apercu_url': s.CharField(),
     'apercu_mime': s.CharField(allow_blank=True),
 })
 PUBLIC_SIGNATAIRE = S('SignatairePublic', {
+    **_DE_QUI,
     'document_nom': s.CharField(),
     'document_id': s.IntegerField(),
     'apercu_url': s.CharField(),

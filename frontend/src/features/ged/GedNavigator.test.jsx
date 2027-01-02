@@ -97,7 +97,7 @@ vi.mock('../../ui/Toaster', () => ({
 import gedApi from '../../api/gedApi'
 import { toast } from '../../ui/Toaster'
 import GedNavigator from './GedNavigator'
-import { formatDate } from '../../lib/format'
+import { jourLong } from './dureeLien'
 // VX152 — GedNavigator rend désormais le moteur DataTable partagé, qui lit la
 // densité via useTheme : comme tout écran consommant DataTable, le test doit
 // fournir le ThemeProvider (cf. flotte/*Screen.test.jsx, RolesManagement.test.jsx).
@@ -179,7 +179,7 @@ describe('GedNavigator — écriture (U14)', () => {
     gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Documents clients', dossiers_modifiables: false }]))
     gedApi.getDossiers.mockResolvedValue(ok([{ id: 9, nom: 'Fassi', parent: null, path: '/9/' }]))
     renderGed()
-    await userEvent.click(await screen.findByRole('button', { name: 'Fassi' }))
+    await userEvent.click(await screen.findByRole('treeitem', { name: 'Fassi' }))
     expect(await screen.findByRole('button', { name: /^Téléverser$/ })).toBeInTheDocument()
     for (const geste of ['Dossier', 'Créer un dossier', 'Renommer', 'Déplacer']) {
       expect(screen.queryByRole('button', { name: geste })).not.toBeInTheDocument()
@@ -375,6 +375,49 @@ describe('GedNavigator — écriture (U14)', () => {
     expect(screen.getAllByText('doc-60.pdf').length).toBeGreaterThan(0)
     expect(gedApi.getDocuments).toHaveBeenCalledWith(
       expect.objectContaining({ folder: 5, page: 2 }))
+  })
+
+  it('VIT-2 — les premières lignes n’attendent pas la fin de la lecture', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    const docs = Array.from({ length: 60 }, (_, i) => ({ id: 100 + i, nom: `doc-${i + 1}.pdf`, updated_at: '2026-06-01T10:00:00Z' }))
+    let finir
+    gedApi.getDocuments.mockImplementation((params) => (
+      params.page > 1 ? new Promise((resolve) => { finir = () => resolve(paginer(docs)(params)) }) : paginer(docs)(params)))
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    expect((await screen.findAllByText('doc-1.pdf')).length).toBeGreaterThan(0)
+    expect(screen.getByText('Lecture de la suite…')).toBeInTheDocument()
+    expect(screen.queryByText(/50 documents/)).toBeNull() // un total partiel ne se dit pas
+    finir()
+    expect(await screen.findByText('60 documents')).toBeInTheDocument()
+  })
+
+  it('ACC-1 — l’arbre est un seul arrêt de Tab, et se parcourt aux flèches', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([
+      { id: 5, nom: 'Chantiers', cabinet: 1, parent: null, path: '/5/' },
+      { id: 6, nom: 'Toit Alaoui', cabinet: 1, parent: 5, path: '/5/6/' },
+      { id: 7, nom: 'Zone', cabinet: 1, parent: null, path: '/7/' },
+    ]))
+    renderGed()
+    const dossier = (name) => screen.getByRole('treeitem', { name })
+    const chantiers = await screen.findByRole('treeitem', { name: 'Chantiers' })
+    expect(screen.getAllByRole('treeitem').filter((d) => d.tabIndex === 0)).toEqual([chantiers])
+    chantiers.focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(chantiers).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{ArrowRight}')
+    expect(dossier('Toit Alaoui')).toHaveFocus()
+    expect(dossier('Toit Alaoui')).toHaveAttribute('aria-level', '2')
+    await userEvent.keyboard('{End}')
+    expect(dossier('Zone')).toHaveFocus()
+    await userEvent.keyboard('{ArrowUp}{ArrowLeft}')
+    expect(chantiers).toHaveFocus()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(screen.queryByRole('treeitem', { name: 'Toit Alaoui' })).toBeNull()
+    await userEvent.keyboard('{Enter}')
+    expect(chantiers).toHaveAttribute('aria-selected', 'true')
   })
 
   it('arbre de 56 dossiers sur deux pages', async () => {
@@ -636,11 +679,11 @@ describe('GedNavigator — écriture (U14)', () => {
     gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cabinet A' }]))
     gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Contrats', parent: null }]))
     renderGed()
-    await userEvent.click(await screen.findByRole('treeitem', { name: /Contrats/ }).then((n) => within(n).getByRole('button')))
+    await userEvent.click(await screen.findByRole('treeitem', { name: /Contrats/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Lien de dépôt' }))
     const fenetre = await screen.findByRole('dialog')
     const prevu = new Date(); prevu.setDate(prevu.getDate() + 30)
-    expect(within(fenetre).getByText(`jusqu'au ${formatDate(prevu, { long: true })}`)).toBeInTheDocument()
+    expect(within(fenetre).getByText(`jusqu'au ${jourLong(prevu)}`)).toBeInTheDocument()
     expect(gedApi.createDepotPublic).not.toHaveBeenCalled()
     await userEvent.click(within(fenetre).getByRole('button', { name: 'Créer et copier le lien' }))
     const adresse = `${window.location.origin}/ged/depot/dep-9`
@@ -662,7 +705,7 @@ describe('GedNavigator — écriture (U14)', () => {
       expires_at: '2099-02-01T12:00:00Z', is_accessible: true,
     }]))
     renderGed()
-    await userEvent.click(await screen.findByRole('button', { name: /Contrats/ }))
+    await userEvent.click(await screen.findByRole('treeitem', { name: /Contrats/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Partager contrat.pdf' }))
     const fenetre = await screen.findByRole('dialog')
     expect(await within(fenetre).findByText('Ouvert le 02/01/2027, 2 fois en tout · se termine le 01/02/2099')).toBeInTheDocument()
@@ -718,6 +761,21 @@ describe('GedNavigator — écriture (U14)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText("Vous n'avez pas le droit d'ouvrir ces documents")).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('MQ-1 — « Ajouter un document » depuis l’accueil : on choisit le dossier, puis le fichier part', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Contrats', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.uploadDocument.mockResolvedValue(ok({ id: 9 }))
+    renderGed()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un document' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.upload(dialog.querySelector('input[type="file"]'), new File(['x'], 'a.pdf', { type: 'application/pdf' }))
+    const envoyer = within(dialog).getByRole('button', { name: 'Téléverser' })
+    expect(envoyer).toBeDisabled()
+    await userEvent.selectOptions(within(dialog).getByLabelText('Dossier'), 'Contrats')
+    await userEvent.click(envoyer)
+    await waitFor(() => expect(gedApi.uploadDocument).toHaveBeenCalledWith(expect.objectContaining({ folder: 5 })))
   })
 
   it('DT-21 — « Réessayer » relit aussi les armoires : un clic suffit', async () => {

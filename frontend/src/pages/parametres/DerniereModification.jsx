@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import parametresApi from '../../api/parametresApi'
 import { useHasPermission, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
-import { dateHeureMaroc } from '../../lib/format'
+import { jourParle } from './jourParle'
 
 export default function DerniereModification({ onglet }) {
   const droit = useHasPermission('journal_activite_voir')
@@ -31,9 +31,9 @@ export default function DerniereModification({ onglet }) {
     <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
       <span>
         Dernière modification : {derniere.qui ? `${derniere.qui}, ` : ''}
-        {dateHeureMaroc(derniere.timestamp)}
+        {jourParle(derniere.timestamp)}
       </span>
-      <Link to={`/parametres/journal?onglet=${onglet}`} className="text-primary underline">
+      <Link to={`/parametres/journal?onglet=${onglet}`} className="pe-lien-tactile text-primary underline">
         Voir l&apos;historique
       </Link>
     </p>

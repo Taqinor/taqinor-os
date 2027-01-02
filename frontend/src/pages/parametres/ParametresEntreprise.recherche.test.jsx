@@ -3,39 +3,10 @@ import {
 } from '../../test/parametresEntrepriseHarness'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { fireEvent, screen, cleanup, waitFor } from '@testing-library/react'
-import { SETTINGS_SEARCH_INDEX, TOUS_LES_ONGLETS, searchSettings } from './peConstants'
 
 /* TP-18 — la recherche des réglages couvre toutes les sections, avec les mots
-   de l'équipe, et pose le curseur sur le champ trouvé. */
-
-const trouves = (mot) => searchSettings(mot).map(r => r.tab)
-
-describe('TP-18 — mots de la recherche des réglages', () => {
-  it.each(TOUS_LES_ONGLETS.map(t => t.key))('la section « %s » a au moins un mot', (cle) => {
-    const entree = SETTINGS_SEARCH_INDEX.find(e => e.tab === cle)
-    expect(entree?.terms?.length ?? 0).toBeGreaterThan(0)
-  })
-
-  it.each([
-    ['cadence', 'referentiels'], ['mot de passe', 'securite_compte'],
-    ['2FA', 'securite_compte'], ['notification', 'notifications'],
-    ['référentiel', 'referentiels'], ['application', 'applications'],
-    ["heure d'appel", 'leads'], ['jours fériés', 'notifications'],
-    // accents et apostrophe typographique indifférents
-    ['referentiel', 'referentiels'], ['heure d’appel', 'leads'],
-    ['double authentification', 'securite_compte'],
-  ])('« %s » trouve %s', (mot, cle) => {
-    expect(trouves(mot)).toContain(cle)
-  })
-
-  it('« relance » donne les deux réponses : cadences commerciales et impayés', () => {
-    expect(trouves('relance').sort()).toEqual(['messages', 'referentiels'])
-  })
-
-  it('un mot se cherche depuis son début : « ICE » ne trouve pas « services »', () => {
-    expect(trouves('ICE')).toEqual(['societe'])
-  })
-})
+   de l'équipe, et pose le curseur sur le champ trouvé. Les mots eux-mêmes sont
+   éprouvés dans `rechercheReglages.test.js`. */
 
 describe('TP-18 — choisir un résultat', () => {
   beforeEach(() => definirProfil({ id: 1, nom: 'Démo', updated_at: '2026-10-08T10:00:00Z' }))

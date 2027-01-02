@@ -2,16 +2,21 @@
 // Restylées sur le système de design (@/ui — Groupe G) tout en conservant
 // EXACTEMENT le même rendu fonctionnel, les mêmes libellés et le même
 // comportement (J48). Aucun réglage, aucun appel API n'est ajouté ni retiré.
-import { useEffect, useRef, useState } from 'react'
+import { Children, cloneElement, isValidElement, useContext, useEffect, useId, useRef, useState } from 'react'
 import { Trash2, Pencil, Plus, X, ImageOff, UploadCloud } from 'lucide-react'
 import {
   Card, CardContent, Label, Input, Button, IconButton, Spinner, EmptyState,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
+import { ancre } from './ancres'
+import { LIMITES } from './limites'
 import { ACCEPTED, MAX_MB, mediaUrl } from './peConstants'
 import { useConfirmDialog } from '../../ui/confirm'
 import { PhraseLectureSeule } from './SectionEnregistrement'
+import { ErreursChamps, ValeursAvant, erreursDeReponse } from './valeursAvant'
+import { useEcritureSure } from './ecrituresConcurrentes'
+import { frenchError } from '../../lib/frenchError'
 
 // ── SVG helper ────────────────────────────────────────────────────────────────
 // Conservé : les icônes de titre de section sont passées en tracés SVG bruts
@@ -53,7 +58,7 @@ export function SelectTypeChamp({ value, onValueChange }) {
   return (
     <div className="w-[120px]">
       <Select value={value} onValueChange={onValueChange}>
-        <SelectTrigger><SelectValue /></SelectTrigger>
+        <SelectTrigger aria-label="Type du champ"><SelectValue /></SelectTrigger>
         <SelectContent>
           <SelectItem value="text">Texte</SelectItem>
           <SelectItem value="number">Nombre</SelectItem>
@@ -77,7 +82,7 @@ export function SectionTitle({ icon, label }) {
           <Ic size={15} color="currentColor" sw={1.8}>{icon}</Ic>
         </span>
       )}
-      <span className="text-sm font-semibold tracking-tight text-foreground">{label}</span>
+      <h3 {...ancre(label)} className="rounded-sm text-sm font-semibold tracking-tight text-foreground focus:outline-2 focus:outline-offset-4 focus:outline-ring">{label}</h3>
     </div>
   )
 }
@@ -97,13 +102,55 @@ export function ChargementErreur({ loading, error }) {
   )
 }
 
+// Sous un champ changé et pas encore enregistré : ce qu'il valait.
+function ModifieAvant({ champ }) {
+  const avant = useContext(ValeursAvant)?.[champ]
+  if (!champ || avant === undefined) return null
+  return (
+    <p data-testid={`modifie-${champ}`} className="truncate text-[11px] font-medium text-foreground">
+      Modifié{avant !== null && `, avant : ${avant}`}
+    </p>
+  )
+}
+
+/** Le refus du serveur pour `champ`, sous son contrôle. */
+export function ErreurChamp({ champ, id }) {
+  const phrase = useContext(ErreursChamps)?.[champ]
+  if (!phrase) return null
+  return <p id={id} role="alert" data-testid={`erreur-${champ}`} className="text-xs text-destructive">{phrase}</p>
+}
+
 // TP-26 — `aide` : l'explication SOUS le champ, pour garder un libellé court.
-export function Field({ label, required, htmlFor, aide, children }) {
+// `champ` : le nom du réglage côté serveur ; à défaut, le `name` du contrôle.
+// La limite du réglage, s'il en a une, se lit sous le champ avant tout refus.
+export function Field({ label, required, htmlFor, aide, champ, limite, children }) {
+  const erreurs = useContext(ErreursChamps)
+  const idBase = useId()
+  const idErreur = `${idBase}-erreur`
+  const idAide = `${idBase}-aide`
+  const nom = champ ?? Children.toArray(children).find(c => c?.props?.name)?.props.name
+  const refuse = Boolean(nom && erreurs?.[nom])
+  const phrase = [limite ?? LIMITES[nom], aide].filter(Boolean).join(' ')
+  const enfants = Children.toArray(children)
+  const seul = enfants.find((c, _, tous) => isValidElement(c) && typeof c.type !== 'string'
+    && (tous.length === 1 || (nom && c.props.name === nom))) ?? null
+  // Le contrôle a toujours un nom, et dit sa limite et son refus à un lecteur d'écran.
+  const id = htmlFor ?? seul?.props.id ?? (seul ? idBase : undefined)
+  const decrit = [refuse && idErreur, phrase && idAide, seul?.props['aria-describedby']].filter(Boolean).join(' ')
+  const relie = seul ? enfants.map(c => c !== seul ? c : cloneElement(seul, {
+    id: seul.props.id ?? id,
+    ...(!label && !seul.props['aria-label'] && seul.props.placeholder
+      && { 'aria-label': seul.props.placeholder }),
+    ...(refuse && { 'aria-invalid': true }),
+    ...(decrit && { 'aria-describedby': decrit }),
+  })) : children
   return (
     <div className="flex flex-col gap-1.5">
-      {label && <Label htmlFor={htmlFor} required={required}>{label}</Label>}
-      {children}
-      {aide && <p className="text-[11px] text-muted-foreground">{aide}</p>}
+      {label && <Label htmlFor={id} required={required}>{label}</Label>}
+      {relie}
+      {refuse && <ErreurChamp champ={nom} id={idErreur} />}
+      <ModifieAvant champ={nom} />
+      {phrase && <p id={idAide} className="text-[11px] text-muted-foreground">{phrase}</p>}
     </div>
   )
 }
@@ -136,7 +183,7 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
   const handleDrop = (e) => { e.preventDefault(); setDrag(false); handleFile(e.dataTransfer.files[0]) }
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="pe-depot flex flex-col gap-2.5">
       <p className="text-xs font-medium text-foreground">{label}</p>
 
       {/* ── Aperçu de l'image courante ── */}
@@ -160,7 +207,7 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
           {/* Bouton supprimer */}
           <button
             type="button" onClick={() => { setImgErr(false); onDelete() }} disabled={uploading}
-            title="Supprimer"
+            title="Supprimer" aria-label={`Supprimer : ${label}`}
             className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full border-2 border-card bg-destructive text-destructive-foreground shadow-ui-sm disabled:opacity-60"
           >
             <X className="size-3" aria-hidden="true" />
@@ -168,8 +215,9 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
         </div>
       )}
 
-      {/* ── Dropzone ── */}
+      {/* ── Dropzone ── (le champ fichier, juste après, tient le clavier) */}
       <div
+        data-depot=""
         onClick={() => !uploading && inputRef.current?.click()}
         onDragOver={e => { e.preventDefault(); setDrag(true) }}
         onDragLeave={() => setDrag(false)}
@@ -196,7 +244,8 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
         )}
       </div>
 
-      <input ref={inputRef} type="file" accept={ACCEPTED.join(',')} className="sr-only"
+      <input ref={inputRef} type="file" accept={ACCEPTED.join(',')} aria-label={`Choisir un fichier : ${label}`}
+        className="sr-only"
         onChange={e => handleFile(e.target.files[0])}/>
       {err && <p className="text-[11.5px] text-destructive">{err}</p>}
     </div>
@@ -207,7 +256,7 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
 // Liste éditable inline. Mêmes callbacks onCreate/onUpdate/onDelete, même
 // confirmation de suppression (dialogue maison, APAR41).
 export function ReferentielBlock({
-  title, icon, items, onCreate, onUpdate, onDelete, peutModifier = true, peutSupprimer = true,
+  title, icon, items, onRead, onCreate, onUpdate, onDelete, peutModifier = true, peutSupprimer = true,
 }) {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
   const { confirmDelete: confirmerSuppression } = useConfirmDialog()
@@ -215,32 +264,50 @@ export function ReferentielBlock({
   const [creating, setCreating]     = useState(false)
   const [editId, setEditId]         = useState(null)
   const [editName, setEditName]     = useState('')
+  const [editLu, setEditLu]         = useState(null)
   const [busy, setBusy]             = useState(false)
+  const [refus, setRefus]           = useState({})
+  const ecritureSure = useEcritureSure()
   const inputRef = useRef(null)
   const editRef  = useRef(null)
 
   useEffect(() => { if (creating) inputRef.current?.focus() }, [creating])
   useEffect(() => { if (editId !== null) editRef.current?.focus() }, [editId])
 
+  // Le refus du serveur se lit sous le champ qu'il concerne.
+  const refuser = (cible, e, repli) => setRefus({
+    [`nom-${cible}`]: erreursDeReponse(e).nom ?? frenchError(e?.response ? e : { response: { data: e } }, repli),
+  })
+
   const doCreate = async () => {
     const nom = newName.trim(); if (!nom) return
     setBusy(true)
-    try { await onCreate(nom); setNewName(''); setCreating(false) } catch (e) { console.warn('Erreur déjà affichée par le parent', e) } finally { setBusy(false) } // l'appelant toast déjà l'erreur
+    try { await onCreate(nom); setNewName(''); setCreating(false); setRefus({}) }
+    catch (e) { refuser('nouveau', e, 'Ajout impossible.') } finally { setBusy(false) }
   }
 
   const doUpdate = async () => {
     const nom = editName.trim(); if (!nom) return
     setBusy(true)
-    try { await onUpdate(editId, nom); setEditId(null) } catch (e) { console.warn('Erreur déjà affichée par le parent', e) } finally { setBusy(false) } // l'appelant toast déjà l'erreur
+    try {
+      const changes = await ecritureSure({
+        lire: async () => onRead && (await onRead()).find(x => x.id === editId),
+        lu: editLu, saisi: { nom }, noms: { nom: 'Nom' },
+      })
+      if (changes?.nom) await onUpdate(editId, nom)
+      setEditId(null)
+      setRefus({})
+    } catch (e) { refuser(editId, e, 'Renommage impossible.') } finally { setBusy(false) }
   }
 
   const doDelete = async (id) => {
     if (!(await confirmerSuppression({ title: 'Supprimer ?' }))) return
-    await onDelete(id)
+    try { await onDelete(id) } catch (e) { refuser(id, e, 'Suppression impossible.') }
   }
 
   return (
-    <Card>
+    <ErreursChamps.Provider value={refus}>
+    <Card role="group" aria-label={title}>
       <CardContent className="pt-4 sm:pt-5">
         <SectionTitle label={title} icon={icon}/>
 
@@ -253,20 +320,24 @@ export function ReferentielBlock({
             />
           )}
           {items.map(item => (
-            <div key={item.id} className="flex items-center gap-1.5">
+            <div key={item.id} role="group" aria-label={item.nom}>
+            <div className="flex items-center gap-1.5">
               {editId === item.id ? (
                 <>
                   <Input
                     ref={editRef}
                     className="h-8 flex-1 text-sm"
                     value={editName}
-                    onChange={e => setEditName(e.target.value)}
+                    aria-label={`Nouveau nom de « ${item.nom} »`}
+                    onChange={e => { setEditName(e.target.value); setRefus({}) }}
                     onKeyDown={e => { if (e.key === 'Enter') doUpdate(); if (e.key === 'Escape') setEditId(null) }}
                   />
-                  <Button type="button" size="sm" disabled={busy || !editName.trim()} onClick={doUpdate}>
-                    {busy ? '…' : 'OK'}
-                  </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setEditId(null)}>
+                  {editName.trim() !== item.nom && (
+                    <Button type="button" size="sm" disabled={busy || !editName.trim()} onClick={doUpdate}>
+                      {busy ? '…' : 'Enregistrer'}
+                    </Button>
+                  )}
+                  <Button type="button" size="sm" variant="outline" aria-label="Annuler" onClick={() => setEditId(null)}>
                     <X className="size-3.5" aria-hidden="true" />
                   </Button>
                 </>
@@ -274,7 +345,7 @@ export function ReferentielBlock({
                 <>
                   <span className="flex-1 py-1.5 text-sm text-foreground">{item.nom}</span>
                   {peutModifier && <IconButton size="sm" variant="ghost" label="Renommer"
-                    onClick={() => { setEditId(item.id); setEditName(item.nom) }}>
+                    onClick={() => { setEditId(item.id); setEditName(item.nom); setEditLu({ nom: item.nom }); setRefus({}) }}>
                     <Pencil className="size-3.5" aria-hidden="true" />
                   </IconButton>}
                   {peutSupprimer && <IconButton size="sm" variant="ghost" label="Supprimer"
@@ -285,8 +356,11 @@ export function ReferentielBlock({
                 </>
               )}
             </div>
+            <ErreurChamp champ={`nom-${item.id}`} />
+            </div>
           ))}
         </div>
+        <ErreurChamp champ="nom-nouveau" />
 
         {creating ? (
           <div className="flex gap-1.5">
@@ -294,14 +368,14 @@ export function ReferentielBlock({
               ref={inputRef}
               className="h-9 flex-1 text-sm"
               value={newName}
-              onChange={e => setNewName(e.target.value)}
+              onChange={e => { setNewName(e.target.value); setRefus({}) }}
               onKeyDown={e => { if (e.key === 'Enter') doCreate(); if (e.key === 'Escape') { setCreating(false); setNewName('') } }}
               placeholder="Nouveau nom…"
             />
             <Button type="button" size="sm" disabled={busy || !newName.trim()} onClick={doCreate}>
               {busy ? '…' : 'Ajouter'}
             </Button>
-            <Button type="button" size="sm" variant="outline"
+            <Button type="button" size="sm" variant="outline" aria-label="Annuler"
               onClick={() => { setCreating(false); setNewName('') }}>
               <X className="size-3.5" aria-hidden="true" />
             </Button>
@@ -313,5 +387,6 @@ export function ReferentielBlock({
         )}
       </CardContent>
     </Card>
+    </ErreursChamps.Provider>
   )
 }

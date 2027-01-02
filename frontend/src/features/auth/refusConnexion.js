@@ -7,6 +7,7 @@ const COUPURE = {
 }
 const INCORRECT = {
   titre: 'Identifiant ou mot de passe incorrect.',
+  saisie: true, // ce que la personne a tapé est en cause : le champ le dit et reprend le curseur
   suite: 'Vérifiez les deux. Si vous avez essayé beaucoup de fois, attendez '
     + '15 minutes ou choisissez un nouveau mot de passe.',
 }
@@ -19,6 +20,7 @@ export function refusDeConnexion(err, { codeEnvoye = false } = {}) {
     if (!codeEnvoye) return null // on demande le code, ce n'est pas un refus
     return {
       titre: corps.code === 'otp_deja_utilise' ? corps.detail : 'Ce code ne marche pas.',
+      saisie: true,
       suite: 'Tapez le code affiché maintenant par votre application, ou un code de secours.',
     }
   }
@@ -38,9 +40,10 @@ export function refusDeConnexion(err, { codeEnvoye = false } = {}) {
   }
 }
 
-/** L'attente que le serveur demande sur un 429 (en-tête `Retry-After`). */
-export function attenteDemandee(err, sinon = 3600) {
-  return dureeEnMots(Number(err?.response?.headers?.['retry-after']) || sinon)
+/** L'attente que le serveur demande sur un 429 (en-tête `Retry-After`). Sans cet
+    en-tête, le refus vient de la porte d'entrée (nginx), qui rouvre dans la minute. */
+export function attenteDemandee(err) {
+  return dureeEnMots(Number(err?.response?.headers?.['retry-after']) || 60)
 }
 
 /** TR-15 — le refus d'une demande de lien ou de son ouverture. */

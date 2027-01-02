@@ -41,7 +41,7 @@ export default function OnboardingSection() {
       done: isCompanyProfileComplete(profile),
       title: "Complétez le profil de l'entreprise",
       desc: "Nom, adresse et contact — utilisés en en-tête de vos devis et factures.",
-      to: '/parametres',
+      to: '/parametres?onglet=societe',
       cta: 'Ouvrir Société & identité',
     },
     {

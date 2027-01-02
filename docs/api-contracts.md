@@ -191,7 +191,7 @@
 - frontend/src/api/gedApi.js :: comparerVersions -> /api/django/ged/documents/<>/comparer
     detail:texte, diff_texte:liste, message:texte, metadonnees:inconnu, texte_disponible:booleen
 - frontend/src/api/gedApi.js :: deposerLotScansSepare -> /api/django/ged/documents/deposer-lot-scans-separe
-    barcode_lib_disponible:inconnu, detail:texte, documents:inconnu, files:texte, folder:texte
+    barcode_lib_disponible:inconnu, detail:texte, documents:inconnu, files:texte
 - frontend/src/api/gedApi.js :: docqa -> /api/django/ged/documents/docqa
     enabled:inconnu, results:inconnu
 - frontend/src/api/gedApi.js :: dossierPreuveArchivage -> /api/django/ged/archivages-legaux/<>/dossier-preuve
@@ -215,7 +215,7 @@
 - frontend/src/api/gedApi.js :: getVersionPages -> /api/django/ged/versions/<>/pages
     detail:inconnu, pages:inconnu
 - frontend/src/api/gedApi.js :: importerEnMasse -> /api/django/ged/documents/import-masse
-    crees:inconnu, csv:texte, detail:texte, documents:inconnu, erreurs:inconnu, folder:texte
+    crees:inconnu, csv:texte, detail:texte, documents:inconnu, erreurs:inconnu
 - frontend/src/api/gedApi.js :: leverLegalHold -> /api/django/ged/legal-holds/<>/lever
     detail:texte, leves:inconnu
 - frontend/src/api/gedApi.js :: ocrPiece -> /api/django/ged/documents/<>/ocr-piece
@@ -227,7 +227,7 @@
 - frontend/src/api/gedApi.js :: rechercherPieces -> /api/django/ged/pieces/recherche
     pieces:inconnu, total:inconnu
 - frontend/src/api/gedApi.js :: scanLot -> /api/django/ged/documents/scan-lot
-    detail:texte, documents:inconnu, erreurs:inconnu, files:texte, folder:texte
+    detail:texte, documents:inconnu, erreurs:inconnu, files:texte
 - frontend/src/api/gedApi.js :: semanticSearch -> /api/django/ged/documents/semantique
     mode:texte, results:inconnu
 - frontend/src/api/gedApi.js :: toggleFavoriDocument -> /api/django/ged/documents/<>/favori
@@ -460,6 +460,8 @@
     detail:texte, roles:liste, types:inconnu
 - frontend/src/api/notificationsApi.js :: reporter -> /api/django/notifications/notifications/<>/reporter
     retour:inconnu
+- frontend/src/api/notificationsApi.js :: suivi -> /api/django/notifications/suivi
+    lignes:liste, suite:booleen
 - frontend/src/api/notificationsApi.js :: unreadCount -> /api/django/notifications/notifications/unread-count
     a_faire:inconnu, actions:inconnu, infos:nombre, non_vues:nombre, unread:inconnu
 - frontend/src/api/offlinesyncApi.js :: resoudreConflit -> /api/django/offlinesync/operations/<>/resoudre
@@ -490,6 +492,8 @@
     alertes_ouvertes:nombre, points:inconnu, provider_configure:inconnu, window_days:inconnu
 - frontend/src/api/portailApi.js :: demander -> /api/django/portail/mes-contrats-maintenance/<>/demander
     detail:texte, type_demande:texte
+- frontend/src/api/portailApi.js :: demanderNouveauLien -> /api/django/public/portail/dossier/<>/nouveau-lien
+    detail:texte
 - frontend/src/api/portailApi.js :: fil -> /api/django/portail/mes-demandes-sav/<>/fil
     detail:texte, results:inconnu
 - frontend/src/api/portailApi.js :: get -> /api/django/portail/ma-preference
@@ -498,8 +502,6 @@
     detail:texte, lien:inconnu, token_acces:inconnu
 - frontend/src/api/portailApi.js :: payer -> /api/django/portail/mes-factures/<>/payer
     detail:texte, montant:texte, paiement_en_ligne_actif:booleen, paiement_id:inconnu, reference:inconnu, statut:inconnu, virement:inconnu
-- frontend/src/api/portailApi.js :: provisionnerAcces -> /api/django/portail/comptes-portail/<>/provisionner-acces
-    actif:inconnu, adresse:inconnu, cree:inconnu, detail:inconnu, email:inconnu, email_envoye:inconnu, username:inconnu, utilisateur_id:inconnu
 - frontend/src/api/portailApi.js :: recherche -> /api/django/portail/client/recherche
     groups:inconnu, query:inconnu
 - frontend/src/api/portailApi.js :: releves -> /api/django/portail/mes-chantiers/<>/releves
@@ -1241,7 +1243,7 @@
 - frontend/src/api/gedApi.js :: getRoutagesDocumentaires -> /api/django/ged/routages-documentaires  [RoutageDocumentaireSerializer]
     champs: actif, cabinet_cible, cabinet_cible_nom, created_at, created_by, dossier_cible, id, source, tags_defaut, updated_at
 - frontend/src/api/gedApi.js :: getSignatairesDemande -> /api/django/ged/signataires-demande  [SignataireDemandeSerializer]
-    champs: adresse_ip, consentement_explicite, created_at, date_action, demande, derniere_relance_le, email, hash_contenu, id, lien_signature, motif_refus, nb_relances, nom, notifie_le, ordre, role, role_auth_extra, role_couleur, role_signataire, role_signataire_nom, signature_texte, signature_tracee, statut, telephone, updated_at, user_agent
+    champs: adresse_ip, consentement_explicite, created_at, date_action, demande, derniere_relance_le, email, email_envoye, hash_contenu, id, lien_signature, motif_refus, nb_relances, nom, notifie_le, ordre, role, role_auth_extra, role_couleur, role_signataire, role_signataire_nom, signature_texte, signature_tracee, statut, telephone, updated_at, user_agent
 - frontend/src/api/gedApi.js :: getTagAssignments -> /api/django/ged/tag-assignments  [DocumentTagAssignmentSerializer]
     champs: created_at, created_by, document, document_nom, id, tag, tag_nom
 - frontend/src/api/gedApi.js :: getTags -> /api/django/ged/tags  [DocumentTagSerializer]
@@ -1623,7 +1625,7 @@
 - frontend/src/api/monitoringApi.js :: getWarranties -> /api/django/monitoring/warranties  [ProductionWarrantySerializer]
     champs: compensation_mad_per_kwh, date_creation, date_modification, degradation_pct_per_year, guaranteed_year1_kwh, id, installation, installation_reference, note, start_year, tolerance_pct
 - frontend/src/api/notificationsApi.js :: createAnnonce -> /api/django/notifications/annonces  [AnnonceSerializer]
-    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
+    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_noms, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
     cible_type ∈ {departement, personnes, role, tous}
 - frontend/src/api/notificationsApi.js :: createHoliday -> /api/django/notifications/holidays  [HolidaySerializer]
     champs: created_at, date, id, nom, recurrent_annuel
@@ -1634,7 +1636,7 @@
     categorie ∈ {marketing, utility}
     statut_approbation ∈ {approuve, brouillon, rejete, soumis}
 - frontend/src/api/notificationsApi.js :: deleteAnnonce -> /api/django/notifications/annonces/<>  [AnnonceSerializer]
-    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
+    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_noms, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
     cible_type ∈ {departement, personnes, role, tous}
 - frontend/src/api/notificationsApi.js :: deleteHoliday -> /api/django/notifications/holidays/<>  [HolidaySerializer]
     champs: created_at, date, id, nom, recurrent_annuel
@@ -1648,7 +1650,7 @@
     categorie ∈ {marketing, utility}
     statut_approbation ∈ {approuve, brouillon, rejete, soumis}
 - frontend/src/api/notificationsApi.js :: getAnnonces -> /api/django/notifications/annonces  [AnnonceSerializer]
-    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
+    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_noms, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
     cible_type ∈ {departement, personnes, role, tous}
 - frontend/src/api/notificationsApi.js :: getHolidays -> /api/django/notifications/holidays  [HolidaySerializer]
     champs: created_at, date, id, nom, recurrent_annuel
@@ -2136,3 +2138,5 @@
 - frontend/src/features/stock/api/rfaApi.js :: listAccords -> /api/django/stock/accords-rfa-fournisseur  [AccordRFAFournisseurSerializer]
     champs: avoir_deja_genere, avoir_genere, avoir_id, avoir_reference, created_at, fournisseur, fournisseur_nom, id, montant_fixe, note, periode_debut, periode_fin, seuil_ca_achat, statut, taux_pct
     statut ∈ {actif, clos}
+- frontend/src/pages/parametres/EquipeSection.jsx :: lister -> /api/django/roles/equipes  [EquipeOrgSerializer]
+    champs: actif, chef, chef_nom, date_creation, departement, departement_nom, id, membres, nb_membres, nom

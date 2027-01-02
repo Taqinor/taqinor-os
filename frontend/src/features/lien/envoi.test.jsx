@@ -42,7 +42,7 @@ describe('brouillon des gestes du client', () => {
     expect(screen.getByLabelText('Montant viré (MAD)')).toHaveValue('900')
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     fireEvent.click(screen.getByRole('button', { name: /effectué le virement/ }))
-    expect(screen.getByLabelText('Montant viré (MAD)')).toHaveValue('1200.00')
+    expect(screen.getByLabelText('Montant viré (MAD)')).toHaveValue('1200,00')
   })
 
   it('devis : la raison et les mots reviennent, sauf si la réponse est déjà donnée', () => {

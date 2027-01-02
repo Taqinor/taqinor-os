@@ -271,3 +271,42 @@ et les mots « عرض السعر » (devis), « التركيب » (la pose, et l
 | Aucun document pour le moment. | <span dir="rtl">لا توجد وثائق حاليًا.</span> | |
 | Vos garanties | <span dir="rtl">ضماناتكم</span> | |
 | Reçu de paiement, avance | <span dir="rtl">وصل أداء، تسبيق</span> | |
+| Copier | <span dir="rtl">نسخ</span> | |
+| Copié | <span dir="rtl">تم النسخ</span> | |
+| Copie impossible | <span dir="rtl">تعذر النسخ</span> | |
+| Demander votre visite gratuite | <span dir="rtl">طلب زيارتكم المجانية</span> | |
+| La signature se fait sur le devis final, après une visite technique gratuite. | <span dir="rtl">يتم التوقيع على عرض السعر النهائي، بعد زيارة تقنية مجانية.</span> | |
+| Visite technique demandée : nous vous contactons pour fixer le jour. | <span dir="rtl">تم طلب الزيارة التقنية: سنتصل بكم لتحديد اليوم.</span> | |
+| Visite technique faite : votre devis final est en préparation. | <span dir="rtl">تمت الزيارة التقنية: عرض السعر النهائي قيد الإعداد.</span> | |
+| Visite technique prévue le 04/01/2027 à 10:00. | <span dir="rtl">الزيارة التقنية مقررة يوم 04/01/2027 على الساعة 10:00.</span> | |
+| Avant la signature de votre devis DEV-…. | <span dir="rtl">قبل توقيع عرض السعر DEV-….</span> | |
+| À régler | <span dir="rtl">للأداء</span> | |
+| Votre lien reste valable. | <span dir="rtl">رابطكم ما زال صالحًا.</span> | |
+| Votre installation | <span dir="rtl">تركيبكم</span> | |
+| Suivre votre chantier | <span dir="rtl">تتبع ورشتكم</span> | |
+| Suivre ou signaler une panne | <span dir="rtl">تتبع التركيب أو الإبلاغ عن عطل</span> | |
+
+## Page d'invitation : déjà visible des clients, jamais relue
+
+Elle existait sur `main` avant la règle D-PP-28 : son bouton « AR » est affiché. À relire **en premier**. Corrections à reporter dans
+`frontend/src/features/portail/langue.js`. Elle tutoie, les autres pages vouvoient (أنتم) : à accorder.
+
+| Français | Arabe | Correction |
+|---|---|---|
+| Rejoindre l’espace client | <span dir="rtl">الانضمام إلى فضاء الزبون</span> | |
+| Ce lien d’invitation est incomplet. Ouvrez-le depuis l’e-mail reçu. | <span dir="rtl">رابط الدعوة غير كامل. افتحه من البريد الإلكتروني الذي توصلت به.</span> | |
+| Vérification de votre invitation… | <span dir="rtl">جارٍ التحقق من دعوتك…</span> | |
+| Ce lien d’invitation n’est plus valable : il a expiré, a déjà servi ou a été retiré. | <span dir="rtl">رابط الدعوة لم يعد صالحًا: انتهت مدته أو سبق استعماله أو تم سحبه.</span> | |
+| Demandez une nouvelle invitation à la personne qui vous a invité. | <span dir="rtl">اطلب دعوة جديدة من الشخص الذي دعاك.</span> | |
+| Vous avez déjà créé votre compte ? Connectez-vous. | <span dir="rtl">هل سبق أن أنشأت حسابك؟ سجّل الدخول.</span> | |
+| La vérification n’a pas abouti. Votre connexion est peut-être coupée. | <span dir="rtl">تعذر التحقق. ربما انقطع الاتصال بالإنترنت.</span> | |
+| Réessayer | <span dir="rtl">إعادة المحاولة</span> | |
+| Choisissez le mot de passe de votre compte. | <span dir="rtl">اختر كلمة المرور لحسابك.</span> | |
+| Mot de passe | <span dir="rtl">كلمة المرور</span> | |
+| Confirmez le mot de passe | <span dir="rtl">تأكيد كلمة المرور</span> | |
+| Les deux mots de passe ne correspondent pas. | <span dir="rtl">كلمتا المرور غير متطابقتين.</span> | |
+| Créer mon compte | <span dir="rtl">إنشاء حسابي</span> | |
+| Compte créé — vous pouvez maintenant vous connecter. | <span dir="rtl">تم إنشاء الحساب. يمكنك الآن تسجيل الدخول.</span> | |
+| L’invitation n’a pas pu être acceptée. | <span dir="rtl">تعذر قبول الدعوة.</span> | |
+| Se connecter | <span dir="rtl">تسجيل الدخول</span> | |
+| Votre identifiant : | <span dir="rtl">اسم المستخدم الخاص بك:</span> | |

@@ -78,12 +78,13 @@ export const MODE_LABELS = { residentiel: 'Résidentiel', agricole: 'Agricole', 
 // L'ORDRE de cette liste = l'ordre des sections dans la sidebar. D-PP-37 : la
 // liste reste visible à gauche et aucune famille fourre-tout (pas d'« Avancé »).
 export const SETTINGS_GROUPS = [
-  { key: 'general',        label: 'Général' },
-  { key: 'ventes',         label: 'Ventes & Devis' },
-  { key: 'terrain',        label: 'Terrain & Stock' },
-  { key: 'equipe',         label: 'Équipe & Sécurité' },
-  { key: 'automatisation', label: 'Automatisation' },
-  { key: 'connexions',     label: 'Données & connexions' },
+  { key: 'societe',   label: 'Société' },
+  { key: 'devis',     label: 'Devis et prix' },
+  { key: 'clients',   label: 'Clients et relances' },
+  { key: 'chantiers', label: 'Chantiers et stock' },
+  { key: 'messages',  label: 'Messages aux clients' },
+  { key: 'equipe',    label: 'Équipe et droits' },
+  { key: 'connexions', label: 'Applications et connexions' },
 ]
 
 // ── Onglets de la page Paramètres (D1) ─────────────────────────────────────────
@@ -91,30 +92,30 @@ export const SETTINGS_GROUPS = [
 // clés (`key`) sont INCHANGÉES (VX35 : aucune renommée) ; seul le champ `group`
 // est ajouté pour ranger chaque onglet dans une famille de `SETTINGS_GROUPS`.
 export const TABS = [
-  { key: 'onboarding', label: 'Prise en main',            group: 'general' },
-  { key: 'societe',    label: 'Société & identité',       group: 'general' },
-  { key: 'leads',      label: 'Leads',                    group: 'ventes' },
-  { key: 'clients',    label: 'Clients',                  group: 'ventes' },
-  { key: 'devis',      label: 'Devis & Factures',         group: 'ventes' },
-  { key: 'documents',  label: 'Modèles de documents',     group: 'ventes' },
-  { key: 'tarification', label: 'Tarification & ROI',     group: 'ventes' },
-  { key: 'stock',      label: 'Stock',                    group: 'terrain' },
+  { key: 'onboarding', label: 'Prise en main',            group: 'societe' },
+  { key: 'societe',    label: 'Société & identité',       group: 'societe' },
+  { key: 'leads',      label: 'Leads',                    group: 'clients' },
+  { key: 'clients',    label: 'Clients',                  group: 'clients' },
+  { key: 'devis',      label: 'Devis & Factures',         group: 'devis' },
+  { key: 'documents',  label: 'Modèles de documents',     group: 'devis' },
+  { key: 'tarification', label: 'Tarification & ROI',     group: 'devis' },
+  { key: 'stock',      label: 'Stock',                    group: 'chantiers' },
   { key: 'donnees',    label: 'Données',                  group: 'connexions' },
-  { key: 'statuts',    label: 'Statuts',                  group: 'automatisation' },
-  { key: 'monitoring', label: 'Supervision',              group: 'terrain' },
-  { key: 'checklists', label: 'Checklists',               group: 'terrain' },
-  { key: 'etapes_chantier', label: 'Étapes chantier',     group: 'terrain' },
-  { key: 'kits',       label: "Kits d'outillage",         group: 'terrain' },
-  { key: 'shotlist',   label: 'Documentation terrain',    group: 'terrain' },
-  { key: 'automatisations', label: 'Automatisations',     group: 'automatisation' },
-  { key: 'notifications', label: 'Notifications',         group: 'automatisation' },
-  { key: 'securite',   label: 'Sécurité & terrain',       group: 'equipe' },
+  { key: 'statuts',    label: 'Statuts',                  group: 'chantiers' },
+  { key: 'monitoring', label: 'Supervision',              group: 'chantiers' },
+  { key: 'checklists', label: 'Checklists',               group: 'chantiers' },
+  { key: 'etapes_chantier', label: 'Étapes chantier',     group: 'chantiers' },
+  { key: 'kits',       label: "Kits d'outillage",         group: 'chantiers' },
+  { key: 'shotlist',   label: 'Documentation terrain',    group: 'chantiers' },
+  { key: 'automatisations', label: 'Automatisations',     group: 'connexions' },
+  { key: 'notifications', label: 'Notifications',         group: 'equipe' },
+  { key: 'securite',   label: 'Sécurité & terrain',       group: 'chantiers' },
   { key: 'equipe',     label: 'Équipe & rôles',           group: 'equipe' },
-  { key: 'messages',   label: 'Messages & relances',      group: 'ventes' },
-  { key: 'envois',     label: 'Ce que vos clients reçoivent', group: 'automatisation' },
-  { key: 'email',      label: 'Email',                    group: 'automatisation' },
+  { key: 'messages',   label: 'Messages & relances',      group: 'messages' },
+  { key: 'envois',     label: 'Ce que vos clients reçoivent', group: 'messages' },
+  { key: 'email',      label: 'Email',                    group: 'messages' },
   { key: 'api',        label: 'API & Webhooks',           group: 'connexions' },
-  { key: 'avance',     label: 'Calculs, chantiers et champs', group: 'general' },
+  { key: 'avance',     label: 'Calculs, chantiers et champs', group: 'chantiers' },
 ]
 
 // N96 — onglet « Sécurité du compte » (double authentification 2FA, opt-in).
@@ -123,36 +124,36 @@ export const TABS = [
 const SECURITE_COMPTE_TAB = { key: 'securite_compte', label: 'Sécurité du compte', group: 'equipe' }
 // N94 — onglet « Traductions » (surcharges d'interface par langue, sans code).
 // Ajouté localement, même logique que l'onglet N96 (hors peConstants.TABS).
-const TRADUCTIONS_TAB = { key: 'traductions', label: 'Traductions', group: 'general' }
+const TRADUCTIONS_TAB = { key: 'traductions', label: 'Traductions', group: 'societe' }
 // NTI18N28 — rapport de couverture i18n (lecture seule), à côté de « Traductions ».
-const I18N_COUVERTURE_TAB = { key: 'i18n_couverture', label: 'Couverture des traductions', group: 'general' }
+const I18N_COUVERTURE_TAB = { key: 'i18n_couverture', label: 'Couverture des traductions', group: 'societe' }
 // XPLT23 — onglet « Confidentialité » (registre CNDP + demandes de personnes
 // concernées). Ajouté localement, même logique que N96/N94.
 const CONFIDENTIALITE_TAB = { key: 'confidentialite', label: 'Confidentialité', group: 'equipe' }
 // ODX5 — onglet « Applications » (catalogue de modules ODX3, admin-gated).
 // Ajouté localement, même logique que N96/N94/XPLT23.
-const APPLICATIONS_TAB = { key: 'applications', label: 'Applications', group: 'general' }
+const APPLICATIONS_TAB = { key: 'applications', label: 'Applications', group: 'connexions' }
 // WIR66 — onglet « Référentiels » (taux de TVA / conditions de paiement /
 // unités de mesure). Ajouté localement, même logique que N96/N94/XPLT23/ODX5.
-const REFERENTIELS_TAB = { key: 'referentiels', label: 'Référentiels', group: 'ventes' }
+const REFERENTIELS_TAB = { key: 'referentiels', label: 'Référentiels', group: 'devis' }
 // Catalogue « Réalisations » (08/09/2026) — installations réelles + page
 // publique, source de la preuve envoyée par la touche J4 du suivi après devis.
-// Rangé dans « Ventes & Devis » : c'est un argument commercial, pas un réglage
+// Rangé dans « Devis et prix » : c'est un argument commercial, pas un réglage
 // technique. Ajouté localement, même logique que N96/N94/XPLT23/ODX5/WIR66.
-const REALISATIONS_TAB = { key: 'realisations', label: 'Réalisations', group: 'ventes' }
+const REALISATIONS_TAB = { key: 'realisations', label: 'Réalisations', group: 'devis' }
 // WIR157 — l'onglet « Rétention (Discuter) » (politique de rétention chat +
 // historique des purges) est retiré (SOLMVP42, 2026-09-21) : `chat` est sorti
 // du MVP solaire (Groupe SOLMVP), `chat.RetentionPolicy` n'existe plus.
 // PACT117 — onglet « Modèles brandés » (core.BrandedTemplate FG393 : modèles
 // PDF/email/WhatsApp + aperçu serveur). Ajouté localement, même logique que
 // N96/N94/XPLT23/ODX5/WIR159/WIR66.
-const MODELES_BRANDES_TAB = { key: 'modeles_brandes', label: 'Modèles brandés', group: 'ventes' }
+const MODELES_BRANDES_TAB = { key: 'modeles_brandes', label: 'Modèles brandés', group: 'messages' }
 // PACT123 — onglet « Exports planifiés » (core.ScheduledExport FG383 : livraison
 // récurrente SFTP/S3, distincte de l'export manuel de l'onglet « Données »).
 const EXPORTS_PLANIFIES_TAB = { key: 'exports_planifies', label: 'Exports planifiés', group: 'connexions' }
 // NTDMO27 — onglet « Démo & Onboarding » (mode présentation NTDMO10, reset
 // démo NTDMO7). Ajouté localement, même logique que N96/N94/etc.
-const DEMO_ONBOARDING_TAB = { key: 'demo_onboarding', label: 'Démo & Onboarding', group: 'general' }
+const DEMO_ONBOARDING_TAB = { key: 'demo_onboarding', label: 'Démo & Onboarding', group: 'societe' }
 
 // Liste complète des onglets (partagés + ajouts ci-dessus) : ce que l'écran
 // propose, valide dans `?onglet=` (CCAT101) et ce que la recherche couvre.
@@ -179,112 +180,30 @@ export const SAVE_MODEL_BY_TAB = {
   leads: 'form',
   devis: 'form',
   avance: 'form',
+  envois: 'tout_de_suite',
 }
 export const SAVE_MODEL_HINTS = {
   form:    'Le bouton « Enregistrer » apparaît en bas de l’écran dès que vous modifiez un réglage.',
-  section: 'Cet onglet s’enregistre section par section, dans la page elle-même.',
+  section: 'Chaque bloc de cet écran s’enregistre à part, avec son propre bouton.',
+  tout_de_suite: 'Un interrupteur s’enregistre dès que vous le touchez.',
   guide:   'Onglet d’assistance — aucun réglage à enregistrer ici.',
 }
 export function saveModelForTab(tab) {
   return SAVE_MODEL_BY_TAB[tab] || 'section'
 }
 
-// L790 — index de recherche : { tab, libellés/mots-clés }. Une saisie qui
-// correspond à un mot-clé propose de sauter à l'onglet concerné. Liste
-// volontairement large mais simple à maintenir (un onglet par entrée).
 // TP-25 — famille « État du système » : les pages qu'on ne fait que LIRE (aucun
 // enregistrement dedans), à leur adresse propre. `sections` : celles de la page
 // Paramètres rangées dans la même famille.
+// Accueil des Paramètres : l'écran ouvert sans `?onglet`, hors familles.
+export const ONGLET_ACCUEIL = { key: 'accueil', label: 'Accueil des réglages' }
 export const ETAT_SYSTEME = { key: 'etat_systeme', label: 'État du système', sections: ['i18n_couverture'] }
-export const PAGES_CONSULTATION = [
-  { to: '/parametres/sauvegardes', label: 'Sauvegardes', terms: ['sauvegardes', 'restauration'] },
-  { to: '/parametres/limites-usage', label: 'Limites et usage', terms: ['limites', 'usage', 'consommation'] },
-  { to: '/parametres/etat-dependances', label: 'État des dépendances', terms: ['dépendances', 'services externes'] },
-  { to: '/parametres/sla', label: 'Délais de service', terms: ['délais de service', 'sla'] },
-  { to: '/parametres/tiers-doublons', label: 'Doublons de tiers', terms: ['doublons', 'tiers en double'] },
-  { to: '/parametres/pieces-jointes', label: 'Pièces jointes', terms: ['pièces jointes', 'fichiers joints'] },
-  { to: '/parametres/ia', label: 'Diagnostic IA', terms: ['diagnostic ia', 'intelligence artificielle'] },
-  { to: '/parametres/journal', label: 'Journal des changements', terms: ['journal des changements', 'qui a changé un réglage'] },
-]
-
-export const SETTINGS_SEARCH_INDEX = [
-  ...PAGES_CONSULTATION.map(({ to, terms }) => ({ tab: to, terms })),
-  { tab: 'onboarding', terms: ['prise en main', 'onboarding', 'guide', 'démarrage', 'checklist de configuration'] },
-  { tab: 'societe', terms: ['nom', 'entreprise', 'adresse', 'email', 'téléphone', 'logo', 'signature', 'couleur', 'ice', 'if', 'identifiant fiscal', 'rc', 'registre de commerce', 'patente', 'cnss', 'rib', 'iban', 'banque', 'siret', 'tva intracommunautaire', 'instructions de paiement', 'conditions générales'],
-    champs: {
-      nom: '#pe-nom', adresse: '#pe-adresse', email: '#pe-email', 'téléphone': '#pe-telephone',
-      couleur: '#pe-couleur-hex', ice: '#pe-ice', if: '#pe-if', 'identifiant fiscal': '#pe-if',
-      rc: '#pe-rc', 'registre de commerce': '#pe-rc', patente: '#pe-patente', cnss: '#pe-cnss',
-      rib: '#pe-rib', iban: '#pe-rib', banque: '#pe-banque', siret: '#pe-siret',
-      'tva intracommunautaire': '#pe-tva-intra', 'instructions de paiement': '#pe-instructions-paiement',
-      'conditions générales': '#pe-conditions-generales',
-    } },
-  { tab: 'leads', terms: ['responsable par défaut', 'installateur par défaut', 'parrainage', 'récompense', 'étiquettes', 'tags', 'motifs de perte', 'canaux', 'sources', 'couleur étiquette', "heure d'appel", "début des appels", "fin des appels", 'horaires', 'vendredi', 'ramadan', 'délai de premier contact'],
-    champs: {
-      'responsable par défaut': '#pe-resp-leads', 'installateur par défaut': '#pe-default-installer',
-      parrainage: '#pe-referral-reward', 'récompense': '#pe-referral-reward',
-      "heure d'appel": '#pe-appel-heure-debut', 'début des appels': '#pe-appel-heure-debut',
-      'fin des appels': '#pe-appel-heure-fin', horaires: '#pe-appel-heure-debut',
-      vendredi: '#pe-vendredi-pause-debut', ramadan: '#pe-ramadan-debut',
-      'délai de premier contact': '#pe-lead-sla-hours',
-    } },
-  { tab: 'clients', terms: ['clients', 'champs personnalisés client'] },
-  { tab: 'devis', terms: ['échéancier', 'acompte', 'matériel', 'solde', 'validité du devis', 'pompage', 'numérotation', 'préfixe', 'prochain numéro', 'commission', 'tva', 'taux standard', 'taux panneaux', 'taxes', 'délai de visite technique', "délai d'installation"],
-    champs: {
-      'validité du devis': '#pe-validity', pompage: '#pe-pump-hours', commission: '#pe-commission-mode',
-      tva: '#pe-tva-standard', 'taux standard': '#pe-tva-standard', 'taux panneaux': '#pe-tva-panneaux',
-      taxes: '#pe-tva-standard', 'délai de visite technique': '#pe-delai-visite',
-      "délai d'installation": '#pe-delai-installation',
-    } },
-  { tab: 'documents', terms: ['modèles de documents', 'textes du devis'] },
-  { tab: 'tarification', terms: ['barème onee', 'paliers', 'force motrice', 'agricole', 'surplus injecté', 'autoconsommation', 'pertes système', 'productible', 'pvgis', 'irradiation', 'roi', 'rentabilité'] },
-  { tab: 'stock', terms: ['stock', 'catégories', 'fournisseurs', 'marques', 'seuil'] },
-  { tab: 'realisations', terms: ['réalisations', 'installations réelles', 'chantier comparable', 'preuve', 'références clients', 'page publique', 'suivi de production'] },
-  { tab: 'modeles_brandes', terms: ['modèles brandés', 'modèles pdf', 'modèles email', 'modèles whatsapp'] },
-  { tab: 'statuts', terms: ['statuts', 'libellé', 'ordre'] },
-  { tab: 'monitoring', terms: ['supervision', 'sous-performance', 'auto-ticket', 'sav'] },
-  { tab: 'checklists', terms: ['checklist', 'modèles de checklist', 'étapes', 'capture série'] },
-  { tab: 'etapes_chantier', terms: ['étapes chantier', 'étapes de chantier', 'avancement du chantier'] },
-  { tab: 'kits', terms: ["kits d'outillage", 'outils'] },
-  { tab: 'shotlist', terms: ['documentation terrain', 'shot list', 'photos', 'créneaux'] },
-  { tab: 'donnees', terms: ['données', 'export', 'sauvegarde', "sessions d'inventaire", 'explosion de kit', 'nomenclature', 'fiches techniques'] },
-  { tab: 'automatisations', terms: ['automatisations', 'approbations'] },
-  { tab: 'notifications', terms: ['notifications', 'jours fériés', 'calendrier ouvré', 'annonces', 'règles de routage', 'alertes', 'gabarits whatsapp'],
-    champs: { 'jours fériés': '[aria-label="Date du jour férié"]', 'calendrier ouvré': '[aria-label="Date du jour férié"]' } },
-  { tab: 'securite', terms: ['sécurité', 'consignes', 'dépassement', 'services swappables', 'ocr', 'transcription'] },
-  { tab: 'securite_compte', terms: ['mot de passe', 'double authentification', '2FA', 'sécurité du compte', 'connexion'],
-    champs: { 'mot de passe': '[aria-label="Mot de passe actuel"]' } },
-  { tab: 'equipe', terms: ['équipe', 'rôles', 'utilisateurs', 'départements', 'fonctions', 'organisation'] },
-  { tab: 'confidentialite', terms: ['confidentialité', 'CNDP', 'données personnelles', 'registre des traitements', 'consentement', 'demandes de personnes'] },
-  { tab: 'messages', terms: ['relances des impayés', 'niveaux de relance', 'message', 'whatsapp', 'darija', 'rappel'],
-    champs: { 'niveaux de relance': '[id^="pe-niv-jours-"]' } },
-  { tab: 'envois', terms: ['ce que vos clients reçoivent', 'envois automatiques', "rappel avant la date limite", 'rappel de rendez-vous', 'messages automatiques aux clients'] },
-  { tab: 'email', terms: ['email', "compte d'envoi", 'capture entrante'] },
-  { tab: 'api', terms: ['api', 'webhooks', "clés d'api"] },
-  { tab: 'referentiels', terms: ['cadences de relance commerciale', 'relances des leads', 'référentiels', 'taux de tva', 'conditions de paiement', 'unités de mesure'],
-    champs: { 'cadences de relance commerciale': '[id^="cre-lib-"]', 'relances des leads': '[id^="cre-lib-"]' } },
-  { tab: 'traductions', terms: ['traductions', 'libellés par langue', 'textes des écrans', 'arabe', 'anglais'],
-    champs: { traductions: '[aria-label="Rechercher une traduction"]' } },
-  { tab: 'i18n_couverture', terms: ['couverture i18n', 'couverture des traductions', 'textes non traduits'] },
-  { tab: 'applications', terms: ['applications', 'modules', 'activer un module'],
-    champs: { applications: '[aria-label="Rechercher une application"]' } },
-  { tab: 'exports_planifies', terms: ['exports planifiés', 'export automatique', 'SFTP', 'S3'] },
-  { tab: 'demo_onboarding', terms: ['démo', 'mode présentation', 'réinitialiser la démo', 'onboarding'] },
-  { tab: 'avance', terms: ['avancé', 'hypothèses roi', 'tarif onee', 'rendement', 'logique de devis', 'prix cible', 'remise', "types d'intervention", 'champs personnalisés', 'journal des modifications', "journal d'audit", 'seuil régime', '82-21', 'longueur du mot de passe', 'mot de passe : règles de sécurité', 'verrouillage', 'heure de départ du dépôt'],
-    champs: {
-      'tarif onee': '#pe-onee', rendement: '#pe-productible', 'prix cible': '#pe-prix-cible',
-      remise: '#pe-remise-max', 'longueur du mot de passe': '#pe-pw-min',
-      'mot de passe : règles de sécurité': '#pe-pw-min', "journal d'audit": '#pe-audit-retention',
-      verrouillage: '#pe-lockout-n', 'heure de départ du dépôt': '#pe-heure-depart-depot',
-    } },
-]
-
 // VX35 — regroupe une liste d'onglets par famille, dans l'ordre de
 // SETTINGS_GROUPS. Un onglet sans `group` (ou avec un group inconnu) tombe dans
-// « Général » — ainsi aucun onglet ne disparaît jamais de la sidebar. Renvoie
+// « Société » — ainsi aucun onglet ne disparaît jamais de la sidebar. Renvoie
 // uniquement les familles non vides, chacune avec ses onglets.
 export function groupTabs(tabs) {
-  const fallback = 'general'
+  const fallback = 'societe'
   const known = new Set(SETTINGS_GROUPS.map(g => g.key))
   return SETTINGS_GROUPS
     .map(g => ({
@@ -292,28 +211,6 @@ export function groupTabs(tabs) {
       tabs: tabs.filter(t => (known.has(t.group) ? t.group : fallback) === g.key),
     }))
     .filter(g => g.tabs.length > 0)
-}
-
-// TP-18 — minuscules, sans accents ni ponctuation, précédé d'une espace : un
-// mot se cherche depuis son début (« ICE » ne trouve pas « services »).
-const motsNus = (texte) => ` ${String(texte || '').toLowerCase()
-  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .replace(/[^a-z0-9]+/g, ' ').trim()}`
-
-// Cherche les onglets dont au moins un mot-clé correspond (≥ 2 car). `champ` :
-// sélecteur du champ à viser, quand le mot trouvé en désigne un.
-export function searchSettings(query) {
-  const requete = motsNus(query)
-  const q = requete.trim()
-  if (q.length < 2) return []
-  return SETTINGS_SEARCH_INDEX
-    .map(({ tab, terms, champs }) => {
-      const hits = terms.filter(t => motsNus(t).includes(requete))
-      if (!hits.length) return null
-      const vises = [...new Set(hits.map(h => champs?.[h]).filter(Boolean))]
-      return { tab, hits, champs: vises, champ: vises[0] }
-    })
-    .filter(Boolean)
 }
 
 export const ACCEPTED   = ['image/png', 'image/jpeg', 'image/webp']

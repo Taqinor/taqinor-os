@@ -11,11 +11,19 @@ import {
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { useConfirmDialog, toast } from '../../ui/confirm'
 import toutesLesPages from './toutesLesPages'
+import { comptesProposes } from './comptesEquipe'
 import { ChargementPage } from '../../ui/ChargementPage'
 import PiedModaleFormulaire from '../../ui/PiedModaleFormulaire'
-import useBrouillonGarde from './useBrouillonGarde'
+import { useBrouillon } from './useBrouillonGarde'
+import { confirmLeaveIfDirty, isAnyFormDirty } from '../../ui/useDirtyGuard'
+import { useResultatEnregistrement } from './enregistrement'
+import { useEcritureSure } from './ecrituresConcurrentes'
+import { ErreursChamps } from './valeursAvant'
+import { Field } from './peComponents'
+
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 
 /* ============================================================================
    XPLT6 — CRUD des alertes de seuil sur KPI AGRÉGÉS (`reporting/kpi-alertes/`).
@@ -60,7 +68,31 @@ function nouvelleAlerte() {
   }
 }
 
+const NOMS = {
+  nom: 'Nom', kpi: 'Indicateur', operateur: 'Opérateur', seuil: 'Seuil',
+  destinataire_role: 'Rôle destinataire', destinataires_utilisateurs: 'Utilisateurs destinataires',
+  actif: 'Alerte active',
+}
+
+// Triés : le même choix coché dans un autre ordre n'est pas un changement.
+const tri = (ids) => [...ids].sort((a, b) => a - b)
+
+const versForm = (alerte) => ({
+  nom: alerte.nom || '',
+  kpi: alerte.kpi,
+  operateur: alerte.operateur,
+  seuil: alerte.seuil ?? '',
+  destinataire_role: alerte.destinataire_role || '',
+  destinataires_utilisateurs: tri(alerte.destinataires_utilisateurs || []),
+  actif: alerte.actif,
+})
+
+const versCorps = (saisie) => ('seuil' in saisie
+  ? { ...saisie, seuil: saisie.seuil === '' ? null : saisie.seuil } : saisie)
+
 export default function KpiAlertesPage() {
+  // Cet écran se quitte par une route : la saisie serait perdue sans question.
+  useNavigationGuard(isAnyFormDirty)
   const { confirmDelete } = useConfirmDialog()
   const [alertes, setAlertes] = useState([])
   const [users, setUsers] = useState([])
@@ -71,11 +103,13 @@ export default function KpiAlertesPage() {
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(nouvelleAlerte)
   const [saving, setSaving] = useState(false)
-  const recaler = useBrouillonGarde(form, { actif: dialogOpen })
+  const { recaler, modifie, lu } = useBrouillon(form, { actif: dialogOpen })
+  const { erreurs, reussir, echouer, effacer } = useResultatEnregistrement(form)
+  const verifier = useEcritureSure()
 
   const userOptions = useMemo(
-    () => users.map((u) => ({ value: u.id, label: u.username })),
-    [users],
+    () => comptesProposes(users, editing?.destinataires_utilisateurs ?? []).map((u) => ({ value: u.id, label: u.username })),
+    [users, editing],
   )
 
   const reload = () => suivre('alertes',
@@ -89,43 +123,48 @@ export default function KpiAlertesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chargement unique au montage (D-ENF22)
   }, [])
 
-  const openCreate = () => {
-    setEditing(null)
-    setForm(nouvelleAlerte())
-    recaler()
-    setDialogOpen(true)
-  }
-
-  const openEdit = (alerte) => {
+  const ouvrir = (alerte, saisie) => {
     setEditing(alerte)
-    setForm({
-      nom: alerte.nom || '',
-      kpi: alerte.kpi,
-      operateur: alerte.operateur,
-      seuil: alerte.seuil ?? '',
-      destinataire_role: alerte.destinataire_role || '',
-      destinataires_utilisateurs: alerte.destinataires_utilisateurs || [],
-      actif: alerte.actif,
-    })
+    setForm(saisie)
     recaler()
+    reussir() // oublie les refus de la fiche précédente
+    effacer()
     setDialogOpen(true)
   }
+  const openCreate = () => ouvrir(null, nouvelleAlerte())
+  const openEdit = (alerte) => ouvrir(alerte, versForm(alerte))
 
-  const submit = (e) => {
+  const fermer = () => confirmLeaveIfDirty(modifie)
+    .then((ok) => { if (ok) setDialogOpen(false) })
+
+  const submit = async (e) => {
     e.preventDefault()
+    if (editing && !modifie) return
     setSaving(true)
-    const payload = { ...form, seuil: form.seuil === '' ? null : form.seuil }
-    const req = editing
-      ? reportingApi.updateKpiAlerte(editing.id, payload)
-      : reportingApi.createKpiAlerte(payload)
-    req
-      .then(() => {
-        toast.success(editing ? 'Alerte mise à jour.' : 'Alerte créée.')
-        setDialogOpen(false)
-        reload()
-      })
-      .catch((err) => toast.error(err?.response?.data?.detail || 'Échec de l’enregistrement.'))
-      .finally(() => setSaving(false))
+    try {
+      if (editing) {
+        const changes = await verifier({
+          lire: () => toutesLesPages((params) => reportingApi.listKpiAlertes(params))
+            .then((rows) => {
+              const alerte = rows.find((a) => a.id === editing.id)
+              return alerte && versForm(alerte)
+            }),
+          lu, saisi: form, noms: NOMS,
+        })
+        if (!changes) return
+        await reportingApi.updateKpiAlerte(editing.id, versCorps(changes))
+      } else {
+        await reportingApi.createKpiAlerte(versCorps(form))
+      }
+      toast.success(editing ? 'Alerte mise à jour.' : 'Alerte créée.')
+      setDialogOpen(false)
+      reload()
+    } catch (err) {
+      echouer(err)
+      toast.error(err?.response?.data?.detail || 'Échec de l’enregistrement.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const remove = async (alerte) => {
@@ -227,53 +266,53 @@ export default function KpiAlertesPage() {
 
       <ResponsiveDialog
         open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        onOpenChange={(o) => { if (!o) fermer() }}
         title={editing ? 'Modifier l’alerte KPI' : 'Nouvelle alerte KPI'}
         description="Le KPI est calculé automatiquement (job quotidien) et comparé au seuil."
       >
+        <ErreursChamps.Provider value={erreurs}>
         <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-          <div>
-            <Label htmlFor="ka-nom">Nom (optionnel)</Label>
+          <Field label="Nom (optionnel)" htmlFor="ka-nom" champ="nom">
             <Input
               id="ka-nom" value={form.nom}
               autoFocus
               onChange={(e) => setForm((f) => ({ ...f, nom: e.target.value }))}
               placeholder="Ex. DSO trop élevé"
             />
-          </div>
+          </Field>
 
-          <div>
-            <Label htmlFor="ka-kpi">Indicateur</Label>
+          <Field label="Indicateur" htmlFor="ka-kpi" champ="kpi">
             <Select value={form.kpi} onValueChange={(v) => setForm((f) => ({ ...f, kpi: v }))}>
               <SelectTrigger id="ka-kpi"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {KPI_OPTIONS.map((k) => <SelectItem key={k} value={k}>{KPI_LABELS[k]}</SelectItem>)}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
 
           <div className="flex gap-3">
             <div className="w-28">
-              <Label htmlFor="ka-op">Opérateur</Label>
+              <Field label="Opérateur" htmlFor="ka-op" champ="operateur">
               <Select value={form.operateur} onValueChange={(v) => setForm((f) => ({ ...f, operateur: v }))}>
                 <SelectTrigger id="ka-op"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {OPERATEUR_OPTIONS.map((o) => <SelectItem key={o} value={o}>{OPERATEUR_LABELS[o]}</SelectItem>)}
                 </SelectContent>
               </Select>
+              </Field>
             </div>
             <div className="flex-1">
-              <Label htmlFor="ka-seuil">Seuil</Label>
+              <Field label="Seuil" htmlFor="ka-seuil" champ="seuil">
               <Input
                 id="ka-seuil" type="number" step="any" noValidate
                 value={form.seuil}
                 onChange={(e) => setForm((f) => ({ ...f, seuil: e.target.value }))}
               />
+              </Field>
             </div>
           </div>
 
-          <div>
-            <Label htmlFor="ka-role">Destinataires — rôle</Label>
+          <Field label="Destinataires — rôle" htmlFor="ka-role" champ="destinataire_role">
             <Select
               value={form.destinataire_role || 'none'}
               onValueChange={(v) => setForm((f) => ({ ...f, destinataire_role: v === 'none' ? '' : v }))}
@@ -285,18 +324,17 @@ export default function KpiAlertesPage() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
 
-          <div>
-            <Label htmlFor="ka-users">Destinataires — utilisateurs précis</Label>
+          <Field label="Destinataires — utilisateurs précis" htmlFor="ka-users" champ="destinataires_utilisateurs">
             <MultiSelect
               id="ka-users"
               options={userOptions}
               value={form.destinataires_utilisateurs}
-              onChange={(vals) => setForm((f) => ({ ...f, destinataires_utilisateurs: vals }))}
+              onChange={(vals) => setForm((f) => ({ ...f, destinataires_utilisateurs: tri(vals) }))}
               placeholder="Choisir des utilisateurs…"
             />
-          </div>
+          </Field>
 
           <div className="flex items-center gap-2">
             <Switch
@@ -307,9 +345,18 @@ export default function KpiAlertesPage() {
             <Label htmlFor="ka-actif">Alerte active</Label>
           </div>
 
-          <PiedModaleFormulaire onAnnuler={() => setDialogOpen(false)} saving={saving}
-                                desactive={!form.seuil} enEdition={editing} />
+          {editing ? (
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={fermer}>Annuler</Button>
+              {modifie && (
+                <Button type="submit" loading={saving} disabled={!form.seuil}>Enregistrer</Button>
+              )}
+            </div>
+          ) : (
+            <PiedModaleFormulaire onAnnuler={fermer} saving={saving} desactive={!form.seuil} />
+          )}
         </form>
+        </ErreursChamps.Provider>
       </ResponsiveDialog>
     </div>
   )

@@ -1361,7 +1361,7 @@ Auth : S / J:x · 409 : oui = `lock_version` requis · Idem. : C `client_id`, K 
 |---|---|---|---|---|---|---|---|
 | GET | `/api/django/taches/aujourdhui/?jour=` | §2 | S | — | — | Aujourd'hui, carte cockpit, carte `ma_journee`, cache hors ligne | socle, A11, A14, spec-7 r3 |
 | GET | `/api/django/taches/aujourdhui/ailleurs/` | compteurs « Ailleurs dans l'ERP » | S | — | — | repli | s6a, T13 |
-| GET | `/api/django/taches/badge/` | `{"n":3,"jour":"2026-11-17","a_trier":3}` (`a_trier` = `a_trier.boite_reception` d'`aujourdhui/`) | S | — | — | pastille | s6b, A16-N5 |
+| GET | `/api/django/taches/badge/` | `{"n":3,"jour":"2026-11-17","a_trier":3,"maintenant":"2026-11-17T09:12:00+01:00"}` (`a_trier` = `a_trier.boite_reception` d'`aujourdhui/`) | S | — | — | pastille | s6b, A16-N5 |
 | POST | `/api/django/taches/vu/` | ouverture du jour ; carte de retour | S | — | N | toute page Tâches | T12, A14-B1 |
 | GET | `/api/django/taches/journee/proposition/?jour=&exclure=&inclure=&tout=` | proposition, sans écriture | S | — | — | « Voir tout », carte `plan_propose` | s3, C37, A11 |
 | GET | `/api/django/taches/journee/priorites/?jour=` | « Aide-moi à prioriser » : toutes les ouvertes classées, raison, gestes | S | — | — | carte `priorites`, Copilote | A18-M3 |
@@ -1616,7 +1616,8 @@ revérifié à chaque lecture (`donnees.md` inv. 33). **`tout-effacer/`** `{"con
 `features/taches/captureQueue.js` = `Outbox` du module (classe `Outbox`, `lib/offlineOutbox.js:304`) sur
 `createModuleOutboxStore('taches')` (`lib/offlineStore.js:137`) ; `OFFLINE_MODULES` et `offlinesync` intacts. Trois ops :
 ajouter (`saisie-rapide/`, `client_id`), cocher (`terminer/`), reporter (`planifier/`, `lock_version` du cache). Chaque
-op porte `(company_id, user_id)` ; `proprietaire_attendu` envoyé ; 409 `autre_compte` → op jetée ; 409
+op porte `(company_id, user_id)` ; `proprietaire_attendu` envoyé ; une phrase non lue envoie aussi `il_y_a` (son âge en
+secondes, ≤ 30 jours) : le serveur la lit au jour où elle a été écrite ; 409 `autre_compte` → op jetée ; 409
 `conflit_version` → bandeau de conflit, gardé au-delà d'un rechargement sous `taches:conflits:<user_id>`. Cache de lecture `taches:aujourdhui:<user_id>:<societe_id>:<jour>` (projets : `taches:projets:<user_id>:<societe_id>:<clé>`). Brouillon de saisie :
 `useDraftAutosave` sous la clé `taches:brouillon:<user_id>`, relu par la carte « Reprendre » et la feuille de saisie.
 Tout (file, cache, brouillon) vidé sur `taqinor:auth-logout` (`providers/session-bridge.js:74`).
@@ -1866,7 +1867,7 @@ heure ; Planifier ma semaine ; `lier-activite/`, `supprimees/` ; jeton : sociét
 
 **`badge.json`** — GET badge/ · consommateurs : pastille
 ```json
-{"n":3,"jour":"2026-11-17","a_trier":3}
+{"n":3,"jour":"2026-11-17","a_trier":3,"maintenant":"2026-11-17T09:12:00+01:00"}
 ```
 
 **`capture.json`** — POST capture/ · consommateurs : raccourci Siri

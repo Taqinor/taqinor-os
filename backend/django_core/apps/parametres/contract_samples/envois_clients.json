@@ -24,6 +24,9 @@
           }
         ],
         "note": "",
+        "gabarits": [
+          "pre_echeance"
+        ],
         "interrupteur": false,
         "actif": true
       },
@@ -46,6 +49,9 @@
           }
         ],
         "note": "Un niveau « WhatsApp », « courrier » ou « appel » donne une tâche à votre équipe : rien ne part au client tout seul.",
+        "gabarits": [
+          "relance"
+        ],
         "interrupteur": true,
         "actif": true
       },
@@ -68,6 +74,7 @@
           }
         ],
         "note": "",
+        "gabarits": [],
         "interrupteur": true,
         "actif": true
       },
@@ -94,6 +101,9 @@
           }
         ],
         "note": "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : il ne part que si quelqu'un l'envoie.",
+        "gabarits": [
+          "rappel_rdv"
+        ],
         "interrupteur": true,
         "actif": true
       },
@@ -116,6 +126,7 @@
           }
         ],
         "note": "",
+        "gabarits": [],
         "interrupteur": true,
         "actif": true
       },
@@ -138,6 +149,7 @@
           }
         ],
         "note": "",
+        "gabarits": [],
         "interrupteur": false,
         "actif": true
       },
@@ -160,6 +172,7 @@
           }
         ],
         "note": "",
+        "gabarits": [],
         "interrupteur": false,
         "actif": true
       },
@@ -182,6 +195,7 @@
           }
         ],
         "note": "",
+        "gabarits": [],
         "interrupteur": false,
         "actif": true
       },
@@ -208,6 +222,10 @@
           }
         ],
         "note": "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : il ne part que si quelqu'un l'envoie.",
+        "gabarits": [
+          "livraison_en_transit",
+          "livraison_livree"
+        ],
         "interrupteur": true,
         "actif": true
       },
@@ -234,6 +252,11 @@
           }
         ],
         "note": "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : il ne part que si quelqu'un l'envoie.",
+        "gabarits": [
+          "ticket_recu",
+          "ticket_planifie",
+          "ticket_resolu"
+        ],
         "interrupteur": false,
         "actif": true
       },
@@ -256,6 +279,7 @@
           }
         ],
         "note": "",
+        "gabarits": [],
         "interrupteur": true,
         "actif": true
       },
@@ -278,6 +302,7 @@
           }
         ],
         "note": "",
+        "gabarits": [],
         "interrupteur": true,
         "actif": true
       },
@@ -300,6 +325,7 @@
           }
         ],
         "note": "",
+        "gabarits": [],
         "interrupteur": false,
         "actif": true
       },
@@ -322,6 +348,7 @@
           }
         ],
         "note": "",
+        "gabarits": [],
         "interrupteur": true,
         "actif": true
       }

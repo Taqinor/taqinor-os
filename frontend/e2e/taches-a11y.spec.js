@@ -3,8 +3,9 @@
 // Critères de `conception/spec-7-ecrans.md` « Accessibilité » (N10) mesurés ici, à 390 × 844 (iPhone) et à 1440 × 900 :
 //   (5) texte à 130 % (rem) : aucun débordement horizontal ; sur Aujourd'hui à 390 × 844, la 1re tâche est visible
 //       sans défiler ;
-//   (6) axe-core : 0 violation WCAG A/AA par écran (toute gravité, périmètre `.tch`) ;
+//   (6) axe-core : 0 violation WCAG A/AA par écran (toute gravité, périmètre `.tch`) ; les contrastes, en clair ET en sombre ;
 //   (7) toute cible interactive ≥ 44 × 44 px CSS (la boîte de l'étiquette pour une case native).
+//   (9) au clavier, aucun geste ne laisse le focus sur le vide (`<body>`) : la ligne suivante, ou le titre, le reçoit.
 // Les critères (1)-(4) et (8) sont joués dans taches-journee.spec.js (annonce « Fait : … », focus sur « Prévu »).
 //
 // Chaque test repart d'un compte effacé, y crée le même petit jeu (un projet de 4 tâches, 2 tâches à trier, une
@@ -136,6 +137,13 @@ const ECRANS = [
     ouvrir: async (page) => {
       await ouvrirEcran(page, '/taches/agenda?vue=semaine', 'agenda')
       await expect(page.getByRole('button', { name: 'Planifier ma semaine', exact: true })).toBeVisible()
+    },
+  },
+  {
+    nom: 'agenda-mois',
+    ouvrir: async (page) => {
+      await ouvrirEcran(page, '/taches/agenda?vue=mois', 'agenda')
+      await expect(page.getByRole('gridcell').first()).toBeVisible()
     },
   },
   {
@@ -434,6 +442,21 @@ for (const vp of VIEWPORTS) {
           `${ecran.nom} @ ${vp.nom} : violations axe-core`,
         ).toEqual([])
 
+        // (6) les mêmes contrastes en SOMBRE (les classes que pose `design/theme.js`)
+        const theme = (sombre) => page.evaluate((oui) => {
+          document.documentElement.classList.toggle('dark', oui)
+          document.documentElement.setAttribute('data-theme', oui ? 'dark' : 'light')
+        }, sombre)
+        await theme(true)
+        await attendreFinDesAnimations(page)
+        const nuit = await new AxeBuilder({ page }).include('.tch').withRules(['color-contrast']).analyze()
+        expect.soft(
+          nuit.violations.flatMap((v) => v.nodes.map((n) => `${n.target.join(' ')} ${n.any[0]?.data?.contrastRatio}:1`)).slice(0, 8),
+          `${ecran.nom} @ ${vp.nom} : contrastes en sombre`,
+        ).toEqual([])
+        await theme(false)
+        await attendreFinDesAnimations(page)
+
         // (7) toute cible ≥ 44 × 44 px CSS
         expect.soft(
           await page.evaluate(ciblesTropPetites),
@@ -458,5 +481,42 @@ for (const vp of VIEWPORTS) {
         }
       })
     }
+  })
+}
+
+for (const vp of VIEWPORTS) {
+  test(`Tâches — au clavier, le focus suit chaque geste (${vp.nom})`, async ({ page }) => {
+    await page.setViewportSize({ width: vp.width, height: vp.height })
+    const d = await semer(page)
+    const ligne = (t) => page.locator(`[data-ligne="tache:${t.id}"]`)
+    const entree = async (bouton) => { await bouton.focus(); await page.keyboard.press('Enter') }
+
+    // À trier : la tâche part, le focus passe à la ligne qui reste, sur le même bouton ; la dernière partie : le titre
+    await ouvrirEcran(page, '/taches/a-trier', 'a-trier')
+    const [a, b] = d.enVrac
+    await expect(ligne(a)).toBeVisible()
+    await entree(ligne(a).getByRole('button', { name: /^Demain/ }))
+    await expect(ligne(a)).toHaveCount(0)
+    await expect(ligne(b).getByRole('button', { name: /^Demain/ })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(ligne(b)).toHaveCount(0)
+    await expect(page.locator('h1.entete-titre')).toBeFocused()
+
+    // Aujourd'hui : ★ déplace la tâche dans Essentiel, le focus reste sur elle
+    await attendreAujourdhui(page)
+    await page.getByRole('button', { name: /^Garder (ces \d+|celle-ci)$/ }).first().click()
+    await expect(page.getByRole('heading', { name: 'Prévu', exact: true })).toBeVisible()
+    const etoile = page.locator('[data-ligne^="tache:"]:not(:has(.faite))').getByRole('checkbox', { name: /^Essentielle/, checked: false }).first()
+    await expect(etoile).toBeVisible()
+    const cle = await etoile.evaluate((el) => el.closest('[data-ligne]').dataset.ligne)
+    await etoile.focus()
+    await page.keyboard.press('Space')
+    await expect(page.getByRole('heading', { name: 'Essentiel', exact: true })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[data-ligne]')?.dataset.ligne ?? null)).toBe(cle)
+
+    // Revue : « Suivant » passe au projet d'après (ou à la fin) sans perdre le focus
+    await ouvrirEcran(page, '/taches/revue', 'revue')
+    await entree(page.getByRole('button', { name: /^Suivant/ }).first())
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY')
   })
 }

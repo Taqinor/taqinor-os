@@ -72,7 +72,7 @@ describe('CIQ225 — échéancier société à N jalons', () => {
     const bloc = screen.getByTestId('echeancier-industriel')
     expect(screen.getByTestId('echeancier-industriel-somme')).toHaveTextContent('Total : 90 %')
     expect(within(bloc).getByRole('alert')).toHaveTextContent('100 %')
-    fireEvent.click(within(bloc).getByRole('button', { name: 'Ajouter un jalon' }))
+    fireEvent.click(within(bloc).getByRole('button', { name: /^Ajouter un jalon/ }))
     fireEvent.change(screen.getByLabelText('Pourcentage 4 — Industriel'), { target: { value: '10' } })
     expect(within(bloc).queryByRole('alert')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Monter le jalon 4 — Industriel' }))

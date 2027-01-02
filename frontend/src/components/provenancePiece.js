@@ -26,7 +26,11 @@ export const detailsDuDocument = (d) => [
 
 /** La même, dans la recherche : le client d'abord, et rien sur un lien. */
 export function provenanceTrouvee(p) {
-  const origine = p.origine && (p.source === 'piece' ? `jointe : ${p.origine.libelle}` : p.origine.libelle)
+  // Le client est déjà nommé juste avant : on ne l'écrit pas deux fois.
+  const duClient = p.origine?.model === 'crm.client' && p.client_nom
+  const origine = p.source === 'piece'
+    ? p.origine && (duClient ? 'jointe à sa fiche' : `jointe : ${p.origine.libelle}`)
+    : !duClient && p.origine?.libelle
   return [typeDe(p), p.client_nom, origine, [p.auteur, formatDate(p.date)].filter(Boolean).join(', ')]
     .filter(Boolean).join(' · ')
 }

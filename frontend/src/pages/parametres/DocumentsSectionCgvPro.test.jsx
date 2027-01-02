@@ -70,17 +70,16 @@ describe('CIQ313 — CGV commerciales et industrielles', () => {
     expect(corps.cgv_par_mode).toEqual({
       industriel: { titre: 'Industriel', bullets: ['Réception et réserves.'] },
     })
-    expect(corps.cgv_bullets).toBeNull()
+    // Seul le champ changé part : les puces standard ne sont pas renvoyées.
+    expect(corps).not.toHaveProperty('cgv_bullets')
   })
 
   it('variantes vides : rien n’est envoyé pour ce mode (repli sur le standard)', async () => {
     const user = userEvent.setup()
-    updateDocumentTemplates.mockResolvedValue({ data: { version: 4, cgv_par_mode: {} } })
     await rendre()
     await user.click(screen.getByRole('button', { name: /Ajouter une puce — CGV commerciales/ }))
-    await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
-    await waitFor(() => expect(updateDocumentTemplates).toHaveBeenCalledTimes(1))
-    expect(updateDocumentTemplates.mock.calls[0][0].cgv_par_mode).toEqual({})
+    // Une puce vide ne change rien à ce qui serait envoyé : pas de bouton.
+    expect(screen.queryByRole('button', { name: /^Enregistrer$/ })).toBeNull()
   })
 
   it('enregistrer → rouvrir → enregistrer sans toucher aux variantes = objet serveur identique', async () => {
@@ -94,10 +93,8 @@ describe('CIQ313 — CGV commerciales et industrielles', () => {
     await user.click(screen.getByRole('button', { name: 'Ajouter une puce' }))
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     await waitFor(() => expect(updateDocumentTemplates).toHaveBeenCalledTimes(1))
-    expect(updateDocumentTemplates.mock.calls[0][0].cgv_par_mode).toEqual(CGV_SERVEUR)
-    await user.click(screen.getByRole('button', { name: /Enregistr/ }))
-    await waitFor(() => expect(updateDocumentTemplates).toHaveBeenCalledTimes(2))
-    expect(updateDocumentTemplates.mock.calls[1][0].cgv_par_mode).toEqual(CGV_SERVEUR)
+    // Les variantes non touchées ne partent pas : le serveur les garde telles.
+    expect(updateDocumentTemplates.mock.calls[0][0]).not.toHaveProperty('cgv_par_mode')
   })
 
   it('une liste saisie reste telle', async () => {
@@ -125,9 +122,9 @@ describe('TP-39 documents : l’échec reste à côté du bouton', () => {
     await user.click(screen.getByRole('button', { name: /Ajouter une puce — CGV industrielles/ }))
     await user.type(screen.getByLabelText('Puce 1 — CGV industrielles'), 'Réserves.')
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
-    const alerte = await screen.findByRole('alert')
-    expect(alerte).toHaveTextContent('Non enregistré, votre saisie est gardée.')
-    expect(alerte).toHaveTextContent('Titre trop long.')
+    expect(await screen.findByTestId('erreur-cgv_titre')).toHaveTextContent('Titre trop long.')
+    expect(screen.getByText(/Non enregistré, votre saisie est gardée\./))
+      .toHaveTextContent('Titre trop long.')
     expect(screen.getByLabelText('Puce 1 — CGV industrielles')).toHaveValue('Réserves.')
   })
 })

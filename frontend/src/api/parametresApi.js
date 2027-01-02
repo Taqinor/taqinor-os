@@ -51,8 +51,9 @@ const parametresApi = {
   // N64/N65 — tarification ONEE + hypothèses ROI/productible éditables.
   // Barème seedé sur les défauts ONEE TTC ; rien n'est codé en dur ailleurs.
   getTariffSettings: () => api.get('/parametres/tarification/'),
+  // L'écran dit chaque refus sous son champ, avec son nom.
   updateTariffSettings: (data) =>
-    api.patch('/parametres/tarification/update/', data),
+    api.patch('/parametres/tarification/update/', data, { suppressErrorToast: true }),
   computeRoi: (data) => api.post('/parametres/tarification/roi/', data),
   getProductible: (params) =>
     api.get('/parametres/tarification/productible/', { params }),

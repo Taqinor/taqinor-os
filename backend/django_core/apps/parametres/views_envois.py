@@ -33,6 +33,8 @@ class EnvoiClientSerializer(serializers.Serializer):
         child=serializers.DictField(
             child=serializers.CharField(allow_blank=True)))
     note = serializers.CharField(allow_blank=True)
+    # Clés des modèles d'e-mail que cet envoi utilise, pour l'aperçu.
+    gabarits = serializers.ListField(child=serializers.CharField())
     interrupteur = serializers.BooleanField()
     actif = serializers.BooleanField()
 

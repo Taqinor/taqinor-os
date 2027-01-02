@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   CheckCircle2, XCircle, FileSignature, FilePlus2, Send, ClipboardCheck,
   Users, Plus, Trash2, XSquare, Mail, BarChart3, Kanban as KanbanIcon,
-  Download, Clock,
+  Download, Clock, Link2,
 } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Button, Dialog, DialogHeader, DialogTitle, DialogFooter,
   Label, Input, Textarea, Select, SelectTrigger, SelectValue, SelectContent,
   SelectItem, Tabs, TabsList, TabsTrigger, TabsContent, StatusPill, MultiSelect,
   Card, CardContent, Badge, EmptyState,
@@ -19,8 +19,12 @@ import { downloadBlobInGesture, filenameFromResponse } from '../../../utils/down
 import { StatutApprobation, StatutSignature, errMessage, toutesLesPages } from './shared.js'
 import { ChampDocument, ChampCommentaire } from './ChampsGed.jsx'
 import DecisionDialogue from './DecisionDialogue.jsx'
+import { SuiviSignature } from './SuiviSignature.jsx'
+import LiensASigner, { LiensASignerDialog } from './LiensASigner.jsx'
+import { bilanDuLot, liensDe } from './liensSignature'
 import { toastSiMuet } from '../listesGed'
 import { useConfirmDialog } from '../../../ui/confirm'
+import ContenuFenetre from '../ContenuFenetre'
 
 /* ============================================================================
    UX45 — Approbation & signature électronique.
@@ -56,6 +60,7 @@ export default function ApprobationPage() {
   const [analytique, setAnalytique] = useState(null) // XGED26 — KPIs approbation/signature
   const [kanban, setKanban] = useState(null)         // ZGED3 — tableau de bord par statut
   const [prolongerFor, setProlongerFor] = useState(null) // WIR204 — prolonger l'échéance
+  const [lienDe, setLienDe] = useState(null) // demande dont on renvoie le lien
   const { confirm } = useConfirmDialog()
 
   const load = async () => {
@@ -115,12 +120,13 @@ export default function ApprobationPage() {
 
   const signatureColumns = useMemo(() => [
     { id: 'document', header: 'Document', accessor: (r) => r.document_nom || `#${r.document}` },
-    { id: 'signataire', header: 'Signataire', accessor: (r) => r.signataire_nom || '—', width: 160 },
+    { id: 'signataire', header: 'Signataire', width: 160,
+      accessor: (r) => (r.signataires ?? []).map((s) => s.nom).join(', ') || r.signataire_nom || '—' },
     { id: 'email', header: 'Email', accessor: (r) => r.signataire_email || '—', width: 200 },
     {
-      id: 'statut', header: 'Statut', width: 130,
+      id: 'statut', header: 'Statut', width: 190,
       accessor: (r) => r.statut,
-      cell: (v) => <StatutSignature status={v} />,
+      cell: (_v, r) => <SuiviSignature demande={r} />,
     },
     {
       id: 'date_demande', header: 'Demandée le', width: 150,
@@ -146,7 +152,7 @@ export default function ApprobationPage() {
     { id: 'libelle', header: 'Lot', accessor: (r) => r.libelle || `Lot #${r.id}` },
     { id: 'modele', header: 'Modèle', accessor: (r) => r.modele_nom || '—', width: 160 },
     { id: 'total', header: 'Total', width: 80, align: 'right', accessor: (r) => r.total },
-    { id: 'envoyes', header: 'Envoyés', width: 90, align: 'right', accessor: (r) => r.nb_envoyes },
+    { id: 'envoyes', header: 'Demandes', width: 100, align: 'right', accessor: (r) => r.nb_envoyes },
     { id: 'vus', header: 'Vus', width: 80, align: 'right', accessor: (r) => r.nb_vus },
     { id: 'signes', header: 'Signés', width: 90, align: 'right', accessor: (r) => r.nb_signes },
     { id: 'refuses', header: 'Refusés', width: 90, align: 'right', accessor: (r) => r.nb_refuses },
@@ -169,6 +175,7 @@ export default function ApprobationPage() {
   ])
 
   const signatureActions = (r) => (r.statut === 'en_attente' ? [
+    ...(liensDe(r).length ? [{ id: 'lien', label: 'Lien à envoyer', icon: Link2, onClick: () => setLienDe(r) }] : []),
     { id: 'signe', label: 'Marquer comme signée', icon: ClipboardCheck, onClick: () => markSigned(r) },
     // ZGED14 — prolonge l'échéance (versant émetteur des relances).
     { id: 'prolonger', label: 'Prolonger l’échéance', icon: Clock, onClick: () => setProlongerFor(r) },
@@ -177,7 +184,10 @@ export default function ApprobationPage() {
   ] : r.statut === 'signe' ? [
     // XGED3/PACT185 — PDF final signé (champs aplatis), téléchargeable
     // uniquement une fois la demande passée à `signe`.
-    { id: 'pdf-signe', label: 'Télécharger le PDF signé', icon: Download, onClick: () => downloadPdfSigne(r) },
+    { id: 'pdf-signe', label: 'Télécharger le PDF signé', icon: Download,
+      onClick: () => telecharger(r, gedApi.pdfSigneDemande, `signature-${r.id}.pdf`) },
+    { id: 'preuve', label: 'Télécharger la page de preuve', icon: ClipboardCheck,
+      onClick: () => telecharger(r, gedApi.preuveDeSignature, `preuve-${r.id}.pdf`) },
   ] : [])
 
   const modeleActions = (r) => [
@@ -216,11 +226,10 @@ export default function ApprobationPage() {
   // pas de fonction `async` ici, une chaîne `.then/.catch` à la place. 409
   // (pas encore signée) et 404 (contenu introuvable) remontent le message
   // serveur tel quel — jamais un nom de fichier ou un contenu inventés.
-  const downloadPdfSigne = (r) => {
+  const telecharger = (r, lire, nom) => {
     const pending = downloadBlobInGesture()
-    gedApi.pdfSigneDemande(r.id)
-      .then((res) => pending.deliver(
-        res.data, filenameFromResponse(res, `signature-${r.id}.pdf`)))
+    lire(r.id)
+      .then((res) => pending.deliver(res.data, filenameFromResponse(res, nom)))
       .catch((err) => toastSiMuet(err, "Cette demande n'est pas encore signée."))
   }
 
@@ -258,7 +267,7 @@ export default function ApprobationPage() {
             title="Signatures électroniques"
             subtitle="Demandes de signature (mode local tant qu'aucun prestataire e-sign n'est configuré)."
             actions={(
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => setMultiFor({})}>
                   <Users /> Circuit multi-signataires
                 </Button>
@@ -435,6 +444,7 @@ export default function ApprobationPage() {
           onDone={() => { setShowEnvoiMasse(false); load() }}
         />
       )}
+      {lienDe && <LiensASignerDialog demande={lienDe} titre="Lien à envoyer" onClose={() => setLienDe(null)} />}
       {prolongerFor && (
         <ProlongerSignatureDialog
           demande={prolongerFor}
@@ -485,7 +495,7 @@ function DemanderRevueDialog({ documents, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Demander une revue</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
           <ChampDocument documents={documents} documentId={documentId} setDocumentId={setDocumentId} />
@@ -495,7 +505,7 @@ function DemanderRevueDialog({ documents, onClose, onDone }) {
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button onClick={submit} disabled={saving}>{saving ? 'Envoi…' : 'Envoyer'}</Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -537,7 +547,7 @@ function ProlongerSignatureDialog({ demande, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Prolonger l’échéance</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
@@ -553,7 +563,7 @@ function ProlongerSignatureDialog({ demande, onClose, onDone }) {
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button onClick={submit} disabled={saving}>{saving ? '…' : 'Prolonger'}</Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -563,9 +573,7 @@ function DemanderSignatureDialog({ documents, preselect, onClose, onDone }) {
   const [nom, setNom] = useState('')
   const [email, setEmail] = useState('')
   const [saving, setSaving] = useState(false)
-  // ADOC63 — lien ABSOLU de la cérémonie renvoyé par le serveur
-  // (`lien_signature`) : l'émetteur peut le copier après création.
-  const [lien, setLien] = useState('')
+  const [creee, setCreee] = useState(null)
 
   const submit = async () => {
     if (!documentId) { toast.error('Sélectionnez un document.'); return }
@@ -576,41 +584,16 @@ function DemanderSignatureDialog({ documents, preselect, onClose, onDone }) {
         document: Number(documentId), signataire_nom: nom.trim(), signataire_email: email.trim(),
       })
       toast.success('Demande de signature créée.')
-      if (res?.data?.lien_signature) setLien(res.data.lien_signature)
+      if (liensDe(res.data).length) setCreee(res.data)
       else onDone()
     } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
   }
 
-  const copier = async () => {
-    try {
-      await navigator.clipboard.writeText(lien)
-      toast.success('Lien de signature copié.')
-    } catch {
-      toast.error('Copie impossible : sélectionnez le lien et copiez-le.')
-    }
-  }
-
-  if (lien) {
-    return (
-      <Dialog open onOpenChange={(o) => !o && onDone()}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Demande de signature créée</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Le signataire a reçu ce lien par email. Vous pouvez aussi le lui transmettre.
-          </p>
-          <Input readOnly value={lien} aria-label="Lien de signature" />
-          <DialogFooter>
-            <Button variant="outline" onClick={copier}>Copier le lien de signature</Button>
-            <Button onClick={onDone}>Terminer</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    )
-  }
+  if (creee) return <LiensASignerDialog demande={creee} titre="Demande de signature créée" onClose={onDone} />
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Demander une signature</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
           <ChampDocument documents={preselect ? [{ id: preselect.id, nom: preselect.nom }] : documents} documentId={documentId} setDocumentId={setDocumentId} disabled={!!preselect} />
@@ -627,7 +610,7 @@ function DemanderSignatureDialog({ documents, preselect, onClose, onDone }) {
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button onClick={submit} disabled={saving}>{saving ? 'Création…' : 'Créer la demande'}</Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -666,7 +649,7 @@ function GenererModeleDialog({ modele, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Générer depuis « {modele.nom} »</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">
           Le modèle est fusionné et le PDF est déposé dans la GED (classement automatique).
@@ -686,7 +669,7 @@ function GenererModeleDialog({ modele, onClose, onDone }) {
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button onClick={generer} disabled={saving}>{saving ? 'Génération…' : 'Générer'}</Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -755,10 +738,10 @@ function MultiSignataireDialog({ documents, roles, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>
-            {etape === 1 ? 'Nouveau circuit de signature' : 'Champs de signature (facultatif)'}
+            {etape === 1 ? 'Nouveau circuit de signature' : 'Circuit créé : liens et champs'}
           </DialogTitle>
         </DialogHeader>
 
@@ -829,7 +812,10 @@ function MultiSignataireDialog({ documents, roles, onClose, onDone }) {
             </div>
           </div>
         ) : (
-          <ChampsSignatureEditor demande={demande} />
+          <>
+            <LiensASigner demande={demande} />
+            <ChampsSignatureEditor demande={demande} />
+          </>
         )}
 
         <DialogFooter>
@@ -844,7 +830,7 @@ function MultiSignataireDialog({ documents, roles, onClose, onDone }) {
             <Button onClick={onDone}>Terminer</Button>
           )}
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -983,15 +969,16 @@ function EnvoiMasseDialog({ modeles, onClose, onDone }) {
         clientIds: source === 'clients' ? clientIds : undefined,
       })
       const lot = res.data
-      toast.success(
-        `Lot créé : ${lot?.nb_envoyes ?? 0}/${lot?.total ?? 0} demande(s) envoyée(s).`)
+      const [reussi, bilan] = bilanDuLot(lot)
+      if (reussi) toast.success(bilan)
+      else toast.error(bilan)
       onDone()
     } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
   }
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Nouvel envoi en masse</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
           <div>
@@ -1042,7 +1029,7 @@ function EnvoiMasseDialog({ modeles, onClose, onDone }) {
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button onClick={submit} disabled={saving}>{saving ? 'Envoi…' : 'Lancer l’envoi'}</Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

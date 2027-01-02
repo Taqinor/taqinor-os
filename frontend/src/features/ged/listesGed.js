@@ -8,10 +8,12 @@ import { toast } from '../../ui'
 export const rows = (r) => r?.data?.results ?? r?.data ?? []
 
 // Une liste GED paginée se lit EN ENTIER (StandardPagination : 50 par défaut,
-// 200 max) : jamais la seule première page.
-export const toutesLesPages = async (appel, params) => {
+// 200 max) : jamais la seule première page. `surPremiere` la reçoit dès qu'elle
+// arrive, pour l'afficher pendant que la suite se lit.
+export const toutesLesPages = async (appel, params, surPremiere) => {
   const res = await fetchAllPages(
-    (page) => appel({ ...params, page, page_size: 200 }).then((r) => r?.data))
+    (page) => appel({ ...params, page, page_size: 200 }).then((r) => r?.data),
+    { onPage: (lignes, { first }) => { if (first) surPremiere?.(lignes) } })
   return Array.isArray(res) ? res : (res?.results ?? [])
 }
 
