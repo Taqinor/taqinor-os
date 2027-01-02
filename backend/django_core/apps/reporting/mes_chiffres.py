@@ -127,7 +127,7 @@ def _cible_en_ttc(objectif):
     """Décision du 02/01/2027 : la cible se lit en HT. Les cibles déjà saisies
     l'ont été en TTC et ne se convertissent jamais en silence : elles restent
     « saisi TTC, à ressaisir » jusqu'à leur ressaisie, que le CRM notera dans
-    ``base_saisie`` (colonne à créer, plan CRM L5F958). Sans elle : TTC."""
+    ``base_saisie`` (colonne à créer, L5F958). Sans elle : TTC."""
     return getattr(objectif, 'base_saisie', 'TTC') != 'HT'
 
 
@@ -200,7 +200,7 @@ _REPONSE = inline_serializer('MesChiffres', {
     'absents': absents_schema('MesChiffresAbsent'),
     'objectif': inline_serializer('MesChiffresObjectif', {
         'du': s.DateField(), 'au': s.DateField(), 'cible': montant(),
-        'cible_base': s.ChoiceField(choices=['HT', 'TTC']),
+        'cible_base': s.CharField(),
         'realise': montant(), 'reste': montant(allow_null=True),
         'pct': s.FloatField(allow_null=True), 'base': s.CharField(),
     }, allow_null=True),

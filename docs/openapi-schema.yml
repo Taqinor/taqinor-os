@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5595, operations: 8483, components: 4419}
+counts: {paths: 5595, operations: 8483, components: 4418}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -10561,6 +10561,7 @@ components:
 - AssetTypeEnum
 - AssistantBudget
 - AssistantCaChiffre
+- AssistantCaChiffreBaseEnum
 - AssistantCaChiffreCleEnum
 - AssistantCaRefus
 - AssistantCaReponse
@@ -10633,7 +10634,6 @@ components:
 - BackupRunResume
 - BackupRunStatutEnum
 - BalanceAgeeLigne
-- Base2c3Enum
 - BatChimieEnum
 - BatterieSouhaiteeEnum
 - BcfAnnulerCorpsRequest
@@ -10983,7 +10983,6 @@ components:
 - ChoisirMotDePasseRequeteRequest
 - ChoixEnum
 - ChoixPhotosRequeteRequest
-- CibleBaseEnum
 - CibleTypeEnum
 - CiviliteEnum
 - ClasseAbcEnum
