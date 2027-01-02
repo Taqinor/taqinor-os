@@ -154,6 +154,7 @@ test('AGR624 — seuil saisi en Paramètres, recette saisie à l’écran, comme
   // l'onglet « Société » ouvert par défaut.
   await page.getByRole('navigation', { name: 'Sections des paramètres' })
     .getByRole('button', { name: 'Calculs, chantiers et champs', exact: true }).click({ timeout: 30_000 })
+  await page.locator('summary h4', { hasText: 'Pompage' }).click({ timeout: 30_000 })
   await expect(page.locator('#pe-ecart-recette')).toBeVisible({ timeout: 30_000 })
   await page.locator('#pe-ecart-recette').fill('1')
   await page.getByRole('button', { name: /Enregistrer/ }).first().click()

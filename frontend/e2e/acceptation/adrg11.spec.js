@@ -404,6 +404,7 @@ etape('PF4.4-ADRG111', ['ADRG111'], async ({ page, suivi, testInfo }) => {
     const lignes = Array.isArray(corps) ? corps : (corps.results ?? [])
     expect(lignes.length, `${passe}Directeur : types d'intervention servis`).toBeGreaterThan(0)
     await expect(d.p.getByText("Chantiers — Types d'intervention").first(), `${passe}Directeur : référentiel chantiers`).toBeVisible(V)
+    await d.p.locator('summary', { hasText: "Types d'intervention" }).click()
     await expect(d.p.locator(`input[value="${lignes[0].libelle.replace(/"/g, '\\"')}"]`).first(),
       `${passe}Directeur : type « ${lignes[0].libelle} » affiché`).toBeVisible(V)
   }
