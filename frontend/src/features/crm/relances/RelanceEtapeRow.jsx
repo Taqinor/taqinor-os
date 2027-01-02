@@ -12,7 +12,7 @@ import {
   VEILLE_PROPOSEE_APRES_JOURS, composerPayload, envoyerFait,
   confirmerReporter, confirmerSauter, confirmerPiece,
 } from './envoiFait'
-import { erreursDuRefus, nommerErreurs, nommerRefus, repartirRefus } from './refusGeste'
+import { erreursDuRefus, estRefusNomme, nommerErreurs, nommerRefus, repartirRefus } from './refusGeste'
 import BarreGestes from './BarreGestes'
 import EnteteEtape from './EnteteEtape'
 import PanneauFait from './PanneauFait'
@@ -251,8 +251,10 @@ export default function RelanceEtapeRow({
   // CAD80 — la saisie du panneau « Fait » est gardée à chaque changement (elle
   // survit à un rechargement), effacée quand le panneau se ferme ou que tout
   // est vidé. Aucun setState ici : l'effet n'écrit que le stockage.
+  // N3 — une réponse refusée par le serveur ne se garde pas : rechargé, rien n'est choisi.
+  const [refusee, setRefusee] = useState(false)
   const saisie = JSON.stringify(composerBrouillon({
-    note, parAppel, reponse: reponseId, groupe: groupeOuvert, rappelLe, rappelHeure,
+    note, parAppel, reponse: refusee ? '' : reponseId, groupe: refusee ? '' : groupeOuvert, rappelLe, rappelHeure,
     motifRefus, motifPerte, perduJunk, motifJunk, raisonAttente, frein, queDarija,
   }))
   useEffect(() => {
@@ -358,7 +360,7 @@ export default function RelanceEtapeRow({
   const choisirReponse = (idx, basculer = true) => {
     const r = reponsesDisponibles[idx]
     if (!r) return
-    setReponseId((cur) => (basculer && cur === r.id ? null : r.id)); setErreurOutcome('')
+    setReponseId((cur) => (basculer && cur === r.id ? null : r.id)); setErreurOutcome(''); setRefusee(false)
     setErreurMotif(''); setErreurRaison(''); setErreurFrein(''); setConfirmationCochee(false)
     if (r && (r.outcome === 'refuse' || r.junk || r.motif_perte)) chargerMotifs()
   }
@@ -468,7 +470,13 @@ export default function RelanceEtapeRow({
     // CADV119 — le frein refusé (409) garde le choix et dit sa phrase d'écran.
     if (refus.frein) setErreurFrein(nommerRefus('Frein principal', REFUS_FREIN_DECISION))
     if (refus.langue) setErreurLangue(refus.langue)
-    if (refus.general || refus.muet) setErreurOutcome(refus.general || messageRefus(err))
+    // Sans champ à corriger, la réponse se dé-choisit tout de suite ; son message reste sous les réponses.
+    const nomme = estRefusNomme(err)
+    setRefusee(nomme)
+    if (refus.general || refus.muet) {
+      setErreurOutcome(refus.general || messageRefus(err))
+      if (nomme) { setReponseId(null); setGroupeOuvert('') }
+    }
   }
 
   // L'envoi lui-même vit dans `envoiFait.js` ; la ligne lui passe son état.
