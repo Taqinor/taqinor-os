@@ -53,7 +53,10 @@ test('le devis garde le moteur /proposal, la facture son PDF legacy', () => {
   // L'aperçu du devis passe toujours par getProposalPdf (le SEUL chemin).
   assert.match(devis, /fetchDevisPreviewBlob[\s\S]{0,900}?ventesApi\.getProposalPdf/)
   // Et il n'ouvre plus d'onglet dans le handler d'aperçu.
-  assert.match(devis, /const handlePreview = \(d\) => \{ setPreviewDevis\(d\) \}/)
+  // (L5 ventes lot 7 : la ligne allégée est d'abord complétée, puis l'aperçu s'ouvre.)
+  const apercu = devis.match(/const handlePreview = async \(d\) => \{[\s\S]*?\n  \}/)?.[0] ?? ''
+  assert.match(apercu, /setPreviewDevis\(complet\)/)
+  assert.doesNotMatch(apercu, /window\.open|openPdf/)
 
   // VNT102 — l'aperçu de la facture vit dans factureList/useFactureDocuments.js.
   const facture = lireSourcesFactureList()

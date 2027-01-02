@@ -6,6 +6,7 @@
 //   node --test src/pages/ventes/DevisListVX222Relance.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { lireSourcesDevisList } from './devisList/lireSources.mjs'
 
 // SPL203 — DevisList.jsx + devisList/*.{js,jsx} (le code suit ses déplacements).
@@ -41,9 +42,15 @@ test('VX222 : le clic réel « Ouvrir WhatsApp » en mode relance porte un messa
 test('VX222 : la relance est consignée au chatter du devis (noterDevis) et jamais bloquante', () => {
   const openBody = SRC.slice(SRC.indexOf('const openWhatsApp = async'),
     SRC.indexOf('const openWhatsApp = async') + 1200)
-  assert.match(openBody, /ventesApi\.noterDevis\(/)
-  assert.match(openBody, /Relance du devis/)
-  assert.match(openBody, /\.catch\(\(\) => \{\}\)/)
+  assert.match(openBody, /if \(relanceMode\) demanderSiEnvoyee\(waTarget\)/)
+  // L5 ventes lot 6 — la note dit « préparée » à l'ouverture, « envoyée » quand la
+  // personne le confirme ; aucune des deux n'est attendue, un refus est rattrapé.
+  const demande = SRC.match(/const demanderSiEnvoyee = \(d\) => \{[\s\S]*?\n  \}/)?.[0] ?? ''
+  assert.match(demande, /noterRelanceDevis\(d, 'préparée'\)\.catch\(/)
+  assert.match(demande, /onClick: \(\) => noterRelanceDevis\(d, 'envoyée'\)[\s\S]*?\.catch\(/)
+  assert.doesNotMatch(demande, /await/)
+  const note = readFileSync(new URL('../../features/ventes/aFaire/useRelances.js', import.meta.url), 'utf8')
+  assert.match(note, /noterRelanceDevis = [^\n]*\n\s*ventesApi\.noterDevis\(d\.id, `Relance du devis /)
 })
 
 test('AMSG37 : le message de rappel est le texte SERVI (waData.message_relance), jamais un texte codé', () => {

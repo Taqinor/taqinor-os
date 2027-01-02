@@ -73,8 +73,8 @@ test('VX55 : fetchDevis transmet le signal du thunk à chaque page', () => {
     VENTES_SLICE_SRC.indexOf("export const createDevis"))
   // VX163 — fetchDevis enrobé par createCancellableThunk : (requete, { signal }).
   // T4-X4-005 — l'écran Devis demande UNE page (`requete`) : le signal du thunk
-  // suit les DEUX chemins (toutes les pages sans requête, une page avec), et la
-  // synthèse par statut lue à côté de la page est annulée avec elle.
+  // suit les DEUX chemins (toutes les pages sans requête, une page avec) ET les
+  // onglets lus à côté de la page.
   assert.match(fetchDevisBody, /createCancellableThunk\('ventes\/fetchDevis', \(requete, \{ signal, dispatch, getState \}\)/)
   assert.match(fetchDevisBody, /ventesApi\.getDevis\(\{ page, page_size: pageSize \}, \{ signal \}\)/)
   assert.match(fetchDevisBody, /chargerPageDevis\(requete, signal, \{ dispatch, getState \}\)/)
@@ -82,7 +82,12 @@ test('VX55 : fetchDevis transmet le signal du thunk à chaque page', () => {
     VENTES_SLICE_SRC.indexOf('async function chargerPageDevis'),
     VENTES_SLICE_SRC.indexOf('export const fetchDevis'))
   assert.match(pageBody, /ventesApi\.getDevis\(\{ \.\.\.requete, page: requete\.page \?\? 1 \}, \{ signal \}\)/)
-  assert.match(pageBody, /ventesApi\.getDevisSynthese\(\{ signal \}\)/)
+  assert.match(pageBody, /lireOngletsDevis\(requete, \{ dispatch, getState, signal \}\)/)
+  // L5 ventes lot 7 — la synthèse porte sur toute la portée, aucun filtre ne la
+  // change : elle n'est plus annulée avec la page (chaque lecture annulée
+  // continuait de tourner au serveur), mais UNE seule tourne à la fois.
+  assert.match(pageBody, /if \(dispatch && syntheseALire\(requete, getState\?\.\(\)\?\.ventes\)\) \{\s*dispatch\(syntheseDemandee\([^\n]*\n\s*ventesApi\.getDevisSynthese\(\)/)
+  assert.match(VENTES_SLICE_SRC, /function syntheseALire\([^)]*\) \{\s*if \(ventes\.devisSyntheseChargement\) return false/)
 })
 
 test('VX55 : LeadsPage annule le thunk fetchLeads au cleanup d\'effet (démontage/changement de filtre)', () => {
