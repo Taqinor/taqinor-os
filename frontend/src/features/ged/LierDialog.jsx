@@ -6,7 +6,7 @@ import gedApi from '../../api/gedApi'
 import { useEntitySearch } from '../../lib/search/entityRoutes'
 import { Button, Input, toast } from '../../ui'
 import { Fenetre } from './Fenetre'
-import { toastSiMuet } from './listesGed'
+import { toastSiMuet, toutesLesPages } from './listesGed'
 
 // Type rendu par la recherche → fiche qui accepte un document.
 const FICHES = {
@@ -97,8 +97,8 @@ export function LierDocumentDialog({ model, id, onClose, onLie }) {
   useEffect(() => {
     if (terme.length < 2) return undefined
     const attente = setTimeout(() => {
-      gedApi.searchDocuments({ q: terme })
-        .then((r) => setLu({ terme, documents: r.data.results, failed: false }))
+      toutesLesPages(gedApi.searchDocuments, { q: terme })
+        .then((documents) => setLu({ terme, documents, failed: false }))
         .catch(() => setLu({ terme, documents: [], failed: true }))
     }, 250)
     return () => clearTimeout(attente)
