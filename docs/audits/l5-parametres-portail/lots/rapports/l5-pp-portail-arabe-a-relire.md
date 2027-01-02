@@ -274,3 +274,11 @@ et les mots « عرض السعر » (devis), « التركيب » (la pose, et l
 | Copier | <span dir="rtl">نسخ</span> | |
 | Copié | <span dir="rtl">تم النسخ</span> | |
 | Copie impossible | <span dir="rtl">تعذر النسخ</span> | |
+| Demander votre visite gratuite | <span dir="rtl">طلب زيارتكم المجانية</span> | |
+| La signature se fait sur le devis final, après une visite technique gratuite. | <span dir="rtl">يتم التوقيع على عرض السعر النهائي، بعد زيارة تقنية مجانية.</span> | |
+| Visite technique demandée : nous vous contactons pour fixer le jour. | <span dir="rtl">تم طلب الزيارة التقنية: سنتصل بكم لتحديد اليوم.</span> | |
+| Visite technique faite : votre devis final est en préparation. | <span dir="rtl">تمت الزيارة التقنية: عرض السعر النهائي قيد الإعداد.</span> | |
+| Visite technique prévue le 04/01/2027 à 10:00. | <span dir="rtl">الزيارة التقنية مقررة يوم 04/01/2027 على الساعة 10:00.</span> | |
+| Avant la signature de votre devis DEV-…. | <span dir="rtl">قبل توقيع عرض السعر DEV-….</span> | |
+| À régler | <span dir="rtl">للأداء</span> | |
+| Votre lien reste valable. | <span dir="rtl">رابطكم ما زال صالحًا.</span> | |

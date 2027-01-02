@@ -361,6 +361,76 @@ Noté : une modification hors de mes dossiers devient une demande ici. Aucune ce
 - `vitest` portail, liens et pages client des chantiers : 291 verts. `backend-lint-fast`, schéma et formes de l'API : OK.
 - Chromium seulement. Aucun vrai message envoyé. L'arabe attend sa relecture (trois mots ajoutés à la liste).
 
+## Parcours au téléphone, réseau lent, activité vue du bureau, accès N2 (02/01/2027, dernier tour)
+
+### 1. N2 (contre-rejeu) : « Ouvrir l'accès », corrigé
+- Cause : deux demandes se suivaient (la ligne, puis l'accès) ; recharger entre les deux laissait « Pas encore ouvert ». L'écran ne montrait rien pendant l'attente.
+- Maintenant : UNE demande fait tout (`POST portail/comptes-portail/ouvrir-acces/`), sous verrou. Le bouton dit « En cours… » et se grise, une phrase nomme le client, la liste est relue même si la réponse se perd.
+- Tests : deux demandes en parallèle, avec et sans ligne déjà là, donnent un compte, une ligne, un e-mail ; sans le verrou, le test est rouge. Au navigateur (390 px, réponse retenue 6 s) : trois appuis de plus, une seule demande ; page rechargée pendant l'attente, un accès « Ouvert » (capture 19).
+
+### 2. Virement annoncé, jusqu'à l'argent
+- **Notification dans `/notifications`** : la ligne existe (capture 20). Elle ne se voit pas tout de suite dans deux cas voulus : hors des heures de travail, elle attend l'ouverture (annoncé samedi : lundi 8 h 30, j'ai avancé l'heure à la main) ; chez le Directeur, elle attend le résumé de 7 h 30 (D-PP-7), la tâche étant là aussitôt. Un appui mène à la facture, encadrée. Rien à demander à Notifications pour l'affichage.
+- **Encaisser** par la fenêtre de l'écran : facture « Payée », annonce « Traité », client « Reste à payer 0,00 MAD » (capture 20).
+- **Rapprocher** la ligne « Initié » : confirmation, paiement « Payé », un seul règlement de 4 800 MAD, facture « Payée » (capture 21).
+- **VIR-1, corrigé** : la tâche « à vérifier en banque » restait ouverte après l'encaissement. Elle se coche quand la facture est soldée. Règlement partiel : elle reste ouverte, comme la facture.
+- Vu : un responsable sans le droit d'encaisser reçoit l'annonce et arrive sur la facture, sans bouton « Encaisser ».
+
+### 3. Le parcours entier au téléphone, français puis arabe (captures 17 et 18)
+Une cliente neuve, 390 px, pages réelles du site et de l'ERP : proposition, visite, signature, suivi, acompte, virement, solde, panne, tout payé. La visite, la signature, le virement et la panne sont vraiment envoyés ; les étapes du bureau sont posées par script. Rien ne dépasse, l'arabe se lit de droite à gauche, chiffres 0-9, dates JJ/MM/AAAA, montants « 15 000,00 MAD ».
+
+Corrigé :
+- **PAR-1** « Votre dossier » disait « rien à faire » alors que la visite reste à demander : bouton « Demander votre visite gratuite », puis le jour prévu.
+- **PAR-2** une facture à payer disait « Émise » : « À régler » ; montant prérempli avec une virgule.
+- **PAR-3** une référence ne se coupe plus en deux lignes.
+
+Ce qu'un client ne comprend pas seul :
+| Où | Ce qui bloque | À qui |
+|---|---|---|
+| Proposition | « Et après ? Visite technique sous 48–72 h » encore annoncé une fois la visite faite, et même après signature | Ventes, `apps/web/src/pages/proposition/[...token].astro` |
+| Proposition signée | « Demander une modification » toujours offert | Ventes, même page |
+| Proposition en arabe | Restes en français (« Installation solaire », pied de page, bandeau des cookies), « 10 / 5 ans » inversé, montant à l'opposé de son titre | Ventes, même page |
+| Proposition, visite | Créneaux choisis perdus si la page se recharge ; réponse perdue : « n'a pas abouti » alors que la demande est arrivée (une seule fois) | Ventes, même page |
+| Suivi | Deux pages différentes pour un même chantier : celle du site (ouverte par le devis signé) et celle de l'ERP. Elles disent la même étape, pas avec le même habillage ni les mêmes étapes | question O |
+| « Votre dossier » | Aucun lien vers le suivi : avec ce seul lien, on ne peut pas signaler une panne | question O |
+| Page du ticket | Mot « ticket », pas de barre de contact ; hors ligne : « Un souci de notre côté » | SAV, `TicketSuiviPage.jsx` |
+| Suivi, chantier clos sans PV signé | Reste à « Réception avec vous » | règle voulue, `suivi_client.py:243` |
+| Choix d'un fichier, date | Langue du téléphone, pas de la page | rien à faire |
+
+### 4. Réseau lent et réseau coupé
+Application construite comme en production, 50 Ko/s, 400 ms.
+| Page | Réseau lent | Aucune réponse | Coupure pendant un envoi, puis renvoi |
+|---|---|---|---|
+| Votre dossier | blanche 36 s, puis complète | **corrigé (RES-7)** : « Votre lien reste valable », « Réessayer » | virement, modification du devis : 1 seul enregistré |
+| Suivi du chantier | idem | dit, « Réessayer » | panne : 1 seule |
+| Ticket | idem | dit, mais « de notre côté » | réponse : 1 seule (tour précédent) |
+| Lien mort | idem | **corrigé (RES-7)** : dit que le serveur ne répond pas | nouveau lien : 1 seule demande |
+| Connexion | idem | dit, identifiant gardé | sans objet |
+| Espace à onglets (7 écrans joués) | non mesuré | **corrigé (RES-8)** : bouton « Réessayer », 10 écrans | rien rejoué |
+| Proposition (site) | non mesurée | message, voir plus haut | visite, signature : 1 seule, compté en base |
+
+**36 secondes de page blanche : cause trouvée.** Toutes les pages téléchargent le module 3D des toitures (696 Ko), car un petit outil commun de Vite est rangé dans son paquet.
+- **Demande au propriétaire de `frontend/vite.config.js`** : dans `manualChunks`, après `if (id.startsWith(RB_PREFIX)) return 'roof-tool'`, ajouter `if (id.includes('vite/preload-helper') || /[\\/]lib[\\/]pluriel/.test(id)) return 'demarrage'`. Essayé sur une copie jetable : 1 623 → 928 Ko, 37,6 → 23,4 s.
+- **Demande, `components/ShellGlobal.jsx:36`** : l'application hors ligne s'installe aussi chez le client qui ouvre un simple lien, 856 fichiers, environ 6 Mo de son forfait. La réserver aux écrans de l'équipe.
+- **Demande, `frontend/index.html`** : afficher « Chargement… » avant le premier script.
+
+### 5. Ce que le bureau voit de l'activité d'un client
+**ACT-1** : un seul endroit, l'onglet « Activité des clients » (Portail client, Administration). Page ouverte, document ouvert, virement annoncé, panne signalée, réponse au devis, document déposé ; filtres, recherche, lien vers la fiche, 90 jours (capture 22, événements réels). Rien à cocher : ce qui attend un geste reste dans Notifications, sans doublon.
+
+Limites :
+- une page ne garde que sa dernière ouverture, celles de l'équipe comptent aussi ;
+- « nouveau lien demandé » reste dans « Liens envoyés » ;
+- **demande à Chantiers** : noter l'ouverture d'un document depuis la page de suivi ; **demande à Ventes** : noter l'ouverture du PDF depuis la proposition. Ni l'une ni l'autre ne laisse de trace aujourd'hui ;
+- les téléchargements faits dans l'espace à onglets sont au journal d'audit, pas ici.
+
+### 6. Question nouvelle
+**O. Une seule page de suivi pour le client ?** 1. oui : le devis signé ouvre le suivi de l'ERP, et « Votre dossier » y mène ; 2. garder les deux. Conseillé : **1**, c'est là que le client signale une panne.
+
+J à N attendent toujours. Tâches décidées de mon lot : aucune restante (le reste de PT-46 est à Chantiers).
+
+### Vérifié, et limites
+- Django `apps.portail` : 600 tests OK. `core` : 6 rouges, les mêmes sans ma modification (pas de Redis sur ce poste, générateurs d'application). Schéma de l'API et `backend-lint-fast` : OK après N2.
+- Chromium seulement, aucun vrai message envoyé, aucun téléphone réel. L'arabe attend sa relecture (huit phrases ajoutées).
+
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
 - **Lien refait** : si l'ancien est mort, « Générer le lien de suivi » donne un jeton neuf, ouvert **30 jours** (mon choix : `DUREE_LIEN_REFAIT`) ; l'ancien reste mort. Le jour est écrit dans le jeton, donc pas de colonne. Chantier annulé : refus expliqué.
