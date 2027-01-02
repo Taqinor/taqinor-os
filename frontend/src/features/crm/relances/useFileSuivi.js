@@ -168,6 +168,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
     // Une relecture du même segment se fait en place : la file ne se vide jamais pour se remplir.
     if (lu.current !== scope) queueMicrotask(() => setLoading(true))
     return charger()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `charger` est refait à chaque rendu et lit l'état courant par ses refs ; le suivre relirait la file sans fin.
   }, [scope, rafraichir])  // `rafraichir` : la page signale une écriture voisine (liste froide)
 
   const retirer = (id) => setEtapes((prev) => prev.filter((e) => e.id !== id))
