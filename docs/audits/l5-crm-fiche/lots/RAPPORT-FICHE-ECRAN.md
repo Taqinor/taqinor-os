@@ -4,7 +4,26 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027, 13:34 UTC) — dernière refusion EN ATTENTE de la liste
+## Message à l'orchestrateur (02/01/2027, 14:40 UTC) — rouge réel corrigé : 1a7aa1ec79 — test `LeadWorkspace.conflitUnMessage`
+
+Tête de la PR avant correction : 9d4c23e675 (liste e96b32a5df, main 2612be11bc dedans). La CI y a rougi
+`frontend-vitest-shard (4)` : `src/features/crm/workspace/LeadWorkspace.conflitUnMessage.test.jsx` › « tout autre refus
+garde son message global » (« expected "vi.fn()" to be called with arguments: [ 'Étape refusée.' ] », reçu
+`'Étape refusée.', { id: 'Étape refusée.' }`). Reproduit 3 fois ici. Cause : `src/api/axios.js:49` (venu de main) ajoute
+un identifiant anti-doublon au message global ; le produit est juste, l'attente du test était trop stricte. Corrigé dans
+le test seul (1a7aa1ec79) : 2 passés. **Cette poussée est partie seule, avant la fin de la CI de 9d4c23e675** (un crochet
+de ce poste exige de pousser tout commit local) : le verdict Playwright de la CI sur 9d4c23e675 est donc perdu, la CI
+rejoue tout sur la nouvelle tête.
+
+Contrôles locaux sur 9d4c23e675 (revenus à 14:40) : `check_api_contract` OK (2559 appels) ; `check_frontend_errors` OK ;
+`check_openapi_schema --strict` OK (8608 opérations) ; empreinte CODEMAP OK ; `bandit` rc 0 ; `check_stages.py` rc 0
+(« Stage names consistent with STAGES.py. ») ; build neuf rc 0. Playwright local, 6 fichiers, `dist` neuf, serveur
+relancé : **119 passés, 5 rouges, 2 sautés** — `fiche-forme:810` à 390 (tailles et graisses ; déjà vu instable),
+`leads-board:36` (LB33), `leads-density:838`, `leads-density:916` à 1440 et 1366. Joués pendant que les 202 gardes
+chargeaient la machine ; PAS rejoués seuls : je ne sais pas s'ils sont réels, la CI tranchera (`e2e-shard`). Suite
+vitest entière et `ci_guards.py stage-names` : encore en cours ici ; en CI `stage-names` est vert sur 9d4c23e675.
+
+### Message précédent (13:34 UTC) — dernière refusion en attente de la liste
 
 J'attends « leads-density tout vert : <sha> » en tête de `RAPPORT-LOT-3-LISTE.md`. Vérifié toutes les 5 à 10 minutes
 depuis 12:40 : la branche `claude/focused-ramanujan-syzdet` est immobile à bba0b4bd71 et la ligne n'y est pas. `main` est à
