@@ -24,6 +24,16 @@ const STATUT_TONE = {
   unknown: 'neutral',
 }
 
+// À quoi sert chaque dépendance, avec son nom technique en petit. Une clé
+// inconnue garde le libellé servi.
+const A_QUOI_SERT = {
+  db: ['Base de données', 'PostgreSQL'],
+  cache: ['Mémoire rapide', 'Redis'],
+  celery_broker: ['Tâches automatiques', 'Celery et Redis'],
+  storage: ['Fichiers et photos', 'MinIO'],
+  llm_ia: ['Assistants IA', 'lecture de documents et rédaction'],
+}
+
 export default function EtatDependancesPage() {
   const { data: dependances, loading, erreur, relire } = useLectureSeule(
     () => coreApi.degradedMode.getStatus(),
@@ -41,11 +51,16 @@ export default function EtatDependancesPage() {
         <h1 className="text-xl font-semibold">État des dépendances</h1>
       </div>
       <div className="space-y-3">
-        {dependances.map((dep) => (
+        {dependances.map((dep) => {
+          const [nom, technique] = A_QUOI_SERT[dep.cle] ?? [dep.label, null]
+          return (
           <Card key={dep.cle}>
             <CardContent className="space-y-2 p-4">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium">{dep.label}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">
+                  {nom}
+                  {technique && <span className="ml-2 text-xs font-normal text-muted-foreground">{technique}</span>}
+                </p>
                 <Badge tone={STATUT_TONE[dep.statut] || 'neutral'}>
                   {STATUT_LABEL[dep.statut] || dep.statut}
                 </Badge>
@@ -68,7 +83,8 @@ export default function EtatDependancesPage() {
               )}
             </CardContent>
           </Card>
-        ))}
+          )
+        })}
       </div>
     </div>
   )

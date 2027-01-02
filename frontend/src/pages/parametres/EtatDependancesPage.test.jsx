@@ -30,7 +30,8 @@ describe('EtatDependancesPage (NTOBS11)', () => {
       ],
     })
     renderPage(<EtatDependancesPage />)
-    await waitFor(() => expect(screen.getByText('Stockage objet (MinIO)')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Fichiers et photos')).toBeInTheDocument())
+    expect(screen.getByText('MinIO')).toBeInTheDocument()
     expect(screen.getByText('Panne')).toBeInTheDocument()
     expect(screen.getByText('Téléversement de documents')).toBeInTheDocument()
     expect(screen.getByText('CRUD leads/devis')).toBeInTheDocument()
