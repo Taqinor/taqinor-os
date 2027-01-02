@@ -30,6 +30,7 @@ import { useRaisonFroid } from '../useRaisonFroid'
 import { useConfirmerRecul } from '../confirmRecul'
 import { useLeadDraft, rememberVille } from './useLeadDraft'
 import useHistoriqueLead from './useHistoriqueLead'
+import useUnMessageDePanne from './useUnMessageDePanne'
 import { schedulePrefetch } from './leadPrefetch'
 import { dirtyKeys, getField, leadOppose, usersAvecResponsable } from './draftCore'
 import { contactDuLead, refusWhatsApp } from './contactLead'
@@ -169,6 +170,7 @@ function Fiche({
   const {
     state, field, setField, saveState, leaveGuard, changeStage, loadFresh,
   } = draft
+  useUnMessageDePanne(state.panne, draft.etatEnregistrement)
   // D5 — un champ revenu à la valeur enregistrée (GPS vidé) n'a plus d'erreur, même si un autre reste refusé.
   const salesRef = useRef([])
   useEffect(() => {
