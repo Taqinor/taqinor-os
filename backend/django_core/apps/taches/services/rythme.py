@@ -1110,7 +1110,6 @@ def _nuit_du_compte(reglages, jour):
     mon rythme »), révélation `revue`, pauses."""
     from apps.taches.services import revelations  # import local : revelations lit creer_carte d'ici
     user = reglages.proprietaire
-    user.company_id = reglages.company_id  # la société de la ligne fait foi (MAJ-4)
     if reglages.comprendre_mon_rythme:
         plans = plans_du_rythme(user, jour)
         etat = _derive(user, _blocs(user, etat_rythme(reglages, plans, jour), jour), plans, jour)
@@ -1128,11 +1127,13 @@ def etapes_nocturnes(company_id, jour):
     conditionnées par l'état."""
     _expirer(company_id, jour)
     _ignorer(company_id, jour)
+    from apps.taches.auth_jeton import _poser_societe
     from apps.taches.views.base import a_le_droit  # la garde des routes (invariant 28)
     lignes = (ReglagesRythme.objects.filter(company_id=company_id, proprietaire__is_active=True)
-              .select_related('proprietaire', 'proprietaire__role').order_by('pk'))
+              .select_related('company', 'proprietaire', 'proprietaire__role').order_by('pk'))
     for reglages in lignes:
-        if not a_le_droit(reglages.proprietaire):  # rôle vidé de `taches_voir` : rien ne lui est servi
+        user = reglages.proprietaire  # D-PP-31 : société et rôle de la ligne ; droit retiré : rien
+        if not _poser_societe(user, reglages) or not a_le_droit(user):
             continue
         # Revue F2 #2 : un compte en échec (savepoint défait) n'arrête pas les autres ; journal sans donnée
         # personnelle (id du compte et classe de l'erreur).
