@@ -1,5 +1,7 @@
 # Lot 3 de la liste des leads — rapport de la session « écran »
 
+**catch corrigé : 927da6415f** (`urlFilters.js`, compris dans b088707034 ; `check_frontend_errors.py` vert)
+
 **Sans responsable corrigé : dd09abc410**
 
 **prêt pour refusion : dd09abc410** (code jugé ; seul ce rapport le suit). `leads-density` vert depuis 927da6415f. Aucune fusion depuis 4834c8be8c.
