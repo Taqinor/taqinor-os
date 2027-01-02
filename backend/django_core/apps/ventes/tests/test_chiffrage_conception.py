@@ -606,8 +606,16 @@ class R27FactureCorrigeeApresLaSimulationTest(
     def test_r27_6_devis_envoye_jamais_touche_la_fiche_dit_la_nouvelle_facture(self):
         self._fiche_dit_la_nouvelle_facture('envoye')
 
-    def test_r27_6_devis_accepte_jamais_touche_la_fiche_dit_la_nouvelle_facture(self):
-        self._fiche_dit_la_nouvelle_facture('accepte')
+    def test_r27_6_devis_accepte_jamais_touche_la_fiche_garde_ses_chiffres(self):
+        """L5F-284 — signé : la facture corrigée après ne change plus rien à ce que la fiche dit du devis accepté."""
+        user, lead, devis = self._devis_parti('accepte')
+        fiche = self._api(user).get('/api/django/ventes/conception/%d/' % lead.pk).data
+        self.assertEqual((list(fiche['valeurs']), fiche['payback_devis']['devis_ref']), (['avec'], devis.reference))
+        table, rangee = fiche['valeurs']['avec'], self._economie_rangee(devis.pk, 'avec')
+        self.assertEqual((table['economies_annuelles']['valeur'], table['payback']['economie_annuelle'],
+                          table['payback']['source']), (rangee, rangee, 'devis'))
+        self.assertIsNotNone(table['payback']['valeur'])
+        self.assertNotIn('phrase', table['payback'])
 
     def test_l93f14_option_que_le_devis_ne_vend_pas_ni_prix_ni_retour(self):
         """L93F-14 — devis « Sans batterie » seul, conception à deux options : la carte du lead annonçait l'option

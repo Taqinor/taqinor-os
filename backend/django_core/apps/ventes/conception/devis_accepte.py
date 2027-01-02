@@ -69,7 +69,7 @@ def _table(devis, option, lignes, marche, cles):
     return table
 
 
-def servir_le_devis_accepte(forme, version, devis):
+def servir_le_devis_accepte(forme, devis):
     """``forme`` (contrat ``conception_lead.json``) avec les chiffres du devis accepté : une seule option, la sienne.
 
     Ce qui ne parle que de la version calculée (suppositions, pose, verdict de livraison, « recalcul en cours ») n'est
@@ -80,13 +80,13 @@ def servir_le_devis_accepte(forme, version, devis):
         AVEC_BATTERIE, SANS_BATTERIE, deux_options_declarees, filter_lines_for_option, lignes_avec_produit)
 
     toutes = list(lignes_avec_produit(devis))
-    marche = devis.mode_installation or version.marche
+    marche = devis.mode_installation or forme['marche']
     option = option_du_devis(devis, toutes)
     lignes = (filter_lines_for_option(toutes, AVEC_BATTERIE if option == 'avec' else SANS_BATTERIE, devis=devis)
               if deux_options_declarees(devis, lignes=toutes) else toutes)
     cles = (forme['valeurs'].get(option) or next(iter(forme['valeurs'].values()), {})) if forme['valeurs'] else {}
     valeurs = {option: _table(devis, option, lignes, marche, cles)}
-    lue = SimpleNamespace(etat='complet', marche=marche, blocs=version.blocs or {})
+    lue = SimpleNamespace(etat='complet', marche=marche, blocs=forme.get('blocs') or {})
     valeurs, payback = _payback_servi(lue, valeurs, devis=devis)
     return dict(
         forme, etat='complet', refus=None, marche=marche, option_retenue=option, valeurs=valeurs,
@@ -102,11 +102,8 @@ def servir_le_devis_accepte(forme, version, devis):
 
 def conception_servie_du_lead(company, lead):
     """La conception que la fiche montre : la version courante, ou les chiffres du devis ACCEPTÉ d'un lead signé."""
-    from ..selectors_conception import _forme, _versions
+    from ..selectors_conception import conception_courante
 
-    version = _versions(company, lead.pk, None).filter(courante=True).select_related('company').first()
-    if version is None:
-        return None
-    devis = devis_accepte_du_lead(company, lead)
-    forme = _forme(version, payback=devis is None)
-    return forme if devis is None else servir_le_devis_accepte(forme, version, devis)
+    forme = conception_courante(company, lead.pk)
+    devis = devis_accepte_du_lead(company, lead) if forme is not None else None
+    return forme if devis is None else servir_le_devis_accepte(forme, devis)
