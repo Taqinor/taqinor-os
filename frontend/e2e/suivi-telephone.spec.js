@@ -395,6 +395,26 @@ base.describe('suivi : les mesures au téléphone', () => {
     }
   }
 
+  // N2 — « Pas sur WhatsApp » : sa case et « Confirmer » sont à l’écran à l’ouverture ; confirmé, le panneau part.
+  for (const chemin of ECRANS) {
+    base(`N2 ${chemin} : « Pas sur WhatsApp » montre sa case et « Confirmer », puis se ferme @webkit`, async ({ page }) => {
+      await monter(page, chemin)
+      await poser(page)
+      await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' })
+      const id = await lignes(page).filter({ has: page.locator('.cs-geste[data-code="whatsapp"]') }).first().getAttribute('data-ligne')
+      const ligne = page.locator(`.cs-file li[data-ligne="${id}"]`)
+      await ligne.locator('.cs-plus__bouton').click()
+      await page.locator('.cs-plus__feuille').getByRole('button', { name: 'Pas sur WhatsApp' }).click()
+      const caseACocher = ligne.getByTestId('confirmer-sans-ouverture')
+      const confirmer = ligne.locator('.cs-ligne__dessous button').filter({ hasText: /^Confirmer/ })
+      await expect(caseACocher).toBeInViewport({ ratio: 1 })
+      await expect(confirmer).toBeInViewport({ ratio: 1 })
+      await caseACocher.locator('input').check()
+      await confirmer.click()
+      await expect(page.locator('.cs-file .cs-ligne__dessous')).toHaveCount(0)
+    })
+  }
+
   base('L5S-155 pendant l’appel : script entier ouvert, composer et noter sans défiler, aucun doré', async ({ page }) => {
     await monter(page, '/crm/relances')
     await poser(page)

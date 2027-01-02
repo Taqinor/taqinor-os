@@ -97,6 +97,15 @@ const SORTIES = ['classer', 'perdu']
 const ICONES = { appeler: Phone, whatsapp: MessageCircle, email: Mail }
 const ANCRES = { appeler: 'geste-noter-appel', whatsapp: 'geste-envoyer-whatsapp', reporter: 'geste-fixer-rappel' }
 
+// N2 — « Pas sur WhatsApp » choisi, au menu ou sous « Autre réponse » : sa case et « Confirmer » se placent à
+// l'écran (deux passes, comme N1 : le panneau finit de se monter entre les deux).
+function placerPasSurWhatsApp(bouton, zone) {
+  if (bouton?.textContent.trim() !== PARCOURS.modeles.pas_sur_whatsapp.label) return
+  const placer = () => placerALecran(zone.querySelector('[data-testid="confirmer-sans-ouverture"], textarea'), zone)
+  setTimeout(placer, 0)
+  setTimeout(placer, 300)
+}
+
 // La suite de boutons de `RelanceEtapeRow` qui mène à une réponse : son groupe, puis elle.
 function cheminVers(reponses, cible) {
   if (!cible) return []
@@ -515,7 +524,10 @@ export default function LigneSuivi(props) {
       )}
       {ouvert && <LigneDepliee etape={etape} />}
       {ouvert && (
-        <ul className="cs-ligne__dessous" data-dessous ref={dessous} tabIndex={-1}>
+        <ul
+          className="cs-ligne__dessous" data-dessous ref={dessous} tabIndex={-1}
+          onClick={(e) => placerPasSurWhatsApp(e.target.closest('button'), e.currentTarget)}
+        >
           <RelanceEtapeRow
             key={montage}
             {...props} busyId={busyId} porteAncres={porteAncres}
