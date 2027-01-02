@@ -4,17 +4,36 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027) — essai 4 lu en entier ; PAS ENCORE « tête pour essai 5 » : deux bloquants en cours
+## Message à l'orchestrateur (02/01/2027) — tête pour essai 5 : 317636fbbf (code ; les commits suivants ne touchent que ce rapport)
 
-`essai-fiche-4.md` a joué 2555fddc4. **Déjà corrigés depuis, dans d5f3337864** (tête courante du code) : point 3, barre du
-pouce à quatre boutons (a7e7f695ad : tient à 390 et à 358, mesure e2e ; sous 376 px seul « Appeler » garde son
-pictogramme, donc à 360 aussi) ; point 4, « Froid… » désactivé avec la raison sur un lead signé, ordinateur et téléphone
-(5fcb3b64b2) ; L5F-243, le texte à 12,48 px (aide « @ », d5f3337864).
+Les deux bloquants de l'essai 4 et ses points 3 et 4 sont corrigés ; refusion faite (liste 552508a6b9, moteur 4258d8aefc,
+serveur 32935e69c8, main ef56b63f1e).
 
-**En cours, trois lanes** : L : bloquant 1 (fiche ouverte depuis le suivi, mise en page selon la largeur du panneau, test
-à 1440, 1366, 1920 ; `origin/main` comparé) + parcours au téléphone (point 7) ; M : bloquant 2 (carte « Conception » sur la
-même source que la pastille) + L5F-244 (orange à 3,03:1) + L5F-245 (saut de 32 à 44 px à 1440) ; N : L5F-246 (requêtes à
-l'ouverture par l'adresse, demandes au moteur).
+**Contrôles, tous joués sur 317636fbbf** :
+- `npx vitest run` entier : **1300 fichiers, 21 191 passés, 0 échec**. `npm run lint` : 0. `node --test` : 4676 passés,
+  0 échec. `VITE_E2E=1 npm run build` : 0.
+- Playwright, 6 specs, un seul ouvrier : **115 passés, 3 rouges, 2 sautés**. `fiche-forme`, `leads`, `leads-board`,
+  `mobile`, `devis` : 0 rouge. Les 3 rouges sont dans `e2e/leads-density.spec.js` (fichier de la LISTE) :
+  - `:206` kanban, 1440 et téléphone : déjà diagnostiqué, rouge sur la branche de la liste seule (demande plus bas).
+  - `:832` « téléphone 390×844, sans groupe : première fiche haute, et le compte de fiches entières » : 7 fiches pour
+    8 attendues. **Rouge aussi sur `origin/claude/focused-ramanujan-syzdet` seule (552508a6b9)**, bâtie et jouée à part
+    sur la même pile (« Expected: >= 8, Received: 7 ») : pas à moi. Cause non cherchée (test arrivé avec L5F-179).
+- Gardes, toutes rc 0 : `check_liste_page1`, `check_fetchallpages_taille_page`, `check_frontend_query_params`,
+  `check_api_shapes`, `check_routes_appelees`, `check_frontend_errors`, `check_test_determinism`,
+  `check_tests_source_regex`, `check_garde_contact`, `check_palier_seul`, `check_ancres_taches`,
+  `check_duplicats_litteraux`, `check_test_placement`, `check_forme_code`, `check_money_monodevise`, empreinte CODEMAP,
+  `check_openapi_schema`.
+- Non joué ici : `ci_guards.py stage-names` en un passage (`check_stages.py` ne finit pas sur cette machine, ADEP21 et
+  QAH11 exigent `pwsh`) ; la suite serveur CRM ; Safari / iOS.
+
+**Les sept points de l'essai 4** : 1 corrigé (c06db8c9af, `main` n'avait pas le défaut) ; 2 corrigé côté écran
+(0e94eb7788 ; option et montant signés attendent le serveur) ; 3 corrigé (a7e7f695ad) ; 4 corrigé (5fcb3b64b2) ;
+5 corrigé (245 : 7114cab362 ; 243 : d5f3337864 ; 244 : 64037dc34c) ; 6 **NON ATTEINT** (6,96 s avec latence émulée,
+demandes au moteur et au socle) ; 7 corrigé, c'était le produit (6375f0e287). Détail ci-dessous.
+
+**Déjà corrigés avant l'essai 4 (il a joué 2555fddc4)** : point 3, barre du pouce à quatre boutons (tient à 390 et à 358,
+mesure e2e ; sous 376 px seul « Appeler » garde son pictogramme) ; point 4, « Froid… » désactivé avec la raison sur un
+lead signé, ordinateur et téléphone ; L5F-243, l'aide « @ » à 12,48 px.
 
 **Fusionné depuis (essai 4)** :
 - **Bloquant 2, carte « Conception » : CORRIGÉ côté écran** (0e94eb7788). Elle tirait « retenue », la puissance et le
@@ -56,7 +75,7 @@ l'ouverture par l'adresse, demandes au moteur).
 - Non traité : au téléphone, le retour de la fiche ouverte depuis le suivi s'appelle encore « Leads »
   (`BandeauFiche.jsx:122`) ; il ramène bien au suivi.
 - **Refusion faite dans 317636fbbf** : liste 552508a6b9, moteur 4258d8aefc, serveur 32935e69c8, main ef56b63f1e (déjà
-  dedans) ; schéma OpenAPI et empreinte CODEMAP verts ; suite complète EN COURS sur 317636fbbf.
+  dedans) ; schéma OpenAPI et empreinte CODEMAP verts.
 
 ### Message précédent — tête pour essai 4 : d5f3337864
 
