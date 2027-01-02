@@ -60,9 +60,10 @@ def libelles_installations(user, *, chantier=None, intervention=None):
 MAX_FICHES = 200
 
 
-def fiches_a_pieces(user, *, client=None, lead=None, q='', fiches=None, **_autres):
+def fiches_a_pieces(user, *, client=None, lead=None, q='', mots=(), fiches=None, **_autres):
     """DT-35 — chantiers dont les pièces se lisent depuis une fiche ``client``
-    ou ``lead``, ou dont le client ou la référence contient ``q`` :
+    ou ``lead``, ou dont le client ou la référence contient ``q`` (ou l'un
+    des ``mots``) :
     ``[{'model', 'id', 'libelle', 'client', 'client_nom'}]``, dans la portée de
     ``user``. ``fiches`` : ``{modèle: [ids]}``, celles-là seulement."""
     from django.db.models import Q
@@ -76,9 +77,11 @@ def fiches_a_pieces(user, *, client=None, lead=None, q='', fiches=None, **_autre
         return []
     if fiches is not None:
         critere = Q(pk__in=fiches.get('installations.installation', ()))
-    elif q:
-        critere = (Q(client__nom__icontains=q) | Q(client__prenom__icontains=q)
-                   | Q(reference__icontains=q))
+    elif q or mots:
+        critere = Q(pk__in=[])
+        for mot in mots or [q]:
+            critere |= (Q(client__nom__icontains=mot) | Q(client__prenom__icontains=mot)
+                        | Q(reference__icontains=mot))
     elif client:
         critere = Q(client_id=client)
     elif lead:

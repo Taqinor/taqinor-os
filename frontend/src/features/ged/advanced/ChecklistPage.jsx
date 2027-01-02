@@ -168,7 +168,7 @@ export default function ChecklistPage() {
       cell: (v) => `${formatNumber(Math.round((v ?? 0) * 100))} %`,
     },
     {
-      id: 'le', header: 'Extrait le', width: 160, align: 'right',
+      id: 'le', header: 'Extrait le', width: 160,
       accessor: (r) => r.created_at, cell: (v) => formatDateTime(v),
     },
   ], [])
@@ -186,7 +186,7 @@ export default function ChecklistPage() {
   const tamponColumns = useMemo(() => [
     { id: 'libelle', header: 'Tampon', accessor: (r) => r.libelle },
     {
-      id: 'cree', header: 'Créé le', width: 160, align: 'right',
+      id: 'cree', header: 'Créé le', width: 160,
       accessor: (r) => r.created_at, cell: (v) => formatDateTime(v),
     },
   ], [])

@@ -11,6 +11,7 @@ from core.champs_stricts import (
     ChampsStrictsSansDecimalMixin, IdInconnu404Mixin, TexteLie)
 from core.jetons import SansJetonMixin
 from core.texte_libre import SansMontantMixin
+from core.user_display import NomDuCompte
 
 from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
@@ -314,8 +315,7 @@ class UniformChatterSerializer(SansJetonMixin, serializers.Serializer):
 
 
 class AttachmentSerializer(serializers.ModelSerializer):
-    uploaded_by_nom = serializers.CharField(
-        source='uploaded_by.username', read_only=True, default=None, allow_null=True)
+    uploaded_by_nom = NomDuCompte(source='uploaded_by', default=None)
     url = serializers.SerializerMethodField()
     photo_figee = serializers.SerializerMethodField()
     peut_retirer = serializers.SerializerMethodField()

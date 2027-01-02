@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5658, operations: 8558, components: 4433}
+counts: {paths: 5670, operations: 8572, components: 4442}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1328,6 +1328,7 @@ operations:
 - get /api/django/documents/chantiers/{id}/bon-livraison/ -> django_documents_chantiers_bon_livraison_retrieve
 - get /api/django/documents/chantiers/{id}/contrats/ -> django_documents_chantiers_contrats_retrieve
 - get /api/django/documents/chantiers/{id}/dossier-remise/ -> django_documents_chantiers_dossier_remise_retrieve
+- get /api/django/documents/chantiers/{id}/dossier-remise/pieces/ -> django_documents_chantiers_dossier_remise_pieces_list
 - get /api/django/documents/chantiers/{id}/pv-reception/ -> django_documents_chantiers_pv_reception_retrieve
 - get /api/django/entites/entites/ -> django_entites_entites_list
 - post /api/django/entites/entites/ -> django_entites_entites_create
@@ -1598,6 +1599,11 @@ operations:
 - put /api/django/ged/partages/{id}/ -> django_ged_partages_update
 - post /api/django/ged/partages/{id}/revoquer/ -> django_ged_partages_revoquer_create
 - get /api/django/ged/pieces/ -> django_ged_pieces_list
+- get /api/django/ged/pieces/a-classer/ -> django_ged_pieces_a_classer_retrieve
+- get /api/django/ged/pieces/deja-la/ -> django_ged_pieces_deja_la_retrieve
+- get /api/django/ged/pieces/demandes/ -> django_ged_pieces_demandes_list
+- post /api/django/ged/pieces/demandes/ -> django_ged_pieces_demandes_create
+- post /api/django/ged/pieces/demandes/{id}/annuler/ -> django_ged_pieces_demandes_annuler_create
 - get /api/django/ged/pieces/recherche/ -> django_ged_pieces_recherche_retrieve
 - get /api/django/ged/planifications/ -> django_ged_planifications_list
 - post /api/django/ged/planifications/ -> django_ged_planifications_create
@@ -2867,6 +2873,7 @@ operations:
 - put /api/django/records/attachments/{id}/ -> django_records_attachments_update
 - get /api/django/records/attachments/{id}/download/ -> django_records_attachments_download_retrieve
 - patch /api/django/records/attachments/{id}/phase/ -> django_records_attachments_phase_partial_update
+- post /api/django/records/attachments/{id}/renommer/ -> django_records_attachments_renommer_create
 - post /api/django/records/attachments/{id}/restaurer/ -> django_records_attachments_restaurer_create
 - get /api/django/records/comments/ -> django_records_comments_list
 - post /api/django/records/comments/ -> django_records_comments_create
@@ -5658,6 +5665,7 @@ operations:
 - get /api/v1/documents/chantiers/{id}/bon-livraison/ -> v1_documents_chantiers_bon_livraison_retrieve
 - get /api/v1/documents/chantiers/{id}/contrats/ -> v1_documents_chantiers_contrats_retrieve
 - get /api/v1/documents/chantiers/{id}/dossier-remise/ -> v1_documents_chantiers_dossier_remise_retrieve
+- get /api/v1/documents/chantiers/{id}/dossier-remise/pieces/ -> v1_documents_chantiers_dossier_remise_pieces_list
 - get /api/v1/documents/chantiers/{id}/pv-reception/ -> v1_documents_chantiers_pv_reception_retrieve
 - get /api/v1/entites/entites/ -> v1_entites_entites_list
 - post /api/v1/entites/entites/ -> v1_entites_entites_create
@@ -5928,6 +5936,11 @@ operations:
 - put /api/v1/ged/partages/{id}/ -> v1_ged_partages_update
 - post /api/v1/ged/partages/{id}/revoquer/ -> v1_ged_partages_revoquer_create
 - get /api/v1/ged/pieces/ -> v1_ged_pieces_list
+- get /api/v1/ged/pieces/a-classer/ -> v1_ged_pieces_a_classer_retrieve
+- get /api/v1/ged/pieces/deja-la/ -> v1_ged_pieces_deja_la_retrieve
+- get /api/v1/ged/pieces/demandes/ -> v1_ged_pieces_demandes_list
+- post /api/v1/ged/pieces/demandes/ -> v1_ged_pieces_demandes_create
+- post /api/v1/ged/pieces/demandes/{id}/annuler/ -> v1_ged_pieces_demandes_annuler_create
 - get /api/v1/ged/pieces/recherche/ -> v1_ged_pieces_recherche_retrieve
 - get /api/v1/ged/planifications/ -> v1_ged_planifications_list
 - post /api/v1/ged/planifications/ -> v1_ged_planifications_create
@@ -7143,6 +7156,7 @@ operations:
 - put /api/v1/records/attachments/{id}/ -> v1_records_attachments_update
 - get /api/v1/records/attachments/{id}/download/ -> v1_records_attachments_download_retrieve
 - patch /api/v1/records/attachments/{id}/phase/ -> v1_records_attachments_phase_partial_update
+- post /api/v1/records/attachments/{id}/renommer/ -> v1_records_attachments_renommer_create
 - post /api/v1/records/attachments/{id}/restaurer/ -> v1_records_attachments_restaurer_create
 - get /api/v1/records/comments/ -> v1_records_comments_list
 - post /api/v1/records/comments/ -> v1_records_comments_create
@@ -8842,6 +8856,7 @@ query_params:
   get /api/django/documents/actes/{id}/: langue
   get /api/django/documents/actes/{id}/pdf/: langue
   get /api/django/documents/chantiers/{id}/attestation/: regenerer type
+  get /api/django/documents/chantiers/{id}/dossier-remise/: pieces
   get /api/django/documents/chantiers/{id}/pv-reception/: definitive
   get /api/django/entites/entites/: ordering page page_size search tree
   get /api/django/entites/entites/mes-entites/: ordering search
@@ -8901,10 +8916,14 @@ query_params:
   get /api/django/ged/modeles-document/: actif ordering page page_size search
   get /api/django/ged/partages/: actif document ordering page page_size
   get /api/django/ged/pieces/: id model
+  get /api/django/ged/pieces/deja-la/: empreinte
+  get /api/django/ged/pieces/demandes/: id model
   get /api/django/ged/pieces/recherche/: client depuis jusqua q tag type
   get /api/django/ged/planifications/: document ordering page page_size
   get /api/django/ged/politiques-retention/: actif ordering page page_size search
   get /api/django/ged/politiques-retention/echus/: ordering search
+  get /api/django/ged/public/{token}/: document tout
+  post /api/django/ged/public/{token}/: document tout
   get /api/django/ged/quotas-stockage/: ordering page page_size search
   get /api/django/ged/regles-acl-metadonnee/: ordering page page_size
   get /api/django/ged/regles-approbation/: ordering page page_size
@@ -9723,6 +9742,7 @@ query_params:
   get /api/v1/documents/actes/{id}/: langue
   get /api/v1/documents/actes/{id}/pdf/: langue
   get /api/v1/documents/chantiers/{id}/attestation/: regenerer type
+  get /api/v1/documents/chantiers/{id}/dossier-remise/: pieces
   get /api/v1/documents/chantiers/{id}/pv-reception/: definitive
   get /api/v1/entites/entites/: ordering page page_size search tree
   get /api/v1/entites/entites/mes-entites/: ordering search
@@ -9782,10 +9802,14 @@ query_params:
   get /api/v1/ged/modeles-document/: actif ordering page page_size search
   get /api/v1/ged/partages/: actif document ordering page page_size
   get /api/v1/ged/pieces/: id model
+  get /api/v1/ged/pieces/deja-la/: empreinte
+  get /api/v1/ged/pieces/demandes/: id model
   get /api/v1/ged/pieces/recherche/: client depuis jusqua q tag type
   get /api/v1/ged/planifications/: document ordering page page_size
   get /api/v1/ged/politiques-retention/: actif ordering page page_size search
   get /api/v1/ged/politiques-retention/echus/: ordering search
+  get /api/v1/ged/public/{token}/: document tout
+  post /api/v1/ged/public/{token}/: document tout
   get /api/v1/ged/quotas-stockage/: ordering page page_size search
   get /api/v1/ged/regles-acl-metadonnee/: ordering page page_size
   get /api/v1/ged/regles-approbation/: ordering page page_size
@@ -11355,6 +11379,8 @@ components:
 - DemandeApprobation
 - DemandeAuBureauRequest
 - DemandeAuBureauServie
+- DemandeDePiece
+- DemandeDePieceCorpsRequest
 - DemandeDisposition
 - DemandeDispositionActionEnum
 - DemandeDispositionStatutEnum
@@ -11543,6 +11569,7 @@ components:
 - DirectionEnum
 - DistributeurEnum
 - Document
+- DocumentAClasser
 - DocumentChantierRefusEtat
 - DocumentClientPortail
 - DocumentClientPortailRequest
@@ -11550,6 +11577,7 @@ components:
 - DocumentConformiteFournisseur
 - DocumentConformiteFournisseurRequest
 - DocumentConformiteFournisseurTypeDocumentEnum
+- DocumentDuLien
 - DocumentFournisseur
 - DocumentFournisseurRequest
 - DocumentFournisseurTeleverserCorpsRequest
@@ -11916,8 +11944,11 @@ components:
 - GedDepotPublicReponse
 - GedDocQaFragment
 - GedDocQaReponse
+- GedDocumentDejaLa
 - GedDocumentEchu
+- GedDocumentIdentique
 - GedDocumentLienCorpsRequest
+- GedDocumentsAClasser
 - GedDossierPreuveArchivage
 - GedEnvoiMasseCorpsRequest
 - GedFavoriReponse
@@ -12379,6 +12410,7 @@ components:
 - NiveauStatiqueSourceEnum
 - NiveauTensionEnum
 - NiveauTensionSourceEnum
+- NomDePieceRequest
 - NomenclatureCodeBarres
 - NomenclatureCodeBarresRequest
 - NonReleveRequeteRequest
@@ -13250,8 +13282,9 @@ components:
 - PickListRequest
 - PickListStatutEnum
 - PieceConsommee
+- PieceDeposee
+- PieceDuDossierDeRemise
 - PieceFiche
-- PieceFicheSourceEnum
 - PieceRetiree
 - PieceRetireeDestinationEnum
 - PieceRetireeOperationEnum
