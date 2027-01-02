@@ -1236,3 +1236,14 @@ test.describe('la fiche ouverte depuis le suivi au téléphone', () => {
     await expect(ligne).toBeVisible()
   })
 })
+
+test.describe('l’adresse du suivi recollée sur la page Leads', () => {
+  test.use({ viewport: BUREAUX[0] })
+
+  test('fermer la fiche revient au suivi, pas à la liste des leads', async ({ page }) => {
+    await page.goto(`/crm/leads?lead=${leadId}&file=suivi`)
+    await expect(page.locator(`${CORPS} .cs-action__titre`)).toBeVisible()
+    await page.getByRole('button', { name: 'Fermer', exact: true }).click()
+    await expect(page).toHaveURL(/\/crm\/relances$/)
+  })
+})
