@@ -1161,7 +1161,7 @@ export default function ParametresEntreprise() {
         {/* ── VX151 — modèle de sauvegarde annoncé AVANT édition : chaque onglet
               dit s'il s'enregistre via le bouton partagé du bas, via ses
               propres boutons de section, ou s'il n'a rien à enregistrer. ── */}
-        {!accueil && <p
+        {!accueil && !lectureSeule && <p
           className="mb-4 flex items-center gap-2 text-[13px] text-muted-foreground"
           data-testid="settings-save-hint"
           data-save-model={saveModelForTab(tab)}

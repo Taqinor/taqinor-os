@@ -431,11 +431,11 @@ describe('TP-34 — tout se modifie dans Équipe', () => {
     expect(screen.queryByText('Chargement impossible.')).toBeNull()
   })
 
-  it('responsable du terrain : les équipes terrain seulement, avec les personnes assignables', async () => {
+  it('responsable du terrain : les équipes terrain seulement, avec les personnes de la société, sans lire le CRM', async () => {
     getEquipes.mockResolvedValue({ data: [] })
     const auth = { role: 'responsable', role_nom: 'Chef de chantier', permissions: ['installation_gerer'] }
     const user = userEvent.setup()
-    monterOrg({ canManageSensitive: false, assignables: USERS },
+    monterOrg({ canManageSensitive: false },
       configureStore({ reducer: { auth: (s = auth) => s } }))
     await screen.findByTestId('org-direction')
     expect(screen.getByRole('button', { name: "Modifier l'équipe Nord" })).toBeInTheDocument()
@@ -445,10 +445,10 @@ describe('TP-34 — tout se modifie dans Équipe', () => {
     const dialogue = await screen.findByRole('dialog')
     expect(within(within(dialogue).getByLabelText("Type d'équipe")).getAllByRole('option')).toHaveLength(1)
     await user.type(within(dialogue).getByLabelText('Nom'), 'Est')
-    await user.click(within(dialogue).getByRole('checkbox', { name: 'sara' }))
+    await user.click(within(dialogue).getByRole('checkbox', { name: 'yassine' }))
     await user.click(within(dialogue).getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(saveEquipe).toHaveBeenCalledWith(null, {
-      nom: 'Est', departement: null, membres: [11], chef: null,
+      nom: 'Est', departement: null, membres: [9], chef: null,
     }))
     expect(getEquipesCom).not.toHaveBeenCalled()
   })

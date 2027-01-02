@@ -40,6 +40,8 @@ describe('APAR38 — droit parametres_modifier', () => {
     })
     await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
     expect(screen.getByTestId('parametres-lecture-seule')).toHaveTextContent(/Lecture seule/)
+    // Rien ne promet un bouton « Enregistrer » à qui ne peut rien changer.
+    expect(screen.queryByTestId('settings-save-hint')).toBeNull()
     expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
     expect(container.querySelector('input[name="nom"]')).toBeDisabled()
   })
