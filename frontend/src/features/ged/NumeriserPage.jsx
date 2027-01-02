@@ -119,7 +119,7 @@ export default function NumeriserPage() {
         folder: folderId, photos, nom: nom.trim(), description: description.trim(),
       })
       toast.success(
-        `PDF de ${pages.length} page${pages.length > 1 ? 's' : ''} classé dans la GED.`)
+        `PDF de ${pages.length} page${pages.length > 1 ? 's' : ''} classé dans le dossier.`)
       setPages([])
       setNom('')
       setDescription('')
@@ -229,7 +229,7 @@ export default function NumeriserPage() {
                 placeholder="Nom du document (ex. Chantier Casablanca)"
                 value={nom} onChange={(e) => setNom(e.target.value)} />
               <Textarea aria-label="Description" rows={2}
-                placeholder="Description / métadonnées de terrain (optionnel)"
+                placeholder="Description (facultatif)"
                 value={description} onChange={(e) => setDescription(e.target.value)} />
             </CardContent>
           </Card>
@@ -268,16 +268,17 @@ export default function NumeriserPage() {
                       <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white">
                         Page {idx + 1}
                       </span>
-                      <div className="absolute right-1 top-1 flex gap-1">
-                        <button type="button" title="Pivoter"
+                      {/* Sous la photo, un à chaque bord : 44 px au téléphone. */}
+                      <div className="relative flex justify-between gap-2 bg-card p-1">
+                        <button type="button" title="Pivoter" aria-label={`Pivoter la page ${idx + 1}`}
                           onClick={() => rotate(p.id)}
-                          className="rounded-full bg-black/60 p-1 text-white">
-                          <RotateCw className="size-3.5" aria-hidden="true" />
+                          className="inline-flex size-11 items-center justify-center rounded-full border border-border md:size-8">
+                          <RotateCw className="size-4" aria-hidden="true" />
                         </button>
-                        <button type="button" title="Supprimer"
+                        <button type="button" title="Supprimer" aria-label={`Supprimer la page ${idx + 1}`}
                           onClick={() => remove(p.id)}
-                          className="rounded-full bg-black/60 p-1 text-white">
-                          <X className="size-3.5" aria-hidden="true" />
+                          className="inline-flex size-11 items-center justify-center rounded-full border border-border md:size-8">
+                          <X className="size-4" aria-hidden="true" />
                         </button>
                       </div>
                     </li>
@@ -320,8 +321,8 @@ export default function NumeriserPage() {
             </div>
             <p className="text-[12.5px] text-muted-foreground">
               Chaque fichier devient son propre document dans le dossier choisi
-              ci-dessus (pas d'assemblage — pour un PDF multi-pages, utilisez la
-              capture caméra).
+              ci-dessus. Pour réunir plusieurs pages en un seul PDF, prenez-les
+              en photo.
             </p>
             <input type="file" multiple
               aria-label="Fichiers à numériser"

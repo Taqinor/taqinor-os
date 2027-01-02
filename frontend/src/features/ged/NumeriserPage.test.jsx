@@ -117,7 +117,13 @@ describe('NumeriserPage (XGED12)', () => {
     expect(screen.getByRole('button', { name: /assembler en pdf et classer \(1\)/i }))
       .toBeInTheDocument()
 
-    await user.click(screen.getByTitle('Supprimer'))
+    // Au téléphone : 44 px, écartés, et nommés.
+    for (const nom of ['Pivoter la page 1', 'Supprimer la page 1']) {
+      expect(screen.getByRole('button', { name: nom })).toHaveClass('size-11')
+    }
+    expect(screen.getByRole('button', { name: 'Pivoter la page 1' }).parentElement)
+      .toHaveClass('justify-between')
+    await user.click(screen.getByRole('button', { name: 'Supprimer la page 1' }))
 
     expect(screen.getByRole('button', { name: /assembler en pdf et classer \(0\)/i }))
       .toBeInTheDocument()
