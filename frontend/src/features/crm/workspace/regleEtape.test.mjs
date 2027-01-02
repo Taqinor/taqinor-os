@@ -27,8 +27,8 @@ test('quitter le Froid n’est pas un recul', () => {
   assert.deepEqual(regleChangementEtape(COLD_STAGE, CONTACTED_STAGE), regle(false, false, false))
 })
 
-test('quitter Signé vers le Froid : les deux questions', () => {
-  assert.deepEqual(regleChangementEtape(SIGNED_STAGE, COLD_STAGE), regle(true, true, false))
+test('Signé vers le Froid : aucune confirmation, le dialogue du Froid dit le refus', () => {
+  assert.deepEqual(regleChangementEtape(SIGNED_STAGE, COLD_STAGE), regle(false, true, false))
 })
 
 test('quitter Signé en reculant : la question du recul la porte (une seule)', () => {

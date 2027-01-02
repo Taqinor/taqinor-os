@@ -75,3 +75,33 @@ describe('« Ne plus contacter » depuis le menu', () => {
     expect(dores).toHaveLength(0)
   })
 })
+
+describe('« Ne plus contacter » depuis la case du Suivi commercial', () => {
+  const cocher = async () => {
+    const caseOpposition = await screen.findByRole('checkbox', { name: 'Ne plus contacter', hidden: true })
+    await userEvent.click(caseOpposition)
+    return caseOpposition
+  }
+
+  it('demande la même confirmation que le menu ; « Annuler » n’écrit rien et la case reste décochée', async () => {
+    const serveur = await ouvrir()
+    const caseOpposition = await cocher()
+    const question = await screen.findByRole('alertdialog')
+    expect(question).toHaveTextContent('Deuxième appel')
+    expect(question).toHaveTextContent(/ne la rétablira pas/)
+    await userEvent.click(within(question).getByRole('button', { name: 'Annuler' }))
+    expect(caseOpposition).not.toBeChecked()
+    expect(serveur.patchs).toEqual([])
+  })
+
+  it('confirmé : le même enregistrement immédiat et le même « Annuler » que le menu', async () => {
+    const serveur = await ouvrir()
+    await cocher()
+    const question = await screen.findByRole('alertdialog')
+    await userEvent.click(within(question).getByRole('button', { name: 'Ne plus contacter' }))
+    await waitFor(() => expect(toastWithUndo).toHaveBeenCalled())
+    expect(serveur.fiche().ne_plus_contacter).toBe(true)
+    toastWithUndo.mock.calls[0][0].onUndo()
+    await waitFor(() => expect(serveur.fiche().ne_plus_contacter).toBe(false))
+  })
+})

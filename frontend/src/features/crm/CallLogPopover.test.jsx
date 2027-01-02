@@ -11,6 +11,7 @@ vi.mock('../../api/crmApi', () => ({
   default: {
     logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
     updateLead: vi.fn(() => Promise.resolve({ data: {} })),
+    getLead: vi.fn(() => Promise.resolve({ data: {} })),
   },
 }))
 
@@ -399,5 +400,32 @@ describe('L5F-305 — « Enregistrer » reste à portée de souris', () => {
     expect(regle('.clp-popover')).toContain('overflow-y: auto')
     expect(regle('.clp-actions')).toContain('position: sticky')
     expect(regle('.clp-actions')).toMatch(/bottom: /)
+  })
+})
+
+describe('la relance écrite porte la version lue de la fiche', () => {
+  const saisir = () => {
+    render(<CallLogPopover leadId={42} open onOpenChange={() => {}} />)
+    fireEvent.click(screen.getByText('À rappeler'))
+    fireEvent.change(screen.getByPlaceholderText('Note (facultative)…'), { target: { value: 'Rappeler après midi' } })
+    fireEvent.click(screen.getByText('Dans 3 j'))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  }
+
+  it('fiche changée entre-temps (409) : c’est dit, la saisie reste, le second essai repart sur la fiche relue', async () => {
+    crmApi.getLead.mockResolvedValueOnce({ data: { lock_version: 4 } }).mockResolvedValue({ data: { lock_version: 5 } })
+    crmApi.updateLead.mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'conflit_version', detail: 'La fiche a été modifiée.' } },
+    })
+    saisir()
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(
+      'Appel journalisé ; relance non planifiée : La fiche a été modifiée.'))
+    expect(crmApi.updateLead.mock.calls[0][1]).toMatchObject({ lock_version: 4 })
+    expect(screen.getByPlaceholderText('Note (facultative)…')).toHaveValue('Rappeler après midi')
+    expect(screen.getByText('Dans 3 j')).toHaveClass('clp-next-btn-active')
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Relance planifiée.'))
+    expect(crmApi.updateLead.mock.calls[1][1]).toMatchObject({ lock_version: 5 })
+    expect(crmApi.logInteraction).toHaveBeenCalledTimes(1)
   })
 })

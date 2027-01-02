@@ -287,7 +287,8 @@ describe('MAJEUR2 — la fiche ouverte montre son détail complet, ou dit qu’e
     fireEvent.click(screen.getByText('Dans 3 j'))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(1, { relance_date: expect.any(String) }))
-    await waitFor(() => expect(crmApi.getLead.mock.calls.length).toBe(avant + 1))
+    // +2 : la version lue avant d’écrire la relance, puis la relecture de la fiche.
+    await waitFor(() => expect(crmApi.getLead.mock.calls.length).toBe(avant + 2))
     await waitFor(() => expect(document.querySelector('#lf-relance-date')).toHaveValue(relance))
   }, 15000)
 })

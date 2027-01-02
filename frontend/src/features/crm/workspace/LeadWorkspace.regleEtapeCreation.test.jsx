@@ -33,23 +33,16 @@ const renderSigne = () => renderAvecConfirmation({ ...LEAD_A, stage: SIGNED_STAG
 // Le recul ordinaire (question, « Ramener », « Annuler ») est déjà figé par
 // LeadWorkspace.shortcuts.test.jsx (« LW16 — reculer d’étape se confirme »).
 describe('L5F-201 — quitter « Signé »', () => {
-  it('vers Froid : la sortie de Signé est demandée AVANT la raison du Froid', async () => {
+  it('vers Froid : refus dit tout de suite, avec quoi faire ; ni confirmation, ni raison, ni écriture', async () => {
     renderSigne()
     fireEvent.click(screen.getByText('vers-froid'))
-    const dialogue = await screen.findByRole('alertdialog')
-    expect(dialogue).toHaveTextContent('le chantier créé à la signature sera annulé')
+    const dialogue = await screen.findByRole('alert')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Raison de mise au Froid' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Ramener' }))
-    expect(await screen.findByRole('combobox', { name: 'Raison de mise au Froid' })).toBeInTheDocument()
-    expect(crmApi.updateLead).not.toHaveBeenCalled()
-  })
-
-  it('vers Froid, annulé : ni raison demandée, ni écriture', async () => {
-    renderSigne()
-    fireEvent.click(screen.getByText('vers-froid'))
-    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
-    expect(screen.queryByRole('combobox', { name: 'Raison de mise au Froid' })).not.toBeInTheDocument()
+    expect(dialogue).toHaveTextContent('Cette fiche est signée : elle ne passe pas au Froid.')
+    expect(dialogue).toHaveTextContent('Revenez d’abord sur la signature en choisissant une autre étape.')
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     expect(crmApi.updateLead).not.toHaveBeenCalled()
   })
 })
