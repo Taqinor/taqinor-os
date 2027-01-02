@@ -236,8 +236,7 @@ describe('AdsCockpitScreen (ADSDEEP22)', () => {
         { ...ROWS[1], cpl_mad: '60.00', cpl_source: undefined, cpl_odoo: '40.00', cpl_odoo_source: undefined },
       ] })
       renderScreen()
-      await waitFor(() => expect(mocks.adsCockpit).toHaveBeenCalled())
-      const [avec, sans] = screen.getAllByTestId('ae-cockpit-row')
+      const [avec, sans] = await screen.findAllByTestId('ae-cockpit-row')
       expect(within(avec).getAllByTestId('ae-cockpit-cpl-source').map(s => s.textContent))
         .toEqual(['(leads Meta)', '(leads Odoo)'])
       expect(avec).toHaveTextContent('180 MAD (leads Meta)')
