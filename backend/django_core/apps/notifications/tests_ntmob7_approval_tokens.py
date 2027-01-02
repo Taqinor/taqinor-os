@@ -1,8 +1,10 @@
 """NTMOB7 — jetons signés d'approbation en un geste (round-trip + payload push)."""
+from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from freezegun import freeze_time
 
 from authentication.models import Company
@@ -66,6 +68,14 @@ class ApprovalTokenRoundTripTests(TestCase):
         with freeze_time('2026-01-01 12:00:00'):
             self.assertIsNotNone(read_approval_token(token))
 
+    def test_acces_termine_n_approuve_plus_rien(self):
+        compte = _make_user(Company.objects.create(nom='Fin d accès'), 'fini')
+        token = make_approval_token(compte.pk, 'automation', 42, 'approuver')
+        self.assertIsNotNone(read_approval_token(token))
+        compte.acces_jusquau = timezone.localdate() - timedelta(days=1)
+        compte.save(update_fields=['acces_jusquau'])
+        self.assertIsNone(read_approval_token(token))
+
 
 class DispatchWebpushApprovalPayloadTests(TestCase):
     """NTMOB7 — `_dispatch_webpush` embarque les actions + jetons quand
@@ -76,7 +86,7 @@ class DispatchWebpushApprovalPayloadTests(TestCase):
         self.user = _make_user(self.company)
         PushSubscription.objects.create(
             company=self.company, user=self.user,
-            endpoint='https://push.example/ntmob7', p256dh='p', auth='a')
+            endpoint='https://fcm.googleapis.com/ntmob7', p256dh='p', auth='a')
 
     @override_settings(
         VAPID_PUBLIC_KEY='pub', VAPID_PRIVATE_KEY='priv',

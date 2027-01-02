@@ -618,9 +618,9 @@ class WebPushTests(TestCase):
         from .models import PushSubscription
         PushSubscription.objects.create(
             company=self.company, user=self.user, p256dh='x', auth='y',
-            endpoint='https://push.example/connu')
-        for endpoint, connu in (('https://push.example/connu', True),
-                                ('https://push.example/perdu', False),
+            endpoint='https://fcm.googleapis.com/connu')
+        for endpoint, connu in (('https://fcm.googleapis.com/connu', True),
+                                ('https://fcm.googleapis.com/perdu', False),
                                 ('', False)):
             rep = self.client.post(
                 '/api/django/notifications/etat-canaux/',
@@ -633,11 +633,11 @@ class WebPushTests(TestCase):
         from .models import PushSubscription
         res = self.client.post(
             '/api/django/notifications/push/subscribe/',
-            {'endpoint': 'https://push.example/abc',
+            {'endpoint': 'https://fcm.googleapis.com/abc',
              'keys': {'p256dh': 'KEYp256', 'auth': 'KEYauth'}},
             format='json')
         self.assertEqual(res.status_code, 201, res.data)
-        sub = PushSubscription.objects.get(endpoint='https://push.example/abc')
+        sub = PushSubscription.objects.get(endpoint='https://fcm.googleapis.com/abc')
         # company + user posés CÔTÉ SERVEUR (jamais lus du corps).
         self.assertEqual(sub.company, self.company)
         self.assertEqual(sub.user, self.user)
@@ -646,21 +646,60 @@ class WebPushTests(TestCase):
 
     def test_subscribe_is_idempotent_by_endpoint(self):
         from .models import PushSubscription
-        body = {'endpoint': 'https://push.example/dup',
+        body = {'endpoint': 'https://fcm.googleapis.com/dup',
                 'keys': {'p256dh': 'A', 'auth': 'B'}}
         self.client.post(
             '/api/django/notifications/push/subscribe/', body, format='json')
         body['keys'] = {'p256dh': 'A2', 'auth': 'B2'}
         self.client.post(
             '/api/django/notifications/push/subscribe/', body, format='json')
-        subs = PushSubscription.objects.filter(endpoint='https://push.example/dup')
+        subs = PushSubscription.objects.filter(endpoint='https://fcm.googleapis.com/dup')
         self.assertEqual(subs.count(), 1)
         self.assertEqual(subs.first().p256dh, 'A2')
+
+    def test_le_serveur_n_appelle_que_les_services_push_connus(self):
+        """L'adresse vient de la personne : sans ce filtre, un essai faisait
+        appeler au serveur une adresse de son réseau interne."""
+        from .models import PushSubscription
+        from .services import _dispatch_webpush
+        refusees = (
+            'http://fcm.googleapis.com/x', 'http://127.0.0.1:8000/x',
+            'https://127.0.0.1/x', 'https://169.254.169.254/latest',
+            'https://localhost/x', 'file:///etc/passwd',
+            'https://moi@fcm.googleapis.com/x',
+            'https://fcm.googleapis.com:8443/x',
+            'https://interne.local\\@fcm.googleapis.com/x',
+            'https://interne.local#.push.apple.com/x',
+            'https://interne.local?.push.apple.com/x')
+        for adresse in refusees:
+            rep = self.client.post(
+                '/api/django/notifications/push/subscribe/', {
+                    'endpoint': adresse,
+                    'keys': {'p256dh': 'k', 'auth': 'a'}}, format='json')
+            self.assertEqual(rep.status_code, 400, adresse)
+        connues = (
+            'https://fcm.googleapis.com/fcm/send/a:b',
+            'https://updates.push.services.mozilla.com/wpush/v2/g',
+            'https://web.push.apple.com/Q',
+            'https://wns2-par02p.notify.windows.com/w/?token=BQ%3d')
+        # Une ligne déjà enregistrée, ou un hôte inconnu, n'est pas appelé.
+        for adresse in (*refusees, 'https://interne.exemple.ma/x',
+                        'https://fcm.googleapis.com.exemple.ma/x', *connues):
+            PushSubscription.objects.create(
+                company=self.company, user=self.user, endpoint=adresse,
+                p256dh='k', auth='a')
+        with override_settings(VAPID_PUBLIC_KEY='p', VAPID_PRIVATE_KEY='k'), \
+                mock.patch('pywebpush.webpush') as envoi:
+            self.assertEqual(
+                _dispatch_webpush(self.user, 'T', ''), len(connues))
+        self.assertCountEqual([
+            appel.kwargs['subscription_info']['endpoint']
+            for appel in envoi.call_args_list], connues)
 
     def test_subscribe_rejects_incomplete(self):
         res = self.client.post(
             '/api/django/notifications/push/subscribe/',
-            {'endpoint': 'https://push.example/x'}, format='json')
+            {'endpoint': 'https://fcm.googleapis.com/x'}, format='json')
         self.assertEqual(res.status_code, 400)
 
     def test_unsubscribe_only_own_subscription(self):
@@ -668,14 +707,14 @@ class WebPushTests(TestCase):
         other = _make_user(self.company, username='other')
         PushSubscription.objects.create(
             company=self.company, user=other,
-            endpoint='https://push.example/other', p256dh='p', auth='a')
+            endpoint='https://fcm.googleapis.com/other', p256dh='p', auth='a')
         res = self.client.post(
             '/api/django/notifications/push/unsubscribe/',
-            {'endpoint': 'https://push.example/other'}, format='json')
+            {'endpoint': 'https://fcm.googleapis.com/other'}, format='json')
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.data['deleted'], 0)  # pas le mien → rien supprimé
         self.assertTrue(PushSubscription.objects.filter(
-            endpoint='https://push.example/other').exists())
+            endpoint='https://fcm.googleapis.com/other').exists())
 
     @override_settings(VAPID_PUBLIC_KEY='', VAPID_PRIVATE_KEY='')
     def test_vapid_public_key_empty_when_unconfigured(self):
@@ -694,7 +733,7 @@ class WebPushTests(TestCase):
         from .models import PushSubscription
         PushSubscription.objects.create(
             company=self.company, user=self.user,
-            endpoint='https://push.example/off', p256dh='p', auth='a')
+            endpoint='https://fcm.googleapis.com/off', p256dh='p', auth='a')
         NotificationPreference.objects.create(
             company=self.company, user=self.user,
             event_type=EventType.SAV_TICKET_OPENED, push=False)
@@ -713,7 +752,7 @@ class WebPushTests(TestCase):
         from .models import PushSubscription
         PushSubscription.objects.create(
             company=self.company, user=self.user,
-            endpoint='https://push.example/on', p256dh='p', auth='a')
+            endpoint='https://fcm.googleapis.com/on', p256dh='p', auth='a')
         with mock.patch(
                 'apps.notifications.services._dispatch_webpush') as disp:
             with self.captureOnCommitCallbacks(execute=True):  # APAR18
@@ -742,7 +781,7 @@ class WebPushTests(TestCase):
         # total : notify() ne lève jamais et l'in-app est créée normalement.
         PushSubscription.objects.create(
             company=self.company, user=self.user,
-            endpoint='https://push.example/me', p256dh='p', auth='a')
+            endpoint='https://fcm.googleapis.com/me', p256dh='p', auth='a')
         n = notify(self.user, EventType.LEAD_ASSIGNED, 'Test push')
         self.assertIsNotNone(n)
         self.assertEqual(Notification.objects.count(), 1)
@@ -1358,15 +1397,15 @@ class Enf11Notifications2eTourTests(TestCase):
     def test_push_cles_trop_longues_400_pas_500(self):
         url = f'{self.base}push/subscribe/'
         r = self.client.post(url, {
-            'endpoint': 'https://push.example/x',
+            'endpoint': 'https://fcm.googleapis.com/x',
             'keys': {'p256dh': 'k' * 256, 'auth': 'a'}}, format='json')
         self.assertEqual(r.status_code, 400, r.content)
         r = self.client.post(url, {
-            'endpoint': 'https://push.example/' + 'e' * 1000,
+            'endpoint': 'https://fcm.googleapis.com/' + 'e' * 1000,
             'keys': {'p256dh': 'k', 'auth': 'a'}}, format='json')
         self.assertEqual(r.status_code, 400, r.content)
         r = self.client.post(f'{self.base}push/unsubscribe/', {
-            'endpoint': 'https://push.example/' + 'e' * 1000}, format='json')
+            'endpoint': 'https://fcm.googleapis.com/' + 'e' * 1000}, format='json')
         self.assertEqual(r.status_code, 400, r.content)
 
     def test_longueur_brute_et_decimal_litteral(self):
@@ -1530,7 +1569,7 @@ class BadgePushTests(TestCase):
         self.user = _make_user(self.company, username='tch21')
         PushSubscription.objects.create(
             company=self.company, user=self.user,
-            endpoint='https://push.example/tch21', p256dh='p', auth='a')
+            endpoint='https://fcm.googleapis.com/tch21', p256dh='p', auth='a')
 
     def _charge(self, **kwargs):
         import json as json_module
@@ -1571,7 +1610,7 @@ class VolumeEtDeuxSocietesTests(TestCase):
             role=self.role)
         PushSubscription.objects.create(
             company=self.company, user=self.user, p256dh='p', auth='a',
-            endpoint='https://push.example/volume')
+            endpoint='https://fcm.googleapis.com/volume')
         envoi = mock.patch('pywebpush.webpush')
         self.push = envoi.start()
         self.addCleanup(envoi.stop)

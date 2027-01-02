@@ -767,6 +767,9 @@ class EcritureMaisonTests(SimpleTestCase):
                 'Solde 1250.505 DH', 'FAC-2026-12-31'):
             self.assertEqual(self.dire(texte), texte)
 
+    def test_un_texte_sans_fin_n_est_relu_qu_au_debut(self):
+        self.assertEqual(len(self.dire('motif 12 ' * 5000)), 2000)
+
     def test_vraies_dates_et_montants_sont_ecrits(self):
         for recu, lu in (
                 ('Prévue le 2026-01-05.', 'Prévue le 05/01/2026.'),
