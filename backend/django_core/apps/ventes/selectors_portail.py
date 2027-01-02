@@ -515,3 +515,27 @@ def reglements_du_client_portail(company, client_id):
         if a.paiement.facture_id != a.facture_id:
             ajouter(a.facture_id, a.paiement, a.montant)
     return {cle: sorted(v, key=lambda r: r['date']) for cle, v in lignes.items()}
+
+
+def devis_du_dossier_client(company, client_id):
+    """PT-28 (D-PP-24) — les devis du client pour « Votre dossier », SANS aucun
+    montant : ``a_signer`` est le verdict d'acceptation du portail, ``url`` la
+    page de la proposition si un lien ouvert existe DÉJÀ (aucun n'est créé
+    ici ; son code de lecture éventuel reste demandé là-bas), sinon ``None``."""
+    from .models import Devis, ShareLink
+    from .utils.client_links import proposition_url
+    if company is None or not client_id:
+        return []
+    devis = list(Devis.objects.filter(company=company, client_id=client_id, is_active=True)
+                 .exclude(statut=Devis.Statut.BROUILLON).order_by('-date_creation')[:50])
+    liens = {}
+    for lien in (ShareLink.objects.filter(company=company, devis__in=devis)
+                 .order_by('expires_at', 'created_at')):
+        if lien.is_valid:
+            liens[lien.devis_id] = lien.token
+    return [{
+        'id': d.pk, 'reference': d.reference, 'statut': d.statut,
+        'statut_display': d.get_statut_display(),
+        'a_signer': _acceptable_portail(d),
+        'url': proposition_url(liens[d.pk]) if d.pk in liens else None,
+    } for d in devis]

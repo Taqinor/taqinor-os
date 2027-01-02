@@ -73,15 +73,32 @@ def factures(lien):
     } for f in lignes]
 
 
+def a_faire(lignes_devis, lignes_factures):
+    """PT-28 — ce qui attend le client : un devis à signer, une facture à régler.
+    Un virement déjà annoncé n'attend plus que le bureau."""
+    return [
+        {'type': 'signer_devis', 'id': d['id'], 'reference': d['reference'], 'url': d['url']}
+        for d in lignes_devis if d['a_signer']
+    ] + [
+        {'type': 'regler_facture', 'id': f['id'], 'reference': f['reference'],
+         'montant': f['montant_exigible'], 'date_echeance': f['date_echeance']}
+        for f in lignes_factures if f['payable'] and not f['virement_annonce']
+    ]
+
+
 def dossier(lien):
     """Ce que la page montre (contrat ``dossier_client.json``)."""
     from apps.installations.nom_client import nom_affiche_client
     from apps.parametres.selectors import company_identity
+    from apps.ventes.selectors_portail import devis_du_dossier_client
     identite = company_identity(lien.company)
+    lignes_factures = factures(lien)
     return {
         'societe': {'nom': identite.get('nom') or lien.company.nom,
                     'telephone': identite.get('telephone') or None},
         'client_nom': nom_affiche_client(lien.client.prenom, lien.client.nom),
         'expire_le': lien.expire_le,
-        'factures': factures(lien),
+        'a_faire': a_faire(
+            devis_du_dossier_client(lien.company, lien.client_id), lignes_factures),
+        'factures': lignes_factures,
     }

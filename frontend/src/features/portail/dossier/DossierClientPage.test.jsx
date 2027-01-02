@@ -40,6 +40,19 @@ describe('PT-24 — « Votre dossier »', () => {
     expect(within(screen.getByText('FAC-2026-11-0030').closest('li')).queryByRole('button')).toBeNull()
   })
 
+  it('PT-28 : ce qui attend le client est en premier ; sinon la page dit qu’il n’y a rien', async () => {
+    api.get.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client'))
+    ouvrir()
+    const taches = await screen.findByRole('region', { name: 'À faire de votre côté' })
+    expect(within(taches).getByRole('link', { name: /signer le devis DEV-2026-12-0012/ }))
+      .toHaveAttribute('href', 'https://exemple.test/proposition/jeton')
+    expect(within(taches).getByRole('link', { name: /Régler la facture/ })).toHaveAttribute('href', '#facture-41')
+    cleanup()
+    api.get.mockResolvedValueOnce({ data: { ...exempleContrat('portail', 'dossier_client'), a_faire: [] } })
+    ouvrir()
+    expect(await screen.findByText(/aucune action à faire/)).toBeInTheDocument()
+  })
+
   it('un lien mort le dit, sans rien révéler', async () => {
     api.get.mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.' } } })
     ouvrir()

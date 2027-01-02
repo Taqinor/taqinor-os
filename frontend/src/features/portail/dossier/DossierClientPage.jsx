@@ -5,6 +5,7 @@ import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { formatDate } from '../../../lib/format'
 import { usePagePublique } from '../../../pages/installations/usePagePublique'
 import { Button } from '../../../ui'
+import AFaire from './AFaire'
 import FacturesDossier from './FacturesDossier'
 
 /* PT-24 (D-PP-24) — « Votre dossier » : la page par lien du client, sans compte ni mot de
@@ -38,6 +39,7 @@ export default function DossierClientPage() {
               <h1 className="text-xl font-semibold">Votre dossier</h1>
               {data.client_nom && <p className="text-sm">{data.client_nom}</p>}
             </header>
+            <AFaire taches={data.a_faire ?? []} />
             <FacturesDossier token={token} factures={data.factures ?? []} />
             <footer className="border-t border-border pt-4 text-xs text-muted-foreground">
               Ce lien vous est réservé : ne le transmettez pas. Il reste ouvert jusqu’au {formatDate(data.expire_le)}.

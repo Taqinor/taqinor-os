@@ -1,10 +1,14 @@
 {
   "endpoint": "GET /api/django/public/portail/dossier/<token>/",
-  "pourquoi": "PT-24 (D-PP-24) — « Votre dossier », la page par lien du client, sans compte. `factures` : les factures émises du client, `reglements` reçus (rejetés et annulés exclus), `virement` (coordonnées figées de la facture) seulement si elle est à régler, `virement_annonce` comme dans `mes_factures_virement.json`. `GET factures/<id>/pdf/` rend le PDF ; `POST factures/<id>/virement-effectue/` suit `mes_factures_virement.json`. 404 : lien inconnu, fermé ou expiré. `exemple_lien` : `GET|POST|DELETE /api/django/portail/clients/<id>/lien-dossier/` au bureau (`url` nulle : aucun lien ouvert).",
+  "pourquoi": "PT-24 (D-PP-24) — « Votre dossier », la page par lien du client, sans compte. PT-28 — `a_faire` : devis acceptable (`url` nulle sans lien de proposition ouvert) et facture à régler sans virement annoncé, vide s'il n'y a rien. `factures` : les factures émises du client, `reglements` reçus (rejetés et annulés exclus), `virement` (coordonnées figées de la facture) seulement si elle est à régler, `virement_annonce` comme dans `mes_factures_virement.json`. `GET factures/<id>/pdf/` rend le PDF ; `POST factures/<id>/virement-effectue/` suit `mes_factures_virement.json`. 404 : lien inconnu, fermé ou expiré. `exemple_lien` : `GET|POST|DELETE /api/django/portail/clients/<id>/lien-dossier/` au bureau (`url` nulle : aucun lien ouvert).",
   "exemple": {
     "societe": {"nom": "Soleil Atlas", "telephone": "+212522000000"},
     "client_nom": "Nadia Alaoui",
     "expire_le": "2027-02-01T09:00:00Z",
+    "a_faire": [
+      {"type": "signer_devis", "id": 12, "reference": "DEV-2026-12-0012", "url": "https://exemple.test/proposition/jeton"},
+      {"type": "regler_facture", "id": 41, "reference": "FAC-2026-12-0041", "montant": "34000.00", "date_echeance": "2027-01-10"}
+    ],
     "factures": [
       {
         "id": 41, "reference": "FAC-2026-12-0041", "statut": "emise", "statut_display": "Émise",
