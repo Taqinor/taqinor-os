@@ -314,6 +314,46 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual({d['nom']: d['client_nom'] for d in lignes},
                          {doc.nom: 'Benzorgati', 'notice.pdf': ''})
 
+    def une_fiche_de_chaque_type(self):
+        """``{'app.modele': objet}`` pour tout ce qui porte des pièces jointes :
+        une cible ajoutée demain casse ce décor tant qu'elle n'y est pas."""
+        from django.apps import apps
+
+        from apps.records.models import ALLOWED_TARGETS
+        devis = apps.get_model('ventes', 'Devis').objects.create(
+            company=self.co, client=self.client_crm, reference='DEV-202701-0004')
+        champs = {
+            ('calepinage', 'calepinage'): {'client': self.client_crm},
+            ('entites', 'entite'): {'nom': 'Siège', 'code': 'S1'},
+            ('ged', 'document'): {'folder': Folder.objects.filter(company=self.co).first(), 'nom': 'Dossier.pdf'},
+            ('installations', 'demandeachat'): {'reference': 'DA-1', 'objet': 'Câble'},
+            ('outillage', 'outillage'): {'nom': 'Perceuse'},
+            ('sav', 'ticket'): {'reference': 'TCK-1', 'client': self.client_crm},
+            ('stock', 'fournisseur'): {'nom': 'Fournisseur'}, ('stock', 'produit'): {'nom': 'Panneau', 'prix_vente': 1},
+            ('ventes', 'boncommande'): {'reference': 'BC-1', 'client': self.client_crm, 'devis': devis},
+            ('ventes', 'regulatorydossier'): {'devis': devis},
+        }
+        fiches = {('crm', 'client'): self.client_crm, ('crm', 'lead'): self.lead, ('ventes', 'devis'): devis,
+                  ('facturation', 'facture'): self.facture, ('installations', 'installation'): self.chantier}
+        self.assertEqual(set(ALLOWED_TARGETS), set(champs) | set(fiches))
+        for cle, valeurs in champs.items():
+            fiches[cle] = apps.get_model(*cle).objects.create(company=self.co, **valeurs)
+        return {'.'.join(cle): fiche for cle, fiche in fiches.items()}
+
+    def test_dt35_toute_fiche_ouvre_ses_pieces_et_la_recherche_les_trouve(self):
+        for modele, fiche in self.une_fiche_de_chaque_type().items():
+            nom = f"piece-{modele.replace('.', '-')}.pdf"
+            self.joindre(fiche, nom, 'application/pdf')
+            with self.subTest(modele):
+                self.assertIn(nom, {p['nom'] for p in self.pieces(fiche, modele)})
+                self.assertEqual(set(self.trouver(q=nom)), {nom})
+
+    def test_dt35_la_facture_ouverte_montre_son_pdf_range(self):
+        pieces = {p['nom']: p for p in self.pieces(self.facture, 'facturation.facture')}
+        self.assertEqual(set(pieces), {'FAC-202701-0007.pdf'})
+        self.assertIsNone(pieces['FAC-202701-0007.pdf']['origine'])  # la fiche ouverte elle-même
+        self.assertEqual(set(self.trouver(q='FAC-202701-0007')), {'FAC-202701-0007.pdf'})
+
     def test_dt35_rien_d_une_autre_societe(self):
         resp = auth(self.voisin).get(f'{BASE}pieces/', {'model': 'crm.client', 'id': self.client_crm.pk})
         self.assertEqual(resp.status_code, 404)
