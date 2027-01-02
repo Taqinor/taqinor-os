@@ -63,7 +63,7 @@ from .serializers import (
     WorkingHoursConfigSerializer,
 )
 from .reglages import regler
-from .silence import adresse_push
+from .silence import MOTIF_ADRESSE_PUSH, adresse_push
 from .services import (
     acknowledge_annonce, annonce_compliance_report, annonce_recipients,
     annonces_adressees, appareil_connu, cibles_d_annonce, classer_annonce, lecteurs_attendus,
@@ -1106,7 +1106,7 @@ class _PushUnsubscribeSerializer(serializers.Serializer):
 
 
 _PUSH_SUBSCRIBE = inline_serializer('PushSubscribeRequest', {
-    'endpoint': RegexField(_NON_VIDE, max_length=1000),
+    'endpoint': RegexField(MOTIF_ADRESSE_PUSH, max_length=1000),
     'keys': inline_serializer('PushSubscribeKeys', {
         'p256dh': RegexField(_NON_VIDE, max_length=255),
         'auth': RegexField(_NON_VIDE, max_length=255),

@@ -80,6 +80,7 @@ class _ReponseDuLien(APIView):
     """Toute réponse à un jeton, refus compris : ni cache, ni moteur de recherche, ni adresse transmise."""
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [DossierThrottle]  # les gestes plus coûteux resserrent le leur
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
@@ -90,8 +91,6 @@ class _ReponseDuLien(APIView):
 
 
 class _PageDuLien(_ReponseDuLien):
-    throttle_classes = [DossierThrottle]
-
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         self.lien = lien_dossier.resoudre(kwargs.get('token'))

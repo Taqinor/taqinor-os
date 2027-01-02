@@ -128,7 +128,7 @@ class DossiersCitesTests(_Base):
         self._lancer()
         self.assertEqual(
             self._digest(self.commerciale).title,
-            "2 relances à faire aujourd'hui")
+            "2 relance(s) à faire aujourd'hui")
 
 
 class LeadsSansResponsableTests(_Base):
