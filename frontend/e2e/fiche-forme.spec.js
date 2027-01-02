@@ -1244,6 +1244,8 @@ test.describe('ouverture par l’adresse : rien de ce qui attend un geste ne ret
     const noms = await page.evaluate(() => window.__avantEtape)
     expect(noms.some((n) => /^LeadWorkspace-.*\.js$/.test(n)), 'la mesure voit les morceaux').toBe(true)
     expect(noms.filter((n) => /^(DevisGenerator|generateCategoricalChart|leaflet|MapView|ToucheMessageDialog)-.*\.js$/.test(n))).toEqual([])
+  })
+})
 
 // La fiche ouverte depuis le suivi tient dans le panneau de droite : elle se met en page selon SA
 // largeur (celle du panneau), jamais selon celle de la fenêtre.
