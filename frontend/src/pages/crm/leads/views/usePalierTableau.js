@@ -117,9 +117,10 @@ export default function usePalierTableau({
     else finirRetour()
   }, [ficheOuverte, sorted, ordonnes, affichage, listGroup, limiteRendu, entier, listeComplete, wrapRef, theadRef])
   useEffect(() => {
-    if (repereId == null) return undefined
+    // Les 2 s ne courent qu'une fois toutes les lignes posées : leur pose, lente, les épuisait.
+    if (repereId == null || !entier) return undefined
     const t = setTimeout(() => setRepereId(null), REPERE_MS)
     return () => clearTimeout(t)
-  }, [repereId])
+  }, [repereId, entier])
   return { limiteRendu, palier: palierChoisi, rendus, restants, montees, chargerPlus, voirPlus, repereId }
 }

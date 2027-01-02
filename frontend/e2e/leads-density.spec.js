@@ -944,8 +944,13 @@ test.describe('Les cinq gestes au clavier', () => {
     const choix = page.getByRole('menuitem', { name: entree })
       .or(page.getByRole('menuitemcheckbox', { name: entree })).first()
     await expect(choix).toBeVisible()
+    // Le menu déplace son focus un instant APRÈS la touche : attendre chaque pas, sinon on dépasse l'entrée visée.
+    const actif = page.locator('[role^="menuitem"]:focus')
+    await expect(actif).toHaveCount(1)
     for (let i = 0; i < 12 && !(await choix.evaluate((e) => e === document.activeElement)); i += 1) {
+      const avant = await actif.textContent()
       await page.keyboard.press('ArrowDown')
+      await expect(actif).not.toHaveText(avant)
     }
     await expect(choix).toBeFocused()
     await page.keyboard.press('Enter')
