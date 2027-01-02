@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 // (WebKit n'a pas l'ancrage de défilement, et `scrollIntoView` n'y laisse pas le formulaire au même endroit).
 // Rien ne reste sous l'en-tête collant, ni sous la barre d'onglets du téléphone.
 const CHAMPS = 'input, textarea, select'
+const HORS_PLACEMENT = '.cs-appel__zone'
 const defile = (e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)
 
 /** Le haut et le bas de ce qui se voit vraiment dans le cadre : sous l'en-tête, au-dessus de la barre d'onglets. */
@@ -74,8 +75,11 @@ export function usePlacerFormulaires(ref, saufSi) {
     let minuteries = []
     const observateur = new MutationObserver((mutations) => {
       if (Date.now() - dernierGeste > 1500 || saufSi?.()) return
+      // Ce qui arrive DANS la zone du script d'appel (phrase, questions servies, même avec un champ) n'est pas une
+      // ouverture de la personne : la phrase à dire ne bouge pas de sa zone (L5S-153, D-SUIVI-6).
       const ouverts = mutations.flatMap((m) => [...m.addedNodes])
-        .filter((n) => n.nodeType === 1 && (n.matches(CHAMPS) || n.querySelector(CHAMPS)))
+        .filter((n) => n.nodeType === 1 && (n.matches(CHAMPS) || n.querySelector(CHAMPS)) && !n.closest(HORS_PLACEMENT))
+        .filter((n) => !n.querySelector(HORS_PLACEMENT))
       const noeud = ouverts[ouverts.length - 1]
       if (!noeud) return
       minuteries.forEach(clearTimeout)
