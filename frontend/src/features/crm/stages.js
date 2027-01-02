@@ -3,7 +3,7 @@
 // Ne JAMAIS déclarer une autre liste d'étapes ailleurs : tout importe d'ici.
 // Testable avec node --test (import limité au formateur monnaie partagé).
 import { formatMAD as sharedFormatMAD } from '../../lib/format.js'
-import { dateDuJourMaroc, todayLocalIso } from '../../lib/dateLocale.js'
+import { dateDuJourMaroc, fuseauMaroc, todayLocalIso } from '../../lib/dateLocale.js'
 
 export const PIPELINE_STAGES = [
   'NEW',
@@ -87,6 +87,36 @@ export const PRIORITE_STARS = { basse: 0, normale: 1, haute: 2 }
 // Le lead reste dans son étape avec le style perdu.
 export const isPerdu = (lead) => Boolean(lead && lead.perdu)
 
+// Nom d'un lead à l'écran : « Nom Prénom » ; sans l'un ni l'autre, la société ;
+// sinon '' (chaque écran écrit alors son propre repli).
+export const nomLead = (lead) => (
+  [lead?.nom, lead?.prenom].map((v) => String(v ?? '').trim()).filter(Boolean).join(' ')
+  || String(lead?.societe ?? '').trim()
+)
+
+// Retard de la touche de cadence : le verdict du SERVEUR, en jours ouvrés.
+// `jours_ouvres_retard` quand il est servi, sinon `touche_en_retard`. L'écran ne
+// le recalcule jamais depuis une date.
+export const toucheEnRetard = (lead) => (
+  typeof lead?.jours_ouvres_retard === 'number'
+    ? lead.jours_ouvres_retard > 0
+    : !!lead?.touche_en_retard
+)
+
+/** LA règle « relance en retard » : la date `relance_date` dépassée, ou null.
+    Jamais sur un lead perdu. « Aujourd'hui » est le jour du Maroc. Tombant le
+    jour de la touche ouverte, la date est celle que le serveur recopie de cette
+    touche : lui seul dit alors le retard (un jour non ouvré ne compte pas), et
+    `rappelSeul` (seul un rappel posé à la main) l'écarte dans tous les cas. */
+export function relanceEnRetard(lead, { rappelSeul = false } = {}) {
+  const jour = lead?.relance_date
+  if (isPerdu(lead) || !jour || jour >= todayLocalIso()) return null
+  const touche = new Date(lead.prochaine_touche_at || NaN)
+  const recopiee = !Number.isNaN(touche.getTime())
+    && todayLocalIso(touche, fuseauMaroc(touche)) === jour
+  return recopiee && (rappelSeul || !toucheEnRetard(lead)) ? null : jour
+}
+
 // « Ne plus contacter » : clé servie par le serveur (jamais redéfinie ici).
 export const estOppose = (lead) => Boolean(lead && lead.ne_plus_contacter)
 
@@ -141,9 +171,9 @@ export function funnelRank(stage) {
 //   - Froid → n'importe quelle étape active → oui (réactivation) ;
 //   - vers Froid → oui (mise au parking, autorisée depuis n'importe où) ;
 //   - sinon → uniquement vers une étape PLUS avancée (jamais de recul).
-// Utilisé par le garde de drag (KanbanView), les options du StageMover et
-// l'InlineEdit stage de la liste — un SEUL garde, tous les chemins (souris,
-// clavier, select) obtiennent la même réponse (bug #8 meurt avec ça).
+// Utilisé par le garde de drag (KanbanView) et l'InlineEdit stage de la liste —
+// un SEUL garde, tous les chemins (souris, clavier, select) obtiennent la même
+// réponse (bug #8 meurt avec ça).
 export function isStageMoveAllowed(current, target) {
   if (current === target) return false
   if (current === 'COLD' || target === 'COLD') return true
@@ -179,17 +209,28 @@ export function isSortieSigne(current, target) {
   return current === CONVERSION_STAGE && target !== CONVERSION_STAGE
 }
 
+// Demande du suivi (01/01/2027) — une fiche signée ne passe pas au Froid : le
+// serveur refuse (409). La liste et la carte ne la proposent donc pas (option
+// grisée, qui dit pourquoi), et un dépôt sur « Froid » dit quoi faire sans rien
+// envoyer. `REFUS_FROID_SIGNE` : la phrase du serveur (`fiche_funnel.py`).
+export const isFroidRefuse = (current, target) => (
+  current === CONVERSION_STAGE && target === COLD_STAGE)
+export const REFUS_FROID_SIGNE = 'Cette fiche est signée : elle ne passe pas au Froid. '
+  + "Revenez d'abord sur la signature en choisissant une autre étape."
+export const libelleEtapeProposee = (current, target) => (
+  isFroidRefuse(current, target) ? `${STAGE_LABELS[target]} (pas sur une fiche signée)` : STAGE_LABELS[target] ?? target)
+
 // Référence du devis ACCEPTÉ d'un lead (lignes `lead.devis` du serializer),
 // ou null — pour nommer le devis dans la question ci-dessus.
 export const devisAccepteReference = (lead) => (
   (lead?.devis ?? []).find((d) => d?.statut === 'accepte')?.reference ?? null
 )
 
-// Devis dont le montant vaut pour le lead : le plus récent (le serializer trie
-// déjà du plus récent au plus ancien) qui n'est ni refusé ni remplacé par une
-// version suivante — null si aucun.
+// Devis dont le montant vaut pour le lead : la ligne que le SERVEUR marque
+// `retenu` (L5F-284, `crm/devis_retenu.py`) — null si aucune. L5F-294 : aucune
+// règle de choix à l'écran.
 export const devisRetenu = (lead) => (
-  (lead?.devis ?? []).find((d) => d?.statut !== 'refuse' && d?.is_active !== false) ?? null
+  (lead?.devis ?? []).find((d) => d?.retenu === true) ?? null
 )
 
 // Total TTC de ce devis, tel que le serveur le sert (à deux options : celui
@@ -208,7 +249,6 @@ export const formatMAD = (n) => sharedFormatMAD(n, { decimals: 0 })
 const PRIO_ORDER = { haute: 0, normale: 1, basse: 2 }
 const byDateDesc = (a, b) =>
   new Date(b.date_creation ?? 0) - new Date(a.date_creation ?? 0)
-const nomAffiche = (l) => `${l.nom ?? ''} ${l.prenom ?? ''}`.trim()
 // L5F-164 — rang de « Dernier contact » : null = « Jamais » (en tête), champ
 // absent = inconnu (à la fin), sinon l'instant servi.
 const rangContact = ({ dernier_contact_le: d }) => {
@@ -228,7 +268,7 @@ export const LEAD_SORTERS = {
   // La plus grosse facture d'hiver d'abord ; sans facture, à la fin.
   facture: (a, b) =>
     (Number(b.facture_hiver) || 0) - (Number(a.facture_hiver) || 0) || byDateDesc(a, b),
-  nom: (a, b) => nomAffiche(a).localeCompare(nomAffiche(b), 'fr') || byDateDesc(a, b),
+  nom: (a, b) => nomLead(a).localeCompare(nomLead(b), 'fr') || byDateDesc(a, b),
   ancien: (a, b) => -byDateDesc(a, b),
   priorite: (a, b) =>
     (PRIO_ORDER[a.priorite] ?? 1) - (PRIO_ORDER[b.priorite] ?? 1) ||

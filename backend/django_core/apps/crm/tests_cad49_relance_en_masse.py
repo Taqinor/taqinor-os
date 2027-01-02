@@ -25,7 +25,8 @@ from testkit.time import frozen
 
 from apps.crm import horaires, stages
 from apps.crm.models import Lead, RelanceEtape
-from apps.crm.leads_socle import MOTIF_BULK_CADENCE_ACTIVE
+from apps.crm.leads_socle import (
+    MOTIF_BULK_CADENCE_ACTIVE, MOTIF_BULK_RAPPEL_PROMIS)
 from apps.crm.fiche_bulk import apply_bulk_action
 from apps.parametres.models import CompanyProfile
 
@@ -98,6 +99,62 @@ class LotMixteTests(_Base):
                          MOTIF_BULK_CADENCE_ACTIVE)
         # Le motif dit QUOI faire à la place, pas seulement « non ».
         self.assertIn('Reporter', res['skipped'][0]['reason'])
+
+    def test_un_rappel_promis_dit_sa_propre_raison(self):
+        """L5F-265 — un rappel convenu avec le client : reporter ou effacer en
+        lot le saute avec SA raison ; une seule requête d'étapes pour le lot."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        promis = self._lead('Rappel promis', avec_cadence=True)
+        promis.relance_etapes.update(rappel_convenu_le=MARDI.date())
+        # Une date convenue qui n'est plus celle de l'étape n'est plus promise.
+        deplace = self._lead('Rappel déplacé', avec_cadence=True)
+        deplace.relance_etapes.update(
+            rappel_convenu_le=MARDI.date() - datetime.timedelta(days=1))
+        for op, params in (
+                ('set_relance', {'relance_date': RELANCE_VISEE.isoformat()}),
+                ('clear_relance', {})):
+            with self.subTest(op=op), CaptureQueriesContext(connection) as ctx:
+                res = self._bulk(op, [promis, self.avec, deplace], **params)
+            self.assertEqual(res['updated'], 0)
+            self.assertEqual(
+                {s['id']: s['reason'] for s in res['skipped']},
+                {promis.id: MOTIF_BULK_RAPPEL_PROMIS,
+                 self.avec.id: MOTIF_BULK_CADENCE_ACTIVE,
+                 deplace.id: MOTIF_BULK_CADENCE_ACTIVE})
+            self.assertEqual(sum(
+                'FROM "crm_relanceetape"' in q['sql']
+                for q in ctx.captured_queries), 1)
+        self.assertIn('rappel promis au client', MOTIF_BULK_RAPPEL_PROMIS)
+
+    def test_trois_leads_deux_reportes_le_rappel_promis_ecarte(self):
+        """L5F-265 — le lot fait les deux autres, et la date promise au client
+        (étape et fiche) ne bouge pas."""
+        promis = self._lead('Rappel promis', avec_cadence=True,
+                            relance_date=MARDI.date())
+        promis.relance_etapes.update(rappel_convenu_le=MARDI.date())
+        autres = [self.sans, self._lead('Sans cadence 2')]
+
+        def promesse():
+            promis.refresh_from_db()
+            return promis.relance_date, list(promis.relance_etapes.values(
+                'due_date', 'due_at', 'rappel_convenu_le', 'statut'))
+
+        avant = promesse()
+        for op, params, date in (
+                ('set_relance', {'relance_date': RELANCE_VISEE.isoformat()},
+                 RELANCE_VISEE),
+                ('clear_relance', {}, None)):
+            with self.subTest(op=op):
+                res = self._bulk(op, [promis, *autres], **params)
+                self.assertEqual(res['updated'], 2)
+                self.assertEqual(
+                    [(s['id'], s['reason']) for s in res['skipped']],
+                    [(promis.id, MOTIF_BULK_RAPPEL_PROMIS)])
+                for lead in autres:
+                    lead.refresh_from_db()
+                    self.assertEqual(lead.relance_date, date)
+                self.assertEqual(promesse(), avant)
 
     def test_clear_relance_refuse_aussi(self):
         avec = self._lead('Avec date et cadence', avec_cadence=True,

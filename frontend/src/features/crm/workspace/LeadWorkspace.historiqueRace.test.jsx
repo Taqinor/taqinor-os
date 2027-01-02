@@ -11,7 +11,7 @@ import LeadWorkspace from './LeadWorkspace'
 // LW43 — garde d'identité sur `historique` (fetch propre au shell, LW41) :
 // une réponse LENTE du lead A ne doit plus jamais peindre le timeline du lead
 // B après une navigation rapide (course reproduite en gardant la promesse de
-// A EN VOL pendant le rerender vers B). ContextRail/TimelineTab sont RÉELS
+// A EN VOL pendant le rerender vers B). CorpsFiche/TimelineTab sont RÉELS
 // ici (le but est de prouver le RENDU final, pas juste l'appel réseau) —
 // seuls les satellites hors-sujet (IdentityRail, dialogues) sont neutralisés.
 // Ni A ni B ne portent `chatter_recent` : chacun déclenche donc SON PROPRE
@@ -78,13 +78,13 @@ describe('LW43 — LeadWorkspace : garde d’identité sur le fetch historique',
     // Navigue vers B AVANT que la réponse de A n'arrive : B déclenche SON
     // PROPRE /historique/, qui se peint normalement.
     rerender(wrap(LEAD_B))
-    await screen.findByText(/Note propre à B/)
+    await screen.findAllByText(/Note propre à B/)
 
     // La réponse tardive de A arrive maintenant, avec une entrée qui NE DOIT
     // JAMAIS s'afficher sur le lead désormais ouvert (B).
     resolveA({ data: [{ id: 1, kind: 'note', body: 'FUITE DE A', user_nom: 'Y', created_at: new Date().toISOString() }] })
     await new Promise((r) => { setTimeout(r, 0) })
     expect(screen.queryByText(/FUITE DE A/)).toBeNull()
-    expect(screen.getByText(/Note propre à B/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Note propre à B/).length).toBeGreaterThan(0)
   })
 })

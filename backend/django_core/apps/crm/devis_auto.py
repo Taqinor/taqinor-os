@@ -22,8 +22,7 @@ avant de pouvoir lancer le générateur de devis automatique :
     comptant qu'avec ses heures, volume déclaré D-AGR-3]. Le CV ne compte
     plus : il décrit la pompe ACTUELLE (``pompe_actuelle_cv``).
 
-La même liste alimente le champ sérialisé `devis_auto` (UI) et l'endpoint
-POST /crm/leads/<id>/devis-auto/ (règle serveur) — jamais deux logiques.
+Cette liste alimente le champ sérialisé `devis_auto`, que lit l'écran.
 """
 
 import logging
@@ -160,10 +159,13 @@ def _ville_situee(lead):
     """ALEA67 — la ville du lead SITUE-t-elle le chantier pour le moteur ? Même
     lecteur que lui (``parametres.pvgis_profils.productible_mensuel`` : table des
     villes, orthographes courantes, gazetier) — sans coordonnées : aucun appel
-    réseau ici."""
+    réseau ici. L5F-286 — la ville de RATTACHEMENT prime, comme au calcul du
+    devis : une fiche rattachée à une ville voisine n'a plus rien à compléter."""
     from apps.parametres.pvgis_profils import productible_mensuel
 
-    ville = (getattr(lead, 'ville', '') or '').strip()
+    from .devis_selectors import ville_effective
+
+    ville = ville_effective(lead)
     return bool(ville) and productible_mensuel(ville=ville) is not None
 
 
@@ -332,8 +334,8 @@ _LIBELLES = {
     'conso_mensuelle_kwh': 'consommation mensuelle (kWh)',
     # Résidentiel — comportement simulateur : la facture été n'est requise
     # QUE si elle diffère de l'hiver (toggle existant).
-    'facture_hiver': 'facture hiver',
-    'facture_ete': 'facture été',
+    # L5F-198 (fondateur, 27/12/2026) — les deux factures portent le nom de la
+    # fiche : ``activity.libelle_du_champ`` (voir :func:`_libelle`).
     # ALEA47 (D-ACI-5=a) — un libellé par groupe ; les deux groupes de
     # rythme partagent le leur (une seule puce).
     'contrat_electricite': "Contrat d'électricité",
@@ -346,6 +348,16 @@ _LIBELLES = {
     'jours_ouverture': "Jours d'ouverture (ou catégorie d'activité)",
     'heure_debut': "Heures d'ouverture ou régime d'équipes (ou catégorie d'activité)",
 }
+
+
+def _libelle(champ, lead):
+    """Le libellé d'un champ manquant ; les factures, comme la fiche."""
+    if champ in ('facture_hiver', 'facture_ete'):
+        from .activity import libelle_du_champ
+        return libelle_du_champ(champ, lead)
+    return _LIBELLES[champ]
+
+
 LIBELLE_RYTHME = "Jours et heures d'ouverture (ou catégorie d'activité)"
 #: R5F-N3 — la promesse des libellés de rythme, retirée quand elle est fausse.
 _PROMESSE_CATEGORIE = " (ou catégorie d'activité)"
@@ -381,7 +393,7 @@ def champs_manquants_detail(lead, requis=None) -> list[dict]:
         label = (_LIBELLES_PRO[mode] if mode in _MODES_ETUDE
                  and groupe[0] in GROUPE_CONSO_PRO
                  else LIBELLE_RYTHME if rythme and rythmes > 1
-                 else _LIBELLES[groupe[0]])
+                 else _libelle(groupe[0], lead))
         if rythme and not _categorie_peut_lever_le_rythme(lead):
             label = label.replace(_PROMESSE_CATEGORIE, '')
         if all(entree['label'] != label for entree in detail):

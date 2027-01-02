@@ -19,7 +19,8 @@
 // Extensions explicites : ce module est PUR et se teste en `node --test`
 // (résolution ESM stricte) — même convention que stages.js → lib/format.js.
 import { FOLLOW_UP_STAGE, QUOTE_SENT_STAGE } from '../stages.js'
-import { getField, SEGMENTS_PRO } from './draftCore.js'
+import { getField } from './draftCore.js'
+import { SEGMENTS_PRO } from './reglesSections.js'
 import fieldLabels from './fieldLabels.js'
 
 // QJR601 — la cible d'une puce se résout par le NOM DU CHAMP servi
@@ -31,7 +32,6 @@ import fieldLabels from './fieldLabels.js'
 // (`raccordement`) n'est montée que dans la section « pro » (la section énergie
 // n'affiche qu'un renvoi) : « Compléter » doit ouvrir CETTE section, sinon il ne
 // fait que défiler vers l'énergie quand « pro » est repliée.
-const MARCHES_PRO = ['commercial', 'industriel']
 const CHAMPS_SECTION_PRO = ['raccordement']
 
 // L'ICE vit dans « Professionnel » pour un lead commercial/industriel, et sous
@@ -46,7 +46,7 @@ export function sectionDuChamp(champ, typeInstallation = null) {
 export function missingFieldTarget(champ, typeInstallation = null) {
   const entree = fieldLabels[champ]
   if (!entree) return null
-  const section = CHAMPS_SECTION_PRO.includes(champ) && MARCHES_PRO.includes(typeInstallation)
+  const section = CHAMPS_SECTION_PRO.includes(champ) && SEGMENTS_PRO.includes(typeInstallation)
     ? 'pro'
     : sectionDuChamp(champ, typeInstallation)
   return { field: entree.inputId, section }
@@ -84,6 +84,16 @@ export function releveEauRequis(devisAuto) {
   }
 }
 
+/* L5F-227 — LA liste de ce qui manque pour finir le devis : celle que montre
+   l'onglet Devis (manquants servis, puis motifs du relevé du point d'eau).
+   Devis prêt et aucun relevé requis : liste vide. */
+export function manquantsDevis(state) {
+  const devisAuto = state?.server?.devis_auto
+  const visite = releveEauRequis(devisAuto)
+  if (!devisAuto || (devisAuto.pret && !visite)) return []
+  return [...(devisAuto.manquants_detail ?? []), ...(visite?.champs ?? [])]
+}
+
 /**
  * chipsAComplete — ce que le bandeau doit montrer, ou RIEN.
  *
@@ -101,8 +111,7 @@ export function chipsAComplete(state) {
   // (1) Ce qui bloque le devis automatique — libellés FR tels que le serveur
   // les écrit, pour que l'écran et l'API disent exactement la même chose ;
   // cible résolue par le NOM DU CHAMP servi (QJR601).
-  const devisAuto = state?.server?.devis_auto
-  for (const { champ, label } of [...(devisAuto?.manquants_detail ?? []), ...(releveEauRequis(devisAuto)?.champs ?? [])]) {
+  for (const { champ, label } of manquantsDevis(state)) {
     const cible = missingFieldTarget(missingChampPourLead(champ, state), getField(state, 'type_installation'))
     chips.push({
       id: `devis:${champ}`,

@@ -24,10 +24,10 @@ vi.mock('./SigneDialog', () => ({ default: () => null }))
 
 // Les neutralisations communes vident ces deux fenêtres : on les rétablit ici,
 // puis on charge le reste APRÈS.
-vi.doUnmock('./ConvertirClientDialog')
-vi.doUnmock('./PlanActiviteDialog')
-const { default: ConvertirClientDialog } = await import('./ConvertirClientDialog')
-const { default: PlanActiviteDialog } = await import('./PlanActiviteDialog')
+vi.doUnmock('../../../features/crm/workspace/ConvertirClientDialog')
+vi.doUnmock('../../../features/crm/workspace/PlanActiviteDialog')
+const { default: ConvertirClientDialog } = await import('../../../features/crm/workspace/ConvertirClientDialog')
+const { default: PlanActiviteDialog } = await import('../../../features/crm/workspace/PlanActiviteDialog')
 const { renderLeadWorkspace } = await import('../../../test/leadWorkspaceHarness')
 
 installerHooksLeadWorkspace()

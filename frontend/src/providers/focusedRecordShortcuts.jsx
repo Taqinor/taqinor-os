@@ -23,6 +23,7 @@
 // raccourcis identiques à tous les rôles sans jamais les adapter).
 import { createContext, useContext, useEffect, useState } from 'react'
 import { isTypingTarget } from './shortcuts'
+import { lireRaccourcis } from '../features/crm/workspace/prefsRaccourcis'
 
 // VX248 — `roles` est un filtre d'AFFICHAGE de la cheatsheet (regroupement
 // « Pour votre rôle » d'abord), calqué sur la même classification que
@@ -149,6 +150,11 @@ export function useFocusedRecordShortcuts(screenId, handlers, enabled = true, { 
 // eslint-disable-next-line react-refresh/only-export-components -- garde co-localisée, pas un composant (D-ENF22)
 export function dialogueParDessus(scopeEl) {
   if (!scopeEl || typeof document === 'undefined') return false
+  // L5F-232 — réglage « Raccourcis clavier » éteint : les touches seules de la
+  // fiche du lead (`.lw-root` : d/n par le hook, j/k par LeadWorkspace) se
+  // taisent par cette même garde. Les autres écrans ne sont pas concernés, et
+  // Ctrl/⌘ sont écartés avant d'arriver ici.
+  if (scopeEl.classList?.contains('lw-root') && !lireRaccourcis()) return true
   const ouvertes = document.querySelectorAll(
     '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
   )

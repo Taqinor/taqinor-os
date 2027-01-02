@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
+import { fileDuSuivi } from '../lienSuivi'
 import { renderLeadWorkspace, echecReseauAutosaveVille } from '../../../test/leadWorkspaceHarness'
-import { LEAD_A, dupMatches, assigneeReel, installerHooksLeadWorkspace, mockMatchMedia } from '../../../test/leadWorkspaceMocks'
+import { LEAD_A, dupMatches, assigneeReel, installerHooksLeadWorkspace, mockMatchMedia, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
 import { render, screen, fireEvent, waitFor, cleanup, act, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
@@ -12,6 +13,7 @@ import { Provider } from 'react-redux'
 import { makeStore } from '../../../test/leadWorkspaceHarness'
 import { initState } from './draftCore'
 import { toast } from '../../../ui'
+import FicheACote from '../relances/FicheACote'
 
 /* LW37 — sémantiques MIGRÉES des anciennes suites LeadForm.test.jsx +
    LeadFormVX89ResponsiveDialog.test.jsx sur le NOUVEAU cockpit, PLUS les tests
@@ -19,7 +21,7 @@ import { toast } from '../../../ui'
 
    L'ancienne fiche n'a plus de bouton « Mettre à jour » : l'édition est
    AUTOSAUVÉE (PATCH partiel débouncé) et la fenêtre reste ouverte (SaveChip
-   « ✓ Enregistré »). Les rails (IdentityRail/ContextRail) sont interceptés —
+   « ✓ Enregistré »). Les rails (IdentityRail/CorpsFiche) sont interceptés —
    mêmes idiomes que LeadWorkspace.onAction.test.jsx — pour cibler le SHELL + le
    MOTEUR + les SECTIONS RÉELLES (frappe de champ → PATCH partiel). Le lien
    SIGNED→SigneDialog est prouvé ici au niveau du shell (le lien
@@ -29,9 +31,6 @@ import { toast } from '../../../ui'
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
 // SigneDialog rendu en sonde : prouve l'ouverture par onAction('signe').
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => <div data-testid="signe-dialog" /> }))
-// ContextRail neutralisé : ses appels réseau (historique/records/marketing) sont
-// hors sujet ici — couverts par ContextRail.test.jsx / TimelineTab.test.jsx.
-vi.mock('./ContextRail', () => ({ default: () => null }))
 // IdentityRail intercepté en harnais onAction (patron onAction.test.jsx) —
 // expose un bouton « signe » pour le câblage SIGNED→SigneDialog du shell, et
 // (F4) « relance-cadence » pour le raccourci « ⋯ » qui doit recharger la
@@ -64,14 +63,16 @@ describe('L5F-302 — la fiche a changé depuis son ouverture', () => {
     const annonce = vi.spyOn(toast, 'error')
     crmApi.updateLead.mockRejectedValueOnce({ response: { status: 409, data: {
       detail: 'Cet enregistrement a été modifié par quelqu\'un d\'autre depuis son ouverture.',
-      code: 'conflit_version', lock_version: 4, actuel: {},
+      code: 'conflit_version', lock_version: 4, actuel: { id: 1, ville: 'Fès', lock_version: 4 },
       champs_changes: [{ champ: 'ville', libelle: 'Ville', valeur_actuelle: 'Fès' }],
     } } })
     renderEdit()
     await settled()
     fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Rabat' } })
-    await waitFor(() => expect(annonce.mock.calls).toEqual(
-      [['La fiche a changé depuis son ouverture. Rechargez-la avant d\'enregistrer.']]), { timeout: 4000 })
+    // L5F-280 — le bandeau de conflit remplace le message volant.
+    const dit = await screen.findByText('Cette fiche a changé pendant votre saisie.', undefined, { timeout: 4000 })
+    expect(dit.closest('[role="alert"]')).toHaveTextContent('vous avez écrit « Rabat », la fiche dit maintenant « Fès »')
+    expect(annonce).not.toHaveBeenCalled()
     expect(document.body).not.toHaveTextContent(/quelqu'un|conflit_version/)
     annonce.mockRestore()
     cleanup()
@@ -198,6 +199,7 @@ describe('AERR108 — quitter la fiche ne perd plus la frappe', () => {
       const onOpenDuplicate = vi.fn()
       renderEdit({ onOpenDuplicate })
       await settled()
+      await ouvrirGroupe('contact')
       fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Rabat' } })
       fireEvent.click(await screen.findByRole('button', { name: /Doublon/ }))
       await waitFor(() => expect(onOpenDuplicate).toHaveBeenCalledWith(77))
@@ -312,20 +314,17 @@ describe('LW37 — adversité du moteur (blueprint D2)', () => {
   // en mode édition) — avant le correctif, seul le compteur LOCAL de
   // SectionPipeline (ses propres boutons Relancer/Arrêter) la rechargeait.
   it('F4 — le raccourci « ⋯ » du rail recharge la frise de cadence (CadenceFrise)', async () => {
+    crmApi.getLeadVisites = vi.fn(() => Promise.resolve({ data: { visites: [] } }))
     renderEdit()
     await settled()
-    // CAD48 — l'assertion « appelé 1 fois » est PÉRIMÉE : depuis CAD48, le
-    // champ « Relance le » (SectionPipeline, en LECTURE SEULE) lit lui aussi
-    // `getRelanceEtapesLead` pour savoir si une cadence est encore active —
-    // en plus du chargement initial de CadenceFrise. Deux lecteurs, deux
-    // appels légitimes au montage, jamais une seule requête dupliquée.
-    await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(2))
+    // Les lecteurs des étapes (frise, champ « Relance le », ligne d'action)
+    // montent dans le même rendu : ils partagent UNE requête. Idem les visites.
+    await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(1))
+    expect(crmApi.getLeadVisites).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByText('rail-relance-cadence'))
-    await waitFor(() => expect(crmApi.initialiserRelance).toHaveBeenCalledWith(1, { cadence: 'contact' }))
-    // CAD48 — même raison : le raccourci bump `relanceVersion`, qui refait
-    // recalculer LES DEUX lecteurs (CadenceFrise ET le champ « Relance le »
-    // de SectionPipeline) — deux appels de plus après résolution.
-    await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(4))
+    await waitFor(() => expect(crmApi.initialiserRelance).toHaveBeenCalledWith(1, { cadence: 'contact' }, { suppressErrorToast: true }))
+    // Le raccourci bump `relanceVersion` : une seule relecture, partagée.
+    await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(2))
   })
 })
 
@@ -338,6 +337,49 @@ describe('LW37 — rafale J/K + suggestions + icônes (migré VX224/VX249/VX45)'
     // La touche J est écoutée sur `window` ; un keydown sur `document` y remonte.
     fireEvent.keyDown(document, { key: 'j' })
     await waitFor(() => expect(onNavigateLead).toHaveBeenCalledWith(queue[1]))
+  })
+
+  it.each([
+    ['sans paramètres du suivi : les flèches de la liste', '/crm/leads?lead=1', 1],
+    ['L5F-269 — ouverte depuis le suivi, ordre non servi : ni flèches ni J', '/crm/leads?lead=1&file=suivi&etape=12', 0],
+    ['L5F-269 — le suivi passe SA file : flèches et J dans son ordre', '/crm/relances?lead=1&file=suivi&etape=12', 1, true],
+  ])('%s', async (_cas, adresse, fois, fileSuivi = false) => {
+    const onNavigateLead = vi.fn()
+    const queue = [LEAD_A, { id: 2, nom: 'Sara', prenom: '', stage: 'NEW' }]
+    render(
+      <Provider store={makeStore(42, {})}>
+        <MemoryRouter initialEntries={[adresse]}>
+          <LeadWorkspace lead={LEAD_A} leadsQueue={queue} onNavigateLead={onNavigateLead} onClose={vi.fn()} fileSuivi={fileSuivi} />
+        </MemoryRouter>
+      </Provider>,
+    )
+    await settled()
+    expect(screen.queryAllByRole('button', { name: /Lead suivant/ })).toHaveLength(fois)
+    fireEvent.keyDown(document, { key: 'j' })
+    await act(() => new Promise((r) => { setTimeout(r, 20) }))
+    expect(onNavigateLead).toHaveBeenCalledTimes(fois)
+  })
+
+  it('L5F-269 — file du suivi de trois étapes : la fiche de la deuxième lit « 2 sur 3 » ; file vide : ni rang ni flèches', async () => {
+    const file = fileDuSuivi([{ id: 11, lead: 7 }, { id: 12, lead: LEAD_A.id }, { id: 13, lead: 9 }])
+    const onNavigateLead = vi.fn()
+    const monter = (leadsQueue) => render(
+      <Provider store={makeStore(42, {})}>
+        <MemoryRouter initialEntries={[`/crm/relances?lead=${LEAD_A.id}&file=suivi&etape=12`]}>
+          <LeadWorkspace lead={LEAD_A} leadsQueue={leadsQueue} onNavigateLead={onNavigateLead} onClose={vi.fn()} fileSuivi />
+        </MemoryRouter>
+      </Provider>,
+    )
+    const { unmount } = monter(file)
+    await settled()
+    expect(document.querySelector('.lw-nav-pos')).toHaveTextContent('2 sur 3')
+    fireEvent.click(screen.getByRole('button', { name: /Lead suivant/ }))
+    await waitFor(() => expect(onNavigateLead).toHaveBeenCalledWith({ id: 9, etape: 13 }))
+    unmount()
+    monter(fileDuSuivi(undefined))
+    await settled()
+    expect(document.querySelector('.lw-nav-pos')).toBeNull()
+    expect(screen.queryAllByRole('button', { name: /Lead (suivant|précédent)/ })).toHaveLength(0)
   })
 
   it('VX249 — un champ suggéré (ville VX93) porte le style suggéré, retiré à la 1re frappe', () => {
@@ -357,6 +399,45 @@ describe('LW37 — rafale J/K + suggestions + icônes (migré VX224/VX249/VX45)'
     renderCreate()
     const nav = document.querySelector('.lw-secnav')
     expect(nav.querySelectorAll('svg.lw-secnav-icon').length).toBeGreaterThan(0)
+  })
+})
+
+describe('L5F-269 — les flèches par la file du suivi, fiche ouverte à côté', () => {
+  // Les étapes telles que SERVIES : le lead 1 au milieu, dans un ordre que rien ne retrie.
+  const ETAPES = [{ id: 10, lead: 9 }, { id: 11, lead: 1 }, { id: 12, lead: 2 }]
+  const parLeSuivi = async (file) => {
+    const onAller = vi.fn()
+    render(
+      <Provider store={makeStore(42, {})}>
+        <MemoryRouter initialEntries={['/crm/relances?lead=1&file=suivi&etape=11']}>
+          <FicheACote lead={LEAD_A.id} large onModifiee={vi.fn()} onFermer={vi.fn()} file={file} onAller={onAller} />
+        </MemoryRouter>
+      </Provider>,
+    )
+    await waitFor(() => expect(document.querySelector('#lf-ville')).not.toBeNull(), { timeout: 4000 })
+    return onAller
+  }
+
+  it.each([['suivant', 2, 12], ['précédent', 9, 10]])(
+    'trois étapes : « 2 sur 3 », et « %s » suit l’ordre servi', async (sens, lead, etape) => {
+      const onAller = await parLeSuivi(fileDuSuivi(ETAPES))
+      expect(document.querySelector('.lw-nav-pos')).toHaveTextContent('2 sur 3')
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`Lead ${sens}`) }))
+      await waitFor(() => expect(onAller).toHaveBeenCalledWith({ id: lead, etape }))
+      cleanup()
+    })
+
+  it.each([
+    ['réponse du suivi absente ou en échec : file vide', () => fileDuSuivi(undefined)],
+    ['aucune file passée', () => null],
+  ])('%s — ni flèches ni rang, J sans effet', async (_cas, file) => {
+    const onAller = await parLeSuivi(file())
+    expect(document.querySelector('.lw-nav')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Lead (suivant|précédent)/ })).toBeNull()
+    fireEvent.keyDown(document, { key: 'j' })
+    await act(() => new Promise((r) => { setTimeout(r, 20) }))
+    expect(onAller).not.toHaveBeenCalled()
+    cleanup()
   })
 })
 
@@ -396,8 +477,11 @@ describe('PEM44 — bandeau de la fiche d’exemple', () => {
       crmApi.getLead.mockResolvedValueOnce({ data: { ...LEAD_A, exemple: true } })
       renderEdit({ lead: { ...LEAD_A, exemple: true } })
       await settled()
-      const notes = screen.getAllByRole('note').filter((n) => n.textContent.includes(BANDEAU))
-      expect(notes).toHaveLength(1)
+      // Au téléphone la fiche s’expose une fois les étapes lues (L5F-285) ; le rail est ici
+      // simulé et ne les lit pas : c’est le plafond de 3 s qui l’expose.
+      const lire = () => screen.queryAllByRole('note').filter((n) => n.textContent.includes(BANDEAU))
+      await waitFor(() => expect(lire()).toHaveLength(1), { timeout: 4000 })
+      const notes = lire()
       return Boolean(notes[0].closest('.lw-body--edit'))
     }
     expect(await dansLeCorps()).toBe(false)

@@ -19,21 +19,24 @@ from .cadence_plan import arreter_cadence, sync_relance_activity
 from .cadence_visite import annuler_rendez_vous_sur_arret, cause_rdv_perdu
 from .fiche_funnel import (
     ETAT_PAR_RAISON,
+    REFUS_FROID_FICHE_SIGNEE,
     ParcRefuse,
-    SortieSigneBloquee,
     _bulk_stage_allowed,
     _corps_whatsapp_en_masse,
     _resolve_owner,
     appliquer_stage_lead,
-    desaccepter_devis_du_lead,
     _refus_parcage,
     parquer_lead,
+    refus_fiches_signees,
     refus_lead_jamais_contacte,
     refus_mise_au_froid,
 )
-from .cadence_reponses import reattribuer_lead
-from .leads_socle import MOTIF_BULK_CADENCE_ACTIVE, leads_avec_cadence_active
+from .cadence_reponses import effets_reattribution
+from .fiche_ecritures import enregistrer_geste
+from .leads_score import recompute_lead_score
+from .leads_socle import motifs_relance_en_lot
 from .mesure_cadence import SEAUX_REACTIVATION, trace_reactivation
+from .serializers_communs import nom_affichable_lead
 
 
 BULK_ACTIONS = {
@@ -112,8 +115,9 @@ def habiller_refus_du_froid(company, params, resultat):
     Une fiche est reconnue quand son motif EST celui que le moteur rend pour
     elle (``_refus_parcage``), jamais par un texte recopié ici.
 
-    Renvoie les erreurs PAR CHAMP : les fiches jamais contactées, avec leur
-    nombre ; ``{}`` sans refus de ce genre."""
+    Renvoie les erreurs PAR CHAMP, avec leur nombre : les fiches jamais
+    contactées (``parc_raison``) et les fiches signées écartées (``stage``) ;
+    ``{}`` sans refus de ce genre."""
     raison = params.get('parc_raison')
     sautes = resultat.get('skipped') or []
     if (params.get('action') != 'set_stage' or not sautes
@@ -121,17 +125,24 @@ def habiller_refus_du_froid(company, params, resultat):
         return {}
     leads = Lead.objects.filter(
         company=company, id__in=[s['id'] for s in sautes]).in_bulk()
-    jamais = 0
+    jamais = signees = 0
     for saute in sautes:
         lead = leads.get(saute['id'])
+        if saute['reason'] == REFUS_FROID_FICHE_SIGNEE:
+            saute['champ'] = 'stage'
+            signees += 1
+            continue
         if lead is None or saute['reason'] != _refus_parcage(lead, raison, True):
             continue
         saute['reason'] = refus_mise_au_froid(lead, raison) or saute['reason']
         saute['champ'] = 'parc_raison'
         jamais += saute['reason'] == refus_lead_jamais_contacte()
-    if not jamais:
-        return {}
-    return {'parc_raison': [refus_lead_jamais_contacte(jamais)]}
+    erreurs = {}
+    if jamais:
+        erreurs['parc_raison'] = [refus_lead_jamais_contacte(jamais)]
+    if signees:
+        erreurs['stage'] = [refus_fiches_signees(signees)]
+    return erreurs
 
 
 def _sauter_archivage(skip, skipped, lead, detail):
@@ -382,7 +393,7 @@ def _file_whatsapp_en_masse(company, user, leads, params, skip, skipped):
         masque = pii_masquee_pour(user)  # ACVI4
         queue.append({
             'lead_id': lead.id,
-            'nom': str(lead),
+            'nom': nom_affichable_lead(lead),
             'phone': '' if masque else phone,
             'wa_url': None if masque else wa_url,
         })
@@ -409,6 +420,34 @@ def _responsable_inactif(company, owner_id):
         id=owner_id, company=company, is_active=False).exists()
 
 
+def _marquer_perdu_en_lot(lead, user, motif):
+    """« Perdu » en masse : écriture, journal, arrêt du suivi et du rendez-vous."""
+    old_perdu, old_motif = lead.perdu, lead.motif_perte
+    lead.perdu = True
+    lead.motif_perte = motif
+    enregistrer_geste(lead, user, ['perdu', 'motif_perte'])
+    if not old_perdu:
+        activity.log_bulk_change(lead, user, 'perdu', old_perdu, True)
+        # MRY9 (c) — un lead perdu EN MASSE arrête ses relances
+        # exactement comme un lead perdu à l'unité : sans cela,
+        # une purge de 40 leads laissait 40 cadences vivantes.
+        arreter_cadence(lead, user=user,
+                        motif=motif or 'lead perdu')
+        # ACVI24 — le rendez-vous en attente s'annule avec le lead.
+        annuler_rendez_vous_sur_arret(
+            lead, user, cause=cause_rdv_perdu(motif))
+    if old_motif != motif:
+        activity.log_bulk_change(lead, user, 'motif_perte', old_motif, motif)
+
+
+#: L5F-067 — les actions en masse qui sont un geste sur la fiche : même porte
+#: d'écriture (``enregistrer_geste``) et même recalcul du score.
+GESTES_EN_LOT = frozenset({
+    'reassign', 'add_tag', 'remove_tag', 'set_stage', 'set_canal',
+    'set_priorite', 'set_relance', 'clear_relance', 'set_perdu',
+    'unset_perdu'})
+
+
 def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
     """Applique une action en masse à une sélection de leads de la société.
 
@@ -433,7 +472,7 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
     updated, unchanged, skipped = 0, 0, []
 
     def skip(lead, reason):
-        skipped.append({'id': lead.id, 'nom': str(lead), 'reason': reason})
+        skipped.append({'id': lead.id, 'nom': nom_affichable_lead(lead), 'reason': reason})
 
     # Pré-validation des paramètres dépendant de l'action.
     target_stage = None
@@ -494,11 +533,11 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
         activity_type = _resolve_activity_type(
             company, params.get('activity_type_id'), params.get('type_nom'))
 
-    # CAD49 — quels leads de la sélection ont une CADENCE ACTIVE ? Une seule
-    # requête, avant la boucle : le bulk traite des centaines de dossiers.
-    leads_a_cadence = (
-        leads_avec_cadence_active(company, lead_ids)
-        if op in ('set_relance', 'clear_relance') else frozenset())
+    # CAD49, L5F-265 — quels leads de la sélection ont une CADENCE ACTIVE ou un
+    # rappel PROMIS ? Une seule requête, avant la boucle.
+    relance_refusee = (
+        motifs_relance_en_lot(company, lead_ids)
+        if op in ('set_relance', 'clear_relance') else {})
 
     with transaction.atomic():
         for lead in leads:
@@ -512,13 +551,12 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                 old = lead.owner
                 # CAD54 — la réattribution a des EFFETS : le nouveau
                 # responsable apprend ce qu'il hérite, et le client est
-                # prévenu du changement de conseiller. `reattribuer_lead`
-                # pose l'owner lui-même ; le journal « en masse » reste écrit
-                # ici, comme pour les autres champs.
-                reattribuer_lead(lead, user, owner_obj)
-                if owner_obj is None:
-                    lead.owner = None
-                    lead.save(update_fields=['owner'])
+                # prévenu du changement de conseiller (``effets_reattribution``,
+                # comme la fiche) ; le journal « en masse » reste écrit ici.
+                lead.owner = owner_obj
+                enregistrer_geste(lead, user, ['owner'])
+                if owner_obj is not None:
+                    effets_reattribution(lead, user, old)
                 activity.log_bulk_change(lead, user, 'owner', old, owner_obj)
                 sync_relance_activity(lead, user)
                 updated += 1
@@ -538,7 +576,7 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                 else:
                     current = [t for t in current if t != tag]
                 lead.tags = ', '.join(current)[:500]
-                lead.save(update_fields=['tags'])
+                enregistrer_geste(lead, user, ['tags'])
                 activity.log_bulk_change(lead, user, 'tags', old, lead.tags)
                 updated += 1
 
@@ -550,14 +588,11 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                     skip(lead, "étape déjà atteinte ou recul non autorisé")
                     continue
                 old = lead.stage
-                # Décision fondateur 08/10/2026 — sortir de « Signé » en
-                # masse dés-accepte le devis, PAR LEAD, dans son propre point
-                # de sauvegarde : un lead bloqué (facture émise, chantier
-                # avancé…) est sauté avec la raison, les autres passent.
+                # 02/01/2027 — une fiche signée n'a qu'une sortie en lot, le
+                # Froid, et ``parquer_lead`` la refuse : elle est sautée avec
+                # la raison, les autres passent.
                 try:
                     with transaction.atomic():
-                        if old == stages.SIGNED:
-                            desaccepter_devis_du_lead(lead, user)
                         # CRX20 — chemin canonique : le bulk émet enfin
                         # ``lead_stage_changed`` (playbooks NTCRM12 +
                         # séquences compta XMKT1 partaient pour un PATCH
@@ -565,14 +600,12 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                         if target_stage == stages.COLD:
                             parquer_lead(lead, parc_raison, None, user,
                                          ligne_controle=True)
+                            enregistrer_geste(lead, user, ['stage'])
                         else:
-                            appliquer_stage_lead(lead, target_stage, user=user)
+                            appliquer_stage_lead(
+                                lead, target_stage, user=user, geste=True)
                             activity.log_bulk_change(
                                 lead, user, 'stage', old, target_stage)
-                except SortieSigneBloquee as exc:
-                    lead.stage = old
-                    skip(lead, exc.message)
-                    continue
                 except ParcRefuse as exc:
                     lead.refresh_from_db()
                     skip(lead, str(exc))
@@ -587,7 +620,7 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                     continue
                 old = lead.canal
                 lead.canal = target_canal
-                lead.save(update_fields=['canal'])
+                enregistrer_geste(lead, user, ['canal'])
                 activity.log_bulk_change(lead, user, 'canal', old, target_canal)
                 updated += 1
 
@@ -597,22 +630,22 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                     continue
                 old = lead.priorite
                 lead.priorite = target_priorite
-                lead.save(update_fields=['priorite'])
+                enregistrer_geste(lead, user, ['priorite'])
                 activity.log_bulk_change(lead, user, 'priorite', old, target_priorite)
                 updated += 1
 
             elif op == 'set_relance':
                 # CAD49 — REFUSÉ sur un lead à cadence active : la date serait
                 # écrasée au premier geste du plan (voir le motif).
-                if lead.id in leads_a_cadence:
-                    skip(lead, MOTIF_BULK_CADENCE_ACTIVE)
+                if lead.id in relance_refusee:
+                    skip(lead, relance_refusee[lead.id])
                     continue
                 if lead.relance_date == relance:
                     unchanged += 1
                     continue
                 old = lead.relance_date
                 lead.relance_date = relance
-                lead.save(update_fields=['relance_date'])
+                enregistrer_geste(lead, user, ['relance_date'])
                 activity.log_bulk_change(lead, user, 'relance_date', old, relance)
                 sync_relance_activity(lead, user)
                 updated += 1
@@ -620,15 +653,15 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
             elif op == 'clear_relance':
                 # CAD49 — même refus : effacer la date ne retire pas la
                 # touche, elle reviendrait au premier geste du plan.
-                if lead.id in leads_a_cadence:
-                    skip(lead, MOTIF_BULK_CADENCE_ACTIVE)
+                if lead.id in relance_refusee:
+                    skip(lead, relance_refusee[lead.id])
                     continue
                 if not lead.relance_date:
                     unchanged += 1
                     continue
                 old = lead.relance_date
                 lead.relance_date = None
-                lead.save(update_fields=['relance_date'])
+                enregistrer_geste(lead, user, ['relance_date'])
                 activity.log_bulk_change(lead, user, 'relance_date', old, None)
                 sync_relance_activity(lead, user)
                 updated += 1
@@ -638,22 +671,7 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                 if lead.perdu and lead.motif_perte == motif:
                     unchanged += 1
                     continue
-                old_perdu, old_motif = lead.perdu, lead.motif_perte
-                lead.perdu = True
-                lead.motif_perte = motif
-                lead.save(update_fields=['perdu', 'motif_perte'])
-                if not old_perdu:
-                    activity.log_bulk_change(lead, user, 'perdu', old_perdu, True)
-                    # MRY9 (c) — un lead perdu EN MASSE arrête ses relances
-                    # exactement comme un lead perdu à l'unité : sans cela,
-                    # une purge de 40 leads laissait 40 cadences vivantes.
-                    arreter_cadence(lead, user=user,
-                                    motif=motif or 'lead perdu')
-                    # ACVI24 — le rendez-vous en attente s'annule avec le lead.
-                    annuler_rendez_vous_sur_arret(
-                        lead, user, cause=cause_rdv_perdu(motif))
-                if old_motif != motif:
-                    activity.log_bulk_change(lead, user, 'motif_perte', old_motif, motif)
+                _marquer_perdu_en_lot(lead, user, motif)
                 updated += 1
 
             elif op == 'unset_perdu':
@@ -663,7 +681,7 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                 lead.perdu = False
                 old_motif = lead.motif_perte
                 lead.motif_perte = None
-                lead.save(update_fields=['perdu', 'motif_perte'])
+                enregistrer_geste(lead, user, ['perdu', 'motif_perte'])
                 activity.log_bulk_change(lead, user, 'perdu', True, False)
                 if old_motif:
                     activity.log_bulk_change(lead, user, 'motif_perte', old_motif, None)
@@ -739,6 +757,10 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                 # Pas de décompte updated/unchanged — cette action retourne
                 # directement en dehors de la boucle.
                 pass
+
+            if op in GESTES_EN_LOT:
+                # QJ6, L5F-071 — le score suit, comme après un PATCH.
+                recompute_lead_score(lead)
 
     # FG33 — Résultat spécial : file de click-through WhatsApp ordonné
     if op == 'prepare_whatsapp':

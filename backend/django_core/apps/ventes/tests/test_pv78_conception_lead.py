@@ -295,7 +295,7 @@ class ConceptionPourLeadTest(TestCase):
                         return_value=2.84) as lu:
             resultat = conception_pour_lead(self.lead, self.company)
         self.assertEqual(devis.statut, 'brouillon')
-        lu.assert_called_once_with(devis)
+        lu.assert_called_once_with(devis, option='')
         self.assertEqual(resultat['kwc'], 7.81)
         self.assertEqual(resultat['devis']['kwc'], 2.84)
 

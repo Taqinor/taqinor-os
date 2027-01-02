@@ -1441,6 +1441,24 @@ class ListeFroideTests(TestCase):
         lead.refresh_from_db()
         return lead
 
+    def test_lire_montre_les_dossiers_puis_en_prendre_plus_de_cinq(self):
+        """Demande 4 du suivi — la liste se lit avant de prendre, et le schéma
+        annonce la borne que le service applique (30, il disait 5)."""
+        from drf_spectacular.generators import SchemaGenerator
+
+        from apps.crm.liste_froide import PRISE_MAX
+        for i in range(7):
+            self._froid(f'Froid {i}', jours=10 + i)
+        montres = self.api.get(LISTE_FROIDE_URL).data['dossiers']
+        self.assertEqual(len(montres), 7)
+        self.assertFalse(RelanceEtape.objects.exists())  # lire ne prend rien
+        pris = self._prendre(7)
+        self.assertEqual([p['lead'] for p in pris['places']],
+                         [d['lead'] for d in montres])
+        corps = SchemaGenerator().get_schema(request=None, public=True)[
+            'components']['schemas']['CrmListeFroideRequestRequest']
+        self.assertEqual(corps['properties']['nombre']['maximum'], PRISE_MAX)
+
     def _ouverte(self, lead):
         return lead.relance_etapes.get(statut=A_FAIRE)
 

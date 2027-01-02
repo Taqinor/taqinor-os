@@ -1,6 +1,6 @@
 // Édition « en place » (Odoo-style) d'UN champ dans une liste, sans ouvrir la
-// fiche. Click → input/select/date ; Entrée ou perte de focus → enregistre ce
-// seul champ via onSave(value) (qui renvoie une promesse) ; Échap → annule.
+// fiche. Click → input/select/date ; Entrée ou perte de focus (et, pour une
+// liste de choix, le choix lui-même) → enregistre ce seul champ via onSave(value) (qui renvoie une promesse) ; Échap → annule.
 // La validation reste SERVEUR : si onSave rejette, on restaure l'ancienne
 // valeur et on affiche le message. Présentation pure et réutilisable.
 import { useEffect, useRef, useState } from 'react'
@@ -21,10 +21,11 @@ export default function InlineEdit({
   // seconde fois avant que `saving` (état React, asynchrone) n'ait pu se
   // propager — Enter+blur synchrone déclenchait donc deux `onSave`.
   const committingRef = useRef(false)
+  const auClavier = useRef(false)
 
   // On capte la valeur courante AU MOMENT d'entrer en édition (pas via un
   // effet) — évite tout rendu en cascade et garde le brouillon isolé.
-  const startEdit = () => { setDraft(value ?? ''); setEditing(true) }
+  const startEdit = () => { setDraft(value ?? ''); auClavier.current = false; setEditing(true) }
 
   useEffect(() => { if (editing && ref.current) ref.current.focus() }, [editing])
 
@@ -34,13 +35,13 @@ export default function InlineEdit({
       ? (options.find((o) => String(o.value) === String(value))?.label ?? value)
       : value)
 
-  const commit = async () => {
+  const commit = async (choisi = draft) => {
     // VX164 — verrou EN TÊTE : un second appel (blur déclenché par le
     // démontage de l'input juste en dessous) est un no-op immédiat.
     if (committingRef.current) return
     committingRef.current = true
     setEditing(false)
-    const next = draft === '' ? null : draft
+    const next = choisi === '' ? null : choisi
     if (String(next ?? '') === String(value ?? '')) {
       committingRef.current = false
       return // rien changé
@@ -79,6 +80,12 @@ export default function InlineEdit({
     )
   }
 
+  // Flèches ou lettres sur la liste FERMÉE : chaque touche change la valeur sans
+  // que ce soit encore un choix ; Entrée ou la sortie du champ l'enregistre.
+  const parcourt = (e) => {
+    auClavier.current = !['Enter', ' ', 'F4'].includes(e.key) && !e.altKey
+    onKey(e)
+  }
   const stop = (e) => e.stopPropagation()
   const onKey = (e) => {
     if (e.key === 'Enter' && type !== 'textarea') { e.preventDefault(); commit() }
@@ -89,8 +96,9 @@ export default function InlineEdit({
     return (
       <select
         ref={ref} className="form-control ie-input" value={draft ?? ''}
-        onClick={stop} onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit} onKeyDown={onKey}
+        onClick={stop} onPointerDown={() => { auClavier.current = false }}
+        onChange={(e) => (auClavier.current ? setDraft(e.target.value) : commit(e.target.value))}
+        onBlur={() => commit()} onKeyDown={parcourt}
       >
         {/* LB4 — `disabled` par option est optionnel (undefined pour tous les
             appelants existants = comportement inchangé) : le stade de la
@@ -110,7 +118,7 @@ export default function InlineEdit({
       step={type === 'number' ? 'any' : undefined}
       value={draft ?? ''} onClick={stop}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit} onKeyDown={onKey}
+      onBlur={() => commit()} onKeyDown={onKey}
     />
   )
 }

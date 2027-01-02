@@ -23,6 +23,8 @@ const DESIGNES = ['onduleur_produit', 'module_produit']
 /** Une valeur servie `{valeur, unite, source}` → sa valeur, ou `null`. */
 const lire = (table, cle) => table?.[cle]?.valeur ?? null
 
+const BOITE = 'mb-3 rounded-lg border border-border bg-card p-3 text-sm'
+
 function Ligne({ libelle, children, testId }) {
   return (
     <div className="flex justify-between gap-2" data-testid={testId}>
@@ -114,7 +116,7 @@ function Colonne({ option, titre, table, payback, retenue = false, nonLivrable =
         )}
       </dl>
       {nonLivrable && (
-        <p className="m-0 mt-1 text-xs text-warning" data-testid={`carte-conception-non-livrable-${option}`}>{nonLivrable}</p>
+        <p className="m-0 mt-1 text-xs text-warning-text" data-testid={`carte-conception-non-livrable-${option}`}>{nonLivrable}</p>
       )}
       {motifSeul && !nonLivrable && (
         <p className="m-0 mt-1 text-xs text-muted-foreground first-letter:uppercase"
@@ -171,21 +173,41 @@ function EtatRecalcul({ perimee, epuisee, leadId }) {
   if (!perimee) return null
   if (!epuisee) {
     return (
-      <span className="text-xs text-warning" role="status" data-testid="carte-conception-recalcul">
+      <span className="text-xs text-warning-text" role="status" data-testid="carte-conception-recalcul">
         Recalcul en cours
       </span>
     )
   }
   return (
-    <span className="flex items-center gap-2 text-xs text-warning" role="status" data-testid="carte-conception-recalcul-long">
+    <span className="flex items-center gap-2 text-xs text-warning-text" role="status" data-testid="carte-conception-recalcul-long">
       Le recalcul n'est pas terminé.
       <Button type="button" size="sm" variant="outline" onClick={() => relireConceptionLead(leadId)}>Relire</Button>
     </span>
   )
 }
 
+// Lead signé : ce que le client a signé, et rien d'autre (aucune lecture du moteur). L'option n'est pas servie par
+// `conception.devis` : elle n'est pas dite.
+function CarteSignee({ devis }) {
+  return (
+    <section className={BOITE} data-testid="carte-conception-signee">
+      <h3 className="mb-2 text-sm font-semibold text-foreground">Conception</h3>
+      <dl className="m-0 flex flex-col gap-1">
+        <Ligne libelle="Devis signé">{devis.reference}</Ligne>
+        {Number(devis.kwc) > 0 && <Ligne libelle="Puissance">{formatKwc(devis.kwc)}</Ligne>}
+        {Number(devis.total_ttc) > 0 && <Ligne libelle="Montant">{formatMAD(devis.total_ttc, { decimals: 0 })}</Ligne>}
+      </dl>
+    </section>
+  )
+}
+
+// `devisSigne` : `lectureConception.devisSigne(server)` ; non nul, il commande la carte.
+export default function CarteConception({ devisSigne = null, ...props }) {
+  return devisSigne ? <CarteSignee devis={devisSigne} /> : <CarteCalculee {...props} />
+}
+
 // `calepinage` : `{id, statut, reference}` SERVI par la fiche (`conception.calepinage`), jamais relu ici.
-export default function CarteConception({ leadId, creeLe = null, calepinage = null, delaiRelectureMs = 4000, maxRelectures = 30 }) {
+function CarteCalculee({ leadId, creeLe = null, calepinage = null, delaiRelectureMs = 4000, maxRelectures = 30 }) {
   // R5A-N6 — la conception est lue UNE fois par fiche (useConceptionLead, partagée avec l'onglet Devis) ; un 404 est l'état
   // calme « pas encore de conception », jamais rejoué. Seule une version PÉRIMÉE (réponse 200 « recalcul en cours ») est
   // relue, bornée ; « Relire » est une lecture de plus, jamais une chaîne.
@@ -213,12 +235,11 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
   else if (lu.statut === 'attente') statut = 'absente'
   else if (lu.statut !== 'charge') statut = conception ? 'ok' : 'vide'
   if (!leadId || statut === 'charge') return null
-  const boite = 'mb-3 rounded-lg border border-border bg-card p-3 text-sm'
   const titre = <h3 className="mb-2 text-sm font-semibold text-foreground">Conception</h3>
 
   if (statut === 'absente') {
     return (
-      <section className={boite} data-testid="carte-conception-attente">
+      <section className={BOITE} data-testid="carte-conception-attente">
         {titre}
         <p className="m-0 text-muted-foreground">Conception en cours de calcul…</p>
       </section>
@@ -226,7 +247,7 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
   }
   if (statut === 'vide') {
     return (
-      <section className={boite} data-testid="carte-conception-sans-conception">
+      <section className={BOITE} data-testid="carte-conception-sans-conception">
         {titre}
         {calepinage?.id != null ? (
           <p className="m-0 text-foreground">
@@ -243,7 +264,7 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
   }
   if (statut === 'erreur') {
     return (
-      <section className={boite} data-testid="carte-conception-indisponible">
+      <section className={BOITE} data-testid="carte-conception-indisponible">
         {titre}
         <p className="m-0 text-muted-foreground">Conception indisponible pour le moment.</p>
       </section>
@@ -253,11 +274,11 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
   if (conception.etat === 'refus') {
     const refus = conception.refus || {}
     return (
-      <section className={boite} data-testid="carte-conception">
+      <section className={BOITE} data-testid="carte-conception">
         {titre}
         {/* R11-31 — après une correction, l'ancien refus reste lisible mais marqué « recalcul en cours ». */}
         <EtatRecalcul perimee={perimee} epuisee={epuisee} leadId={leadId} />
-        <p className="m-0 text-warning" data-testid="carte-conception-refus">
+        <p className="m-0 text-warning-text" data-testid="carte-conception-refus">
           {refus.message}{refus.objet ? ` (à corriger : ${refus.objet})` : ''}
         </p>
       </section>
@@ -278,7 +299,7 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
   const panneauxPose = conception.entrees_utilisees?.pose?.valeur ?? null
 
   return (
-    <section className={boite} data-testid="carte-conception">
+    <section className={BOITE} data-testid="carte-conception">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="m-0 text-sm font-semibold text-foreground">Conception</h3>
         <EtatRecalcul perimee={perimee} epuisee={epuisee} leadId={leadId} />
@@ -305,7 +326,7 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
       {/* Lot 59 (rejeu 25) — la pose simulée du calepinage ne produit rien : LA réserve de l'étape Résultats,
           des raisons servies (même verdict), sous les chiffres gardés. */}
       {Array.isArray(conception.production_nulle?.raisons) && (
-        <p className="m-0 mt-2 text-xs text-warning" role="status" data-testid="carte-conception-production-nulle">
+        <p className="m-0 mt-2 text-xs text-warning-text" role="status" data-testid="carte-conception-production-nulle">
           {[TITRE_PRODUCTION_NULLE, ...causesProductionNulle(conception.production_nulle.raisons), GESTE_PRODUCTION_NULLE].join(' ')}
         </p>
       )}

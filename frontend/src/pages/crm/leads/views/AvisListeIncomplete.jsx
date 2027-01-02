@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 import { EmptyState } from '../../../../ui'
-import { NombresExacts } from '../nombresExacts'
+import { NombresExacts, RechercheEnCours } from '../nombresExacts'
 
 /* Ce qu'une vue dit quand la liste n'est pas entièrement lue (`NombresExacts`
    à faux) : une phrase là où elle écrirait un total, et jamais « Aucun lead »
@@ -15,6 +15,9 @@ export default function AvisListeIncomplete({ sujet }) {
 }
 
 export function VideIncomplet() {
+  if (useContext(RechercheEnCours)) {
+    return <EmptyState title="Recherche…" description="La liste des leads arrive encore." />
+  }
   return (
     <EmptyState
       title="Rien parmi les leads déjà lus"

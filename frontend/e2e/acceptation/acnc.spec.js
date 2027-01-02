@@ -419,7 +419,7 @@ etape('PF9.5-ecran', ['ACNC5'], async ({ page, suivi, testInfo }) => {
   const b = await brouillonAcompte(r, v)
   const p = await onglet(page, suivi, ctx)
   await p.goto(`/crm/leads/${v.leadId}`)
-  await p.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+  await p.locator('button[data-groupe="devis"]').click()
   const li = p.getByRole('region', { name: `Vente du devis ${v.reference}` }).getByTestId(`facture-vente-${b.id}`)
   await expect(li).toBeVisible({ timeout: 60_000 })
   const rxE = new RegExp(`/ventes/factures/${b.id}/emettre/$`)
@@ -526,7 +526,7 @@ etape('PF9.6-ecran', ['ACNC6'], async ({ page, suivi, testInfo }) => {
   const pB = suivi.surveiller(await ctx.newPage())
   const panneau = async (p) => {
     await p.goto(`/crm/leads/${v.leadId}`)
-    await p.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+    await p.locator('button[data-groupe="devis"]').click()
     const li = p.getByRole('region', { name: `Vente du devis ${v.reference}` }).getByTestId(`facture-vente-${b.id}`)
     await expect(li).toBeVisible({ timeout: 60_000 })
     return li
@@ -545,7 +545,7 @@ etape('PF9.6-ecran', ['ACNC6'], async ({ page, suivi, testInfo }) => {
   const e = await etatFacture(b.id)
   expect([e.statut, LEGALE.test(e.reference)], 'en base : émise numérotée').toEqual(['emise', true])
   await pB.reload()
-  await pB.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+  await pB.locator('button[data-groupe="devis"]').click()
   await expect(pB.getByTestId(`facture-vente-${b.id}`), 'rechargé : facture émise').toContainText(e.reference, { timeout: 60_000 })
 })
 

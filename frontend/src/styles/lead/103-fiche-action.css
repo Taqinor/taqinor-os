@@ -1,0 +1,81 @@
+/* L5 CRM fiche — le panneau « Prochaine action » posé dans la fiche. Maquette : docs/audits/l5-crm-fiche/maquette (version 5).
+   Toutes les valeurs viennent des jetons de 00-jetons-crm.css (classe .crm-jetons). */
+.lw-action { position: relative; overflow: hidden; border-radius: var(--r-carte); }
+.lw-action .cs-action { padding: 16px 24px; }
+/* Deux colonnes : la hauteur du panneau une fois ses étapes lues, réservée dès le premier
+   affichage, sinon tout le bas de la fiche descend (« attendent le jour prévu » : deux lignes). */
+@media (min-width: 1024px) {
+  .lw-action { --lw-action-reserve: 264px; }
+  .lw-action--oppose { --lw-action-reserve: 294px; }
+  .lw-action--sans-numero { --lw-action-reserve: 228px; }
+  .lw-haut-droite > .lw-action { min-height: var(--lw-action-reserve); }
+}
+.lw-action .cs-action__titre { margin: 6px 0; font-size: var(--t-18); line-height: 24px; }
+.lw-action .cs-action__raison,
+.lw-action .cs-action__retard { margin: 0; color: var(--nuit-detail); font-size: var(--t-13); }
+.lw-action .cs-action__raison + .cs-action__retard { margin-top: 4px; }
+.lw-action__tard { color: var(--retard-fort-fond); font-weight: var(--graisse-forte, 600); }
+.lw-action .cs-action__bas { margin-top: 12px; }
+.lw-action .cs-action__principal { min-height: 52px; font-size: var(--t-16); }
+.lw-action__reessayer {
+  min-height: var(--cible); padding: 0 8px; border: 0; background: none; cursor: pointer;
+  color: var(--nuit-texte); font: inherit; text-decoration: underline;
+}
+.lw-action__anneaux {
+  position: absolute; top: -80px; right: -80px; width: 160px; height: 160px;
+  color: var(--or); pointer-events: none;
+}
+
+/* L5F-259 — deux rangées : Appeler · WhatsApp · Message préparé, puis Fait · Reporter ·
+   Sauter · Script d'appel en contour. La grille du composant partagé est aplanie
+   (`display: contents`) et un blanc de pleine largeur sépare les rangées. */
+.lw-action .cs-action__bas { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.lw-action .cs-action__bas::after { content: ''; order: 1; flex-basis: 100%; }
+.lw-action .cs-action__refus { flex-basis: 100%; }
+.lw-action .cs-action__principal { flex: 1 0 auto; width: auto; padding-inline: 12px; text-wrap: nowrap; }
+.lw-action .cs-action__suite { display: contents; }
+.lw-action .cs-action__suite > .cs-action__geste { flex: 1 1 auto; }
+.lw-action .cs-action__geste [data-geste] { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.lw-action [data-geste="whatsapp"] svg { color: var(--wa-nuit); }
+.lw-action .cs-action__suite > .cs-action__geste { order: 2; }
+.lw-action .cs-action__suite > .cs-action__geste:has(> [data-geste="whatsapp"]),
+.lw-action:not(.lw-action--compact) .cs-action__suite > .cs-action__geste:has(> [data-geste="message"]) {
+  order: 0;
+}
+.lw-action:not(.lw-action--compact) .cs-action__suite > .cs-action__geste:is(
+  :has(> [data-geste="fait"]), :has(> [data-geste="reporter"]),
+  :has(> [data-geste="sauter"]), :has(> [data-geste="script"])
+), .lw-action--compact .cs-action__suite > .cs-action__geste:is(
+  :has(> [data-geste="script"]), :has(> [data-geste="message"])
+) {
+  background: transparent; font-weight: var(--graisse-normale, 400);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nuit-texte) 40%, transparent);
+}
+.lw-action:not(.lw-action--compact) .cs-action__suite > .cs-action__geste:is(
+  :has(> [data-geste="fait"]), :has(> [data-geste="reporter"]),
+  :has(> [data-geste="sauter"]), :has(> [data-geste="script"])
+)::before,
+.lw-action--compact .cs-action__suite > .cs-action__geste:is(
+  :has(> [data-geste="script"]), :has(> [data-geste="message"])
+)::before { content: none; }
+.lw-action--compact .cs-action__suite > .cs-action__geste:is(
+  :has(> [data-geste="fait"]), :has(> [data-geste="reporter"]), :has(> [data-geste="sauter"])
+) { order: 0; }
+
+/* L5F-235 — la fenêtre « Message préparé ». */
+.lw-message__liste { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.lw-message__modele {
+  width: 100%; min-height: var(--cible); padding: 8px 12px; text-align: start; cursor: pointer;
+  border: 1px solid var(--filet); border-radius: var(--r-bouton); background: none;
+  color: inherit; font: inherit;
+}
+.lw-message__relecture { display: flex; flex-direction: column; gap: 8px; }
+.lw-message__nom { margin: 0; font-weight: var(--graisse-forte, 600); }
+.lw-message__avis { margin: 0; font-size: var(--t-13); }
+.lw-message__pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (pointer: coarse) { .lw-message__pied > * { min-height: var(--cible); } }
+
+/* L5F-220 — le panneau en attente n'est jamais plus haut que le panneau rempli (la fiche
+   n'affiche pas de numéro) : sinon la note remonte quand les étapes arrivent. */
+.lw-action .cs-action[aria-busy="true"] .cs-action__numero { display: none; }
+.lw-action .cs-action[aria-busy="true"] .cs-action__bas { margin-top: 8px; }

@@ -9,6 +9,7 @@ import ProchaineAction from './ProchaineAction'
 import GrilleIssues from './GrilleIssues'
 import FicheACote from './FicheACote'
 import useFicheACote from './useFicheACote'
+import { fileDuSuivi } from '../lienSuivi'
 import AideClavier from './AideClavier'
 import { useChoixClavier, useClavierFile } from './clavierFile'
 import { familleCanal } from './parcours'
@@ -282,7 +283,9 @@ export default function DispositionSuivi({
       <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre} bandeau={bandeau} onAide={large ? () => setAide(true) : undefined} avis={passe && marque === (passe.apres ?? passe.id) ? direPasse(passe, lignes) : ''}>{file}</FileSuivi>
     </MarqueSuivi.Provider>
   )
-  const aCote = fiche.lead !== null && <FicheACote key="fiche" lead={fiche.lead} large={large} onModifiee={onFicheModifiee} onFermer={fiche.fermer} />
+  const fileFiche = useMemo(() => fileDuSuivi(aFaire(lignes)), [lignes])
+  const allerDansLaFile = useCallback((cible) => ouvrirFiche({ lead: cible.id, id: cible.etape }), [ouvrirFiche])
+  const aCote = fiche.lead !== null && <FicheACote key="fiche" lead={fiche.lead} large={large} onModifiee={onFicheModifiee} onFermer={fiche.fermer} file={fileFiche} onAller={allerDansLaFile} />
   const bloc = (contenu) => contenu && <Piece as="div" className="cs-bloc">{contenu}</Piece>
   return (
     <div className="cs-suivi" ref={racine} data-disposition={large ? 'large' : 'etroite'} data-dore={dore ? 'oui' : undefined} data-fiche={large && aCote ? 'oui' : undefined}>

@@ -96,6 +96,47 @@ class SignauxTests(TestCase):
             self.assertTrue(
                 signaux.signaux_comportement(self.lead)['client_joint'])
 
+    def test_joint_la_meme_definition_que_le_cockpit_et_le_controle(self):
+        """L5F-267 — un lead par résultat d'appel : les signaux (fiche et
+        liste), la cohorte du cockpit et celle du contrôle comptent les mêmes.
+        Avant, « visite acceptée » manquait aux seuls signaux (2 au lieu de 3)."""
+        from apps.crm.cadence_plan import ISSUES_CLIENT_JOINT
+        from apps.crm.controle_suivi import _cohorte_hebdo
+        from apps.crm.mesure_cadence import cohorte_hebdomadaire
+        Lead.objects.all().delete()
+        attendus = set()
+        for issue, _ in LeadActivity.OUTCOMES:
+            lead = Lead.objects.create(
+                company=self.company, nom=f'Issue {issue}', stage=stages.NEW)
+            LeadActivity.objects.create(
+                company=self.company, lead=lead, user=self.acteur,
+                kind=LeadActivity.Kind.APPEL, outcome=issue)
+            if issue in ISSUES_CLIENT_JOINT:
+                attendus.add(lead.pk)
+        self.assertEqual(len(attendus), 3)
+        leads = Lead.objects.filter(company=self.company)
+        with patch.object(signaux, '_engagement_proposition',
+                          return_value=_engagement()):
+            for lus in (leads, leads.annotate(**signaux.annotations_signaux())):
+                self.assertEqual(
+                    {le.pk for le in lus
+                     if signaux.signaux_comportement(le)['client_joint']},
+                    attendus)
+            # Le score, lui, ne change pas : la visite acceptée n'y vaut rien.
+            for lus in (leads, leads.annotate(**signaux.annotations_signaux())):
+                self.assertEqual(
+                    {le.nom for le in lus if scoring._behaviour_score(le)},
+                    {'Issue joint', 'Issue interesse'})
+        controle = _cohorte_hebdo(
+            self.company, leads, None, MAINTENANT.date())
+        self.assertEqual(sum(s['joints_14j'] for s in controle), 3)
+        # Le cockpit ne lit que les semaines mûres (28 jours après).
+        Lead.objects.update(date_creation=MAINTENANT)
+        cockpit = cohorte_hebdomadaire(
+            self.company, MAINTENANT + datetime.timedelta(days=42))
+        self.assertEqual(
+            round(sum(s['n'] * s['joint_14j_pct'] / 100 for s in cockpit)), 3)
+
     def test_un_selector_en_echec_vaut_absent_jamais_une_exception(self):
         with patch('apps.ventes.selectors.engagement_proposition_du_lead',
                    side_effect=RuntimeError('ventes indisponible')):

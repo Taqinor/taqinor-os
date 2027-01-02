@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { configureStore } from '@reduxjs/toolkit'
+import { Provider } from 'react-redux'
 import { render, cleanup, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
@@ -267,6 +269,14 @@ describe('LeadCard — Devis auto (ALEA63)', () => {
     expect(bouton).toBeDisabled()
     expect(bouton.getAttribute('title')).toContain('3 postes sans prix')
   })
+
+  it.each([['admin', 'dans Paramètres ou Produits'], ['normal', "par l'administrateur"]])(
+    'compte « %s » : le motif dit « %s »', (role, suite) => {
+      const store = configureStore({ reducer: { auth: () => ({ role }) } })
+      const { container } = render(<Provider store={store}><LeadCard users={[]} lead={lead({ devis_auto: {
+        pret: true, catalogue_ci: { pret: false, manquants: ['a'] } } })} /></Provider>)
+      expect(container.querySelector('button.kb-flash').title).toBe(`1 poste sans prix — à régler ${suite}`)
+    })
 
   it('actif quand le catalogue est prêt ou non servi', () => {
     const { container } = monter(lead({ devis_auto: { pret: true, catalogue_ci: { pret: true, manquants: [] } } }))
@@ -1041,6 +1051,18 @@ describe('KanbanView — quatre colonnes et deux bandes « hors de cette liste �
     expect(region(actives[0]).querySelector('.kb-check-hit')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: `Replier la colonne ${libelle}` }))
     expect(region(SIGNED_STAGE).querySelector('article')).toBeNull()
+  })
+
+  it('une bande ouverte au bord droit défile jusqu’à se montrer en entier', () => {
+    const avant = Element.prototype.scrollIntoView
+    const montrees = []
+    Element.prototype.scrollIntoView = function montrer(o) { montrees.push([this.className, o.inline]) }
+    try {
+      monterVue()
+      expect(montrees).toEqual([])
+      fireEvent.click(screen.getByRole('button', { name: `${STAGE_LABELS[SIGNED_STAGE]} 1, hors de cette liste, ouvrir` }))
+      expect(montrees).toEqual([['kb-col', 'nearest']])
+    } finally { Element.prototype.scrollIntoView = avant }
   })
 
   it('liste entière (sans vue d’urgence) : six colonnes, aucune bande', () => {

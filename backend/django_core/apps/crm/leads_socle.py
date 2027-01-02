@@ -115,8 +115,15 @@ def visite_point_eau_requise(lead):
 #: en masse : décaler des centaines de plans d'un clic — avec leurs touches
 #: suivantes et leurs ancres — est plus dangereux que le mal soigné.
 MOTIF_BULK_CADENCE_ACTIVE = (
-    'cadence de relance active — la date vient de la prochaine touche du '
-    'plan ; ouvrez la fiche et utilisez « Reporter » sur cette touche'
+    'suivi de relance actif — la date vient de la prochaine étape du '
+    'plan ; ouvrez la fiche et utilisez « Reporter » sur cette étape'
+)
+
+#: L5F-265 — un rappel PROMIS au client (``file_suivi.est_un_rappel_promis``)
+#: ne se déplace pas en lot : sa raison passe avant celle de la cadence.
+MOTIF_BULK_RAPPEL_PROMIS = (
+    'rappel promis au client — ouvrez la fiche et utilisez « Reporter » '
+    'après avoir convenu d\'une autre date avec le client'
 )
 
 
@@ -135,6 +142,24 @@ def leads_avec_cadence_active(company, lead_ids):
         company=company, lead_id__in=ids,
         statut=RelanceEtape.Statut.A_FAIRE,
     ).values_list('lead_id', flat=True))
+
+
+def motifs_relance_en_lot(company, lead_ids):
+    """L5F-265 — ``{lead_id: motif}`` des leads dont la relance ne se change
+    pas en lot : rappel promis au client, sinon cadence active (CAD49). UNE
+    requête pour toute la sélection, société posée ici."""
+    from .file_suivi import est_un_rappel_promis
+
+    motifs = {}
+    for etape in RelanceEtape.objects.filter(
+            company=company, lead_id__in=list(lead_ids or []),
+            statut=RelanceEtape.Statut.A_FAIRE,
+    ).only('lead_id', 'due_at', 'rappel_convenu_le'):
+        if est_un_rappel_promis(etape):
+            motifs[etape.lead_id] = MOTIF_BULK_RAPPEL_PROMIS
+        else:
+            motifs.setdefault(etape.lead_id, MOTIF_BULK_CADENCE_ACTIVE)
+    return motifs
 
 
 def motif_refus_valide(company, nom):

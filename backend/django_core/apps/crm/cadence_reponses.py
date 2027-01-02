@@ -13,7 +13,7 @@ from core.dates import aujourd_hui_local
 
 from apps.parametres import models_relance as gabarit_relance
 
-from . import activity, cadence_config, stages
+from . import activity, cadence_config, fiche_ecritures, stages
 from .cadence_config import (
     CLE_CONFIRMATION,
     CLE_DEBRIEF,
@@ -263,8 +263,8 @@ def reattribuer_lead(lead, user, nouveau_responsable, *,
     ancien = getattr(lead, 'owner', None)
     if ancien is not None and ancien.pk == nouveau_responsable.pk:
         return None
-    lead.owner = nouveau_responsable
-    lead.save(update_fields=['owner'])
+    lead.owner = nouveau_responsable  # sans auteur (automatique) : rien à signer
+    lead.save(update_fields=['owner']) if user is None else fiche_ecritures.enregistrer_geste(lead, user, ['owner'])
     return effets_reattribution(lead, user, ancien,
                                 prevenir_client=prevenir_client)
 

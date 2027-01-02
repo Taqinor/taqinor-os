@@ -48,7 +48,9 @@ export default function AttachmentsPanel({ model, id, onChange }) {
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 text-sm font-medium text-foreground">
         <Paperclip className="size-4 text-muted-foreground" aria-hidden="true" />
-        {items.length} pièce(s) jointe(s)
+        {/* Zéro : la liste dit déjà « Aucune pièce jointe. ». */}
+        {items.length === 0 ? 'Pièces jointes'
+          : `${items.length} ${items.length > 1 ? 'pièces jointes' : 'pièce jointe'}`}
       </div>
 
       {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} aria-label="Fichiers à joindre" tabIndex={-1} multiple busy={envois.enCours} />}

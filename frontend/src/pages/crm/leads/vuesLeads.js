@@ -39,6 +39,14 @@ export const cherche = (filters) => Boolean((filters.q ?? '').trim())
 
 // Un nom de personne choisi comme responsable ; « Sans responsable » est une
 // liste, pas une personne.
+/** `?owner=` a trois formes : un nom, « Sans responsable », ou l'identifiant des liens du cockpit,
+    remplacé par le nom dès qu'un lead lu le porte. */
+export function responsableNomme(filters, leads) {
+  if (!/^\d+$/.test(filters.owner ?? '')) return filters
+  const nom = (leads ?? []).find((l) => String(l.owner) === filters.owner)?.owner_nom
+  return nom ? { ...filters, owner: nom } : filters
+}
+
 const parPersonne = (filters) => Boolean(filters.owner) && filters.owner !== SANS_RESPONSABLE
 
 /** Les filtres que l'écran applique : une recherche porte sur tous les leads
@@ -189,6 +197,22 @@ export function compterVues(leads, filters, { myUsername, complet } = {}) {
   return comptes
 }
 
+/**
+ * « Chaque vue garde son nombre quand une autre est active » : ouvrir « Archivés »
+ * relit une autre liste, qui ne permet plus de compter « À traiter ». Le dernier
+ * nombre EXACT reste alors, tant que ni les autres filtres ni les leads n'ont
+ * bougé (`gestes` = numéro de la dernière écriture, `complet` = rien n'est en panne).
+ * `memoire` = `{ cle, comptes }` du rendu d'avant ; rend la suivante.
+ */
+export function garderComptes(memoire, comptes, filters, { gestes, myUsername } = {}) {
+  const base = { ...filtresDeVue(filters, 'a_traiter'), tri: '' }
+  const cle = JSON.stringify([gestes, myUsername, base])
+  const avant = memoire?.cle === cle ? memoire.comptes : {}
+  const suivants = { ...avant, ...comptes }
+  const change = memoire?.cle !== cle || Object.keys(suivants).some((k) => suivants[k] !== avant[k])
+  return change ? { cle, comptes: suivants } : memoire
+}
+
 const RAISONS = ['En cours', 'Froid', 'Archivées', 'Signé', 'Perdues', 'Ne plus contacter']
 const raison = (lead) => {
   if (lead.is_archived) return 'Archivées'
@@ -223,7 +247,7 @@ export function fichesMasquees(leads, filters, { myUsername, complet } = {}) {
 /**
  * Ce qu'une recherche doit DIRE, à partir des leads qu'elle affiche (`affiches`).
  * `suspendus` : ce qu'elle laisse de côté ; `hors` : les trouvés que l'écran sans
- * recherche ne montrerait pas (`restreindre` = liens de personne ou d'équipe) ;
+ * recherche ne montrerait pas (`restreindre` = lien d'équipe) ;
  * `ecartes` : ceux qui répondent mais que les filtres choisis retiennent encore.
  */
 export function bilanRecherche(leads, filters, affiches, { myUsername, restreindre, lien } = {}) {
@@ -235,7 +259,7 @@ export function bilanRecherche(leads, filters, affiches, { myUsername, restreind
   const suspendus = [
     filters.vue && `à « ${libelleVue(filters.vue)} »`,
     filters.mesLeads && 'à « Mes leads »',
-    (parPersonne(filters) || lien === 'owner') && 'au responsable choisi',
+    parPersonne(filters) && 'au responsable choisi',
     lien === 'equipe' && 'à l’équipe choisie',
   ].filter(Boolean)
   return {

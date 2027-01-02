@@ -122,7 +122,7 @@ describe('VISCAD1 CadenceFrise — visites mêlées à la frise', () => {
     expect(screen.getByText(ETAPES[1].libelle)).toBeInTheDocument()
     expect(screen.getAllByTestId('cadence-frise-etape')).toHaveLength(2)
     expect(screen.queryByTestId('cadence-frise-visite')).toBeNull()
-    expect(screen.queryByText(/Frise de cadence indisponible/)).toBeNull()
+    expect(screen.queryByText(/Suivi indisponible/)).toBeNull()
   })
 
   it('crmApi.getLeadVisites absente du mock (suites existantes non mises à jour) : repli identique, jamais un plantage', async () => {
@@ -157,7 +157,7 @@ describe('VISCAD1 CadenceFrise — visites mêlées à la frise', () => {
     // Repliée par défaut : ni la ligne visite, ni son texte ne sont visibles
     // avant d'ouvrir l'historique.
     expect(screen.queryByTestId('cadence-frise-visite')).toBeNull()
-    const toggle = screen.getByRole('button', { name: /touche\(s\) passée\(s\)/ })
+    const toggle = screen.getByRole('button', { name: /(l’étape|étapes) passée/ })
     toggle.click()
     expect(await screen.findByTestId('cadence-frise-visite')).toBeInTheDocument()
   })

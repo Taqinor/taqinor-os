@@ -183,7 +183,7 @@ etape('P2.2', ['ATOT17'], async ({ page, suivi, testInfo }) => {
   const d = await creerDevis(page.request)
   // Panneau de vente du lead (PanneauVente.jsx) → « Facturer l'acompte » → dialogue VNT45.
   await page.goto(`/crm/leads/${d.leadId}`)
-  await page.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+  await page.locator('button[data-groupe="devis"]').click()
   await page.getByRole('region', { name: `Vente du devis ${d.reference}` }).getByRole('button', { name: "Facturer l'acompte" }).click()
   const dialogue = page.getByRole('dialog').filter({ has: page.getByTestId('facturer-vente-form') })
   await expect(dialogue).toBeVisible({ timeout: 60_000 })

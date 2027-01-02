@@ -3,14 +3,15 @@
 // d'étape et l'ordre des réponses entre fiches (courses), `useLeadDraft.refreshServer.test.jsx` la seule relecture, et
 // `draftCore.test.mjs` le réducteur pur, sans réseau ni horloge. Ici : ce qui part (un seul PATCH, les seuls champs
 // changés, 1,5 s après la dernière frappe, rien en création), le départ (fermer ou changer de lead envoie le brouillon,
-// un brouillon retrouvé attend un geste), la question avant de quitter et l'avertissement « modifiée ailleurs ».
-// Gel du comportement ACTUEL avant restructuration : un défaut constaté est écrit tel quel et dit « tel quel ».
+// un brouillon retrouvé attend un geste), la question avant de quitter, l'envoi à la sortie d'un champ (L5F-237) et l'état
+// d'enregistrement à dire (L5F-236). Une fiche changée ailleurs : `useLeadDraft.conflitVersion.test.jsx`.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { renderHook, act } from '@testing-library/react'
+import { renderHook, act, fireEvent } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
 import { NEW_STAGE } from '../stages'
 import { useLeadDraft } from './useLeadDraft'
+import { attendre } from '../../../test/tempsParPas'
 
 // Seul le réseau est simulé, avec le toast et la question de sortie (réponse pilotée par test, « Rester » par défaut).
 const question = vi.hoisted(() => ({ poser: vi.fn() }))
@@ -30,7 +31,6 @@ const LEAD = { id: 1, nom: 'Ali', ville: 'Fès', montant_estime: 30, stage: NEW_
 const LEAD_B = { id: 2, nom: 'Karim', ville: 'Rabat', stage: NEW_STAGE, is_archived: false, date_modification: 'a' }
 const LIGNES = { 1: LEAD, 2: LEAD_B }
 
-const attendre = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 const ouvrir = (lead = LEAD, options = {}) => renderHook(
   ({ fiche }) => useLeadDraft(fiche, { mode: fiche ? 'edit' : 'create', currentUserId: 42, ...options }),
   { initialProps: { fiche: lead } },
@@ -123,7 +123,7 @@ describe('enregistrement automatique — ce qui part', () => {
     const onSaved = vi.fn()
     const { result } = ouvrir(LEAD, { onSaved })
     act(() => { result.current.setField('nom', 'Ali B') })
-    expect(miroir(1)).toEqual({ draft: { nom: 'Ali B' }, note: '' })
+    expect(miroir(1)).toEqual({ draft: { nom: 'Ali B' }, note: '', base: { nom: 'Ali' } })
     await attendre(DELAI_MS)
     expect(onSaved).toHaveBeenCalledTimes(1)
     expect(onSaved).toHaveBeenCalledWith({ ...LEAD, nom: 'Ali B', date_modification: 'b' })
@@ -266,7 +266,7 @@ describe('quitter la fiche (leaveGuard)', () => {
     expect(question.poser).not.toHaveBeenCalled()
   })
 
-  it('brouillon en cours : la fiche est relue (GET), puis enregistrée (PATCH), puis la sortie se fait', async () => {
+  it('brouillon en cours : la fiche est enregistrée (PATCH) sans être relue avant, puis la sortie se fait', async () => {
     const ordre = []
     const action = vi.fn(() => ordre.push('sortie'))
     crmApi.getLead.mockImplementation((id) => { ordre.push('GET'); return Promise.resolve({ data: { ...LIGNES[id] } }) })
@@ -277,8 +277,7 @@ describe('quitter la fiche (leaveGuard)', () => {
     const { result } = ouvrir()
     act(() => { result.current.setField('nom', 'Ali B') })
     expect(await quitter(result, action)).toBe(true)
-    expect(ordre).toEqual(['GET', 'PATCH', 'sortie'])
-    expect(crmApi.getLead).toHaveBeenCalledWith(1)
+    expect(ordre).toEqual(['PATCH', 'sortie'])
     expect(crmApi.updateLead).toHaveBeenCalledWith(1, { nom: 'Ali B' })
     expect(question.poser).not.toHaveBeenCalled()
   })
@@ -302,7 +301,8 @@ describe('quitter la fiche (leaveGuard)', () => {
     expect(result.current.dirty).toBe(true)
     expect(result.current.saveState).toBe('error')
     expect(toast.error).toHaveBeenCalledWith("Échec d'enregistrement — réessayez.")
-    expect(miroir(1)).toEqual({ draft: { nom: 'Ali B' }, note: '' })
+    // Parti sans réponse : la copie retient aussi la valeur envoyée, pour reconnaître notre écriture au retour.
+    expect(miroir(1)).toEqual({ draft: { nom: 'Ali B' }, note: '', base: { nom: 'Ali' }, envoye: { nom: ['Ali B'] } })
   })
 
   it('« Abandonner » : la sortie se fait, la saisie et son brouillon gardé en session sont jetés, rien ne repart à la fermeture', async () => {
@@ -340,114 +340,6 @@ describe('quitter la fiche (leaveGuard)', () => {
     expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
   })
 
-  describe('la fiche a changé ailleurs (checkStale)', () => {
-    const modifieeAilleurs = (plus = {}) => crmApi.getLead.mockResolvedValue({
-      data: { ...LEAD, ville: 'Tanger', date_modification: 'z', ...plus },
-    })
-
-    it('à la sortie : avertissement avec l’auteur et la date, on reste, ni PATCH ni question', async () => {
-      modifieeAilleurs({ updated_by_nom: 'Sara' })
-      const action = vi.fn()
-      const { result } = ouvrir()
-      act(() => { result.current.setField('nom', 'Ali B') })
-      expect(await quitter(result, action)).toBe(false)
-      expect(result.current.state.stale).toEqual({ theirs: 'Sara', at: 'z' })
-      expect(action).not.toHaveBeenCalled()
-      expect(crmApi.updateLead).not.toHaveBeenCalled()
-      expect(question.poser).not.toHaveBeenCalled()
-      expect(result.current.field('nom')).toBe('Ali B')   // la saisie reste
-      expect(result.current.state.server.ville).toBe('Fès')   // la fiche lue n'est pas posée à l'écran
-    })
-
-    it('auteur inconnu : l’avertissement est posé sans nom ; un lead archivé ailleurs donne le nom de qui l’a archivé', async () => {
-      modifieeAilleurs()
-      const { result } = ouvrir()
-      act(() => { result.current.setField('nom', 'Ali B') })
-      expect(await quitter(result, vi.fn())).toBe(false)
-      expect(result.current.state.stale).toEqual({ theirs: null, at: 'z' })
-      act(() => { result.current.dismissStale() })
-      modifieeAilleurs({ archived_by_nom: 'Omar' })
-      expect(await quitter(result, vi.fn())).toBe(false)
-      expect(result.current.state.stale).toEqual({ theirs: 'Omar', at: 'z' })
-    })
-
-    it('« Enregistrer quand même » (saveAnyway) : l’avertissement tombe et le PATCH part sans relecture', async () => {
-      modifieeAilleurs({ updated_by_nom: 'Sara' })
-      const { result } = ouvrir()
-      act(() => { result.current.setField('nom', 'Ali B') })
-      await quitter(result, vi.fn())
-      expect(crmApi.getLead).toHaveBeenCalledTimes(1)
-      let rendu
-      await act(async () => { rendu = await result.current.saveAnyway() })
-      expect(rendu).toBe(true)
-      expect(result.current.state.stale).toBeNull()
-      expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
-      expect(crmApi.updateLead).toHaveBeenCalledWith(1, { nom: 'Ali B' })
-      expect(crmApi.getLead).toHaveBeenCalledTimes(1)
-    })
-
-    it('fermer l’avertissement (dismissStale) ne fait partir aucune requête et garde la saisie', async () => {
-      modifieeAilleurs({ updated_by_nom: 'Sara' })
-      const { result } = ouvrir()
-      act(() => { result.current.setField('nom', 'Ali B') })
-      await quitter(result, vi.fn())
-      act(() => { result.current.dismissStale() })
-      expect(result.current.state.stale).toBeNull()
-      expect(crmApi.updateLead).not.toHaveBeenCalled()
-      expect(result.current.dirty).toBe(true)
-    })
-
-    it('tel quel : l’avertissement affiché n’arrête pas l’enregistrement automatique, qui part au délai', async () => {
-      // Comportement ACTUEL figé, pas un souhait : la sortie est retenue, mais le délai de 1,5 s armé par la frappe court
-      // toujours et son PATCH écrit par-dessus la modification faite ailleurs, avertissement encore à l'écran.
-      modifieeAilleurs({ updated_by_nom: 'Sara' })
-      const { result } = ouvrir()
-      act(() => { result.current.setField('nom', 'Ali B') })
-      await quitter(result, vi.fn())
-      expect(crmApi.updateLead).not.toHaveBeenCalled()
-      await attendre(DELAI_MS)
-      expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
-      expect(crmApi.updateLead).toHaveBeenCalledWith(1, { nom: 'Ali B' })
-      expect(result.current.state.stale).toEqual({ theirs: 'Sara', at: 'z' })
-    })
-
-    it('relecture impossible à la sortie : l’enregistrement part quand même et la sortie se fait', async () => {
-      crmApi.getLead.mockRejectedValue(new Error('Network Error'))
-      const avertir = vi.spyOn(console, 'warn').mockImplementation(() => {})
-      const action = vi.fn()
-      const { result } = ouvrir()
-      act(() => { result.current.setField('nom', 'Ali B') })
-      expect(await quitter(result, action)).toBe(true)
-      expect(crmApi.updateLead).toHaveBeenCalledWith(1, { nom: 'Ali B' })
-      expect(action).toHaveBeenCalledTimes(1)
-      expect(result.current.state.stale).toBeNull()
-      avertir.mockRestore()
-    })
-
-    it('notre propre enregistrement ne compte pas pour une modification faite ailleurs', async () => {
-      // Le PATCH rend la date « b » ; le serveur la rend ensuite à la relecture : ce n'est pas quelqu'un d'autre.
-      const { result } = ouvrir()
-      act(() => { result.current.setField('nom', 'Ali B') })
-      await attendre(DELAI_MS)
-      crmApi.getLead.mockResolvedValue({ data: { ...LEAD, nom: 'Ali B', date_modification: 'b' } })
-      act(() => { result.current.setField('ville', 'Rabat') })
-      expect(await quitter(result, vi.fn())).toBe(true)
-      expect(result.current.state.stale).toBeNull()
-      expect(crmApi.updateLead).toHaveBeenNthCalledWith(2, 1, { ville: 'Rabat' })
-    })
-
-    it('enregistrement demandé avec vérification (flush checkStale) : même avertissement, rend false', async () => {
-      modifieeAilleurs({ updated_by_nom: 'Sara' })
-      const { result } = ouvrir()
-      act(() => { result.current.setField('nom', 'Ali B') })
-      let rendu
-      await act(async () => { rendu = await result.current.flush({ checkStale: true }) })
-      expect(rendu).toBe(false)
-      expect(result.current.state.stale).toEqual({ theirs: 'Sara', at: 'z' })
-      expect(crmApi.updateLead).not.toHaveBeenCalled()
-    })
-  })
-
   describe('en création', () => {
     it('rien de saisi : la sortie se fait tout de suite', async () => {
       const action = vi.fn()
@@ -483,5 +375,163 @@ describe('quitter la fiche (leaveGuard)', () => {
       expect(action).toHaveBeenCalledTimes(1)
       expect(crmApi.updateLead).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('L5F-237 — quitter un champ envoie tout de suite', () => {
+  let poses = []
+  const poser = (balise) => { const el = document.createElement(balise); document.body.appendChild(el); poses.push(el); return el }
+  // Sortie de champ telle que le navigateur la dit, minuteurs avancés de 0 ms.
+  const sortirDe = async (el) => { act(() => { fireEvent.focusOut(el) }); await attendre(0) }
+  afterEach(() => { poses.forEach((el) => el.remove()); poses = [] })
+
+  it.each(['input', 'textarea', 'select'])('sortie d’un <%s> : le PATCH part sans attendre 1,5 s, une seule fois', async (balise) => {
+    const { result } = ouvrir()
+    act(() => { result.current.setField('ville', 'Rabat') })
+    await sortirDe(poser(balise))
+    expect(crmApi.updateLead.mock.calls).toEqual([[1, { ville: 'Rabat' }]])
+    await attendre(10 * DELAI_MS)   // le minuteur de la frappe ne renvoie pas
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+    expect(result.current.saveState).toBe('saved')
+  })
+
+  it('la valeur écrite par la sortie elle-même part avec l’envoi', async () => {
+    const { result } = ouvrir()
+    const champ = poser('input')
+    champ.addEventListener('focusout', () => result.current.setField('ville', 'Rabat'))
+    await sortirDe(champ)
+    expect(crmApi.updateLead.mock.calls).toEqual([[1, { ville: 'Rabat' }]])
+  })
+
+  it('`quitterChamp()` fait la même chose pour un composant sans champ natif : un PATCH, tout de suite', async () => {
+    const { result } = ouvrir()
+    act(() => { result.current.setField('ville', 'Rabat') })
+    await act(async () => { result.current.quitterChamp(); await vi.advanceTimersByTimeAsync(0) })
+    expect(crmApi.updateLead.mock.calls).toEqual([[1, { ville: 'Rabat' }]])
+    await attendre(10 * DELAI_MS)
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+  })
+
+  it('sortie d’un bouton : rien ne part avant le délai', async () => {
+    const { result } = ouvrir()
+    act(() => { result.current.setField('ville', 'Rabat') })
+    await sortirDe(poser('button'))
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
+    await attendre(DELAI_MS)
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+  })
+
+  it('rien de modifié : la sortie d’un champ n’envoie rien', async () => {
+    ouvrir()
+    await sortirDe(poser('input'))
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
+  })
+
+  it('brouillon retrouvé sans geste : la sortie d’un champ n’envoie rien', async () => {
+    sessionStorage.setItem(CLE_MIROIR(1), JSON.stringify({ draft: { nom: 'Ali retrouvé' }, note: '' }))
+    const { result } = ouvrir()
+    await sortirDe(poser('input'))
+    await act(async () => { result.current.quitterChamp(); await vi.advanceTimersByTimeAsync(0) })
+    expect(result.current.dirty).toBe(true)
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
+  })
+
+  it('en création : la sortie d’un champ n’envoie rien', async () => {
+    const { result } = ouvrir(null)
+    act(() => { result.current.setField('nom', 'Nouveau') })
+    await sortirDe(poser('input'))
+    await act(async () => { result.current.quitterChamp(); await vi.advanceTimersByTimeAsync(0) })
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
+  })
+})
+
+describe('L5F-236 — l’état d’enregistrement à dire', () => {
+  it('rien de saisi : « repos »', () => {
+    expect(ouvrir().result.current.etatEnregistrement).toBe('repos')
+  })
+
+  it('« modifie » dès la frappe, sans attendre le délai, alors que `saveState` reste « idle »', () => {
+    const { result } = ouvrir()
+    act(() => { result.current.setField('ville', 'Rabat') })
+    expect(result.current.etatEnregistrement).toBe('modifie')
+    expect(result.current.saveState).toBe('idle')
+  })
+
+  it('« enregistrement » pendant le vol, « enregistre » seulement après la réponse du serveur', async () => {
+    let repondre
+    crmApi.updateLead.mockImplementation((id, corps) => new Promise((resolve) => {
+      repondre = () => resolve({ data: { ...LIGNES[id], ...corps } })
+    }))
+    const { result } = ouvrir()
+    act(() => { result.current.setField('ville', 'Rabat') })
+    await attendre(DELAI_MS)
+    expect(result.current.etatEnregistrement).toBe('enregistrement')
+    await attendre(10 * DELAI_MS)
+    expect(result.current.etatEnregistrement).toBe('enregistrement')
+    await act(async () => { repondre(); await vi.advanceTimersByTimeAsync(0) })
+    expect(result.current.etatEnregistrement).toBe('enregistre')
+    expect(result.current.saveState).toBe('saved')
+  })
+
+  it('une frappe pendant le vol : une fois la réponse reçue, « modifie » et non « enregistre »', async () => {
+    let repondre
+    crmApi.updateLead.mockImplementation((id, corps) => new Promise((resolve) => {
+      repondre = () => resolve({ data: { ...LIGNES[id], ...corps } })
+    }))
+    const { result } = ouvrir()
+    act(() => { result.current.setField('ville', 'Rabat') })
+    await attendre(DELAI_MS)
+    act(() => { result.current.setField('ville', 'Salé') })
+    await act(async () => { repondre(); await vi.advanceTimersByTimeAsync(0) })
+    expect(result.current.etatEnregistrement).toBe('modifie')
+  })
+
+  it('« erreur » après un échec', async () => {
+    crmApi.updateLead.mockRejectedValue(new Error('Network Error'))
+    const { result } = ouvrir()
+    act(() => { result.current.setField('ville', 'Rabat') })
+    await attendre(DELAI_MS)
+    expect(result.current.etatEnregistrement).toBe('erreur')
+    expect(result.current.saveState).toBe('error')
+  })
+
+  it('« conflit » tant qu’un champ tapé ici a changé ailleurs, puis l’état suit le choix', async () => {
+    crmApi.getLead.mockResolvedValue({ data: { ...LEAD, ville: 'Tanger' } })
+    const { result } = ouvrir()
+    act(() => { result.current.setField('ville', 'Rabat') })
+    await act(async () => { await result.current.refreshServer() })
+    expect(result.current.conflits).toHaveLength(1)
+    expect(result.current.etatEnregistrement).toBe('conflit')
+    act(() => { result.current.prendreLaSienne('ville') })
+    expect(result.current.etatEnregistrement).toBe('repos')
+  })
+})
+
+// L5F-183 — le canal d'une fiche neuve : vide ou le dernier choisi, jamais « Visite » d'office.
+describe('création — le canal', () => {
+  beforeEach(() => { localStorage.clear() })
+
+  it('sans choix : la charge de création porte `canal: null`, pas `walk_in`', () => {
+    const { result } = ouvrir(null)
+    expect(result.current.field('canal')).toBe('')
+    expect(result.current.createPayload().canal).toBeNull()
+  })
+
+  it('le canal choisi part tel quel et sert de départ à la fiche neuve suivante', () => {
+    const { result } = ouvrir(null)
+    act(() => { result.current.setField('canal', 'salon') })
+    expect(result.current.createPayload().canal).toBe('salon')
+    act(() => { result.current.resetForCreate() })
+    expect(result.current.field('canal')).toBe('salon')
+    const suivante = ouvrir(null)
+    expect(suivante.result.current.createPayload().canal).toBe('salon')
+  })
+
+  it('le canal vidé avant de créer n’est pas repris ensuite', () => {
+    localStorage.setItem('l5f.lead.canal', 'salon')
+    const { result } = ouvrir(null)
+    act(() => { result.current.setField('canal', '') })
+    expect(result.current.createPayload().canal).toBeNull()
+    expect(ouvrir(null).result.current.field('canal')).toBe('')
   })
 })

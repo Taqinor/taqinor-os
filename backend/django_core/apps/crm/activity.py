@@ -37,8 +37,8 @@ TRACKED_FIELDS = {
     'ne_plus_contacter': 'Ne plus contacter',
     'relance_date': 'Relance',
     'type_installation': "Type d'installation",
-    'facture_hiver': 'Facture hiver',
-    'facture_ete': 'Facture été',
+    'facture_hiver': 'Facture mensuelle (MAD/mois)',
+    'facture_ete': 'Facture Été (MAD/mois)',
     'ete_differente': 'Été différent',
     'conso_mensuelle_kwh': 'Conso mensuelle (kWh)',
     'tranche_onee': 'Tarif / tranche ONEE',
@@ -409,6 +409,16 @@ def log_creation(lead: Lead, user, *, origine: str = ''):
     )
 
 
+def libelle_du_champ(field, lead=None):
+    """Le nom d'un champ tel que la fiche l'affiche, ou ``None`` s'il n'est pas
+    suivi. L5F-198 (fondateur, 27/12/2026) : ``facture_hiver`` suit la case
+    « L'été est différent de l'hiver ? » (``lead.ete_differente``,
+    ``SectionEnergie.jsx``) ; sans ``lead``, la case est lue non cochée."""
+    if field == 'facture_hiver' and getattr(lead, 'ete_differente', False):
+        return 'Facture Hiver (MAD/mois)'
+    return TRACKED_FIELDS.get(field)
+
+
 def log_changes(old: Lead, new: Lead, user):
     """Compare tracked fields between the pre-save and post-save instances.
 
@@ -416,7 +426,7 @@ def log_changes(old: Lead, new: Lead, user):
     (``new._champs_deja_journalises``, posé par
     ``visites_rdv.rediriger_date_visite``) n'a pas de seconde ligne."""
     deja = new.__dict__.pop('_champs_deja_journalises', None) or ()
-    for field, label in TRACKED_FIELDS.items():
+    for field in TRACKED_FIELDS:
         if field in deja:
             continue
         old_val = getattr(old, field)
@@ -426,7 +436,7 @@ def log_changes(old: Lead, new: Lead, user):
         LeadActivity.objects.create(
             company=new.company, lead=new, user=user,
             kind=LeadActivity.Kind.MODIFICATION,
-            field=field, field_label=label,
+            field=field, field_label=libelle_du_champ(field, new),
             old_value=_display(old, field, old_val),
             new_value=_display(new, field, new_val),
         )
@@ -458,7 +468,7 @@ def log_bulk_change(lead: Lead, user, field: str, old_val, new_val) -> LeadActiv
     mais marquée `bulk=True` pour que l'Historique affiche le badge « en masse ».
     Valeurs déjà affichables — ou brutes, alors mises en forme comme ailleurs.
     """
-    label = TRACKED_FIELDS.get(field, field)
+    label = libelle_du_champ(field, lead) or field
     return LeadActivity.objects.create(
         company=lead.company, lead=lead, user=user,
         kind=LeadActivity.Kind.MODIFICATION,

@@ -188,6 +188,12 @@
   },
   {
    "classe": "SerializerMethodField",
+   "nom": "jours_ouvres_retard",
+   "read_only": true,
+   "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
    "nom": "nb_tentatives",
    "read_only": true,
    "required": false

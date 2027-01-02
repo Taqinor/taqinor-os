@@ -13,7 +13,7 @@
 import { test, expect } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import {
-  lireJson, listeDe, telephoneMobileUnique, assurerSessionPage, isoDansJours, PNG_1PX, API_DJANGO,
+  lireJson, listeDe, telephoneMobileUnique, assurerSessionPage, isoDansJours, PNG_1PX, ouvrirGroupeFiche, API_DJANGO,
 } from '../helpers.js'
 
 const etape = groupe('AVIS', [
@@ -102,9 +102,7 @@ async function telephone(page, testInfo, suivi) {
 async function planifierDepuisLead(page, leadId) {
   const moi = await lireJson(await page.request.get(`${API}/auth/me/`, T), 'utilisateur connecté')
   await page.goto(`/crm/leads/${leadId}`)
-  const tete = page.locator('section.lw-section[data-nav-id="visite"] .lw-section-head')
-  await expect(tete, 'section « Visite technique » de la fiche').toBeVisible({ timeout: 30_000 })
-  if ((await tete.getAttribute('aria-expanded')) === 'false') await tete.click()
+  await ouvrirGroupeFiche(page, 'visite')
   await page.getByRole('button', { name: 'Planifier la visite technique' }).click()
   const fenetre = page.getByRole('dialog', { name: 'Planifier la visite technique' })
   await expect(fenetre).toBeVisible()
@@ -129,7 +127,7 @@ async function photosDeCategorie(p, bloc) {
     await tuile.getByRole('button', { name: 'Ajouter une photo' }).click()
     const n = Math.max(1, slot.min_photos || 1)
     await tuile.getByTestId('camera-file-fallback').setInputFiles(Array.from({ length: n }, (_, i) => ({
-      name: `${slot.code}-${i}.png`, mimeType: 'image/png', buffer: PNG_1PX,
+      name: `${slot.code}-${i}.png`, mimeType: 'image/png', buffer: PNG_1PX, ouvrirGroupeFiche,
     })))
     await expect(tuile.getByText('OK', { exact: true }), `slot « ${slot.libelle} » complet`).toBeVisible({ timeout: 60_000 })
     const fermer = tuile.getByRole('button', { name: 'Fermer', exact: true })

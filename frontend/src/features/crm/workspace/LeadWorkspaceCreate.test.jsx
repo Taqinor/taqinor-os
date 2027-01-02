@@ -87,6 +87,7 @@ describe('création — tout champ saisi dans une section part avec la fiche (EX
     remplirLesSections(new Set())
     fireEvent.click(document.querySelector('[data-choisir-ville]'))
     typeInto('#lf-nom', 'Essai')
+    typeInto('#lf-telephone', '0600000000')
     submitCreateForm()
     await waitFor(() => expect(crmApi.createLead).toHaveBeenCalled())
 
@@ -112,9 +113,42 @@ describe('LW12 — LeadWorkspace création', () => {
     const onClose = vi.fn()
     renderCreate({ onClose })
     typeInto('#lf-nom', 'Karim')
+    typeInto('#lf-telephone', '0600000000')
     submitCreateForm()
     await waitFor(() => expect(crmApi.createLead).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(onClose).toHaveBeenCalled())
+  })
+
+  it('L5F-182 — un nom sans moyen de contact : rien n’est créé, la raison est dite sous Téléphone', async () => {
+    renderCreate()
+    typeInto('#lf-nom', 'Karim')
+    submitCreateForm()
+    expect(await screen.findByText('Indiquez un téléphone, un e-mail ou un WhatsApp')).toBeInTheDocument()
+    expect(crmApi.createLead).not.toHaveBeenCalled()
+  })
+
+  it('L5F-184 — le lead créé est rendu à la page AVANT la fermeture du formulaire (la page ouvre sa fiche à la fermeture)', async () => {
+    localStorage.setItem('taqinor.leadForm.creerUnAutre', '0')
+    const ordre = []
+    const onClose = vi.fn(() => ordre.push('fermer'))
+    const onSaved = vi.fn(() => ordre.push('prévenir'))
+    renderCreate({ onClose, onSaved })
+    typeInto('#lf-nom', 'Karim')
+    typeInto('#lf-telephone', '0600000000')
+    submitCreateForm()
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(undefined, undefined, { cree: { id: 1 } }))
+    expect(ordre).toEqual(['prévenir', 'fermer'])
+  })
+
+  it('L5F-184 — « créer un autre » : la saisie continue, aucune fiche à ouvrir', async () => {
+    localStorage.setItem('taqinor.leadForm.creerUnAutre', '1')
+    const onSaved = vi.fn()
+    renderCreate({ onSaved })
+    typeInto('#lf-nom', 'Karim')
+    typeInto('#lf-telephone', '0600000000')
+    submitCreateForm()
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(onSaved.mock.calls[0]).toEqual([])
   })
 
   it('rafale de 2 leads : le 2e garde owner=moi, customData vide, ville mémorisée, focus sur Nom', async () => {
@@ -123,6 +157,7 @@ describe('LW12 — LeadWorkspace création', () => {
     renderCreate({ onClose })
 
     typeInto('#lf-nom', 'Karim')
+    typeInto('#lf-telephone', '0600000000')
     typeInto('#lf-ville', 'Casablanca')
     submitCreateForm()
     await waitFor(() => expect(crmApi.createLead).toHaveBeenCalledTimes(1))
@@ -138,6 +173,7 @@ describe('LW12 — LeadWorkspace création', () => {
 
     // 2e lead : owner=moi, ville mémorisée, customData vide.
     typeInto('#lf-nom', 'Sara')
+    typeInto('#lf-telephone', '0600000001')
     submitCreateForm()
     await waitFor(() => expect(crmApi.createLead).toHaveBeenCalledTimes(2))
     const payload2 = crmApi.createLead.mock.calls[1][0]

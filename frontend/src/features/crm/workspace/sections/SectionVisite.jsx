@@ -15,12 +15,15 @@ import {
 } from '../../../../ui'
 import { formatDate } from '../../../../lib/format'
 import { getField, leadOppose } from '../draftCore'
-import crmApi from '../../../../api/crmApi'
+import { lecturesApi } from '../lecturesFiche'
+import NonCharge from '../NonCharge'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
 import { montrerDateDeVisite } from '../../../onboarding/priseEnMain/viser'
 import PhraseExemple from '../../../onboarding/priseEnMain/PhraseExemple'
 import { STATUT_VISITE_TONE } from '../../relances/visiteGuidance'
-import AppointmentBooker from '../../../../pages/crm/leads/AppointmentBooker'
+import AppointmentBooker from '../AppointmentBooker'
+import ValeurLue from '../ValeurLue'
+import { dateLue } from '../lectureValeur'
 
 // AVIS334 — créneau « 09:00–10:00 » lu de `heure_debut` + `duree_minutes` (contrat
 // `lead_visites`) ; l'heure seule sans durée ; rien sans heure.
@@ -71,15 +74,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
     if (!leadId) return
     setLoading(true)
     setErreur(false)
-    // Garde défensive — voir `CadenceFrise.jsx` (même raison) : plusieurs
-    // suites de tests existantes mockent `crmApi` sans encore connaître
-    // `getLeadVisites` ; un appel direct y lèverait une TypeError synchrone
-    // au montage de CETTE section, au lieu du même repli « indisponible »
-    // qu'un échec réseau.
-    const requete = typeof crmApi.getLeadVisites === 'function'
-      ? crmApi.getLeadVisites(leadId)
-      : Promise.reject(new Error('getLeadVisites indisponible'))
-    requete
+    lecturesApi.visites(leadId)
       .then((r) => {
         setVisites(r.data?.visites ?? [])
         setAvertissement({
@@ -99,7 +94,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
       {mode === 'edit' && leadId != null && (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-medium">Visites techniques</h4>
+            <h4 className="text-sm font-semibold">Visites techniques</h4>
             <Button type="button" size="sm"
               onClick={exemple ? montrerDateDeVisite : () => setPlanifierOuvert(true)}>
               <MapPin className="size-3.5" /> Planifier la visite technique
@@ -111,7 +106,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
               data-testid="visite-sans-devis"
               className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs"
             >
-              <p className="font-medium text-warning-text">{avertissement.texte}</p>
+              <p className="font-semibold text-warning-text">{avertissement.texte}</p>
               {avertissement.juridique && (
                 <p className="mt-1 text-muted-foreground">{avertissement.juridique}</p>
               )}
@@ -120,7 +115,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
           {loading ? (
             <Spinner className="size-3.5" />
           ) : erreur ? (
-            <p className="text-xs text-muted-foreground">Visites indisponibles pour le moment.</p>
+            <NonCharge quoi="visites" onReessayer={charger} />
           ) : visites.length === 0 ? (
             <p className="text-xs text-muted-foreground">Aucune visite technique planifiée pour ce lead.</p>
           ) : (
@@ -165,18 +160,20 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
           source principale. Libellés INCHANGÉS (fieldLabels.js les référence
           par leur texte exact — les garder identiques évite toute
           divergence avec le message d'erreur qui les nomme). */}
-      <p className="mt-3 text-xs font-medium text-muted-foreground">Champs manuels (repli)</p>
+      <p className="mt-3 text-xs font-semibold text-muted-foreground">Saisie à la main</p>
       <div className="form-row">
         <FormField
           label="Visite prévue le" htmlFor="lf-visite-prevue" error={errors.visite_prevue_le}
           hint={exemple ? indiceExemple : undefined}
         >
-          <Input
-            id="lf-visite-prevue" type="date" invalid={!!errors.visite_prevue_le}
-            data-aide={exemple ? 'geste-planifier-visite' : undefined}
-            aria-describedby={exemple ? 'lf-visite-prevue-hint' : undefined}
-            value={v('visite_prevue_le')} onChange={(e) => setField('visite_prevue_le', e.target.value)}
-          />
+          <ValeurLue texte={dateLue(v('visite_prevue_le'))}>
+            <Input
+              id="lf-visite-prevue" type="date" invalid={!!errors.visite_prevue_le}
+              data-aide={exemple ? 'geste-planifier-visite' : undefined}
+              aria-describedby={exemple ? 'lf-visite-prevue-hint' : undefined}
+              value={v('visite_prevue_le')} onChange={(e) => setField('visite_prevue_le', e.target.value)}
+            />
+          </ValeurLue>
         </FormField>
         <div className="form-group" style={{ alignSelf: 'flex-end' }}>
           <label className="pdf-toggle">
@@ -205,7 +202,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
           ci-dessus via le vrai module visites. */}
       {mode === 'edit' && leadId != null && (
         <details className="mt-3 rounded-lg border border-border">
-          <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium">
+          <summary className="cursor-pointer select-none px-3 py-2 text-sm font-semibold">
             Autre rendez-vous (RDV général)
           </summary>
           <div className="border-t border-border p-3">

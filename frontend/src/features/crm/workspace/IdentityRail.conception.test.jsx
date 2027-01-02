@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react'
 import { initState } from './draftCore'
-import IdentityRail from './IdentityRail'
+import IdentityRail from '../../../test/FicheIdentite'
 import { useLeadDraft } from './useLeadDraft'
 import crmApi from '../../../api/crmApi'
 import calepinageApi from '../../../api/calepinageApi'
+import ventesApi from '../../../api/ventesApi'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 /* PV22 — chip « conception 3D » du rail identité. Les données viennent du bloc
    `conception` {kwc, image_url} DÉJÀ servi par la fiche lead (PV78) : aucun
@@ -189,7 +191,7 @@ describe('PV22 — chip conception 3D (IdentityRail)', () => {
             calepinage: { id: 25, statut: 'brouillon', reference: 'CAL-2611-0025' },
             devis: { id: 71, reference: 'DV-71', statut: 'envoye' },
           },
-          devis: [{ id: 71, reference: 'DV-71', statut: 'envoye', total_ttc: 1000 }],
+          devis: [{ id: 71, reference: 'DV-71', statut: 'envoye', total_ttc: 1000, retenu: true }],
         })}
         onAction={vi.fn()}
         users={[]}
@@ -320,7 +322,7 @@ describe('MAJEUR2 — le calepinage reste sur la fiche après l’enregistrement
     })
     expect(screen.getByTestId('lw-chip-conception')).toHaveTextContent('6,10 kWc conçus')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le calepinage' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Calepinage — Ouvrir le calepinage' }))
     await waitFor(() => expect(onglet.location.href).toBe('/calepinage/12'))
   })
 })
@@ -335,10 +337,31 @@ describe('MAJEUR2b — fenêtre bloquée : jamais un clic sans effet', () => {
     render(<IdentityRail state={makeState({ conception })} onAction={vi.fn()} users={[]} />)
     expect(screen.queryByTestId('lw-calepinage-bloque')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le calepinage' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Calepinage — Ouvrir le calepinage' }))
 
     const message = await screen.findByTestId('lw-calepinage-bloque')
     expect(message).toHaveTextContent('Le navigateur a bloqué la nouvelle fenêtre.')
     expect(screen.getByRole('link', { name: 'Ouvrir le calepinage ici' })).toHaveAttribute('href', '/calepinage/12')
+  })
+})
+
+describe('L5F-229 — la pastille de puissance pendant un recalcul', () => {
+  const conception = { kwc: 5.5, image_url: null, calepinage: null, devis: null }
+
+  it.each([
+    ['version périmée', () => ({ ...exempleContrat('ventes', 'conception_lead'), perimee: true }), true],
+    ['calcul en file', () => ({ etat: 'en_calcul', code: 'conception_en_calcul' }), true],
+    ['version à jour', () => ({ ...exempleContrat('ventes', 'conception_lead'), perimee: false }), false],
+  ])('%s', async (_cas, reponse, enCours) => {
+    const lu = vi.spyOn(ventesApi, 'getConceptionLead').mockResolvedValue({ data: reponse() })
+    const { unmount } = render(<IdentityRail state={makeState({ conception })} onAction={vi.fn()} users={[]} />)
+    await waitFor(() => expect(lu).toHaveBeenCalled())
+    await act(async () => { await Promise.resolve() })
+    const pastille = screen.getByTestId('lw-chip-conception')
+    expect(pastille).toHaveTextContent('5,50 kWc conçus')
+    if (enCours) expect(pastille).toHaveTextContent('· calcul en cours')
+    else expect(pastille).not.toHaveTextContent('calcul en cours')
+    unmount()
+    lu.mockRestore()
   })
 })

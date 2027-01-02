@@ -190,8 +190,26 @@ describe('SigneDialog — détail par option', () => {
     const texte = (nom) => screen.getByRole('radio', { name: nom }).closest('label')
       .textContent.replace(/\s/g, ' ')
     const mad = (n) => formatMAD(n, { decimals: 0 }).replace(/\s/g, ' ')
-    expect(texte(/Sans batterie/)).toContain(`≈ 7.1 kWc · ${mad(17000)}`)
-    expect(texte(/Avec batterie/)).toContain(`≈ 7.1 kWc · ${mad(26600)}`)
+    expect(texte(/Sans batterie/)).toContain(`7,1 kWc · ${mad(17000)}`)
+    expect(texte(/Avec batterie/)).toContain(`7,1 kWc · ${mad(26600)}`)
+  })
+
+  // Vu à l'essai : 8 + 15 = 23 panneaux comptés sur LES DEUX options.
+  it('deux tailles : la puissance et le total de chaque option, et la victoire dit celle choisie', async () => {
+    const panneaux = (quantite, variante) => ({
+      designation: 'Panneau 710W', quantite, prix_unitaire: '1000', remise: '0', taux_tva: '10', variante })
+    await ouvrirAvec({ ...DEUX_OPTIONS, lignes: [
+      panneaux('8', 'sans'), panneaux('15', 'avec'),
+      { ...LIGNES_DEUX_OPTIONS[1], variante: '' }, { ...LIGNES_DEUX_OPTIONS[2], variante: 'avec' },
+    ] })
+    const texte = (nom) => screen.getByRole('radio', { name: nom }).closest('label')
+      .textContent.replace(/\s/g, ' ')
+    expect(texte(/Sans batterie/)).toContain('5,68 kWc')
+    expect(texte(/Avec batterie/)).toContain('10,65 kWc')
+    fireEvent.click(screen.getByRole('radio', { name: /Avec batterie/ }))
+    confirmer()
+    await waitFor(() => expect(annoncerAffaireSignee).toHaveBeenCalledWith(
+      expect.objectContaining({ kwc: 10.65, montantTtc: 32100 })))
   })
 })
 
@@ -222,14 +240,14 @@ describe('SigneDialog — « affaire signée » dès le clic', () => {
   })
 })
 
-// LW5 — la date civile est LOCALE : à 23h30 UTC, un fuseau UTC+1 est déjà le lendemain.
-describe('SigneDialog — date d\'acceptation en jour civil local', () => {
+// L5F-154 — « aujourd'hui » est le jour du Maroc, même sur un poste réglé ailleurs.
+describe('SigneDialog — date d\'acceptation au jour du Maroc', () => {
   const fuseau = process.env.TZ
   beforeEach(() => {
     vi.clearAllMocks()
-    process.env.TZ = 'Etc/GMT-1'
+    process.env.TZ = 'Pacific/Kiritimati' // UTC+14 : déjà le lendemain
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-07-18T23:30:00.000Z'))
+    vi.setSystemTime(new Date('2026-12-28T20:00:00.000Z'))
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -238,20 +256,20 @@ describe('SigneDialog — date d\'acceptation en jour civil local', () => {
     else process.env.TZ = fuseau
   })
 
-  it('le champ date vaut le jour LOCAL et ce jour n\'est pas « dans le futur »', async () => {
+  it('le champ date vaut le jour du Maroc et ce jour n\'est pas « dans le futur »', async () => {
     const demande = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await ouvrirAvec(devis('residentiel'))
-    expect(screen.getByLabelText("Date d'acceptation")).toHaveValue('2026-07-19')
+    expect(screen.getByLabelText("Date d'acceptation")).toHaveValue('2026-12-28')
     confirmer()
     await waitFor(() => expect(ventesApi.accepterDevis).toHaveBeenCalledTimes(1))
-    expect(ventesApi.accepterDevis.mock.calls[0][1].date).toBe('2026-07-19')
+    expect(ventesApi.accepterDevis.mock.calls[0][1].date).toBe('2026-12-28')
     expect(demande).not.toHaveBeenCalled()
   })
 
-  it('le lendemain local demande confirmation ; « non » n\'enregistre rien', async () => {
+  it('le lendemain au Maroc demande confirmation ; « non » n\'enregistre rien', async () => {
     const demande = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await ouvrirAvec(devis('residentiel'))
-    fireEvent.change(screen.getByLabelText("Date d'acceptation"), { target: { value: '2026-07-20' } })
+    fireEvent.change(screen.getByLabelText("Date d'acceptation"), { target: { value: '2026-12-29' } })
     confirmer()
     await waitFor(() => expect(demande).toHaveBeenCalledTimes(1))
     expect(ventesApi.accepterDevis).not.toHaveBeenCalled()
@@ -261,7 +279,7 @@ describe('SigneDialog — date d\'acceptation en jour civil local', () => {
 describe('optionsDetail — totaux et kWc par option (module pur)', () => {
   const base = { taux_tva: '20', remise_globale: '0', lignes: LIGNES_DEUX_OPTIONS }
 
-  it('sans batterie exclut la ligne batterie ; kWc estimé (≈ 0,71 kWc par panneau)', () => {
+  it('sans batterie exclut la ligne batterie ; kWc au watt lu de chaque panneau', () => {
     const d = optionsDetail(base)
     expect(Math.round(d.avec_batterie.ttc)).toBe(26600)
     expect(Math.round(d.sans_batterie.ttc)).toBe(17000)

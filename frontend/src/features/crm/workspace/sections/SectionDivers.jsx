@@ -3,12 +3,14 @@ import {
   Badge, Button, DefinitionList, FormField, Input,
 } from '../../../../ui'
 import { formatDate, formatDateTime } from '../../../../lib/format'
+import { getField } from '../draftCore'
 import {
-  getField, WEB_ORIGIN_FIELDS, WEB_QUESTIONNAIRE_STRUCTURED_FIELDS, estValeurWebRenseignee,
-  etatChampSite, champsSiteAPoser,
-} from '../draftCore'
+  WEB_ORIGIN_FIELDS, WEB_QUESTIONNAIRE_STRUCTURED_FIELDS, estValeurWebRenseignee, etatChampSite, champsSiteAPoser,
+} from '../reglesSections'
 import CustomFieldsInput from '../../../../components/CustomFieldsInput'
-import ChampDecimal from '../ChampDecimal'
+import ChampDecimal from './ChampDecimalFiche'
+import ValeurLue from '../ValeurLue'
+import { dateLue } from '../lectureValeur'
 
 /* CAD150/CAD159 — UN champ capté par le site, TOUJOURS éditable (décision
    fondateur du 21/09/2026), jamais écrasé sans geste explicite :
@@ -168,10 +170,12 @@ function DossierSubvention({ state, setField, errors }) {
           </select>
         </FormField>
         <FormField label="Date de l'étape" htmlFor="lf-dossier-subvention-le" error={errors.dossier_subvention_le}>
-          <Input
-            id="lf-dossier-subvention-le" type="date" invalid={!!errors.dossier_subvention_le}
-            value={date} onChange={(e) => setField('dossier_subvention_le', e.target.value)}
-          />
+          <ValeurLue texte={dateLue(date)}>
+            <Input
+              id="lf-dossier-subvention-le" type="date" invalid={!!errors.dossier_subvention_le}
+              value={date} onChange={(e) => setField('dossier_subvention_le', e.target.value)}
+            />
+          </ValeurLue>
         </FormField>
       </div>
     </div>

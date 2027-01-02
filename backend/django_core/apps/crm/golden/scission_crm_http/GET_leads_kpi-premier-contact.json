@@ -8,7 +8,8 @@
   "nb_nuit_rappeles_avant_930": 0,
   "nb_sous_objectif": 0,
   "objectif_minutes": 5,
-  "pct_sous_objectif": 0.0
+  "pct_sous_objectif": 0.0,
+  "portee": "equipe"
  },
  "statut": 200
 }

@@ -2,14 +2,13 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useDispatch } from 'react-redux'
 import { ecrireLeads, leadsRetires, updateLead } from '../../../features/crm/store/crmSlice'
-import { COLD_STAGE, STAGE_LABELS, isSortieSigne } from '../../../features/crm/stages'
+import { STAGE_LABELS, isFroidRefuse } from '../../../features/crm/stages'
 import annulerEtape from '../../../features/crm/signesListe/annulerEtape'
 import { refusEtape } from '../../../features/crm/raisonsFroid'
-import { useConfirmDialog } from '../../../ui/confirm'
 import crmApi from '../../../api/crmApi'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import {
-  toggleId, toggleAll, pruneSelection, bulkResultMessage, rejouerSautsPasseOutre,
+  toggleId, toggleAll, pruneSelection, bulkResultMessage, rejouerSautsPasseOutre, sautsLisibles,
 } from '../../../features/crm/bulk'
 import { avecPasseOutre, CHAMP_MOTIF_PASSE_OUTRE, demanderPasseOutre } from '../../../lib/passeOutre'
 import { toastWithUndo, toastError } from '../../../lib/toast'
@@ -23,6 +22,12 @@ export function echapDejaPris(e) {
     '[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [data-radix-popper-content-wrapper]',
   ))
 }
+
+const enLot = (corps, options) => (options ? crmApi.bulkLeads(corps, options) : crmApi.bulkLeads(corps))
+  .then((r) => ({ ...r, data: sautsLisibles(r?.data) }))
+
+const signeesEcartees = (n) => (n ? `${n} fiche${n > 1 ? 's signées écartées' : ' signée écartée'} : une fiche `
+  + 'signée ne passe pas au Froid. Revenez d\'abord sur la signature en choisissant une autre étape.' : '')
 
 // L5F-306 — « Annuler » d'un déplacement en masse : une écriture par fiche
 // (chacune vers SON étape d'avant), 3 à la fois ; rend le nombre de refus.
@@ -45,7 +50,6 @@ async function remettreEtapes(dispatch, fiches) {
 // sélection, elle, suit `filtered`.
 export default function useActionsMasse({ leads, filtered, annonces = filtered }) {
   const dispatch = useDispatch()
-  const { confirm } = useConfirmDialog()
 
   // ── Sélection multiple (actions en masse, T3) ───────────────────────────
   const [selected, setSelected] = useState(() => new Set())
@@ -128,22 +132,19 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
     ? rejouerSautsPasseOutre(data, {
       demander: demanderPasseOutre,
       // Le motif, facultatif, part dans le corps s'il est écrit (décision du 25/12/2026).
-      relancer: async (sautes, motif) => (await ecrireEnMasse(sautes, action, () => crmApi.bulkLeads(
+      relancer: async (sautes, motif) => (await ecrireEnMasse(sautes, action, () => enLot(
         { ids: sautes, action, ...(motif ? { [CHAMP_MOTIF_PASSE_OUTRE]: motif } : {}) }, avecPasseOutre()))).data,
     })
     : data)
-  // Après un déplacement : les fiches écartées par le serveur et les sorties de
-  // « Signé » (irréversibles) ne sont pas remises.
+  // Après un déplacement : les fiches écartées ne sont pas remises.
   const offrirAnnulation = (avant, vers, sautes) => {
-    const deplacees = avant.filter((l) => !sautes.has(l.id) && l.stage !== vers)
-    const aRemettre = deplacees.filter((l) => !isSortieSigne(l.stage, vers))
+    const aRemettre = avant.filter((l) => !sautes.has(l.id) && l.stage !== vers)
     const total = aRemettre.length
     if (!total) return
     annulerEtape({
       de: aRemettre[0].stage,
       vers,
       message: total > 1 ? `${total} fiches passées à ${STAGE_LABELS[vers] ?? vers}` : undefined,
-      description: total < deplacees.length ? 'La sortie de « Signé » ne s\'annule pas.' : undefined,
       onUndo: async () => {
         setBulkMsg(null)  // « N mis à jour » n'est plus vrai
         const refus = await remettreEtapes(dispatch, aRemettre)
@@ -163,25 +164,19 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
         : [...new Set(data.skipped.map((s) => s.reason))]) : null)
   const runBulk = async (action, params = {}) => {
     if (!visibleSelected.size) return
-    const ids = [...visibleSelected]
+    // Une fiche signée ne passe pas au Froid : elle reste hors de l'envoi, et le bilan la compte.
+    const signees = action === 'set_stage'
+      ? leads.filter((l) => visibleSelected.has(l.id) && isFroidRefuse(l.stage, params.stage)) : []
+    const ids = [...visibleSelected].filter((id) => !signees.some((l) => l.id === id))
+    const ecartees = signeesEcartees(signees.length)
+    if (!ids.length) return [ecartees]
     // L5F-306 — l'étape de chaque fiche AVANT l'envoi.
     const avant = action === 'set_stage'
-      ? leads.filter((l) => visibleSelected.has(l.id)).map(({ id, stage }) => ({ id, stage }))
+      ? leads.filter((l) => ids.includes(l.id)).map(({ id, stage }) => ({ id, stage }))
       : []
-    // En masse, le serveur ne laisse quitter « Signé » que vers le Froid.
-    const signes = params.stage === COLD_STAGE
-      ? avant.filter((l) => isSortieSigne(l.stage, params.stage)).length : 0
-    if (signes && !(await confirm({
-      title: `Passer ${signes > 1 ? `${signes} fiches` : '1 fiche'} de « Signé » à « ${STAGE_LABELS[COLD_STAGE]} » ?`,
-      description: 'Le devis accepté repassera en « Envoyé » et le chantier créé à la signature '
-        + 'sera annulé. Cette sortie ne pourra pas être annulée. Continuer ?',
-      confirmLabel: 'Ramener',
-      cancelLabel: 'Annuler',
-      destructive: false,
-    }))) return
     setBulkBusy(true)
     try {
-      const envoyer = () => crmApi.bulkLeads({ ids, action, ...params })
+      const envoyer = () => enLot({ ids, action, ...params })
       const { data } = await (action === 'prepare_whatsapp' ? envoyer() : ecrireEnMasse(ids, action, envoyer))
       // WIR229/FG33 — `prepare_whatsapp` ne modifie rien côté serveur : il
       // renvoie une file de liens wa.me à ouvrir un par un, jamais un bilan
@@ -193,9 +188,9 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
         return
       }
       const motifs = refusFroid(params, data)
-      if (motifs) return motifs
+      if (motifs) return ecartees ? [...motifs, ecartees] : motifs
       const bilan = await bilanLot(action, data)
-      setBulkMsg(bulkResultMessage(bilan))
+      setBulkMsg([bulkResultMessage(bilan), ecartees].filter(Boolean).join(' · '))
       if (action === 'set_stage') {
         offrirAnnulation(avant, params.stage, new Set((data?.skipped ?? []).map((s) => s.id)))
       }

@@ -23,7 +23,7 @@ from . import activity
 from . import schema_docs as sd
 from .params_requete import (
     ID_MAXI, corps_objet, date_param, entier_borne_param, entier_param,
-    rejeter_param_repete, texte_param, valider_pagination)
+    filtre_responsable_param, rejeter_param_repete, texte_param, valider_pagination)
 from apps.roles.permissions import DroitDeLaGrille  # ACVI3 : refus nommé
 from authentication.permissions import IsAnyRole, IsResponsableOrAdmin, HasPermissionOrLegacy
 import logging
@@ -170,13 +170,6 @@ class LeadIntakeActionsMixin:
         super().initial(request, *args, **kwargs)
 
     def get_permissions(self):
-        if self.action == 'deleguer':
-            # 17/11/2026 — confier ses dossiers : ``crm_reassign`` (ADRG20).
-            return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_reassign')()]
-        if self.action == 'liste_froide':
-            # 17/11/2026 — prendre ses appels de la liste froide : le droit
-            # d'écriture des leads (``crm_modifier``), GET compris.
-            return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_modifier')()]
         if self.action in ('duplicates', 'check_duplicates', 'doublons',
                            'roi_sources', 'sla_breach',
                            # MRY19 — lecture ouverte à tout rôle, comme
@@ -319,14 +312,21 @@ class LeadIntakeActionsMixin:
             cluster_match_keys,
             _MERGE_FILL_FIELDS,
             _est_vide,
+            comptes_par_lead,
             resume_doublon,
         )
-        from .models import LeadActivity
+        from .leads_fusion import RELANCE_OUVERTE, stage_apres_fusion
         valider_pagination(request)
         include_archived = request.query_params.get('archived') in ('1', 'true')
         clusters, _ = find_duplicate_clusters(
             request.user.company, include_archived=include_archived,
             queryset=self._leads_en_portee())
+        # Une requête par compte pour TOUS les groupes, jamais une par fiche.
+        membres = [lead for groupe in clusters for lead in groupe]
+        nb_devis = comptes_par_lead(membres, 'devis')
+        nb_activites = comptes_par_lead(membres, 'activites')
+        nb_relances = comptes_par_lead(
+            membres, 'relance_etapes', **RELANCE_OUVERTE)
         # Libellés FR des champs comblés à la fusion (aperçu avant confirmation).
         field_labels = activity.TRACKED_FIELDS
         out = []
@@ -336,17 +336,14 @@ class LeadIntakeActionsMixin:
             others = [d for d in group if d.id != suggested.id]
             # Aperçu de fusion : devis + activités migrés, et champs vides du
             # survivant que les absorbés viendraient combler.
-            devis_migres = sum(d.devis.count() for d in others)
-            activites_migrees = sum(
-                LeadActivity.objects.filter(lead=d).count() for d in others)
+            devis_migres = sum(nb_devis.get(d.pk, 0) for d in others)
+            activites_migrees = sum(nb_activites.get(d.pk, 0) for d in others)
             # CAD106 — l'aperçu annonçait devis, activités et champs comblés,
             # JAMAIS les relances : on confirmait une fusion sans savoir que
             # des touches ouvertes allaient quitter leur plan. Le compte vient
-            # de la MÊME définition que la fusion (`relances_ouvertes_de`),
+            # de la MÊME définition que la fusion (`RELANCE_OUVERTE`),
             # jamais d'un second filtre qui dériverait.
-            from .leads_fusion import relances_ouvertes_de, stage_apres_fusion
-            relances_reprises = sum(
-                relances_ouvertes_de(d).count() for d in others)
+            relances_reprises = sum(nb_relances.get(d.pk, 0) for d in others)
             champs_combles = []
             for field in _MERGE_FILL_FIELDS:
                 # ACRM13 — la MÊME règle « vide » que la fusion (un 0 saisi
@@ -372,8 +369,9 @@ class LeadIntakeActionsMixin:
                 # ACRM4 — PII vidée pour un rôle sans ``client_pii_voir``.
                 'members': [
                     masquer_pii_dict({
-                        **resume_doublon(d, avec_ville=True),
-                        'nb_activites': LeadActivity.objects.filter(lead=d).count(),
+                        **resume_doublon(
+                            d, avec_ville=True, nb_devis=nb_devis.get(d.pk, 0)),
+                        'nb_activites': nb_activites.get(d.pk, 0),
                         'completeness': _completeness(d),
                         'date_creation': d.date_creation.isoformat(),
                     }, request.user)
@@ -598,6 +596,8 @@ class LeadIntakeActionsMixin:
         'nb_nuit_rappeles_avant_930': serializers.IntegerField(
             allow_null=True),
         'nb_nuit': serializers.IntegerField(),
+        # L5F-076 — dit à l'écran d'écrire « toute l'équipe » ou « vos leads ».
+        'portee': serializers.ChoiceField(choices=['equipe', 'vos_leads']),
     }))
     @action(detail=False, methods=['get'], url_path='kpi-premier-contact',
             permission_classes=[IsAnyRole])
@@ -610,12 +610,13 @@ class LeadIntakeActionsMixin:
         jours = entier_param(request, 'jours', 30, mini=1, maxi=365,
                              tolerant=True)
         from .selectors import kpi_premier_contact as _kpi
-        return Response(_kpi(request.user.company, jours=jours))
+        return Response(_kpi(
+            request.user.company, jours=jours, user=request.user))
 
     # ── L5F-022 — compteurs exacts de la liste ──────────────────────────────
     @extend_schema(
         parameters=[
-            sd.param_entier_borne('owner', 1, ID_MAXI, 'Responsable (identifiant).'),
+            sd.P_OWNER_OU_SANS,
             sd.param_entier_borne('entite', 1, ID_MAXI, 'Entité (identifiant).'),
             sd.param('canal'), sd.param('type_installation'), sd.param('ville'),
             sd.param('stage'), sd.param('source'), sd.P_ARCHIVED],
@@ -640,12 +641,12 @@ class LeadIntakeActionsMixin:
         rejeter_param_repete(
             request, 'owner', 'entite', 'canal', 'type_installation', 'ville',
             'stage', 'source', 'archived')
-        owner = entier_borne_param(request, 'owner')
+        responsable = filtre_responsable_param(request)
         # ``?entite=`` est appliqué par ``get_queryset`` : borné AVANT.
         entier_borne_param(request, 'entite')
         nombres = compteurs_leads(
-            self.get_queryset(), request.user.company, request.user,
-            owner=owner,
+            self.get_queryset().filter(**responsable),
+            request.user.company, request.user,
             canal=texte_param(request, 'canal'),
             type_installation=texte_param(request, 'type_installation'),
             ville=texte_param(request, 'ville'),
@@ -722,76 +723,3 @@ class LeadIntakeActionsMixin:
             'count': qs.count(),
             'results': self._serialiser_leads_en_lot(qs),
         })
-
-    @extend_schema(
-        request=sd.corps(
-            'CrmDeleguerRequest',
-            vers=serializers.IntegerField(),
-            de=serializers.IntegerField(required=False, allow_null=True),
-            prevenir_clients=serializers.BooleanField(required=False)),
-        parameters=[
-            sd.param_entier_ou_vide('vers', 'Collègue qui reçoit (aperçu GET).'),
-            sd.param_entier_ou_vide('de', "Propriétaire actuel ; défaut : l'appelant.")],
-        responses=sd.OBJ)
-    @action(detail=False, methods=['get', 'post'], url_path='deleguer',
-            permission_classes=[IsResponsableOrAdmin,
-                                DroitDeLaGrille('crm_reassign')])
-    def deleguer(self, request):
-        """17/11/2026 — « Déléguer mes dossiers » : les leads encore à travailler
-        d'un responsable passent à un collègue (voir ``delegation.py``).
-
-        GET ``?vers=&de=`` = l'aperçu (dossiers, touches ouvertes, en retard) ;
-        POST ``{vers, de?, prevenir_clients?}`` = l'écriture. Société et acteur
-        viennent du serveur ; droit ``crm_reassign`` (get_permissions)."""
-        from .delegation import (
-            DelegationRefusee, apercu_delegation, deleguer_dossiers,
-            resoudre_delegation)
-        ecriture = request.method == 'POST'
-        corps = corps_objet(request) if ecriture else request.query_params
-        try:
-            de, vers = resoudre_delegation(
-                request.user, corps, exiger_vers=ecriture)
-            nom = (vers.first_name or vers.username) if vers else ''
-            if not ecriture:
-                return Response({
-                    'de': de.pk, 'vers': vers.pk if vers else None,
-                    'vers_nom': nom,
-                    **apercu_delegation(request.user, de)})
-            prevenir = corps.get('prevenir_clients', False)
-            if not isinstance(prevenir, bool):
-                raise DelegationRefusee(
-                    'prevenir_clients', 'Vrai ou faux attendu.')
-            resultat = deleguer_dossiers(
-                request.user, de, vers, prevenir_clients=prevenir)
-        except DelegationRefusee as refus:
-            return Response({refus.champ: [refus.message],
-                             'detail': refus.message}, status=refus.statut)
-        return Response({'de': de.pk, 'vers': vers.pk, 'vers_nom': nom,
-                         **resultat})
-
-    @extend_schema(
-        request=sd.corps(
-            'CrmListeFroideRequest',
-            nombre=serializers.IntegerField(required=False, min_value=1, max_value=5)),
-        responses=sd.OBJ)
-    @action(detail=False, methods=['get', 'post'], url_path='liste-froide',
-            permission_classes=[IsResponsableOrAdmin,
-                                DroitDeLaGrille('crm_modifier')])
-    def liste_froide(self, request):
-        """17/11/2026 — la liste froide de l'APPELANT (``liste_froide.py``,
-        contrat ``liste_froide.json``) : GET = ce que la carte du cockpit
-        montre ; POST ``{nombre: 1..5}`` = prendre ces dossiers (un appel posé
-        au prochain créneau sur chacun). Seuls ses propres leads ; société et
-        acteur viennent du serveur ; droit ``crm_modifier`` (get_permissions)."""
-        from .liste_froide import PRISE_PROPOSEE, PriseRefusee, etat_liste_froide, prendre_dossiers
-        company = request.user.company
-        if request.method != 'POST':
-            return Response(etat_liste_froide(company, request.user))
-        corps = corps_objet(request)
-        try:
-            resultat = prendre_dossiers(
-                company, request.user, corps.get('nombre', PRISE_PROPOSEE))
-        except PriseRefusee as refus:
-            return Response({refus.champ: [refus.message],
-                             'detail': refus.message}, status=refus.statut)
-        return Response(resultat)

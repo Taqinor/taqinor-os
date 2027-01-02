@@ -13,6 +13,7 @@ import { catalogueCiBloque } from '../../../../features/crm/workspace/devisTabLo
 import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
 import {
   NEW_STAGE,
+  nomLead,
   TYPE_INSTALLATION_LABELS,
   isPerdu,
 } from '../../../../features/crm/stages'
@@ -43,10 +44,6 @@ function LeadCard({
   // LB5 — callback stable de LeadsPage (dispatch updateLead, store seul
   // source de vérité — jamais de refetch ni de crmApi direct depuis la carte).
   onMarkPerdu,
-  // LB15 — action « Archiver » du menu ••• (optionnelle : masquée si non
-  // câblée, ce qui est le cas du kanban/prévision aujourd'hui). Primitive/
-  // callback stable — n'affecte pas la sonde mémo LB6.
-  onArchive,
   // « Déplacer vers… » (câblé par le kanban seul, droit de modifier requis).
   onDeplacer,
   // LB13 — quand une sélection est active ailleurs sur le board, la checkbox
@@ -63,15 +60,14 @@ function LeadCard({
   moi,
 }) {
   const perdu = isPerdu(lead)
-  const nomComplet =
-    [lead.nom, lead.prenom].filter(Boolean).join(' ') || lead.societe || '—'
+  const nomComplet = nomLead(lead) || '—'
   // L2 : seulement ce que le lead porte. La puissance est celle que le client
   // souhaite (`taille_souhaitee_kwc`) ; absente, elle n'est pas écrite.
   const kwc = Number(lead.taille_souhaitee_kwc)
   const lieu = [
     lead.ville,
     TYPE_INSTALLATION_LABELS[lead.type_installation],
-    kwc > 0 ? `${formatNumber(kwc, { maxDecimals: 2 })} kWc` : null,
+    kwc > 0 ? `${formatNumber(kwc, { maxDecimals: 2 })}\u00a0kWc` : null,
     lead.societe && lead.societe !== nomComplet ? lead.societe : null,
   ].filter(Boolean).join(' · ')
 
@@ -136,7 +132,7 @@ function LeadCard({
       lead={lead} busy={busy} users={users} selected={selected} moi={moi}
       onOpen={onOpen} onAutoQuote={onAutoQuote} onReassign={onReassign}
       onToggleSelect={onToggleSelect} onPlanifierRelance={onPlanifierRelance}
-      onMarkPerdu={onMarkPerdu} onArchive={onArchive} onDeplacer={onDeplacer}
+      onMarkPerdu={onMarkPerdu} onDeplacer={onDeplacer}
       slaEnRetard={slaEnRetard} classes={classes} rot={rot} ageJours={ageJours}
       nomComplet={nomComplet} lieu={lieu} tel={tel} wa={wa}
       perdu={perdu} rappelDemande={rappelDemande}

@@ -6,34 +6,49 @@ import { useDirtyGuard, confirmLeaveIfDirty } from '../../../ui/useDirtyGuard'
 import {
   reducer, initState, getField, isDirty, dirtyKeys, isSuggested, signatureCharge,
   toPayload, chargeCreation,
-  CLES_DETAIL_CALCULEES,
+  CLES_DETAIL_CALCULEES, CLES_SANS_CHAMP,
+  champsMisEnCause, clesAEnvoyer, clesEcartees, clesEnConflit, resteAEnvoyer, delaiAvantEnvoi,
+  versionDe, conflitsAMontrer, etatEnregistrement,
 } from './draftCore'
-import { refusEtape, ficheChangee } from '../raisonsFroid'
+import { refusEtape, MESSAGE_FICHE_CHANGEE } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
-import { toastWithUndo } from '../../../lib/toast'
+import annulerEtape from '../signesListe/annulerEtape'
 import { getPrefetched, clearPrefetched } from './leadPrefetch'
 import { relireConceptionLead } from './useConceptionLead'
 import fieldLabels from './fieldLabels'
 import { ecrireStockage, retirerStockage } from '../../../lib/stockageBestEffort.js'
 
 // LW9/LW12 — Hook moteur d'état du Lead Workspace : branche les effets (PATCH
-// réseau, debounce d'autosauvegarde, miroir sessionStorage, garde stale,
-// leaveGuard) AU-DESSUS du réducteur pur `draftCore.js`. Tout l'état mutable
+// réseau, debounce d'autosauvegarde, miroir sessionStorage, version lue et refus
+// 409, leaveGuard) AU-DESSUS du réducteur pur `draftCore.js`. Tout l'état mutable
 // vit dans le store keyé par `leadId` — la navigation J/K/◀▶ remplace l'état
 // ENTIER atomiquement (LOAD_LEAD), donc aucun satellite ne fuit d'un lead à
 // l'autre (bugs recon 05 tués par construction).
 
 // Debounce d'autosauvegarde : ~1 PATCH par champ QUITTÉ, jamais par frappe
-// (blueprint D2#9). Le flush-au-blur borne encore la fréquence.
+// (blueprint D2#9). L5F-237 : quitter un champ envoie tout de suite, sans attendre ce délai.
 const AUTOSAVE_DEBOUNCE_MS = 1500
+// L5F-280 — après un refus de version sans vrai conflit, l'envoi repart seul avec la nouvelle version : trois fois au plus.
+const RENVOIS_VERSION_MAX = 3
+const MESSAGE_PANNE = "Échec d'enregistrement — réessayez."
+const MESSAGE_DROIT = "Non enregistré : vous n'avez pas le droit de modifier cette fiche."
+const MESSAGE_NOM_REQUIS = 'Nom requis'
+const CHAMPS_DE_SAISIE = 'input, textarea, select, [contenteditable="true"]'
 
-// VX93 — dernière ville saisie (création). Miroir de LeadForm.jsx.
+// VX93 — dernière ville saisie (création).
 const LAST_VILLE_KEY = 'vx93.lead.ville'
 const readLastVille = () => {
   try { return localStorage.getItem(LAST_VILLE_KEY) || '' } catch { return '' }
 }
 export const rememberVille = (v) => {
   if (v && v.trim()) ecrireStockage('local', LAST_VILLE_KEY, v.trim())
+}
+
+// L5F-183 — dernier canal CHOISI à la création (même clé que la création express) : la fiche neuve le reprend, sinon le
+// canal reste vide. Jamais « Visite » d'office.
+const LAST_CANAL_KEY = 'l5f.lead.canal'
+const readLastCanal = () => {
+  try { return localStorage.getItem(LAST_CANAL_KEY) || '' } catch { return '' }
 }
 
 // Miroir sessionStorage `taqinor.lead.draft.<id>` (blueprint D2#6) : le draft
@@ -46,6 +61,7 @@ function readMirror(id) {
     if (!raw) return null
     const parsed = JSON.parse(raw)
     if (parsed && parsed.draft && Object.keys(parsed.draft).length) return parsed
+    if (parsed && parsed.note) return { ...parsed, draft: {} }
     return null
   } catch { return null }
 }
@@ -60,7 +76,7 @@ function retirerDuMiroir(id, envoye) {
   const miroir = readMirror(id)
   if (!miroir) return
   const reste = Object.entries(miroir.draft).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(envoye[k]))
-  if (reste.length) writeMirror(id, { ...miroir, draft: Object.fromEntries(reste) })
+  if (reste.length || miroir.note) writeMirror(id, { ...miroir, draft: Object.fromEntries(reste) })
   else clearMirror(id)
 }
 
@@ -94,7 +110,8 @@ function withPrefetched(lead, mode) {
 // l'appelant retombe alors sur le message générique historique.
 function messageChampErreur(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null
-  const entries = Object.entries(data).filter(([k]) => k !== 'detail' && k !== 'non_field_errors')
+  // L5F-138 — `error` (enveloppe technique de `core/exceptions.py`) et `code` ne sont pas des champs.
+  const entries = Object.entries(data).filter(([k]) => !CLES_SANS_CHAMP.includes(k))
   if (!entries.length) return null
   const [firstKey, firstVal] = entries[0]
   const msg = Array.isArray(firstVal) ? firstVal.find((v) => typeof v === 'string') : firstVal
@@ -105,12 +122,44 @@ function messageChampErreur(data) {
   return `Non enregistré — « ${label} » : ${msg}${suffixe}`
 }
 
-export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUserId = null, onSaved, onFieldErrors, onFieldsSaved } = {}) {
+// L5F-139 — un nom vidé se dit « Nom requis », comme à la création, jamais « Ce champ ne peut être nul ».
+const nomVide = (v) => !String(v ?? '').trim()
+function direNomRequis(data, envoye) {
+  if (!data || typeof data !== 'object' || !('nom' in data) || !('nom' in envoye) || !nomVide(envoye.nom)) return data
+  return { ...data, nom: [MESSAGE_NOM_REQUIS] }
+}
+
+// Les seules erreurs PAR CHAMP d'une réponse (sans texte libre ni enveloppe technique).
+function erreursParChamp(data) {
+  return Object.fromEntries(Object.entries(data).filter(([k]) => k !== 'error' && k !== 'code'))
+}
+
+const estRefusVersion = (err) => err?.response?.status === 409 && err.response.data?.code === 'conflit_version'
+
+// L5F-280 — la fiche actuelle d'un refus de version : `actuel` (fiche entière), complétée par `champs_changes` et la
+// version du refus si `actuel` ne les porte pas.
+function ficheDuRefus(data) {
+  const nommes = Object.fromEntries((Array.isArray(data?.champs_changes) ? data.champs_changes : [])
+    .filter((c) => c && typeof c.champ === 'string').map((c) => [c.champ, c.valeur_actuelle]))
+  const fiche = { ...nommes, ...(data?.actuel || {}) }
+  if (fiche.lock_version == null && data?.lock_version != null) fiche.lock_version = data.lock_version
+  return fiche
+}
+
+// Les champs que le refus nomme comme changés depuis la version envoyée.
+const champsNommes = (data) => (Array.isArray(data?.champs_changes) ? data.champs_changes : [])
+  .map((c) => c?.champ).filter((c) => typeof c === 'string')
+
+// `conflitsMontres` : l'écran affiche lui-même `conflits` (bandeau « fiche modifiée ailleurs ») ; sans cette option, le
+// moteur annonce chaque nouveau conflit par un message, pour qu'il ne soit jamais muet.
+export function useLeadDraft(lead, {
+  mode = lead ? 'edit' : 'create', currentUserId = null, onSaved, onFieldErrors, onFieldsSaved, conflitsMontres = false,
+} = {}) {
   const [state, afficher] = useState(() => {
     const effectiveLead = withPrefetched(lead, mode)
     const id = effectiveLead && effectiveLead.id != null ? effectiveLead.id : null
     const restoredDraft = (mode === 'edit' && id != null) ? readMirror(id) : null
-    return initState({ lead: effectiveLead, mode, currentUserId, lastVille: readLastVille(), restoredDraft })
+    return initState({ lead: effectiveLead, mode, currentUserId, lastVille: readLastVille(), lastCanal: readLastCanal(), restoredDraft })
   })
   // MAJEUR2 — UN état par lead. `stateRef` est l'état de la fiche affichée, à jour dès l'action (l'écran suit au rendu) ;
   // `quitteesRef` garde celui des fiches quittées dont une écriture est encore attendue.
@@ -146,14 +195,6 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     onFieldsSavedRef.current = onFieldsSaved
     confirmRef.current = confirmerAbandon
   })
-  // Fraîcheur VX243c : `date_modification` connu à l'ouverture (ou après notre
-  // dernière écriture réussie).
-  // Fraîcheur keyée par LEAD (critique Fable #3-bis) : {id, at} — une réponse
-  // tardive du lead A ne peut plus écraser la baseline de fraîcheur du lead B.
-  const openedAtRef = useRef({ id: lead && lead.id, at: lead && lead.date_modification })
-  const setOpenedAt = (id, at) => {
-    if (openedAtRef.current.id === id && at) openedAtRef.current = { id, at }
-  }
   const visiteRef = useRef(0)  // +1 à chaque fiche chargée : une demande de sortie ne vaut que pour SA visite
 
   // Filet navigateur (beforeunload) — même contrat que les 7 adoptants VX166.
@@ -183,14 +224,21 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     return travail
   }, [])
   // Le PATCH lui-même, appelé seulement depuis une tâche de la file.
-  const patcher = useCallback(async (id, corps) => {
+  // L5F-280 — la version détenue est lue ICI, au départ : la seconde écriture porte la version rendue par la première.
+  // Une fiche sans `lock_version` s'enregistre comme avant (corps inchangé).
+  // `sansVersion` : la sortie de « Signé ». Le serveur y écrit la fiche lui-même (devis dés-accepté) AVANT de revérifier
+  // la version reçue : toute version envoyée est alors refusée (409), à chaque essai. Ce geste part donc sans version,
+  // comme depuis la liste ; il est confirmé par une fenêtre et le serveur garde ses propres refus.
+  const patcher = useCallback(async (id, corps, config, sansVersion = false) => {
     suiviDe(suivisRef.current, id).ecritures += 1
+    const version = sansVersion ? null : versionDe(etatDe(id)?.server)
+    const charge = version == null ? corps : { ...corps, lock_version: version }
     try {
-      return (await crmApi.updateLead(id, corps)).data
+      return (await (config ? crmApi.updateLead(id, charge, config) : crmApi.updateLead(id, charge))).data
     } finally {
       clearPrefetched(id)  // LW24 — la copie pré-chargée date d'avant l'écriture
     }
-  }, [])
+  }, [etatDe])
   // Rend la fiche posée, ou `null` quand cette lecture n'a plus d'objet : fiche quittée, ou lecture plus récente qui
   // prend le relais. Pas de boucle : chaque GET de plus suppose une écriture locale de plus, et seule la dernière
   // lecture demandée est rejouée. Un échec de la dernière lecture est dit à l'écran (`state.nonRelue`).
@@ -217,7 +265,6 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       suivi.posee = numero
       dispatch({ type: 'SET_SERVER', res })
       dispatch({ type: 'RELECTURE', id, echec: suivi.echec > numero })
-      if (res) setOpenedAt(res.id, res.date_modification)
       return res
     }
   }, [dispatch])
@@ -227,128 +274,181 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // envoyé (valeur remise à celle du serveur) — sinon « … plage de 0 h » survivait à l'enregistrement réussi.
   const refusesRef = useRef([])
   // Au départ : le corps est ce que l'utilisateur veut MAINTENANT pour ce lead. Rend `true` si tout est enregistré.
-  const envoyerChamps = useCallback(async (id) => {
+  // `force` (« Réessayer ») reprend les champs mis de côté ; `geste` : un geste de l'utilisateur attend la réponse (son
+  // échec se redit même pendant une panne déjà annoncée).
+  const envoyerChamps = useCallback(async (id, { force = false, geste = false } = {}) => {
     const affichee = () => stateRef.current.leadId === id
-    const etat = etatDe(id)
-    let keys = etat ? dirtyKeys(etat) : []
-    if (!keys.length) return true
-    // Règle métier (critique Fable #6) : « perdu » sans motif ne part JAMAIS —
-    // l'ancien formulaire bloquait la soumission ; en autosauvegarde on retient
-    // la clé et on marque le champ motif jusqu'à ce qu'il soit rempli.
-    if (keys.includes('perdu') && getField(etat, 'perdu')
-        && !String(getField(etat, 'motif_perte') || '').trim()) {
-      keys = keys.filter((k) => k !== 'perdu')
-      if (affichee()) onFieldErrorsRef.current?.({ motif_perte: 'Motif requis pour marquer le lead perdu.' })
-      if (!keys.length) return false
-    }
-    const signature = signatureCharge(etat)   // ALEA18 — charge telle que tentée
-    if (!affichee() && etat.refused === signature) return false  // refusée depuis que la fiche est quittée : le miroir la garde
-    const subset = {}
-    for (const k of keys) subset[k] = etat.draft[k]
-    agir(id, { type: 'FLUSH_START', keys })
-    try {
-      const res = await patcher(id, toPayload(subset))
-      agir(id, { type: 'FLUSH_SUCCESS', res })
-      // ALEA18 — un enregistrement réussi EFFACE l'erreur périmée sous les
-      // champs qu'il vient d'écrire (jamais celle d'un champ non envoyé).
-      if (affichee()) {
-        onFieldsSavedRef.current?.([...new Set([...keys, ...refusesRef.current])])
-        refusesRef.current = []
+    let renvois = 0
+    let forcer = force
+    for (;;) {
+      const etat = etatDe(id)
+      let keys = etat ? clesAEnvoyer(etat, { force: forcer }) : []
+      // Rien à envoyer : tout est enregistré, sauf si un champ attend (mis de côté, ou en conflit).
+      if (!keys.length) return !etat || !dirtyKeys(etat).length
+      // Règle métier (critique Fable #6) : « perdu » sans motif ne part JAMAIS —
+      // l'ancien formulaire bloquait la soumission ; en autosauvegarde on retient
+      // la clé et on marque le champ motif jusqu'à ce qu'il soit rempli.
+      if (keys.includes('perdu') && getField(etat, 'perdu')
+          && !String(getField(etat, 'motif_perte') || '').trim()) {
+        keys = keys.filter((k) => k !== 'perdu')
+        if (affichee()) onFieldErrorsRef.current?.({ motif_perte: 'Motif requis pour marquer le lead perdu.' })
+        if (!keys.length) return false
       }
-      // Écho serveur pour NOTRE lead uniquement (une réponse d'un autre lead
-      // est jetée par le réducteur, on ne touche alors ni le miroir ni onSaved).
-      if (res && res.id === id) {
-        setOpenedAt(id, res.date_modification)
-        retirerDuMiroir(id, subset)
-        relireConceptionLead(id)  // R5A-N6 — une fiche enregistrée peut créer/périmer la conception : relue une fois
-        // MAJEUR2 — le PATCH n'embarque pas les blocs calculés (gardés à l'écran) : relus sans bloquer ni toaster.
-        if (CLES_DETAIL_CALCULEES.some((c) => etat.server && c in etat.server && !(c in res))) {
-          relire(id, { suppressErrorToast: true })
-            .catch(() => console.warn('useLeadDraft (flush) : relecture du détail impossible — valeurs gardées'))
+      // L5F-139 — un nom vidé ne part pas : « Nom requis » sous le champ, les autres champs partent.
+      if (keys.includes('nom') && nomVide(etat.draft.nom)) {
+        const message = messageChampErreur({ nom: [MESSAGE_NOM_REQUIS] })
+        forcer = false
+        agir(id, { type: 'ECARTER', cles: ['nom'], error: message })
+        if (affichee()) {
+          toast.error(message)
+          refusesRef.current = [...new Set([...refusesRef.current, 'nom'])]
+          onFieldErrorsRef.current?.({ nom: [MESSAGE_NOM_REQUIS] })
         }
-        onSavedRef.current?.(res)
+        continue
       }
-      return true
-    } catch (err) {
-      // RÈGLE FONDATEUR 08/09/2026 — le message NOMME le champ fautif quand la
-      // réponse 400 en porte un exploitable (messageChampErreur ci-dessus) ;
-      // sinon on retombe sur le générique historique (detail, ou le message
-      // fixe). `toast.error` fait connaître l'échec au moment où il survient
-      // (une seule fois par échec — appelé ici, jamais au rendu) ; le même
-      // texte alimente le chip d'état (SaveChip, LeadWorkspace.jsx) via
-      // `state.saveError`.
-      // ERR-ENF11-FUZZ-CRM — une règle que le schéma ne dit pas (heure de fin,
-      // motif de perte, étape…) répond 409 avec les MÊMES erreurs par champ
-      // qu'un 400 : même message nommé, même signature « refusée » (sinon
-      // l'autosauvegarde réémettrait en boucle le même corps).
-      const refuse400 = err?.response?.status === 400 || err?.response?.status === 409
-      // L5F-302 — 409 de version : ni champ fautif, ni texte qui attribue le changement.
-      const versionPassee = ficheChangee(err?.response?.data)
-      const champErreur = refuse400 && !versionPassee ? messageChampErreur(err.response.data) : null
-      const message = versionPassee ?? champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
-      agir(id, { type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null })
-      onSavedRef.current?.(undefined, id)  // refusée ou sans réponse : le parent relit CE lead
-      // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état de A et sa copie locale gardent sa saisie).
-      if (!affichee()) return false
-      toast.error(message)
-      if (refuse400) refusesRef.current = keys
-      // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
-      // l'utilisateur ne savait jamais QUEL champ bloquait l'autosauvegarde.
-      if (refuse400 && !versionPassee && err.response.data) {
-        onFieldErrorsRef.current?.(err.response.data)
+      const signature = signatureCharge(etat)   // ALEA18 — charge telle que tentée
+      if (!affichee() && etat.refused === signature) return false  // refusée depuis que la fiche est quittée : le miroir la garde
+      const subset = {}
+      for (const k of keys) subset[k] = etat.draft[k]
+      agir(id, { type: 'FLUSH_START', keys })
+      // L5F-140 — pendant une panne déjà dite, les essais automatiques se taisent (le toast global aussi).
+      const enPanne = !!etat.panne && !geste
+      try {
+        const res = await patcher(id, toPayload(subset), enPanne ? { suppressErrorToast: true } : undefined)
+        forcer = false
+        agir(id, { type: 'FLUSH_SUCCESS', res })
+        // ALEA18 — un enregistrement réussi EFFACE l'erreur périmée sous les
+        // champs qu'il vient d'écrire (jamais celle d'un champ non envoyé).
+        if (affichee()) {
+          const attendent = clesEcartees(etatDe(id) ?? {})
+          onFieldsSavedRef.current?.([...new Set([...keys, ...refusesRef.current])].filter((k) => !attendent.includes(k)))
+          refusesRef.current = refusesRef.current.filter((k) => attendent.includes(k))
+        }
+        // Écho serveur pour NOTRE lead uniquement (une réponse d'un autre lead
+        // est jetée par le réducteur, on ne touche alors ni le miroir ni onSaved).
+        if (res && res.id === id) {
+          retirerDuMiroir(id, subset)
+          relireConceptionLead(id)  // R5A-N6 — une fiche enregistrée peut créer/périmer la conception : relue une fois
+          // MAJEUR2 — le PATCH n'embarque pas les blocs calculés (gardés à l'écran) : relus sans bloquer ni toaster.
+          if (CLES_DETAIL_CALCULEES.some((c) => etat.server && c in etat.server && !(c in res))) {
+            relire(id, { suppressErrorToast: true })
+              .catch(() => console.warn('useLeadDraft (flush) : relecture du détail impossible — valeurs gardées'))
+          }
+          onSavedRef.current?.(res)
+        }
+        // L5F-137, L5F-280 — un champ mis de côté ou en conflit attend encore : les autres sont enregistrés, pas lui.
+        const apres = etatDe(id) ?? {}
+        return !clesEcartees(apres).length && !clesEnConflit(apres).length
+      } catch (err) {
+        // L5F-280 — refus de VERSION : rien n'est écrit. La fiche actuelle est posée, chaque champ tapé est trié ; ce
+        // qui n'est pas disputé repart aussitôt avec la nouvelle version (trois fois au plus), le reste est montré.
+        if (estRefusVersion(err)) {
+          agir(id, { type: 'CONFLIT_VERSION', actuel: ficheDuRefus(err.response.data), nommes: champsNommes(err.response.data) })
+          onSavedRef.current?.(undefined, id)  // la fiche a changé ailleurs : le parent relit CE lead
+          const apres = etatDe(id) ?? {}
+          if (!clesAEnvoyer(apres, { force: forcer }).length) return !dirtyKeys(apres).length
+          if (renvois < RENVOIS_VERSION_MAX) { renvois += 1; continue }
+          agir(id, { type: 'FLUSH_ERROR', error: MESSAGE_FICHE_CHANGEE, refused: signatureCharge(apres) })
+          if (affichee()) toast.error(MESSAGE_FICHE_CHANGEE)
+          return false
+        }
+        // RÈGLE FONDATEUR 08/09/2026 — le message NOMME le champ fautif quand la
+        // réponse 400 en porte un exploitable (messageChampErreur ci-dessus) ;
+        // sinon on retombe sur le générique historique (detail, ou le message
+        // fixe). `toast.error` fait connaître l'échec au moment où il survient
+        // (appelé ici, jamais au rendu ; L5F-140 : une panne se dit une fois, les
+        // essais automatiques qui suivent se taisent, un geste la redit) ; le même
+        // texte alimente le chip d'état (SaveChip, LeadWorkspace.jsx) via
+        // `state.saveError`.
+        // ERR-ENF11-FUZZ-CRM — une règle que le schéma ne dit pas (heure de fin,
+        // motif de perte, étape…) répond 409 avec les MÊMES erreurs par champ
+        // qu'un 400 : même message nommé, même mise de côté.
+        const statut = err?.response?.status
+        const refuse400 = statut === 400 || statut === 409
+        // L5F-141 — un refus de DROIT ne se retente jamais : une requête, un message qui parle du droit.
+        const refusDroit = statut === 403
+        const reponse = refuse400 ? direNomRequis(err.response.data, subset) : null
+        const champErreur = messageChampErreur(reponse)
+        const message = refusDroit ? MESSAGE_DROIT
+          : champErreur ?? (refuse400 && err.response.data?.detail ? err.response.data.detail : (err?.response?.data?.detail ?? MESSAGE_PANNE))
+        const refus = refuse400 || refusDroit
+        // L5F-137 — les champs que le serveur met en cause attendent leur correction, les autres repartent aussitôt ;
+        // s'il n'en désigne aucun, rien n'est isolable et toute la charge attend, comme avant.
+        const enCause = refuse400 ? champsMisEnCause(reponse, keys) : []
+        forcer = false
+        agir(id, {
+          type: 'FLUSH_ERROR', error: message,
+          messages: Object.fromEntries(enCause.filter((k) => k in reponse)
+            .map((k) => [k, messageChampErreur({ [k]: reponse[k] }) ?? message])),
+          refused: refus && !enCause.length ? signature : null,
+          ecartes: enCause,
+          sansReponse: !refus,
+          panneA: refus ? null : Date.now(),
+        })
+        onSavedRef.current?.(undefined, id)  // refusée ou sans réponse : le parent relit CE lead
+        const apres = etatDe(id) ?? {}
+        const suite = enCause.length > 0 && clesAEnvoyer(apres).length > 0
+        // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état de A et sa copie locale gardent sa saisie).
+        if (affichee()) {
+          if (refus || !enPanne) toast.error(message)
+          if (refuse400) refusesRef.current = [...new Set([...refusesRef.current, ...(enCause.length ? enCause : keys)])]
+          // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
+          // l'utilisateur ne savait jamais QUEL champ bloquait l'autosauvegarde.
+          if (refuse400 && reponse) onFieldErrorsRef.current?.(erreursParChamp(reponse))
+        }
+        if (!suite) return false
       }
-      return false
     }
   }, [agir, etatDe, patcher, relire])
   // Jamais plus d'UNE écriture de champs en file par lead : une demande de plus rejoint celle qui attend, puisqu'elle
   // enverra de toute façon la dernière valeur voulue.
-  const enregistrer = useCallback((id) => {
+  const enregistrer = useCallback((id, options = {}) => {
     const suivi = suiviDe(suivisRef.current, id)
+    suivi.options = { force: !!(suivi.options?.force || options.force), geste: !!(suivi.options?.geste || options.geste) }
     if (suivi.enFile) return suivi.enFile
     let partie = false
     const envoi = mettreEnFile(id, () => {
       partie = true
       suivi.enFile = null
-      return envoyerChamps(id)
+      const voulues = suivi.options
+      suivi.options = null
+      return envoyerChamps(id, voulues ?? {})
     })
     if (!partie) suivi.enFile = envoi
     return envoi
   }, [mettreEnFile, envoyerChamps])
 
   // ── flush : enregistrer la fiche affichée ────────────────────────────────
-  const flush = useCallback(async ({ force = false, checkStale = false } = {}) => {
+  // `force` : « Réessayer » (reprend les champs mis de côté). `geste` : demandé par l'utilisateur (sortie, bouton).
+  // L5F-280 — plus de relecture avant la sortie : la version envoyée laisse le serveur juger.
+  const flush = useCallback(async ({ force = false, geste = force } = {}) => {
     const { mode: modeFiche, leadId: id } = stateRef.current
     if (modeFiche !== 'edit' || !isDirty(stateRef.current)) return true   // création = pas d'autosave
-    // Garde stale (VX243c) — uniquement sur les flushs manuels / de sortie
-    // (jamais un GET par frappe débouncée). Un échec de vérif ne bloque JAMAIS.
-    if (checkStale && !force && id != null) {
-      const suivi = suiviDe(suivisRef.current, id)
-      while (suivi.enAttente) await suivi.fin     // nos propres écritures changent `date_modification`
-      if (!isDirty(etatDe(id) ?? {})) return true
-      const { ecritures } = suivi
-      try {
-        const latest = (await crmApi.getLead(id)).data
-        const latestAt = latest && latest.date_modification
-        // Une écriture de cette fiche partie entre-temps : la date lue ne dit plus rien d'un autre utilisateur.
-        if (ecritures === suivi.ecritures && latestAt && openedAtRef.current.id === id
-            && openedAtRef.current.at && latestAt !== openedAtRef.current.at) {
-          agir(id, {
-            type: 'SET_STALE',
-            theirs: (latest && (latest.updated_by_nom || latest.archived_by_nom)) || null,
-            at: latestAt,
-          })
-          return false
-        }
-      } catch { console.warn('useLeadDraft (setOpenedAt) : best-effort : ne jamais bloquer une sauvegarde légitime') }
-    }
-    return enregistrer(id)
-  }, [agir, etatDe, enregistrer])
+    return enregistrer(id, { force, geste })
+  }, [enregistrer])
 
-  // « Réessayer » (bandeau d'erreur) et « Enregistrer quand même » (bandeau stale).
+  // « Réessayer » (bandeau d'erreur).
   const retry = useCallback(() => flush({ force: true }), [flush])
-  const saveAnyway = useCallback(() => { dispatch({ type: 'CLEAR_STALE' }); return flush({ force: true }) }, [dispatch, flush])
-  const dismissStale = useCallback(() => dispatch({ type: 'CLEAR_STALE' }), [dispatch])
   const clearRestored = useCallback(() => dispatch({ type: 'CLEAR_RESTORED' }), [dispatch])
+
+  // L5F-280 — les deux gestes du bandeau « fiche modifiée ailleurs », pour un champ (et son groupe).
+  // « Garder la mienne » : la saisie repart avec la version détenue ; si le champ a encore changé, un nouveau conflit
+  // s'affiche. Pour l'étape, le moteur rend `{ stage }` : l'écran rejoue son propre changement d'étape (confirmation
+  // de recul comprise, calculée sur la NOUVELLE étape).
+  const garderLaMienne = useCallback((champ) => {
+    const conflit = stateRef.current.conflits?.[champ]
+    if (!conflit) return null
+    dispatch({ type: 'TRANCHER_CONFLIT', champ, garder: true })
+    if (champ === 'stage') return { stage: conflit.voulue }
+    flush({ geste: true })
+    return null
+  }, [dispatch, flush])
+  // « Prendre la sienne » : la valeur du serveur s'affiche, la saisie est retirée. Aucune requête.
+  const prendreLaSienne = useCallback((champ) => {
+    if (!stateRef.current.conflits?.[champ]) return
+    dispatch({ type: 'TRANCHER_CONFLIT', champ, garder: false })
+    if (champ !== 'stage') onFieldsSavedRef.current?.([champ])
+  }, [dispatch])
 
   // ── leaveGuard : flush-puis-agir pour TOUTES les sorties (blueprint D2#5) ──
   const leaveGuard = useCallback(async (action) => {
@@ -359,20 +459,15 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       return false
     }
     if (!isDirty(st)) { action?.(); return true }
-    // Sortie = flush AVEC garde de fraîcheur (VX243c — critique Fable #3 :
-    // checkStale n'avait AUCUN appelant, le bandeau stale était mort).
     // MAJEUR2 — la sortie demandée ici ne vaut que pour cette visite : fiche changée entre-temps, il n'y a plus ni action
     // à faire, ni question à poser, ni saisie à abandonner (celle de la fiche quittée est déjà en file).
     const visite = visiteRef.current
     const quittee = () => visiteRef.current !== visite
-    const ok = await flush({ checkStale: true })
+    const ok = await flush({ geste: true })
     if (quittee()) return false
     if (ok) { action?.(); return true }
-    if (stateRef.current.stale) {
-      // Conflit de fraîcheur détecté : on RESTE — le bandeau stale s'affiche
-      // (« Revoir » / « Enregistrer quand même »), jamais le confirm d'échec.
-      return false
-    }
+    // L5F-280 — un champ a changé ici et ailleurs : on RESTE, le bandeau le montre ; une fois tranché, la sortie marche.
+    if (conflitsAMontrer(stateRef.current).some((c) => c.champ !== 'stage')) return false
     // Le flush a échoué → l'utilisateur tranche : abandonner ou rester.
     const abandonner = await confirmRef.current({
       title: 'Abandonner les modifications ?',
@@ -401,11 +496,26 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // entrées (menu d'étape LW16 et raccourcis « 1-4 » LW23), exactement comme
   // le 400 est géré ici et non au point d'appel. Le marqueur est write-only
   // côté serveur : il n'est jamais persisté sur le lead.
-  const ecrireEtape = useCallback((id, corps) => mettreEnFile(id, async () => {
-    const res = await patcher(id, corps)
-    agir(id, { type: 'SET_SERVER', res })
-    if (res) setOpenedAt(res.id, res.date_modification)
-    return res
+  // L5F-280 — l'étape porte aussi la version. Refus de version : si l'étape n'a pas changé ailleurs (`attendue`), l'envoi
+  // repart seul avec la nouvelle version ; sinon elle n'est JAMAIS forcée : l'erreur rendue porte `conflitEtape`.
+  const ecrireEtape = useCallback((id, corps, attendue) => mettreEnFile(id, async () => {
+    for (let renvois = 0; ; renvois += 1) {
+      try {
+        const res = await patcher(id, corps, undefined, attendue === CONVERSION_STAGE && corps.stage !== CONVERSION_STAGE)
+        agir(id, { type: 'SET_SERVER', res })
+        return res
+      } catch (err) {
+        if (!estRefusVersion(err)) throw err
+        const actuel = ficheDuRefus(err.response.data)
+        agir(id, { type: 'CONFLIT_VERSION', actuel, nommes: champsNommes(err.response.data) })
+        if (actuel.stage !== attendue) {
+          agir(id, { type: 'CONFLIT_ETAPE', actuelle: actuel.stage, voulue: corps.stage })
+          err.conflitEtape = true
+          throw err
+        }
+        if (renvois >= RENVOIS_VERSION_MAX) throw err
+      }
+    }
   }), [agir, mettreEnFile, patcher])
   const changeStage = useCallback(async (newStage, {
     confirmeRecul = false, parcRaison, refusSousChamp = false,
@@ -418,21 +528,22 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const corps = { stage: newStage }
       if (confirmeRecul) corps.confirme_recul = true
       if (parcRaison) corps.parc_raison = parcRaison
-      const res = await ecrireEtape(st.leadId, corps)
+      const res = await ecrireEtape(st.leadId, corps, prev)
       // Le lead MODIFIÉ voyage avec l'appel : la fiche ouverte a pu changer entre-temps (« lead suivant »).
       onSavedRef.current?.(res, st.leadId)
       // AERR119 (D-AERR-2) — avancée (touches 1-4 / menu) : « Annuler » comme le kanban
       // (marqueur `undo`, LB39), Froid compris (L5F-274) ; recul confirmé, sortie de Signé : sans.
       if (confirmeRecul || !prev || prev === CONVERSION_STAGE) return
-      const nom = [st.server?.prenom, st.server?.nom].filter(Boolean).join(' ')
-      toastWithUndo({
-        message: `Lead « ${nom} » → ${STAGE_LABELS[newStage] ?? newStage}`,
+      const nom = [st.server?.nom, st.server?.prenom].filter(Boolean).join(' ') // L5F-155 : nom puis prénom, comme la liste
+      annulerEtape({
+        de: prev, vers: newStage, description: nom || undefined,
         onUndo: async () => {
           try {
-            const defait = await ecrireEtape(st.leadId, { stage: prev, undo: true })
+            const defait = await ecrireEtape(st.leadId, { stage: prev, undo: true }, newStage)
             onSavedRef.current?.(defait, st.leadId)
-          } catch {
-            toast.error('Annulation impossible — vérifiez votre connexion.')
+          } catch (echec) {
+            // Étape changée ailleurs entre-temps : le bandeau le montre, rien n'est forcé.
+            if (!echec?.conflitEtape) toast.error('Annulation impossible — vérifiez votre connexion.')
             onSavedRef.current?.(undefined, st.leadId)
           }
         },
@@ -445,11 +556,17 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // plus de clic muet en offline — via un toast générique distinct.
       const detail = refusEtape(err?.response?.data)
       onSavedRef.current?.(undefined, st.leadId)
+      // Un refus ne laisse jamais à l'écran l'état que le serveur a défait (devis dit « envoyé » alors qu'il reste
+      // accepté) : la fiche est relue. Sans réponse du serveur (réseau), rien à relire.
+      if (err?.response) relire(st.leadId, { suppressErrorToast: true }).catch(() => {})
+      // L5F-280 — l'étape a changé ailleurs : jamais forcée, montrée par `conflits` (annoncée par le moteur si l'écran
+      // ne la montre pas).
+      if (err?.conflitEtape) return refusSousChamp ? detail : undefined
       // L5F-308 — refus d'un passage au Froid : rendu au dialogue, sans toast.
       if (refusSousChamp && detail) return detail
       toast.error(detail || "Échec du changement d'étape — réessayez.")
     }
-  }, [flush, ecrireEtape])
+  }, [flush, ecrireEtape, relire])
 
   // LW25/LW24 — GET complet systématique à l'ouverture (skeleton pendant le
   // vol côté LeadWorkspace) ET rejoué en arrière-plan à chaque navigation
@@ -481,23 +598,22 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     onSavedRef.current?.(undefined, st.leadId)
   }, [relire])
 
-  // Écriture ponctuelle générique (ex. StageControl/point-write d'un autre lane).
-  const patchServer = useCallback((res) => {
-    if (res?.id != null) suiviDe(suivisRef.current, res.id).ecritures += 1
-    dispatch({ type: 'SET_SERVER', res })
-  }, [dispatch])
-
   // LW12 — reset « créer un autre » : rebâtit les défauts VX93 frais (owner=moi,
   // dernière ville mémorisée) et vide le draft — customData inclus par
   // construction (server.custom_data redevient {}).
   const resetForCreate = useCallback(() => {
     dispatch({
       type: 'LOAD_LEAD',
-      payload: { lead: null, mode: 'create', currentUserId, lastVille: readLastVille() },
+      payload: { lead: null, mode: 'create', currentUserId, lastVille: readLastVille(), lastCanal: readLastCanal() },
     })
   }, [currentUserId, dispatch])
 
-  const createPayload = useCallback(() => chargeCreation(stateRef.current), [])
+  // La charge de création ; le canal choisi (ou son absence) est retenu pour la prochaine fiche neuve (L5F-183).
+  const createPayload = useCallback(() => {
+    const charge = chargeCreation(stateRef.current)
+    ecrireStockage('local', LAST_CANAL_KEY, charge.canal || '')
+    return charge
+  }, [])
 
   // ── LOAD_LEAD à chaque VRAI changement de lead/mode (navigation) ──────────
   useEffect(() => {
@@ -512,7 +628,6 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     const reprise = mode === 'edit' ? quitteesRef.current.get(id) : null
     if (reprise) {
       quitteesRef.current.delete(id)
-      openedAtRef.current = { id, at: reprise.server.date_modification }
       dispatch({ type: 'REPRENDRE', etat: reprise })
       return
     }
@@ -521,37 +636,65 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     // instantané avec la donnée complète en cache (cf. withPrefetched
     // ci-dessus) au lieu de la seule ligne partielle de `leadsQueue`.
     const effectiveLead = withPrefetched(leadRef.current, mode)
-    openedAtRef.current = { id: effectiveLead && effectiveLead.id, at: effectiveLead && effectiveLead.date_modification }
     dispatch({
       type: 'LOAD_LEAD',
-      payload: { lead: effectiveLead, mode, currentUserId, lastVille: readLastVille(), restoredDraft },
+      payload: { lead: effectiveLead, mode, currentUserId, lastVille: readLastVille(), lastCanal: readLastCanal(), restoredDraft },
     })
     // On lit `leadRef.current` (jamais `lead` directement) pour ne recharger
     // qu'à un VRAI changement d'id/mode (un simple re-rendu du parent ne doit
-    // pas clobberer les éditions en cours — cf. commentaire liveLead LeadForm).
+    // pas clobberer les éditions en cours).
   }, [lead?.id, mode, currentUserId, dispatch])
 
   // ── Autosauvegarde débouncée (édition seulement) ─────────────────────────
   // `dirty` dérivé des seules tranches listées en deps — jamais `state` entier
   // (exhaustive-deps) : le timer de debounce ne doit se réarmer QUE quand le
-  // draft bouge réellement, pas quand saveState/stale/composer changent.
+  // draft bouge réellement, pas quand saveState/composer changent.
   const draftDirty = isDirty(state)
-  // ALEA18 — charge déjà refusée en 400 et brouillon inchangé (scalaire dérivé :
-  // seul ce booléen entre dans les deps de l'effet).
-  const chargeRefusee = !!state.refused && state.refused === signatureCharge(state)
+  // Un envoi automatique a quelque chose à emporter : ni champ en conflit, ni champ mis de côté, ni charge déjà
+  // refusée telle quelle (ALEA18 : un seul PATCH, un seul toast par refus ; « Réessayer » reste possible).
+  const aEnvoyer = resteAEnvoyer(state)
+  // R5A-N5b — un brouillon RESTAURÉ de la session n'est envoyé qu'après un geste de l'utilisateur sur la fiche (saisie, ou
+  // « OK » du chip) : l'ouvrir ne doit écrire aucune requête (le miroir le garde, le garde de sortie reste armé).
+  const peutPartirSeul = (st) => st.mode === 'edit' && !st.inflight && resteAEnvoyer(st) && !(st.restored && !st.touched)
   useEffect(() => {
     if (state.mode !== 'edit') return undefined
-    if (!draftDirty || state.inflight) return undefined
-    // ALEA18 — charge déjà refusée en 400 et brouillon inchangé : on ne la
-    // réémet pas (un seul PATCH, un seul toast par refus). « Réessayer »
-    // (flush forcé) reste possible ; toute modification change la signature.
-    if (chargeRefusee) return undefined
-    // R5A-N5b — un brouillon RESTAURÉ de la session n'est envoyé qu'après un geste de l'utilisateur sur la fiche (saisie, ou
-    // « OK » du chip) : l'ouvrir ne doit écrire aucune requête (le miroir le garde, le garde de sortie reste armé).
+    if (!aEnvoyer || state.inflight) return undefined
     if (state.restored && !state.touched) return undefined
-    const t = setTimeout(() => { flush({}) }, AUTOSAVE_DEBOUNCE_MS)
+    // L5F-140 — après une panne, les essais s'espacent (2, 5, 15, 30 puis 60 s) au lieu d'un essai toutes les 1,5 s.
+    const delai = delaiAvantEnvoi({ panne: state.panne }, AUTOSAVE_DEBOUNCE_MS, Date.now())
+    const t = setTimeout(() => { flush({}) }, delai)
     return () => clearTimeout(t)
-  }, [state.mode, state.draft, draftDirty, state.inflight, chargeRefusee, state.restored, state.touched, flush])
+  }, [state.mode, state.draft, aEnvoyer, state.inflight, state.panne, state.restored, state.touched, flush])
+
+  // L5F-237 — quitter un champ de saisie envoie tout de suite, sans attendre le délai. L'écoute est posée sur le
+  // document (le moteur n'a pas d'écran) ; `quitterChamp` fait la même chose pour un composant qui n'a pas de champ
+  // natif. Pendant une panne, c'est le minuteur espacé qui renvoie, pas chaque sortie de champ.
+  const quitterChamp = useCallback(() => {
+    const st = stateRef.current
+    if (!peutPartirSeul(st) || st.panne) return
+    flush({})
+  }, [flush])
+  useEffect(() => {
+    if (state.mode !== 'edit') return undefined
+    const surSortie = (e) => {
+      if (!e.target?.matches?.(CHAMPS_DE_SAISIE)) return
+      // Après le rendu : un champ qui n'écrit sa valeur qu'à la sortie l'a posée avant l'envoi.
+      setTimeout(quitterChamp, 0)
+    }
+    document.addEventListener('focusout', surSortie)
+    return () => document.removeEventListener('focusout', surSortie)
+  }, [state.mode, quitterChamp])
+
+  // L5F-141 — le réseau revient : l'envoi repart tout de suite, une fois, sans attendre le palier.
+  useEffect(() => {
+    if (state.mode !== 'edit') return undefined
+    const surRetour = () => {
+      const st = stateRef.current
+      if (st.panne && peutPartirSeul(st)) flush({})
+    }
+    window.addEventListener('online', surRetour)
+    return () => window.removeEventListener('online', surRetour)
+  }, [state.mode, flush])
 
   // R44-4 — plage refusée (8 → 8) puis heure remise à la valeur enregistrée (22) : aucun PATCH ne part (rien de sale),
   // donc aucun succès n'effaçait l'alerte « plage de 0 h ». Dès qu'aucun champ refusé n'est plus sale, l'alerte tombe.
@@ -573,21 +716,38 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   useEffect(() => { flushRef.current = flush })
   useEffect(() => () => {
     const st = stateRef.current
-    if (st.mode !== 'edit' || !isDirty(st)) return
-    if (st.refused && st.refused === signatureCharge(st)) return  // ALEA18
-    if (st.restored && !st.touched) return  // R5A-N5b — brouillon restauré, aucun geste : rien ne part, le miroir le garde
+    // ALEA18, R5A-N5b — charge refusée, champ en conflit ou brouillon restauré sans geste : rien ne part, le miroir le garde.
+    if (st.mode !== 'edit' || !resteAEnvoyer(st) || (st.restored && !st.touched)) return
     flushRef.current({})
   }, [lead?.id, mode])
 
+  // L5F-280 — un conflit ne reste jamais muet : chaque NOUVEAU champ disputé est annoncé une fois, sauf si l'écran
+  // montre lui-même `conflits` (option `conflitsMontres`).
+  const annoncesRef = useRef({ id: null, champs: [] })
+  const champsDisputes = conflitsAMontrer(state).map((c) => c.champ).sort().join(',')
+  useEffect(() => {
+    const champs = champsDisputes ? champsDisputes.split(',') : []
+    const connus = annoncesRef.current.id === state.leadId ? annoncesRef.current.champs : []
+    annoncesRef.current = { id: state.leadId, champs }
+    if (!conflitsMontres && champs.some((c) => !connus.includes(c))) toast.error(MESSAGE_FICHE_CHANGEE)
+  }, [champsDisputes, state.leadId, conflitsMontres])
+
   // ── Miroir sessionStorage (défense anti-perte) ───────────────────────────
+  const version = versionDe(state.server)
   useEffect(() => {
     if (state.mode !== 'edit' || state.leadId == null) return
     if (draftDirty || state.composer.note) {
-      writeMirror(state.leadId, { draft: state.draft, note: state.composer.note })
+      // L5F-280 — la copie garde aussi la base de chaque champ tapé, ce qui est parti sans réponse et la version lue :
+      // fiche fermée puis rouverte (ou hors ligne), le tri se refait contre la lecture d'ouverture.
+      const copie = { draft: state.draft, note: state.composer.note }
+      if (Object.keys(state.base).length) copie.base = state.base
+      if (Object.keys(state.envoye).length) copie.envoye = state.envoye
+      if (version != null) copie.version = version
+      writeMirror(state.leadId, copie)
     } else {
       clearMirror(state.leadId)
     }
-  }, [state.mode, state.leadId, state.draft, draftDirty, state.composer.note])
+  }, [state.mode, state.leadId, state.draft, state.base, state.envoye, version, draftDirty, state.composer.note])
 
   return {
     state,
@@ -598,17 +758,22 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     suggested: (k) => isSuggested(state, k),
     dirty: isDirty(state),
     saveState: state.saveState,
+    // L5F-236 — l'état à DIRE dans le bandeau : 'modifie' dès la frappe, 'enregistrement', 'enregistre', 'erreur',
+    // 'conflit', 'repos' (cf. etatEnregistrement).
+    etatEnregistrement: etatEnregistrement(state),
+    // L5F-280 — champs changés ici ET ailleurs : [{ champ, valeurServeur, valeurSaisie, groupe }].
+    conflits: conflitsAMontrer(state),
     // Actions
     flush,
     retry,
-    saveAnyway,
-    dismissStale,
+    quitterChamp,
+    garderLaMienne,
+    prendreLaSienne,
     clearRestored,
     leaveGuard,
     changeStage,
     refreshServer,
     loadFresh,
-    patchServer,
     resetForCreate,
     createPayload,
   }

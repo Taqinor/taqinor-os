@@ -182,12 +182,16 @@ const leadModal = (page) => page.locator('[role="dialog"]').filter({ has: page.l
 export async function createLead(page, { nom, facture, ville = 'Casablanca' } = {}) {
   const name = nom || uniq('Lead E2E')
   await boutonNouveauLead(page).click()
+  // L5F-182 : « Nouveau lead » ouvre d'abord la saisie courte ; le formulaire complet est à un clic.
+  await page.getByRole('button', { name: 'Formulaire complet' }).click()
   const modal = leadModal(page)
   await expect(modal.getByRole('heading', { name: 'Nouveau lead' })).toBeVisible()
   // Nom = the required Contact field. Target its stable id (#lf-nom) rather
   // than a CSS class: VX89/VX224 migrated it to the ui-core <Input> (no
   // legacy `form-control` class), but the id is a preserved contract.
   await modal.locator('#lf-nom').fill(name)
+  // L5F-182 — un nom seul est refusé : numéro d'essai distinct à chaque lead (pas de doublon).
+  await modal.locator('#lf-telephone').fill(`06${String(Date.now()).slice(-8)}`)
   if (facture != null) {
     await modal.getByPlaceholder('ex: 650').fill(String(facture))
   }
@@ -201,7 +205,9 @@ export async function createLead(page, { nom, facture, ville = 'Casablanca' } = 
     await modal.locator('#lf-ville').fill(ville)
   }
   await modal.getByRole('button', { name: 'Créer le lead' }).click()
-  await expect(leadModal(page)).toHaveCount(0)
+  // L5F-184 — la fiche du lead créé s'ouvre ; on la ferme pour revenir à la liste.
+  await expect(leadModal(page).locator('.modal-title')).toContainText(name)
+  await closeLeadModal(page)
   return name
 }
 
@@ -1035,13 +1041,21 @@ export function executerDansDjango(code) {
   throw new Error(`manage.py shell inaccessible (E2E_DJANGO_EXEC) — ${echecs.join(' | ')}`)
 }
 
+/** Fiche du lead : déplie un groupe de « Le reste de la fiche » s'il est fermé
+ *  (contact, toit, origine, documents, devis, visite, type). Renvoie sa ligne. */
+export async function ouvrirGroupeFiche(portee, cle) {
+  const ligne = portee.locator(`button[data-groupe="${cle}"]`)
+  await expect(ligne, `groupe « ${cle} » de la fiche`).toBeVisible({ timeout: 60_000 })
+  if ((await ligne.getAttribute('aria-expanded')) !== 'true') await ligne.click()
+  await expect(ligne).toHaveAttribute('aria-expanded', 'true')
+  return ligne
+}
+
 /** Planifie une visite technique depuis la fiche du lead, par la vraie fenêtre.
  *  Renvoie le texte de l'avertissement « visite sans devis » affiché avant. */
 export async function planifierVisiteDepuisLead(page, leadId, jours = 3) {
   await page.goto(`/crm/leads/${leadId}`)
-  const tete = page.locator('section.lw-section[data-nav-id="visite"] .lw-section-head')
-  await expect(tete, 'section « visite » de la fiche').toBeVisible({ timeout: 30_000 })
-  if ((await tete.getAttribute('aria-expanded')) === 'false') await tete.click()
+  await ouvrirGroupeFiche(page, 'visite')
   const avertissement = page.getByTestId('visite-sans-devis')
   await expect(avertissement).toBeVisible({ timeout: 30_000 })
   const texte = await avertissement.textContent()

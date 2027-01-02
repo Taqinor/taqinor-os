@@ -144,9 +144,15 @@ export function catalogueCiBloque(devisAuto) {
 }
 
 // « 3 postes sans prix — à régler par l'administrateur » (singulier géré).
-export function raisonCatalogueCi(devisAuto) {
+// À qui règle lui-même (administrateur, Directeur), on dit OÙ au lieu de QUI.
+export function constatCatalogueCi(devisAuto) {
   const n = devisAuto?.catalogue_ci?.manquants?.length ?? 0
-  return `${n} poste${n > 1 ? 's' : ''} sans prix — à régler par l'administrateur`
+  return `${n} poste${n > 1 ? 's' : ''} sans prix`
+}
+
+export function raisonCatalogueCi(devisAuto, regle = false) {
+  const suite = regle ? 'dans Paramètres ou Produits' : "par l'administrateur"
+  return `${constatCatalogueCi(devisAuto)} — à régler ${suite}`
 }
 
 // Le texte de la note chatter « Demander au responsable » : nomme les postes.

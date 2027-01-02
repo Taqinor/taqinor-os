@@ -5,12 +5,13 @@ Mixin hérité par ``views.LeadViewSet`` (URL, noms de route et droits
 inchangés) ; les droits effectifs restent posés par son ``get_permissions``.
 """
 from django.db import transaction
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 
+from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import HasPermissionOrLegacy, IsResponsableOrAdmin
 from core.conflit_etat import ConflitEtat
 
@@ -299,3 +300,82 @@ class LeadChatterMixin:
         return Response(LeadActivitySerializer(
             act, context={'request': request}).data,
                         status=status.HTTP_201_CREATED)
+
+    @extend_schema(request=sd.corps('CrmResumeAssocieRequest', accord_client=serializers.ChoiceField(choices=[True]),
+                                    devis_id=serializers.IntegerField(),
+                                    langue=serializers.CharField(required=False)),
+                   responses=inline_serializer('CrmResumeAssocie', {
+                       'wa_url': serializers.CharField(),
+                       'phone': serializers.CharField(),
+                       'message': serializers.CharField(),
+                   }))
+    @action(detail=True, methods=['post'], url_path='resume-associe',
+            permission_classes=[IsResponsableOrAdmin,
+                                DroitDeLaGrille('crm_modifier')])
+    def resume_associe(self, request, pk=None):
+        """AGR534 (contrat ``lead_resume_associe.json``, AGR504) — PRÉPARE le
+        lien WhatsApp vers l'ASSOCIÉ (contact secondaire) avec le résumé de la
+        proposition déjà envoyée. N'ENVOIE rien (décision D5) : le commercial
+        ouvre ``wa_url``. Corps ``{devis_id, accord_client: true, langue?}``.
+
+        Refus 403 sans ``client_pii_voir`` (le numéro est une PII) ; 400
+        nommant ``accord_client`` (accord non coché),
+        ``contact_secondaire_telephone`` (vide ou invalide) ou ``devis_id``
+        (absent) ; ``devis_id`` d'un autre lead : 404, jamais envoyé : 409
+        (ERR-ENF11-FUZZ-CRM). Effet : UNE ligne
+        d'historique ; aucun statut, aucune date d'envoi, aucune cadence
+        touchés (CAD144, règle #4 : le lien est la proposition existante)."""
+        from apps.ventes.selectors import devis_for_lead
+        from apps.ventes.utils.phone import normalize_phone_e164
+        from apps.ventes.utils.whatsapp import build_wa_url
+
+        from .models import LeadActivity
+        from .serializers_communs import pii_masquee_pour
+        from .cadence_messages import garde_contact_du_lead, message_resume_associe
+
+        if pii_masquee_pour(request.user):
+            return Response(
+                {'detail': "Vous n'avez pas la permission de voir les "
+                           'coordonnées du client.'},
+                status=status.HTTP_403_FORBIDDEN)
+        garde_contact_du_lead(lead := self.get_object())  # ACVI104 (D-ACVI-7) — opposé/perdu/archivé : 409
+        accord = corps_objet(request).get('accord_client')  # fuzz #1176 : [null, null] → 400
+        if not (accord is True or str(accord).strip().lower() == 'true'):
+            return Response(
+                {'accord_client': [
+                    "Cochez l'accord du client avant de partager le résumé "
+                    'avec son associé.']},
+                status=status.HTTP_400_BAD_REQUEST)
+        phone = (lead.contact_secondaire_telephone or '').strip()
+        if not phone or not normalize_phone_e164(phone):
+            return Response(
+                {'contact_secondaire_telephone': [
+                    'Aucun numéro valide pour le contact secondaire : '
+                    'renseignez-le sur la fiche.']},
+                status=status.HTTP_409_CONFLICT)  # donnée de la fiche : refus d'état
+        brut = str(request.data.get('devis_id') or '').strip()
+        devis = (devis_for_lead(lead, [int(brut)]) if brut.isdigit() else [])
+        if not devis or devis[0].statut == 'brouillon':
+            # ERR-ENF11-FUZZ-CRM — ``devis_id`` absent / non numérique : 400 ;
+            # devis inconnu de CE lead : 404 ; jamais envoyé (brouillon) : 409.
+            return Response(
+                {'devis_id': [
+                    "Ce devis n'a jamais été envoyé au client : rien à "
+                    'partager.']},
+                status=(status.HTTP_400_BAD_REQUEST if not brut.isdigit()
+                        else status.HTTP_409_CONFLICT if devis
+                        else status.HTTP_404_NOT_FOUND))
+        devis = devis[0]
+        langue = ((brut if isinstance(brut := request.data.get('langue'), str) else texte_verifie(request, 'langue'))
+                  or lead.langue_preferee or 'fr').strip()  # fuzz #1176 : non texte → 400 nommé
+        if langue not in ('fr', 'darija'):
+            langue = 'fr'
+        message = message_resume_associe(lead, devis, langue, user=request.user)  # AMSG12
+        nom = (lead.contact_secondaire_nom or '').strip() or 'l’associé'
+        activity.creer_activite(
+            company=lead.company, lead=lead, user=request.user,
+            kind=LeadActivity.Kind.NOTE,
+            body=f'Résumé transmis à {nom} — accord du client noté '
+                 f'(proposition {devis.reference}).')
+        return Response({'wa_url': build_wa_url(phone, message),
+                         'phone': phone, 'message': message})

@@ -517,6 +517,7 @@ def _question(lead, champ, section):
     # nulle part ailleurs. Une formulation à améliorer se corrige dans le
     # `help_text` du modèle, jamais dans ce module. CIQ410 — un lead PRO lit
     # la question pro du contrat CIQ1, jamais la consigne résidentielle.
+    from .activity import libelle_du_champ
     question = str(meta.help_text or '')
     if champ in SANS_NOTE_TECHNIQUE:
         question = question[:question.find('»') + 1]
@@ -558,7 +559,10 @@ def _question(lead, champ, section):
     servie = {
         'champ': champ,
         'section': section,
-        'libelle': str(meta.verbose_name),
+        # L5F-198 — les factures portent le nom affiché par la fiche.
+        'libelle': (libelle_du_champ(champ, lead)
+                    if champ in ('facture_hiver', 'facture_ete')
+                    else str(meta.verbose_name)),
         'question': question,
         'choix': choix,
         'nature': nature,

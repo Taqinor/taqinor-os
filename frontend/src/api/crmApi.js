@@ -1,4 +1,5 @@
 import api from './axios'
+import { dedupeInFlight } from '../lib/thunkHelpers.js'
 
 const crmApi = {
   // VX55 — `config` optionnel (ex. { signal }) pour l'annulation
@@ -36,13 +37,12 @@ const crmApi = {
   // VX55 — même `config` optionnel (signal d'annulation) que getClients.
   getLeads: (params, config) => api.get('/crm/leads/', { params, ...config }),
   // L5F-299 — les nombres de la liste, comptés par le serveur.
-  leadCompteurs: (params) => api.get('/crm/leads/compteurs/', { params }),
+  leadCompteurs: (params, config) => api.get('/crm/leads/compteurs/', { params, ...config }),
   getLead: (id, config) => api.get(`/crm/leads/${id}/`, config),
   createLead: (data) => api.post('/crm/leads/', data),
-  updateLead: (id, data) => api.patch(`/crm/leads/${id}/`, data),
-  // Garde serveur du « Devis auto » : 200 {ok:true} si le lead est prêt,
-  // 400 {detail:'Manque : …'} sinon — la règle vit côté backend.
-  checkDevisAuto: (id) => api.post(`/crm/leads/${id}/devis-auto/`),
+  updateLead: (id, data, config) => (config
+    ? api.patch(`/crm/leads/${id}/`, data, config)
+    : api.patch(`/crm/leads/${id}/`, data)),
   // Archivage réversible (Commerciale) + suppression RÉVERSIBLE (admin, VX96 :
   // soft-delete + corbeille 30 min). `deleteLead` renvoie { corbeille_id } ;
   // `restaurerCorbeille` annule la suppression via le TrashViewSet partagé.
@@ -179,10 +179,12 @@ const crmApi = {
   // l'agent dérivait de son fuseau local, pas de Casablanca).
   // CAD26 — `mode: 'veille'` (facultatif) : « Mettre en veille jusqu'au… »
   // au lieu du décalage historique ; absent, le corps est inchangé.
-  reporterRelanceEtape: (id, { rappel_le, rappel_heure, mode }) =>
-    api.post(`/crm/relance-etapes/${id}/reporter/`,
-      mode ? { rappel_le, rappel_heure, mode } : { rappel_le, rappel_heure },
-      { suppressErrorToast: true }),
+  // L5F-297 — `note` (facultative, 500 caractères au plus, refus 400
+  // `erreurs.note`) ; vide, le corps est inchangé.
+  reporterRelanceEtape: (id, { rappel_le, rappel_heure, mode, note }) =>
+    api.post(`/crm/relance-etapes/${id}/reporter/`, {
+      rappel_le, rappel_heure, ...(mode ? { mode } : {}), ...(note ? { note } : {}),
+    }, { suppressErrorToast: true }),
   // Employés assignables (id, username, poste, avatar_url) — ouvert à la
   // Commerciale (le sélecteur de responsable doit marcher pour elle aussi).
   getAssignableUsers: (params) => api.get('/crm/assignable-users/', { params }),
@@ -242,7 +244,10 @@ const crmApi = {
   // Doublons + fusion de leads (sans perte).
   getLeadDuplicates: (id) => api.get(`/crm/leads/${id}/duplicates/`),
   // Atelier doublons : tous les clusters de la société (survivant suggéré).
-  getDoublons: (params) => api.get('/crm/leads/doublons/', { params }),
+  // L5F-168 — la recherche compare toutes les fiches (12 à 14 s mesurées) : plus long que les
+  // 20 s communes ; deux demandes identiques en même temps (pastille, fenêtre) n'en font qu'une.
+  getDoublons: (params) => dedupeInFlight(`crm/doublons:${JSON.stringify(params ?? {})}`,
+    () => api.get('/crm/leads/doublons/', { params, timeout: 90000 })),
   mergeLeads: (id, others) => api.post(`/crm/leads/${id}/merge/`, { others }),
   // Envoyer par WhatsApp : construit un lien wa.me prêt à envoyer pour un ou
   // plusieurs devis du lead (le commercial appuie lui-même sur Envoyer).

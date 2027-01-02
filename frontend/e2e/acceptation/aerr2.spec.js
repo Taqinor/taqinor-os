@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path'
 import { RACINE, cheminCapture } from './_enregistrement.js'
 import { groupe, Suivi } from './_oracles.js'
 import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
-import { assurerSessionPage, telephoneMobileUnique, uiLoginJusquAuxApps, connexionApi, PNG_1PX, STAGE_LABELS } from '../helpers.js'
+import { assurerSessionPage, telephoneMobileUnique, uiLoginJusquAuxApps, connexionApi, PNG_1PX, STAGE_LABELS, ouvrirGroupeFiche } from '../helpers.js'
 
 const etape = groupe('AERR', ['AERR100', 'AERR101', 'AERR102', 'AERR103', 'AERR104', 'AERR105', 'AERR106', 'AERR107',
   'AERR108', 'AERR109', 'AERR110', 'AERR111', 'AERR113', 'AERR116', 'AERR117', 'AERR118', 'AERR119',
@@ -414,7 +414,7 @@ sortie(dict(id=a.pk, iso=quand.isoformat()))`)
   const p = await ecran(page, suivi, testInfo, nom)
   const ouvrirRdv = async () => {
     await p.goto(`/crm/leads/${lead}`)
-    await p.getByRole('navigation', { name: 'Sections du lead' }).getByRole('button', { name: /Visite technique/ }).click({ timeout: 60_000 })
+    await ouvrirGroupeFiche(p, 'visite')
     await p.locator('summary').filter({ hasText: 'Autre rendez-vous' }).click()
   }
   await ouvrirRdv()
@@ -584,7 +584,7 @@ etapeCR('PF12.9-AERR108', ['AERR108'], async ({ page, suivi, testInfo }) => {
   apres.push(() => supprimerLeads([a, b]))
   // Une section complète (ville renseignée) se replie à l'ouverture : on la déplie par sa puce de navigation.
   const deplierContact = async (pg) => {
-    await pg.getByRole('navigation', { name: 'Sections du lead' }).getByRole('button', { name: 'Contact', exact: true }).click({ timeout: 60_000 })
+    await ouvrirGroupeFiche(pg, 'contact')
     await expect(pg.locator('#lf-ville')).toBeVisible({ timeout: 30_000 })
   }
   const villeDe = (pk) => py(`from apps.crm.models import Lead
@@ -647,6 +647,8 @@ etapeCR('PF12.9b-AERR108-creation', ['AERR108'], async ({ page, suivi, testInfo 
   const p = await ecran(page, suivi, testInfo, nom)
   const lectures = compteur(p, 'GET', (ch) => ch === `${API}/crm/leads/${a}/`)
   await p.goto('/crm/leads?new=1')
+  // L5F-182 : « Nouveau lead » ouvre d'abord la saisie courte ; le formulaire complet est à un clic.
+  await p.getByRole('button', { name: 'Formulaire complet' }).click()
   const fiche = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Nouveau lead' }) })
   await expect(fiche).toBeVisible({ timeout: 60_000 })
   await fiche.locator('#lf-nom').fill(`AERR108C nouveau ${m}`)
@@ -929,7 +931,7 @@ sortie([str(x.surface_toiture_m2) for x in SiteProfile.objects.filter(client_id=
   await montrer(page)
 })
 
-// ═══ PF12 — AERR117 : fiche lead → « Arrêter la cadence » ⇒ boîte maison (champ Motif), aucun window.prompt ═══
+// ═══ PF12 — AERR117 : fiche lead → « Arrêter le suivi » ⇒ boîte maison (champ Motif), aucun window.prompt ═══
 etapeCR('PF12.15-AERR117', ['AERR117'], async ({ page, suivi, testInfo }) => {
   const m = marque()
   const nom = `aerr117_${m}`
@@ -943,10 +945,10 @@ etapeCR('PF12.15-AERR117', ['AERR117'], async ({ page, suivi, testInfo }) => {
   await p.goto(`/crm/leads/${lead}`)
   const rail = p.getByTestId('lw-identity-rail')
   await rail.getByRole('button', { name: "Plus d'actions" }).click({ timeout: 60_000 })
-  await p.getByRole('menuitem', { name: 'Arrêter la cadence' }).click()
-  const boite = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Arrêter la cadence' }) })
-  await expect(boite, 'boîte maison « Arrêter la cadence »').toBeVisible({ timeout: 30_000 })
-  const motif = boite.getByLabel("Motif d'arrêt de la cadence")
+  await p.getByRole('menuitem', { name: 'Arrêter le suivi' }).click()
+  const boite = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Arrêter le suivi' }) })
+  await expect(boite, 'boîte maison « Arrêter le suivi »').toBeVisible({ timeout: 30_000 })
+  const motif = boite.getByLabel("Motif d'arrêt du suivi")
   await expect(motif, 'champ « Motif »').toBeVisible()
   await expect(boite.getByRole('button', { name: 'Valider' }), 'Valider désactivé tant que le motif est vide').toBeDisabled()
   await motif.fill(`Client injoignable ${m}`)
@@ -955,7 +957,7 @@ etapeCR('PF12.15-AERR117', ['AERR117'], async ({ page, suivi, testInfo }) => {
   const r = await arret
   expect(r.status(), 'arrêt enregistré').toBe(200)
   expect(r.request().postData(), 'motif saisi envoyé').toContain(`Client injoignable ${m}`)
-  await expect(toast(p, 'Cadence arrêtée.')).toBeVisible({ timeout: 30_000 })
+  await expect(toast(p, 'Suivi arrêté.')).toBeVisible({ timeout: 30_000 })
   expect(natifs, 'aucune boîte native (window.prompt)').toEqual([])
   expect(await py(`from apps.crm.models import RelanceEtape
 sortie(RelanceEtape.objects.filter(lead_id=${lead}, statut='a_faire').count())`), 'en base : plus aucune touche ouverte').toBe(0)

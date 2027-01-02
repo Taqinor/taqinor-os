@@ -141,12 +141,9 @@ class TestBulkRelancePerduArchive(BulkLeadsBase):
         self.assertIsNone(lead.motif_perte)
 
     #: Propres à chaque fiche ou à l'instant : jamais comparés.
-    PROPRES = {'id', 'token', 'telephone', 'phone_normalise', 'date_creation'}
-    #: ÉCARTS CONNUS de l'action en masse (L5F-071, tâche ouverte) : elle
-    #: n'écrit ni l'auteur et la date de modification, ni les champs saisis à
-    #: la main, ni le score, et compte moins d'enregistrements.
-    ECARTS = {'updated_by_id', 'date_modification', 'saisies_humaines',
-              'score', 'lock_version'}
+    #: ``lock_version`` compte les enregistrements, pas un état de la fiche.
+    PROPRES = {'id', 'token', 'telephone', 'phone_normalise', 'date_creation',
+               'date_modification', 'lock_version'}
 
     def _ecarts(self, fiche, lot):
         valeurs = []
@@ -161,39 +158,87 @@ class TestBulkRelancePerduArchive(BulkLeadsBase):
         return list(lead.relance_etapes.order_by('pk').values_list(
             'cadence', 'cle', 'ordre', 'statut', 'due_date'))
 
-    def test_perdu_et_rouvert_memes_effets_fiche_et_lot(self):
-        """L5F-071 — « perdu » puis « rouvert », par la fiche et par l'action
-        en masse, comparés champ par champ. Un écart nouveau ou disparu
-        rougit : mettre alors la liste à jour, ou fermer la tâche."""
+    def _duo(self):
         from apps.crm import stages
         from apps.crm.cadence_plan import initialiser_plan_relance
-        fiche, lot = (
-            self.mk(nom='Duo', stage=stages.CONTACTED, owner=self.resp,
-                    telephone=f'061234567{i}') for i in (1, 2))
-        for lead in (fiche, lot):
+        duo = [self.mk(nom='Duo', stage=stages.CONTACTED, owner=self.resp,
+                       telephone=f'061234567{i}') for i in (1, 2)]
+        for lead in duo:
             initialiser_plan_relance(lead, user=self.resp)
-        self.assertEqual(self._ecarts(fiche, lot) - {'date_modification'}, set())
-        url = f'/api/django/crm/leads/{fiche.pk}/'
+        self.assertEqual(self._ecarts(*duo), set())
+        return duo
 
-        r = self.api.patch(
-            url, {'perdu': True, 'motif_perte': 'Trop cher'}, format='json')
+    def _patch(self, lead, **corps):
+        r = self.api.patch(f'/api/django/crm/leads/{lead.pk}/', corps,
+                           format='json')
         self.assertEqual(r.status_code, 200, r.data)
-        r = self.bulk(action='set_perdu', ids=[lot.pk], motif='Trop cher')
+
+    def _lot(self, lead, action, **params):
+        r = self.bulk(action=action, ids=[lead.pk], **params)
         self.assertEqual(r.data['updated'], 1, r.data)
-        self.assertEqual(self._ecarts(fiche, lot), self.ECARTS)
+
+    def test_perdu_et_rouvert_memes_effets_fiche_et_lot(self):
+        """L5F-071 — « perdu » puis « rouvert », par la fiche et par l'action
+        en masse : aucune colonne du lead, aucune relance ne diffère."""
+        fiche, lot = self._duo()
+        avant = lot.date_modification
+        self._patch(fiche, perdu=True, motif_perte='Trop cher')
+        self._lot(lot, 'set_perdu', motif='Trop cher')
+        self.assertEqual(self._ecarts(fiche, lot), set())
         self.assertEqual((lot.perdu, lot.motif_perte), (True, 'Trop cher'))
+        self.assertEqual(lot.updated_by, self.resp)
+        self.assertGreater(lot.date_modification, avant)
         self.assertEqual(self._relances(fiche), self._relances(lot))
 
-        r = self.api.patch(url, {'perdu': False}, format='json')
-        self.assertEqual(r.status_code, 200, r.data)
-        r = self.bulk(action='unset_perdu', ids=[lot.pk])
-        self.assertEqual(r.data['updated'], 1, r.data)
-        # ÉCART : la fiche rouverte garde son motif, le lot l'efface.
-        self.assertEqual(self._ecarts(fiche, lot),
-                         self.ECARTS | {'motif_perte'})
-        self.assertEqual((fiche.motif_perte, lot.motif_perte),
-                         ('Trop cher', None))
+        self._patch(fiche, perdu=False)
+        self._lot(lot, 'unset_perdu')
+        self.assertEqual(self._ecarts(fiche, lot), set())
+        self.assertEqual((fiche.motif_perte, lot.motif_perte), (None, None))
         self.assertEqual(self._relances(fiche), self._relances(lot))
+
+    def test_les_gestes_passent_tous_par_la_meme_porte(self):
+        """L5F-067 — étape, responsable, priorité, canal, étiquettes, motif de
+        perte et relance : l'écran, le lot et l'assistant écrivent par
+        ``fiche_ecritures.enregistrer_geste`` et laissent la même fiche."""
+        from unittest.mock import patch
+
+        from apps.crm import agent_actions, fiche_bulk, fiche_ecritures, stages
+        porte = fiche_ecritures.enregistrer_geste
+        gestes = (
+            ('set_stage', {'stage': stages.QUOTE_SENT}, {}),
+            ('reassign', {'owner': self.admin.pk}, {}),
+            ('set_priorite', {'priorite': 'haute'}, {}),
+            ('set_canal', {'canal': 'telephone'}, {}),
+            ('add_tag', {'tags': 'Urgent'}, {'tag': 'Urgent'}),
+            ('set_relance', {'relance_date': '2030-09-02'}, {}),
+            ('set_perdu', {'perdu': True, 'motif_perte': 'Trop cher'},
+             {'motif': 'Trop cher'}),
+        )
+        fiche, lot = self._duo()
+        for lead in (fiche, lot):  # la relance en lot refuse un suivi actif
+            lead.relance_etapes.all().delete()
+        for action, corps, params in gestes:
+            with self.subTest(action=action), patch.object(
+                    fiche_ecritures, 'enregistrer_geste', wraps=porte) as une, \
+                    patch.object(fiche_bulk, 'enregistrer_geste', une):
+                self._patch(fiche, **corps)
+                self._lot(lot, action, **(params or corps))
+                self.assertEqual(
+                    [(a.args[0].pk, set(a.args[2])) for a in une.mock_calls
+                     if a.args],
+                    [(fiche.pk, set(corps)), (lot.pk, set(corps))])
+                if action != 'reassign':  # passation : une étape par fiche
+                    self.assertEqual(self._ecarts(fiche, lot), set())
+        # L'assistant n'a pas d'autre chemin : ses actions qui écrivent ces
+        # champs sont le PATCH de la fiche, rejoué ci-dessus.
+        ecrivent = [a for a in vars(agent_actions).values()
+                    if isinstance(a, agent_actions.AgentAction)
+                    and a.method == 'PATCH' and '/crm/leads/' in a.endpoint
+                    and set(a.inputs['properties'])
+                    & set(fiche_ecritures.GESTES)]
+        self.assertGreaterEqual(len(ecrivent), 5)
+        self.assertEqual({a.endpoint for a in ecrivent},
+                         {'/api/django/crm/leads/{id}/'})
 
     def test_archive_unarchive(self):
         lead = self.mk()

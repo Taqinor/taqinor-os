@@ -68,17 +68,22 @@ const TOKENS = sansCommentaires(lire('..', '..', 'design', 'tokens.css'))
 const SOMBRE = sansCommentaires(lire('30-board-lb.css'))
 const SIGNES = sansCommentaires(lire('45-signes.css'))
 
-function environnement() {
+// Un des sélecteurs du bloc vise `suffixe` en thème sombre.
+const sombre = (selecteur, suffixe) =>
+  selecteur.split(',').map((x) => x.trim()).some((x) => x.includes('.dark') && x.endsWith(suffixe))
+
+// `css` et `suffixe` : la feuille qui reporte les jetons en sombre, et l'élément qui les porte.
+function environnement(css = SOMBRE, suffixe = '.lp-page.crm-jetons') {
   const env = new Map()
-  const poser = (css, garde) => {
-    for (const bloc of blocs(css)) {
+  const poser = (feuille, garde) => {
+    for (const bloc of blocs(feuille)) {
       if (garde(bloc.selecteur)) for (const [nom, valeur] of variables(bloc.declarations)) env.set(nom, valeur)
     }
   }
   poser(TOKENS, (s) => s === ':root')
   poser(TOKENS, (s) => s === '.dark')
   poser(CODE, (s) => s === '.crm-jetons')
-  poser(SOMBRE, (s) => s.includes('.dark') && s.endsWith('.lp-page.crm-jetons'))
+  poser(css, (s) => sombre(s, suffixe))
   return env
 }
 
@@ -130,8 +135,7 @@ function contraste(a, b) {
   return (haut + 0.05) / (bas + 0.05)
 }
 
-function jugerSombre(paires, seuil) {
-  const env = environnement()
+function jugerSombre(paires, seuil, env = environnement()) {
   const rates = paires
     .map(([texte, fond]) => [texte, fond, contraste(couleur(env, `var(${texte})`), couleur(env, `var(${fond})`))])
     .filter(([, , r]) => r < seuil)
@@ -164,6 +168,49 @@ test('sombre : mes initiales se lisent dans le rond plein', () => {
   const rond = new Map([...declare(SIGNES), ...declare(SOMBRE)])
   const r = contraste(couleur(env, rond.get('color')), couleur(env, rond.get('background')))
   assert.ok(r >= 4.5, `initiales : ${r.toFixed(2)}`)
+})
+
+// ── Le même report sur la fiche du lead (29-workspace-lw.css) ──
+const FICHE = sansCommentaires(lire('29-workspace-lw.css'))
+  .replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
+const RACINE_FICHE = '.lw-root.crm-jetons'
+
+test('fiche, sombre : chaque texte se lit sur son fond', () => {
+  const env = environnement(FICHE, RACINE_FICHE)
+  jugerSombre([
+    ['--texte-1', '--surface'], ['--texte-1', '--fond'], ['--texte-1', '--surface-2'], ['--texte-1', '--surface-3'],
+    ['--texte-2', '--surface'], ['--texte-3', '--surface'], ['--texte-2', '--surface-2'], ['--texte-2', '--fond'],
+    ['--regler', '--surface'], ['--lien', '--surface'], ['--lien', '--jour-fond'],
+    ['--retard-texte', '--retard-fond'], ['--retard-fort-texte', '--retard-fort-fond'],
+    ['--surveiller-texte', '--surveiller-fond'], ['--or-texte', '--surveiller-fond'], ['--ok-texte', '--ok-fond'],
+    ['--nuit-texte', '--nuit'],
+  ], 4.5, env)
+  jugerSombre([['--wa', '--surface'], ['--wa', '--wa-fond'], ['--ok', '--surface'], ['--contour-champ', '--surface']], 3, env)
+})
+
+test('fiche, sombre : le panneau « Prochaine action » reste bleu nuit et se lit', () => {
+  const env = environnement(FICHE, RACINE_FICHE)
+  for (const bloc of blocs(FICHE).filter((b) => sombre(b.selecteur, `${RACINE_FICHE} .lw-action`))) {
+    for (const [nom, valeur] of variables(bloc.declarations)) env.set(nom, valeur)
+  }
+  assert.deepEqual(couleur(env, 'var(--nuit)'), couleur(env, 'var(--panneau-nuit)'))
+  jugerSombre([
+    ['--nuit-texte', '--nuit'], ['--nuit-detail', '--nuit'], ['--or', '--nuit'], ['--wa-nuit', '--nuit'],
+    ['--retard-fort-fond', '--nuit'], ['--nuit', '--or'], ['--nuit', '--or-haut'],
+  ], 4.5, env)
+})
+
+test('fiche, sombre : mes initiales et la pastille « 3 devis » se lisent', () => {
+  const env = environnement(FICHE, RACINE_FICHE)
+  const declare = (css, fin) => new Map(blocs(css)
+    .filter((b) => b.selecteur.endsWith(fin))
+    .flatMap((b) => variables(b.declarations)))
+  const juge = (regle) => contraste(couleur(env, regle.get('color')), couleur(env, regle.get('background')))
+  const rond = new Map([...declare(SIGNES, '.sg-rond-moi'), ...declare(FICHE, '.sg-rond-moi')])
+  assert.ok(juge(rond) >= 4.5, `initiales : ${juge(rond).toFixed(2)}`)
+  const pastille = declare(FICHE, `${RACINE_FICHE} .lead-devis-badge`)
+  assert.ok(pastille.size > 0, 'la fiche redessine la pastille')
+  assert.ok(juge(pastille) >= 4.5, `pastille : ${juge(pastille).toFixed(2)}`)
 })
 
 // ── L5S-181/182/213 : la feuille du suivi, en clair et en sombre ──

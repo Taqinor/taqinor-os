@@ -24,19 +24,21 @@ import { StatusPill, Segmented } from '../../../../ui'
 import { formatMAD } from '../../../../lib/format'
 import { ColumnManager } from '../../../../ui/datatable'
 import { useIsMobile } from '../../../../ui/ResponsiveDialog'
-import { ecrireStockage, retirerStockage } from '../../../../lib/stockageBestEffort.js'
+import { ecrireStockage } from '../../../../lib/stockageBestEffort.js'
 import { LIST_COLUMNS, SORTERS } from './colonnesLeads'
 import LignesUrgence from './LignesUrgence'
 import { NombresExacts } from '../nombresExacts'
-import { VideIncomplet } from './AvisListeIncomplete'
-import { TRIS_PAR_URGENCE, avecLesCrees, sectionsUrgence, monterSections } from './sectionsUrgence'
+import EtatVideVueLeads from './EtatVideVueLeads'
+import { TRIS_PAR_URGENCE, avecLesCrees, sectionsUrgence } from './sectionsUrgence'
 import useGestesTableau from './useGestesTableau'
 import useColonnesTableau from './useColonnesTableau'
+import useDefilementTableau from './useDefilementTableau'
+import usePalierTableau from './usePalierTableau'
 import EnteteTableau from './EnteteTableau'
 import RappelAppelTableau from './RappelAppelTableau'
 import {
   lireListGroup, ecrireListGroup, lireGroupesReplies, ecrireGroupesReplies,
-  LIST_SORT_KEY, LIST_RETOUR_KEY, REPERE_MS, lireSession, ligneVisible, lireTri,
+  LIST_SORT_KEY, LIST_RETOUR_KEY, lireTri,
 } from './memoireTableau'
 import { LigneLead } from './LigneLead'
 
@@ -46,12 +48,6 @@ import { LigneLead } from './LigneLead'
 // breakpoint qu'avant (768px, passé en paramètre) — comportement inchangé.
 const MOBILE_QUERY = '(max-width: 768px)'
 
-/* APX9 — palier de RENDU de la liste (le pendant de RENDER_CAP=40 du kanban).
-   Une ligne de tableau coûte bien moins qu'une carte, et la Liste EST la vue
-   dense (APX5) : la faire cliquer tous les 40 leads irait contre sa raison
-   d'être. 200 monte tout jusqu'à 200 leads — la très grande majorité des
-   pipelines — et borne le pire cas. */
-const LIST_RENDER_CAP = 200
 const AUCUN = []
 
 export default function ListView({
@@ -63,7 +59,7 @@ export default function ListView({
   // page apprend en retour quelle colonne range le tableau.
   razTri = 0, onTriColonne,
   // Filtres de la page : avec le tri et le groupe, eux seuls remettent le plafond.
-  filtres,
+  filtres, totalLeads = null, onClearFilters,
   // La fiche est ouverte par-dessus la liste : le repère attend sa fermeture.
   ficheOuverte = false,
   // Toutes les pages sont arrivées : un lead absent n'est plus attendu.
@@ -74,37 +70,8 @@ export default function ListView({
   const canDelete = useIsAdmin() // règle existante : destroy = admin
   const moi = useSelector((s) => s.auth?.user?.username)
   const isMobile = useIsMobile(MOBILE_QUERY)
-  // LB18 — `.lv-wrap` est LE scrolleur deux axes (D1) : un listener de
-  // scroll PASSIF (jamais de re-rendu React — classList directe sur le DOM)
-  // bascule `.lv-scrolled-x` dès que le scroll horizontal démarre, pour
-  // l'ombre de bord de la colonne nom épinglée (.lv-sticky-name, index.css).
-  const wrapRef = useRef(null)
-  useEffect(() => {
-    const el = wrapRef.current
-    if (!el) return
-    const onScroll = () => {
-      el.classList.toggle('lv-scrolled-x', el.scrollLeft > 0)
-    }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    onScroll()
-    return () => el.removeEventListener('scroll', onScroll)
-  }, [])
-  // LB20 — hauteur RÉELLE du thead (mesurée, jamais devinée) : les rangées
-  // de groupe (« Par étape ») restent collées SOUS le thead sticky, pas
-  // dessus — `--lv-thead-h` posée sur .lv-wrap, consommée par .lv-group
-  // (index.css). ResizeObserver (pas juste un effet au montage) : le thead
-  // change de hauteur si le contenu de l'aide Score se déplie, etc.
-  const theadRef = useRef(null)
-  useEffect(() => {
-    const theadEl = theadRef.current
-    const wrapEl = wrapRef.current
-    if (!theadEl || !wrapEl || typeof ResizeObserver === 'undefined') return
-    const setH = () => wrapEl.style.setProperty('--lv-thead-h', `${theadEl.offsetHeight}px`)
-    setH()
-    const ro = new ResizeObserver(setH)
-    ro.observe(theadEl)
-    return () => ro.disconnect()
-  }, [])
+  // LB18/LB20 — `.lv-wrap` (le scrolleur) et le thead : useDefilementTableau.
+  const { wrapRef, theadRef } = useDefilementTableau()
   // LB20 — « Plat / Par étape » : lu UNE FOIS au montage (localStorage),
   // toute bascule est aussitôt persistée.
   const [listGroup, setListGroup] = useState(lireListGroup)
@@ -223,95 +190,13 @@ export default function ListView({
     () => (sections ? sections.flatMap((s) => s.leads) : sorted), [sections, sorted],
   )
 
-  /* APX9 — PLAFOND DE RENDU (même principe que le kanban, taille adaptée).
-     -------------------------------------------------------------------------
-     `fetchLeads` charge toutes les pages en mémoire et cette vue montait
-     CHAQUE ligne. Le plafond ne touche que le RENDU : « Charger plus » découpe
-     plus loin dans le tableau DÉJÀ chargé — zéro appel réseau, zéro dépendance.
-     Palier de 200 (contre 40 pour le kanban) : une ligne de tableau coûte bien
-     moins qu'une carte, et la Liste EST la vue dense — la faire cliquer tous
-     les 40 leads irait contre sa raison d'être. */
-  const [limiteRendu, setLimiteRendu] = useState(LIST_RENDER_CAP)
-  // Un retour commence au montage ou à la fermeture de la fiche, et ne sert qu'une fois.
-  const retourAttendu = useRef(true)
-  const finirRetour = () => {
-    retourAttendu.current = false
-    retirerStockage('session', LIST_RETOUR_KEY)
-  }
-  const chargerPlus = () => {
-    finirRetour()
-    setLimiteRendu((n) => n + LIST_RENDER_CAP)
-  }
-  // « Voir les N autres » : le palier suivant d'une seule section.
-  const [ajouts, setAjouts] = useState({})
-  const voirPlus = (cle) => {
-    finirRetour()
-    setAjouts((a) => ({ ...a, [cle]: (a[cle] ?? 0) + LIST_RENDER_CAP }))
-  }
-  // Un changement de tri/filtre/groupe repart du premier palier (sinon on
-  // garderait « 400 lignes montées » sur une liste qui n'en a plus que 12).
-  // Un lead modifié (nouveau tableau `leads`) garde les lignes déjà montées.
-  // Remise au 1er palier quand le tri/filtre/groupe change : reinitialisation
-  // ponctuelle d'un plafond d'affichage, jamais une cascade (la valeur posee
-  // est une constante, elle ne peut pas re-declencher l'effet).
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- remise du plafond d'affichage au 1er palier (constante, pas de cascade) (D-ENF22)
-  useEffect(() => { setLimiteRendu(LIST_RENDER_CAP); setAjouts({}) }, [sort, tri, listGroup, filtres])
+  const {
+    limiteRendu, palier, rendus, restants, montees, chargerPlus, voirPlus, repereId,
+  } = usePalierTableau({
+    sort, tri, listGroup, filtres, crees, sorted, ordonnes, sections,
+    ficheOuverte, listeComplete, wrapRef, theadRef,
+  })
   const exact = useContext(NombresExacts)
-  const rendus = useMemo(() => avecLesCrees(sorted, limiteRendu, crees), [sorted, limiteRendu, crees])
-  const restants = sorted.length - rendus.length
-  const montees = useMemo(
-    () => (sections ? monterSections(sections, limiteRendu, ajouts, crees) : null),
-    [sections, limiteRendu, ajouts, crees],
-  )
-
-  // Au retour (fiche fermée, ou liste remontée après une autre page), la ligne
-  // de départ est montée si le palier l'exclut et repérée ; la page ne défile
-  // que si elle ne se voit pas. Lead sorti de la liste, groupe replié, ou liste
-  // changée entre-temps (filtre, tri, groupe, « Charger plus ») : le retour est
-  // abandonné, il ne ferait que déplacer la page plus tard.
-  const [repereId, setRepereId] = useState(null)
-  // Un lead qu'on vient de créer est repéré de la même façon, où que le tri le range.
-  const creeVu = useRef(crees.at(-1))
-  useEffect(() => {
-    const id = crees.at(-1)
-    if (id === creeVu.current) return
-    creeVu.current = id
-    ecrireStockage('session', LIST_RETOUR_KEY, JSON.stringify(id))
-    retourAttendu.current = true
-  }, [crees])
-  const affichage = JSON.stringify([sort, tri, listGroup, filtres])
-  const affichageVu = useRef(affichage)
-  useEffect(() => {
-    if (affichageVu.current !== affichage) {
-      affichageVu.current = affichage
-      finirRetour()
-    }
-    if (ficheOuverte) retourAttendu.current = true
-    if (ficheOuverte || !retourAttendu.current) return
-    const id = lireSession(LIST_RETOUR_KEY)
-    const ligne = wrapRef.current?.querySelector(`tr.lv-row[data-lead-id="${id}"]`)
-    if (ligne) {
-      finirRetour()
-      if (!ligneVisible(ligne, wrapRef.current, theadRef.current)) ligne.scrollIntoView?.({ block: 'center' })
-      setRepereId(id)
-      return
-    }
-    const lead = sorted.find((l) => l.id === id)
-    if (!lead) {
-      if (id == null || listeComplete) finirRetour()
-      return
-    }
-    const groupe = listGroup === 'stage' ? ordonnes.filter((l) => l.stage === lead.stage) : ordonnes
-    const palier = Math.ceil((groupe.indexOf(lead) + 1) / LIST_RENDER_CAP) * LIST_RENDER_CAP
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- palier élargi une fois, au retour
-    if (palier > limiteRendu) setLimiteRendu(palier)
-    else finirRetour()
-  }, [ficheOuverte, sorted, ordonnes, affichage, listGroup, limiteRendu, listeComplete])
-  useEffect(() => {
-    if (repereId == null) return undefined
-    const t = setTimeout(() => setRepereId(null), REPERE_MS)
-    return () => clearTimeout(t)
-  }, [repereId])
 
   const emptyColSpan = (onToggleSelect ? 1 : 0) + visibleColumns.length
 
@@ -334,9 +219,13 @@ export default function ListView({
 
   // La sélection « tout » porte sur les lignes RENDUES : on ne coche jamais ce
   // qui n'est pas à l'écran, ni au-delà du palier ni dans un groupe replié.
+  // L5F-167 — le palier, pas les seules lignes de l'écran posées d'abord : les autres arrivent.
+  const duPalier = (fiches) => avecLesCrees(fiches, palier, crees)
+  const enVue = limiteRendu === palier ? (montees?.flatMap((s) => s.rendus) ?? rendus) : duPalier(ordonnes)
   const visibleIds = (groupedRows
-    ? groupedRows.filter((g) => !collapsedGroups.has(g.key)).flatMap((g) => g.leads)
-    : montees?.flatMap((s) => s.rendus) ?? rendus
+    ? groupedRows.filter((g) => !collapsedGroups.has(g.key))
+      .flatMap((g) => (limiteRendu === palier ? g.leads : duPalier(sorted.filter((l) => l.stage === g.key))))
+    : enVue
   ).map((l) => l.id)
   const allChecked = allVisibleSelected(selected, visibleIds)
 
@@ -453,13 +342,7 @@ export default function ListView({
               <td colSpan={emptyColSpan} className="lv-empty">
                 {/* VX147 — « 0 lead » unifié sur `EmptyState` (calqué sur
                     ChartsView) au lieu du texte brut précédent. */}
-                {exact ? (
-                  <EmptyState
-                    icon={List}
-                    title="Aucun lead"
-                    description="Aucun lead ne correspond à ces filtres."
-                  />
-                ) : <VideIncomplet />}
+                <EtatVideVueLeads totalLeads={totalLeads} onClearFilters={onClearFilters} icon={List} />
               </td>
             </tr>
           )}

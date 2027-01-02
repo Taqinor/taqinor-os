@@ -50,14 +50,14 @@ describe('RLC1 — Annuler une touche traitée', () => {
     servir([traitee({ traite_le: ilYA(25) })])
     render(<CadenceFrise leadId={1489} />)
     // La ligne existe (dépliée depuis l'historique), mais sans bouton.
-    await screen.findByRole('button', { name: /touche\(s\) passée\(s\)/ })
+    await screen.findByRole('button', { name: /(l’étape|étapes) passée/ })
     expect(screen.queryByTestId('frise-annuler')).toBeNull()
   })
 
   it('une annulation MOTEUR ne porte jamais « Annuler » (ce n\'est le geste de personne)', async () => {
     servir([traitee({ statut: 'annulee', note: 'joint', traite_le: ilYA(1) })])
     render(<CadenceFrise leadId={1489} />)
-    await screen.findByRole('button', { name: /touche\(s\) passée\(s\)/ })
+    await screen.findByRole('button', { name: /(l’étape|étapes) passée/ })
     expect(screen.queryByTestId('frise-annuler')).toBeNull()
   })
 

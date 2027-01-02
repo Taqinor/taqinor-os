@@ -5,17 +5,19 @@
 // onExport. Les règles du funnel sont appliquées SERVEUR — ici, on ne fait que
 // présenter les actions.
 import { useState, useSyncExternalStore } from 'react'
+import { Link } from 'react-router-dom'
 import { Download, X, MoreHorizontal } from 'lucide-react'
 import {
   PIPELINE_STAGES, STAGE_LABELS, PRIORITE_LABELS, COLD_STAGE,
 } from '../../../features/crm/stages'
-import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
+import { RAISONS_PROPOSEES } from '../../../features/crm/raisonsFroid'
 import useCanaux from '../../../features/crm/useCanaux'
 import {
   Button, Input,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from '../../../ui'
+import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { BulkDestructiveConfirm } from '../../../ui/BulkDestructiveConfirm'
 
@@ -39,6 +41,19 @@ function useNonAffiches(ids) {
       document.querySelectorAll('[data-lead-id]'), (noeud) => noeud.getAttribute('data-lead-id')))
     return [...ids].filter((id) => !affiches.has(String(id))).length
   })
+}
+
+function AideModeles({ lus }) {
+  const reglagesOuverts = useIsAdminOrResponsable()
+  if (!lus) return 'Les modèles de message ne sont pas encore lus. Si cela dure, rechargez la page.'
+  return (
+    <>
+      Aucun modèle de message pour l'instant. Ils se créent dans{' '}
+      {reglagesOuverts
+        ? <Link to="/parametres?onglet=leads">Paramètres › Leads</Link>
+        : 'Paramètres › Leads, par un responsable ou un administrateur'}.
+    </>
+  )
 }
 
 export default function BulkActionBar({
@@ -218,7 +233,7 @@ export default function BulkActionBar({
                 <SelectValue placeholder="Raison…" />
               </SelectTrigger>
               <SelectContent>
-                {RAISONS_FROID.map(([code, libelle]) => (
+                {RAISONS_PROPOSEES.map(([code, libelle]) => (
                   <SelectItem key={code} value={code}>{libelle}</SelectItem>
                 ))}
               </SelectContent>
@@ -340,7 +355,15 @@ export default function BulkActionBar({
         </div>
       )}
 
-      {panel === 'whatsapp' && (
+      {panel === 'whatsapp' && !messageTemplates?.length && (
+        <div className="bulk-panel">
+          <span className="bulk-hint" role="status">
+            <AideModeles lus={Boolean(messageTemplates)} />
+          </span>
+        </div>
+      )}
+
+      {panel === 'whatsapp' && messageTemplates?.length > 0 && (
         <div className="bulk-panel">
           <Select value={waTemplateId} onValueChange={setWaTemplateId}>
             <SelectTrigger className="bulk-field"><SelectValue placeholder="Modèle" /></SelectTrigger>

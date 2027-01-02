@@ -9,7 +9,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from core.entite_scoping import EntiteScopeMixin
 from core.viewsets import CompanyScopedModelViewSet
-from .params_requete import corps_objet, texte_verifie
+from .params_requete import corps_objet
 from .models import Lead
 from .serializers_lead import LeadSerializer
 from .exemple_prise_en_main import refuser_champs_figes
@@ -17,6 +17,7 @@ from .exemple_views import ExempleDuLead, _leads_avec_jointures
 from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _RepliIsAdminMixin
 from .archivage_views import LeadArchivageMixin
 from .chatter_views import LeadChatterMixin
+from . import fiche_ecritures
 from .fiche_ecritures import (
     effets_apres_modification, journaliser_modification, lire_heure_du_rappel,
     preparer_champs_ecrits, reporter_touche_du_patch)
@@ -28,7 +29,7 @@ from .clients_views import LeadClientsActionsMixin, _RechercheSansPii
 from .visites_views import LeadVisitesActionsMixin
 from .devis_views import LeadDevisActionsMixin
 from .cadence_views import LeadCadenceActionsMixin, _best_effort, _parse_rappel
-from . import activity, stages
+from . import stages
 from . import schema_docs as sd
 from authentication.permissions import (
     HasPermissionOrLegacy, IsAdminRole, IsResponsableOrAdmin,
@@ -103,8 +104,9 @@ def _droits_de_lecture(vue):
 
 
 def _droits_resume_associe(vue):
-    """AGR534 — la permission DÉCLARÉE sur l'@action (responsable ou admin)."""
-    return [IsResponsableOrAdmin()]
+    """AGR534 — les droits DÉCLARÉS sur l'@action : responsable ou admin ET
+    « Modifier » (``crm_modifier``) — le geste écrit une ligne d'historique."""
+    return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_modifier')()]
 
 
 def _droits_locataire(vue):
@@ -172,7 +174,9 @@ _DROITS_PAR_ACTION = {
 }
 
 
-@extend_schema_view(list=extend_schema(parameters=[sd.param('stage'), sd.param('source'), sd.P_ARCHIVED, sd.P_ENTITE]))
+@extend_schema_view(list=extend_schema(parameters=[
+    sd.param('stage'), sd.param('source'), sd.P_ARCHIVED, sd.P_ENTITE,
+    sd.P_OWNER_OU_SANS]))
 class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin,
                   LeadClientsActionsMixin, LeadVisitesActionsMixin,
                   LeadDevisActionsMixin, LeadArchivageMixin, LeadChatterMixin,
@@ -231,6 +235,12 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
             })
         return Response(serializer.data)
 
+    #: Lectures (annexes de la fiche, compteurs) qui ne lisent ni les devis ni les
+    #: annotations de la liste : elles ne les chargent pas.
+    LECTURES_SANS_DEVIS = frozenset({
+        'historique', 'jalons_devis', 'points_contact', 'duplicates',
+        'client_match', 'visites', 'references_proches', 'compteurs'})
+
     def get_queryset(self):
         # PEM21 — société puis portée, sauf quand SA fiche d'exemple est ouverte.
         qs = self.portee_des_leads(super().get_queryset)
@@ -252,6 +262,8 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
             elif archived != 'all':
                 qs = qs.filter(is_archived=False)
             qs = self._annoter_dernier_contact(qs, self.request.user.company)
+        elif self.action in self.LECTURES_SANS_DEVIS:
+            return qs.prefetch_related(None)
         from .cadence_selectors import annoter_prochaine_touche
         qs = self._annoter_nb_tentatives(annoter_prochaine_touche(qs))
         # CAD133 (correctif de budget) — le score d'une ligne lit désormais
@@ -365,7 +377,7 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         # alimente la puce de fraîcheur. Pattern archived_by. CRX25 : posé
         # AVANT l'écriture et inclus dans update_fields, au lieu d'un second
         # save() (une écriture de moins, et jamais un lead sauvé deux fois).
-        instance.updated_by = self.request.user
+        # L5F-067 : posé par ``enregistrer_geste``, la porte commune.
 
         # CRX25 — l'écriture est BORNÉE aux champs réellement touchés. Avant,
         # DRF faisait un ``instance.save()`` COMPLET : deux PATCH concurrents
@@ -398,7 +410,12 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
                     raise SortieSigneRefusee(exc.message) from exc
             with _save_borne_aux_champs(
                     instance, self._champs_ecrivables(ecrits)):
-                super().perform_update(serializer)
+                ecrire = super().perform_update
+                fiche_ecritures.enregistrer_geste(
+                    instance, self.request.user,
+                    [c for c in serializer.champs_a_marquer(vd)
+                     if c in fiche_ecritures.GESTES],
+                    ecrire=lambda: ecrire(serializer))
 
             new_lead = serializer.instance
             journaliser_modification(
@@ -417,84 +434,6 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         # SPL75 — les actions des mixins (cadence…) se gardent elles-mêmes ;
         # la chaîne finit sur _RepliIsAdminMixin ([IsAdminRole()]).
         return super().get_permissions()
-
-    @extend_schema(request=sd.corps('CrmResumeAssocieRequest', accord_client=serializers.ChoiceField(choices=[True]),
-                                    devis_id=serializers.IntegerField(),
-                                    langue=serializers.CharField(required=False)),
-                   responses=inline_serializer('CrmResumeAssocie', {
-                       'wa_url': serializers.CharField(),
-                       'phone': serializers.CharField(),
-                       'message': serializers.CharField(),
-                   }))
-    @action(detail=True, methods=['post'], url_path='resume-associe',
-            permission_classes=[IsResponsableOrAdmin])
-    def resume_associe(self, request, pk=None):
-        """AGR534 (contrat ``lead_resume_associe.json``, AGR504) — PRÉPARE le
-        lien WhatsApp vers l'ASSOCIÉ (contact secondaire) avec le résumé de la
-        proposition déjà envoyée. N'ENVOIE rien (décision D5) : le commercial
-        ouvre ``wa_url``. Corps ``{devis_id, accord_client: true, langue?}``.
-
-        Refus 403 sans ``client_pii_voir`` (le numéro est une PII) ; 400
-        nommant ``accord_client`` (accord non coché),
-        ``contact_secondaire_telephone`` (vide ou invalide) ou ``devis_id``
-        (absent) ; ``devis_id`` d'un autre lead : 404, jamais envoyé : 409
-        (ERR-ENF11-FUZZ-CRM). Effet : UNE ligne
-        d'historique ; aucun statut, aucune date d'envoi, aucune cadence
-        touchés (CAD144, règle #4 : le lien est la proposition existante)."""
-        from apps.ventes.selectors import devis_for_lead
-        from apps.ventes.utils.phone import normalize_phone_e164
-        from apps.ventes.utils.whatsapp import build_wa_url
-
-        from .models import LeadActivity
-        from .serializers_communs import pii_masquee_pour
-        from .cadence_messages import garde_contact_du_lead, message_resume_associe
-
-        if pii_masquee_pour(request.user):
-            return Response(
-                {'detail': "Vous n'avez pas la permission de voir les "
-                           'coordonnées du client.'},
-                status=status.HTTP_403_FORBIDDEN)
-        garde_contact_du_lead(lead := self.get_object())  # ACVI104 (D-ACVI-7) — opposé/perdu/archivé : 409
-        accord = corps_objet(request).get('accord_client')  # fuzz #1176 : [null, null] → 400
-        if not (accord is True or str(accord).strip().lower() == 'true'):
-            return Response(
-                {'accord_client': [
-                    "Cochez l'accord du client avant de partager le résumé "
-                    'avec son associé.']},
-                status=status.HTTP_400_BAD_REQUEST)
-        phone = (lead.contact_secondaire_telephone or '').strip()
-        if not phone or not normalize_phone_e164(phone):
-            return Response(
-                {'contact_secondaire_telephone': [
-                    'Aucun numéro valide pour le contact secondaire : '
-                    'renseignez-le sur la fiche.']},
-                status=status.HTTP_409_CONFLICT)  # donnée de la fiche : refus d'état
-        brut = str(request.data.get('devis_id') or '').strip()
-        devis = (devis_for_lead(lead, [int(brut)]) if brut.isdigit() else [])
-        if not devis or devis[0].statut == 'brouillon':
-            # ERR-ENF11-FUZZ-CRM — ``devis_id`` absent / non numérique : 400 ;
-            # devis inconnu de CE lead : 404 ; jamais envoyé (brouillon) : 409.
-            return Response(
-                {'devis_id': [
-                    "Ce devis n'a jamais été envoyé au client : rien à "
-                    'partager.']},
-                status=(status.HTTP_400_BAD_REQUEST if not brut.isdigit()
-                        else status.HTTP_409_CONFLICT if devis
-                        else status.HTTP_404_NOT_FOUND))
-        devis = devis[0]
-        langue = ((brut if isinstance(brut := request.data.get('langue'), str) else texte_verifie(request, 'langue'))
-                  or lead.langue_preferee or 'fr').strip()  # fuzz #1176 : non texte → 400 nommé
-        if langue not in ('fr', 'darija'):
-            langue = 'fr'
-        message = message_resume_associe(lead, devis, langue, user=request.user)  # AMSG12
-        nom = (lead.contact_secondaire_nom or '').strip() or 'l’associé'
-        activity.creer_activite(
-            company=lead.company, lead=lead, user=request.user,
-            kind=LeadActivity.Kind.NOTE,
-            body=f'Résumé transmis à {nom} — accord du client noté '
-                 f'(proposition {devis.reference}).')
-        return Response({'wa_url': build_wa_url(phone, message),
-                         'phone': phone, 'message': message})
 
     @extend_schema(request=None, responses=sd.OBJ)
     @action(detail=True, methods=['post'], url_path='synchroniser-client',

@@ -93,6 +93,7 @@ export function assertUndoable(kind) {
  * @param {Function} [o.rollbackOptimistic] remet l'écran d'aplomb si `apply` échoue.
  * @param {string}  [o.errorMessage]
  * @param {number}  [o.duration]   fenêtre « Annuler » (ms) — @coord NTUX27.
+ * @param {Function} [o.annoncer]  remplace le toast commun : reçoit `onUndo`.
  * @returns {Promise<boolean>} true si la mutation a été appliquée.
  */
 export async function mutateWithUndo({
@@ -105,6 +106,7 @@ export async function mutateWithUndo({
   rollbackOptimistic,
   errorMessage = "L'enregistrement a échoué — réessayez.",
   duration = UNDO_DURATION_MS,
+  annoncer = (onUndo) => toastWithUndo({ message, description, duration, onUndo }),
 }) {
   assertUndoable(kind)
   if (typeof apply !== 'function' || typeof revert !== 'function') {
@@ -133,17 +135,12 @@ export async function mutateWithUndo({
 
   // `onCommit` n'est JAMAIS fourni : c'est lui, et lui seul, qui rendait
   // `toastWithUndo` capable de perdre une écriture au démontage.
-  toastWithUndo({
-    message,
-    description,
-    duration,
-    onUndo: async () => {
-      try {
-        await revert()
-      } catch {
-        toastError("Annulation impossible — vérifiez votre connexion.")
-      }
-    },
+  annoncer(async () => {
+    try {
+      await revert()
+    } catch {
+      toastError("Annulation impossible — vérifiez votre connexion.")
+    }
   })
   return true
 }

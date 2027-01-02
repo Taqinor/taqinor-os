@@ -15,7 +15,7 @@ Ce que ces tests prouvent, de bout en bout par l'API :
 * une facture émise BLOQUE : 409 nommant la facture, rien d'écrit ;
 * ré-acceptation : plus de 409, le lead revient « Signé », UN seul chantier,
   actif ;
-* en masse (``set_stage`` → Froid) : le lead bloqué est sauté avec la raison,
+* en masse (``set_stage`` → Froid) : la fiche signée est écartée avec la raison,
   l'autre passe ;
 * multi-tenant : un autre tenant ne voit ni ne dés-accepte rien ;
 * un lead « Signé » SANS devis accepté sort exactement comme avant.
@@ -26,6 +26,7 @@ Run :
     docker compose exec django_core python manage.py test \
         apps.crm.tests_sortie_signe_desaccepte -v 2
 """
+from datetime import date
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -179,7 +180,7 @@ class TestSortieSigneUnitaire(SortieSigneBase):
         chantier = Installation.objects.get(devis=devis)
         Installation.objects.filter(pk=chantier.pk).update(
             statut=Installation.Statut.PLANIFIE)
-        r = self._patch_stage(lead, stages.COLD)
+        r = self._patch_stage(lead, stages.FOLLOW_UP)
         self.assertEqual(r.status_code, 409, r.data)
         self.assertIn(chantier.reference, r.data['detail'])
         devis.refresh_from_db()
@@ -295,47 +296,122 @@ class TestSortieSigneUnitaire(SortieSigneBase):
     def test_lead_signe_sans_devis_accepte_inchange(self):
         lead = Lead.objects.create(
             company=self.company, nom='Signé à la main', stage=stages.SIGNED)
-        r = self._patch_stage(lead, stages.COLD)
+        r = self._patch_stage(lead, stages.FOLLOW_UP)
         self.assertEqual(r.status_code, 200, r.data)
+        lead.refresh_from_db()
+        self.assertEqual(lead.stage, stages.FOLLOW_UP)
+
+
+class TestSigneVersFroidRefuse(SortieSigneBase):
+    """Demande 1 du suivi — depuis la fiche, Signé → Froid est refusé : le devis
+    reste accepté, le chantier debout, l'étape inchangée."""
+
+    def test_la_fiche_refuse_sans_rien_ecrire(self):
+        from apps.crm.fiche_funnel import REFUS_FROID_FICHE_SIGNEE
+
+        lead, devis = self._lead_et_devis()
+        self._accepter(devis)
+        r = self._patch_stage(lead, stages.COLD)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['stage'], [REFUS_FROID_FICHE_SIGNEE])
+        lead.refresh_from_db()
+        devis.refresh_from_db()
+        self.assertEqual((lead.stage, lead.parc_raison, devis.statut),
+                         (stages.SIGNED, None, Devis.Statut.ACCEPTE))
+        self.assertFalse(Installation.objects.get(devis=devis).annule)
+
+    def test_le_chemin_en_deux_temps_reste_ouvert(self):
+        lead, devis = self._lead_et_devis()
+        self._accepter(devis)
+        for cible in (stages.FOLLOW_UP, stages.COLD):
+            r = self._patch_stage(lead, cible)
+            self.assertEqual(r.status_code, 200, r.data)
         lead.refresh_from_db()
         self.assertEqual(lead.stage, stages.COLD)
 
 
 class TestSortieSigneMasse(SortieSigneBase):
-    def test_set_stage_masse_saute_le_lead_bloque(self):
-        lead_ok, devis_ok = self._lead_et_devis()
-        lead_ko, devis_ko = self._lead_et_devis()
-        self._accepter(devis_ok)
-        self._accepter(devis_ko)
-        Facture.objects.create(
-            company=self.company, reference=f'FAC-{MONTH}-8802',
-            devis=devis_ko, client=self.client_obj,
-            statut=Facture.Statut.EMISE, type_facture='acompte',
-            montant_ht=Decimal('1000'), montant_tva=Decimal('200'),
-            montant_ttc=Decimal('1200'), created_by=self.user)
-        # CADV22/CADV73 — le Froid en lot exige sa raison et une touche tracée.
-        for lead in (lead_ok, lead_ko):
+    def _documents(self):
+        r = self.api.get(
+            f'/api/django/crm/clients/{self.client_obj.id}/documents/')
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()
+
+    def test_set_stage_masse_ecarte_les_fiches_signees(self):
+        """02/01/2027 — le lot refuse Signé → Froid comme la fiche : les signées
+        sont écartées, le résumé dit combien et pourquoi, les autres passent."""
+        from apps.crm.fiche_funnel import REFUS_FROID_FICHE_SIGNEE
+
+        signes = [self._lead_et_devis() for _ in range(2)]
+        for _lead, devis in signes:
+            self._accepter(devis)
+        libre = Lead.objects.create(
+            company=self.company, nom='Libre', stage=stages.CONTACTED)
+        for lead in (libre, *(lead for lead, _devis in signes)):
             LeadActivity.objects.create(
                 company=self.company, lead=lead, user=self.user,
                 kind=LeadActivity.Kind.APPEL, body='Appel.')
         r = self.api.post('/api/django/crm/leads/bulk/', {
-            'action': 'set_stage', 'ids': [lead_ok.id, lead_ko.id],
+            'action': 'set_stage',
+            'ids': [libre.id, *(lead.id for lead, _devis in signes)],
             'stage': stages.COLD, 'parc_raison': 'budget'}, format='json')
+        self.assertEqual((r.status_code, r.data['updated']), (200, 1), r.data)
+        self.assertEqual(
+            {(s['id'], s['reason'], s['champ']) for s in r.data['skipped']},
+            {(lead.id, REFUS_FROID_FICHE_SIGNEE, 'stage')
+             for lead, _devis in signes})
+        self.assertEqual(r.data['erreurs'], {'stage': [
+            '2 fiches signées sont écartées : elles ne passent pas au Froid. '
+            "Revenez d'abord sur la signature en choisissant une autre étape.",
+        ]})
+        libre.refresh_from_db()
+        self.assertEqual(libre.stage, stages.COLD)
+        for lead, devis in signes:
+            lead.refresh_from_db()
+            devis.refresh_from_db()
+            self.assertEqual(
+                (lead.stage, lead.parc_raison, devis.statut),
+                (stages.SIGNED, None, Devis.Statut.ACCEPTE))
+            self.assertFalse(Installation.objects.get(devis=devis).annule)
+        # Le nom écarté est un nom : jamais « Lead 1 [SIGNED] ».
+        self.assertEqual({s['nom'] for s in r.data['skipped']},
+                         {lead.nom for lead, _devis in signes})
+        # La fiche client dit la même chose : vendu, chantier en place.
+        documents = self._documents()
+        self.assertEqual(
+            {d['statut'] for d in documents['devis']}, {'Accepté'})
+        self.assertNotIn(
+            'Annulé', {c['statut'] for c in documents['chantiers']})
+
+    def test_la_fiche_client_suit_la_sortie_de_signe(self):
+        lead, devis = self._lead_et_devis()
+        self._accepter(devis)
+        lead.refresh_from_db()
+        r = self._patch_stage(lead, stages.FOLLOW_UP)
         self.assertEqual(r.status_code, 200, r.data)
-        self.assertEqual(r.data['updated'], 1)
-        sautes = {s['id']: s['reason'] for s in r.data['skipped']}
-        self.assertIn(lead_ko.id, sautes)
-        self.assertIn('FAC-', sautes[lead_ko.id])
-        lead_ok.refresh_from_db()
-        lead_ko.refresh_from_db()
-        devis_ok.refresh_from_db()
-        devis_ko.refresh_from_db()
-        self.assertEqual(lead_ok.stage, stages.COLD)
-        self.assertEqual(devis_ok.statut, Devis.Statut.ENVOYE)
-        self.assertTrue(Installation.objects.get(devis=devis_ok).annule)
-        self.assertEqual(lead_ko.stage, stages.SIGNED)
-        self.assertEqual(devis_ko.statut, Devis.Statut.ACCEPTE)
-        self.assertFalse(Installation.objects.get(devis=devis_ko).annule)
+        documents = self._documents()
+        self.assertEqual([d['statut'] for d in documents['devis']], ['Envoyé'])
+        self.assertEqual(
+            [c['statut'] for c in documents['chantiers']], ['Annulé'])
+
+    def test_le_moteur_ne_range_pas_une_fiche_signee(self):
+        """La porte unique du parcage refuse aussi ; une attente datée, qui ne
+        change pas l'étape, reste possible."""
+        from apps.crm.fiche_funnel import (
+            ParcRefuse, avancer_stage_lead_vers, parquer_lead)
+
+        lead, devis = self._lead_et_devis()
+        self._accepter(devis)
+        lead.refresh_from_db()
+        with self.assertRaises(ParcRefuse):
+            parquer_lead(lead, 'doublon', None, self.user)
+        self.assertFalse(avancer_stage_lead_vers(lead, self.user, stages.COLD))
+        lead.refresh_from_db()
+        self.assertEqual((lead.stage, lead.parc_raison), (stages.SIGNED, None))
+        parquer_lead(lead, 'plus_tard_date', date(2027, 3, 1), self.user,
+                     exiger_touche=False)
+        lead.refresh_from_db()
+        self.assertEqual((lead.stage, lead.parc_etat), (stages.SIGNED, 'standby'))
 
     def test_archive_masse_saute_le_signe_bloque(self):
         """ASUP48 — l'archivage en masse saute le signé à suite réelle avec
@@ -365,65 +441,30 @@ class TestSortieSigneMasse(SortieSigneBase):
 
 
 class TestSortieSigneApiPublique(SortieSigneBase):
-    def test_api_publique_desaccepte_ou_409(self):
-        """APUB11 — l'API publique qui sort un lead de « Signé » dés-accepte
-        son devis (règle du 08/10, comme l'écran) ; une facture émise rend
-        409 nommant la facture, rien d'écrit — service, PATCH public et
-        import upsert."""
+    def test_api_publique_refuse_signe_vers_froid(self):
+        """02/01/2027 — l'API publique refuse Signé → Froid (409), rien n'est
+        écrit : service, PATCH public et import upsert."""
         from core.conflit_etat import ConflitEtat
 
         from apps.crm.fiche_api_publique import update_lead_from_public_api
+        from apps.crm.fiche_funnel import REFUS_FROID_FICHE_SIGNEE
         from apps.publicapi import bulk
         from apps.publicapi.models import ApiKey
         from apps.publicapi.portees import SCOPE_WRITE_LEADS
 
         froid = {'stage': stages.COLD, 'parc_raison': 'doublon'}
-
-        def bloque(lead, devis, n):
-            Facture.objects.create(
-                company=self.company, reference=f'FAC-{MONTH}-88{n}',
-                devis=devis, client=self.client_obj,
-                statut=Facture.Statut.EMISE, type_facture='acompte',
-                montant_ht=Decimal('1000'), montant_tva=Decimal('200'),
-                montant_ttc=Decimal('1200'), created_by=self.user)
-            return f'FAC-{MONTH}-88{n}'
-
-        def inchange(lead, devis):
-            lead.refresh_from_db()
-            devis.refresh_from_db()
-            self.assertEqual(lead.stage, stages.SIGNED)
-            self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)
-
-        # 1. Service : sans suite → devis « envoyé », événement émis.
         lead, devis = self._lead_et_devis()
         self._accepter(devis)
-        recus = []
-        devis_acceptation_annulee.connect(
-            lambda sender, devis, **kw: recus.append(devis.pk),
-            dispatch_uid='t_apub11', weak=False)
-        try:
-            update_lead_from_public_api(
-                company=self.company, lead_id=lead.pk, fields=froid)
-        finally:
-            devis_acceptation_annulee.disconnect(dispatch_uid='t_apub11')
         lead.refresh_from_db()
-        devis.refresh_from_db()
-        self.assertEqual(lead.stage, stages.COLD)
-        self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
-        self.assertEqual(recus, [devis.pk])
+        lead.email = 'signe@example.com'  # save() recalcule ``email_normalise``
+        lead.save()
 
-        # 2. Service : facture émise → 409 nommant la facture, rien d'écrit.
-        lead, devis = self._lead_et_devis()
-        self._accepter(devis)
-        ref = bloque(lead, devis, 11)
         with self.assertRaises(ConflitEtat) as ctx:
             update_lead_from_public_api(
                 company=self.company, lead_id=lead.pk, fields=froid)
-        self.assertIn(ref, str(ctx.exception.detail['detail']))
-        inchange(lead, devis)
+        self.assertIn(REFUS_FROID_FICHE_SIGNEE, str(ctx.exception.detail['detail']))
 
-        # 3. PATCH public : même 409 ; l'enveloppe publique (Stripe-like,
-        #    ``publicapi.errors``) porte le message dans ``error.message``.
+        # L'enveloppe publique (``publicapi.errors``) porte le message.
         _, brute = ApiKey.issue(
             company=self.company, label='apub11', scopes=[SCOPE_WRITE_LEADS])
         api = APIClient()
@@ -431,29 +472,15 @@ class TestSortieSigneApiPublique(SortieSigneBase):
         r = api.patch(f'/api/public/v1/leads-write/{lead.pk}/', froid,
                       format='json')
         self.assertEqual(r.status_code, 409, r.data)
-        self.assertIn(ref, r.data['error']['message'])
-        inchange(lead, devis)
+        self.assertIn(REFUS_FROID_FICHE_SIGNEE, r.data['error']['message'])
 
-        # 4. Import upsert : la ligne bloquée est en erreur au même message,
-        #    la suivante passe.
-        lead_ok, devis_ok = self._lead_et_devis()
-        for un_lead, email in ((lead, 'bloque@example.com'),
-                               (lead_ok, 'libre@example.com')):
-            un_lead.refresh_from_db()
-            un_lead.email = email  # save() recalcule ``email_normalise`` (dédup)
-            un_lead.save()
-        self._accepter(devis_ok)
-        with self.assertRaises(ConflitEtat) as ctx:
+        with self.assertRaises(ConflitEtat):
             bulk._process_lead_row(self.company, 'upsert', 'email',
-                                   {'email': 'bloque@example.com', **froid})
-        self.assertIn(ref, str(ctx.exception))
-        inchange(lead, devis)
-        bulk._process_lead_row(self.company, 'upsert', 'email',
-                               {'email': 'libre@example.com', **froid})
-        lead_ok.refresh_from_db()
-        devis_ok.refresh_from_db()
-        self.assertEqual(lead_ok.stage, stages.COLD)
-        self.assertEqual(devis_ok.statut, Devis.Statut.ENVOYE)
+                                   {'email': 'signe@example.com', **froid})
+        lead.refresh_from_db()
+        devis.refresh_from_db()
+        self.assertEqual((lead.stage, devis.statut),
+                         (stages.SIGNED, Devis.Statut.ACCEPTE))
 
 
 class TestSortieSigneMultiTenant(SortieSigneBase):

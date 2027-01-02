@@ -9,8 +9,9 @@ test('E9: log an activity and see it in the cockpit', async ({ page }) => {
   await openLead(page, name)
   const modal = page.locator('[role="dialog"]').filter({ has: page.locator('.modal-title') })
 
-  // LW13/LW19 — les activités vivent dans un onglet du rail contexte (blueprint D3).
-  await modal.getByRole('tab', { name: /Activités/ }).click()
+  // Les activités vivent dans le groupe « Origine et suivi » de la fiche (plus d'onglet) : on l'ouvre s'il est fermé.
+  const groupe = modal.getByRole('button', { name: /Origine et suivi/ })
+  if ((await groupe.getAttribute('aria-expanded')) !== 'true') await groupe.click()
   await modal.getByRole('button', { name: /Planifier une activité/ }).click()
   const summary = uniq('Appel')
   const actForm = modal.locator('.act-form')

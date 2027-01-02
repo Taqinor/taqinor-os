@@ -8,7 +8,7 @@
 import { test, expect } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
-import { lireJson, connexionApi, assurerSessionPage, telephoneMobileUnique } from '../helpers.js'
+import { lireJson, connexionApi, assurerSessionPage, telephoneMobileUnique, ouvrirGroupeFiche } from '../helpers.js'
 
 const etape = groupe('ADRG', ['ADRG125', 'ADRG129', 'ADRG130', 'ADRG131', 'ADRG132', 'ADRG133', 'ADRG134',
   'ADRG135', 'ADRG136', 'ADRG137'])
@@ -651,12 +651,14 @@ sortie(dict(lead=l.pk, dup=d.pk, client=cl.pk, type=l.type_installation or ''))`
         expect((await doublons).status(), `${passe}${nomRole} : doublons lus`).toBe(200)
         const rail = s.p.getByTestId('lw-identity-rail')
         await expect(rail, `${passe}${nomRole} : rail d'identité`).toBeVisible(V)
+        await ouvrirGroupeFiche(s.p, 'contact')
+        await ouvrirGroupeFiche(s.p, 'origine')
         await calme(s.p)
         const gestes = [
           ['Examiner (doublon)', bouton(rail, 'Examiner')],
           ['Mettre à jour la fiche client', bouton(rail.getByTestId('lw-client-lie'), 'Mettre à jour la fiche client')],
           ['Passer en <segment>', bouton(rail.getByTestId('lw-segment-suggere'), /^Passer en /)],
-          ['Relance le', rail.locator('.lw-rail-field').filter({ hasText: 'Relance le' }).getByRole('button').first()],
+          ['Relance le', s.p.locator('#lf-relance-date')],
         ]
         for (const [quoi, g] of gestes) {
           await expect(g, `${passe}${nomRole} : « ${quoi} » rendu`).toBeVisible(V)

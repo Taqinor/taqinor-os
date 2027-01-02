@@ -117,6 +117,17 @@ def param_entier_borne(nom, mini, maxi, description):
         OpenApiParameter.QUERY, required=False, description=description)
 
 
+#: ``owner`` de la liste des leads et de ses compteurs
+#: (``params_requete.filtre_responsable_param``).
+P_OWNER_OU_SANS = OpenApiParameter(
+    'owner',
+    {'anyOf': [{'type': 'integer', 'minimum': 1, 'maximum': 2**63 - 1},
+               {'type': 'string', 'enum': ['', '__sans__']}]},
+    OpenApiParameter.QUERY, required=False,
+    description='Identifiant du responsable, ou « __sans__ » (leads sans '
+                'responsable).')
+
+
 def param_texte_motif(nom, motif, maxi, description):
     """Paramètre texte à forme imposée (vide = absent) : hors du ``motif`` ou
     plus long que ``maxi``, le serveur répond 400 nommant le paramètre."""
@@ -149,6 +160,12 @@ def param_enum_ou_vide(nom, valeurs, description=None):
 
 
 P_LANGUE = param('langue', description='Langue du message (fr, darija…).')
+#: ``lead_ids`` de l'aperçu ``leads/deleguer/`` : 1 à 200 identifiants séparés
+#: par des virgules. Une liste VIDE (``?lead_ids=``) répond 400, comme au POST.
+P_LEAD_IDS = param_texte_motif(
+    'lead_ids', r'^[0-9]{1,18}(,[0-9]{1,18}){0,199}$', 3799,
+    'Aperçu GET de ces fiches seulement : « 12,15 » (1 à 200 fiches) ; '
+    'absent : tous ses dossiers.')
 
 
 def parametres_message(cles, langues):

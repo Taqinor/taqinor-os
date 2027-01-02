@@ -572,7 +572,7 @@ class LeadVisitesActionsMixin:
                 from core.conflit_etat import ConflitEtat
                 refus = ConflitEtat if brut.isdigit() else DRFValidationError
                 raise refus({'erreurs': {'etape': (
-                    '« Touche » : aucune touche à faire de ce lead ne porte '
+                    '« Étape » : aucune étape à faire de ce lead ne porte '
                     f'l’identifiant « {brut} ».')}})
         journaliser_message_visite_ouvert(
             lead, request.user, cle=cle, langue=langue, etape=etape)

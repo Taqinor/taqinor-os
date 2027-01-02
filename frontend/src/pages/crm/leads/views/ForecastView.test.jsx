@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { createElement, useState } from 'react'
 import ForecastView, { RENDER_CAP } from './ForecastView'
-import { NombresExacts } from '../nombresExacts'
+import CarteView from './CarteView'
+import EtatVideVueLeads from './EtatVideVueLeads'
+import { NombresExacts, RechercheEnCours } from '../nombresExacts'
 import {
   filterLeads, formatMAD, COLD_STAGE, NEW_STAGE, QUOTE_SENT_STAGE, SIGNED_STAGE,
 } from '../../../../features/crm/stages'
@@ -59,7 +61,7 @@ const leads = [
   {
     id: 1, nom: 'Ouvert daté', stage: QUOTE_SENT_STAGE, perdu: false,
     date_cloture_prevue: thisMonthDate,
-    devis: [{ total_ttc: '100000' }],
+    devis: [{ total_ttc: '100000', retenu: true }],
   },
   {
     id: 2, nom: 'Ouvert sans date', stage: NEW_STAGE, perdu: false,
@@ -69,12 +71,12 @@ const leads = [
   {
     id: 3, nom: 'Perdu', stage: COLD_STAGE, perdu: true,
     date_cloture_prevue: thisMonthDate,
-    devis: [{ total_ttc: '50000' }],
+    devis: [{ total_ttc: '50000', retenu: true }],
   },
   {
     id: 4, nom: 'Déjà signé', stage: SIGNED_STAGE, perdu: false,
     date_cloture_prevue: thisMonthDate,
-    devis: [{ total_ttc: '80000' }],
+    devis: [{ total_ttc: '80000', retenu: true }],
   },
 ]
 
@@ -180,12 +182,12 @@ describe('ForecastView (XSAL15)', () => {
 describe('ForecastView — voir les perdus', () => {
   const fiche = (id, nom, over = {}) => ({
     id, nom, stage: QUOTE_SENT_STAGE, date_cloture_prevue: thisMonthDate,
-    devis: [{ total_ttc: '10000' }], ...over,
+    devis: [{ total_ttc: '10000', retenu: true }], ...over,
   })
   const portefeuille = [
     fiche(31, 'Actif'),
-    fiche(32, 'Parti', { perdu: true, devis: [{ total_ttc: '50000' }] }),
-    fiche(33, 'Muet', { ne_plus_contacter: true, devis: [{ total_ttc: '7000' }] }),
+    fiche(32, 'Parti', { perdu: true, devis: [{ total_ttc: '50000', retenu: true }] }),
+    fiche(33, 'Muet', { ne_plus_contacter: true, devis: [{ total_ttc: '7000', retenu: true }] }),
     fiche(34, 'Parti sans date', { perdu: true, date_cloture_prevue: null }),
   ]
   const vue = (perdus) => render(
@@ -281,8 +283,8 @@ async function aLaSouris(nom, de, vers) {
 
 describe('ForecastView — colonnes de mois', () => {
   const fiches = [
-    { id: 51, nom: 'Alpha', stage: QUOTE_SENT_STAGE, date_cloture_prevue: thisMonthDate, devis: [{ total_ttc: '100000' }] },
-    { id: 52, nom: 'Bravo', stage: QUOTE_SENT_STAGE, date_cloture_prevue: `${moisDans(1).cle}-20`, devis: [{ total_ttc: '30000' }] },
+    { id: 51, nom: 'Alpha', stage: QUOTE_SENT_STAGE, date_cloture_prevue: thisMonthDate, devis: [{ total_ttc: '100000', retenu: true }] },
+    { id: 52, nom: 'Bravo', stage: QUOTE_SENT_STAGE, date_cloture_prevue: `${moisDans(1).cle}-20`, devis: [{ total_ttc: '30000', retenu: true }] },
     { id: 53, nom: 'Charlie', stage: NEW_STAGE, date_cloture_prevue: null, devis: [] },
   ]
 
@@ -478,7 +480,7 @@ const partielle = (ui) => <NombresExacts.Provider value={false}>{ui}</NombresExa
 
 describe('ForecastView — liste lue en partie', () => {
   it('ni compte ni total de colonne, « Charger plus » sans nombre', () => {
-    render(partielle(<ForecastView leads={lot(RENDER_CAP + 3).map((l) => ({ ...l, devis: [{ total_ttc: '1000' }] }))} />))
+    render(partielle(<ForecastView leads={lot(RENDER_CAP + 3).map((l) => ({ ...l, devis: [{ total_ttc: '1000', retenu: true }] }))} />))
     expect(screen.getByText(PARTIE)).toBeInTheDocument()
     expect(document.querySelectorAll('.kb-col-count, .kb-col-money, .kb-col-forecast')).toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Charger plus' })).toBeInTheDocument()
@@ -489,5 +491,44 @@ describe('ForecastView — liste lue en partie', () => {
     render(partielle(<ForecastView leads={[]} />))
     expect(screen.getByText('Rien parmi les leads déjà lus')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/Aucun lead|créez votre premier/i)
+  })
+
+  it('L5F-127 : un mois sans carte ne propose pas d\'y déposer un lead avant la fin de la lecture', () => {
+    const { rerender } = render(partielle(<ForecastView leads={lot(1)} />))
+    expect(document.body.textContent).not.toContain('Déposer un lead ici')
+    expect(screen.getAllByText('Lecture en cours…').length).toBeGreaterThan(0)
+    rerender(<ForecastView leads={lot(1)} />)
+    expect(screen.getAllByText('Déposer un lead ici').length).toBeGreaterThan(0)
+  })
+})
+
+// L5F-128 — « Aucun lead ne correspond » n'est écrit que si c'est vrai : toutes les vues passent par ce seul état vide.
+const SANS_RESULTAT = 'Aucun lead ne correspond à ces filtres.'
+
+describe('EtatVideVueLeads (L5F-128)', () => {
+  it.each([
+    ['état vide seul', EtatVideVueLeads], ['carte', CarteView], ['prévision', ForecastView],
+  ])('%s, société sans aucun lead : « Aucun lead encore », pas « ne correspond »', (_nom, Vue) => {
+    render(createElement(Vue, { leads: [], totalLeads: 0, onClearFilters: () => {} }))
+    expect(screen.getByText('Aucun lead encore')).toBeInTheDocument()
+    expect(screen.queryByText(SANS_RESULTAT)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Effacer les filtres' })).toBeNull()
+  })
+
+  it.each([['carte', CarteView], ['prévision', ForecastView]])(
+    '%s filtrée à zéro : la phrase et « Effacer les filtres »', (_nom, Vue) => {
+      render(createElement(Vue, { leads: [], totalLeads: 5, onClearFilters: () => {} }))
+      expect(screen.getByText(SANS_RESULTAT)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Effacer les filtres' })).toBeInTheDocument()
+    })
+
+  it('une recherche pendant la lecture : « Recherche… », jamais « aucun »', () => {
+    render(
+      <NombresExacts.Provider value={false}>
+        <RechercheEnCours.Provider value><EtatVideVueLeads totalLeads={0} /></RechercheEnCours.Provider>
+      </NombresExacts.Provider>,
+    )
+    expect(screen.getByText('Recherche…')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/aucun/i)
   })
 })

@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { RACINE } from './_enregistrement.js'
 import { groupe } from './_oracles.js'
 import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
-import { lireJson, telephoneMobileUnique, assurerSessionPage, uiLoginJusquAuxApps } from '../helpers.js'
+import { lireJson, telephoneMobileUnique, assurerSessionPage, uiLoginJusquAuxApps, ouvrirGroupeFiche } from '../helpers.js'
 
 const etape = groupe('AMSG', ['AMSG4', 'AMSG5', 'AMSG11', 'AMSG12', 'AMSG15', 'AMSG29'])
 fermerDjangoApresTout()
@@ -125,7 +125,7 @@ sortie(1)`)
 /** Fiche du lead → section « Visite technique » → « Autre rendez-vous (RDV général) » ouvert. */
 async function ouvrirRdv(p, leadId) {
   await p.goto(`/crm/leads/${leadId}`)
-  await p.locator('nav[aria-label="Sections du lead"]').getByRole('button', { name: 'Visite technique' }).click({ timeout: 60_000 })
+  await ouvrirGroupeFiche(p, 'visite')
   const resume = p.getByText('Autre rendez-vous (RDV général)')
   await resume.click()
   await expect(p.getByText('Visites planifiées').first(), 'liste des rendez-vous à venir').toBeVisible({ timeout: 30_000 })
@@ -374,7 +374,7 @@ etape('PF8.2.resume_associe_ecran', ['AMSG12'], async ({ page, suivi, testInfo }
       const partager = async (quand) => {
         await p.evaluate(() => { window.__waOuvert = '' })
         await p.goto(`/crm/leads/${lead.id}`)
-        await p.locator('nav[aria-label="Sections du lead"]').getByRole('button', { name: 'Suivi commercial' }).click({ timeout: 60_000 })
+        await ouvrirGroupeFiche(p, 'origine')
         const bloc = p.getByTestId('resume-associe')
         await expect(bloc, `${quand} : bloc « résumé à un associé »`).toBeVisible({ timeout: 30_000 })
         await bloc.getByLabel('Le client a demandé ou accepté ce partage').check()

@@ -17,9 +17,9 @@
 
 .clp-title {
   margin: 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--foreground, #0b1f3a);
+  font-size: var(--t-14, 14px);
+  font-weight: var(--graisse-forte, 600);
+  color: var(--foreground);
 }
 
 .clp-outcomes {
@@ -31,21 +31,21 @@
 .clp-outcome-btn {
   padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid var(--border, #e2e8f0);
-  background: var(--card, #fff);
-  color: var(--foreground, #0b1f3a);
-  font-size: 0.76rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: var(--t-12, 12px);
   cursor: pointer;
 }
 
 .clp-outcome-btn-active {
-  background: var(--primary, #e8b54a);
-  border-color: var(--primary, #e8b54a);
-  color: var(--primary-foreground, #1a1505);
-  font-weight: 600;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: var(--graisse-forte, 600);
 }
 
-.clp-note { font-size: 0.8rem; }
+.clp-note { font-size: var(--t-13, 13px); }
 
 .clp-next-action {
   display: flex;
@@ -54,8 +54,8 @@
 }
 
 .clp-next-action-label {
-  font-size: 0.76rem;
-  color: var(--muted-foreground, #5a6488);
+  font-size: var(--t-12, 12px);
+  color: var(--muted-foreground);
 }
 
 .clp-next-action-btns {
@@ -67,18 +67,18 @@
 .clp-next-btn {
   padding: 2px 8px;
   border-radius: 6px;
-  border: 1px solid var(--border, #e2e8f0);
-  background: var(--muted, #eef1f8);
-  color: var(--foreground, #0b1f3a);
-  font-size: 0.74rem;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: var(--t-12, 12px);
   cursor: pointer;
 }
 
 .clp-next-btn-active {
-  background: var(--color-info, #2342b5);
-  border-color: var(--color-info, #2342b5);
-  color: #fff;
-  font-weight: 600;
+  background: var(--color-info);
+  border-color: var(--color-info);
+  color: var(--color-info-foreground);
+  font-weight: var(--graisse-forte, 600);
 }
 
 .clp-actions {

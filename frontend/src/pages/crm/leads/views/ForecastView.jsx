@@ -14,6 +14,7 @@ import {
 import {
   buildKanbanAnnouncements, leadKeyboardOptions, leadScreenReaderInstructions, toucheCarteLead,
 } from '../../../../features/kanban/kanbanA11y'
+import { dateDuJourMaroc } from '../../../../lib/dateLocale'
 import { usePanScroll } from '../../../../features/kanban/usePanScroll'
 import { useOptimisticSave } from '../../../../hooks/useOptimisticSave'
 import { EmptyState } from '../../../../ui'
@@ -21,7 +22,8 @@ import { useProbabilitesEtape, ponderer } from '../useProbabilitesEtape'
 import LeadCard from './LeadCard'
 import BoutonChargerPlus from './BoutonChargerPlus'
 import { NombresExacts } from '../nombresExacts'
-import AvisListeIncomplete, { VideIncomplet } from './AvisListeIncomplete'
+import AvisListeIncomplete from './AvisListeIncomplete'
+import EtatVideVueLeads from './EtatVideVueLeads'
 
 const MONTH_LABELS = [
   'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -80,7 +82,7 @@ function totauxColonne(leads, probas) {
 // Les N prochains mois (clé triable) à partir d'aujourd'hui, pour que les
 // colonnes proches existent même sans lead dedans (repère visuel constant).
 function upcomingMonthKeys(n = 6) {
-  const now = new Date()
+  const now = dateDuJourMaroc()
   const out = []
   for (let i = 0; i < n; i += 1) {
     const d = new Date(now.getFullYear(), now.getMonth() + i, 1)
@@ -123,7 +125,7 @@ function groupByMonth(leads, probas) {
 // LB5). Avant ce fix, ForecastView ne passait déjà rien (ni `onChanged` ni
 // mutation) — corriger ici évite d'introduire une régression sur cette vue.
 //
-// LB28 — équivalent clavier du glisser (parité KanbanView/StageMover) : un
+// LB28 — équivalent clavier du glisser : un
 // <select> mois par carte, MÊME hook `useOptimisticSave` (affordance
 // « Enregistrement… »/« Enregistré », rollback auto en cas d'échec réseau).
 // « Non daté » reste une cible interdite (même règle que le glisser :
@@ -177,7 +179,7 @@ function MonthMover({ lead, monthOptions, onCommitDate, busy }) {
 
 // LB28 — listeners de drag isolés sur une poignée (la carte), plus sur TOUTE
 // la ligne : le sélecteur de mois (MonthMover) vit HORS du conteneur
-// `{...listeners}`, même isolation que StageMover/KanbanView — sinon un clic
+// `{...listeners}`, isolé comme dans KanbanView — sinon un clic
 // clavier/souris sur le select démarrerait un drag au lieu d'ouvrir la liste.
 // LB35 — memo() (blueprint I4, parité KanbanView/LB6) : sans lui, CHAQUE
 // rendu de ForecastView ré-exécutait `useDraggable` et recréait la
@@ -257,7 +259,8 @@ function MonthColumn({ col, children }) {
           col.key === UNDATED_KEY ? (
             <div className="kb-col-empty">{exact ? 'Aucun lead' : 'Rien parmi les leads lus'}</div>
           ) : (
-            <div className="fv-col-drop-hint">Déposer un lead ici</div>
+            // L5F-127 — un mois sans carte n'est pas vide tant que la liste arrive.
+            <div className="fv-col-drop-hint">{exact ? 'Déposer un lead ici' : 'Lecture en cours…'}</div>
           )
         ) : (
           children
@@ -269,7 +272,7 @@ function MonthColumn({ col, children }) {
 
 export default function ForecastView({
   leads, onOpenLead, onAutoQuote, busyLeadId, users, onReassign,
-  onPlanifierRelance, onInlineSave, onMarkPerdu,
+  onPlanifierRelance, onInlineSave, onMarkPerdu, totalLeads = null, onClearFilters,
 }) {
   // VX192 (parité KanbanView) — sensor clavier natif (@dnd-kit/core), 0
   // dépendance : sans lui, le seul chemin de replanification était la souris.
@@ -284,7 +287,6 @@ export default function ForecastView({
   // (donc survit au démontage/remontage du board sur un état vide).
   const boardRef = usePanScroll()
   const probas = useProbabilitesEtape()
-  const exact = useContext(NombresExacts)
   const columns = useMemo(() => groupByMonth(leads, probas), [leads, probas])
   // LB28 — options du <select> mois (MonthMover), calculées UNE fois pour
   // toutes les cartes (jamais une seconde table de mois par carte) ; exclut
@@ -382,14 +384,7 @@ export default function ForecastView({
   // affichait 7 colonnes texte).
   const openCount = columns.reduce((s, col) => s + col.leads.length, 0)
   if (openCount === 0) {
-    if (!exact) return <VideIncomplet />
-    return (
-      <EmptyState
-        icon={CalendarClock}
-        title="Aucun lead"
-        description="Aucun lead ne correspond à ces filtres."
-      />
-    )
+    return <EtatVideVueLeads totalLeads={totalLeads} onClearFilters={onClearFilters} icon={CalendarClock} />
   }
 
   return (

@@ -13,7 +13,7 @@ import { formatDate } from '../../../../lib/format'
 import { documentContrat } from '../../../../test/fixtures/contractSamples'
 import SectionVisite from './SectionVisite'
 
-vi.mock('../../../../pages/crm/leads/AppointmentBooker', () => ({
+vi.mock('../AppointmentBooker', () => ({
   default: () => <div data-testid="booker" />,
 }))
 vi.mock('../../relances/PlanifierVisiteModal', () => ({
@@ -67,16 +67,24 @@ describe('VISCAD5 SectionVisite', () => {
     expect(screen.getByText(/Toiture terrasse, orientation sud confirmée\./)).toBeInTheDocument()
   })
 
+  it('les champs saisis à la main ont un titre en clair, sans « repli »', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
+    render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
+    expect(await screen.findByText('Saisie à la main')).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('repli')
+  })
+
   it('aucune visite : message honnête, jamais une liste vide muette', async () => {
     crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
     render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
     expect(await screen.findByText('Aucune visite technique planifiée pour ce lead.')).toBeInTheDocument()
   })
 
-  it('échec réseau : repli honnête, jamais un plantage de la section', async () => {
+  it('échec réseau : « Non chargé » et « Réessayer », jamais « Aucune visite »', async () => {
     crmApi.getLeadVisites.mockRejectedValue(new Error('boom'))
     render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
-    expect(await screen.findByText('Visites indisponibles pour le moment.')).toBeInTheDocument()
+    expect(await screen.findByText(/Non chargé/)).toHaveTextContent('Non chargé : visites')
+    expect(screen.queryByText(/Aucune visite/)).not.toBeInTheDocument()
   })
 
   it('le bouton principal ouvre la modale de planification PARTAGÉE', async () => {

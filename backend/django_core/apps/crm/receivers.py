@@ -598,10 +598,12 @@ def _emit_lead_created(sender, instance, created, **kwargs):
     """
     if not created:
         return
+    from django.db import transaction
     try:
-        lead_created.send(
-            sender='crm.Lead', lead=instance,
-            company=getattr(instance, 'company', None))
+        with transaction.atomic():  # la création peut être une transaction
+            lead_created.send(
+                sender='crm.Lead', lead=instance,
+                company=getattr(instance, 'company', None))
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
         logger.warning(
             'NTGRC9 : émission lead_created échouée pour le lead #%s',

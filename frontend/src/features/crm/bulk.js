@@ -1,6 +1,7 @@
 // Logique PURE des actions en masse sur les leads (T3), isolée du DOM pour être
 // testable. La sélection est un Set d'ids ; la règle métier (funnel, garde-fous)
 // reste SERVEUR — ici on ne fait que gérer la sélection et formater le bilan.
+import { STAGE_LABELS } from './stages.js'
 
 // Bascule un id dans/hors de la sélection (retourne un NOUVEAU Set).
 export function toggleId(selected, id) {
@@ -27,6 +28,15 @@ export function allVisibleSelected(selected, visibleIds) {
 export function pruneSelection(selected, presentIds) {
   const present = new Set(presentIds)
   return new Set([...selected].filter((id) => present.has(id)))
+}
+
+// Le serveur nomme un lead écarté « Nom [QUOTE_SENT] » : la clé d'étape s'écrit
+// avec son libellé. Rend la réponse, ses sauts lisibles.
+export function sautsLisibles(result) {
+  if (!result?.skipped?.length) return result
+  const lisible = (nom) => String(nom ?? '').replace(/\[([A-Z_]+)\]$/, (code, cle) => (
+    STAGE_LABELS[cle] ? `[${STAGE_LABELS[cle]}]` : code))
+  return { ...result, skipped: result.skipped.map((s) => ({ ...s, nom: lisible(s.nom) })) }
 }
 
 // Message FR de bilan d'une action en masse à partir de la réponse serveur

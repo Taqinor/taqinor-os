@@ -727,8 +727,8 @@ def devis_events_for_lead(lead_id, company):
     if not lead_id:
         return []
     devis_qs = (Devis.objects
-                .filter(lead_id=lead_id, company=company)
-                .order_by('-date_creation'))
+                .filter(lead_id=lead_id, company=company).order_by('-date_creation')
+                .only('reference', 'statut', 'date_envoi', 'date_acceptation', 'date_refus'))
 
     # Résumé d'engagement (dernier ShareLink vu) et dernière acceptation (ACAL1233) par devis.
     eng_by_devis, first_view_by_devis, acceptations = lectures_jalons_par_devis(lead_id, company)

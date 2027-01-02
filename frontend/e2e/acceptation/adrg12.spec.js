@@ -832,7 +832,7 @@ etape('PF4.4-ADRG121', ['ADRG121'], async ({ page, suivi, testInfo }) => {
   /** Fiche du lead : état des gestes d'écriture. */
   const lireFiche = async (s, leadId, passe) => {
     await charger(s, `/crm/leads/${leadId}`, passe)
-    const pill = s.p.locator('.lw-stagepill').first()
+    const pill = s.p.locator('.lw-stagepill:visible').first()
     await expect(pill, `${passe}${s.c.nomRole} : fiche du lead rendue (pilule d'étape)`).toBeVisible(V)
     await calme(s.p)
     return pill
@@ -848,7 +848,7 @@ etape('PF4.4-ADRG121', ['ADRG121'], async ({ page, suivi, testInfo }) => {
     await expect(champs.first(), `${passe}Viewer : champ inerte`).toBeDisabled()
     await sv.p.getByRole('tab', { name: 'Historique', exact: true }).click()
     await expect(sv.p.getByPlaceholder(COMPOSEUR), `${passe}Viewer : aucun composeur de note`).toHaveCount(0)
-    await sv.p.getByRole('tab', { name: /devis/i }).first().click()
+    await sv.p.locator('button[data-groupe="devis"]').first().click()
     await expect(sv.p.getByText(v.devis.reference).first(), `${passe}Viewer : devis accepté listé`).toBeVisible(V)
     await calme(sv.p)
     await expect(bouton(sv.p, /Créer le chantier/), `${passe}Viewer : aucun « Créer le chantier »`).toHaveCount(0)
@@ -863,7 +863,7 @@ etape('PF4.4-ADRG121', ['ADRG121'], async ({ page, suivi, testInfo }) => {
   expect(await sc.p.locator('fieldset[disabled]').count(), 'Commercial : aucun fieldset désactivé').toBe(0)
   await sc.p.getByRole('tab', { name: 'Historique', exact: true }).click()
   await expect(sc.p.getByPlaceholder(COMPOSEUR), 'Commercial : composeur de note').toBeVisible(V)
-  await sc.p.getByRole('tab', { name: /devis/i }).first().click()
+  await sc.p.locator('button[data-groupe="devis"]').first().click()
   await expect(bouton(sc.p, /Créer le chantier/).first(), 'Commercial : « Créer le chantier »').toBeVisible(V)
   // Preuve : le Commercial change l'étape d'un lead neuf et y laisse une note, relues après rechargement.
   const neuf = await lireJson(await r.post(`${API}/crm/leads/`, { ...T, data: { nom: `ADRG121 neuf ${m}`, ville: 'Casablanca', telephone: telephoneMobileUnique() } }), 'lead neuf')

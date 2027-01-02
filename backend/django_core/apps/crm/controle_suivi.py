@@ -327,6 +327,29 @@ def _calendrier_compte(company_id, debut, today, memo):
     return lu[1], lu[2]
 
 
+#: Fenêtre de calendrier lue d'emblée par ``jours_ouvres_depuis``.
+_FENETRE_RETARD_JOURS = _SEUIL_FENETRE_JOURS * _SEUIL_FENETRES_MAX
+
+
+def jours_ouvres_depuis(company_id, echeance, aujourd_hui, memo,
+                        responsable_id=None):
+    """L5F-248 — jours comptés de la société (ouvrés, hors ses fermetures)
+    depuis ``echeance`` : au moins 1 ⇔ ``echeance < seuil_retard``. Comme ce
+    seuil, il ignore les absences PERSONNELLES, sauf celles de
+    ``responsable_id`` quand il est donné : la règle de ``etape_en_retard``
+    et de la file. ``memo`` garde le calendrier :
+    une fenêtre d'un an est lue d'un coup, doublée au-delà, pour qu'une liste
+    ne le relise pas à chaque échéance plus ancienne."""
+    jours = _FENETRE_RETARD_JOURS
+    while aujourd_hui - datetime.timedelta(days=jours) > echeance:
+        jours *= 2
+    ouvres, absences = _calendrier_compte(
+        company_id, aujourd_hui - datetime.timedelta(days=jours),
+        aujourd_hui, memo)
+    return _jours_comptes(
+        echeance, aujourd_hui, responsable_id, ouvres, absences)
+
+
 def etape_en_retard(etape, maintenant=None, *, memo=None, aujourd_hui=None):
     """ALEA32 — vrai ssi l'étape est OUVERTE (``a_faire``) et qu'au moins un
     jour COMPTÉ (``_jours_comptes`` : jour ouvré de la société, hors absence

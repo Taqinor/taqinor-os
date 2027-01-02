@@ -16,6 +16,7 @@ import { usePdfPreview } from '../../../features/ventes/usePdfPreview'
 import PdfPreviewBody from '../../../features/ventes/PdfPreviewBody'
 import { previewBodyProps } from '../../../features/ventes/previewBodyProps'
 import DevisGenerator from '../../ventes/DevisGenerator'
+import { nomLead } from '../../../features/crm/stages'
 import {
   peutEditerDevis, peutReviserDevis, libelleStatutDevis,
 } from '../../../features/ventes/devisStatuts'
@@ -173,7 +174,7 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
     oppose: estOppose(lead),
     leadPhone: (lead.whatsapp || lead.telephone || '').trim(),
     leadEmail: (lead.email || '').trim(),
-    leadNom: `${lead.nom ?? ''} ${lead.prenom ?? ''}`.trim(),
+    leadNom: nomLead(lead),
     onRefresh: () => onDevisChanged?.(),
     leadId: lead.id,
     relanceActuelle: lead.relance_date ?? null,
@@ -553,7 +554,7 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
                     className={`${phase === 'edit' ? LARGEUR_EDITION : LARGEUR_STANDARD} gap-0 p-0 sm:max-w-none`}>
         <div className="ldp-header">
           <h3 className="ldp-title">
-            {TITLES[mode] || 'Devis'} — {lead.nom} {lead.prenom || ''}
+            {TITLES[mode] || 'Devis'} — {nomLead(lead)}
             {devisRef && <span className="ldp-ref">{devisRef}</span>}
             {/* EDC1 — le statut du devis CHARGÉ (libellés de devisStatuts.js,
                 jamais une clé de STAGES.py) : l'ouvrier sait sur quelle

@@ -1,17 +1,5 @@
 /* ===== migrated from src/pages/crm/leads/doublonspanel.css (P67) ===== */
 /* Atelier Doublons (FEATURE 1) — modal plein écran au-dessus du pipeline. */
-.dbl-overlay {
-  position: fixed;
-  inset: 0;
-  background: color-mix(in srgb, var(--nuit, #0f172a) 55%, transparent);
-  backdrop-filter: blur(2px);
-  /* MB3 — repli aligné sur la vraie valeur de --z-modal (1300), pas 1200. */
-  z-index: var(--z-modal, 1300);
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 4vh 16px;
-}
 .dbl-panel {
   background: var(--card, #fff);
   color: var(--card-foreground, inherit);
@@ -21,7 +9,6 @@
   max-height: 92vh;
   display: flex;
   flex-direction: column;
-  box-shadow: var(--shadow-ui-lg, 0 20px 60px rgba(0, 0, 0, 0.3));
 }
 .dbl-header {
   display: flex;
@@ -30,7 +17,7 @@
   padding: 16px 20px;
   border-bottom: 1px solid var(--border, #e2e8f0);
 }
-.dbl-header h3 { margin: 0; flex: 1; font-weight: 600; }
+.dbl-header h2 { margin: 0; flex: 1; font-weight: 600; }
 .dbl-arch-toggle {
   display: flex;
   align-items: center;

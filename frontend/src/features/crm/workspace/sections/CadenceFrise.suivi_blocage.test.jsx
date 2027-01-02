@@ -124,7 +124,7 @@ describe('SUIVI-BLOCAGE — frise de la fiche', () => {
     render(<Fiche seulementActionnable appelOuvert onEtapes={onEtapes} />)
     await waitFor(() => expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument())
     expect(screen.getAllByTestId('cadence-frise-etape')).toHaveLength(1)
-    expect(screen.queryByText(/touche\(s\) passée\(s\)/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/(l’étape|étapes) passée/)).not.toBeInTheDocument()
     expect(await screen.findByRole('button', { name: /Saisir l’issue de l’appel/ })).toBeInTheDocument()
     await waitFor(() => expect(onEtapes).toHaveBeenCalled())
     expect(onEtapes.mock.calls.at(-1)[0].map((e) => e.id)).toEqual([2])
@@ -178,7 +178,7 @@ describe('SUIVI-REFUS — frise de la fiche : Sauter / Reporter refusés', () =>
     confirmer()
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent(DEJA_TRAITEE)
     expect(crmApi.reporterRelanceEtape).toHaveBeenCalledWith(
-      APPEL.id, { rappel_le: jour(1), rappel_heure: '09:00' })
+      APPEL.id, { rappel_le: jour(1) })
     expect(screen.getByLabelText('Reporter au')).toHaveValue(jour(1))
     expect(toastError).not.toHaveBeenCalled()
     expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(1)

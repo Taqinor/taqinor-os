@@ -1,4 +1,4 @@
-// CAD55 — « Relancer la cadence — Après devis » depuis la fiche cite le devis.
+// CAD55 — « Relancer le suivi — Après devis » depuis la fiche cite le devis.
 // Plusieurs devis envoyés → « lequel ? » en une ligne (le plus récent proposé) ;
 // aucun → l'avertissement AVANT le lancement, « Lancer sans devis » explicite.
 // Réponses et corps = le contrat COMMITTÉ
@@ -26,7 +26,7 @@ const refus = (status, data) => Promise.reject({ response: { status, data } })
 async function relancerApresDevis(user) {
   const state = initState({ lead: { id: 77 }, mode: 'edit' })
   render(<SectionPipeline state={state} setField={vi.fn()} errors={{}} refData={REF_DATA} />)
-  await user.selectOptions(screen.getByLabelText('Cadence à relancer'), 'apres_devis')
+  await user.selectOptions(screen.getByLabelText('Suivi à relancer'), 'apres_devis')
   await user.click(screen.getByTestId('lf-relance-cadence'))
 }
 

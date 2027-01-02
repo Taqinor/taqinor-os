@@ -1,0 +1,138 @@
+// L5F-206 — bloc de cadence du Suivi commercial, sorti de SectionPipeline.jsx.
+// Le compteur de rechargement de la frise reste tenu par SectionPipeline.
+import { useState } from 'react'
+import { Button, Input } from '../../../../ui'
+import { formatDate } from '../../../../lib/format'
+import crmApi from '../../../../api/crmApi'
+import { toastPromise } from '../../../../ui/confirm'
+import useRelanceCadence from '../useRelanceCadence'
+import QuestionsRelance from '../QuestionsRelance'
+import CadenceFrise from './CadenceFrise'
+import { CADENCE_CHOICES } from './choixPipeline'
+
+// MRY15 — remplace l'ancien « Initialiser le plan de relance » (fondation
+// relance du 24/08/2026, revue Fable finale) : le moteur démarre maintenant
+// SEUL à l'arrivée d'un lead vivant (MRY6) — ce contrôle sert à RELANCER une
+// cadence manuellement (choix contact/après devis/réveil, appel IDEMPOTENT
+// par cadence, `apps/crm/views.py initialiser_relance`) ou à L'ARRÊTER
+// (motif obligatoire, `arreter_relance` — MRY9). `onChanged` fait recharger
+// la frise juste en dessous (CadenceFrise) sans dupliquer sa logique réseau.
+function RelanceCadenceControls({ leadId, onChanged, exemple = false }) {
+  const [cadence, setCadence] = useState('contact')
+  const [arretOpen, setArretOpen] = useState(false)
+  const [motif, setMotif] = useState('')
+  // L5F-213 — appel, refus et question partagés avec le menu « ⋯ » de la fiche.
+  const relance = useRelanceCadence({ leadId, cadence, onRelancee: onChanged })
+  const { busy, setBusy, questions, erreurs, relancer, fermerQuestions } = relance
+
+  if (leadId == null) return null
+
+  const erreurCadence = erreurs.cadence?.[0]
+  const erreurDevis = erreurs.devis?.[0]
+
+  const arreter = async () => {
+    const m = motif.trim()
+    if (!m) return
+    setBusy(true)
+    try {
+      await toastPromise(crmApi.arreterCadence(leadId, { motif: m }), {
+        loading: 'Arrêt du suivi…',
+        success: 'Suivi arrêté.',
+        error: 'Arrêt du suivi impossible.',
+      })
+      setArretOpen(false)
+      setMotif('')
+      onChanged?.()
+    } catch {
+      console.warn("SectionPipeline (arreter) : toastPromise a déjà affiché l'erreur — rien de plus à faire ici.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-1.5 flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <select
+          className={erreurCadence ? 'form-select is-invalid' : 'form-select'}
+          aria-label="Suivi à relancer" value={cadence}
+          aria-invalid={erreurCadence ? true : undefined}
+          aria-describedby={erreurCadence ? 'lf-relance-cadence-erreur' : undefined}
+          onChange={(e) => { setCadence(e.target.value); fermerQuestions() }} disabled={busy}
+        >
+          {CADENCE_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+        </select>
+        <Button
+          type="button" size="sm" variant="outline" disabled={busy || exemple}
+          data-testid="lf-relance-cadence" onClick={() => relancer()}
+        >
+          Relancer le suivi
+        </Button>
+        <Button
+          type="button" size="sm" variant="outline" disabled={busy || exemple}
+          data-testid="lf-arreter-cadence" onClick={() => setArretOpen((o) => !o)}
+        >
+          Arrêter le suivi
+        </Button>
+      </div>
+      {exemple && (
+        <p className="text-xs text-muted-foreground">
+          Fiche d’exemple : relancer ou arrêter le suivi ne vaut que sur une vraie fiche.
+        </p>
+      )}
+      {erreurCadence && (
+        <p id="lf-relance-cadence-erreur" role="alert" className="text-xs text-destructive">
+          {erreurCadence}
+        </p>
+      )}
+      {erreurDevis && !questions?.devisAChoisir && (
+        <p role="alert" className="text-xs text-destructive">{erreurDevis}</p>
+      )}
+      <QuestionsRelance relance={relance} />
+      {arretOpen && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Input
+            placeholder="Motif d'arrêt (obligatoire)" value={motif}
+            onChange={(e) => setMotif(e.target.value)}
+            data-testid="lf-arreter-cadence-motif"
+          />
+          <Button
+            type="button" size="sm" variant="outline" disabled={busy}
+            onClick={() => { setArretOpen(false); setMotif('') }}
+          >
+            Annuler
+          </Button>
+          <Button type="button" size="sm" disabled={busy || !motif.trim()} onClick={arreter}>
+            Confirmer
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* La cadence : contrôles puis plan des touches. La prochaine action a son panneau
+   et l'histoire a le fil : rien d'elles n'est répété ici. */
+export default function BlocCadence({ state, refData, reloadToken, onCadenceChanged, onFriseChanged }) {
+  return (
+    <div>
+      <RelanceCadenceControls
+        leadId={state.leadId} exemple={!!state.server?.exemple}
+        onChanged={onCadenceChanged}
+      />
+      {/* ERR-CADV-STANDBY-FICHE (CADV77) — le parcage daté se lit sur la fiche : lecture seule. */}
+      {state.server?.parc_etat === 'standby' && state.server?.parc_jusqu_au && (
+        <p className="mt-1.5 text-xs font-semibold text-warning" data-testid="parc-standby">
+          Standby jusqu’au {formatDate(state.server.parc_jusqu_au)}
+        </p>
+      )}
+      <div className="mt-1.5">
+        <CadenceFrise
+          leadId={state.leadId} reloadToken={reloadToken}
+          onChanged={onFriseChanged} sansGestes={!!refData.sansRelance}
+          dejaMontree={refData.etapeAuPanneau}
+        />
+      </div>
+    </div>
+  )
+}

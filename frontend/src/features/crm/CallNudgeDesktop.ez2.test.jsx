@@ -250,14 +250,14 @@ describe('VX87/EZ2 — ListView arme le nudge sur les DEUX liens tel: d’un lea
 
   it('le clic tel: de la colonne Téléphone arme le nudge sur CE lead (le délai par défaut suffit)', () => {
     rendreListe([LEAD, { ...LEAD, id: 6, nom: 'Idrissi', prenom: 'Sara', telephone: '0698765432' }])
-    fireEvent.click(screen.getByRole('link', { name: '0698765432' }))
+    fireEvent.click(screen.getByRole('link', { name: (nom) => nom.replace(/\s/g, '') === '0698765432' }))
     act(() => { vi.advanceTimersByTime(45_000) })
     expect(screen.getByRole('status')).toHaveTextContent('Appel terminé avec Idrissi Sara')
   })
 
   it('EZ1 — la relance déjà posée du lead appelé est transmise au popover', () => {
     rendreListe([LEAD])
-    fireEvent.click(screen.getByRole('link', { name: '0612345678' }))
+    fireEvent.click(screen.getByRole('link', { name: (nom) => nom.replace(/\s/g, '') === '0612345678' }))
     retourDeFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Noter' }))
     fireEvent.click(screen.getByText('Demain'))

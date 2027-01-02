@@ -252,6 +252,20 @@ class TestAlignementAvanceSeulement(OdooSyncBase):
         self.addCleanup(lead_stage_changed.disconnect, _capture)
         return recus
 
+    def test_signe_jamais_ramene_au_froid(self):
+        """Odoo dit « Cold Lead » d'une fiche signée : rien n'est écrit, et le
+        désaccord est rapporté."""
+        lead = self._lead(nom='Signé ici', external_system='odoo',
+                          external_id='90', stage=stages.SIGNED)
+        recus = self._capturer_evenements()
+        rapport = self._align([{'id': 90, 'stage': 'Cold Lead'}])
+        lead.refresh_from_db()
+        self.assertEqual(lead.stage, stages.SIGNED)
+        self.assertEqual(dict(rapport.moves), {})
+        self.assertEqual([(r[0], r[2], r[4]) for r in rapport.regressions],
+                         [(lead.pk, stages.SIGNED, stages.COLD)])
+        self.assertEqual(recus, [])
+
     def test_advance_goes_through_canonical_path_and_emits_event(self):
         lead = self._lead(nom='À Avancer', external_system='odoo',
                           external_id='80', stage=stages.NEW)

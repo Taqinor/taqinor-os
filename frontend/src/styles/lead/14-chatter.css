@@ -38,16 +38,16 @@
   align-items: center;
   gap: 4px;
   margin: -0.4rem 0 0.6rem;
-  font-size: 0.78rem;
-  color: var(--muted-foreground, #5a6488);
+  font-size: var(--t-13, 13px);
+  color: var(--muted-foreground);
 }
 
 .chatter-note-file-clear {
   border: none;
   background: transparent;
-  color: var(--muted-foreground, #64748b);
+  color: var(--muted-foreground);
   cursor: pointer;
-  font-size: 0.72rem;
+  font-size: var(--t-12, 12px);
   padding: 0 2px;
 }
 
@@ -120,7 +120,7 @@
   border-radius: var(--radius-md);
   background: var(--muted);
   border: 1px solid var(--border);
-  font-size: 0.85rem;
+  font-size: var(--t-14, 14px);
 }
 
 /* LW31 (suite, retour QA visuelle sombre) — les 3 fonds/textes ci-dessous
@@ -140,7 +140,7 @@
 
 .chatter-meta {
   color: var(--muted-foreground);
-  font-size: 0.75rem;
+  font-size: var(--t-12, 12px);
   margin-left: 6px;
 }
 
@@ -149,8 +149,8 @@
   display: inline-block;
   margin-left: 6px;
   padding: 0 6px;
-  font-size: 0.68rem;
-  font-weight: 600;
+  font-size: var(--t-12, 12px);
+  font-weight: var(--graisse-forte, 600);
   color: var(--muted-foreground);
   background: color-mix(in oklch, var(--muted-foreground) 14%, transparent);
   border-radius: 999px;
@@ -164,8 +164,8 @@
 .chatter-day-group { display: flex; flex-direction: column; gap: 0.35rem; }
 
 .chatter-day-label {
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--t-12, 12px);
+  font-weight: var(--graisse-forte, 600);
   text-transform: uppercase;
   letter-spacing: 0.02em;
   color: var(--muted-foreground);
@@ -191,7 +191,7 @@
 }
 
 /* Note manuelle : fond plein (déjà porté par .chatter-note ci-dessus). */
-.chatter-item-note { font-weight: 500; }
+.chatter-item-note { font-weight: var(--graisse-normale, 400); }
 
 /* Log auto de champ : texte discret + icône crayon, jamais un fond plein. */
 .chatter-item-autolog {
@@ -214,7 +214,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.85rem;
+  font-size: var(--t-14, 14px);
   color: var(--info);
   text-decoration: none;
 }
@@ -230,7 +230,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 0.8rem;
+  font-size: var(--t-13, 13px);
   color: var(--info);
   text-decoration: none;
 }

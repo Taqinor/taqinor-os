@@ -38,14 +38,14 @@ class PipelinePondereTests(TestCase):
             company=self.company, nom='Lead', owner=self.com,
             stage=stages.CONTACTED, **kw)
 
-    def _devis(self, lead, statut, prix=Decimal('1000')):
+    def _devis(self, lead, statut, prix=Decimal('1000'), suffixe=''):
         devis = Devis.objects.create(
-            company=self.company, reference=f'DEV-ACRM34-{lead.pk}',
+            company=self.company, reference=f'DEV-ACRM34-{lead.pk}{suffixe}',
             client=self.client_c, lead=lead, statut=statut,
             taux_tva=Decimal('20.00'), remise_globale=Decimal('0'),
             created_by=self.com)
         produit = Produit.objects.create(
-            company=self.company, nom='Panneau', sku=f'ACRM34-{lead.pk}',
+            company=self.company, nom='Panneau', sku=f'ACRM34-{lead.pk}{suffixe}',
             prix_vente=prix, quantite_stock=10)
         LigneDevis.objects.create(
             devis=devis, produit=produit, designation='Panneau',
@@ -81,3 +81,36 @@ class PipelinePondereTests(TestCase):
         self.assertGreater(attendu, Decimal('0'))
         self.assertEqual(self._pondere().quantize(Decimal('0.01')),
                          attendu.quantize(Decimal('0.01')))
+
+    def test_les_montants_lisent_le_devis_retenu(self):
+        """L5F-293 — un signé suivi d'un brouillon vaut son devis accepté dans
+        « gagnés », l'entonnoir et « Mes équipes » (brut) ; un perdu garde la
+        valeur de son devis refusé (sinon la perte vaudrait toujours 0)."""
+        from rest_framework.test import APIClient
+        chef = User.objects.create_user(
+            username='acrm34-chef', password='x', company=self.company,
+            role_legacy='admin')
+        signe = self._lead()
+        Lead.objects.filter(pk=signe.pk).update(stage=stages.SIGNED)
+        self._devis(signe, 'accepte')
+        self._devis(signe, 'brouillon', Decimal('7000'), suffixe='-B')
+        perdu = self._lead(perdu=True, motif_perte='Prix')
+        self._devis(perdu, 'refuse', Decimal('500'))
+        api = APIClient()
+        api.force_authenticate(chef)
+        pipeline = api.get('/api/django/reporting/pipeline/')
+        self.assertEqual(pipeline.status_code, 200, pipeline.content)
+        tableau = api.get('/api/django/reporting/commercial/dashboard/')
+        self.assertEqual(tableau.status_code, 200, tableau.content)
+        attendu = Decimal('12000')  # 10 × 1 000 HT, TVA 20 %
+        self.assertEqual(Decimal(pipeline.data['gagnes']['valeur']), attendu)
+        self.assertEqual(Decimal(next(
+            e['valeur'] for e in tableau.data['funnel']
+            if e['stage'] == stages.SIGNED)), attendu)
+        from apps.crm.clients_selectors import _valeur_ponderee_leads
+        self.assertEqual(
+            _valeur_ponderee_leads(list(Lead.objects.filter(pk=signe.pk)))[0],
+            attendu)
+        self.assertEqual(
+            Decimal(pipeline.data['perdus_par_motif'][0]['valeur']),
+            Decimal('6000'))

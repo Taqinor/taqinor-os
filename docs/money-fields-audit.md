@@ -21,8 +21,7 @@ Généré par `python scripts/check_money_fields.py --decimal-places`. Tableau d
 | `backend/django_core/apps/adminops/models.py:334` | FactureLicence.tva | 12 | 2 |
 | `backend/django_core/apps/adminops/models.py:336` | FactureLicence.montant_ttc | 12 | 2 |
 | `backend/django_core/apps/agent/models.py:193` | UsageIA.cout | 14 | 2 |
-| `backend/django_core/apps/crm/models.py:925` | Lead.montant_estime | 12 | 2 |
-| `backend/django_core/apps/crm/models.py:2448` | PointContact.cout | 12 | 2 |
+| `backend/django_core/apps/crm/models.py:744` | Lead.montant_estime | 12 | 2 |
 | `backend/django_core/apps/crm/models_clients.py:308` | CommissionPartenaire.base_ht | 14 | 2 |
 | `backend/django_core/apps/crm/models_clients.py:314` | CommissionPartenaire.montant | 14 | 2 |
 | `backend/django_core/apps/crm/models_clients.py:589` | DealEnregistre.montant_commission_estime | 14 | 2 |
@@ -31,6 +30,7 @@ Généré par `python scripts/check_money_fields.py --decimal-places`. Tableau d
 | `backend/django_core/apps/crm/models_clients.py:1628` | ForecastEntry.montant_prevu | 12 | 2 |
 | `backend/django_core/apps/crm/models_clients.py:1680` | ForecastSnapshot.montant_total | 14 | 2 |
 | `backend/django_core/apps/crm/models_lead_pompage.py:93` | LeadPompageMixin.carburant_prix_unitaire_mad | 8 | 2 |
+| `backend/django_core/apps/crm/models_satellites.py:165` | PointContact.cout | 12 | 2 |
 | `backend/django_core/apps/facturation/models.py:107` | Facture.montant_ht | 12 | 2 |
 | `backend/django_core/apps/facturation/models.py:110` | Facture.montant_tva | 12 | 2 |
 | `backend/django_core/apps/facturation/models.py:113` | Facture.montant_ttc | 12 | 2 |

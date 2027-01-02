@@ -10,7 +10,7 @@
    code réel, comptent les rendus d'une carte (`useCallEndedNudge`) et d'une
    ligne (`useConfirmerRecul`) ; un troisième compte ceux de l'enveloppe
    déplaçable (`useDraggable`). */
-import { createElement } from 'react'
+import { Suspense, createElement, use } from 'react'
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { render, cleanup, screen, waitFor, fireEvent, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -60,9 +60,11 @@ vi.mock('../../../api/importApi', () => ({
   default: fauxApi(), downloadBlob: vi.fn(), filenameFromResponse: vi.fn(),
 }))
 
+import { LIST_COLUMNS } from './views/colonnesLeads'
 import crmApi from '../../../api/crmApi'
 import importApi from '../../../api/importApi'
 import LeadsPage from './LeadsPage'
+import { lireLeadsAuDemarrage } from './lectureAuDemarrage'
 import crm from '../../../features/crm/store/crmSlice'
 import { COLD_STAGE, PIPELINE_STAGES, PRIORITE_LABELS, STAGE_LABELS } from '../../../features/crm/stages'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
@@ -70,6 +72,7 @@ import { ThemeProvider } from '../../../design/ThemeProvider'
 import { Toaster } from '../../../ui/Toaster'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { ouvrirGroupe } from '../../../test/ouvrirGroupe'
 
 // Vues `lazy` transformées une fois pour toutes, hors du délai des `findBy`.
 await Promise.all([
@@ -119,7 +122,7 @@ afterEach(() => {
 })
 
 let role = 'responsable'
-function ouvrir(recherche = '') {
+function ouvrir(recherche = '', ecran = <LeadsPage />) {
   const permissions = ['crm_voir', 'crm_creer', 'crm_modifier', 'crm_export', 'crm_reassign']
   const session = { role, permissions, user: { id: 5, username: 'moi' } }
   const enveloppes = [
@@ -130,7 +133,7 @@ function ouvrir(recherche = '') {
   ]
   const arbre = enveloppes.reduceRight(
     (dedans, [enveloppe, props]) => createElement(enveloppe, props, dedans),
-    <><LeadsPage /><Toaster /></>,
+    <>{ecran}<Toaster /></>,
   )
   return render(arbre)
 }
@@ -147,8 +150,44 @@ const ligne = (nom) => screen.getByRole('link', { name: nom }).closest('tr')
 const COACH = 'Créez votre premier lead ou importez votre liste pour démarrer le pipeline.'
 const FILTRE_A_ZERO = 'Aucun lead ne correspond à ces filtres.'
 
+describe('LeadsPage — première lecture (L5F-247)', () => {
+  it('part au calcul de l’écran, avant son affichage, avec ses paramètres, et ne se refait pas', async () => {
+    let montrer
+    const attente = new Promise((r) => { montrer = r })
+    const Voisin = () => use(attente) // tient l'affichage, comme React après un écran d'attente
+    await act(async () => {
+      ouvrir('?view=liste&tri=urgence&archived=tous', <Suspense fallback={<p>attente</p>}><LeadsPage /><Voisin /></Suspense>)
+    })
+    expect(screen.getByText('attente')).toBeInTheDocument()
+    expect(crmApi.getLeads.mock.calls.map(([p]) => p))
+      .toEqual([{ archived: 'all', ordering: 'urgence', page: 1, page_size: 50 }])
+    await act(async () => { montrer(null) })
+    await voir('Alpha')
+    expect(lectures()).toBe(1)
+  })
+
+  it.each([
+    ['bureau, adresse nue', false, '', { ordering: 'urgence' }],
+    ['téléphone, adresse nue', true, '', { ordering: 'urgence' }],
+    ['par étape', false, '?view=kanban', { ordering: 'retard' }],
+    ['filtres dans l’adresse', false, '?view=liste&tri=urgence&archived=tous', { archived: 'all', ordering: 'urgence' }],
+  ])('part au démarrage, avant l’écran, qui la reprend : %s', async (_, tel, adresse, attendus) => {
+    mockMatchMedia(tel)
+    lireLeadsAuDemarrage({ pathname: '/crm/leads', search: adresse })
+    expect(crmApi.getLeads.mock.calls.map(([p]) => p)).toEqual([{ ...attendus, page: 1, page_size: 50 }])
+    ouvrir(adresse)
+    await voir('Alpha')
+    expect(lectures()).toBe(1)
+  })
+
+  it('ne part pas au démarrage d’un autre écran', () => {
+    lireLeadsAuDemarrage({ pathname: '/crm/leads/12', search: '' })
+    expect(crmApi.getLeads).not.toHaveBeenCalled()
+  })
+})
+
 describe('LeadsPage — états vides', () => {
-  it('kanban sans aucun lead : « + Nouveau lead » ouvre la création, « Importer » l\'import', async () => {
+  it('kanban sans aucun lead : « + Nouveau lead » ouvre la saisie courte, « Importer » l\'import', async () => {
     servir([])
     ouvrir()
     const vide = await blocVide(COACH)
@@ -157,8 +196,8 @@ describe('LeadsPage — états vides', () => {
 
     await userEvent.click(vide.getByRole('button', { name: '+ Nouveau lead' }))
     const creation = await screen.findByRole('dialog', {}, LONG)
-    expect(within(creation).getByRole('button', { name: 'Créer le lead' })).toBeInTheDocument()
-    await userEvent.click(within(creation).getByRole('button', { name: 'Fermer' }))
+    expect(creation).toHaveTextContent('Nouveau lead express')
+    await userEvent.click(within(creation).getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     expect(document.querySelector('input[type="file"]')).toBeNull()
@@ -201,11 +240,22 @@ describe('LeadsPage — états vides', () => {
       guetteur.observe(document.body, { childList: true, subtree: true })
       ouvrir(recherche)
       expect(screen.getByText('Lecture des leads…')).toBeInTheDocument()
-      // Jusqu'au squelette (500 ms) : la phrase n'est passée à aucun moment.
+      // Jusqu'au squelette (1 s) : la phrase n'est passée à aucun moment.
       await waitFor(() => expect(document.querySelector('[class^="lp-skeleton"]')).not.toBeNull(), LONG)
       guetteur.disconnect()
       expect([...dites]).toEqual([])
     })
+
+  it('L5F-188 — au téléphone, aucune ligne « Fiches masquées » avant la première page', async () => {
+    mockMatchMedia(true)
+    crmApi.getLeads.mockImplementation(() => new Promise(() => {}))
+    crmApi.leadCompteurs.mockResolvedValue({ data: {
+      total: 4, archives: 1, perdus: 0, opposes: 0, fiches_masquees: 3, par_etape: { [COLD_STAGE]: 1 },
+    } })
+    ouvrir('?view=liste&vue=a_traiter&tri=urgence')
+    await waitFor(() => expect(document.querySelector('[class^="lp-skeleton"]')).not.toBeNull(), LONG)
+    expect(screen.queryByText(/fiches masquées/i)).toBeNull()
+  })
 
   it('au téléphone, sans aucun groupe : la mention et « Tout montrer » restent', async () => {
     mockMatchMedia(true)
@@ -262,7 +312,7 @@ describe('LeadsPage — états vides', () => {
 
 describe('LeadsPage — premier chargement et erreur', () => {
   const avance = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
-  const spinner = () => screen.queryByText('Chargement des leads…')
+  const attente = () => screen.queryByText('Lecture des leads…')
   const colonnes = () => [...document.querySelectorAll('.lp-skeleton-col')]
   // FadeSwap garde les deux calques : celui du squelette n'est lu que chargement en cours.
   const squeletteVisible = () => document.querySelector('[class^="lp-skeleton-"]')
@@ -280,23 +330,22 @@ describe('LeadsPage — premier chargement et erreur', () => {
     }
   }
 
-  it('l\'en-tête et les filtres sont là tout de suite ; rien, puis l\'attente seule, puis le squelette seul', async () => {
+  // L5F-188 — rien sous 1 s : ni tourniquet ni squelette, l'attente est seulement annoncée.
+  it('l\'en-tête et les filtres sont là tout de suite ; rien pendant 1 s, puis le squelette seul', async () => {
     const serveur = enAttente('')
     expect(champRecherche()).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Mes leads' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Autres listes/ })).toBeInTheDocument()
-    await avance(299)
-    expect(spinner()).toBeNull()
-    expect(squeletteVisible()).toBe(false)
-
-    await avance(2)
-    expect(spinner()).toBeInTheDocument()
+    // L5F-188 : aucun squelette avant 1 s, une seule phrase jusque-là.
+    await avance(990)
+    expect(attente()).toBeInTheDocument()
     expect(colonnes()).toHaveLength(0)
 
-    await avance(200)
-    expect(spinner()).toBeNull()
+    await avance(20)
+    expect(attente()).toBeNull()
     expect(squeletteVisible()).toBe(true)
-    expect(colonnes().map((c) => c.children.length)).toEqual([3, 3, 3, 3, 3, 3])
+    expect(colonnes().map((c) => c.children.length)).toEqual([3, 3, 3, 3])
+    expect(document.querySelectorAll('.lp-skeleton-bande')).toHaveLength(2)
     expect(champRecherche().closest('.lp-view-area')).toBeNull()
 
     await act(async () => { serveur.livrer() })
@@ -305,26 +354,48 @@ describe('LeadsPage — premier chargement et erreur', () => {
     expect(screen.getByText('Alpha')).toBeInTheDocument()
   })
 
-  it('vue liste : le squelette est un tableau de lignes à sept cellules', async () => {
+  it('vue liste : le squelette a les colonnes et l\'en-tête de la liste qui arrive', async () => {
+    const serveur = enAttente('?view=liste')
+    await avance(1100)
+    const forme = (table) => ({
+      entetes: [...table.tHead.rows[0].cells].map((th) => th.textContent.replace(/[^\p{L} ]/gu, '').trim()),
+      largeurs: [...table.querySelectorAll('col')].map((c) => c.style.width),
+    })
+    const squelette = document.querySelector('.lp-skeleton-liste table')
+    const avant = forme(squelette)
+    const lignes = [...squelette.tBodies[0].rows]
+    expect(lignes).toHaveLength(8)
+    expect(new Set(lignes.map((tr) => tr.children.length))).toEqual(new Set([avant.entetes.length]))
+    expect(lignes[0].querySelectorAll('.lp-squelette-barre').length).toBeGreaterThan(0)
+    expect(document.querySelector('.lp-skeleton-liste :is(a, button, input)')).toBeNull()
+    expect(colonnes()).toHaveLength(0)
+
+    await act(async () => { serveur.livrer() })
+    await avance(50)
+    const liste = [...document.querySelectorAll('.lv-table')].find((t) => !t.closest('.lp-skeleton-liste'))
+    expect(forme(liste).largeurs).toEqual(avant.largeurs)
+    expect(forme(liste).entetes.filter(Boolean)).toEqual(avant.entetes.filter(Boolean))
+  })
+
+  it('au téléphone, le squelette de la liste reste un tableau de lignes qui prend la largeur', async () => {
+    mockMatchMedia(true)
     enAttente('?view=liste')
-    await avance(600)
+    await avance(1100)
     const lignes = [...document.querySelectorAll('.lp-skeleton-liste tr')]
     expect(lignes).toHaveLength(8)
-    expect(new Set(lignes.map((tr) => tr.children.length))).toEqual(new Set([7]))
-    expect(colonnes()).toHaveLength(0)
     // L5F-312 — sans largeur, les barres font 0 px : le cadre reste blanc et muet.
     expect(lignes[0].closest('table')).toHaveClass('w-full')
   })
 
   it('vue prévision : même squelette en colonnes que le kanban', async () => {
     enAttente('?view=prevision')
-    await avance(600)
-    expect(colonnes()).toHaveLength(6)
+    await avance(1100)
+    expect(colonnes()).toHaveLength(4)
   })
 
   it('échec du premier chargement : bloc d\'erreur dans la zone de la vue, la recherche reste, « Réessayer » relit', async () => {
     const serveur = enAttente('')
-    await avance(600)
+    await avance(1100)
     await act(async () => { serveur.echouer() })
     expect(screen.getByText(/^Erreur : /)).toBeInTheDocument()
     // L5F-108 : la panne ne retire plus la barre ; seule la zone de la vue porte l'erreur.
@@ -424,7 +495,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await userEvent.click(within(question).getAllByRole('button').at(-1))
     await waitFor(() => expect(ECRITS()).toEqual([[1, { stage: ETAPE_1, confirme_recul: true }]]))
 
-    await annuler(/^Étape modifiée/)
+    await annuler(`Passée de ${STAGE_LABELS[ETAPE_2]} à ${STAGE_LABELS[ETAPE_1]}`)
     await waitFor(() => expect(ECRITS()[1]).toEqual([1, { stage: ETAPE_2, undo: true }]))
     expect(lectures()).toBe(avant)
   })
@@ -502,14 +573,19 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await waitFor(() => expect(lectures()).toBe(avant + 2))
   })
 
-  it('créer un lead relit la liste', async () => {
+  // L5F-184 — la fiche du lead créé s'ouvre : lui seul est relu, jamais la liste.
+  it('créer un lead ne relit que lui', async () => {
     const avant = await liste()
     crmApi.createLead.mockResolvedValue({ data: fiche(3, 'Charlie') })
     await userEvent.click(screen.getByRole('button', { name: '+ Nouveau lead' }))
-    const creation = await screen.findByRole('dialog', {}, LONG)
+    await userEvent.click(await screen.findByRole('button', { name: 'Formulaire complet' }, LONG))
+    const creation = await screen.findByRole('dialog', { name: 'Nouveau lead' }, LONG)
     await userEvent.type(within(creation).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
+    // L5F-182 — un moyen de contact est exigé à la création.
+    await userEvent.type(within(creation).getByRole('textbox', { name: /^Téléphone/ }), '0600000003')
     await userEvent.click(within(creation).getByRole('button', { name: 'Créer le lead' }))
-    await waitFor(() => expect(lectures()).toBe(avant + 1))
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(3))
+    expect(lectures()).toBe(avant)
   })
 
   it('fusionner des doublons relit la liste : les devis changent de lead', async () => {
@@ -560,6 +636,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     const avant = await liste()
     await userEvent.click(screen.getByRole('link', { name: 'Alpha' }))
     const ouverte = await screen.findByRole('dialog', {}, LONG)
+    await ouvrirGroupe('origine')
     const montant = await within(ouverte).findByRole('textbox', { name: /^Montant estimé/ })
     await userEvent.type(montant, '1000')
     await userEvent.tab()

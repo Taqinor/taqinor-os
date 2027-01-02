@@ -86,35 +86,32 @@ def conception_pour_lead(lead, company):
         return vide
     from .models import Devis
     tous = Devis.objects.filter(lead_id=lead_id, company=company)
-    devis = (tous.filter(roof_layout__isnull=False)
-             .order_by('-date_creation', '-id').first())
+    devis = tous.filter(roof_layout__isnull=False).only('roof_image').order_by('-date_creation', '-id').first()
 
-    # ACAL2021 — la pastille lit la CONCEPTION courante (moteur unique) : plus le
-    # kWc du dernier devis ni du calepinage. R2-10 — le LIEN vers le calepinage
-    # et le devis le plus récent restent servis (devis ou non).
-    dernier = tous.order_by('-date_creation', '-id').first()
+    # ACAL2021 — la pastille lit la CONCEPTION courante (moteur unique), plus le kWc du dernier devis ni du
+    # calepinage. R2-10 — le LIEN vers le calepinage et LE devis retenu (L5F-284, règle du CRM) restent servis.
+    from apps.crm.devis_selectors import devis_retenu_de
+    retenu = devis_retenu_de(lead, tous.defer('roof_layout', 'electrical_design', 'pdf_render_meta'))
     ouvert = _calepinage_ouvert_mesure(company, lead_id, avec_kwc=False)
-    calepinage = ouvert['calepinage'] if ouvert else None
     kwc, estime = _kwc_de_la_conception(company, lead_id)
 
     image_url = None
     if devis is not None and (devis.roof_image or '').strip():
         from .domain.stockage_toiture import url_fichier_toiture_devis
         image_url = url_fichier_toiture_devis(devis.pk)
-    # Clé ADDITIVE : le devis le plus récent du lead (statut : « vendus » ne se
-    # dit que d'un devis accepté).
-    servie = {'kwc': kwc, 'image_url': image_url, 'calepinage': calepinage,
-              'devis': _devis_servi(dernier)}
+    # Clé ADDITIVE (statut : « vendus » ne se dit que d'un devis accepté).
+    servie = {'kwc': kwc, 'image_url': image_url,
+              'calepinage': ouvert['calepinage'] if ouvert else None, 'devis': _devis_servi(retenu)}
     if estime:  # Y-3 — clé ADDITIVE : aucun panneau posé, ce kWc est un besoin estimé
         servie['estime'] = True
     return servie
 
 
 def _devis_servi(devis):
-    """``{id, reference, statut}`` du devis le plus récent, ou ``None``.
+    """``{id, reference, statut}`` du devis retenu, ou ``None``.
 
     Il porte TOUJOURS ``kwc`` : SA puissance (``puissance_kwc_du_devis``, la
-    règle unique du kWc d'un devis, lue sur ses lignes ; ``None`` illisible).
+    règle unique du kWc d'un devis, lue sur ses lignes ; ``None`` illisible), accepté : celle de l'option ACCEPTÉE.
     La pastille ne dit « vendus » que si ce kWc est celui de la conception
     qu'elle affiche (ACAL2021) ; et « devisés » ne se dit qu'avec CE kWc, jamais
     celui de la conception (lot 51 : 11 panneaux conçus, 4 au devis).
@@ -125,7 +122,7 @@ def _devis_servi(devis):
              'statut': devis.statut}
     from .domain.scenario import puissance_kwc_du_devis
     try:
-        brut = puissance_kwc_du_devis(devis)
+        brut = puissance_kwc_du_devis(devis, option=devis.option_acceptee if devis.statut == 'accepte' else '')
         servi['kwc'] = float(brut) if brut not in (None, '') else None
     except Exception as exc:  # noqa: BLE001 — une pastille ne casse jamais la fiche (D-ENF22-BLE001)
         logger.warning('ACAL2021 : kWc du devis %s illisible : %s', devis.pk, exc)

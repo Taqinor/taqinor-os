@@ -340,6 +340,34 @@ class KpiApiTests(AssertQueryBudgetMixin, TestCase):
                     'nb_nuit_rappeles_avant_930', 'nb_nuit'):
             self.assertIn(cle, resp.data)
 
+    def test_chacun_voit_le_chiffre_de_sa_portee(self):
+        """L5F-076 (Reda, 27/12/2026) — deux commerciaux : chacun ne compte que
+        ses leads (« vos leads ») ; le Directeur compte toute l'équipe."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import SCOPE_SELF
+        vendeur = Role.objects.create(
+            company=self.company, nom='mry19-vendeur',
+            permissions=['crm_voir', SCOPE_SELF])
+        directeur = Role.objects.create(
+            company=self.company, nom='mry19-directeur',
+            permissions=['crm_voir', 'roles_gerer'])
+        lus = {}
+        for nom, role, nombre in (('a', vendeur, 1), ('b', vendeur, 2),
+                                  ('chef', directeur, 0)):
+            compte = User.objects.create_user(
+                username=f'mry19-portee-{nom}', password='x',
+                company=self.company, role=role)
+            for i in range(nombre):
+                Lead.objects.create(company=self.company, nom=f'{nom}{i}',
+                                    stage=stages.NEW, owner=compte)
+            lus[nom] = compte
+        for nom, attendu in (('a', (1, 'vos_leads')), ('b', (2, 'vos_leads')),
+                             ('chef', (3, 'equipe'))):
+            api = APIClient()
+            api.force_authenticate(lus[nom])
+            lu = api.get(KPI_URL).data
+            self.assertEqual((lu['nb_leads'], lu['portee']), attendu, nom)
+
     def test_parametre_jours_invalide_retombe_sur_le_defaut(self):
         resp = self.api.get(KPI_URL, {'jours': 'beaucoup'})
         self.assertEqual(resp.status_code, 200)

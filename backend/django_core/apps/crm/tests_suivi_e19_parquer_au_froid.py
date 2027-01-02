@@ -30,7 +30,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
-from apps.crm import horaires, stages, cadence_plan
+from apps.crm import activity, horaires, stages, cadence_plan
 from apps.crm.cadence_reperes import (
     CHAMP_MISE_AU_FROID, MOTIF_PARQUE_AU_FROID, MOTIF_PASSE_EN_FROID)
 from apps.crm.controle_listes import mises_au_froid
@@ -217,6 +217,96 @@ class ParquerAuFroidTests(TestCase):
         avant = self._touches()
         self._froid_puis_annuler('budget')
         self.assertEqual(self._touches(), avant)
+
+    # ── Demande 6 du suivi (L5S-089) — ``annuler_passage_au_froid`` ──
+    def _au_froid_par(self, chemin, raison='budget'):
+        if chemin == 'fiche':
+            res = self._patch({'stage': stages.COLD, 'parc_raison': raison})
+        elif chemin == 'lot':
+            res = self.api.post('/api/django/crm/leads/bulk/', {
+                'action': 'set_stage', 'ids': [self.lead.pk],
+                'stage': stages.COLD, 'parc_raison': raison}, format='json')
+        else:
+            from apps.crm.fiche_funnel import parquer_lead
+            self.lead.refresh_from_db()
+            parquer_lead(self.lead, raison, None, self.acteur)
+            self.lead.refresh_from_db()
+            return
+        self.assertEqual(res.status_code, 200, res.content)
+        self.lead.refresh_from_db()
+
+    def test_annuler_le_passage_au_froid_des_trois_chemins(self):
+        from apps.crm.fiche_ecritures import annuler_passage_au_froid
+        filet = self._filet_ouvert()
+        for parc in ((None, None), ('nurture', 'trop_cher')):
+            for chemin in ('fiche', 'lot', 'suivi'):
+                with self.subTest(parc=parc, chemin=chemin):
+                    Lead.objects.filter(pk=self.lead.pk).update(
+                        relance_date=filet.due_date, parc_etat=parc[0],
+                        parc_raison=parc[1], parc_jusqu_au=None)
+                    avant = self._parcage(), self._touches()
+                    self._au_froid_par(chemin)
+                    self.assertEqual(self.lead.stage, stages.COLD)
+                    self.assertNotEqual(self._touches(), avant[1])
+                    self.assertTrue(
+                        annuler_passage_au_froid(self.lead, self.acteur))
+                    self.assertEqual((self._parcage(), self._touches()), avant)
+                    derniere = self.lead.activites.filter(
+                        field='stage').order_by('-pk').first()
+                    self.assertEqual(
+                        (derniere.old_value, derniere.new_value),
+                        (stages.STAGE_LABELS[stages.COLD],
+                         stages.STAGE_LABELS[stages.CONTACTED]))
+
+    def test_annuler_le_passage_au_froid_refuse_sans_rien_ecrire(self):
+        from apps.crm.fiche_ecritures import annuler_passage_au_froid
+
+        def refuse():
+            self.lead.refresh_from_db()
+            avant = Lead.objects.values().get(pk=self.lead.pk)
+            lignes = self.lead.activites.count()
+            self.assertFalse(annuler_passage_au_froid(self.lead, self.acteur))
+            self.assertEqual(Lead.objects.values().get(pk=self.lead.pk), avant)
+            self.assertEqual(self.lead.activites.count(), lignes)
+
+        refuse()  # jamais au Froid
+        self._au_froid_par('suivi')
+        Lead.objects.filter(pk=self.lead.pk).update(perdu=True)
+        refuse()
+        Lead.objects.filter(pk=self.lead.pk).update(
+            perdu=False, stage=stages.FOLLOW_UP)
+        refuse()  # déjà ressortie
+        # Une ligne « Signé → Froid » d'avant le refus du 02/01/2027.
+        Lead.objects.filter(pk=self.lead.pk).update(stage=stages.COLD)
+        activity.log_bulk_change(
+            self.lead, self.acteur, 'stage', stages.SIGNED, stages.COLD)
+        refuse()  # venait de « Signé »
+        self.lead.activites.filter(field='stage').delete()
+        refuse()  # née au Froid : aucune ligne à défaire
+
+    def test_une_veille_d_avant_n_est_pas_devinee(self):
+        """Lot et suivi n'écrivent pas la date de la veille : parcage vidé."""
+        from apps.crm.fiche_ecritures import annuler_passage_au_froid
+        from apps.crm.fiche_funnel import parquer_lead
+        parquer_lead(self.lead, 'plus_tard_date', datetime.date(2026, 11, 2),
+                     self.acteur)
+        self._au_froid_par('suivi')
+        self.assertTrue(annuler_passage_au_froid(self.lead, self.acteur))
+        self.assertEqual(self._parcage()[:4],
+                         (stages.CONTACTED, None, None, None))
+
+    def test_les_anciens_libelles_de_l_historique_restent_lisibles(self):
+        """Demande 7 — quatre libellés changent ; une ligne d'hier se défait."""
+        from apps.crm.fiche_ecritures import _valeur_de_parcage
+        for ancien, neuf, code in (
+                ('Injoignable', 'Injoignable après plusieurs essais', 'injoignable'),
+                ('Pas maintenant (sans date)', 'Projet repoussé',
+                 'pas_maintenant_sans_date'),
+                ('Trop cher', 'Trop cher pour lui', 'trop_cher'),
+                ('Acheté ailleurs', 'Déjà équipé', 'achete_ailleurs')):
+            self.assertEqual(Lead.ParcRaison(code).label, neuf)
+            for texte in (ancien, neuf):
+                self.assertEqual(_valeur_de_parcage('parc_raison', texte), code)
 
     def test_une_etape_de_filet_ne_bloque_plus_les_reveils(self):
         filet = self._filet_ouvert()
@@ -666,7 +756,7 @@ class LigneDuControleAuFroidTests(TestCase):
         notes = next(ligne['notes']
                      for ligne in objection_mining_rows(self.company)
                      if ligne['id'] == self.lead.pk)
-        self.assertIn('Mise au Froid : Trop cher.', notes)
+        self.assertIn('Mise au Froid : Trop cher pour lui.', notes)
 
     def test_patch_sur_une_fiche_dont_le_parcage_d_avant_est_reste(self):
         Lead.objects.filter(pk=self.lead.pk).update(

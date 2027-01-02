@@ -102,6 +102,8 @@ const ficheLead = (page) =>
  */
 async function creerLeadJoignable(page, { nom, facture, telephone = '0612345678', ville = 'Casablanca' }) {
   await boutonNouveauLead(page).click()
+  // L5F-182 : « Nouveau lead » ouvre d'abord la saisie courte ; le formulaire complet est à un clic.
+  await page.getByRole('button', { name: 'Formulaire complet' }).click()
   const modal = ficheLead(page)
   await expect(modal.getByRole('heading', { name: 'Nouveau lead' })).toBeVisible()
   await modal.locator('#lf-nom').fill(nom)
@@ -114,6 +116,9 @@ async function creerLeadJoignable(page, { nom, facture, telephone = '0612345678'
   // de PDF à rendre (run nocturne 37573380397).
   if (ville) await modal.locator('#lf-ville').fill(ville)
   await modal.getByRole('button', { name: 'Créer le lead' }).click()
+  // L5F-184 — la fiche du lead créé s'ouvre ; on la ferme (montage, hors budget).
+  await expect(ficheLead(page).locator('.modal-title')).toContainText(nom)
+  await ficheLead(page).locator('.modal-close').first().click()
   await expect(ficheLead(page)).toHaveCount(0)
   return nom
 }
@@ -327,7 +332,7 @@ test('EZ17 — appel noté + relance posée : ≤4 interactions (chemin rapide)'
 /** Fiche du lead de la vente → onglet Devis → dialogue d'acompte (2 gestes). */
 async function ouvrirDialogueAcompte(page, b, leadId) {
   await page.goto(`/crm/leads/${leadId}`)
-  await b.clic(page.getByRole('tab', { name: /devis/i }), 'onglet Devis')
+  await b.clic(page.locator('button[data-groupe="devis"]'), 'onglet Devis')
   const panneau = page.getByTestId('panneau-vente').first()
   await expect(panneau).toBeVisible({ timeout: 20_000 })
   await b.clic(panneau.getByRole('button', { name: /Facturer l.acompte/ }), 'Facturer l’acompte')

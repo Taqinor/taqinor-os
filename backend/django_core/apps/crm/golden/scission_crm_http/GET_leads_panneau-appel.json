@@ -288,7 +288,7 @@
    {
     "champ": "facture_hiver",
     "choix": null,
-    "libelle": "facture hiver",
+    "libelle": "Facture mensuelle (MAD/mois)",
     "nature": "nombre",
     "question": "Question à l'appel : « Votre facture d'électricité, elle est de combien ? Elle couvre un mois ou deux mois ? » — le montant ENREGISTRÉ est toujours MENSUEL : une facture de deux mois est divisée par deux à la saisie.",
     "section": "energie"
@@ -296,7 +296,7 @@
    {
     "champ": "facture_ete",
     "choix": null,
-    "libelle": "facture ete",
+    "libelle": "Facture Été (MAD/mois)",
     "nature": "nombre",
     "question": "Question à l'appel : « Combien payez-vous en été, à peu près ? »",
     "section": "energie"
@@ -537,7 +537,7 @@
     ],
     "libelle": "Qui décide",
     "nature": "choix",
-    "question": "Question à l'appel : « Qui décide avec vous de ce projet ? » (vide = pas encore posée). Renseigné à « avec le conjoint / la famille » ou « avec un associé / la direction », il pose l’étiquette « Décision à plusieurs » qui pilote la touche du dimanche en famille. Question ORALE uniquement : jamais dans le questionnaire envoyé au client.",
+    "question": "Question à l'appel : « Qui décide avec vous de ce projet ? » (vide = pas encore posée). Renseigné à « avec le conjoint / la famille » ou « avec un associé / la direction », il pose l’étiquette « Décision à plusieurs » qui pilote l’étape du dimanche en famille. Question ORALE uniquement : jamais dans le questionnaire envoyé au client.",
     "section": null
    },
    {

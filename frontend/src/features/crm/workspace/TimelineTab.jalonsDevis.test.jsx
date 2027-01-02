@@ -11,7 +11,7 @@ import { matchesTimelineFilter, TIMELINE_FILTERS } from './timelineFiltres'
    `apps.ventes.selectors.devis_events_for_lead` (QX32be) avait été écrit POUR
    cette fusion et n'avait AUCUN appelant. Côté écran tout était déjà prêt
    depuis QX32 — `ChatterTimeline` rend les quatre `kind` (📤 👁️ ✅ ❌) et
-   `matchesTimelineFilter` expose le filtre « Devis » — il ne manquait que la
+   `matchesTimelineFilter` les range dans « Échanges » — il ne manquait que la
    SOURCE. Ce test IMPORTE le contrat committé côté serveur
    (`apps/crm/contract_samples/lead_jalons_devis.json`), le même que le test
    backend affirme : aucune forme n'est recopiée à la main ici, donc les deux
@@ -30,18 +30,18 @@ describe('CRX37 — jalons devis dans la timeline du lead', () => {
     expect(JALONS.length).toBeGreaterThan(0)
   })
 
-  it('chaque jalon du contrat tombe dans le filtre « Devis »', () => {
-    expect(TIMELINE_FILTERS.map((f) => f.key)).toContain('devis')
+  it('chaque jalon du contrat est un échange, montré aussi par « Tout le détail »', () => {
+    expect(TIMELINE_FILTERS.map((f) => f.key)).toContain('echanges')
     for (const jalon of JALONS) {
-      expect(matchesTimelineFilter(jalon.kind, 'devis')).toBe(true)
-      expect(matchesTimelineFilter(jalon.kind, 'tous')).toBe(true)
+      expect(matchesTimelineFilter(jalon, 'echanges')).toBe(true)
+      expect(matchesTimelineFilter(jalon, 'tout')).toBe(true)
     }
   })
 
-  it("un jalon n'apparaît pas dans les filtres notes / appels / e-mails / système", () => {
+  it("un jalon n'apparaît pas dans les filtres notes / appels", () => {
     for (const jalon of JALONS) {
-      for (const autre of ['notes', 'appels', 'emails', 'systeme']) {
-        expect(matchesTimelineFilter(jalon.kind, autre)).toBe(false)
+      for (const autre of ['notes', 'appels']) {
+        expect(matchesTimelineFilter(jalon, autre)).toBe(false)
       }
     }
   })

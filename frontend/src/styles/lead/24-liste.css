@@ -39,16 +39,24 @@
   }
 }
 
-/* Lead archivé : ligne grisée/atténuée (visible via Tous / Archivés). */
+/* Lead archivé : fond de piste et nom en retrait (visible via Tous / Archivés).
+   Sans transparence, et sans gris 3 ni orange de signe en texte sur ce fond. */
 .lv-table tbody tr.lv-row-archived {
-  opacity: 0.55;
   background: var(--surface-2, var(--muted));
 }
 @media (hover: hover) {
   .lv-table tbody tr.lv-row-archived:hover {
-    opacity: 0.75;
     background: var(--surface-2, var(--accent));
   }
+}
+.lv-wrap .lv-table tbody tr.lv-row-archived .lv-lead-name,
+.lv-wrap .lv-table tbody tr.lv-row-archived :is(.lv-tel-bouton, .lv-tl-ou, .lv-star, span.lv-message) {
+  color: var(--texte-2);
+}
+.lv-wrap .lv-table tbody tr.lv-row-archived .lv-etat-retard { color: var(--retard-texte); }
+.lv-wrap .lv-table .lv-lead-archived-by {
+  background: var(--surface);
+  color: var(--texte-2);
 }
 
 /* ── En-têtes triables ── */
@@ -71,7 +79,7 @@
   }
 }
 .lv-th-btn:focus-visible {
-  outline: 2px solid var(--or, var(--cat-gold));
+  outline: 2px solid var(--lien, var(--color-info));
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -156,7 +164,8 @@
 }
 
 /* L5F-170 — la prochaine action : pastille ou signe, puis ses mots. */
-.lv-quoi { display: inline-flex; align-items: center; gap: 9px; max-width: 100%; vertical-align: middle; }
+/* Sans place sur la ligne, l'action passe dessous, entière ; seul un texte libre plus long que la colonne se coupe. */
+.lv-quoi { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 9px; max-width: 100%; vertical-align: middle; }
 .lv-quoi-action { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--texte-2); }
 .lv-etat { display: inline-flex; align-items: center; gap: 7px; flex: none; }
 .lv-etat + .lv-quoi-action { margin-left: -4px; }
@@ -165,8 +174,8 @@
 .lv-quoi-rappel .lv-quoi-action { overflow: visible; white-space: normal; }
 /* Lot 2 — les deux lignes (2 × 18 px) tiennent dans la rangée de 38 px : la rangée n'en grandit pas. */
 @media (min-width: 769px) and (pointer: fine) {
-  .lv-quoi-rappel { display: flex; }
-  .lv-quoi-rappel .sg-jr, .lv-quoi-rappel .lv-quoi-action, .lv-quoi-rappel .lv-etat { height: 18px; line-height: 18px; }
+  .lv-quoi { display: flex; line-height: 18px; }
+  .lv-quoi .sg-jr, .lv-quoi .lv-quoi-action, .lv-quoi .lv-etat { height: 18px; line-height: 18px; }
 }
 /* Le triangle dit déjà le retard : la date et l'action gardent la place. */
 .lv-quoi .quoi-mot { font-size: 0; }
@@ -323,14 +332,19 @@
   .lv-wrap .lv-table.lv-avec-actions thead th:not(.lv-check-col),
   .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td:not(.lv-check-col) { padding: 0 6px; }
   .lv-table.lv-avec-actions col[data-col='lead'] { width: 154px !important; }
-  .lv-table.lv-avec-actions col[data-col='ville'] { width: 72px !important; }
+  .lv-table.lv-avec-actions col[data-col='ville'] { width: 77px !important; }
   .lv-table.lv-avec-actions col[data-col='stage'] { width: 120px !important; }
   .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 180px !important; }
   .lv-table.lv-avec-actions col[data-col='telephone'] { width: 160px !important; }
   .lv-table.lv-avec-actions .lv-tel { gap: 2px; }
-  .lv-table.lv-avec-actions col[data-col='owner'] { width: 64px !important; }
+  .lv-table.lv-avec-actions col[data-col='owner'] { width: 72px !important; }
   .lv-table.lv-avec-actions col[data-col='facture'] { width: 74px !important; }
   .lv-table.lv-avec-actions col[data-col='dernier_contact'] { width: 98px !important; }
+  /* « Casablanca » et « Sans responsable » entiers : la ville en 13 px, le
+     responsable absent sur deux lignes, sans marge à droite. */
+  .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td.lv-texte { padding-right: 0; font-size: var(--t-13); }
+  .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td:has(> .sg-resp-aucun) { padding-right: 0; }
+  .lv-table.lv-avec-actions td .sg-resp-aucun { font-size: var(--t-12); line-height: 1.15; text-align: left; white-space: normal; }
   /* « Actions » : ses quatre boutons, sans vide. */
   .lv-table.lv-avec-actions col[data-col='actions'] { width: 110px !important; }
   .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td[data-label='Actions'] { padding: 0 4px; }
@@ -351,10 +365,10 @@
 /* Le surplus allant au nom, l'étape et la ville prennent d'abord ce qu'il
    faut à « Devis envoyé » et « Sidi Slimane ». */
 @media (min-width: 769px) and (max-width: 1600px) and (pointer: fine) {
-  .lv-table.lv-avec-actions.lv-nom-elastique col[data-col='stage'] { width: 140px !important; }
+  .lv-table.lv-avec-actions.lv-nom-elastique col[data-col='stage'] { width: 133px !important; }
   .lv-table.lv-avec-actions.lv-nom-elastique col[data-col='ville'] { width: 100px !important; }
   /* « Dernier contact » ajoutée : la ville reste étroite, pour ne pas défiler à 1366. */
-  .lv-table.lv-avec-actions.lv-nom-elastique:has(col[data-col='dernier_contact']) col[data-col='ville'] { width: 72px !important; }
+  .lv-table.lv-avec-actions.lv-nom-elastique:has(col[data-col='dernier_contact']) col[data-col='ville'] { width: 77px !important; }
 }
 /* Grand écran : les mêmes deux colonnes, avec des marges plus larges. */
 @media (min-width: 1601px) and (pointer: fine) {
@@ -365,6 +379,8 @@
   .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 168px !important; }
   .lv-table.lv-avec-actions col[data-col='telephone'] { width: 132px !important; }
   .lv-table.lv-avec-actions .lv-tel-bouton { display: none; }
+  /* L5F-189 : « +212 6 12 34 56 78 » tient en entier. */
+  .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td.m-hide:has(> .lv-tel) { padding-right: 0; }
   /* Sous cette largeur le nom garde ses 180 px et le tableau défile. */
   .lv-table.lv-avec-actions.lv-nom-elastique { min-width: 1004px; }
   .lv-table.lv-avec-actions.lv-nom-elastique:has(col[data-col='dernier_contact']) { min-width: 1054px; }
@@ -379,11 +395,14 @@
 /* LB31 — aligned on .kb-star (was a raw grey, same token the kanban side
    already uses). */
 .lv-star {
-  color: var(--filet-fort, var(--border));
+  color: var(--texte-3, var(--muted-foreground));
 }
 .lv-star-on {
-  color: var(--or, var(--cat-gold));
+  color: var(--or-texte, var(--warning-text));
 }
+/* Pleine ou creuse : la priorité se lit aussi sans la couleur. */
+.lv-star:not(.lv-star-on) { font-size: 0; }
+.lv-star:not(.lv-star-on)::after { content: '☆'; font-size: var(--t-14, 0.95rem); }
 
 /* ── Relance en retard ── */
 .lv-relance-late {
@@ -493,7 +512,7 @@
 @media (max-width: 768px) {
   .lv-table.data-table tr.lv-row { padding: 0; border-left-width: 1px; }
   .lv-table.data-table td.lv-tl-cellule { display: block; padding: 0; text-align: left; }
-  .lv-tl { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 2px 8px 8px; }
+  .lv-tl { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 70px; padding: 1px 0 1px 8px; overflow: clip; } /* même hauteur, action sur une ou deux lignes ; aucune zone de frappe chez la voisine */
   .lv-tl-rond { position: relative; display: inline-flex; flex: none; }
   /* La case couvre le rond : cible de 44 px, visible une fois cochée. */
   .lv-wrap .lv-tl-rond > button {
@@ -515,25 +534,26 @@
     background: radial-gradient(circle, var(--nuit) 0 14px, transparent 14.5px);
     color: var(--nuit-texte);
   }
-  .lv-tl-texte { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; min-width: 0; }
-  .lv-tl-gestes { display: flex; flex: none; align-items: center; margin-right: -2px; }
+  .lv-tl-texte { display: flex; flex: 1 1 auto; flex-direction: column; justify-content: space-evenly; align-self: stretch; align-items: flex-start; min-width: 0; }
+  .lv-tl-gestes { display: flex; flex: none; align-items: center; margin-right: -6px; }
   .lv-wrap .lv-tl-gestes button[aria-label="Actions du lead"] { width: 44px; height: 44px; }
   .lv-wrap .lv-table .lv-tl .lv-lead-name {
     display: block;
     max-width: 100%;
-    min-height: 18px;
+    min-height: 17px;
     padding: 0;
     overflow: hidden;
-    line-height: 18px;
+    line-height: 17px;
     text-align: left;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .lv-tl .lv-quoi { gap: 7px; margin: 2px 0; font-size: var(--t-13); line-height: 18px; white-space: nowrap; }
+  .lv-tl .lv-quoi { gap: 0 4px; margin: 0; font-size: var(--t-13); line-height: 16px; white-space: nowrap; }
   .lv-tl .lv-quoi-rappel { display: flex; column-gap: 6px; white-space: normal; }
+  .lv-tl .lv-etat { gap: 4px; }
   .lv-tl .lv-etat + .lv-quoi-action { margin-left: -2px; }
   .lv-tl .sg-jr + .lv-quoi-action { color: var(--texte-1); }
-  table .lv-tl span.sg-jr { min-width: 36px; height: 20px; padding: 0 6px; background: var(--retard-fond); }
+  table .lv-tl span.sg-jr { min-width: 36px; height: 18px; padding: 0 6px; background: var(--retard-fond); }
   table .lv-tl .sg-jr.sg-jr-fort { background: var(--retard-fort-fond); }
   .lv-tl-ou {
     display: flex;
@@ -554,8 +574,8 @@
     align-items: flex-end;
     min-width: 44px;
     min-height: 44px;
-    margin: -22px 0 -6px;
-    padding: 0 0 6px;
+    margin: -27px 0 -1px; /* dans sa fiche, même quand l'action prend deux lignes */
+    padding: 0 0 1px;
     border: 0;
     background: none;
     color: inherit;
@@ -731,10 +751,10 @@
 @media (max-height: 800px) {
   [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 14px; }
 }
-/* Au téléphone, au-dessus de la barre du pouce. */
+/* Au téléphone, au-dessus de la barre du pouce et de « + Nouveau lead » (120 px). */
 @media (max-width: 640px) {
   [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) {
-    bottom: calc(96px + env(safe-area-inset-bottom));
+    bottom: calc(132px + env(safe-area-inset-bottom));
   }
   [data-sonner-toaster] [data-sonner-toast].sg-annule { min-height: 52px; padding-right: 4px; }
   [data-sonner-toaster] .sg-annule [data-button] { min-height: 44px; }
@@ -756,6 +776,22 @@
 }
 .lp-lecture > :first-child { flex: none; }
 .lp-lecture > :last-child { overflow: hidden; text-overflow: ellipsis; }
+/* Au téléphone, la barre tient sur une ligne : la mention se pose à gauche de « Nouveau lead ». */
+@media (max-width: 768px) {
+  .lp-page .lp-lecture {
+    position: fixed;
+    left: max(16px, env(safe-area-inset-left));
+    bottom: calc(52px + env(safe-area-inset-bottom) + 12px);
+    z-index: var(--z-sticky, 1100);
+    height: 32px;
+    max-width: calc(100vw - 182px);
+    padding-inline: 8px;
+    border-radius: var(--r-bouton);
+    background: var(--surface);
+    box-shadow: var(--ombre-carte);
+    font-size: var(--t-12);
+  }
+}
 /* Au bureau elle prend la place de la date, qui garde sa largeur. */
 @media (min-width: 769px) {
   .lp-bandeau-date { position: relative; }
@@ -765,3 +801,6 @@
 @media (min-width: 1340px) {
   .lp-bandeau-date > .lp-lecture { inset-inline-end: auto; }
 }
+
+/* La ligne perdue survolée fonce son fond : l'étoile creuse passe au gris 2. */
+.lv-wrap .lv-table tbody tr.lv-row-perdu .lv-star:not(.lv-star-on) { color: var(--texte-2); }

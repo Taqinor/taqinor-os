@@ -26,7 +26,7 @@ import { resolveCss } from '../../../test/readCss.mjs'
    `.num`, actions facture/chantier busy-par-id), CTA « Devis automatique »
    (prêt → bouton + menu ; pas prêt → champs manquants cliquables), barre
    WhatsApp multi-devis FR/Darija (état `wa` fourni par le parent — ici des
-   props contrôlées, comme le fera réellement ContextRail). */
+   props contrôlées, comme le fera réellement CorpsFiche). */
 
 const {
   apercuFacturerVente, createFromDevis, whatsappDevis, whatsappDevisApercu, shareLinkDevis, getOffresTaillesDevis,
@@ -1985,7 +1985,8 @@ describe('ALEA55 — formats du PDF sur la carte, relance J+3 dans la boîte d�
     expect(updateLead).not.toHaveBeenCalled()
     await user.click(case_)
     await user.click(screen.getByRole('button', { name: /Copier le lien|Copié/ }))
-    await waitFor(() => expect(updateLead).toHaveBeenCalledWith(7, { relance_date: dateRelanceJ3() }))
+    // L5F-280 — la relance est confiée au moteur de la fiche (qui l'envoie avec la version lue), jamais écrite à côté.
+    await waitFor(() => expect([onAction.mock.calls.some(([t, c]) => t === 'set-field' && c.key === 'relance_date' && c.value === dateRelanceJ3()), updateLead.mock.calls.length]).toEqual([true, 0]))
     expect(await screen.findByText(/Relance planifiée le/)).toBeInTheDocument()
   })
 

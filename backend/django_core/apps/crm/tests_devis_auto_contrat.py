@@ -120,7 +120,7 @@ class TestDevisAutoContrat(TestCase):
         lead = Lead.objects.create(
             company=self.company, nom='Été', facture_hiver=Decimal('500'),
             ete_differente=True, ville='Casablanca')
-        self.assertEqual(champs_manquants(lead), ['facture été'])
+        self.assertEqual(champs_manquants(lead), ['Facture Été (MAD/mois)'])
         self.assertEqual(champs_requis(lead),
                          [['facture_hiver', 'conso_mensuelle_kwh'], ['facture_ete'], ['ville', 'gps_lat']])
 

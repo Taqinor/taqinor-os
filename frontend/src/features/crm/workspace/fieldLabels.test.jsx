@@ -26,7 +26,7 @@ vi.mock('../../../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => []
 vi.mock('../useCanaux', () => ({ default: () => ({ labels: { walk_in: 'Visite/Walk-in' } }) }))
 vi.mock('../../../components/AssigneePicker', () => ({ default: () => <div data-testid="assignee" /> }))
 vi.mock('../../../components/CustomFieldsInput', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/AppointmentBooker', () => ({ default: () => null }))
+vi.mock('./AppointmentBooker', () => ({ default: () => null }))
 vi.mock('../relances/PlanifierVisiteModal', () => ({ default: () => null }))
 // Le catalogue de structures vient du serveur : le sélecteur rend son champ
 // avec l'identifiant reçu, comme avec un catalogue rempli.

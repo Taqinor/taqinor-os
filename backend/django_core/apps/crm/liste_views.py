@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from .leads_selectors import q_recherche_leads
 from .models import Lead
+from .params_requete import filtre_responsable_param, rejeter_param_repete
 
 #: L5F-311 — valeur de ``?ordering=`` qui range la liste par urgence.
 TRI_URGENCE = 'urgence'
@@ -30,14 +31,23 @@ class LeadListeMixin:
         # mêmes clés, même ordre que ``PageNumberPagination`` (octet pour
         # octet). Le viewset est toujours paginé (``StandardPagination``,
         # ``page_size`` jamais nul) : ``page`` n'est donc jamais ``None``.
-        leads = self.filter_queryset(self.get_queryset())
+        # Demande 3 du suivi — ``?owner=`` borné comme sur ``compteurs``,
+        # ou ``__sans__`` (essai 5) : les leads sans responsable.
+        rejeter_param_repete(request, 'owner')
+        responsable = filtre_responsable_param(request)
+        leads = self.filter_queryset(self.get_queryset()).filter(**responsable)
         seuil = None
         # L5F-311 — ``?ordering=urgence`` : la plus urgente d'abord, dans
         # l'ordre de l'écran ; la première page porte donc les retards.
         if request.query_params.get('ordering') == TRI_URGENCE:
             from .leads_selectors import trier_par_urgence
             leads, seuil = trier_par_urgence(leads, request.user.company)
-        page = self.paginate_queryset(leads)
+        # Le tri et le filtre ne rendent que les identifiants de la page ; les
+        # annotations d'une ligne (score, dernier contact, tentatives) ne se
+        # calculent que pour elle, pas pour toutes les lignes sautées avant.
+        ids = self.paginate_queryset(leads.values_list('pk', flat=True))
+        lignes = leads.order_by().in_bulk(ids) if ids else {}
+        page = [lignes[pk] for pk in ids if pk in lignes]
         return Response({
             'count': self.paginator.page.paginator.count,
             'next': self.paginator.get_next_link(),
@@ -94,7 +104,7 @@ class LeadListeMixin:
                 .filter(content_type=ct, object_id__in=ids, done=False,
                         due_date__isnull=False)
                 .select_related('activity_type')
-                .order_by('object_id', 'due_date'))
+                .order_by('object_id', 'due_date', 'pk'))
         for act in acts:
             # order_by garantit due_date croissant par lead — on ne garde
             # que la PREMIÈRE (la plus proche) rencontrée par lead.

@@ -25,7 +25,7 @@
 import { test, expect } from '@playwright/test'
 import {
   API_DJANGO as API, lireJson, posterWebhookSite, telephoneMobileUnique,
-  creerDevisCommercialDepuisLead, uniq, tariferPostesCiDemo, retablirPrixPartages,
+  creerDevisCommercialDepuisLead, uniq, tariferPostesCiDemo, retablirPrixPartages, ouvrirGroupeFiche,
 } from './helpers.js'
 
 const CLE_REPLI = 'taqinor.lw.collapsed'
@@ -81,12 +81,10 @@ test.describe('CIQ424 — lead pro, du site au générateur', () => {
     await page.addInitScript((cle) => { try { localStorage.removeItem(cle) } catch { /* sans stockage */ } }, CLE_REPLI)
     await page.goto(`/crm/leads/${lead.id}`)
     const pro = page.locator('section.lw-section[data-nav-id="pro"]')
+    await ouvrirGroupeFiche(page, 'type')
     await expect(pro).toBeVisible({ timeout: 30_000 })
-    await expect(pro.locator('.lw-section-head')).toHaveAttribute('aria-expanded', 'true')
-    for (const id of ['energie', 'toiture']) {
-      await expect(page.locator(`section.lw-section[data-nav-id="${id}"] .lw-section-head`),
-        `section résidentielle « ${id} » repliée`).toHaveAttribute('aria-expanded', 'false')
-    }
+    await expect(page.locator('button[data-groupe="toit"]'),
+      'groupe « Toit et localisation » fermé').toHaveAttribute('aria-expanded', 'false')
     // ALEA53 (61015b690, 24/10/2026) — le questionnaire d'appel RÉSIDENTIEL
     // n'est plus monté pour un lead commercial/industriel (son rythme se pose
     // dans « Professionnel ») : absent, plus seulement replié.
@@ -113,7 +111,7 @@ test.describe('CIQ424 — lead pro, du site au générateur', () => {
     expect(detail.devis_auto?.visite_avant_devis?.requise, 'visite avant devis requise').toBe(true)
 
     await page.goto(`/crm/leads/${lead.id}`)
-    await page.locator('a.lw-rail-contact-link', { hasText: '☎' }).click()
+    await page.locator('.cs-action__principal').click()
     await expect(page.getByRole('dialog', { name: /Appel —/ })).toBeVisible()
     await expect(page.getByTestId('panneau-script-appel').first()).toBeVisible({ timeout: 30_000 })
     await expect(page.getByTestId('visite-avant-devis-pro')).toBeVisible()

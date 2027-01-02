@@ -1,0 +1,354 @@
+/* L5 CRM fiche — le fil du lead (note, filtres, ronds de canal). Maquette : docs/audits/l5-crm-fiche/maquette (version 5).
+   Toutes les valeurs viennent des jetons de 00-jetons-crm.css (classe .crm-jetons). */
+
+.lw-fil {
+  font-family: var(--police);
+  color: var(--texte-1);
+  min-height: 0;
+}
+
+.lw-fil__tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lw-fil__tete h3 {
+  margin: 0;
+  font-family: var(--police-titre);
+  font-size: var(--t-18);
+  font-weight: var(--graisse-forte, 600);
+  white-space: nowrap;
+}
+
+.lw-fil__suite {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--filet-fort) transparent;
+}
+
+.lw-fil__mois {
+  padding: 10px 0 2px;
+  font-size: var(--t-12);
+  font-weight: var(--graisse-forte, 600);
+  color: var(--texte-3);
+}
+
+/* Date à gauche, rond de 28 px sur la ligne de temps, puis titre et détail. */
+.lw-fil__ev {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px 28px minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 30px 9px 0;
+}
+
+/* 69 px = 44 (date) + 12 (gouttière) + 14 (demi-rond) - 1 (demi-trait). */
+.lw-fil__ev::before {
+  content: '';
+  position: absolute;
+  left: 69px;
+  top: 40px;
+  bottom: -6px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--filet);
+}
+
+.lw-fil__ev:last-child::before { display: none; }
+
+.lw-fil__date {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--t-12);
+  line-height: 16px;
+  color: var(--texte-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lw-rond {
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--texte-1);
+}
+
+.lw-rond--appel-repondu { background: var(--nuit); color: var(--nuit-texte); }
+.lw-rond--appel-sans-reponse { background: var(--surface); color: var(--texte-2); border: 1.5px dashed var(--contour-champ); }
+.lw-rond--appel { background: var(--surface); color: var(--texte-1); border: 1.5px solid var(--nuit); }
+.lw-rond--whatsapp { background: var(--wa-fond); color: var(--wa); }
+.lw-rond--auto,
+.lw-rond--creation,
+.lw-rond--inconnu { background: var(--surface); color: var(--texte-3); box-shadow: inset 0 0 0 1.5px var(--filet-fort); }
+.lw-rond--devis-envoye,
+.lw-rond--devis-ouvert { background: var(--jour-fond); color: var(--lien); }
+.lw-rond--devis-signe { background: var(--ok-fond); color: var(--ok-texte); }
+.lw-rond--devis-refuse { background: var(--retard-fond); color: var(--retard-texte); }
+.lw-rond--epinglee { background: var(--surveiller-fond); color: var(--or-texte); box-shadow: inset 0 0 0 1px var(--surveiller-filet); }
+
+.lw-fil__corps { min-width: 0; }
+
+.lw-fil__titre {
+  font-size: var(--t-14);
+  font-weight: var(--graisse-forte, 600);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* Le texte d'une note : une bulle. */
+.lw-fil__dit {
+  width: fit-content;
+  max-width: 100%;
+  font-weight: var(--graisse-normale, 400);
+  background: var(--surface-3);
+  border-radius: 4px 12px 12px 12px;
+  padding: 4px 12px;
+  margin-bottom: 2px;
+}
+
+.lw-fil__detail {
+  font-size: var(--t-13);
+  line-height: 18px;
+  color: var(--texte-2);
+  overflow-wrap: anywhere;
+}
+
+.lw-fil__masse {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: var(--r-puce);
+  background: var(--surface-2);
+  font-size: var(--t-12);
+}
+
+.lw-fil__piece {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  color: var(--lien);
+  min-height: 24px;
+}
+
+.lw-fil__epingler {
+  position: absolute;
+  top: 7px;
+  right: 0;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-puce);
+  background: transparent;
+  color: var(--texte-3);
+  cursor: pointer;
+}
+
+.lw-fil__epingler:focus-visible { outline: 2px solid var(--lien); outline-offset: 1px; }
+
+/* À la souris, l'épingle se montre au survol ou au clavier ; au doigt elle reste visible. */
+@media (hover: hover) {
+  .lw-fil__epingler { opacity: 0; }
+  .lw-fil__ev:hover .lw-fil__epingler,
+  .lw-fil__epingler:focus-visible { opacity: 1; }
+  .lw-fil__epingler:hover { background: var(--surface-2); color: var(--texte-1); }
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-fil__ev { padding-right: var(--cible); }
+  .lw-fil__epingler { width: var(--cible); height: var(--cible); top: 0; }
+  .lw-fil__piece { min-height: var(--cible); }
+}
+
+/* L5F-222 — les quatre filtres, en puces. */
+.lw-fil__puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.lw-fil__puce {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface-3);
+  color: var(--texte-1);
+  font: var(--graisse-forte, 600) var(--t-13) var(--police);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lw-fil__puce b { font-weight: var(--graisse-forte, 600); color: var(--texte-3); font-variant-numeric: tabular-nums; }
+.lw-fil__puce[aria-pressed='true'] { background: var(--nuit); color: var(--nuit-texte); box-shadow: var(--actif-ombre); }
+.lw-fil__puce[aria-pressed='true'] b { color: var(--nuit-texte); }
+.lw-fil__puce:focus-visible,
+.lw-fil__auto:focus-visible { outline: 2px solid var(--lien); outline-offset: 1px; }
+
+/* La ligne des événements automatiques, alignée sur le texte des entrées. */
+.lw-fil__auto {
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 0 0 63px;
+  border: 0;
+  background: none;
+  color: var(--texte-2);
+  font: var(--graisse-normale, 400) var(--t-13) var(--police);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lw-fil__auto svg { flex: none; }
+
+@media (hover: hover) {
+  .lw-fil__auto:hover { color: var(--texte-1); }
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-fil__puce { min-height: var(--cible); border-radius: 22px; }
+  .lw-fil__auto { min-height: var(--cible); }
+}
+
+/* L5F-223 — la note gardée en haut, hors du défilement. */
+.lw-fil__epingles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 30%;
+  flex: none;
+  overflow-y: auto;
+}
+
+.lw-fil__epingle {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--surveiller-fond);
+  box-shadow: inset 0 0 0 1px var(--surveiller-filet);
+  color: var(--surveiller-texte);
+  font-size: var(--t-13);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.lw-fil__epingle > svg { flex: none; margin-top: 2px; color: var(--or-texte); }
+.lw-fil__epingle > div { flex: 1; min-width: 0; }
+.lw-fil__epingle strong { font-weight: var(--graisse-forte, 600); }
+
+/* Dans le bloc, le bouton est toujours montré, à sa place dans la ligne. */
+.lw-fil__epingle .lw-fil__epingler { position: static; flex: none; opacity: 1; color: var(--surveiller-texte); }
+
+/* L5F-224 — le texte suit son propre sens : un texte arabe s'aligne à droite, un paragraphe après l'autre. */
+.lw-fil__texte {
+  text-align: start;
+  unicode-bidi: plaintext;
+  white-space: pre-wrap;
+}
+
+/* L5F-220 — la zone de note tient en une ligne : le champ, puis la dictée, la pièce jointe,
+   « Journal d'appel » et « Noter ». Le champ grandit avec le texte ; trop étroit, les gestes
+   passent dessous. La feuille du téléphone garde sa forme (14 et 29). */
+/* L'aide « @ » de la zone de note reste lue par les lecteurs d'écran (aria-describedby) ; dans la fiche elle ne prend
+   pas de ligne : la zone de note tient sur une ligne, à place fixe (maquette). */
+.lw-context-timeline .chatter-note-aide,
+.lw-note-feuille .chatter-note-aide {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  font-size: var(--t-12);
+}
+.lw-context-timeline .chatter-note-box {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 6px 6px 16px;
+  border-radius: var(--r-tuile);
+  background: var(--surface-3);
+  /* L5F-244 — contour à 3:1, en ombre rentrée pour ne rien déplacer. */
+  box-shadow: inset 0 0 0 1px var(--contour-champ);
+}
+.lw-context-timeline .chatter-note-box:focus-within {
+  box-shadow: inset 0 0 0 1px var(--contour-champ), 0 0 0 2px var(--filet-fort);
+}
+.lw-context-timeline .chatter-note-box textarea.chatter-note-input {
+  flex: 1 1 180px;
+  width: auto;
+  min-width: 0;
+  min-height: 40px;
+  max-height: calc(8 * 1.45em + 18px);
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--texte-1);
+  font-size: var(--t-16);
+}
+.lw-context-timeline .chatter-note-box textarea.chatter-note-input[data-longue] { flex-basis: 100%; }
+.lw-context-timeline .chatter-note-box textarea.chatter-note-input::placeholder {
+  overflow: hidden;
+  color: var(--texte-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lw-context-timeline .chatter-note-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  margin-left: auto;
+}
+.lw-context-timeline .chatter-note-actions button {
+  min-height: 32px;
+  height: 32px;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.lw-context-timeline .chatter-note-actions button[aria-label='Confidentialité de la dictée'] {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+}
+.lw-context-timeline .chatter-note-actions > button[aria-label='Attacher une pièce jointe à la note'],
+.lw-context-timeline .chatter-note-actions > button[aria-label^='Dicter la note'] {
+  width: 32px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--texte-2);
+}
+.lw-context-timeline .chatter-note-actions > .lw-note-journal {
+  border-color: transparent;
+  background: var(--surface);
+  color: var(--texte-1);
+  font-size: var(--t-13);
+}
+.lw-context-timeline .chatter-note-actions > .lw-noter { font-size: var(--t-13); }
+.lw-context-timeline .lw-context-touch-add { margin-top: 8px; }

@@ -11,6 +11,7 @@ import { useHasPermission, useIsAdminOrResponsable } from '../../hooks/useHasPer
 import { frenchError } from '../../lib/frenchError'
 import { formatDateTime } from '../../lib/format'
 import { TableauNu } from '../../ui/TableauDefilant'
+import { nomLead } from '../../features/crm/stages'
 
 /* ============================================================================
    VIS1 (fondateur 14/09/2026) — écran « Visiteurs & alertes » (`/crm/
@@ -243,7 +244,7 @@ export default function VisiteursPage() {
   // des devis + accès bruts de CE lead), distinct de la vue agrégée par
   // appareil ci-dessous (mode `?appareil=` ou sans filtre, INCHANGÉE).
   if (leadId) {
-    const nomComplet = lead ? `${lead.nom || ''} ${lead.prenom || ''}`.trim() : ''
+    const nomComplet = nomLead(lead)
     return (
       <div className="page">
         <div className="lp-controlbar crm-controlbar mb-3">

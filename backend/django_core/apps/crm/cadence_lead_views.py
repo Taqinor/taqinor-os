@@ -18,6 +18,7 @@ from .serializers_cadence import RelanceEtapeSerializer
 from . import schema_docs as sd
 from .params_requete import corps_objet, entier_param, texte_verifie
 from .cadence_reponses import CANAUX_RECONTACT_API
+from .liste_froide import PRISE_MAX
 from .cadence_views import _geste_atomique
 from .suite_choisie import TYPES_DE_SUITE, controler_suite, poser_suite
 from core.champs_stricts import ChaineStricte, entier_ou_400
@@ -28,6 +29,17 @@ from authentication.permissions import HasPermissionOrLegacy, IsAnyRole, IsRespo
 #: l'appel, visite — sont posés par le moteur, jamais démarrés à la main).
 CADENCES_LANCABLES = [
     code for code, _ in Cadence.choices if code not in CADENCES_MOTEUR]
+
+
+def _fiches_de_l_adresse(params):
+    """Le corps de l'aperçu GET de ``deleguer`` : ``?lead_ids=12,15`` y devient
+    la liste que lit ``resoudre_fiches`` ; une valeur illisible reste telle
+    quelle et se fait refuser là, sous son champ."""
+    corps = params.dict()
+    numeros = [n.strip() for n in corps.get('lead_ids', '').split(',')]
+    if all(n.isdecimal() and n.isascii() and len(n) < 19 for n in numeros):
+        corps['lead_ids'] = [int(n) for n in numeros]
+    return corps
 
 
 def _refus_de_demarrage(lead, cadence):
@@ -157,9 +169,16 @@ class LeadCadenceActionsMixin:
                            # MRY30 — placement des anciens leads : même motif (@action IsResponsableOrAdmin).
                            'placement_cadences', 'recontact'):
             return [IsResponsableOrAdmin()]
+        if self.action == 'deleguer':
+            # 17/11/2026 — confier ses dossiers : ``crm_reassign`` (ADRG20).
+            return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_reassign')()]
+        if self.action == 'liste_froide':
+            # 17/11/2026 — prendre ses appels de la liste froide : le droit
+            # d'écriture des leads (``crm_modifier``), GET compris.
+            return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_modifier')()]
         return super().get_permissions()
 
-    @extend_schema(request=sd.corps('CrmAppliquerPlanRequest', plan_id=serializers.IntegerField()),
+    @extend_schema(request=sd.corps('CrmAppliquerPlanRequest', plan_id=serializers.IntegerField(min_value=1)),
                    responses=sd.liste('CrmPlanActivites'))
     @action(detail=True, methods=['post'], url_path='appliquer-plan',
             permission_classes=[IsResponsableOrAdmin])
@@ -502,3 +521,85 @@ class LeadCadenceActionsMixin:
         from .panneau_appel import panneau_appel as _panneau
         lead = self.get_object()
         return Response(_panneau(lead, request=request, user=request.user))
+
+    @extend_schema(
+        request=sd.corps(
+            'CrmDeleguerRequest',
+            vers=serializers.IntegerField(),
+            de=serializers.IntegerField(required=False, allow_null=True),
+            prevenir_clients=serializers.BooleanField(required=False),
+            lead_ids=serializers.ListField(
+                child=serializers.IntegerField(), required=False, allow_null=True,
+                min_length=1, max_length=200,
+                help_text='Ces fiches seulement ; absent : tous ses dossiers.')),
+        parameters=[
+            sd.param_entier_ou_vide('vers', 'Collègue qui reçoit (aperçu GET).'),
+            sd.param_entier_ou_vide('de', "Propriétaire actuel ; défaut : l'appelant."),
+            sd.P_LEAD_IDS],
+        responses=sd.OBJ)
+    @action(detail=False, methods=['get', 'post'], url_path='deleguer',
+            permission_classes=[IsResponsableOrAdmin,
+                                DroitDeLaGrille('crm_reassign')])
+    def deleguer(self, request):
+        """17/11/2026 — « Déléguer mes dossiers » : les leads encore à travailler
+        d'un responsable passent à un collègue (voir ``delegation.py``).
+
+        GET ``?vers=&de=&lead_ids=1,2`` = l'aperçu (dossiers, touches ouvertes,
+        en retard) ; POST ``{vers, de?, prevenir_clients?, lead_ids?}`` =
+        l'écriture. ``lead_ids`` : ces fiches seulement (L5S-096). Société et acteur
+        viennent du serveur ; droit ``crm_reassign`` (get_permissions)."""
+        from .delegation import (
+            DelegationRefusee, apercu_delegation, deleguer_dossiers,
+            resoudre_delegation, resoudre_fiches)
+        ecriture = request.method == 'POST'
+        corps = (corps_objet(request) if ecriture
+                 else _fiches_de_l_adresse(request.query_params))
+        try:
+            de, vers = resoudre_delegation(
+                request.user, corps, exiger_vers=ecriture)
+            lead_ids = resoudre_fiches(request.user, de, corps)
+            nom = (vers.first_name or vers.username) if vers else ''
+            if not ecriture:
+                return Response({
+                    'de': de.pk, 'vers': vers.pk if vers else None,
+                    'vers_nom': nom,
+                    **apercu_delegation(request.user, de, lead_ids)})
+            prevenir = corps.get('prevenir_clients', False)
+            if not isinstance(prevenir, bool):
+                raise DelegationRefusee(
+                    'prevenir_clients', 'Vrai ou faux attendu.')
+            resultat = deleguer_dossiers(
+                request.user, de, vers, prevenir_clients=prevenir,
+                lead_ids=lead_ids)
+        except DelegationRefusee as refus:
+            return Response({refus.champ: [refus.message],
+                             'detail': refus.message}, status=refus.statut)
+        return Response({'de': de.pk, 'vers': vers.pk, 'vers_nom': nom,
+                         **resultat})
+
+    @extend_schema(
+        request=sd.corps(
+            'CrmListeFroideRequest',
+            nombre=serializers.IntegerField(required=False, min_value=1, max_value=PRISE_MAX)),
+        responses=sd.OBJ)
+    @action(detail=False, methods=['get', 'post'], url_path='liste-froide',
+            permission_classes=[IsResponsableOrAdmin,
+                                DroitDeLaGrille('crm_modifier')])
+    def liste_froide(self, request):
+        """17/11/2026 — la liste froide de l'APPELANT (``liste_froide.py``,
+        contrat ``liste_froide.json``) : GET = ce que la carte du cockpit
+        montre, liste ``dossiers`` comprise ; POST ``{nombre: 1..30}`` = prendre ces dossiers (un appel posé
+        au prochain créneau sur chacun). Seuls ses propres leads ; société et
+        acteur viennent du serveur ; droit ``crm_modifier`` (get_permissions)."""
+        from .liste_froide import PRISE_PROPOSEE, PriseRefusee, etat_liste_froide, prendre_dossiers
+        company = request.user.company
+        if request.method != 'POST':
+            return Response(etat_liste_froide(company, request.user))
+        corps = corps_objet(request)
+        try:
+            resultat = prendre_dossiers(
+                company, request.user, corps.get('nombre', PRISE_PROPOSEE))
+        except PriseRefusee as refus:
+            return Response({refus.champ: [refus.message],
+                             'detail': refus.message}, status=refus.statut)
+        return Response(resultat)

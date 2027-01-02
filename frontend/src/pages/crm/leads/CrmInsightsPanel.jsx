@@ -7,6 +7,7 @@ import {
 } from '../../../ui'
 import { formatMAD, formatNumber, formatPercent } from '../../../lib/format'
 import ScoreBadge from '../../../features/crm/ScoreBadge'
+import { nomLead } from '../../../features/crm/stages'
 
 // WR9 — surfaces consultatives du pipeline (lecture seule) :
 //  - FG39 : atteinte des objectifs commerciaux (réalisé vs cible) ;
@@ -197,7 +198,7 @@ export function MesChiffresCard({
                     className="flex w-full items-center justify-between gap-2 rounded px-1 py-1 text-left text-sm hover:bg-muted"
                   >
                     <span className="truncate font-medium text-foreground">
-                      {`${l.nom ?? ''} ${l.prenom ?? ''}`.trim() || 'Lead'}
+                      {nomLead(l) || 'Lead'}
                     </span>
                     <ScoreBadge lead={l} />
                   </button>

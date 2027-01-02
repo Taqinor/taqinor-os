@@ -20,7 +20,7 @@ vi.mock('./sections/enumOptions', async (importOriginal) => {
 vi.mock('../useCanaux', () => ({ default: () => ({ labels: { walk_in: 'Visite/Walk-in' } }) }))
 vi.mock('../../../components/AssigneePicker', () => ({ default: () => null }))
 vi.mock('../../../components/CustomFieldsInput', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/AppointmentBooker', () => ({ default: () => null }))
+vi.mock('./AppointmentBooker', () => ({ default: () => null }))
 
 afterEach(cleanup)
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Link2, Check, ExternalLink, MessageCircle, Eye, Send,
 } from 'lucide-react'
@@ -26,6 +26,7 @@ import {
 // par LeadWorkspace.jsx — même famille que SigneDialog/PlanActiviteDialog/
 // ConvertirClientDialog (open inconditionnel tant que le parent le monte).
 //
+// Les cases n'arrivent qu'avec le lien créé (aucune lecture serveur n'existe sans écrire).
 // DÉFAUT des cases = ce qui MANQUE au lead (`questionsDepuisReponse`) ; si un
 // lien existait déjà avec des questions choisies, on repart de CES questions
 // (vérité serveur), jamais des manquantes ACTUELLES. Toutes les cases restent
@@ -44,35 +45,11 @@ export default function QuestionnaireDialog({ lead, onClose }) {
   const leadPhone = (lead?.whatsapp || lead?.telephone || '').trim()
   const waPhone = normalizePhoneE164(leadPhone)
 
-  const [loading, setLoading] = useState(true)
   const [data, setData] = useState(null) // dernière réponse serveur brute
   const [sel, setSel] = useState({}) // état LOCAL des cases (modifiable)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [copied, setCopied] = useState(null) // 'client' | 'interne' | null
-
-  // Ouverture : mint SANS body → le serveur renvoie manquantes + questions
-  // déjà stockées (idempotent — ne crée jamais un second lien pour rien).
-  useEffect(() => {
-    if (!leadId) return undefined
-    let cancelled = false
-    // Même patron que LeadWorkspace.jsx (leadLoading) : le vrai début d'une
-    // opération réseau déclenchée PAR cet effet, pas un dérivé de props/state.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- début réel d'une opération réseau déclenchée par l'effet (D-ENF22)
-    setLoading(true)
-    setError(null)
-    crmApi.mintQuestionnaireLien(leadId)
-      .then((res) => {
-        if (cancelled) return
-        setData(res.data)
-        setSel(questionsDepuisReponse(res.data))
-      })
-      .catch((err) => {
-        if (!cancelled) setError(errorMessageFrom(err, 'Lien de questionnaire indisponible.'))
-      })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [leadId])
 
   const toggle = (key, valeur) => {
     setSel((cur) => ({ ...cur, [key]: !!valeur }))
@@ -81,11 +58,16 @@ export default function QuestionnaireDialog({ lead, onClose }) {
   // AGR419 — les sections proposées viennent de la réponse serveur.
   const visibles = sectionsVisibles(data)
 
+  // Rien n'est demandé à l'ouverture : ce POST CRÉE le lien. Le premier clic part sans `questions` (le serveur
+  // choisit ce qui manque à la fiche, ou reprend le lien existant) ; les suivants envoient les cases.
   const genererLien = () => {
     if (!leadId) return
     setBusy(true)
     setError(null)
-    crmApi.mintQuestionnaireLien(leadId, { questions: questionsPourEnvoi(sel, visibles) })
+    const appel = data
+      ? crmApi.mintQuestionnaireLien(leadId, { questions: questionsPourEnvoi(sel, visibles) })
+      : crmApi.mintQuestionnaireLien(leadId)
+    appel
       .then((res) => {
         setData(res.data)
         // La vérité affichée vient TOUJOURS de la réponse serveur (même
@@ -93,9 +75,9 @@ export default function QuestionnaireDialog({ lead, onClose }) {
         setSel(questionsDepuisReponse(res.data))
         setCopied(null)
       })
-      .catch((err) => setError(
-        messageRefusSection(err) || errorMessageFrom(err, 'Mise à jour du lien impossible.'),
-      ))
+      .catch((err) => setError(messageRefusSection(err) || errorMessageFrom(
+        err, data ? 'Mise à jour du lien impossible.' : 'Lien de questionnaire indisponible.',
+      )))
       .finally(() => setBusy(false))
   }
 
@@ -132,8 +114,19 @@ export default function QuestionnaireDialog({ lead, onClose }) {
           </DialogDescription>
         </DialogHeader>
 
-        {loading ? (
-          <p className="gen-hint" role="status">Chargement…</p>
+        {!data ? (
+          <>
+            <p className="gen-hint">
+              Rien n&apos;est créé tant que vous ne cliquez pas. Le lien reprend d&apos;abord ce qui manque à la
+              fiche (ou le lien déjà créé) ; vous pourrez ensuite cocher et décocher les questions.
+            </p>
+            <div className="lw-context-devis-links">
+              <Button type="button" size="sm" disabled={busy} onClick={genererLien}>
+                <Send size={14} aria-hidden="true" />
+                {busy ? '…' : 'Créer le lien'}
+              </Button>
+            </div>
+          </>
         ) : (
           <>
             <div className="lw-context-devis-sections">
@@ -156,7 +149,7 @@ export default function QuestionnaireDialog({ lead, onClose }) {
             <div className="lw-context-devis-links">
               <Button type="button" size="sm" disabled={busy} onClick={genererLien}>
                 <Send size={14} aria-hidden="true" />
-                {busy ? '…' : 'Générer / mettre à jour le lien'}
+                {busy ? '…' : 'Mettre à jour le lien'}
               </Button>
             </div>
 

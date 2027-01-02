@@ -45,7 +45,7 @@ describe('MRY15 CadenceFrise', () => {
   it('rien à afficher quand le lead n\'a pas de cadence', async () => {
     crmApi.getRelanceEtapesLead.mockResolvedValue({ data: { count: 0, results: [] } })
     render(<CadenceFrise leadId={1} />)
-    expect(await screen.findByText(/Aucune cadence sur ce lead/)).toBeInTheDocument()
+    expect(await screen.findByText(/Aucun suivi sur ce lead/)).toBeInTheDocument()
   })
 
   it('ne charge rien sans leadId (mode création)', () => {
@@ -53,7 +53,7 @@ describe('MRY15 CadenceFrise', () => {
     expect(crmApi.getRelanceEtapesLead).not.toHaveBeenCalled()
   })
 
-  it('recharge quand reloadToken change (après Relancer/Arrêter la cadence)', async () => {
+  it('recharge quand reloadToken change (après Relancer/Arrêter le suivi)', async () => {
     const { rerender } = render(<CadenceFrise leadId={1489} reloadToken={0} />)
     await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(1))
     rerender(<CadenceFrise leadId={1489} reloadToken={1} />)
@@ -63,7 +63,7 @@ describe('MRY15 CadenceFrise', () => {
   it('affiche un état d\'erreur si le serveur échoue', async () => {
     crmApi.getRelanceEtapesLead.mockRejectedValue(new Error('boom'))
     render(<CadenceFrise leadId={1489} />)
-    expect(await screen.findByText(/Frise de cadence indisponible/)).toBeInTheDocument()
+    expect(await screen.findByText(/Suivi indisponible/)).toBeInTheDocument()
   })
 
   // F3 — la frise ne montrait que la DATE (formatDate(due_date)) ; l'heure
@@ -94,9 +94,10 @@ describe('MRY32 — actions directement depuis la frise', () => {
     const faite = { ...ETAPES[1], id: 502, statut: 'fait', overdue: false }
     crmApi.getRelanceEtapesLead.mockResolvedValue({ data: { count: 2, results: [prochaine, faite] } })
     render(<CadenceFrise leadId={1489} />)
-    // QJ-LISIBILITÉ — les touches passées sont repliées par défaut.
+    // QJ-LISIBILITÉ — les étapes passées sont repliées par défaut.
     await waitFor(() => expect(screen.getAllByTestId('cadence-frise-etape')).toHaveLength(1))
-    fireEvent.click(screen.getByRole('button', { name: /touche\(s\) passée\(s\)/ }))
+    // L5F-216 — une seule touche passée se dit au singulier, jamais « touche(s) ».
+    fireEvent.click(screen.getByRole('button', { name: 'Afficher l’étape passée' }))
     expect(screen.getAllByTestId('cadence-frise-etape')).toHaveLength(2)
     // Une seule ligne d'action rendue (`relance-etape-row`, mode compact) :
     // celle de la prochaine touche à faire — la touche déjà faite n'en a pas.

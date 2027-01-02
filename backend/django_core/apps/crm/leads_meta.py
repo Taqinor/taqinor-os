@@ -485,7 +485,7 @@ def _enrichir_meta_trace(lead, extras):
             activity.journal_systeme(
                 company=lead.company, lead=lead,
                 kind=LeadActivity.Kind.MODIFICATION, field=champ,
-                field_label=_activity.TRACKED_FIELDS.get(champ, champ),
+                field_label=_activity.libelle_du_champ(champ, lead) or champ,
                 old_value=_activity._display(lead, champ, avant.get(champ)),
                 new_value=_activity._display(
                     lead, champ, getattr(lead, champ, None)))
@@ -520,9 +520,10 @@ def _ensure_meta_form_note(lead, extras, form_id=''):
     if (extras.get('facture_estimee') is not None
             and lead.type_installation != Lead.TypeInstallation.AGRICOLE):
         lines.append(
-            '(facture hiver pré-remplie à %s MAD depuis la tranche déclarée '
+            '(« %s » pré-rempli à %s MAD depuis la tranche déclarée '
             '« %s » — à préciser au premier appel)'
-            % (int(extras['facture_estimee']),
+            % (activity.libelle_du_champ('facture_hiver', lead),
+               int(extras['facture_estimee']),
                extras.get('facture_declaree', '').replace('_', ' ')))
     elif (extras.get('facture_tranche') or {}).get('max_mad', 0) is None:
         # CIQ407 (D-CIQ-19) — tranche ouverte : AUCUN montant pré-rempli.

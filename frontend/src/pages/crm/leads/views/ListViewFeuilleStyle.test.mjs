@@ -76,3 +76,20 @@ test('au téléphone, la cellule Lead repasse en colonne', () => {
 test('aucune couleur en dur dans le bloc de densité', () => {
   assert.doesNotMatch(sansCommentaires(), /#[0-9a-fA-F]{3,8}\b/)
 })
+
+// Lisibilité mesurée dans la page : ces règles tiennent le texte à 4,5 pour 1
+// et le contour de la recherche comme le repère de focus à 3 pour 1.
+const regles = (chemin) => lire(chemin).replace(/\/\*[\s\S]*?\*\//g, '')
+
+test('aucun texte de la liste n’est pâli par transparence ou filtre', () => {
+  assert.doesNotMatch(regles('../../../../styles/lead/24-liste.css'), /\.lv-row-archived[^{]*\{[^}]*opacity/)
+  assert.doesNotMatch(regles('../../../../styles/lead/23-kanban.css'), /\.kb-card-perdu \.kb-card-sub[^{]*\{/)
+  assert.match(regles('../../../../styles/lead/20-leadspage.css'), /\.ap-trigger:disabled \{ opacity: 1; \}/)
+})
+
+test('la recherche a un contour et le focus un repère plein', () => {
+  const page = regles('../../../../styles/lead/20-leadspage.css')
+  assert.match(page, /\.fb-search input \{\s*border: 1px solid var\(--contour-champ\);/)
+  assert.match(page, /:focus-visible \{\s*outline: 2px solid var\(--lien\);/)
+  assert.doesNotMatch(regles('../../../../styles/lead/24-liste.css'), /outline: 2px solid var\(--or[,)]/)
+})
