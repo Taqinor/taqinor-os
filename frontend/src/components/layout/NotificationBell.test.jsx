@@ -538,6 +538,19 @@ describe('La page « Toutes les notifications » (NT-34 à NT-36)', () => {
     expect(notificationsApi.terminer).not.toHaveBeenCalled()
   })
 
+  it('une touche pressée dès que la ligne apparaît la vise bien (SEM-14)', async () => {
+    const guet = new MutationObserver(() => {
+      const ligne = document.querySelector('[data-ligne="13"] .nb-ligne-ouvrir')
+      if (!ligne) return
+      guet.disconnect()
+      ligne.focus()
+      touche('u')
+    })
+    guet.observe(document.body, { childList: true, subtree: true })
+    await ouvrir()
+    await waitFor(() => expect(notificationsApi.markRead).toHaveBeenCalledWith(13))
+  })
+
   it('la densité choisie tient après rechargement (NT-56)', async () => {
     await ouvrir()
     fireEvent.click(screen.getByRole('radio', { name: 'Compact' }))
