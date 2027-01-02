@@ -27,7 +27,11 @@ import {
   Card, CardContent, Input, Button, Badge, EmptyState, Select, SelectTrigger,
   SelectValue, SelectContent, SelectItem,
 } from '../../ui'
-import { SectionTitle } from './peComponents'
+import { SectionTitle, ErreurChamp } from './peComponents'
+import { useBrouillon } from './useBrouillonGarde'
+import { useResultatEnregistrement } from './enregistrement'
+import { EtatEnregistrement } from './SectionEnregistrement'
+import { ErreursChamps } from './valeursAvant'
 import {
   ChargementTexte, ErreurChargementListe, BoutonSupprimerLigne, ZoneCreation, LigneChamps,
 } from './EtatsSection'
@@ -65,6 +69,8 @@ export default function ExportsPlanifiesSection() {
   const [busy, setBusy] = useState(false)
   const [runningId, setRunningId] = useState(null)
   const [draft, setDraft] = useState(VIDE)
+  const { recaler } = useBrouillon(draft, { depuisLeDepart: true })
+  const { resultat, erreurs, echouer, effacer } = useResultatEnregistrement(draft)
 
   const charger = () => api.get('/core/scheduled-exports/')
     .then((res) => {
@@ -101,9 +107,11 @@ export default function ExportsPlanifiesSection() {
         destination: draft.destination, cron: draft.cron.trim(),
       })
       setDraft(VIDE)
+      recaler()
+      effacer()
       charger()
     } catch (e) {
-      toastErreurNonAffichee(e, 'Création impossible.')
+      echouer(e)
     } finally { setBusy(false) }
   }
 
@@ -175,7 +183,7 @@ export default function ExportsPlanifiesSection() {
               const statut = row.dernier_statut || ''
               const jamais = !statut
               return (
-                <div key={row.id} data-testid={`export-planifie-${row.id}`}
+                <div key={row.id} role="group" aria-label={row.titre} data-testid={`export-planifie-${row.id}`}
                   className="rounded-lg border border-border p-3">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className={['min-w-[140px] flex-[1_1_140px] font-medium text-sm',
@@ -237,6 +245,7 @@ export default function ExportsPlanifiesSection() {
           </div>
 
           <ZoneCreation visible={canManage}>
+            <ErreursChamps.Provider value={erreurs}>
               <LigneChamps>
                 <Input className="min-w-[160px] flex-[2_1_160px]"
                   placeholder="Titre (ex. Ventes du mois vers le comptable)"
@@ -253,6 +262,8 @@ export default function ExportsPlanifiesSection() {
                   ))}
                 </datalist>
               </LigneChamps>
+              <ErreurChamp champ="titre" />
+              <ErreurChamp champ="dataset" />
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 <div className="min-w-[120px] flex-1">
                   <Select value={draft.format}
@@ -284,6 +295,9 @@ export default function ExportsPlanifiesSection() {
                   <Plus className="size-4" aria-hidden="true" /> Créer l'export
                 </Button>
               </div>
+              <ErreurChamp champ="cron" />
+              {Object.keys(erreurs).length === 0 && <EtatEnregistrement resultat={resultat} />}
+            </ErreursChamps.Provider>
             </ZoneCreation>
         </CardContent>
       </Card>

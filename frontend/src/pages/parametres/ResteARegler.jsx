@@ -38,7 +38,7 @@ export default function ResteARegler({ profile, onOuvrir }) {
 
   return (
     <Card data-testid="reste-a-regler">
-      <CardContent className="flex flex-col gap-2 pt-4">
+      <CardContent className="flex flex-col gap-2 pt-4 sm:pt-5">
         <span className="text-sm font-semibold text-foreground">Il reste à régler</span>
         <ul className="flex flex-col gap-2">
           {visibles.map((m) => (

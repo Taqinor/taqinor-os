@@ -22,6 +22,8 @@ import {
 import { SectionTitle } from './peComponents'
 import { EtatChargementSection } from './EtatsSection'
 import toutesLesPages from './toutesLesPages'
+import ChampLigne, { RefusSousChamp } from './ChampLigne'
+import useRefusCreation from './useRefusCreation'
 
 const NONE = '__none__'
 
@@ -53,6 +55,8 @@ export default function KitsSection() {
       .catch(() => {})
   }, [])
 
+  const creation = useRefusCreation(newKit)
+
   const typeLabel = (cle) => types.find((t) => t.cle === cle)?.libelle ?? cle
   const outilNom = (id) => outils.find((o) => o.id === id)?.nom ?? `#${id}`
 
@@ -64,12 +68,8 @@ export default function KitsSection() {
       await outillageApi.saveKit(null, {
         nom, type_intervention: newType === NONE ? '' : newType, ordre: kits.length,
       })
-      setNewKit(''); setNewType(NONE); load()
-    } catch { load() }
-  }
-  const renameKit = async (k, nom) => {
-    if (!nom.trim() || nom === k.nom) return
-    try { await outillageApi.saveKit(k.id, { nom }); load() } catch { load() }
+      setNewKit(''); setNewType(NONE); creation.effacer(); load()
+    } catch (e) { creation.noter(e, ['nom']); load() }
   }
   const setKitType = async (k, type) => {
     try {
@@ -157,15 +157,18 @@ export default function KitsSection() {
               description="Ajoutez votre premier kit d'outillage ci-dessous." className="py-6" />
           )}
           {kits.map((k, ki) => (
-            <div key={k.id} className="rounded-lg border border-border p-3">
+            <div key={k.id} role="group" aria-label={k.nom} className="rounded-lg border border-border p-3">
               {/* En-tête du kit */}
               <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-                {/* ERR102 — re-monte le champ si le serveur normalise le nom. */}
-                <Input key={k.nom} className={['min-w-[140px] flex-[1_1_140px] font-medium', k.actif ? '' : 'opacity-50'].join(' ')}
-                  defaultValue={k.nom} onBlur={(e) => renameKit(k, e.target.value)} />
+                <ChampLigne ligne={k} champ="nom" nom="Nom du kit"
+                  classeBoite="min-w-[140px] flex-[1_1_140px]"
+                  className={['font-medium', k.actif ? '' : 'opacity-50'].join(' ')}
+                  relire={() => toutesLesPages((p) => outillageApi.getKits(p))
+                    .then((liste) => liste.find((x) => x.id === k.id))}
+                  ecrire={(c) => outillageApi.saveKit(k.id, c).then(load)} />
                 <div className="w-[200px]">
                   <Select value={k.type_intervention || NONE} onValueChange={(v) => setKitType(k, v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label="Type d'intervention du kit"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value={NONE}>Tout type d'intervention</SelectItem>
                       {types.map((t) => (
@@ -202,7 +205,7 @@ export default function KitsSection() {
                 <p className="mb-1.5 text-[12px] text-muted-foreground">Aucun outil dans ce kit.</p>
               )}
               {(k.items ?? []).map((it, ii) => (
-                <div key={it.id} className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                <div key={it.id} role="group" aria-label={it.outil_nom ?? outilNom(it.outil)} className="mb-1.5 flex flex-wrap items-center gap-1.5">
                   <span className="min-w-[120px] flex-[1_1_120px] text-sm">{it.outil_nom ?? outilNom(it.outil)}</span>
                   <IconButton size="sm" variant="ghost" label="Monter l'outil"
                     disabled={ii === 0} onClick={() => moveItem(k, ii, -1)}>
@@ -224,7 +227,7 @@ export default function KitsSection() {
                 <div className="min-w-[160px] flex-1">
                   <Select value={newItem[k.id] ? String(newItem[k.id]) : ''}
                     onValueChange={(v) => setNewItem((p) => ({ ...p, [k.id]: v }))}>
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Outil à ajouter au kit">
                       <SelectValue placeholder={outils.length ? 'Ajouter un outil…' : 'Aucun outil au catalogue'} />
                     </SelectTrigger>
                     <SelectContent>
@@ -248,11 +251,11 @@ export default function KitsSection() {
         {/* ── Ajout d'un kit ── */}
         <div className="mt-3 flex flex-wrap gap-1.5">
           <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Nouveau kit d'outillage"
-            value={newKit} onChange={(e) => setNewKit(e.target.value)}
+            value={newKit} onChange={(e) => { creation.effacer(); setNewKit(e.target.value) }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addKit() } }} />
           <div className="w-[200px]">
             <Select value={newType} onValueChange={setNewType}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Type d'intervention du nouveau kit"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value={NONE}>Tout type d'intervention</SelectItem>
                 {types.map((t) => (
@@ -265,6 +268,7 @@ export default function KitsSection() {
             <Plus className="size-4" aria-hidden="true" /> Ajouter
           </Button>
         </div>
+        <RefusSousChamp champ="nom" phrase={creation.refus.nom} />
       </CardContent>
     </Card>
   )

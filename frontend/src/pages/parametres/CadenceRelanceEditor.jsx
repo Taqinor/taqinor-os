@@ -27,6 +27,8 @@ import {
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { toast } from '../../ui/confirm'
 import { phraseNonEnregistre } from './enregistrement'
+import { useEcritureSure } from './ecrituresConcurrentes'
+import useDirtyGuard from '../../ui/useDirtyGuard'
 import { EtatEnregistrement, PhrasePortee } from './SectionEnregistrement'
 
 const CADENCES = [
@@ -156,6 +158,12 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
   const [erreurs, setErreurs] = useState({})
   // TP-39 — la dernière ligne enregistrée, jusqu'à la saisie suivante.
   const [ligneEnregistree, setLigneEnregistree] = useState(null)
+  const verifier = useEcritureSure()
+  // Saisies pas encore enregistrées ({ « id.champ » : true }) : quitter prévient.
+  const [enAttente, setEnAttente] = useState({})
+  useDirtyGuard(Object.values(enAttente).some(Boolean))
+  const saisir = (row, champ, texte, servi) => setEnAttente(
+    a => ({ ...a, [`${row.id}.${champ}`]: texte !== String(servi ?? '') }))
 
   useEffect(() => {
     let cancelled = false
@@ -167,9 +175,12 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
     return () => { cancelled = true }
   }, [cadence])
 
-  const recharger = () => fetchAllPages((page, o) => parametresApi.getCadenceRelance(cadence, { page, ...o })
+  const lireBarreaux = () => fetchAllPages((page, o) => parametresApi.getCadenceRelance(cadence, { page, ...o })
     .then(r => r?.data))
-    .then(data => setRows(asList(data)))
+    .then(asList)
+
+  const recharger = () => lireBarreaux()
+    .then(setRows)
     .catch(() => { /* la liste affichée reste celle qu'on avait */ })
 
   const ajouter = async () => {
@@ -207,13 +218,25 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
 
   const patch = async (row, data) => {
     const prev = rows
-    // Optimiste : reflète tout de suite, revient en arrière si le serveur refuse.
-    setRows(rs => rs.map(r => (r.id === row.id ? { ...r, ...data } : r)))
     setErreurs(e => ({ ...e, [row.id]: {} }))
     setLigneEnregistree(null)
     try {
+      // Une case bascule part telle quelle ; le reste est relu avant d'écrire.
+      if (Object.values(data).some(v => typeof v !== 'boolean')) {
+        const changes = await verifier({
+          lire: () => lireBarreaux().then(l => l.find(r => r.id === row.id)),
+          lu: row, saisi: data, champs: Object.keys(data),
+          noms: Object.fromEntries(Object.entries(LIBELLES_CHAMPS).map(([c, [l]]) => [c, l])),
+        })
+        if (!changes) return
+      }
+      // Optimiste : reflète tout de suite, revient en arrière si le serveur refuse.
+      setRows(rs => rs.map(r => (r.id === row.id ? { ...r, ...data } : r)))
       await parametresApi.updateCadenceRelanceEtape(row.id, data)
       setLigneEnregistree(row.id)
+      setEnAttente(a => ({
+        ...a, ...Object.fromEntries(Object.keys(data).map(c => [`${row.id}.${c}`, false])),
+      }))
     } catch (e) {
       setRows(prev)
       // CAD113 — le serveur renvoie ses refus PAR CHAMP
@@ -306,7 +329,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
       {/* TP-42 — lecture seule : tout est figé, les onglets restent ouverts. */}
       <fieldset disabled={lectureSeule} className="contents">
       {rows.map(row => (
-        <div key={row.id} onInput={() => setLigneEnregistree(null)}
+        <div key={row.id} role="group" aria-label={`Étape ${row.ordre} : ${row.libelle}`} onInput={() => setLigneEnregistree(null)}
              className="flex flex-wrap items-end gap-2 border rounded-md px-3 py-2">
           {ligneEnregistree === row.id && (
             <div className="w-full"><EtatEnregistrement resultat={{ ok: true }} /></div>
@@ -339,6 +362,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
             <Input id={`cre-lib-${row.id}`} className="w-full" defaultValue={row.libelle}
                    aria-invalid={!!erreurDe(row, 'libelle') || undefined}
                    aria-describedby={erreurDe(row, 'libelle') ? `cre-lib-${row.id}-err` : undefined}
+                   onChange={e => saisir(row, 'libelle', e.target.value, row.libelle)}
                    onBlur={e => {
                      const v = e.target.value.trim()
                      if (v && v !== row.libelle) patch(row, { libelle: v })
@@ -351,6 +375,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
                    defaultValue={row.delai_jours}
                    aria-invalid={!!erreurDe(row, 'delai_jours') || undefined}
                    aria-describedby={erreurDe(row, 'delai_jours') ? `cre-jours-${row.id}-err` : undefined}
+                   onChange={e => saisir(row, 'delai_jours', e.target.value, row.delai_jours)}
                    onBlur={e => {
                      const v = Math.max(0, Math.trunc(Number(e.target.value) || 0))
                      if (v !== row.delai_jours) patch(row, { delai_jours: v })
@@ -363,6 +388,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
                    defaultValue={row.delai_minutes}
                    aria-invalid={!!erreurDe(row, 'delai_minutes') || undefined}
                    aria-describedby={erreurDe(row, 'delai_minutes') ? `cre-min-${row.id}-err` : undefined}
+                   onChange={e => saisir(row, 'delai_minutes', e.target.value, row.delai_minutes)}
                    onBlur={e => {
                      const v = Math.max(0, Math.trunc(Number(e.target.value) || 0))
                      if (v !== row.delai_minutes) patch(row, { delai_minutes: v })
@@ -373,12 +399,16 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
             <Label className="text-xs" htmlFor={`cre-heure-${row.id}`}>Heure cible</Label>
             <Input id={`cre-heure-${row.id}`} className="w-28" type="time"
                    defaultValue={row.heure_cible ? row.heure_cible.slice(0, 5) : ''}
+                   aria-invalid={!!erreurDe(row, 'heure_cible') || undefined}
+                   aria-describedby={erreurDe(row, 'heure_cible') ? `cre-heure-${row.id}-err` : undefined}
+                   onChange={e => saisir(row, 'heure_cible', e.target.value, row.heure_cible?.slice(0, 5))}
                    onBlur={e => {
                      const v = e.target.value || null
                      if (v !== (row.heure_cible ? row.heure_cible.slice(0, 5) : null)) {
                        patch(row, { heure_cible: v })
                      }
                    }} />
+            <ErreurChamp id={`cre-heure-${row.id}-err`} message={erreurDe(row, 'heure_cible')} />
           </div>
           <div className="flex flex-col gap-1">
             <Label className="text-xs" id={`cre-canal-lbl-${row.id}`}>Canal</Label>
@@ -400,6 +430,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
                 )}
               </SelectContent>
             </Select>
+            <ErreurChamp id={`cre-canal-${row.id}-err`} message={erreurDe(row, 'canal')} />
           </div>
           <div className="flex basis-full flex-col gap-1">
             <Label className="text-xs" id={`cre-gab-lbl-${row.id}`}>Gabarit de message</Label>
@@ -415,6 +446,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
                 ))}
               </SelectContent>
             </Select>
+            <ErreurChamp id={`cre-gab-${row.id}-err`} message={erreurDe(row, 'template_cle')} />
           </div>
           {/* CAD53 — la case que le moteur lit déjà (`dimanche_ok`) : seule
               une touche marquée ainsi peut tomber un dimanche, dans la

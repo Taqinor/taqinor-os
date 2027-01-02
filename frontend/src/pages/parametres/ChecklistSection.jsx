@@ -23,6 +23,9 @@ import {
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { SectionTitle } from './peComponents'
 import { EtatChargementSection, BoutonActifInactif } from './EtatsSection'
+import ChampLigne, { RefusSousChamp } from './ChampLigne'
+import useRefusCreation from './useRefusCreation'
+import useDirtyGuard from '../../ui/useDirtyGuard'
 
 // Types d'installation qui peuvent auto-sélectionner un modèle (miroir des
 // choix serveur Installation.TypeInstallation). « __none__ » = repli « Défaut ».
@@ -61,6 +64,11 @@ export default function ChecklistSection() {
     .catch(() => setLoadError(true))
     .finally(() => setLoading(false))
   useEffect(() => { load() }, [])
+  const relireModeles = () => toutesLesPages((params) => api.get('/installations/checklist-templates/', { params }))
+  const creation = useRefusCreation()
+  const [refusEtape, setRefusEtape] = useState(null) // modèle dont l'ajout est refusé
+  const ajoutEtape = useRefusCreation()
+  useDirtyGuard(Boolean(newTemplate.trim() || Object.values(newEtape).some(v => v?.trim())))
 
   // ── Modèles ──
   const addTemplate = async () => {
@@ -72,13 +80,10 @@ export default function ChecklistSection() {
         type_installation: newType === '__none__' ? null : newType,
         ordre: templates.length,
       })
-      setNewTemplate(''); setNewType('__none__'); load()
-    } catch (e) { toast.error(apiErrorMessage(e, 'Ajout impossible.')) }
-  }
-  const renameTemplate = async (t, nom) => {
-    if (!nom.trim() || nom === t.nom) return
-    try { await installationsApi.saveChecklistTemplate(t.id, { nom }); load() }
-    catch (e) { toast.error(apiErrorMessage(e, 'Modification impossible.')) }
+      setNewTemplate(''); setNewType('__none__'); creation.effacer(); load()
+    } catch (e) {
+      if (!creation.noter(e, ['nom'])) toast.error(apiErrorMessage(e, 'Ajout impossible.'))
+    }
   }
   const setTemplateType = async (t, type) => {
     try {
@@ -128,13 +133,11 @@ export default function ChecklistSection() {
         template: t.id, cle: slugify(libelle) || `etape_${Date.now()}`,
         libelle, ordre: (t.etapes ?? []).length,
       })
-      setNewEtape(p => ({ ...p, [t.id]: '' })); load()
-    } catch (e) { toast.error(apiErrorMessage(e, 'Ajout impossible.')) }
-  }
-  const renameEtape = async (et, libelle) => {
-    if (!libelle.trim() || libelle === et.libelle) return
-    try { await installationsApi.saveChecklistEtape(et.id, { libelle }); load() }
-    catch (e) { toast.error(apiErrorMessage(e, 'Modification impossible.')) }
+      setNewEtape(p => ({ ...p, [t.id]: '' })); ajoutEtape.effacer(); load()
+    } catch (e) {
+      setRefusEtape(t.id)
+      if (!ajoutEtape.noter(e, ['libelle'])) toast.error(apiErrorMessage(e, 'Ajout impossible.'))
+    }
   }
   const toggleEtapeActif = async (et) => {
     try { await installationsApi.saveChecklistEtape(et.id, { actif: !et.actif }); load() }
@@ -189,19 +192,21 @@ export default function ChecklistSection() {
               description="Ajoutez votre premier modèle de checklist ci-dessous." className="py-6" />
           )}
           {templates.map((t, ti) => (
-            <div key={t.id} className="rounded-lg border border-border p-3">
+            <div key={t.id} role="group" aria-label={t.nom} className="rounded-lg border border-border p-3">
               {/* En-tête du modèle */}
               <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-                {/* ERR102 — re-monte le champ si le serveur normalise le nom. */}
-                <Input key={t.nom} className={['min-w-[140px] flex-[1_1_140px] font-medium', t.actif ? '' : 'opacity-50'].join(' ')}
-                  defaultValue={t.nom} onBlur={e => renameTemplate(t, e.target.value)} />
+                <ChampLigne ligne={t} champ="nom" nom="Nom du modèle"
+                  classeBoite="min-w-[140px] flex-[1_1_140px]"
+                  className={['font-medium', t.actif ? '' : 'opacity-50'].join(' ')}
+                  relire={() => relireModeles().then(rows => rows.find(x => x.id === t.id))}
+                  ecrire={(c) => installationsApi.saveChecklistTemplate(t.id, c).then(load)} />
                 {t.protege ? (
                   <Badge tone="info">Défaut</Badge>
                 ) : (
                   <div className="w-[180px]">
                     <Select value={t.type_installation || '__none__'}
                       onValueChange={v => setTemplateType(t, v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger aria-label="Type d'installation du modèle"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {TYPE_CHOICES.map(([v, lbl]) => (
                           <SelectItem key={v} value={v}>{lbl}</SelectItem>
@@ -242,10 +247,12 @@ export default function ChecklistSection() {
 
               {/* Étapes du modèle */}
               {(t.etapes ?? []).map((et, ei) => (
-                <div key={et.id} className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                  {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
-                  <Input key={et.libelle} className={['min-w-[120px] flex-[1_1_120px]', et.actif ? '' : 'opacity-50'].join(' ')}
-                    defaultValue={et.libelle} onBlur={e => renameEtape(et, e.target.value)} />
+                <div key={et.id} role="group" aria-label={et.libelle} className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                  <ChampLigne ligne={et} champ="libelle" nom="Libellé de l'étape"
+                    classeBoite="min-w-[120px] flex-[1_1_120px]"
+                    className={et.actif ? '' : 'opacity-50'}
+                    relire={() => relireModeles().then(rows => rows.flatMap(x => x.etapes ?? []).find(x => x.id === et.id))}
+                    ecrire={(c) => installationsApi.saveChecklistEtape(et.id, c).then(load)} />
                   <Button type="button" size="sm"
                     variant={et.capture_serie ? 'default' : 'outline'}
                     title="Saisie de n° de série sur cette étape"
@@ -276,12 +283,13 @@ export default function ChecklistSection() {
               <div className="mt-1.5 flex gap-1.5">
                 <Input className="flex-1" placeholder="Nouvelle étape"
                   value={newEtape[t.id] ?? ''}
-                  onChange={e => setNewEtape(p => ({ ...p, [t.id]: e.target.value }))}
+                  onChange={e => { ajoutEtape.effacer(); setNewEtape(p => ({ ...p, [t.id]: e.target.value })) }}
                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addEtape(t) } }} />
                 <Button type="button" size="sm" onClick={() => addEtape(t)}>
                   <Plus className="size-4" aria-hidden="true" /> Étape
                 </Button>
               </div>
+              {refusEtape === t.id && <RefusSousChamp champ="libelle" phrase={ajoutEtape.refus.libelle} />}
             </div>
           ))}
         </div>
@@ -289,11 +297,11 @@ export default function ChecklistSection() {
         {/* ── Ajout d'un modèle ── */}
         <div className="mt-3 flex flex-wrap gap-1.5">
           <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Nouveau modèle de checklist"
-            value={newTemplate} onChange={e => setNewTemplate(e.target.value)}
+            value={newTemplate} onChange={e => { creation.effacer(); setNewTemplate(e.target.value) }}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTemplate() } }} />
           <div className="w-[200px]">
             <Select value={newType} onValueChange={setNewType}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Type d'installation du nouveau modèle"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {TYPE_CHOICES.map(([v, lbl]) => (
                   <SelectItem key={v} value={v}>{lbl}</SelectItem>
@@ -305,6 +313,7 @@ export default function ChecklistSection() {
             <Plus className="size-4" aria-hidden="true" /> Ajouter
           </Button>
         </div>
+        <RefusSousChamp champ="nom" phrase={creation.refus.nom} />
 
         <ConfirmDialog
           open={!!pendingDeleteTemplate}

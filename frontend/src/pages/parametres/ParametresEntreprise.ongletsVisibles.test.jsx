@@ -41,9 +41,9 @@ describe('TP-68 — un onglet refusé au rôle est caché', () => {
     for (const nom of REFUSES) expect(await onglet(nom)).toBeInTheDocument()
   })
 
-  it('l’adresse d’un onglet caché ouvre « Société & identité »', async () => {
+  it('l’adresse d’un onglet caché ouvre l’accueil des réglages', async () => {
     rendreParametresEntreprise(COMMERCIAL, '/?onglet=api')
-    expect(await onglet('Société & identité')).toHaveAttribute('aria-current', 'page')
+    expect(await onglet('Accueil des réglages')).toHaveAttribute('aria-current', 'page')
   })
 })
 
@@ -83,9 +83,8 @@ describe('TP-67 — un onglet d’un module désactivé est caché', () => {
   it('cache les onglets des modules désactivés, sans titre de famille vide', async () => {
     rendreParametresEntreprise({ ...ADMIN, modulesDesactives: TOUS_COUPES }, '/?onglet=stock')
     for (const nom of DE_MODULES) expect(await onglet(nom)).toBeNull()
-    expect((await menu()).querySelector('[data-famille="terrain"]')).toBeNull()
     expect(await famillesVides()).toEqual([])
-    expect(await onglet('Société & identité')).toHaveAttribute('aria-current', 'page')
+    expect(await onglet('Accueil des réglages')).toHaveAttribute('aria-current', 'page')
   })
 
   it('un seul module coupé ne cache que le sien', async () => {

@@ -789,6 +789,9 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
         epinglee = choix_ou_400(self.request, 'epinglee', _BOOL_01)
         if epinglee in _BOOL_01:
             qs = qs.filter(epinglee=epinglee in ('1', 'true'))
+        # Une lecture seulement : après une écriture, les comptes sont relus.
+        if self.action in self.READ_ACTIONS:
+            qs = qs.prefetch_related('lectures')
         return qs
 
     def perform_create(self, serializer):
@@ -864,7 +867,7 @@ class MessageAccueilViewSet(CompanyScopedModelViewSet):
     - Suppression : auteur ou Responsable/Admin, UNIQUEMENT si non lu.
     Aucune mise à jour (PUT/PATCH) : un message d'accueil s'envoie ou se
     supprime, il ne se corrige pas après coup."""
-    queryset = MessageAccueil.objects.all()
+    queryset = MessageAccueil.objects.select_related('destinataire', 'auteur')
     serializer_class = MessageAccueilSerializer
     http_method_names = ['get', 'post', 'delete', 'head', 'options']
     parser_classes = [JSONParser]  # ENF8 (D2) — aucun upload

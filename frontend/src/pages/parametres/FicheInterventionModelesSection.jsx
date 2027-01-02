@@ -14,6 +14,10 @@ import {
   Card, CardContent, Input, Badge, IconButton, Button, Checkbox,
 } from '../../ui'
 import { SectionTitle, Field, ChargementErreur } from './peComponents'
+import { RefusSousChamp } from './ChampLigne'
+import useRefusCreation from './useRefusCreation'
+import useDirtyGuard from '../../ui/useDirtyGuard'
+import { ErreursChamps } from './valeursAvant'
 import installationsApi from '../../api/installationsApi'
 import toutesLesPages from './toutesLesPages'
 import { apiErrorMessage } from '../../lib/apiError'
@@ -31,6 +35,9 @@ export default function FicheInterventionModelesSection() {
   const [newNom, setNewNom] = useState('')
   const [newType, setNewType] = useState('')
   const [busyId, setBusyId] = useState(null)
+
+  const creation = useRefusCreation()
+  useDirtyGuard(Boolean(newNom.trim() || newType.trim()))
 
   const load = () => {
     setLoading(true)
@@ -51,10 +58,11 @@ export default function FicheInterventionModelesSection() {
       await installationsApi.saveFicheTemplate(null, {
         nom: newNom.trim(), type_intervention: newType.trim(), actif: true,
       })
-      setNewNom(''); setNewType(''); setError(null)
+      setNewNom(''); setNewType(''); setError(null); creation.effacer()
       load()
     } catch (e) {
-      setError(apiErrorMessage(e, 'La création du modèle a échoué.'))
+      setError(creation.noter(e, ['nom', 'type_intervention'])
+        ? null : apiErrorMessage(e, 'La création du modèle a échoué.'))
     }
   }
 
@@ -92,12 +100,14 @@ export default function FicheInterventionModelesSection() {
 
         <div className="mt-2 flex flex-wrap gap-1.5">
           <Input className="flex-[2_1_160px]" placeholder="Nom du modèle" value={newNom}
-            onChange={(e) => setNewNom(e.target.value)} />
+            onChange={(e) => { creation.effacer(); setNewNom(e.target.value) }} />
           <Input className="flex-1" placeholder="Type d'intervention" value={newType}
-            onChange={(e) => setNewType(e.target.value)}
+            onChange={(e) => { creation.effacer(); setNewType(e.target.value) }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTemplate() } }} />
-          <Button type="button" onClick={addTemplate}><Plus className="size-4" aria-hidden="true" /></Button>
+          <Button type="button" onClick={addTemplate} aria-label="Ajouter le modèle"><Plus className="size-4" aria-hidden="true" /></Button>
         </div>
+        <RefusSousChamp champ="nom" phrase={creation.refus.nom} />
+        <RefusSousChamp champ="type_intervention" phrase={creation.refus.type_intervention} />
       </CardContent>
     </Card>
   )
@@ -117,6 +127,8 @@ function TemplateBlock({ template, busy, onDelete, onChanged }) {
   const { confirmDelete } = useConfirmDialog()
   const [error, setError] = useState(null)
   const champs = template.champs ?? []
+  const creation = useRefusCreation()
+  useDirtyGuard(Boolean(cle.trim() || libelle.trim() || unite.trim()))
 
   const addChamp = async () => {
     if (!cle.trim() || !libelle.trim()) { setError('Clé et libellé requis.'); return }
@@ -126,10 +138,11 @@ function TemplateBlock({ template, busy, onDelete, onChanged }) {
         type_champ: typeChamp, unite: typeChamp === 'mesure' ? (unite || '') : '',
         ordre: champs.length, obligatoire,
       })
-      setCle(''); setLibelle(''); setUnite(''); setObligatoire(false); setError(null)
+      setCle(''); setLibelle(''); setUnite(''); setObligatoire(false); setError(null); creation.effacer()
       onChanged?.()
     } catch (e) {
-      setError(apiErrorMessage(e, "Ajout du champ impossible."))
+      setError(creation.noter(e, ['cle', 'libelle', 'unite'])
+        ? null : apiErrorMessage(e, "Ajout du champ impossible."))
     }
   }
 
@@ -204,15 +217,16 @@ function TemplateBlock({ template, busy, onDelete, onChanged }) {
         </ul>
       )}
 
+      <ErreursChamps.Provider value={creation.refus}>
       <div className="flex flex-wrap items-end gap-1.5">
         <div className="flex-1">
-          <Field label="Clé" htmlFor={`ch-cle-${template.id}`}>
-            <Input id={`ch-cle-${template.id}`} value={cle} onChange={(e) => setCle(e.target.value)} placeholder="ex. tension_v" />
+          <Field label="Clé" champ="cle" htmlFor={`ch-cle-${template.id}`}>
+            <Input id={`ch-cle-${template.id}`} value={cle} onChange={(e) => { creation.effacer(); setCle(e.target.value) }} placeholder="ex. tension_v" />
           </Field>
         </div>
         <div className="flex-[2_1_140px]">
-          <Field label="Libellé" htmlFor={`ch-lib-${template.id}`}>
-            <Input id={`ch-lib-${template.id}`} value={libelle} onChange={(e) => setLibelle(e.target.value)} placeholder="ex. Tension mesurée" />
+          <Field label="Libellé" champ="libelle" htmlFor={`ch-lib-${template.id}`}>
+            <Input id={`ch-lib-${template.id}`} value={libelle} onChange={(e) => { creation.effacer(); setLibelle(e.target.value) }} placeholder="ex. Tension mesurée" />
           </Field>
         </div>
         <Field label="Type" htmlFor={`ch-type-${template.id}`}>
@@ -221,8 +235,8 @@ function TemplateBlock({ template, busy, onDelete, onChanged }) {
           </select>
         </Field>
         {typeChamp === 'mesure' && (
-          <Field label="Unité" htmlFor={`ch-unite-${template.id}`}>
-            <Input id={`ch-unite-${template.id}`} value={unite} onChange={(e) => setUnite(e.target.value)} placeholder="V, A, °C…" />
+          <Field label="Unité" champ="unite" htmlFor={`ch-unite-${template.id}`}>
+            <Input id={`ch-unite-${template.id}`} value={unite} onChange={(e) => { creation.effacer(); setUnite(e.target.value) }} placeholder="V, A, °C…" />
           </Field>
         )}
         {/* WIR266 — le drapeau se pose DÈS la création du champ. */}
@@ -238,6 +252,7 @@ function TemplateBlock({ template, busy, onDelete, onChanged }) {
           <Plus className="size-4" aria-hidden="true" /> Champ
         </Button>
       </div>
+      </ErreursChamps.Provider>
       {error && <p className="form-error mt-1" role="alert">{error}</p>}
     </div>
   )

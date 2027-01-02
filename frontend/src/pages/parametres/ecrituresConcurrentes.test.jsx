@@ -42,19 +42,19 @@ describe('Deux personnes sur le même réglage', () => {
     enregistrerNiveaux()
     await waitFor(() => expect(ventesApi.saveNiveauRelance).toHaveBeenCalledTimes(1))
     expect(ventesApi.saveNiveauRelance).toHaveBeenCalledWith(5, { nom: 'Relance B' })
-    await waitFor(() => expect(screen.getAllByLabelText('Jours (J+)')[0]).toHaveValue(10))
+    await waitFor(() => expect(screen.getAllByLabelText('Jours de retard')[0]).toHaveValue(10))
   })
 
   it('même champ changé ailleurs : prévient, puis garde ou remplace', async () => {
     await ouvrir()
     niveauxServis([{ ...NIVEAUX[0], delai_jours: 10 }, NIVEAUX[1]])
-    fireEvent.change(screen.getAllByLabelText('Jours (J+)')[0], { target: { value: '12' } })
+    fireEvent.change(screen.getAllByLabelText('Jours de retard')[0], { target: { value: '12' } })
     enregistrerNiveaux()
     expect(await screen.findByText(/Jours du niveau 1 « 10 »/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Ne pas enregistrer' }))
     await waitFor(() => expect(screen.queryByText(/Jours du niveau 1/)).toBeNull())
     expect(ventesApi.saveNiveauRelance).not.toHaveBeenCalled()
-    expect(screen.getAllByLabelText('Jours (J+)')[0]).toHaveValue(12)
+    expect(screen.getAllByLabelText('Jours de retard')[0]).toHaveValue(12)
     // Le bouton ignore un second clic pendant 400 ms (double-tap).
     await waitFor(() => {
       if (!screen.queryByText(/Jours du niveau 1/)) enregistrerNiveaux()

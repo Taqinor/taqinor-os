@@ -13,7 +13,9 @@ import { useEffect, useState } from 'react'
 import { Plus, Trash2, RefreshCw, Wand2, Sparkles } from 'lucide-react'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import automationApi from '../../api/automationApi'
-import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
+import useBrouillonGarde from './useBrouillonGarde'
+import useRefusCreation from './useRefusCreation'
+import { ErreursChamps } from './valeursAvant'
 import { formatDateTime } from '../../lib/format'
 import {
   Card, CardContent, Input, Button, IconButton, Badge, Spinner,
@@ -22,7 +24,7 @@ import {
 import useDroitsReglages from './useDroitsReglages'
 import { PhraseLectureSeule } from './SectionEnregistrement'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
-import { SectionTitle, CarteSection } from './peComponents'
+import { SectionTitle, CarteSection, ErreurChamp } from './peComponents'
 import ConfigAutomatisation from './ConfigAutomatisation'
 import { conditionEnMots } from './reglesAutomatisation'
 import { BoutonSupprimerLigne } from './EtatsSection'
@@ -93,6 +95,9 @@ function IncomingWebhookPanel({ rules }) {
   const [busy, setBusy] = useState(false)
   // ALEC38 — l'URL complète n'est servie qu'une fois (création / rotation).
   const [urlNeuve, setUrlNeuve] = useState(null)
+  const saisie = { rule: ruleId, hmac_secret: secret }
+  useBrouillonGarde(saisie, { depuisLeDepart: true })
+  const refus = useRefusCreation()
 
   const load = () => toutesLesPages((params) => automationApi.getWebhooks(params))
     .then((rows) => setHooks(rows)).catch(() => {})
@@ -107,9 +112,9 @@ function IncomingWebhookPanel({ rules }) {
     try {
       const r = await automationApi.createWebhook({ rule: ruleId, hmac_secret: secret })
       setUrlNeuve(r?.data?.url_path || null)
-      setRuleId(''); setSecret(''); load()
+      setRuleId(''); setSecret(''); refus.effacer(); load()
       toast.success('Webhook créé.')
-    } catch (e) { toastErreurNonAffichee(e, 'Création impossible.') }
+    } catch (e) { if (!refus.noter(e, ['rule', 'hmac_secret'])) toastErreurNonAffichee(e, 'Création impossible.') }
     finally { setBusy(false) }
   }
   const rotate = async (h) => {
@@ -144,6 +149,7 @@ function IncomingWebhookPanel({ rules }) {
           <EmptyState title="Aucune règle « Webhook entrant »"
             description="Créez d'abord une règle dont le déclencheur est « Webhook entrant »." className="py-6" />
         ) : (
+          <ErreursChamps.Provider value={refus.refus}>
           <div className="mb-3 flex flex-wrap items-end gap-2">
             <div className="min-w-[200px] flex-1">
               <Select value={ruleId} onValueChange={setRuleId}>
@@ -154,11 +160,16 @@ function IncomingWebhookPanel({ rules }) {
                   ))}
                 </SelectContent>
               </Select>
+              <ErreurChamp champ="rule" />
             </div>
-            <Input placeholder="Secret HMAC (optionnel)" value={secret}
-              onChange={(e) => setSecret(e.target.value)} className="max-w-[220px]" />
+            <div className="max-w-[220px]">
+              <Input placeholder="Secret HMAC (optionnel)" value={secret}
+                onChange={(e) => setSecret(e.target.value)} />
+              <ErreurChamp champ="hmac_secret" />
+            </div>
             <Button onClick={create} disabled={busy}><Plus size={16} /> Générer l'URL</Button>
           </div>
+          </ErreursChamps.Provider>
         )}
 
         {urlNeuve && (
@@ -169,7 +180,7 @@ function IncomingWebhookPanel({ rules }) {
         )}
         <div className="flex flex-col gap-2">
           {hooks.map((h) => (
-            <div key={h.id} className="rounded-lg border border-border p-3 text-xs">
+            <div key={h.id} role="group" aria-label={h.rule_nom ?? `Règle #${h.rule}`} className="rounded-lg border border-border p-3 text-xs">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium">{h.rule_nom ?? `Règle #${h.rule}`}</span>
                 <Badge tone={h.enabled ? 'success' : 'neutral'}>
@@ -228,7 +239,10 @@ export default function AutomatisationsSection() {
     requires_approval: false, approval_threshold: '',
   })
   // AMSG94 — refus du serveur par champ (`{action_config: […]}`), sous le champ.
-  const { errors: erreursAjout, setFromResponse, clearField } = useServerFieldErrors()
+  useBrouillonGarde(draft, { depuisLeDepart: true })
+  const refus = useRefusCreation()
+  const recalerAi = useBrouillonGarde(aiDraft, { depuisLeDepart: true })
+  const refusAi = useRefusCreation()
 
   const loadRules = () => toutesLesPages((params) => automationApi.getRules(params))
     .then((rows) => setRules(rows)).catch(() => {})
@@ -282,9 +296,12 @@ export default function AutomatisationsSection() {
         action_config: actCfg,
       })
       setAiDraftResult(data)
+      recalerAi(); refusAi.effacer()
       loadRules()
     } catch (e) {
-      setAiDraftError(e?.response?.data?.detail ?? 'Génération impossible.')
+      if (!refusAi.noter(e, ['nom', 'trigger_config', 'action_config'])) {
+        setAiDraftError(e?.response?.data?.detail ?? 'Génération impossible.')
+      }
     } finally { setAiDraftBusy(false) }
   }
 
@@ -324,12 +341,12 @@ export default function AutomatisationsSection() {
         action_type: 'create_activity', action_config: '',
         requires_approval: false, approval_threshold: '',
       })
-      clearField('action_config')
+      refus.effacer()
       loadRules()
     } catch (e) {
-      const data = e?.response?.data
-      if (data?.action_config) setFromResponse(data)
-      else toastErreurNonAffichee(e, 'Ajout impossible.')
+      const champs = ['nom', 'trigger_config', 'action_config',
+        ...(accesSeuil === 'visible' ? ['approval_threshold'] : [])]
+      if (!refus.noter(e, champs)) toastErreurNonAffichee(e, 'Ajout impossible.')
     }
   }
 
@@ -377,7 +394,7 @@ export default function AutomatisationsSection() {
                 description="Ajoutez votre première automatisation ci-dessous." className="py-6" />
             )}
             {rules.map((r) => (
-              <div key={r.id} className="rounded-lg border border-border p-3">
+              <div key={r.id} role="group" aria-label={r.nom} className="rounded-lg border border-border p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className={['min-w-[140px] flex-[1_1_140px] font-medium text-sm',
                     r.enabled ? '' : 'opacity-50'].join(' ')}>{r.nom}</span>
@@ -428,14 +445,16 @@ export default function AutomatisationsSection() {
                     <strong> désactivée</strong> : confirmez-la en l'activant dans la
                     liste ci-dessus, après relecture.
                   </p>
+                  <ErreursChamps.Provider value={refusAi.refus}>
                   <Input className="w-full" placeholder="Décrivez la règle (ex. « Relancer 2 jours après un devis accepté »)"
                     value={aiDraft.nom}
                     onChange={(e) => setAiDraft((d) => ({ ...d, nom: e.target.value }))} />
+                  <ErreurChamp champ="nom" />
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     <div className="min-w-[180px] flex-1">
                       <Select value={aiDraft.trigger_type}
                         onValueChange={(v) => setAiDraft((d) => ({ ...d, trigger_type: v, trigger_config: '' }))}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectTrigger aria-label="Quand"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           {TRIGGERS_PROPOSES.map((t) => (
                             <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>
@@ -446,7 +465,7 @@ export default function AutomatisationsSection() {
                     <div className="min-w-[180px] flex-1">
                       <Select value={aiDraft.action_type}
                         onValueChange={(v) => setAiDraft((d) => ({ ...d, action_type: v, action_config: '' }))}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectTrigger aria-label="Alors"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           {ACTIONS.map((a) => (
                             <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>
@@ -463,6 +482,9 @@ export default function AutomatisationsSection() {
                       texte={aiDraft.action_config}
                       onChange={(v) => setAiDraft((d) => ({ ...d, action_config: v }))} />
                   </div>
+                  <ErreurChamp champ="trigger_config" />
+                  <ErreurChamp champ="action_config" />
+                  </ErreursChamps.Provider>
                   {aiDraftError && (
                     <p className="mt-1.5 text-xs text-destructive">{aiDraftError}</p>
                   )}
@@ -516,16 +538,20 @@ export default function AutomatisationsSection() {
 
           {/* Sans `parametres_modifier`, la page fige déjà ce formulaire. */}
           {(admin || !reglages) && (
+            <ErreursChamps.Provider value={refus.refus}>
             <div className="mt-3 rounded-lg border border-dashed border-border p-3">
               <div className="flex flex-wrap gap-1.5">
-                <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Nom de la règle"
-                  value={draft.nom} onChange={(e) => setDraft((d) => ({ ...d, nom: e.target.value }))} />
+                <div className="min-w-[160px] flex-[1_1_160px]">
+                  <Input placeholder="Nom de la règle"
+                    value={draft.nom} onChange={(e) => setDraft((d) => ({ ...d, nom: e.target.value }))} />
+                  <ErreurChamp champ="nom" />
+                </div>
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 <div className="min-w-[180px] flex-1">
                   <Select value={draft.trigger_type}
                     onValueChange={(v) => setDraft((d) => ({ ...d, trigger_type: v, trigger_config: '' }))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label="Quand"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {TRIGGERS_PROPOSES.map((t) => (
                         <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>
@@ -536,7 +562,7 @@ export default function AutomatisationsSection() {
                 <div className="min-w-[180px] flex-1">
                   <Select value={draft.action_type}
                     onValueChange={(v) => setDraft((d) => ({ ...d, action_type: v, action_config: '' }))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label="Alors"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {ACTIONS.map((a) => (
                         <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>
@@ -550,18 +576,15 @@ export default function AutomatisationsSection() {
                   placeholder='Config déclencheur (JSON, ex. {"stage": "SIGNED"})'
                   texte={draft.trigger_config}
                   onChange={(v) => setDraft((d) => ({ ...d, trigger_config: v }))} />
+                <ErreurChamp champ="trigger_config" />
                 <div className="min-w-[160px] flex-1">
                   <ConfigAutomatisation type={draft.action_type}
                     placeholder='Config action (JSON, ex. {"body": "..."} )'
-                    invalide={!!erreursAjout.action_config}
+                    invalide={!!refus.refus.action_config}
                     texte={draft.action_config}
-                    onChange={(v) => {
-                      setDraft((d) => ({ ...d, action_config: v }))
-                      clearField('action_config')
-                    }} />
-                  {erreursAjout.action_config && (
-                    <p role="alert" className="mt-1 text-xs text-destructive">{erreursAjout.action_config}</p>
-                  )}
+                    // Le refus s'efface dès qu'on retouche ce qui a été refusé.
+                    onChange={(v) => { refus.effacer(); setDraft((d) => ({ ...d, action_config: v })) }} />
+                  <ErreurChamp champ="action_config" />
                 </div>
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -583,7 +606,9 @@ export default function AutomatisationsSection() {
                   <Plus className="size-4" aria-hidden="true" /> Ajouter la règle
                 </Button>
               </div>
+              <ErreurChamp champ="approval_threshold" />
             </div>
+            </ErreursChamps.Provider>
           )}
       </CarteSection>
 

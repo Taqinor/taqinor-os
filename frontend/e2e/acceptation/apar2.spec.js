@@ -122,7 +122,7 @@ etape('PAR.profil_409', ['APAR74'], async ({ page, suivi }) => {
   const m = marque()
   suivi.attendre(/\/parametres\/update\//, 409)
   try {
-    await page.goto('/parametres')
+    await page.goto('/parametres?onglet=societe')
     const nom = page.locator('input[name="nom"], #nom').first()
     await expect(nom).toBeVisible({ timeout: 60_000 })
     await expect(nom).toHaveValue(base.nom ?? '', { timeout: 30_000 })

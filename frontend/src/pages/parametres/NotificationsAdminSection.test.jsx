@@ -43,6 +43,7 @@ vi.mock('../../api/notificationsApi', () => ({ default: apiMock }))
 import NotificationsAdminSection from './NotificationsAdminSection'
 import { estFerieFixeMa, FERIES_FIXES_MA } from '../../lib/feriesMaroc'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
 const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }
@@ -145,7 +146,7 @@ describe('AERR143 — un refus dit une fois', () => {
     const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
     afficher(<NotificationsAdminSection />)
     await screen.findByText('Devis accepté')
-    await user.click(screen.getAllByRole('button', { name: 'Supprimer' })[0])
+    await user.click(screen.getAllByRole('button', { name: /^Supprimer : Devis accepté/ })[0])
     await waitFor(() => expect(apiMock.deleteRoutingRule).toHaveBeenCalledTimes(1))
     expect(erreur).not.toHaveBeenCalled()
     apiMock.getRoutingRules.mockImplementation(() => Promise.resolve({ data: [] }))
@@ -175,7 +176,7 @@ describe('AERR147 — suppressions confirmées', () => {
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
     afficher(<NotificationsAdminSection />)
     await screen.findByText('Devis accepté')
-    await user.click(screen.getAllByRole('button', { name: 'Supprimer' })[0])
+    await user.click(screen.getAllByRole('button', { name: /^Supprimer : Devis accepté/ })[0])
     await waitFor(() => expect(confirmer).toHaveBeenCalled())
     expect(confirmer.mock.calls[0][0]).toContain('Devis accepté')
     expect(confirmer.mock.calls[0][0]).toContain('Responsable')
@@ -190,8 +191,43 @@ describe('TP-39 calendrier : « Enregistré » près du bouton', () => {
   it('paraît après succès', async () => {
     const user = userEvent.setup()
     await rendreCalendrier()
+    await user.click(screen.getByLabelText('Samedi'))
     await user.click(screen.getByRole('button', { name: 'Enregistrer le calendrier' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Enregistré')
+  })
+})
+
+describe('calendrier : bouton au changement, refus sous le champ, deux personnes', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  it('joue les trois cas sur les heures par jour', async () => {
+    const user = userEvent.setup()
+    let heures = 8
+    apiMock.getWorkingHours.mockImplementation(() => Promise.resolve({
+      data: { working_days: 31, hours_per_day: heures } }))
+    apiMock.saveWorkingHours.mockRejectedValueOnce({
+      response: { status: 400, data: { hours_per_day: ['Au plus 24 heures.'] } } })
+    afficher(<ConfirmProvider><NotificationsAdminSection /></ConfirmProvider>)
+    const champ = await screen.findByLabelText('Heures par jour')
+    await waitFor(() => expect(champ).toHaveValue(8))
+    const bouton = () => screen.queryByRole('button', { name: 'Enregistrer le calendrier' })
+    expect(bouton()).toBeNull()
+    await user.clear(champ)
+    await user.type(champ, '30')
+    await user.click(bouton())
+    expect(await screen.findByTestId('erreur-hours_per_day')).toHaveTextContent('Au plus 24 heures.')
+    expect(champ).toHaveValue(30)
+
+    heures = 7
+    await new Promise((r) => setTimeout(r, 450)) // le bouton maison ignore un 2e clic
+    await user.click(bouton())
+    await user.click(await screen.findByRole('button', { name: 'Ne pas enregistrer' }))
+    expect(apiMock.saveWorkingHours).toHaveBeenCalledTimes(1)
+    await new Promise((r) => setTimeout(r, 450))
+    await user.click(bouton())
+    await user.click(await screen.findByRole('button', { name: 'Garder ma version' }))
+    await waitFor(() => expect(apiMock.saveWorkingHours)
+      .toHaveBeenLastCalledWith({ hours_per_day: '30' }))
   })
 })
 

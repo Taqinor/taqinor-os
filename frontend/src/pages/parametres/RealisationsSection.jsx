@@ -19,12 +19,14 @@ import { Plus, Trash2 } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { Card, CardContent, Input, Button, IconButton, Switch, Spinner, Badge } from '../../ui'
-import { SectionTitle } from './peComponents'
+import { SectionTitle, Field } from './peComponents'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 import useBrouillonGarde from './useBrouillonGarde'
+import useRefusCreation from './useRefusCreation'
+import { ErreursChamps } from './valeursAvant'
 
 // Icône (chemins bruts) de la section — un toit et un rayon.
 const REAL_ICON = <><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></>
@@ -67,6 +69,7 @@ export default function RealisationsSection() {
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState(BROUILLON_VIDE)
   useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
+  const refus = useRefusCreation()
 
   // Toutes les pages (ERR-LISTES-PAGE1-17-SITES), jamais la seule page 1.
   const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getRealisations({ page, ...o })
@@ -94,9 +97,11 @@ export default function RealisationsSection() {
     try {
       await parametresApi.createRealisation(payload)
       setDraft(BROUILLON_VIDE)
+      refus.effacer()
       load()
     } catch (e) {
-      toastErreurNonAffichee(e, 'Création impossible.')
+      if (!refus.noter(e, ['titre', 'ville', 'puissance_kwc', 'mise_en_service',
+        'url_page', 'lien_suivi', 'segment'])) toastErreurNonAffichee(e, 'Création impossible.')
     }
   }
 
@@ -162,7 +167,7 @@ export default function RealisationsSection() {
                 <select className={`${CLASSE_SELECT} w-44 shrink-0`}
                   aria-label={`Segment de ${row.titre}`}
                   value={row.segment ?? ''}
-                  onChange={e => changeSegment(row, e.target.value)}>
+                  disabled={!peutModifier} onChange={e => changeSegment(row, e.target.value)}>
                   <option value="">Sans segment</option>
                   {SEGMENTS.map(([cle, libelle]) => (
                     <option key={cle} value={cle}>{libelle}</option>
@@ -177,26 +182,41 @@ export default function RealisationsSection() {
             ))}
           </div>
         )}
+        <ErreursChamps.Provider value={refus.refus}>
         <div className="grid gap-2 sm:grid-cols-2 pt-2" data-testid="realisation-formulaire">
-          <Input placeholder="Titre (ex. Villa à Bouskoura)" value={draft.titre}
-            onChange={set('titre')} aria-label="Titre" />
-          <Input placeholder="Ville" value={draft.ville}
-            onChange={set('ville')} aria-label="Ville" />
-          <Input placeholder="Puissance en kWc (facultatif)" value={draft.puissance_kwc}
-            onChange={set('puissance_kwc')} aria-label="Puissance en kWc" inputMode="decimal" />
-          <Input type="month" value={draft.mois}
-            onChange={set('mois')} aria-label="Mois de mise en service" />
-          <Input placeholder="Lien de la page publique" value={draft.url_page}
-            onChange={set('url_page')} aria-label="Lien de la page publique" />
-          <Input placeholder="Lien de suivi de production (facultatif)" value={draft.lien_suivi}
-            onChange={set('lien_suivi')} aria-label="Lien de suivi de production" />
-          <select className={CLASSE_SELECT} aria-label="Segment"
-            value={draft.segment} onChange={set('segment')}>
-            <option value="">Segment (facultatif)</option>
-            {SEGMENTS.map(([cle, libelle]) => (
-              <option key={cle} value={cle}>{libelle}</option>
-            ))}
-          </select>
+          <Field champ="titre">
+            <Input placeholder="Titre (ex. Villa à Bouskoura)" value={draft.titre}
+              onChange={set('titre')} aria-label="Titre" />
+          </Field>
+          <Field champ="ville">
+            <Input placeholder="Ville" value={draft.ville}
+              onChange={set('ville')} aria-label="Ville" />
+          </Field>
+          <Field champ="puissance_kwc">
+            <Input placeholder="Puissance en kWc (facultatif)" value={draft.puissance_kwc}
+              onChange={set('puissance_kwc')} aria-label="Puissance en kWc" inputMode="decimal" />
+          </Field>
+          <Field champ="mise_en_service">
+            <Input type="month" value={draft.mois}
+              onChange={set('mois')} aria-label="Mois de mise en service" />
+          </Field>
+          <Field champ="url_page">
+            <Input placeholder="Lien de la page publique" value={draft.url_page}
+              onChange={set('url_page')} aria-label="Lien de la page publique" />
+          </Field>
+          <Field champ="lien_suivi">
+            <Input placeholder="Lien de suivi de production (facultatif)" value={draft.lien_suivi}
+              onChange={set('lien_suivi')} aria-label="Lien de suivi de production" />
+          </Field>
+          <Field champ="segment">
+            <select className={CLASSE_SELECT} aria-label="Segment"
+              value={draft.segment} onChange={set('segment')}>
+              <option value="">Segment (facultatif)</option>
+              {SEGMENTS.map(([cle, libelle]) => (
+                <option key={cle} value={cle}>{libelle}</option>
+              ))}
+            </select>
+          </Field>
           <p className="text-xs text-muted-foreground">
             Une réalisation agricole ne sert de preuve qu'aux leads agricoles ;
             tant qu'aucune n'existe, la touche J4 n'est pas posée pour eux.
@@ -205,6 +225,7 @@ export default function RealisationsSection() {
             {peutModifier && <Button onClick={create}><Plus size={16} /> Ajouter la réalisation</Button>}
           </div>
         </div>
+        </ErreursChamps.Provider>
       </CardContent>
     </Card>
   )

@@ -17,7 +17,8 @@ import {
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import reportingApi from '../../api/reportingApi'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
-import { SectionTitle, Field, ChampMontant, CarteSection, SelectTypeChamp } from './peComponents'
+import { SectionTitle, Field, ChampMontant, CarteSection, ErreurChamp, SelectTypeChamp } from './peComponents'
+import ChampLigne from './ChampLigne'
 import { BoutonActifInactif, BoutonSupprimerLigne } from './EtatsSection'
 import { CHAMP_ECART_RECETTE, erreurDuChamp } from './peConstants'
 import {
@@ -175,10 +176,10 @@ export default function AvanceSection({
   profile = null,
   profileError = null,
   assignables = [], echecs = {}, relire = {},
-  typesItv, newType, setNewType, addType, renameType, delType,
+  typesItv, newType, setNewType, addType, nomType, delType,
   checklistEtapes,
   cfModule, setCfModule, cfDefs, newCf, setNewCf, addCf, delCf, loadCfDefs,
-  cfEditId, cfEdit, setCfEdit, openCfEdit, cancelCfEdit, saveCfEdit,
+  cfEditId, cfEdit, cfModifie = false, setCfEdit, openCfEdit, cancelCfEdit, saveCfEdit,
   toggleCfActif, moveCf,
 }) {
   // ALEC28 (D-ALEC-3) — le journal des réglages exige `journal_activite_voir`.
@@ -394,10 +395,8 @@ export default function AvanceSection({
         </p>
         <EchecLecture erreur={echecs.typesItv} onRetry={relire.typesItv} />
         {typesItv.map(t => (
-          <div key={t.id} className="mb-1.5 flex items-center gap-1.5">
-            {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
-            <Input key={t.libelle} className="flex-1" defaultValue={t.libelle}
-                   onBlur={e => renameType(t, e.target.value)} />
+          <div key={t.id} role="group" aria-label={t.libelle} className="mb-1.5 flex items-center gap-1.5">
+            <ChampLigne {...nomType(t)} aria-label="Nom du type" classeBoite="flex-1" />
             {t.protege
               ? <Badge tone="info">système</Badge>
               : (
@@ -414,7 +413,7 @@ export default function AvanceSection({
           <Input className="flex-1" placeholder="Nouveau type" value={newType}
                  onChange={e => setNewType(e.target.value)}
                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addType() } }} />
-          <Button type="button" onClick={addType}><Plus className="size-4" aria-hidden="true" /></Button>
+          <Button type="button" onClick={addType} aria-label="Ajouter le type"><Plus className="size-4" aria-hidden="true" /></Button>
         </div>
       </CarteContenu>
 
@@ -464,7 +463,7 @@ export default function AvanceSection({
           <div className="w-[140px]">
             <Select value={cfModule}
                     onValueChange={v => { setCfModule(v); loadCfDefs(v); closeCfDist() }}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Fiches qui portent les champs"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {/* WIR67 — tous les modules enregistrés (plus seulement
                     lead/client/produit). */}
@@ -490,7 +489,7 @@ export default function AvanceSection({
         ) : cfDefs.map((d, idx) => (
           cfEditId === d.id ? (
             // L809 — éditeur inline (libellé/type/options/obligatoire/visible).
-            <div key={d.id} className="mb-2 rounded-md border border-border p-2">
+            <div key={d.id} role="group" aria-label={d.libelle} className="mb-2 rounded-md border border-border p-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Input className="min-w-[140px] flex-[1_1_140px]"
                        placeholder="Libellé du champ" value={cfEdit?.libelle ?? ''}
@@ -502,15 +501,18 @@ export default function AvanceSection({
                          placeholder="Options (a, b, c)" value={cfEdit?.options ?? ''}
                          onChange={e => setCfEdit(c => ({ ...c, options: e.target.value }))} />
                 )}
-                <IconButton size="md" variant="outline" label="Enregistrer"
-                            onClick={() => saveCfEdit(d)}>
-                  <Check className="size-4" aria-hidden="true" />
-                </IconButton>
+                {cfModifie && (
+                  <IconButton size="md" variant="outline" label="Enregistrer"
+                              onClick={() => saveCfEdit(d)}>
+                    <Check className="size-4" aria-hidden="true" />
+                  </IconButton>
+                )}
                 <IconButton size="md" variant="outline" label="Annuler"
                             onClick={cancelCfEdit}>
                   <X className="size-4" aria-hidden="true" />
                 </IconButton>
               </div>
+              {['libelle', 'type', 'options'].map(c => <ErreurChamp key={c} champ={`cf-${c}`} />)}
               <div className="mt-2 flex flex-wrap items-center gap-3 text-[11.5px] text-muted-foreground">
                 {/* Code non modifiable : protégé serveur dès qu'une donnée existe (L814). */}
                 <span>Code : <code>{d.code}</code></span>
@@ -527,7 +529,7 @@ export default function AvanceSection({
               </div>
             </div>
           ) : (
-            <div key={d.id}
+            <div key={d.id} role="group" aria-label={d.libelle}
                  className={`mb-1.5 flex flex-wrap items-center gap-1.5 ${d.actif ? '' : 'opacity-50'}`}>
               {/* L813 — réordonner (haut/bas). */}
               <div className="flex flex-col">
@@ -584,7 +586,7 @@ export default function AvanceSection({
                       onCheckedChange={v => setNewCf(c => ({ ...c, visible_liste: !!v }))} />
             Visible en liste
           </label>
-          <Button type="button" onClick={addCf}><Plus className="size-4" aria-hidden="true" /></Button>
+          <Button type="button" onClick={addCf} aria-label="Ajouter le champ"><Plus className="size-4" aria-hidden="true" /></Button>
         </div>
 
         {/* WIR101 — panneau de répartition d'un champ listable (group-by FG94). */}

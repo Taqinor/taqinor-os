@@ -24,11 +24,11 @@ describe('TP-26 — la valeur actuelle se voit dans les résultats', () => {
   afterEach(cleanup)
 
   it.each([
-    ['ICE', ['ICE', 'Général › Société & identité', '003799642000067']],
-    ['RIB', ['RIB / IBAN', 'Général › Société & identité', 'non renseigné']],
-    ['commission', ['Commission commerciale', 'Ventes & Devis › Devis & Factures', 'MAD par kWc installé']],
-    ['ramadan', ['Ramadan : début', 'Ventes & Devis › Leads', '08/02/2027']],
-    ['taux standard', ['Taux standard (%)', 'Ventes & Devis › Devis & Factures', '20.00 %']],
+    ['ICE', ['ICE', 'Société › Société & identité', '003799642000067']],
+    ['RIB', ['RIB / IBAN', 'Société › Société & identité', 'non renseigné']],
+    ['commission', ['Commission commerciale', 'Devis et prix › Devis & Factures', 'MAD par kWc installé']],
+    ['ramadan', ['Ramadan : début', 'Clients et relances › Leads', '08/02/2027']],
+    ['taux standard', ['Taux standard (%)', 'Devis et prix › Devis & Factures', '20.00 %']],
   ])('« %s » : réglage, chemin et valeur', async (mot, attendu) => {
     rendreParametresEntreprise(ADMIN)
     await chercher(mot)
@@ -57,7 +57,7 @@ describe('TP-26 — la valeur actuelle se voit dans les résultats', () => {
     rendreParametresEntreprise(ADMIN)
     await chercher('mot de passe actuel')
     await chercher('mot de passe')
-    const compte = textes().find((t) => t[0] === 'Sécurité du compte' || t[0] === 'Mon compte')
-    expect(compte?.length).toBe(3)
+    // Son nom et son chemin, rien d'autre.
+    expect(textes().find((t) => t[0] === 'Mot de passe')?.length).toBe(2)
   })
 })
