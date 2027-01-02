@@ -74,7 +74,7 @@ with no rate column at all — mono-MAD in practice.
 | parametres | TariffSettings | `apps/parametres/models_tariff.py:76` | force_motrice_prix_kwh_ttc, prix_incluent_taxes, prix_unique_kwh, surplus_prix_kwh_ttc |
 | portail | PaiementFacturePortail | `apps/portail/models.py:229` | montant |
 | portail | AvisVirementPortail | `apps/portail/models.py:311` | montant |
-| publicapi | BulkJob | `apps/publicapi/models.py:571` | total |
+| publicapi | BulkJob | `apps/publicapi/models.py:575` | total |
 | sav | Ticket | `apps/sav/models.py:674` | cout |
 | sav | WarrantyClaim | `apps/sav/models.py:1460` | cout_recupere |
 | sav | ContratMaintenance | `apps/sav/models.py:1578` | prix |

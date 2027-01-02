@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5719, operations: 8627, components: 4523}
+counts: {paths: 5721, operations: 8629, components: 4525}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -477,6 +477,7 @@ operations:
 - post /api/django/auth/console/tenants/creer/ -> django_auth_console_tenants_creer_create
 - post /api/django/auth/console/tenants/{id}/note/ -> django_auth_console_tenants_note_create
 - post /api/django/auth/console/tenants/{id}/statut/ -> django_auth_console_tenants_statut_create
+- post /api/django/auth/demander-acces/ -> django_auth_demander_acces_create
 - post /api/django/auth/demo-wizard/ -> django_auth_demo_wizard_create
 - get /api/django/auth/demo-wizard/statut/ -> django_auth_demo_wizard_statut_retrieve
 - post /api/django/auth/logout/ -> django_auth_logout_create
@@ -4842,6 +4843,7 @@ operations:
 - post /api/v1/auth/console/tenants/creer/ -> v1_auth_console_tenants_creer_create
 - post /api/v1/auth/console/tenants/{id}/note/ -> v1_auth_console_tenants_note_create
 - post /api/v1/auth/console/tenants/{id}/statut/ -> v1_auth_console_tenants_statut_create
+- post /api/v1/auth/demander-acces/ -> v1_auth_demander_acces_create
 - post /api/v1/auth/demo-wizard/ -> v1_auth_demo_wizard_create
 - get /api/v1/auth/demo-wizard/statut/ -> v1_auth_demo_wizard_statut_retrieve
 - post /api/v1/auth/logout/ -> v1_auth_logout_create
@@ -11471,6 +11473,8 @@ components:
 - DefiRequest
 - DegradedModeEntree
 - DeletionRecord
+- DemandeAccesReponse
+- DemandeAccesRequest
 - DemandeAchat
 - DemandeAchatLigne
 - DemandeAchatLigneRequest
