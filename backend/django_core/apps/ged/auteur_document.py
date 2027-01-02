@@ -1,6 +1,8 @@
 """Qui a mis ce document ici : un compte, ou une personne passée par un lien de dépôt."""
 from rest_framework import serializers
 
+from core.user_display import nom_affiche
+
 
 def depose_par_lien(document):
     """« Déposé par lien », avec le nom que la personne a saisi ; ``None`` sinon."""
@@ -19,5 +21,5 @@ class AuteurDuDocument(serializers.CharField):
 
     def to_representation(self, document):
         if document.created_by_id:
-            return document.created_by.username
+            return nom_affiche(document.created_by)
         return depose_par_lien(document)

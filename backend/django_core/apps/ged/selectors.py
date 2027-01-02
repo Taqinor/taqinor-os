@@ -15,6 +15,7 @@ from .models import (
     PolitiqueRetention, RegleAclMetadonnee,
 )
 from core.scoping import visible_user_ids
+from core.user_display import nom_affiche
 
 import logging
 
@@ -1290,8 +1291,8 @@ def comparer_versions(v1, v2):
         a, b = getattr(v1, f, None), getattr(v2, f, None)
         if a != b:
             diff_meta[f] = {'v1': a, 'v2': b}
-    uploaded_by_1 = getattr(v1.uploaded_by, 'username', None)
-    uploaded_by_2 = getattr(v2.uploaded_by, 'username', None)
+    uploaded_by_1 = nom_affiche(v1.uploaded_by)
+    uploaded_by_2 = nom_affiche(v2.uploaded_by)
     if uploaded_by_1 != uploaded_by_2:
         diff_meta['uploaded_by'] = {'v1': uploaded_by_1, 'v2': uploaded_by_2}
     # ADOC17 — le texte OCR et les métadonnées custom vivent sur le DOCUMENT,
@@ -1325,7 +1326,7 @@ def timeline_document(document):
             'type': 'activite',
             'evenement': act.type_evenement,
             'message': act.message,
-            'utilisateur': getattr(act.utilisateur, 'username', None),
+            'utilisateur': nom_affiche(act.utilisateur),
             'created_at': act.created_at,
         })
     try:
@@ -1337,7 +1338,7 @@ def timeline_document(document):
                 'type': 'note',
                 'evenement': 'note',
                 'message': com.body,
-                'utilisateur': getattr(com.author, 'username', None),
+                'utilisateur': nom_affiche(com.author),
                 'created_at': com.created_at,
             })
     except Exception:  # pragma: no cover - défensif (ContentType absent en test).
@@ -1548,7 +1549,7 @@ def tableau_bord_signatures(company, *, emetteur=None, date_debut=None,
             'document_id': demande.document_id,
             'document_nom': demande.document.nom,
             'statut': demande.statut,
-            'emetteur': getattr(demande.created_by, 'username', None),
+            'emetteur': nom_affiche(demande.created_by),
             'date_demande': demande.date_demande,
             'expires_at': demande.expires_at,
             'pourcentage_completion': pourcentage,
