@@ -739,6 +739,11 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual((lu.data['documents'], lu.data['nombre']), ([], 2))
         self.assertNotIn('deux.pdf', lu.content.decode())
         self.assertEqual(APIClient().get(f"{BASE}public/{garde.data['token']}/", {'tout': '1'}).status_code, 403)
+        adresse = f"{BASE}public/{garde.data['token']}/?liste=1"
+        self.assertEqual(APIClient().post(adresse, {'password': 'faux'}, format='json').status_code, 403)
+        lus = APIClient().post(adresse, {'password': 's3cret'}, format='json')
+        self.assertEqual([d['nom'] for d in lus.data['documents']], ['un.pdf', 'deux.pdf'])
+        self.assertEqual(PartageGed.objects.get(pk=garde.data['id']).telechargements, 0)
 
     def test_dt31_un_fichier_recu_par_lien_dit_d_ou_il_vient(self):
         dossier = self.classer('plan.pdf', self.co).folder

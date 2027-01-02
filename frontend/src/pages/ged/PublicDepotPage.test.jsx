@@ -24,6 +24,7 @@ vi.mock('../../api/gedApi', () => ({
   default: {
     getDepotPublic: vi.fn(),
     deposerPublique: vi.fn(),
+    listerPartagePublic: vi.fn(),
     ouvrirPartagePublic: vi.fn(),
     getPartagePublic: vi.fn(),
   },
@@ -344,6 +345,22 @@ describe('ASEC77 PublicPartagePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }))
     await waitFor(() => expect(gedApi.ouvrirPartagePublic).toHaveBeenLastCalledWith('tok-9', undefined, { tout: 1 }))
     await waitFor(() => expect(livrer).toHaveBeenLastCalledWith(expect.anything(), 'documents.zip'))
+  })
+
+  it('plusieurs documents protégés : le bon mot de passe les montre, puis chacun se télécharge', async () => {
+    gedApi.getPartagePublic.mockResolvedValue({ data: { ...GARDE, nombre: 2, documents: [] } })
+    gedApi.listerPartagePublic.mockResolvedValue({ data: { documents: [
+      { id: 1, nom: 'plan.pdf', mime: 'application/pdf' }, { id: 2, nom: 'toit.jpg', mime: 'image/jpeg' }] } })
+    gedApi.ouvrirPartagePublic.mockClear().mockResolvedValue({ data: new Blob(['x']), headers: {} })
+    renderPartage('/ged/partage/tok-9')
+    await userEvent.type(await screen.findByLabelText(/Mot de passe/i), 's3cret')
+    await userEvent.click(screen.getByRole('button', { name: 'Voir les documents' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Télécharger toit.jpg' }))
+    expect(gedApi.listerPartagePublic).toHaveBeenCalledWith('tok-9', 's3cret')
+    await waitFor(() => expect(gedApi.ouvrirPartagePublic).toHaveBeenCalledWith('tok-9', 's3cret', { document: 2 }))
+    expect(screen.queryByLabelText(/Mot de passe/i)).not.toBeInTheDocument()
+    await waitFor(() => expect(livrer).toHaveBeenLastCalledWith(expect.anything(), 'toit.jpg'))
+    expect(screen.getByRole('button', { name: 'Tout télécharger' })).toBeEnabled()
   })
 
   it('demande le mot de passe, envoyé hors de l’adresse, sans dire le nom du document', async () => {

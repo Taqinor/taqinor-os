@@ -525,6 +525,8 @@ PUBLIC_PARTAGE_PARAMETRES = [
                      description='Identifiant du document voulu (le premier du lien par défaut).'),
     OpenApiParameter('tout', OpenApiTypes.STR, required=False,
                      description='« 1 » : tous les documents du lien, en un fichier ZIP.'),
+    OpenApiParameter('liste', OpenApiTypes.STR, required=False,
+                     description='« 1 » : les noms des documents du lien, en JSON ; ne compte aucun téléchargement.'),
 ]
 PUBLIC_ERREUR = S('PublicDetail', {
     'detail': s.CharField(), 'code': s.CharField(required=False)})

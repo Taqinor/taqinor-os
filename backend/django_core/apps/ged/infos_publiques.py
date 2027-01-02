@@ -6,10 +6,9 @@ servi ici : lire ces lignes n'use pas un téléchargement.
 from apps.parametres.selectors import company_identity, nom_intervenant
 from apps.records.storage import regles_de_fichier
 
-from . import selectors
 from .langue_client import langue_du_lien
 from .models import DepotPublic
-from .partage_plusieurs import documents_du_partage
+from .partage_plusieurs import documents_du_partage, liste_du_partage
 
 
 def de_qui(lien):
@@ -27,17 +26,14 @@ def infos_partage(partage):
     """DT-16 — le nom du document, et la langue de la personne (D-PP-34), restent
     cachés tant qu'un mot de passe les garde."""
     protege = partage.has_password
-    documents = documents_du_partage(partage)
-    lisibles = [] if protege else [
-        {'id': d.pk, 'nom': d.nom, 'mime': (v.mime or '') if (v := selectors.latest_version(d)) else ''}
-        for d in documents]
+    lisibles = [] if protege else liste_du_partage(partage)
     return {
         **de_qui(partage),
         **({'langue': ''} if protege else {}),
         'mot_de_passe_requis': protege,
         'document_nom': '' if protege else partage.document.nom,
         'mime': lisibles[0]['mime'] if lisibles else '',
-        'nombre': len(documents),
+        'nombre': len(documents_du_partage(partage)),
         'documents': lisibles,
     }
 

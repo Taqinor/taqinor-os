@@ -378,6 +378,8 @@ const gedApi = {
       throw err
     })
   },
+  // Le bon mot de passe d'un lien à plusieurs documents en montre la liste (aucun téléchargement compté).
+  listerPartagePublic: (token, password) => api.post(`/ged/public/${token}/`, { password }, { ...SANS_TOAST, params: { liste: 1 } }),
   // Dépose un fichier via le lien. `data` : { file, nom?, email? }.
   deposerPublique: (token, { file, nom, email }) => {
     const fd = new FormData()
