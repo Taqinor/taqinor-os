@@ -1,10 +1,10 @@
 **lot suivant liste prêt : 91fc6653b2**
 
-À assembler avec `lot-3-serveur` à d9a403a54b au moins : L5F-115 et 188 lisent ses champs. Restent ouverts : L5F-064 (recherche, attend le serveur) et la moitié « fiche du lead » de L5F-115. L5F-178 et 176 tiennent maintenant ensemble (détail sous la table). Toutes les mesures sont locales, avec des leads inventés ; l'ERP d'essai n'a pas été joué.
+À assembler avec `lot-3-serveur` à d9a403a54b au moins : L5F-115 et 188 lisent ses champs. Restent ouverts : L5F-064 (à mesurer sur l'ERP d'essai) et la moitié « fiche du lead » de L5F-115. L5F-178 et 176 tiennent maintenant ensemble (détail sous la table). Toutes les mesures sont locales, avec des leads inventés ; l'ERP d'essai n'a pas été joué.
 
 | Tâche | Preuve | sha | État |
 |---|---|---|---|
-| L5F-064 | pause avant la recherche 250 → 150 ms. Dernière frappe → lead à l'écran : 459, 476, 518, 522 et 1 005 ms, pendant la lecture, sans réseau ajouté | d9c6fb9f52 | côté écran fait ; **cible 0,3 s non tenue**, index attendu du serveur |
+| L5F-064 | pause avant la recherche 250 → 150 ms ; rien d'autre à faire à l'écran (mesures sous la table) | d9c6fb9f52 | écran fait ; **temps du serveur à relever sur l'ERP d'essai** |
 | L5F-115 | panneau client : les deux totaux tant que le devis n'est pas accepté, puis celui de l'option choisie ; test rouge puis vert, et vu sur le serveur d9a403a54b (36 300 et 54 300 MAD) | 91fc6653b2 | panneau client fait ; **`DevisTab.jsx:433` reste à la session fiche** |
 | L5F-156 | `StageMover` : plus qu'un test, qui garde sa suppression, et deux commentaires d'autres modules (`pages/installations`, `pages/interventions`) | d9c6fb9f52 | fait dans la liste |
 | L5F-158 | tableau ci-dessous, trois rôles, trois passages | mesuré sur le code de la liste à 22fe6c03f3 | fait |
@@ -15,6 +15,23 @@
 | L5F-178 | `leads-density`, « Colonne de retards » : 5 cartes entières à 1440, 4 à 1366, noms de 28 caractères sur deux lignes, devis envoyé, rien de coupé ; rouge avant (4 et 3) | df31934160 | fait |
 | L5F-188 | décalage 0 au chargement (1440, 1366, 390), aucune animation si l'appareil le demande ; `ordering=retard` sur le vrai serveur d9a403a54b : 142 retards aux rangs 1 à 142 sur 849 leads, 0 doublon, 5 retards sur 5 cartes dans chaque colonne | 91fc6653b2 | fait |
 | L5F-247, première ligne | 3,0 s → 1,6 à 1,8 s (170 ms de réseau) ; 2,9 à 3,0 s → 2,4 à 2,7 s si chaque réponse prend 0,8 s de plus | 22fe6c03f3 | à rejouer sur l'ERP d'essai |
+
+### L5F-064 : mesures, et une correction
+
+**Correction.** J'avais écrit « cible 0,3 s non tenue » pour le trajet de la frappe à l'écran. La tâche fixe 300 ms au plus pour le **serveur**, sur l'ERP d'essai. Le trajet complet n'a pas de cible écrite.
+
+Base locale de 981 leads inventés, serveur cd13a227ce, sans réseau ajouté, pages de 50 :
+
+| Recherche | Réponses du serveur, cinq appels |
+|---|---|
+| un prénom, 671 réponses | 174, 298, 116, 116, 124 ms |
+| une ville, 937 réponses | 288, 379, 243, 150, 188 ms |
+| un numéro, 1 réponse | 94, 265, 150, 277, 87 ms |
+| rien, tout premier appel | 699 ms, puis 34 à 37 ms |
+
+De la frappe au seul lead cherché à l'écran : 339 à 344 ms quand la liste est lue, 388 à 470 ms quand seule sa première page l'est, 412 à 560 ms pendant la lecture. La pause de 150 ms est comprise.
+
+Deux réponses sur vingt dépassent 300 ms, dont le premier appel. Comme la session serveur, je ne demande pas d'index sur ces chiffres. Il reste à jouer `ANALYZE` puis `manage.py mesurer_lectures_leads --utilisateur <compte>` sur l'ERP d'essai.
 
 ### L5F-178 et L5F-176 ensemble
 
